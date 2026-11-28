@@ -153,6 +153,7 @@ export async function rerig(
     spec,
     specDir: resolve(options.specDir),
     profile,
+    profileDir: resolve(options.profileDir),
     bibleVersion: provenance.bibleVersion,
     capUsd: 0,
     estimateUsd: 0,

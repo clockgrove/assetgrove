@@ -2145,6 +2145,7 @@ export async function lookDev(
     spec,
     specDir: resolve(options.specDir),
     profile,
+    profileDir: resolve(options.profileDir),
     bibleVersion: bible.version,
     capUsd: plan.capUsd,
     estimateUsd: plan.estimateUsd,

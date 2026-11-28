@@ -53,7 +53,9 @@ function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Res
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 /** A target that declares the shared rig: the template file sits beside the profile. */
-async function world(options: { template?: string; reference?: boolean; motions?: boolean } = {}) {
+async function world(
+  options: { template?: string; reference?: boolean; motions?: boolean; lods?: boolean } = {},
+) {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-rig-"));
   await mkdir(join(dir, "refs"));
   const roles = ["turnaround-front", "turnaround-side", "turnaround-back"];
@@ -111,7 +113,19 @@ async function world(options: { template?: string; reference?: boolean; motions?
       frames: { width: 32, height: 32 },
       model3d: {
         format: "glb",
-        budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+        budgets: {
+          triangles: 40000,
+          textureMaxPx: 2048,
+          materials: 4,
+          bones: 80,
+          lods: options.lods ? 3 : 1,
+        },
+        ...(options.lods && {
+          lods: [
+            { level: 0, triangleRatio: 1, minScreenHeight: 0.15 },
+            { level: 1, triangleRatio: 0.5, minScreenHeight: 0 },
+          ],
+        }),
         units: "m",
         turntable: { sizePx: 64 },
         rig: { template: options.template ?? "rig/quadruped.json", kind: "synthetic-quadruped" },
@@ -270,6 +284,14 @@ test("stage fits the shared rig, generates the walk, checks every clip, and pick
     );
     for (const check of [
       "gltf-validator",
+      "glb-container",
+      "budget-triangles",
+      "budget-textureMaxPx",
+      "budget-materials",
+      "budget-bones",
+      "budget-lods",
+      "bounds",
+      "rig-template",
       "skeleton",
       "clip-walk",
       "loop-walk",
@@ -281,6 +303,8 @@ test("stage fits the shared rig, generates the walk, checks every clip, and pick
       assert.equal(checks[check]?.passed, true, `${c.id} ${check}: ${checks[check]?.reason}`);
     }
     assert.match(checks["clip-sniff"].reason, /missing, not faked/);
+    // Core's rig check holds the fitted skin to the profile's template, by name and in order.
+    assert.match(checks["rig-template"].reason, /match the rig template .*quadruped\.json/);
     assert.deepEqual(
       c.provenance.calls.map((x: { operation: string }) => x.operation),
       ["model3d", "model3d-facing", "identity"],
@@ -422,6 +446,12 @@ test("rig re-rigs a picked model with raised heels; the walk plants them and pic
   assert.ok(Math.abs(Number(heel[1])) < 0.005, `stance heel ${heel[1]} m`);
   assert.equal(checks["contact-walk"].passed, true, checks["contact-walk"].reason);
   assert.equal(checks["joint-limits-walk"].passed, true, checks["joint-limits-walk"].reason);
+  // Core's model checks run on the re-rigged file, the rig held to the profile's template.
+  for (const check of ["glb-container", "budget-triangles", "budget-bones", "bounds"]) {
+    assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
+  }
+  assert.equal(checks["rig-template"]?.passed, true, checks["rig-template"]?.reason);
+  assert.match(checks["rig-template"].reason, /match the rig template .*quadruped\.json/);
   assert.equal(c1.provenance.parameters.rig.sourceModelSha256, sha256(bytes));
   assert.equal(c1.provenance.parameters.rerig.sourceModel, basename(model));
   assert.equal(c1.provenance.parameters.rigType, undefined, "the provider rig is gone");
@@ -443,6 +473,56 @@ test("rig re-rigs a picked model with raised heels; the walk plants them and pic
   ]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   assert.equal(existsSync(join(w.target, "characters/kit/kit.glb")), true);
+});
+
+test("lod on a staged template-rig run reads the rig template from the profile directory the run records", async () => {
+  const w = await world({ lods: true });
+  const staged = await cli([
+    "stage",
+    ...w.base,
+    "--runs",
+    w.runs,
+    "--candidates",
+    "1",
+    "--provider-script",
+    SCRIPT,
+    "--json",
+  ]);
+  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+  const runDir = join(w.runs, doc(staged)["runId"]);
+  const record = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+  assert.equal(record.profileDir, w.dir);
+
+  // No --profile: the run's own profile and its recorded directory give the template.
+  const r = await cli(["lod", "--run", runDir, "--candidate", "c1", "--runs", w.runs, "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const run = doc(r);
+  const reasons = [
+    ...(run["candidates"][0]?.reasons ?? []),
+    ...(run["rejections"]?.[0]?.reasons ?? []),
+  ] as Array<{ check: string; passed: boolean; reason: string }>;
+  const checks = Object.fromEntries(reasons.map((x) => [x.check, x]));
+  for (const check of ["glb-container", "budget-lods", "bounds", "rig-template", "clip-walk"]) {
+    assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
+  }
+  assert.match(checks["rig-template"]!.reason, /match the rig template .*quadruped\.json/);
+  assert.equal(doc(r)["profileDir"], w.dir);
+
+  // A run that does not record it is refused, not chained without the rig check.
+  delete record.profileDir;
+  await writeFile(join(runDir, "run.json"), JSON.stringify(record));
+  const refused = await cli([
+    "lod",
+    "--run",
+    runDir,
+    "--candidate",
+    "c1",
+    "--runs",
+    w.runs,
+    "--json",
+  ]);
+  assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+  assert.match(doc(refused)["error"].message, /rig template .*give --profile/);
 });
 
 test("rig refuses a profile without a rig template", async () => {

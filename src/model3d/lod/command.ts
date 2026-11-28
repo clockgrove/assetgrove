@@ -54,6 +54,8 @@ interface Source {
   spec: AssetSpec;
   specDir: string;
   profile: TargetProfile;
+  /** Where the profile's rig template is read: the given profile's, or the one the run recorded. */
+  profileDir?: string;
   bibleVersion: string;
   name: string;
 }
@@ -94,6 +96,9 @@ async function stagedSource(options: LodOptions): Promise<Source> {
     spec: options.spec ?? record.spec,
     specDir: options.specDir ?? record.specDir,
     profile: options.profile ?? record.profile,
+    ...(options.profile
+      ? options.profileDir !== undefined && { profileDir: options.profileDir }
+      : record.profileDir !== undefined && { profileDir: record.profileDir }),
     bibleVersion: record.bibleVersion,
     name: candidate.file,
   };
@@ -187,6 +192,7 @@ async function givenSource(options: LodOptions): Promise<Source> {
     spec,
     specDir: resolve(options.specDir ?? "."),
     profile,
+    ...(options.profileDir !== undefined && { profileDir: resolve(options.profileDir) }),
     bibleVersion: provenance.bibleVersion,
     // The file name only: a local path would leak into the target's public provenance.
     name: basename(model.path),
@@ -244,11 +250,16 @@ export async function lodChain(
   }
   const lods = lodSettings(profile, tierClass);
   coreModelSettings(profile, spec);
-  // The rig template is read from the profile's directory, known when the profile is given.
-  const rig =
-    declaresRig(profile) && options.profileDir !== undefined
-      ? await loadRig(profile, options.profileDir)
-      : undefined;
+  // The rig template is read from the profile's directory: the given profile's, or the run's.
+  let rig: Awaited<ReturnType<typeof loadRig>> | undefined;
+  if (declaresRig(profile)) {
+    if (source.profileDir === undefined) {
+      throw new InputError(
+        "the profile declares a rig template (model3d.rig), but the run does not record the profile's directory to read it from; give --profile",
+      );
+    }
+    rig = await loadRig(profile, source.profileDir);
+  }
   if (typeof spec.assetId !== "string" || spec.assetId === "") {
     throw new InputError("the spec needs an assetId: the chain's files are named after it");
   }
@@ -380,6 +391,7 @@ export async function lodChain(
     spec,
     specDir: source.specDir,
     profile,
+    ...(source.profileDir !== undefined && { profileDir: source.profileDir }),
     bibleVersion: source.bibleVersion,
     capUsd: 0,
     estimateUsd: 0,

@@ -154,6 +154,11 @@ test("a static model gets its chain embedded, a phone tier beside, renders, and 
     }
   }
   assert.equal(reason(run, "tier-phone")?.passed, true);
+  // The main file gets core's model checks too: its chain counts toward the lods budget.
+  for (const check of ["glb-container", "budget-triangles", "budget-textureMaxPx", "budget-lods"]) {
+    assert.equal(reason(run, check)?.passed, true, `${check}: ${reason(run, check)?.reason}`);
+  }
+  assert.match(reason(run, "budget-lods")!.reason, /^lods 3 within 3/);
 
   // Embedded packaging: every passing level is inside the main file, as MSFT_lod.
   const main = parseGlb(await staged(runDir, candidate(run).file));
