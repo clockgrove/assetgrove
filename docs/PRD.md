@@ -207,14 +207,14 @@ Before anyone outside uses it, a game that already uses Assetgrove makes its nex
 - **Route options from settings:** every option a default route takes (such as a 3D model's forward axis) can be set from a settings route.
 - **The matte check sees pale on pale:** a pale edge left from the background on a pale subject is caught, measured against the matte background recorded in provenance.
 - **Generic 3D checks in core:** every model's container, budgets, bounds, rig and clips, so a target's own validator adds only what the game owns.
-- **Gate:** on the release candidate, the game makes a set of static props and structures and one rigged, animated character from photo-referenced turnarounds. Each passes the game's own checks and loads in its engine, its art tools carry no workaround for anything above, and the measures below hold on those runs.
+- **Audio any engine can read:** a picked sound's loop points, tempo, loudness and variant set are documented hand-off fields, as 3D's are, and the target gets the renditions it asks for. Godot's preset stays one reader of them.
+- **Gate:** on the release candidate, the game makes a set of static props and structures one rigged, animated character from photo-referenced turnarounds, and a simple soundtrack with its characters' sounds. Each passes the game's own checks and loads or plays in its engine, its art tools carry no workaround for anything above, and the measures below hold on those runs.
 
 ### Phase 5: first public release
 
 - **Positioning and launch:** say plainly what it is and who it's for, and list it where developers look for agent tools: skills and MCP directories.
 - **Learning material:** the quick start and the skills, with the launch guide's example project, timed on a fresh machine from the packed release by an automated run.
 - **Community:** issue templates and one place for feedback. Outside pull requests wait until after 1.0.
-- **The name and the law:** a trademark search on Assetgrove, and what the EU AI Act's Article 50 asks of Assetgrove itself, as distinct from its users, both recorded in [decisions.md](decisions.md).
 - **References point one way:** games that use Assetgrove may show it off in their own demos and skills; Assetgrove's own material never points at them.
 - **1.0.0 on npm:** core and every pack, attested and tagged.
 
@@ -230,6 +230,7 @@ These are real, but not needed for the north star:
 - route packs: ComfyUI, whose graphs are treated as code; image-to-3D through fal beside Tripo; a free local pre-check for vision QA;
 - confirmation proven in more harnesses: Codex, GitHub Copilot CLI and Cursor;
 - walkthrough videos;
+- a trademark search on the name, and what the EU AI Act's Article 50 asks of Assetgrove itself;
 - winged and legless rig presets;
 - presets for Unreal, GameMaker, Tiled and LDtk;
 - style training through a vendor's route;
@@ -275,7 +276,7 @@ What we tell users, plainly:
 - AI output may not be protected by copyright where you live;
 - what you may do with the output depends on the model's terms, which Assetgrove records but doesn't change.
 
-Two questions are answered before 1.0, in Phase 5: a trademark search on the name, and what the EU AI Act's Article 50 asks of Assetgrove itself, as distinct from its users.
+Two questions are left until after 1.0: a trademark search on the name, and what the EU AI Act's Article 50 asks of Assetgrove itself, as distinct from its users.
 
 ## Split out, rename or move
 
@@ -307,7 +308,7 @@ What stays out of the repository: run costs, decisions about other projects, and
 
 | Measure | 1.0 bar | How it's measured |
 | --- | --- | --- |
-| Our games succeed unaided | The Phase 4 gate: props, structures and a rigged character made on the release candidate, passing the game's own checks, with no workaround in its art tools | That game's checks and run records |
+| Our games succeed unaided | The Phase 4 gate: props, structures, a rigged character, a soundtrack and character sounds made on the release candidate, passing the game's own checks, with no workaround in its art tools | That game's checks and run records |
 | Time to the first committed asset | 10 minutes or less, given Godot, Git and one provider key | A fresh machine, the quick start only, from the packed release, timed by an automated run with a scripted pick |
 | Engine import without manual steps | Every preset's test project, and every pick in our own games | CI on a pinned Godot, and the game's own import checks |
 | Picks per request | At least 70%, at or under the cost bar | Run records |
@@ -345,7 +346,7 @@ The biggest risk is reputational: an AI-art tool under the Clockgrove name meets
 | Risk | What could happen | How we handle it |
 | --- | --- | --- |
 | AI-art backlash | Clockgrove is seen as "the AI art people", and the work is dismissed on sight | The name stays under Clockgrove by choice. Positioning says plainly what it is; disclosure by default; the prompt policy; records that show a person picked every asset |
-| The name | Assetgrove fails its trademark check, and the project has to be renamed | The search runs in Phase 5, before anything is published to npm |
+| The name | Assetgrove fails its trademark check, and the project has to be renamed | The search runs after 1.0; a rename then costs a package move |
 | Controls promised beyond what holds | A user trusts a cap the agent could get round | The PRD and the docs promise only what holds: the limit at the provider, and best-effort for the rest |
 | A shared file runs code | A stranger's style bible or preset runs commands on a developer's machine | Phase 1's gate, over the full list of places a file can name a command or an endpoint |
 | Provider terms | A developer ships output their plan doesn't allow commercially | No declared grant, no hand-off. Terms and their date are recorded per asset |
