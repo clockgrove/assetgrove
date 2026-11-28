@@ -72,6 +72,8 @@ export async function rerig(
     settings,
     character,
     rig,
+    profile,
+    spec,
     // A re-rig keeps the handed-off model's own record (look-dev's groom, say).
     keepAssetExtras: true,
   });

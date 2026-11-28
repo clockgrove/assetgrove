@@ -49,7 +49,8 @@ import type {
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { CHARACTER_3D_KIND, characterSpec, model3dSettings } from "../profile.ts";
-import { budgetChecks, qaPassed, validatorCheck } from "../qa.ts";
+import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
+import { qaPassed, validatorCheck } from "../qa.ts";
 import {
   TURNTABLE_VIEWS,
   closeUpCamera,
@@ -1144,6 +1145,7 @@ export async function lookDev(
   }
   characterSpec(spec);
   const settings = model3dSettings(profile);
+  coreModelSettings(profile, spec);
   const look = lookdevSettings(profile);
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
@@ -1738,7 +1740,21 @@ export async function lookDev(
   reasons.push(
     await validatorCheck(raw, Object.fromEntries(sidecars.map((s) => [s.name, s.bytes]))),
   );
-  reasons.push(...budgetChecks(measures, settings));
+  const missingClips = (provenance.parameters as Record<string, unknown> | undefined)?.[
+    "missingClips"
+  ];
+  reasons.push(
+    ...(await coreModelChecks({
+      bytes: raw,
+      profile,
+      spec,
+      resources: Object.fromEntries(sidecars.map((s) => [s.name, s.bytes])),
+      ...(rig && { rig }),
+      ...(Array.isArray(missingClips) && {
+        missing: missingClips as Array<{ family: string; why?: string }>,
+      }),
+    })),
+  );
 
   // Markings: each identity marking in the lit after renders against the matching turnaround view.
   const markingMeasures: MarkingMeasure[] = [];

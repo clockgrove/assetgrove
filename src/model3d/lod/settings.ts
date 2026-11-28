@@ -124,6 +124,26 @@ function tierOf(name: string, tier: unknown, tierClass: string | undefined): Tie
   return out;
 }
 
+/**
+ * One tier's limits, `model3d.tiers.<name>` (under the spec's `tierClass` when the tier declares
+ * its limits per class); throws an InputError when the tier, or its class, is not declared.
+ */
+export function tierBudget(
+  profile: TargetProfile,
+  name: string,
+  tierClass: string | undefined,
+): TierBudget {
+  const raw = profile.model3d?.tiers;
+  if (raw !== undefined && !isObject(raw)) throw new InputError("model3d.tiers must be an object");
+  if (raw === undefined || !Object.hasOwn(raw, name)) {
+    const declared = raw === undefined ? [] : Object.keys(raw);
+    throw new InputError(
+      `the spec's tier "${name}" is not declared in model3d.tiers (declared: ${declared.join(", ") || "none"})`,
+    );
+  }
+  return tierOf(name, raw[name], tierClass);
+}
+
 function tiersOf(raw: unknown, tierClass: string | undefined): TierBudget[] {
   if (raw === undefined) return [];
   if (!isObject(raw)) throw new InputError("model3d.tiers must be an object");

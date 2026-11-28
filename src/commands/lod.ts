@@ -73,7 +73,7 @@ a one-candidate run that pick hands off. No model is called and nothing is spent
       const files = need(args, { run: "--run", candidate: "--candidate" });
       result = await lodChain({
         run: { dir: resolve(files.run), candidate: files.candidate },
-        ...(profile && { profile: profile.value }),
+        ...(profile && { profile: profile.value, profileDir: profile.dir }),
         runsDir,
       });
     } else {
@@ -91,6 +91,7 @@ a one-candidate run that pick hands off. No model is called and nothing is spent
         spec: spec.value,
         specDir: spec.dir,
         profile: profile!.value,
+        profileDir: profile!.dir,
         runsDir,
       });
     }

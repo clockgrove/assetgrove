@@ -50,6 +50,10 @@ export interface AssetSpec {
   clips?: string[];
   /** `character-3d`: the standing height in metres the model is scaled to; unset keeps its size. */
   heightM?: number;
+  /** `character-3d`: the quality tier (`model3d.tiers.<tier>`) whose budgets the model is checked against; unset uses `model3d.budgets`. */
+  tier?: string;
+  /** `character-3d`: the class (`character`, `prop`) a class-nested tier's budgets are read under. */
+  tierClass?: string;
 }
 
 export interface BibleReference {

@@ -3,12 +3,13 @@
  * generated clips, and checked (the wave 0 checks plus contact, joint limits and skinning per clip),
  * with its turntable and walk renders. Shared by `stage` and `assetgrove rig`.
  */
-import type { Reason } from "../../types.ts";
+import type { AssetSpec, Reason, TargetProfile } from "../../types.ts";
 import { sha256 } from "../../request.ts";
 import type { Glb } from "../glb.ts";
 import { FRAMES_PER_CLIP } from "../profile.ts";
 import type { CharacterSpec, ResolvedModel3d } from "../profile.ts";
-import { budgetChecks, clipChecks, hierarchyCheck, skeletonCheck, validatorCheck } from "../qa.ts";
+import { coreModelChecks } from "../core-checks.ts";
+import { clipChecks, hierarchyCheck, skeletonCheck, validatorCheck } from "../qa.ts";
 import { endsCheck } from "./qa.ts";
 import { renderTurntable } from "../render.ts";
 import type { TurntableFrame } from "../render.ts";
@@ -44,6 +45,9 @@ export async function riggedCandidate(options: {
   settings: ResolvedModel3d;
   character: CharacterSpec;
   rig: LoadedRig;
+  /** The target profile and the spec, for core's model checks (src/model3d/core-checks.ts). */
+  profile: TargetProfile;
+  spec: AssetSpec;
   /**
    * The source's external images by `uri` (a look-dev'd model's groom maps, beside it), so the
    * validator can resolve them and the texture budget can measure them.
@@ -86,7 +90,16 @@ export async function riggedCandidate(options: {
   const reasons: Reason[] = [
     await validatorCheck(rigged.bytes, options.resources),
     hierarchyCheck(written, measures),
-    ...budgetChecks(measures, settings),
+    ...(await coreModelChecks({
+      bytes: rigged.bytes,
+      profile: options.profile,
+      spec: options.spec,
+      ...(options.resources && { resources: options.resources }),
+      rig,
+      missing: rigged.missing,
+      // clipChecks below checks each clip, and more strictly.
+      clips: false,
+    })),
     skeletonCheck(measures),
     ...clipChecks(written, planned, rigged.missing, settings, height),
     // A one-shot starts and ends on its idle's pose, held to the loop tolerance.

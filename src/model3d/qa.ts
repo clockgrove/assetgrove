@@ -1,11 +1,11 @@
 /**
- * QA of a 3D character candidate, all before the pick: the Khronos glTF validator, the target's
- * budgets, the skeleton and its clips, and loop closure. Each check is one reason.
+ * QA of a 3D character candidate, all before the pick: the Khronos glTF validator, the skeleton and
+ * its clips, and loop closure. Each check is one reason. The container, budgets, bounds and rig
+ * template are core's model checks (src/model3d/core-checks.ts).
  */
 import { validateBytes, version as validatorVersion } from "gltf-validator";
 import type { Reason } from "../types.ts";
 import type { Glb } from "./glb.ts";
-import { BUDGET_KEYS } from "./profile.ts";
 import type { ResolvedModel3d } from "./profile.ts";
 import { clips, loopError, samplePose } from "./scene.ts";
 import type { Measures } from "./scene.ts";
@@ -43,30 +43,6 @@ export async function validatorCheck(
     `Khronos glTF validator ${validatorVersion()}: ${numErrors} error(s), ${numWarnings} warning(s)` +
       (detail ? `: ${detail}` : ""),
   );
-}
-
-/** One reason per budget: over budget fails with the measured value. */
-export function budgetChecks(measures: Measures, settings: ResolvedModel3d): Reason[] {
-  return BUDGET_KEYS.map((key) => {
-    const measured = measures[key];
-    const budget = settings.budgets[key];
-    if (key === "textureMaxPx" && measures.unmeasuredImages.length > 0) {
-      return deterministic(
-        `budget-${key}`,
-        false,
-        `${key} not measured: the size of image(s) ${measures.unmeasuredImages.join(", ")} cannot be read ` +
-          `(an external uri or an unknown format), so the budget of ${budget} cannot be checked`,
-      );
-    }
-    const within = measured <= budget;
-    return deterministic(
-      `budget-${key}`,
-      within,
-      within
-        ? `${key} ${measured} within ${budget}`
-        : `${key} ${measured} over the budget of ${budget}`,
-    );
-  });
 }
 
 export function hierarchyCheck(glb: Glb, measures: Measures): Reason {

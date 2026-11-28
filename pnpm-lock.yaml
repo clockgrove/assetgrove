@@ -202,6 +202,9 @@ importers:
       '@elevenlabs/elevenlabs-js':
         specifier: 2.80.0
         version: 2.80.0
+      '@gltf-transform/core':
+        specifier: 4.5.1
+        version: 4.5.1
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -257,9 +260,6 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.14.0)
-      '@gltf-transform/core':
-        specifier: 4.5.1
-        version: 4.5.1
       '@gltf-transform/extensions':
         specifier: 4.5.1
         version: 4.5.1

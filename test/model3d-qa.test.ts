@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseGlb } from "../src/model3d/glb.ts";
+import { coreModelChecks } from "../src/model3d/core-checks.ts";
+import { parseGlb, writeGlb } from "../src/model3d/glb.ts";
 import type { ResolvedModel3d } from "../src/model3d/profile.ts";
-import { budgetChecks, clipChecks } from "../src/model3d/qa.ts";
-import { measure, normalize } from "../src/model3d/scene.ts";
-import type { Reason } from "../src/types.ts";
+import { clipChecks } from "../src/model3d/qa.ts";
+import { normalize } from "../src/model3d/scene.ts";
+import type { Reason, TargetProfile } from "../src/types.ts";
 import { syntheticCharacter } from "./fixtures/glb.ts";
 
 const SETTINGS: ResolvedModel3d = {
@@ -64,24 +65,26 @@ test("loop translation error is compared in metres, after the root's scale", () 
   assert.match(loop.reason, /0\.0250 m \(tolerance 0\.0500 m\)/);
 });
 
-test("an image whose size cannot be read fails the texture budget instead of passing as 0", () => {
+test("an image whose size cannot be read fails the texture budget instead of passing as 0", async () => {
+  const profile = {
+    name: "t",
+    model3d: { format: "glb", units: "m", budgets: SETTINGS.budgets },
+  } as unknown as TargetProfile;
+  const spec = { kind: "character-3d", assetId: "a", gait: "quadruped" };
+  const textureCheck = async (glb: ReturnType<typeof parseGlb>) =>
+    reason(await coreModelChecks({ bytes: writeGlb(glb), profile, spec }), "budget-textureMaxPx");
+
   const byUri = parseGlb(syntheticCharacter());
   byUri.json.images = [{ uri: "texture.png" }];
-  const uriCheck = reason(budgetChecks(measure(byUri), SETTINGS), "budget-textureMaxPx");
+  const uriCheck = await textureCheck(byUri);
   assert.equal(uriCheck.passed, false);
   assert.match(uriCheck.reason, /not measured.*image\(s\) 0/);
 
   const unknown = parseGlb(syntheticCharacter());
   unknown.json.images = [{ bufferView: 0, mimeType: "image/ktx2" }];
-  assert.equal(
-    reason(budgetChecks(measure(unknown), SETTINGS), "budget-textureMaxPx").passed,
-    false,
-  );
+  assert.equal((await textureCheck(unknown)).passed, false);
 
-  const measured = reason(
-    budgetChecks(measure(parseGlb(syntheticCharacter({ textureSize: 16 }))), SETTINGS),
-    "budget-textureMaxPx",
-  );
+  const measured = await textureCheck(parseGlb(syntheticCharacter({ textureSize: 16 })));
   assert.equal(measured.passed, true, measured.reason);
   assert.equal(measured.reason, "textureMaxPx 16 within 2048");
 });
