@@ -13,6 +13,7 @@ import {
 } from "../src/animation/fix.ts";
 import type { FixFrameOptions } from "../src/animation/fix.ts";
 import { animationQa } from "../src/animation/qa.ts";
+import { matteBackground } from "../src/animation/halo.ts";
 import { postprocessFrames } from "../src/postprocess.ts";
 import { joinStrip, splitStrip } from "../src/animation/strip.ts";
 import { registrationPin, templateFor, templatesFor } from "../src/animation/templates.ts";
@@ -198,6 +199,9 @@ test("provenance records the call, the fix and the frame transform", async () =>
     model: record.model,
     requestId: record.requestId,
   });
+  // The edited frame was opaque, so it was matted: its matte's background is recorded after the
+  // edit, for the edge-halo check to measure its fringe against.
+  assert.equal(matteBackground(p.frames?.[2]?.transforms), "#f5f3ee");
   assert.equal(p.frames?.[1]?.transforms.length, 0);
   assert.ok(p.steps?.some((s) => s.op === "register"));
 });
