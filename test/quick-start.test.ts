@@ -51,6 +51,16 @@ test("the marker list is the only difference: an unknown, unused or repeated mar
   );
 });
 
+test("a block in another shell language is refused, not skipped", () => {
+  for (const fence of ["```bash", "```shell", "```console", "```zsh", "~~~sh", "``` bash"])
+    assert.throws(
+      () => docCommands(`\`\`\`sh\necho a\n\`\`\`\n${fence}\necho b\n${fence.slice(0, 3)}\n`),
+      /the timed run reads only ```sh blocks/,
+    );
+  assert.doesNotThrow(() => docCommands(doc));
+  assert.deepEqual(docCommands("```json\n{}\n```\n```sh\necho a\n```\n"), [{ doc: "echo a" }]);
+});
+
 test("the quick start installs this checkout's tarballs, commits once, then imports in Godot", () => {
   const commands = docCommands(doc).map((command) => command.doc);
   const install = commands[0]!;

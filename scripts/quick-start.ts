@@ -64,10 +64,25 @@ export interface DocCommand {
   mark?: string;
 }
 
-/** The doc's `sh` blocks' lines, in order: continuations joined, blank lines left out. */
+/**
+ * A fence the run would not read that still holds shell: another shell language's tag, or a `~~~`
+ * fence. The doc writes its commands in ```sh blocks only, so none can be skipped unseen.
+ */
+const OTHER_SHELL_FENCE =
+  /^[ \t]*(?:```[ \t]*(?:bash|shell|zsh|console|terminal|shell-?session|sh-session)\b|~~~[ \t]*(?:sh|bash|shell|zsh|console|terminal|shell-?session|sh-session)\b).*$/gim;
+
+/**
+ * The doc's `sh` blocks' lines, in order: continuations joined, blank lines left out. Throws on a
+ * block in another shell language, which the run would otherwise skip while the doc still lists it.
+ */
 export function docCommands(markdown: string): DocCommand[] {
   const commands: DocCommand[] = [];
   const text = markdown.replace(/\r\n/g, "\n");
+  const other = [...text.matchAll(OTHER_SHELL_FENCE)].map((fence) => fence[0].trim());
+  if (other.length > 0)
+    throw new Error(
+      `The quick start opens ${other.join(", ")}: the timed run reads only \`\`\`sh blocks, so write its commands in those`,
+    );
   for (const block of text.matchAll(/^[ \t]*```sh\n([\s\S]*?)^[ \t]*```/gm))
     for (const raw of block[1]!.replace(/[ \t]*\\\n\s*/g, " ").split("\n")) {
       const doc = raw.trim();
