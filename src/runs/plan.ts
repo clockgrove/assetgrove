@@ -22,7 +22,7 @@ import type { PromptPart, PromptPolicyRecord } from "../policy/text.ts";
 import { PROMPT_POLICY_BAR_RATES, promptPolicyCut } from "../policy/cuts.ts";
 import type { PromptPolicyCut } from "../policy/cuts.ts";
 import { PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
-import type { Route } from "../routes.ts";
+import type { Route, RouteOptions } from "../routes.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import type { NearMatch, NearMatchOutcome } from "../search/near-match.ts";
 import { runDirOf } from "./dir.ts";
@@ -38,6 +38,8 @@ export interface PlanJob {
   estimatedCostUsd: number;
   /** The route's options where they differ from its provider's default route, so they enter the request digest; absent otherwise. */
   providerOptions?: Record<string, Record<string, unknown>>;
+  /** The route's settable fields where they differ from its provider's default route (`keyedRouteOptions`); absent otherwise, so the digest is unchanged. */
+  routeOptions?: RouteOptions;
   /** The typed per-call parameters the calls pass (the palette by path); absent when none, so the digest is unchanged. */
   parameters?: PlannedCallParameters;
 }
@@ -177,6 +179,7 @@ export function jobOf(operation: string, route: Route, count = 1): PlanJob {
     ...(route.keyedProviderOptions !== undefined && {
       providerOptions: route.keyedProviderOptions,
     }),
+    ...(route.keyedRouteOptions !== undefined && { routeOptions: route.keyedRouteOptions }),
   };
 }
 
@@ -217,12 +220,15 @@ export function jobsOf(
 function optionsOf(
   routes: Record<string, Route>,
   operation: string,
-): Pick<PlanJob, "providerOptions"> {
+): Pick<PlanJob, "providerOptions" | "routeOptions"> {
   try {
-    const options = Object.hasOwn(routes, operation)
-      ? routes[operation]?.keyedProviderOptions
-      : undefined;
-    return options === undefined ? {} : { providerOptions: options };
+    const route = Object.hasOwn(routes, operation) ? routes[operation] : undefined;
+    return {
+      ...(route?.keyedProviderOptions !== undefined && {
+        providerOptions: route.keyedProviderOptions,
+      }),
+      ...(route?.keyedRouteOptions !== undefined && { routeOptions: route.keyedRouteOptions }),
+    };
   } catch {
     return {};
   }
@@ -248,6 +254,7 @@ export function mergeJobs(jobs: readonly PlanJob[]): PlanJob[] {
         m.model === job.model &&
         m.estimatedCostUsd === job.estimatedCostUsd &&
         canonicalJson(m.providerOptions) === canonicalJson(job.providerOptions) &&
+        canonicalJson(m.routeOptions) === canonicalJson(job.routeOptions) &&
         canonicalJson(m.parameters) === canonicalJson(job.parameters),
     );
     if (same) same.count += job.count;

@@ -157,6 +157,7 @@ export class Caller {
       ...(route.keyedProviderOptions !== undefined && {
         providerOptions: route.keyedProviderOptions,
       }),
+      ...(route.keyedRouteOptions !== undefined && { routeOptions: route.keyedRouteOptions }),
       ...(keyedParameters !== undefined && { parameters: keyedParameters }),
     });
     const journaled = callKey === undefined ? undefined : journal?.read(callKey);

@@ -357,7 +357,8 @@ async function fileInput(path: string, what: string): Promise<PlanInput> {
 /**
  * What a route contributes to the resolution hash: everything that decides money, a grant or the
  * call's identity. Provider options enter only where they differ from the default route's (the
- * route's `keyedProviderOptions`), so a plan on default options keeps the hash it always had.
+ * route's `keyedProviderOptions`), and so do the settable route fields (`keyedRouteOptions`), so a
+ * plan on default options keeps the hash it always had.
  */
 function resolved(value: Route) {
   return {
@@ -370,6 +371,7 @@ function resolved(value: Route) {
     ...(value.keyedProviderOptions !== undefined && {
       providerOptions: value.keyedProviderOptions,
     }),
+    ...(value.keyedRouteOptions !== undefined && { routeOptions: value.keyedRouteOptions }),
   };
 }
 
