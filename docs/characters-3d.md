@@ -79,6 +79,8 @@ Also available:
    - Otherwise one `reference-view` call (decisions role, `perplexity/pplx-decider-v1.2`, $0.001 estimate) is shown the image and its role and chooses among those views. Its answer is in that call's provenance record: `decision.question: "choice"` and the chosen view as `label`, always; `value` and `raw` (the chosen view's probability) and `probabilities` (one per view) only when the model reports one. No reported probability is recorded as absent, not as certainty.
    - The answer is cached by the image's sha256 in `<stateDir>/reference-views/<sha256>.json`, and in memory for a run, so a later request makes no call for it.
 
+   To make these references from photos of the subject, run [`turnaround`](turnaround.md) and `pick` a candidate: it writes the views as the bible's anchors, with `front` among them.
+
    The view calls are part of the request's forecast, once per request and not per candidate (`perRequest` in `stage`'s plan). The forecast counts every reference with no declared view, whether or not the cache holds it.
 
    A request whose references show no `front` view is refused (exit 2) after the view calls and before the first expensive call. A `sheet` does not count as a front view. The error names each reference and what it was judged, or declared, to show.

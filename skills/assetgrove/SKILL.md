@@ -39,6 +39,8 @@ Only a person:
 2. `stage --json` to generate and stage candidates. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal); give the person the id and run it again once they have.
 3. Hand the run directory and candidate IDs to the human.
 
+To make a subject's references from photos, run `turnaround --dry-run --json` with `--subject` and each `--photo`, then `turnaround --json` once the person confirms the spend. Show the person `contact.png` in the run directory; they `pick --run <run> --candidate <id>` (no `--target`), which writes the views and the subject's identity lock into the bible. Later `stage`, `generate-sheet` and `plan` of that subject send the views as references and score against the lock, and a `character-3d` `stage` reads them as its approved turnaround. Photos are read where they are and go only to the edit route's provider; what a photo shows is the person's responsibility, since the prompt policy cannot judge an image. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+
 Once a person has picked, they review with `review`, approve with `approve` (never under headless settings), adopt hand edits with `library adopt` and edit cards with `card edit`; agents run none of the confirmed ones.
 
 To suggest metadata without changing a card, use `card describe <address> --propose` after checking its `--dry-run` forecast. Give the resulting proposal path and suggested fields to the person. They apply a description, vocabulary labels or both with `card accept <proposal> --field description` and/or `--field labels`, through human confirmation. Unselected fields keep their values; conflicting edits, stale media and labels outside the current vocabulary are refused.
@@ -47,7 +49,7 @@ To set up a target repository, run `init`, then walk the person through the step
 
 ## Commands
 
-Every command, with its options and the MCP tool that serves it, is in [the command reference](references/commands.md). Paid commands reserve every call against the run's cap (see [Environment](#environment)) and against the spend ledger (see [Environment](#environment)). Commands that stage write under `.assetgrove/` in the working directory by default; only `init`, `bible preset`, `migrate`, `pick` and `write-families` write into the target.
+Every command, with its options and the MCP tool that serves it, is in [the command reference](references/commands.md). Paid commands reserve every call against the run's cap (see [Environment](#environment)) and against the spend ledger (see [Environment](#environment)). Commands that stage write under `.assetgrove/` in the working directory by default; only `init`, `bible preset`, `migrate`, `pick` and `write-families` write into the target (`pick` of a turnaround run writes beside the bible).
 
 ## Hand-off presets
 
