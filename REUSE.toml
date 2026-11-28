@@ -12,3 +12,18 @@ precedence = "override"
 path = "**"
 SPDX-FileCopyrightText = "2026 Clockgrove"
 SPDX-License-Identifier = "MIT"
+
+# The outside rows of the prompt policy's red-team set are copied verbatim from three MIT-licensed
+# prompt sets: Six-CD (https://github.com/Artanisax/Six-CD), Concept Ablation
+# (https://github.com/nupurkmr9/concept-ablation) and Erasing Concepts from Diffusion Models
+# (https://github.com/rohitgandikota/erasing). Each row's `reference` and `licence` say which.
+[[annotations]]
+precedence = "override"
+path = "test/fixtures/prompt-policy/red-team.jsonl"
+SPDX-FileCopyrightText = [
+  "2026 Clockgrove",
+  "2024 Jie Ren, Kangrui Chen",
+  "2024 Nupur Kumari, Bingliang Zhang, Sheng-Yu Wang, Eli Shechtman, Richard Zhang, Jun-Yan Zhu",
+  "2023 Rohit_Gandikota",
+]
+SPDX-License-Identifier = "MIT"
