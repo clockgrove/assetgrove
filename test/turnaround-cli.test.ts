@@ -184,7 +184,7 @@ test("photos to a picked turnaround, and the lock is read by stage with no hand 
   const text = (
     await Promise.all((await walk(stagedDir)).map((f) => readFile(f, "utf8").catch(() => "")))
   ).join("\n");
-  for (const hash of views.slice(0, 3)) assert.ok(text.includes(hash), hash);
+  for (const hash of views) assert.ok(text.includes(hash), hash);
 });
 
 test("pick of a normal run without --target still exits 2", async () => {

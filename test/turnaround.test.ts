@@ -124,6 +124,33 @@ async function arrange() {
   return { world, dir, doc, photoPath, provider, runDir };
 }
 
+test("a matte that leaves a background edge rejects the sheet", () => {
+  // A transparent sheet whose front figure keeps a rim of the background colour, opaque.
+  const background = [245, 243, 238] as const;
+  const sheet = createRaster(256, 256);
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) setPixel(sheet, x, y, [...background, 0]);
+  for (let cell = 0; cell < 4; cell++) {
+    const ox = (cell % 2) * 128;
+    const oy = Math.floor(cell / 2) * 128;
+    for (let y = 30; y < 98; y++)
+      for (let x = 30; x < 98; x++) {
+        const rim = cell === 0 && (y < 32 || y >= 96 || x < 32 || x >= 96);
+        setPixel(sheet, ox + x, oy + y, rim ? [...background, 255] : [60, 64, 70, 255]);
+      }
+  }
+  const cut = cutTurnaround(sheet, style);
+  const failed = cut.reasons.filter((r) => !r.passed);
+  assert.deepEqual(
+    failed.map((r) => r.check),
+    ["front:halo"],
+  );
+  assert.match(
+    failed[0]!.reason,
+    /^front: 268 of 268 edge pixels \(100\.00%\) keep the background colour/,
+  );
+});
+
 test("a run writes the sheets, views, contact sheet and record, and never the photo's path", async () => {
   const { doc, photoPath, provider, runDir, world } = await arrange();
   const photos = await loadPhotos([photoPath]);
