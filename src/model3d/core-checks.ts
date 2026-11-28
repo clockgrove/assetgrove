@@ -153,7 +153,8 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
     // glTF-Transform reads the chunks, the JSON and the resources it names.
     read = await new MemoryIO(files).readAsJSON(MODEL);
     const version = (read.json.asset as { version?: unknown } | undefined)?.version;
-    if (version !== "2.0") throw new Error(`asset.version is ${JSON.stringify(version)}, not "2.0"`);
+    if (version !== "2.0")
+      throw new Error(`asset.version is ${JSON.stringify(version)}, not "2.0"`);
   } catch (error) {
     return [
       deterministic(

@@ -250,12 +250,14 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
   );
   for (const check of [
     "gltf-validator",
+    "glb-container",
     "mesh-hierarchy",
     "budget-triangles",
     "budget-textureMaxPx",
     "budget-materials",
     "budget-bones",
     "budget-lods",
+    "bounds",
     "skeleton",
     "clip-idle",
     "loop-idle",
@@ -324,6 +326,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
   ]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   const out = doc(picked);
+  // The target's validator still runs at pick, after core's model checks passed at stage.
   assert.equal(out["validator"].accepted, true, out["validator"].output);
   const manifest = JSON.parse(
     await readFile(join(w.target, "characters/fern/manifest.json"), "utf8"),
@@ -600,4 +603,9 @@ test("a profile without model3d, or a spec without a gait, is refused before any
   const g = await cli(["stage", ...noGait.base, "--dry-run", "--json"]);
   assert.equal(g.code, 2);
   assert.match(doc(g)["error"].message, /gait quadruped or biped/);
+  // A tier the profile does not declare, whose budgets core would check the model against.
+  const noTier = await world({ tier: "phone", tierClass: "character" });
+  const t = await cli(["stage", ...noTier.base, "--dry-run", "--json"]);
+  assert.equal(t.code, 2, t.stdout + t.stderr);
+  assert.match(doc(t)["error"].message, /tier "phone" is not declared in model3d\.tiers/);
 });

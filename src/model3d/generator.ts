@@ -47,13 +47,7 @@ import type { ViewedReference } from "./views.ts";
 import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
 import { CHARACTER_3D_KIND, FRAMES_PER_CLIP, characterSpec, model3dSettings } from "./profile.ts";
 import type { CharacterSpec } from "./profile.ts";
-import {
-  clipChecks,
-  hierarchyCheck,
-  qaPassed,
-  skeletonCheck,
-  validatorCheck,
-} from "./qa.ts";
+import { clipChecks, hierarchyCheck, qaPassed, skeletonCheck, validatorCheck } from "./qa.ts";
 import { renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
 import { profileSha256, riggedCandidate } from "./rig/candidate.ts";

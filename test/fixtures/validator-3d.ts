@@ -1,5 +1,6 @@
 /**
- * A synthetic target validator for 3D characters, standing in for a target repository's own.
+ * A synthetic target validator for 3D characters, standing in for a target repository's own. It
+ * checks only what the game owns: core has already checked the model itself.
  * Usage: node validator-3d.ts <manifest path relative to the cwd>. Exit 0 accepts; 1 lists failures.
  */
 import { createHash } from "node:crypto";
@@ -18,10 +19,8 @@ if (m["contentHash"] !== hash) fail("contentHash", `${m["contentHash"]} is not $
 if (m["review"]?.status !== "pending") fail("review", "must be pending");
 if (!["MIT", "CC-BY-4.0"].includes(m["license"])) fail("license", m["license"]);
 if (m["license"] === "CC-BY-4.0" && !m["credit"]) fail("credit", "CC BY needs a credit line");
-const budgets = { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 };
-for (const [key, max] of Object.entries(budgets)) {
-  if (!(m["model"]?.[key] <= max)) fail(`budget ${key}`, `${m["model"]?.[key]} > ${max}`);
-}
+// The container, budgets, bounds, rig and clips are core's model checks (docs/characters-3d.md);
+// a target's validator keeps only what its game owns: the manifest, licence, credit and ground.
 if (!Array.isArray(m["model"]?.clips)) fail("clips", "missing");
 if (!(m["model"]?.bounds?.min?.[1] >= -1e-6)) fail("ground", "the model is below the ground");
 
