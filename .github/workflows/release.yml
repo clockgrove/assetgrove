@@ -8,7 +8,8 @@ name: Release
 # version (and, for core, a tag) that already exists, and attests the tarball; verify installs and runs
 # each on Linux, macOS and Windows. publish runs only when asked, only for a package already on the
 # registry, and only after the owner approves it in the npm-release environment; a package's first
-# version is published by hand from the verified artifact.
+# version is published by hand from the verified artifact. quick-start times docs/quick-start.md from
+# core's and the Godot pack's tarballs on every run (quick-start.yml, docs/release.md).
 on:
   workflow_dispatch:
     inputs:
@@ -59,6 +60,9 @@ jobs:
           echo "$targets"
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "publishable=$(node -p 'JSON.stringify(JSON.parse(process.argv[1]).filter((t) => t.onRegistry))' "$targets")" >> "$GITHUB_OUTPUT"
+
+  quick-start:
+    uses: ./.github/workflows/quick-start.yml
 
   pack:
     needs: plan
