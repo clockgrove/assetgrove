@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and feedback
+    url: https://github.com/clockgrove/assetgrove/discussions
+    about: Ask a question, share feedback or talk through an idea.
+  - name: Security vulnerability
+    url: https://github.com/clockgrove/assetgrove/security/advisories/new
+    about: Report a suspected vulnerability privately, as SECURITY.md describes.
