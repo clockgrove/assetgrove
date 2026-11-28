@@ -34,6 +34,8 @@ Keep the per-change checks light. A change runs `pnpm check` and the change suit
 
 Tests use a scripted generation provider and never call a real model by default. Real-provider checks are opt-in and skip cleanly without a key.
 
+Run tests with `pnpm test <files>` (or `pnpm test` for the whole suite), never bare `node --test`: `pnpm test` turns on Node's compile cache and runs at most min(4, cores - 1) test files at a time (`ASSETGROVE_TEST_CONCURRENCY` overrides it), so the suite starts fast and doesn't flood a shared machine.
+
 A change (pull request and merge queue) runs the suite on Linux only. The release suite (`release-suite.yml`) runs it on Linux, macOS and Windows for each release, weekly and when dispatched. Write code and tests that hold on all three:
 
 - Compare files and folders by real path, never by the path as typed. macOS keeps its temp folder behind a symlink (`/var` is `/private/var`) and Windows can hand back an 8.3 short name, so a typed path and Git's top level differ for the same folder.
