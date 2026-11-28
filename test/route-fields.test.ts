@@ -14,7 +14,7 @@ import { test } from "node:test";
 import { Budget } from "../src/budget.ts";
 import { Caller } from "../src/calls.ts";
 import { ScriptedProvider } from "../src/gateway/scripted.ts";
-import { gatewayAdapter, tripoAdapter } from "../src/providers/adapter.ts";
+import { gatewayAdapter, stabilityAdapter, tripoAdapter } from "../src/providers/adapter.ts";
 import { ROUTE_FIELDS, defaultRoutes, resolveRoute } from "../src/routes.ts";
 import type { Route, Routes } from "../src/routes.ts";
 import { Journal, callKey, withRunScope } from "../src/runs/journal.ts";
@@ -107,6 +107,13 @@ test("every settable field of a core route is accepted in a settings route and k
     size: "512x512",
   });
   assert.equal(still.size, "512x512");
+  const edit = resolve("edit", {
+    provider: "gateway",
+    model: "bfl/flux-kontext-pro",
+    supportsSeed: false,
+  });
+  assert.equal(edit.supportsSeed, false, "the override's supportsSeed is kept");
+  assert.equal(resolve("edit").supportsSeed, true, "no setting keeps the default");
   assert.deepEqual(ROUTE_FIELDS, ["size", "supportsSeed", "forward", "library", "rigTypes"]);
 });
 
@@ -224,4 +231,37 @@ test("a route on default fields keeps today's keys; a changed field gets a new k
   assert.ok(keys.includes(old), "the default route keeps today's key byte for byte");
   assert.ok(keys.includes(callKey({ ...fields, routeOptions: { forward: "+z" } })));
   assert.equal(keys.length, 2);
+});
+
+test("a settings route naming an adapter's model route is keyed only on what it changes from that model route", () => {
+  const adapter = {
+    ...stabilityAdapter,
+    modelRoutes: {
+      "stable-audio-small": {
+        model: "stable-audio-small",
+        estimatedCostUsd: 0.01,
+        supportsSeed: false,
+        size: "512x512",
+      },
+    },
+  };
+  const audio = (entry: Record<string, unknown>) =>
+    resolveRoute(
+      {
+        routes: {},
+        roles: { audio: { provider: "stability", model: "stable-audio-small", ...entry } },
+      } as never,
+      "audio",
+      [{ id: "stability", adapter }],
+    );
+  const plain = audio({});
+  assert.equal(plain.size, "512x512");
+  assert.equal(plain.supportsSeed, false);
+  assert.equal(plain.keyedRouteOptions, undefined, "the model route's own fields are its defaults");
+  assert.equal(
+    audio({ size: "512x512" }).keyedRouteOptions,
+    undefined,
+    "restating them keys nothing",
+  );
+  assert.deepEqual(audio({ supportsSeed: true }).keyedRouteOptions, { supportsSeed: true });
 });

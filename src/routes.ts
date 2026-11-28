@@ -1038,8 +1038,8 @@ const STAND_IN_ADAPTER = "scripted";
  * own provider also gets them as `keyedProviderOptions`. The settable route fields (`ROUTE_FIELDS`:
  * `size`, `supportsSeed`, `forward`, `library`, `rigTypes`) follow the same rule field by field: one
  * the override sets replaces the default's, one it leaves out is kept on the same pair and absent on
- * a changed one; those that differ from the default of the route's own provider are its
- * `keyedRouteOptions`. Throws `RouteUnavailableError` when the result names no
+ * a changed one; those that differ from the route's own default (the adapter's model route when the
+ * override names one, else the default of the route's own provider) are its `keyedRouteOptions`. Throws `RouteUnavailableError` when the result names no
  * configured provider whose adapter has the role's capability.
  */
 export function resolveRoute(
@@ -1083,14 +1083,18 @@ export function resolveRoute(
       : undefined;
   };
   let fallback: Route | undefined;
+  /** The route's own default when it is an adapter's model route; else its provider's default. */
+  let keyBase: Route | undefined;
   if (override !== undefined) {
     fallback = defaultOf(override.provider);
     // A model the adapter knows beyond its default carries its own terms, grant and estimate.
     const p = providers.find((q) => q.id === override.provider);
     const known =
       fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
-    if (p !== undefined && known !== undefined)
+    if (p !== undefined && known !== undefined) {
       fallback = { ...structuredClone(known), provider: p.id };
+      keyBase = fallback;
+    }
   } else if (candidates.length > 1) {
     throw new RouteAmbiguousError(
       operation,
@@ -1176,7 +1180,13 @@ export function resolveRoute(
       route.keyedProviderOptions = structuredClone(route.providerOptions);
     }
   }
-  const keyed = keyedRouteOptions(route, defaultOf(route.provider));
+  // A model route's own fields are its defaults: only what the settings change from them is keyed.
+  const keyed = keyedRouteOptions(
+    route,
+    keyBase !== undefined && keyBase.provider === route.provider && keyBase.model === route.model
+      ? keyBase
+      : defaultOf(route.provider),
+  );
   if (keyed !== undefined) route.keyedRouteOptions = keyed;
   const provider = providers.find((p) => p.id === route.provider);
   if (provider === undefined) {
