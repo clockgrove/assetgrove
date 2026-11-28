@@ -48,7 +48,10 @@ const synthetic = fileURLToPath(new URL("./fixtures/synthetic.ts", import.meta.u
 const raster = fileURLToPath(new URL("../src/image/raster.ts", import.meta.url));
 const LOOKDEV_SCRIPT = fileURLToPath(new URL("./fixtures/lookdev-script.ts", import.meta.url));
 const ANIMATION_SCRIPT = fileURLToPath(new URL("./fixtures/animation-script.ts", import.meta.url));
-approve(LOOKDEV_SCRIPT, ANIMATION_SCRIPT);
+const TURNAROUND_SCRIPT = fileURLToPath(
+  new URL("./fixtures/turnaround-script.ts", import.meta.url),
+);
+approve(LOOKDEV_SCRIPT, ANIMATION_SCRIPT, TURNAROUND_SCRIPT);
 const temporary: string[] = [];
 const clients: Client[] = [];
 
@@ -828,6 +831,23 @@ export default {
         bible: join(dir, "bible", "BIBLE.md"),
         profile: join(dir, "profile.json"),
         imports: join(dir, "imports"),
+      };
+    },
+  },
+  {
+    tool: "turnaround",
+    // One candidate: the script draws a clean 2 x 2 sheet for "Candidate 1 of".
+    script: async () => TURNAROUND_SCRIPT,
+    prepare: async () => {
+      const dir = paths.world();
+      const photo = join(work, "turnaround-photo.png");
+      await writeFile(photo, encodePng(drawSubject(64)));
+      return {
+        subject: "fern",
+        photo: [photo],
+        bible: join(dir, "bible", "BIBLE.md"),
+        profile: join(dir, "profile.json"),
+        candidates: 1,
       };
     },
   },
