@@ -252,7 +252,7 @@ Exit 1 is an unexpected internal error; please [report it](https://github.com/cl
 
 ## Status
 
-Pre-1.0 and under active design: commands, file formats and defaults can change between versions, and there is no supported release line yet. Core and its packs are at 0.2.0, a release candidate that its owner has not yet published to npm ([docs/release.md](docs/release.md)). Once it is, a game pins it as a dev dependency (`pnpm add -D --save-exact @clockgrove/assetgrove@<version>`, then `pnpm exec assetgrove`) or runs it once with `npx @clockgrove/assetgrove@<version> --help`. Until then, use a checkout at a pinned commit, as the quick start does. It runs on Node 24, and its test suite runs on Linux, macOS and Windows.
+Pre-1.0 and under active design: commands, file formats and defaults can change between versions, and there is no supported release line yet. Core and its packs are at 0.2.0, a release candidate that its owner has not yet published to npm ([docs/release.md](docs/release.md)). Once it is, a game pins it as a dev dependency (`pnpm add -D --save-exact @clockgrove/assetgrove@<version>`, then `pnpm exec assetgrove`) or runs it once with `npx @clockgrove/assetgrove@<version> --help`. Until then, use a checkout at a pinned commit, as the quick start does. It runs on Node 24, and its test suite runs on Linux, macOS and Windows. Until 1.0, pull requests from outside are not taken: report a bug or ask for a feature with the issue forms, and bring questions and feedback to [Discussions](https://github.com/clockgrove/assetgrove/discussions) ([Getting help](#getting-help)).
 
 ## Develop
 
@@ -263,9 +263,12 @@ Node 24 with pnpm ([docs/decisions.md](docs/decisions.md#language-and-tooling)).
 - `pnpm test` runs offline with a scripted provider and calls no real model. It includes a test that packs the package, installs it in a temp dir from the npm registry and runs it.
 - `pnpm test:real` runs the opt-in real-provider checks, which skip without a key.
 
-## Help, security, contributing, licence
+## Getting help
 
-- **Questions and bugs:** [open an issue](https://github.com/clockgrove/assetgrove/issues). Never include a key or private art.
+- **Questions and feedback:** [GitHub Discussions](https://github.com/clockgrove/assetgrove/discussions).
+- **Bugs:** [open a bug report](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml), with the output of `assetgrove doctor --json`.
+- **Feature requests:** [open a feature request](https://github.com/clockgrove/assetgrove/issues/new?template=feature.yml).
+- Never paste a key, a token or private art in an issue or a discussion.
 - **Security:** report privately, as [SECURITY.md](SECURITY.md) describes.
-- **Contributing:** until 1.0, pull requests from outside contributors are not accepted; issues are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the repository rules in [AGENTS.md](AGENTS.md).
+- **Contributing:** until 1.0, pull requests from outside contributors are not taken. See [CONTRIBUTING.md](CONTRIBUTING.md) and the repository rules in [AGENTS.md](AGENTS.md).
 - **Licence:** [MIT](LICENSE).
