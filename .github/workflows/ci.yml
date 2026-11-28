@@ -20,8 +20,9 @@ permissions:
   contents: read
 
 # check: format, lint and types, on Linux. test: the offline suite. A pull request runs it on Linux in four
-# shards, so a push gets its answer in about a third of the time. The merge queue and main run it whole on
-# Linux, macOS and Windows, so nothing reaches main that fails on any of them. packs lists the packs (every
+# shards, so a push gets its answer in about a third of the time. Pendulum's pre-review dispatch runs it on
+# macOS and Windows, and the merge queue runs it whole on Linux, macOS and Windows, so nothing reaches main
+# that fails on any of them. A push to main runs no tests: the queue tested that same tree. packs lists the packs (every
 # directory under packages/ whose package.json has an `assetgrove` field, scripts/packs.ts), and pack runs
 # one leg per pack and system, on the same systems as test; each pack has its own install, and its leg does
 # its work only when the change touches the pack or what it reads of core and the repository. No pack is
@@ -73,7 +74,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/3"},{"os":"windows-2025","shard":"2/3"},{"os":"windows-2025","shard":"3/3"}]') }}
+        # A pull request runs Linux in four shards. Pendulum's pre-review dispatch runs only macOS and Windows,
+        # since the pull request ran Linux. The merge queue runs all three systems. A push to main tests
+        # nothing (the queue tested that tree) and only saves each system's pnpm store.
+        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') || github.event_name == 'workflow_dispatch' && fromJSON('[{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/3"},{"os":"windows-2025","shard":"2/3"},{"os":"windows-2025","shard":"3/3"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"},{"os":"macos-26","shard":"cache"},{"os":"windows-2025","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/3"},{"os":"windows-2025","shard":"2/3"},{"os":"windows-2025","shard":"3/3"}]') }}
     name: test (${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
     # Decision: the offline suite is expected to take minutes; 20 bounds a hung run. The merge queue and
@@ -116,6 +120,7 @@ jobs:
 
       # The same command as `pnpm test`, with the shard this leg runs (1/1 is the whole suite).
       - name: Test
+        if: matrix.shard != 'cache'
         shell: bash
         run: node --test --test-shard=${{ matrix.shard }} "test/**/*.test.ts"
 
@@ -173,13 +178,14 @@ jobs:
 
   pack:
     needs: packs
-    if: needs.packs.outputs.list != '[]'
+    # A push to main runs no pack legs: the merge queue ran them on the same tree.
+    if: needs.packs.outputs.list != '[]' && github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
         pack: ${{ fromJSON(needs.packs.outputs.list) }}
-        # Pull requests run Linux only; the merge queue and main run Linux, macOS and Windows.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-26.04"]') || fromJSON('["ubuntu-26.04","macos-26","windows-2025"]') }}
+        # Pull requests run Linux only, Pendulum's pre-review dispatch macOS and Windows, the merge queue all three.
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-26.04"]') || github.event_name == 'workflow_dispatch' && fromJSON('["macos-26","windows-2025"]') || fromJSON('["ubuntu-26.04","macos-26","windows-2025"]') }}
     name: pack (${{ matrix.pack.short }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -366,7 +372,7 @@ jobs:
           test "$CHECK" = success
           test "$TEST" = success
           test "$PACKS" = success
-          if [ "$LIST" = "[]" ]; then test "$PACK" = skipped; else test "$PACK" = success; fi
+          if [ "$LIST" = "[]" ] || [ "$GITHUB_EVENT_NAME" = push ]; then test "$PACK" = skipped; else test "$PACK" = success; fi
           # Match the search-bench job's event condition when accepting a skip.
           [[ "$BENCH" == success || ( "$BENCH" == skipped && "$BENCH_REQUIRED" == false ) ]]
 
