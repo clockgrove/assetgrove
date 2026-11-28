@@ -1,0 +1,363 @@
+// The timed quick start (issue #549): runs docs/quick-start.md's shell blocks, in order and as
+// written, in a fresh Godot game repository, against core and the Godot pack installed from their
+// release tarballs, and times them against the bar of a first committed asset in 10 minutes.
+//
+//   node scripts/quick-start.ts --release <dir> [--out <timing.json>] [--godot <path>]
+//
+// <dir> holds the tarballs the release packs (clockgrove-assetgrove-<v>.tgz and
+// clockgrove-assetgrove-godot-<v>.tgz). Before the first command the runner does what the doc lists
+// under "You need" and what an operator does outside the repository, untimed: a game repository
+// holding a Godot project, the tarballs in `assetgrove-release/` beside it, and the developer
+// settings (docs/settings.md) at $ASSETGROVE_CONFIG with `headless.operator`, the scripted
+// provider, the Godot pack and the provider script's approval. A doc line ending in
+// `# timed-run: <id>` runs MARKS[id] instead; MARKS is the only place the run and the doc differ.
+//
+// The timing (JSON at --out, quick-start-timing.json by default) holds each command's wall time
+// and the time spent inside the scripted provider's calls. The run fails, exit 1, when a command
+// exits non-zero or prints a Godot error line, or when the first command to the commit takes more
+// than 10 minutes. A real provider's generation time is not in this run: the report names it beside
+// the bar, not in it.
+import { spawn } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, delimiter, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { scriptIdentity } from "../src/approvals.ts";
+import { refusedVariables } from "../src/env.ts";
+import { formatLine } from "../src/formats.ts";
+import { keyFreeEnv } from "../src/redact.ts";
+
+/** The bar: the first command to the commit, in milliseconds. */
+export const BAR_MS = 10 * 60 * 1000;
+
+/** The marker a doc line ends with when the run takes its scripted equivalent instead. */
+export const MARKER = /\s+#\s*timed-run:\s*([a-z][a-z0-9-]*)\s*$/;
+
+/**
+ * The marker list: each marked doc line's scripted equivalent. `$ASSETGROVE_QUICK_START_PROVIDER`
+ * is the approved provider script; the run sets it.
+ */
+export const MARKS: Readonly<Record<string, string>> = {
+  // No Claude Code here: the run checks that the server command the registration names starts.
+  register: 'node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp --help',
+  plan: 'npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --provider-script "$ASSETGROVE_QUICK_START_PROVIDER"',
+  apply:
+    'npx assetgrove apply .assetgrove/runs/fern-plan.json --provider-script "$ASSETGROVE_QUICK_START_PROVIDER"',
+  // A person reads the run from apply's output; the run asks `runs list` for apply's run.
+  pick: `npx assetgrove pick --run "$(npx assetgrove runs list --json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).runs.find((run) => run.command === "apply").runDir')" --candidate c1 --target .`,
+};
+
+export interface DocCommand {
+  /** The line as the doc has it, continuations joined. */
+  doc: string;
+  /** The marker's id, when the line carries one. */
+  mark?: string;
+}
+
+/** The doc's `sh` blocks' lines, in order: continuations joined, blank lines left out. */
+export function docCommands(markdown: string): DocCommand[] {
+  const commands: DocCommand[] = [];
+  const text = markdown.replace(/\r\n/g, "\n");
+  for (const block of text.matchAll(/^[ \t]*```sh\n([\s\S]*?)^[ \t]*```/gm))
+    for (const raw of block[1]!.replace(/[ \t]*\\\n\s*/g, " ").split("\n")) {
+      const doc = raw.trim();
+      if (doc === "" || doc.startsWith("#")) continue;
+      const mark = MARKER.exec(doc)?.[1];
+      commands.push(mark === undefined ? { doc } : { doc, mark });
+    }
+  return commands;
+}
+
+export interface RunCommand extends DocCommand {
+  /** What the run executes: the doc's line, or its mark's scripted equivalent. */
+  run: string;
+}
+
+/**
+ * The commands the run executes: each doc line as written, a marked one swapped for its entry in
+ * `marks`. Throws on a marker with no entry and an entry no line carries, so the list and the doc
+ * cannot drift apart.
+ */
+export function runCommands(
+  markdown: string,
+  marks: Readonly<Record<string, string>> = MARKS,
+): RunCommand[] {
+  const commands = docCommands(markdown);
+  const used = new Set<string>();
+  const run = commands.map((command) => {
+    if (command.mark === undefined) return { ...command, run: command.doc };
+    const swap = marks[command.mark];
+    if (swap === undefined)
+      throw new Error(
+        `the doc marks "${command.doc}" ${command.mark}, which the marker list lacks`,
+      );
+    if (used.has(command.mark))
+      throw new Error(`the doc marks two lines ${command.mark}; each mark names one line`);
+    used.add(command.mark);
+    return { ...command, run: swap };
+  });
+  const unused = Object.keys(marks).filter((id) => !used.has(id));
+  if (unused.length > 0)
+    throw new Error(`the marker list has ${unused.join(", ")}, which no line of the doc carries`);
+  return run;
+}
+
+/** The index of the one command that commits: where the timed span ends. */
+export function commitIndex(commands: readonly DocCommand[]): number {
+  const at = commands.flatMap((command, i) => (/\bgit commit\b/.test(command.doc) ? [i] : []));
+  if (at.length !== 1) throw new Error(`the doc has ${at.length} git commit lines, not one`);
+  return at[0]!;
+}
+
+/** Godot's error lines in a command's output (`ERROR:`, `SCRIPT ERROR:`, `USER ERROR:`, ...). */
+export function godotErrors(output: string): string[] {
+  return output.split(/\r?\n/).filter((line) => /^\s*(?:[A-Z]+ )?ERROR:/.test(line));
+}
+
+export interface CommandTiming {
+  doc: string;
+  /** The scripted equivalent run in its place, for a marked line. */
+  run?: string;
+  ms: number;
+  /** Time inside the scripted provider's calls during this command. */
+  providerMs: number;
+  exitCode: number | null;
+  /** Godot error lines in its output. */
+  errors?: string[];
+}
+
+export interface Timing {
+  format: "assetgrove-quick-start-timing/1";
+  passed: boolean;
+  /** Why it failed, when it did. */
+  failure?: string;
+  bar: { ms: number; what: string };
+  /** First command's start to the commit's end; undefined when the run stopped before it. */
+  toCommitMs?: number;
+  /** Time inside the scripted provider's calls in that span, and its share of it. */
+  providerWaitMs: number;
+  providerShare?: number;
+  realProvider: string;
+  versions: Record<string, string>;
+  startedAt: string;
+  commands: CommandTiming[];
+}
+
+const REAL_PROVIDER =
+  "Not in the bar: this run uses the scripted provider, which answers at once. A real provider's generation time adds to it, and is reported beside the bar, not in it.";
+
+const repo = fileURLToPath(new URL("..", import.meta.url));
+
+function packageVersion(dir: string): { name: string; version: string } {
+  return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+    name: string;
+    version: string;
+  };
+}
+
+/** The tarball name `pnpm pack` gives a package: `@scope/name` → `scope-name-<version>.tgz`. */
+export const tarballName = (pkg: { name: string; version: string }): string =>
+  `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`;
+
+/** Runs one line with bash in `cwd`, echoing its output; resolves with its exit code and output. */
+function runLine(
+  line: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<{ code: number | null; output: string }> {
+  return new Promise((done) => {
+    const child = spawn("bash", ["-eo", "pipefail", "-c", line], { cwd, env });
+    let output = "";
+    const keep = (chunk: Buffer, to: NodeJS.WriteStream) => {
+      output += chunk.toString("utf8");
+      to.write(chunk);
+    };
+    child.stdout.on("data", (chunk: Buffer) => keep(chunk, process.stdout));
+    child.stderr.on("data", (chunk: Buffer) => keep(chunk, process.stderr));
+    child.on("error", (error) => {
+      output += String(error);
+      done({ code: null, output });
+    });
+    child.on("close", (code) => done({ code, output }));
+  });
+}
+
+function providerMsSoFar(log: string): number {
+  if (!existsSync(log)) return 0;
+  return readFileSync(log, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .reduce((sum, line) => sum + (JSON.parse(line) as { ms: number }).ms, 0);
+}
+
+function which(command: string): string | undefined {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    const path = join(dir, command);
+    if (dir !== "" && existsSync(path)) return realpathSync(path);
+  }
+  return undefined;
+}
+
+async function main(): Promise<number> {
+  const { values } = parseArgs({
+    options: {
+      release: { type: "string" },
+      out: { type: "string", default: "quick-start-timing.json" },
+      godot: { type: "string" },
+    },
+  });
+  if (values.release === undefined) throw new Error("--release <dir> is required");
+  const out = resolve(values.out);
+  const godot = values.godot ?? which("godot");
+  if (godot === undefined) throw new Error("no godot on PATH; pass --godot <path>");
+
+  const doc = readFileSync(join(repo, "docs", "quick-start.md"), "utf8");
+  const commands = runCommands(doc);
+  const commit = commitIndex(commands);
+
+  // What the doc lists under "You need", and the operator's settings outside the repository.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-quick-start-")));
+  const game = join(root, "my-game");
+  const release = join(root, "assetgrove-release");
+  const operator = join(root, "operator");
+  // A fresh machine's home: Git's global config, npm's and Godot's user folders start empty.
+  const home = join(root, "home");
+  for (const dir of [game, release, home, join(operator, "state")])
+    mkdirSync(dir, { recursive: true });
+  const core = packageVersion(repo);
+  const pack = packageVersion(join(repo, "packages", "assetgrove-godot"));
+  for (const pkg of [core, pack])
+    copyFileSync(resolve(values.release, tarballName(pkg)), join(release, tarballName(pkg)));
+
+  const identity = {
+    GIT_AUTHOR_NAME: "Quick Start",
+    GIT_AUTHOR_EMAIL: "quick-start@example.test",
+    GIT_COMMITTER_NAME: "Quick Start",
+    GIT_COMMITTER_EMAIL: "quick-start@example.test",
+  };
+  const setup = async (line: string) => {
+    const { code, output } = await runLine(line, game, { ...process.env, ...identity });
+    if (code !== 0) throw new Error(`setup: ${line} exited ${code}\n${output}`);
+  };
+  writeFileSync(
+    join(game, "project.godot"),
+    'config_version=5\n\n[application]\n\nconfig/name="My Game"\n',
+  );
+  await setup("git init --quiet && git add -A && git commit --quiet -m 'A Godot game'");
+
+  // The provider script, outside the repository, resolving core's test kit from the game's install.
+  const provider = join(operator, "provider.mjs");
+  copyFileSync(join(repo, "scripts", "quick-start-provider.mjs"), provider);
+  symlinkSync(join(game, "node_modules"), join(operator, "node_modules"), "junction");
+  const approved = scriptIdentity(provider);
+  const calls = join(operator, "calls.jsonl");
+  const settings = join(operator, "settings.json");
+  writeFileSync(
+    settings,
+    `${JSON.stringify(
+      {
+        format: formatLine("settings"),
+        stateDir: join(operator, "state"),
+        headless: { operator: "ci:quick-start" },
+        providers: { scripted: { adapter: "scripted", limit: { kind: "prepaid", usd: 100 } } },
+        extensions: [pack.name],
+        extensionSettings: { [pack.name]: { godot } },
+        // The machine's own proxy, if it has one, as an operator would allow it.
+        environment: { allow: refusedVariables([], process.env) },
+        commands: {
+          approved: [
+            {
+              hash: approved.hash,
+              kind: approved.kind,
+              argv: approved.argv,
+              cwd: approved.cwd,
+              note: "the timed quick start's provider script",
+            },
+          ],
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(
+      Object.entries(keyFreeEnv(process.env)).filter(([name]) => !name.startsWith("XDG_")),
+    ),
+    ...identity,
+    HOME: home,
+    ASSETGROVE_CONFIG: settings,
+    ASSETGROVE_QUICK_START_PROVIDER: provider,
+    ASSETGROVE_QUICK_START_CALLS: calls,
+  };
+
+  const timing: Timing = {
+    format: "assetgrove-quick-start-timing/1",
+    passed: false,
+    bar: { ms: BAR_MS, what: "the first command of docs/quick-start.md to its git commit" },
+    providerWaitMs: 0,
+    realProvider: REAL_PROVIDER,
+    versions: { [core.name]: core.version, [pack.name]: pack.version, godot: basename(godot) },
+    startedAt: new Date().toISOString(),
+    commands: [],
+  };
+  const first = performance.now();
+  for (const [i, command] of commands.entries()) {
+    process.stdout.write(`\n$ ${command.run}\n`);
+    const providerBefore = providerMsSoFar(calls);
+    const start = performance.now();
+    const { code, output } = await runLine(command.run, game, env);
+    const errors = godotErrors(output);
+    timing.commands.push({
+      doc: command.doc,
+      ...(command.mark !== undefined && { run: command.run }),
+      ms: Math.round(performance.now() - start),
+      providerMs: Math.round(providerMsSoFar(calls) - providerBefore),
+      exitCode: code,
+      ...(errors.length > 0 && { errors }),
+    });
+    if (i === commit) {
+      timing.toCommitMs = Math.round(performance.now() - first);
+      timing.providerWaitMs = Math.round(providerMsSoFar(calls));
+      timing.providerShare = timing.toCommitMs > 0 ? timing.providerWaitMs / timing.toCommitMs : 0;
+    }
+    if (code !== 0 || errors.length > 0) {
+      timing.failure = `\`${command.doc}\` ${code !== 0 ? `exited ${code}` : `printed ${errors.length} Godot error line(s)`}`;
+      break;
+    }
+  }
+  if (timing.failure === undefined && (timing.toCommitMs ?? Infinity) > BAR_MS)
+    timing.failure = `the first command to the commit took ${timing.toCommitMs} ms, over the bar of ${BAR_MS} ms`;
+  timing.passed = timing.failure === undefined;
+  writeFileSync(out, `${JSON.stringify(timing, null, 2)}\n`);
+
+  const seconds = (ms: number | undefined) => (ms === undefined ? "-" : (ms / 1000).toFixed(1));
+  process.stdout.write(
+    `\nquick start: ${seconds(timing.toCommitMs)} s to the commit (bar ${BAR_MS / 1000} s), ` +
+      `${seconds(timing.providerWaitMs)} s of it waiting on the provider` +
+      `${timing.providerShare === undefined ? "" : ` (${(timing.providerShare * 100).toFixed(1)}%)`}; ` +
+      `${timing.passed ? "passed" : `failed: ${timing.failure}`}\ntiming: ${out}\n`,
+  );
+  return timing.passed ? 0 : 1;
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main().then(
+    (code) => process.exit(code),
+    (error: unknown) => {
+      process.stderr.write(
+        `quick start: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exit(1);
+    },
+  );
