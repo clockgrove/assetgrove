@@ -74,7 +74,7 @@ The target profile's optional `style` decides post-processing. Each world declar
 
 A painterly world declares `{ "alpha": { "mode": "soft" }, "color": { "rule": "full" } }`. A pixel-art world declares `{ "alpha": { "mode": "binary" }, "color": { "rule": "palette" }, "edges": "crisp" }`.
 
-Only the import path follows the style profile. `stage` and `pick` use binary alpha and the bible's palette.
+`stage`'s image kinds follow the style profile too, through the same `apply-style` step, whenever it sets `alpha`, `color` or `edges`, and `pick` hands off the styled candidate ([target-profile.md](target-profile.md)). Without those fields `stage` uses binary alpha and the bible's palette.
 
 ## Provenance
 
