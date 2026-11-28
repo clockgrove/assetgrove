@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
-import { writeSettings } from "./fixtures/env.ts";
+import { resetSettings, writeSettings } from "./fixtures/env.ts";
 import { encodePng } from "../src/image/raster.ts";
 import { parseGlb } from "../src/model3d/glb.ts";
 import { clips as clipsOf, measure } from "../src/model3d/scene.ts";
@@ -600,4 +600,62 @@ test("a profile without model3d, or a spec without a gait, is refused before any
   const g = await cli(["stage", ...noGait.base, "--dry-run", "--json"]);
   assert.equal(g.code, 2);
   assert.match(doc(g)["error"].message, /gait quadruped or biped/);
+});
+
+test("a model3d route that sets forward +z hands off a model facing +z; with no setting the default +x is handed off", async () => {
+  const w = await world();
+  const run = async (facing: string) => {
+    const staged = await cli(
+      [
+        "stage",
+        ...w.base,
+        "--runs",
+        w.runs,
+        "--provider-script",
+        SCRIPT,
+        "--candidates",
+        "1",
+        "--json",
+      ],
+      { SCRIPT_3D_FACING: facing },
+    );
+    assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+    const out = doc(staged);
+    const c1 = out["candidates"][0];
+    const check = c1.reasons.find((x: { check: string }) => x.check === "facing");
+    assert.equal(check?.passed, true, JSON.stringify(c1.reasons));
+    const picked = await cli([
+      "pick",
+      "--run",
+      join(w.runs, out["runId"]),
+      "--candidate",
+      "c1",
+      "--target",
+      w.target,
+      "--json",
+    ]);
+    assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+    const handedOff = JSON.parse(
+      await readFile(join(w.target, "characters/fern/fern.glb.provenance.json"), "utf8"),
+    );
+    return { c1, handedOff };
+  };
+
+  assert.equal(defaultRoutes.model3d.forward, "+x");
+  const unset = await run("90");
+  assert.equal(unset.c1.fields.facing.routeForward, "+x");
+  assert.equal(unset.handedOff.parameters.facing.routeForward, "+x");
+
+  try {
+    writeSettings({
+      routes: {
+        model3d: { provider: "scripted", model: defaultRoutes.model3d.model, forward: "+z" },
+      },
+    });
+    const set = await run("0");
+    assert.equal(set.c1.fields.facing.routeForward, "+z");
+    assert.equal(set.handedOff.parameters.facing.routeForward, "+z", "the hand-off faces +z");
+  } finally {
+    resetSettings();
+  }
 });

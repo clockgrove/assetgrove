@@ -15,6 +15,7 @@ import { configHome, configOverride, SettingsError, stateHome, type Env } from "
 import { FormatError, formatLine, readFormat } from "./formats.ts";
 import { grantProblems } from "./license.ts";
 import { barProblem } from "./policy/cuts.ts";
+import { routeOptionsFieldsSchema } from "./routes.ts";
 
 export { SettingsError } from "./env.ts";
 
@@ -125,6 +126,8 @@ const routeSchema = z.strictObject({
       since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date, YYYY-MM-DD"),
     })
     .optional(),
+  /** The route's own fields (`size`, `supportsSeed`, `forward`, `library`, `rigTypes`), validated by its schema. */
+  ...routeOptionsFieldsSchema.shape,
 });
 
 const rate = z.number().finite().min(0).max(1);

@@ -4,6 +4,7 @@ import type { ModelDeclarations } from "./model-declarations.ts";
  * only from the developer settings: `settings.routes[op]` over `settings.roles[role]` over the
  * configured adapters' `defaultRoutes`. Grants and terms belong to the (provider, model) pair.
  */
+import { z } from "zod";
 import { SettingsError } from "./env.ts";
 import type { Settings } from "./settings.ts";
 import type { OutputGrant } from "./types.ts";
@@ -137,7 +138,45 @@ export interface Route {
   library?: Record<string, Record<string, { clip: string; loop: boolean }>>;
   /** 3D rig routes: the provider's rig type for each gait (the gait itself when unlisted). */
   rigTypes?: Record<string, string>;
+  /**
+   * The route's settable fields (`ROUTE_FIELDS`) that differ from the default route of the route's
+   * own provider for the operation; absent when none do. Like `keyedProviderOptions`, it enters
+   * the call key and the request digest, so a route on default options keeps today's keys.
+   */
+  keyedRouteOptions?: RouteOptions;
 }
+
+/**
+ * The route fields a settings route or role may set beside its provider, model, grant, terms,
+ * estimate and provider options (#547), each validated here: the settings' route schema takes
+ * this schema's fields.
+ */
+export const routeOptionsFieldsSchema = z.strictObject({
+  /** Image routes: the size asked for, `<width>x<height>` in pixels. */
+  size: z
+    .string()
+    .regex(/^[1-9]\d*x[1-9]\d*$/, "must be <width>x<height> in pixels, such as 1024x1024")
+    .optional(),
+  /** Whether the model accepts a seed; only then is one sent and recorded. */
+  supportsSeed: z.boolean().optional(),
+  /** 3D routes: the axis the provider's models face. */
+  forward: z.enum(["+x", "-x", "+z", "-z"]).optional(),
+  /** 3D clip routes: the provider's animation library, by gait then family. */
+  library: z
+    .record(
+      z.string().min(1),
+      z.record(z.string().min(1), z.strictObject({ clip: z.string().min(1), loop: z.boolean() })),
+    )
+    .optional(),
+  /** 3D rig routes: the provider's rig type for each gait. */
+  rigTypes: z.record(z.string().min(1), z.string().min(1)).optional(),
+});
+
+/** The route fields a settings route or role may set (`routeOptionsFieldsSchema`). */
+export const ROUTE_FIELDS = ["size", "supportsSeed", "forward", "library", "rigTypes"] as const;
+
+/** The settable route fields of a route. */
+export type RouteOptions = Partial<Pick<Route, (typeof ROUTE_FIELDS)[number]>>;
 
 export interface Routes {
   /** Text-and-reference stills and key poses. */
@@ -954,6 +993,30 @@ function sortedJson(value: unknown): string {
 /** A route or role entry of the settings. */
 type Override = Settings["routes"][string];
 
+/** The settable route fields an override sets, each a copy. */
+function routeOptionsOf(override: Override): RouteOptions {
+  const options: Record<string, unknown> = {};
+  for (const field of ROUTE_FIELDS) {
+    if (override[field] !== undefined) options[field] = structuredClone(override[field]);
+  }
+  return options as RouteOptions;
+}
+
+/**
+ * The settable fields a route has that differ from its provider's default route for the operation
+ * (compared as canonical JSON); undefined when none do, so a route on default options keys as before.
+ */
+function keyedRouteOptions(route: Route, base: Route | undefined): RouteOptions | undefined {
+  const keyed: Record<string, unknown> = {};
+  for (const field of ROUTE_FIELDS) {
+    const value = route[field];
+    if (value !== undefined && sortedJson(value) !== sortedJson(base?.[field])) {
+      keyed[field] = structuredClone(value);
+    }
+  }
+  return Object.keys(keyed).length > 0 ? (keyed as RouteOptions) : undefined;
+}
+
 /**
  * The adapter of the test stand-in. Its default routes mirror the core defaults, so it serves an
  * operation only when no other configured provider has a default route for it.
@@ -972,7 +1035,11 @@ const STAND_IN_ADAPTER = "scripted";
  * (`settings_invalid` otherwise). `providerOptions` follow the same rule: an override of the same
  * pair that names them replaces the default's whole, one that names none keeps the default's; a
  * changed pair carries only the ones it names. A route whose options differ from the default of its
- * own provider also gets them as `keyedProviderOptions`. Throws `RouteUnavailableError` when the result names no
+ * own provider also gets them as `keyedProviderOptions`. The settable route fields (`ROUTE_FIELDS`:
+ * `size`, `supportsSeed`, `forward`, `library`, `rigTypes`) follow the same rule field by field: one
+ * the override sets replaces the default's, one it leaves out is kept on the same pair and absent on
+ * a changed one; those that differ from the route's own default (the adapter's model route when the
+ * override names one, else the default of the route's own provider) are its `keyedRouteOptions`. Throws `RouteUnavailableError` when the result names no
  * configured provider whose adapter has the role's capability.
  */
 export function resolveRoute(
@@ -1016,14 +1083,18 @@ export function resolveRoute(
       : undefined;
   };
   let fallback: Route | undefined;
+  /** The route's own default when it is an adapter's model route; else its provider's default. */
+  let keyBase: Route | undefined;
   if (override !== undefined) {
     fallback = defaultOf(override.provider);
     // A model the adapter knows beyond its default carries its own terms, grant and estimate.
     const p = providers.find((q) => q.id === override.provider);
     const known =
       fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
-    if (p !== undefined && known !== undefined)
+    if (p !== undefined && known !== undefined) {
       fallback = { ...structuredClone(known), provider: p.id };
+      keyBase = fallback;
+    }
   } else if (candidates.length > 1) {
     throw new RouteAmbiguousError(
       operation,
@@ -1068,6 +1139,7 @@ export function resolveRoute(
         ...(override.trainingOptOut !== undefined && {
           trainingOptOut: { ...override.trainingOptOut },
         }),
+        ...routeOptionsOf(override),
       };
     } else {
       missingEstimate = override.estimatedCostUsd === undefined ? field : undefined;
@@ -1091,6 +1163,7 @@ export function resolveRoute(
         ...(override.trainingOptOut !== undefined && {
           trainingOptOut: { ...override.trainingOptOut },
         }),
+        ...routeOptionsOf(override),
       };
     }
   } else if (fallback !== undefined) {
@@ -1107,6 +1180,14 @@ export function resolveRoute(
       route.keyedProviderOptions = structuredClone(route.providerOptions);
     }
   }
+  // A model route's own fields are its defaults: only what the settings change from them is keyed.
+  const keyed = keyedRouteOptions(
+    route,
+    keyBase !== undefined && keyBase.provider === route.provider && keyBase.model === route.model
+      ? keyBase
+      : defaultOf(route.provider),
+  );
+  if (keyed !== undefined) route.keyedRouteOptions = keyed;
   const provider = providers.find((p) => p.id === route.provider);
   if (provider === undefined) {
     throw new RouteUnavailableError(

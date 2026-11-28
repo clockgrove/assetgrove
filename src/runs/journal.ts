@@ -22,6 +22,7 @@ import { join } from "node:path";
 import type { AudioParameters } from "../audio-parameters.ts";
 import type { KeyedCallParameters } from "../call-parameters.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
+import type { RouteOptions } from "../routes.ts";
 import type { CallRecord } from "../types.ts";
 import { canonicalJson } from "./plan.ts";
 
@@ -39,6 +40,8 @@ export interface CallKeyInput {
   index?: number;
   /** The route's `keyedProviderOptions`; absent on default options, so the key is the one it always was. */
   providerOptions?: Record<string, Record<string, unknown>>;
+  /** The route's `keyedRouteOptions`; absent on default route fields, so the key is the one it always was. */
+  routeOptions?: RouteOptions;
   /** The typed per-call parameters the kind passed, the palette by path and hash; absent when none, so the key is the one it always was. */
   parameters?: KeyedCallParameters | AudioParameters;
 }
@@ -110,6 +113,7 @@ export function callKey(input: CallKeyInput & { occurrence?: number }): string {
       seed: input.seed,
       index: input.index,
       providerOptions: input.providerOptions,
+      routeOptions: input.routeOptions,
       parameters: input.parameters,
       occurrence: input.occurrence,
     }),
