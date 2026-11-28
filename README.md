@@ -266,7 +266,7 @@ Node 24 with pnpm ([docs/decisions.md](docs/decisions.md#language-and-tooling)).
 ## Getting help
 
 - **Questions and feedback:** [GitHub Discussions](https://github.com/clockgrove/assetgrove/discussions).
-- **Bugs:** [open a bug report](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml), with the output of `assetgrove doctor --json`.
+- **Bugs:** [open a bug report](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml), with the output of `assetgrove doctor --profile <your profile> --json`.
 - **Feature requests:** [open a feature request](https://github.com/clockgrove/assetgrove/issues/new?template=feature.yml).
 - Never paste a key, a token or private art in an issue or a discussion.
 - **Security:** report privately, as [SECURITY.md](SECURITY.md) describes.
