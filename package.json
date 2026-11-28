@@ -56,6 +56,9 @@
     "format": "prettier --write .",
     "prepack": "pnpm build",
     "test": "node scripts/test.ts",
+    "test:budget": "node scripts/test-budget.ts",
+    "test:coverage": "node scripts/test-coverage.ts",
+    "test:coverage-guard": "node scripts/test-coverage-guard.ts",
     "test:real": "node --test --test-isolation=none \"test/real/**/*.real.ts\"",
     "gate": "node scripts/gate.ts"
   },

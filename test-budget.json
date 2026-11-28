@@ -1,0 +1,4 @@
+{
+  "$comment": "Exceptions to the test budget (scripts/test-budget.ts), each an owner's decision: { \"allowance\": <extra net test lines>, \"reason\": \"...\", \"decision\": \"<URL of the owner's decision>\" }. An entry lifts the budget only of the change that adds it.",
+  "exceptions": []
+}
