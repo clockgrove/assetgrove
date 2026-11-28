@@ -114,9 +114,12 @@ jobs:
       - name: Install the locked dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # The same command as `pnpm test`, with the shard this leg runs (1/1 is the whole suite).
+      # The same command as `pnpm test`, with the shard this leg runs (1/1 is the whole suite), and Node's
+      # compile cache on, as `pnpm test` turns it on.
       - name: Test
         shell: bash
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: node --test --test-shard=${{ matrix.shard }} "test/**/*.test.ts"
 
       - name: Save the pnpm store
@@ -248,11 +251,15 @@ jobs:
       - name: Check
         if: matrix.pack.touched
         working-directory: ${{ matrix.pack.dir }}
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: pnpm check
 
       - name: Test
         if: matrix.pack.touched
         working-directory: ${{ matrix.pack.dir }}
+        env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: pnpm test
 
   # search-bench: the search bench on the labelled library with the real SigLIP2 model, on a pull request
