@@ -18,6 +18,7 @@ export const DEFAULT_THRESHOLDS: AnimationThresholds = {
   loopSeamFloor: 0.02,
   flickerCutoff: 0.5,
   edgeHaloShare: 0.22,
+  edgeFringeShare: 0.08,
   holeMinShare: 0.0001,
   holeCutoff: 0.5,
 };
@@ -354,6 +355,7 @@ export function thresholdsFor(profile?: Pick<TargetProfile, "animation">): Anima
         key === "holeCutoff" ||
         key === "holeMinShare" ||
         key === "edgeHaloShare" ||
+        key === "edgeFringeShare" ||
         key === "groundTolerance" ||
         key === "footprintDrift") &&
       value > 1
