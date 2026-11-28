@@ -26,6 +26,7 @@ import type {
   Point,
   Provenance,
   Size,
+  Transform,
 } from "../types.ts";
 import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
@@ -383,6 +384,7 @@ export async function fixFrame(
     digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
   };
   let transparent = false;
+  let matteStep: Transform | undefined;
   for (let i = 3; i < edited.data.length; i += 4) {
     if ((edited.data[i] as number) < 255) {
       transparent = true;
@@ -399,6 +401,10 @@ export async function fixFrame(
     }
     if (!largest || largest.area === 0) throw new InputError("the edited frame has no figure");
     item = largest.item;
+    // Recorded in the fixed frame's provenance: the background its matte removed.
+    matteStep = (item.meta["transforms"] as Transform[] | undefined)?.findLast(
+      (t) => t.op === "matte",
+    );
   }
 
   const figure = measureFrame(item.raster, threshold);
@@ -637,6 +643,7 @@ export async function fixFrame(
                   model: record.model,
                   requestId: record.requestId,
                 },
+                ...(matteStep ? [matteStep] : []),
               ],
             }
           : f,

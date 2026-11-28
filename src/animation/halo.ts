@@ -157,11 +157,13 @@ export function fringeShare(f: FrameFringe): number {
 
 /**
  * The matte's background colour a provenance record's transforms name: the last `matte` step that
- * unmixed the figure from a background colour. A `source-alpha` matte (the image had real alpha)
+ * unmixed the figure from a background colour, unless a model edited the frame after it. A `source-alpha` matte (the image had real alpha)
  * names an estimate that means nothing, and an image never matted has none.
  */
 export function matteBackground(transforms: readonly Transform[] | undefined): string | undefined {
-  const matte = (transforms ?? []).findLast((t) => t.op === "matte");
+  // A frame edited by a model since its matte is a new image: the matte after the edit, if any.
+  const last = (transforms ?? []).findLast((t) => t.op === "matte" || t.op === "edit-frame");
+  const matte = last?.op === "matte" ? last : undefined;
   if (!matte || matte["mode"] !== "unmix" || typeof matte["background"] !== "string")
     return undefined;
   return /^#[0-9a-f]{6}$/i.test(matte["background"]) ? matte["background"] : undefined;
