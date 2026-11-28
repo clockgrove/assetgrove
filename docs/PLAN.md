@@ -1,15 +1,19 @@
 # Assetgrove plan
 
-This plan delivers [the 1.0 PRD](PRD.md) in four phases, taken from its [Scope of 1.0](PRD.md#scope-of-10). Each phase ends at a gate that checks everything in it, and the next phase builds on what the gate proved. Every phase ships its skills with its code: a feature isn't done until the skill that teaches an agent to use it is. Each work area states what, not how; the PRD section linked holds the detail.
+This plan delivers [the 1.0 PRD](PRD.md) in five phases, taken from its [Scope of 1.0](PRD.md#scope-of-10). Each phase ends at a gate that checks everything in it, and the next phase builds on what the gate proved. Every phase ships its skills with its code: a feature isn't done until the skill that teaches an agent to use it is. Each work area states what, not how; the PRD section linked holds the detail.
+
+1.0 is the first release on npm. Before it, Assetgrove proves itself on our own games, which run it from a pinned commit. Nothing in the plan waits on developers outside the team.
+
+**A person only where the product needs one.** Agents build, review, check and measure. A person is needed for three things: picking assets (Assetgrove never approves an asset), adding a paid provider key with its limit, and the first npm publish. Picks and confirmations come from a phone as readily as from a terminal, so batches of picks are the unit of a person's time.
 
 ## Phase 1: safe core
 
-**Outcome:** a core that is safe to share and complete enough that later phases only add. Every operation runs through the official SDKs, a person confirms picks and spend in every supported harness, shared files can't run code or steer keys, and the core is on npm. See [Phase 1: safe core](PRD.md#phase-1-safe-core) and [What the controls stop, and what they don't](PRD.md#what-the-controls-stop-and-what-they-dont).
+**Outcome:** a core that is safe to share and complete enough that later phases only add. Every operation runs through the official SDKs, a person confirms picks and spend, shared files can't run code or steer keys. See [Phase 1: safe core](PRD.md#phase-1-safe-core) and [What the controls stop, and what they don't](PRD.md#what-the-controls-stop-and-what-they-dont).
 
 **Work areas:**
 
 - Every CLI operation as an MCP tool on the official MCP SDK, with progress for long generations and runs that survive a dropped connection.
-- Confirmation per harness, proven in Claude Code locally, in a remote session, and in one more harness; a headless mode for unattended runs, set by the operator outside the repository.
+- Confirmation in Claude Code, locally and from a phone through a remote session; a headless mode for unattended runs, set by the operator outside the repository.
 - Spend: a limit at the provider required at `init`, caps in the developer's own settings that only a person raises, the ledger compared with the provider's usage, and cost decided by the provider's adapter.
 - Shared files: no commands or endpoints taken from shared files; developer-written commands run only after an approval tied to that exact command.
 - Keys and licences: a recipe per harness for where the key goes, redacted provider errors, and no hand-off for a route without a declared grant.
@@ -18,7 +22,7 @@ This plan delivers [the 1.0 PRD](PRD.md) in four phases, taken from its [Scope o
 - The rest of the core: the extension contract, core routes (Vercel AI Gateway, Anthropic, OpenAI and any OpenAI-compatible endpoint), generic sprite-atlas hand-off, runs that resume and never pay twice, versioned shared files, `init` with the style bible, and the skills in the Agent Skills format. See [What we build on](PRD.md#what-we-build-on) and [Trust, safety and legal](PRD.md#trust-safety-and-legal).
 - Linux, macOS and Windows in CI.
 
-**Gate:** everything above checked, the data-dependent bars in [Success measures and the 1.0 exit](PRD.md#success-measures-and-the-10-exit) set, each harness shown not to confirm a spend by itself when no person is present, and a release candidate, version 0.1.0, ready to publish to npm. Confirmation by a person in each harness is checked at the Phase 2 gate, before anyone outside is invited.
+**Gate:** everything above checked, the data-dependent bars in [Success measures and the 1.0 exit](PRD.md#success-measures-and-the-10-exit) set, and each harness shown not to confirm a spend by itself when no person is present. Passed.
 
 ## Phase 2: asset management and search
 
@@ -34,31 +38,48 @@ This plan delivers [the 1.0 PRD](PRD.md) in four phases, taken from its [Scope o
 - The optional search add-on, with its own skill.
 - The set-level audit.
 
-**Gate:** on a labelled test library, every asset has a card, reviews and change requests round-trip through new versions, and search meets the bars set for it before the run. A person has confirmed a spend and a pick in each harness (Claude Code locally and in a remote session, Codex and GitHub Copilot CLI), with each harness's key recipe followed, as [testing-hosts.md](testing-hosts.md) lists. Published as 0.2, with search as its own package; outside developers are invited from here.
+**Gate:** on a labelled test library, every asset has a card, reviews and change requests round-trip through new versions, and search meets the bars set for it before the run. Passed.
 
 ## Phase 3: extensions
 
-**Outcome:** engines, asset kinds and routes as their own packages on the Phase 1 contract, each with its own skill, landing in the order feedback asks for. See [Phase 3](PRD.md#phase-3-extensions).
+**Outcome:** engines and asset kinds as their own packages on the Phase 1 contract, each with its own skill. See [Phase 3](PRD.md#phase-3-extensions).
 
 **Work areas:**
 
-- The Godot pack, checked in CI by a headless Godot import on a pinned version: built ([`packages/assetgrove-godot`](../packages/assetgrove-godot/README.md), #422).
-- Asset-kind packs: tile sets, UI icon families, and pixel art proven first by a spike with its pass numbers set in advance.
-- Route packs: ComfyUI, one specialist pixel-art vendor, image-to-3D through fal, and a free local pre-check for vision QA.
+- The Godot pack, checked in CI by a headless Godot import on a pinned version ([`packages/assetgrove-godot`](../packages/assetgrove-godot/README.md)).
+- Asset-kind packs: tile sets and UI icon families.
+- Audio in core: sound effects, ambience loops and music, with live routes qualified by a spike whose pass bars were set before it runs ([PRD-audio.md](PRD-audio.md)).
 
-**Gate:** the required packs (the Godot pack, and the pixel-art, tile and icon kinds) are on npm and pass their checks.
+**Gate:** the packs pass their checks, and audio meets its [release acceptance](PRD-audio.md#release-acceptance).
 
-## Phase 4: product marketing and developer relations
+## Phase 4: our games first
 
-**Outcome:** Assetgrove in front of developers, and their unaided success. See [Phase 4](PRD.md#phase-4-product-marketing-and-developer-relations).
+**Outcome:** a game that already uses Assetgrove makes its next art on the release candidate, through the same CLI and MCP tools anyone would use, with nothing fixed by hand. See [Phase 4](PRD.md#phase-4-our-games-first).
 
 **Work areas:**
 
-- Positioning and launch, with listings in skills and MCP directories.
-- Learning material: a quick start, walkthrough videos and skills, built on a small example project.
-- Outside developers recruited with a time box, and their feedback and run reports collected.
-- Community: issue templates and one place for feedback.
+- Static 3D props and structures as a core kind, handed off as glTF within a detail-level budget.
+- Turnarounds from photos: a subject's photos become four-view turnaround candidates, picked like any other asset and used as that subject's references.
+- `stage` and `pick` apply the target profile's style to every candidate.
+- A run's options carry its cost cap.
+- Every default route option a game needs (such as a model's forward axis) can be set from a settings route.
+- The matte check catches a pale edge on a pale background.
+- Core checks every 3D model's container, budgets, bounds, rig and clips, so a target's own validator adds only what the game owns.
 
-**Gate:** the [1.0 exit](PRD.md#success-measures-and-the-10-exit): outside developers reach a committed asset set on their own and the measures hold. The data-dependent bars are read once against real records, as [decisions.md](decisions.md) says, and corrected where the records show one is wrong. 1.0 is tagged on npm.
+**Gate:** on the release candidate, the game makes a set of static props and structures and one rigged, animated character from photo-referenced turnarounds; each passes the game's own checks and loads in its engine; its art tools carry no workaround for anything listed above; and the [1.0 measures](PRD.md#success-measures-and-the-10-exit) hold on those runs.
+
+## Phase 5: first public release
+
+**Outcome:** a stranger can install Assetgrove from npm and succeed from the quick start alone. See [Phase 5](PRD.md#phase-5-first-public-release).
+
+**Work areas:**
+
+- The quick start timed on a fresh machine from the packed release, by an automated run.
+- The prompt policy's red-team set, including prompts written outside the team.
+- Issue templates, one place for feedback, and listings in skills and MCP directories.
+- The trademark search and the EU AI Act Article 50 question, recorded in [decisions.md](decisions.md).
+- Positioning in the README and the launch guide.
+
+**Gate:** the [1.0 exit](PRD.md#success-measures-and-the-10-exit). 1.0.0 of core and every pack is published to npm and tagged.
 
 Work outside these phases is listed in [After 1.0](PRD.md#after-10).
