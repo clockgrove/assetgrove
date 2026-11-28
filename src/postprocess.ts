@@ -38,6 +38,9 @@ function distance(a: readonly number[], b: readonly number[]): number {
   );
 }
 
+/** Stage's default background tolerance (the matte's slice tolerance for an opaque image). */
+export const STAGE_BACKGROUND_TOLERANCE = 48;
+
 /** Share of a frame's border pixels that must be transparent for it to count as already cut out. */
 const STRAY_BORDER = 0.02;
 
@@ -190,7 +193,7 @@ function resample(src: Raster, box: Box, dw: number, dh: number): Raster {
 
 export function postprocessFrames(frames: Raster[], options: PostprocessOptions): Processed {
   const { frame, frameCount, anchor } = options;
-  const tolerance = options.backgroundTolerance ?? 48;
+  const tolerance = options.backgroundTolerance ?? STAGE_BACKGROUND_TOLERANCE;
   const margin = options.margin ?? 1;
   if (frames.length !== frameCount) {
     throw new Error(`expected ${frameCount} frames but got ${frames.length}`);
@@ -269,18 +272,40 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
 }
 
 /**
+ * Stage's matte input under a style (#364): an image already cut out ({@link isCutOut}) keeps its
+ * own alpha; any other has its alpha ignored, so a stray semi-transparent pixel does not turn the
+ * sheet matte to source alpha, and is measured against its border's colour at `tolerance`.
+ */
+function stageFigure(src: Raster, tolerance: number) {
+  if (isCutOut(src)) return wholeImageFigure(src, tolerance);
+  const out = createRaster(src.width, src.height);
+  out.data.set(src.data);
+  for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
+  return wholeImageFigure(out, tolerance);
+}
+
+/**
  * Fits generated frames into a strip under a resolved style: each is matted, cropped to its
  * subject, scaled by one common factor, run through the `apply-style` operation, and placed with
- * its feet on the anchor. Undefined when a frame has no opaque subject after matting, or the
- * styled strip has none left.
+ * its feet on the anchor. With `backgroundTolerance` (stage), frames are prepared for the matte as
+ * {@link postprocessFrames} prepares them: only an image already cut out keeps its alpha. Undefined
+ * when a frame has no opaque subject after matting, or the styled strip has none left.
  */
 export function styleFrames(
   frames: Raster[],
-  options: { frame: Size; anchor: Point; style: ResolvedStyle },
+  options: { frame: Size; anchor: Point; style: ResolvedStyle; backgroundTolerance?: number },
 ): { strip: Raster; bounds: Box; step: TransformStep } | undefined {
-  const { frame, anchor, style } = options;
+  const { frame, anchor, style, backgroundTolerance } = options;
   // Matte before measuring so an opaque plain background does not become the subject.
-  const cleaned = frames.map((f) => matteFigure(wholeImageFigure(f), style).image);
+  const cleaned = frames.map(
+    (f) =>
+      matteFigure(
+        backgroundTolerance === undefined
+          ? wholeImageFigure(f)
+          : stageFigure(f, backgroundTolerance),
+        style,
+      ).image,
+  );
   const boxes = cleaned.map((f) => opaqueBox(f));
   if (boxes.some((box) => !box)) return undefined;
   const found = boxes as Box[];

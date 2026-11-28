@@ -2,7 +2,13 @@ import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { decodeImage, encodePng, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
-import { overContrast, postprocessFrames, sideBySide, styleFrames } from "../postprocess.ts";
+import {
+  overContrast,
+  postprocessFrames,
+  sideBySide,
+  STAGE_BACKGROUND_TOLERANCE,
+  styleFrames,
+} from "../postprocess.ts";
 import { parseSummary } from "../library/summary.ts";
 import type { Caller } from "../calls.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -148,7 +154,12 @@ async function finish(
   let step: TransformStep | undefined;
   if (styles) {
     style = resolveStyle(profileStyle, bible.palette);
-    const styled = styleFrames(frames, { frame: grid.frame, anchor, style });
+    const styled = styleFrames(frames, {
+      frame: grid.frame,
+      anchor,
+      style,
+      backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
+    });
     if (!styled) throw new Error("a frame has no subject after background removal");
     ({ strip, bounds, step } = styled);
     const rule = style.color.rule === "palette" ? style.color.palette : [];

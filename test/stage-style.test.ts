@@ -15,9 +15,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { applyStyle } from "../src/image/apply-style.ts";
-import { decodeImage, encodePng, parseHex } from "../src/image/raster.ts";
+import { createRaster, decodeImage, encodePng, parseHex, setPixel } from "../src/image/raster.ts";
 import { writeContact } from "../src/contact.ts";
-import { postprocessFrames } from "../src/postprocess.ts";
+import { postprocessFrames, STAGE_BACKGROUND_TOLERANCE, styleFrames } from "../src/postprocess.ts";
 import { loadBibleInputs } from "../src/request.ts";
 import { resolveStyle } from "../src/style.ts";
 import type { AssetSpec, Reason, StyleProfile } from "../src/types.ts";
@@ -195,4 +195,35 @@ test("a profile with no style keeps the plain post-process path and records no s
     provenance.steps.map((step: { op: string }) => step.op),
     ["embed-digital-source-type"],
   );
+});
+
+test("a styled stage mattes an opaque image with one stray semi-transparent pixel as opaque (#364)", () => {
+  // A red block on a light grey background, one alpha-100 pixel near the corner.
+  const make = (stray: boolean) => {
+    const img = createRaster(64, 64);
+    for (let y = 0; y < 64; y++)
+      for (let x = 0; x < 64; x++) {
+        const inBlock = x >= 20 && x < 44 && y >= 16 && y < 56;
+        setPixel(img, x, y, inBlock ? [200, 30, 30, 255] : [220, 220, 220, 255]);
+      }
+    if (stray) setPixel(img, 5, 5, [220, 220, 220, 100]);
+    return img;
+  };
+  const palette = ["#c81e1e", "#000000", "#ffffff"];
+  const style = resolveStyle({ alpha: { mode: "binary" }, color: { rule: "palette" } }, palette);
+  const options = {
+    frame: { width: 32, height: 32 },
+    anchor: { x: 16, y: 31 },
+    style,
+    backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
+  };
+  const clean = styleFrames([make(false)], options);
+  const strayed = styleFrames([make(true)], options);
+  assert.ok(clean && strayed);
+  assert.deepEqual(strayed.strip.data, clean.strip.data);
+  // No background colour survives around the subject.
+  for (let i = 0; i < strayed.strip.data.length; i += 4) {
+    if ((strayed.strip.data[i + 3] ?? 0) === 0) continue;
+    assert.deepEqual([...strayed.strip.data.subarray(i, i + 3)], [0xc8, 0x1e, 0x1e]);
+  }
 });
