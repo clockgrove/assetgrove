@@ -309,6 +309,7 @@ to its exact command (settings.commands.approved or <configDir>/approvals/<hash>
 pick asks in an MCP client's form or on a TTY, or exits 8 confirmation_required before writing, and \`assetgrove confirm <hash>\`
 approves it. A turnaround run needs no --target: pick writes the candidate's views beside the bible
 and sets the subject's identity lock (docs/turnaround.md); a rejected candidate cannot be picked.
+Its pick approves that lock, so it needs a person even in headless mode.
 A human runs pick; agents never do.`,
   input: {
     type: "object",
@@ -342,10 +343,13 @@ A human runs pick; agents never do.`,
   async run(args, ctx) {
     if (isTurnaroundRun(resolve(args.run))) {
       const request = await pickRequest(args);
-      const confirmation = await requireConfirmation(request, {
-        settings: ctx.settings,
-        ...(ctx.prompt && { prompt: ctx.prompt }),
-      });
+      // The pick approves the identity lock, and approval is a person's: headless settings
+      // never answer it (AGENTS.md), so it needs a record, a form, the TTY or `confirm`.
+      const confirmation = await requireConfirmation(
+        request,
+        { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+        { person: true },
+      );
       const recheck = await pickRequest(args).then(
         (rebuilt) => rebuilt.id,
         () => undefined,

@@ -151,6 +151,21 @@ test("a matte that leaves a background edge rejects the sheet", () => {
   );
 });
 
+test("a photo the contact sheet cannot show is refused before any edit is paid for", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-turn-webp-"));
+  // A well-formed lossless WebP container: a valid reference, but one Assetgrove cannot decode.
+  const webp = Buffer.alloc(40);
+  webp.write("RIFF", 0);
+  webp.writeUInt32LE(webp.length - 8, 4);
+  webp.write("WEBPVP8L", 8);
+  webp.writeUInt32LE(webp.length - 20, 16);
+  webp[20] = 0x2f;
+  webp.writeUInt32LE(63 | (63 << 14), 21);
+  const path = join(dir, "photo.webp");
+  await writeFile(path, webp);
+  await assert.rejects(loadPhotos([path]), /cannot be shown on the contact sheet.*PNG or JPEG/);
+});
+
 test("a run writes the sheets, views, contact sheet and record, and never the photo's path", async () => {
   const { doc, photoPath, provider, runDir, world } = await arrange();
   const photos = await loadPhotos([photoPath]);

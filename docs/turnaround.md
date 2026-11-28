@@ -42,7 +42,7 @@ The [prompt policy](prompt-policy.md) runs on the request's text, as on every pa
 
 ## Picking
 
-`pick --run <turnaround run> [--candidate <id>]` needs no `--target` for a turnaround run; every other run still exits 2 without it. A person confirms it as every pick, and a rejected candidate cannot be picked. It writes the chosen candidate's views to `turnarounds/<subject>/<view>.png` beside the bible, each with `<view>.provenance.json`: the subject, the view, its sha256, the sheet's sha256, the run and candidate, each photo's label, sha256 and media type, the edit call's record, the checks and the confirmation.
+`pick --run <turnaround run> [--candidate <id>]` needs no `--target` for a turnaround run; every other run still exits 2 without it. Its pick approves the subject's identity lock, so only a person confirms it: headless settings do not answer it, and it exits 8 `confirmation_required` until a record, an MCP client's form, the TTY or `assetgrove confirm <id>` does. A rejected candidate cannot be picked. It writes the chosen candidate's views to `turnarounds/<subject>/<view>.png` beside the bible, each with `<view>.provenance.json`: the subject, the view, its sha256, the sheet's sha256, the run and candidate, each photo's label, sha256 and media type, the edit call's record, the checks and the confirmation.
 
 It then rewrites the bible's front matter (YAML comments there are not kept):
 
@@ -51,4 +51,4 @@ It then rewrites the bible's front matter (YAML comments there are not kept):
 
 ## Afterwards
 
-`stage`, `generate-sheet`, and `plan` and `apply` of a character with that subject send the views as its references and score against the lock. A `character-3d` `stage` reads the declared views, with `front` required, as its approved turnaround (see [characters-3d.md](characters-3d.md)). The bible needs no hand edit.
+`stage`, `generate-sheet`, and `plan` and `apply` of a character with that subject send the views as its references. The runs that score identity score against the lock: `import` and `generate-sheet` of a sheet, `apply` of a character plan, a `character-3d` `stage`, `look-dev`, `audit` and `identity-eval`; a 2D `stage` makes no identity call. A `character-3d` `stage` reads the declared views, with `front` required, as its approved turnaround (see [characters-3d.md](characters-3d.md)). The bible needs no hand edit.

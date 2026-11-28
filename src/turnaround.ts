@@ -130,6 +130,16 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
     }
     const problem = referenceImageProblem(bytes);
     if (problem !== undefined) throw new InputError(`the photo ${full} ${problem}`);
+    // The contact sheet shows every photo, and only PNG and JPEG decode here: refuse any
+    // other photo now, before an edit is paid for, not after.
+    try {
+      decodeImage(bytes);
+    } catch (error) {
+      throw new InputError(
+        `the photo ${full} cannot be shown on the contact sheet; give it as a PNG or JPEG`,
+        { cause: error },
+      );
+    }
     photos.push({
       role: "photo",
       path: `photo ${i + 1}`,

@@ -11,7 +11,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadBible } from "../src/bible.ts";
+import { confirmCommand } from "../src/commands/confirm.ts";
+import { runCommand } from "../src/commands/runner.ts";
+import { loadSettings } from "../src/settings.ts";
 import { encodePng } from "../src/image/raster.ts";
+import { syntheticSheet } from "./fixtures/sheet.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -94,7 +98,7 @@ test("--dry-run plans one edit per candidate and spends nothing", async () => {
   assert.equal(existsSync(w.runs), false);
 });
 
-test("photos to a picked turnaround, and the lock is read by stage with no hand edit", async () => {
+test("photos to a picked turnaround, and the lock is read by later runs with no hand edit", async () => {
   const w = await world();
   const r = await cli([
     "turnaround",
@@ -129,6 +133,21 @@ test("photos to a picked turnaround, and the lock is read by stage with no hand 
   const rejected = await cli(["pick", "--run", runDir, "--candidate", "c2", "--json"]);
   assert.equal(rejected.code, 2, rejected.stdout + rejected.stderr);
 
+  // The pick approves the lock, so headless settings do not answer it: a person confirms it.
+  const asked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--json"]);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  const pending = doc(asked)["error"];
+  assert.equal(pending.code, "confirmation_required");
+  const person = await runCommand(
+    confirmCommand,
+    { id: pending.confirmation.id },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: { method: "tty", confirm: async () => true },
+    },
+  );
+  assert.equal(person.exitCode, 0, person.error?.message);
   const picked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--json"]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   const bible = (await loadBible(w.bible)).data;
@@ -150,8 +169,13 @@ test("photos to a picked turnaround, and the lock is read by stage with no hand 
       provenance.photos.map((p: { sha256: string }) => p.sha256),
       w.photoShas,
     );
+    assert.equal(provenance.confirmation.method, "terminal");
     views.push(sha(await readFile(join(w.dir, "bible", "turnarounds", "fern", `${view}.png`))));
   }
+  assert.equal(new Set(views).size, 4, "each view has its own bytes");
+  const lock = bible.identities["fern"];
+  assert.equal(lock?.approved, true);
+  assert.equal(lock?.version, `${run["runId"]}/c1`);
 
   const spec = join(w.dir, "still.json");
   await writeFile(
@@ -185,6 +209,39 @@ test("photos to a picked turnaround, and the lock is read by stage with no hand 
     await Promise.all((await walk(stagedDir)).map((f) => readFile(f, "utf8").catch(() => "")))
   ).join("\n");
   for (const hash of views) assert.ok(text.includes(hash), hash);
+
+  // A run that scores identity reads the new lock: its version, and the four views' own bytes.
+  const sheetPath = join(w.dir, "walk-sheet.png");
+  await writeFile(sheetPath, syntheticSheet().png);
+  const imported = await cli([
+    "import",
+    "--sheet",
+    sheetPath,
+    "--profile",
+    w.profile,
+    "--asset",
+    "fern-walk",
+    "--subject",
+    "fern",
+    "--tool",
+    "hand drawn",
+    "--no-propose",
+    "--bible",
+    w.bible,
+    "--imports",
+    join(w.dir, "imports"),
+    "--provider-script",
+    SCRIPT,
+    "--json",
+  ]);
+  assert.equal(imported.code, 0, imported.stdout + imported.stderr);
+  const identity = doc(imported)["identity"];
+  assert.equal(identity.lockVersion, `${run["runId"]}/c1`);
+  const importDir: string = doc(imported)["importDir"];
+  const importText = (
+    await Promise.all((await walk(importDir)).map((f) => readFile(f, "utf8").catch(() => "")))
+  ).join("\n");
+  for (const hash of views) assert.ok(importText.includes(hash), hash);
 });
 
 test("pick of a normal run without --target still exits 2", async () => {
