@@ -4,6 +4,9 @@ import type { Raster } from "./image/raster.ts";
 import { matteFigure } from "./sheet/matte.ts";
 import { wholeImageFigure } from "./sheet/slice.ts";
 import type { ResolvedStyle } from "./style.ts";
+import { resampleTo } from "./image/resample.ts";
+import { runOperation } from "./transform/run.ts";
+import type { ImageItem, TransformStep } from "./transform/types.ts";
 
 export interface PostprocessOptions {
   frame: Size;
@@ -263,4 +266,55 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
       .filter((p) => used.has(p.idx))
       .map((p) => p.hex),
   };
+}
+
+/**
+ * Fits generated frames into a strip under a resolved style: each is matted, cropped to its
+ * subject, scaled by one common factor, run through the `apply-style` operation, and placed with
+ * its feet on the anchor. Undefined when a frame has no opaque subject after matting, or the
+ * styled strip has none left.
+ */
+export function styleFrames(
+  frames: Raster[],
+  options: { frame: Size; anchor: Point; style: ResolvedStyle },
+): { strip: Raster; bounds: Box; step: TransformStep } | undefined {
+  const { frame, anchor, style } = options;
+  // Matte before measuring so an opaque plain background does not become the subject.
+  const cleaned = frames.map((f) => matteFigure(wholeImageFigure(f), style).image);
+  const boxes = cleaned.map((f) => opaqueBox(f));
+  if (boxes.some((box) => !box)) return undefined;
+  const found = boxes as Box[];
+  const scale = Math.min(
+    Math.max(1, frame.width - 2) / Math.max(...found.map((box) => box.width)),
+    Math.max(1, frame.height - 2) / Math.max(...found.map((box) => box.height)),
+  );
+  const items: ImageItem[] = cleaned.map((source, f) => {
+    const box = found[f] as Box;
+    const cropped = createRaster(box.width, box.height);
+    for (let y = 0; y < box.height; y++)
+      for (let x = 0; x < box.width; x++)
+        setPixel(cropped, x, y, getPixel(source, box.x + x, box.y + y));
+    const width = Math.min(frame.width, Math.max(1, Math.round(box.width * scale)));
+    const height = Math.min(frame.height, Math.max(1, Math.round(box.height * scale)));
+    return {
+      name: `frame-${f + 1}`,
+      raster: resampleTo(cropped, scale, { x: 0, y: 0 }, { width, height }, style.edges),
+      mediaType: "image/png",
+      meta: {},
+    };
+  });
+  const styled = runOperation(items, { op: "apply-style" }, { style });
+  const strip = createRaster(frame.width * frames.length, frame.height);
+  styled.items.forEach((item, f) => {
+    const { width, height } = item.raster;
+    const ox = Math.min(frame.width - width, Math.max(0, Math.round(anchor.x - width / 2)));
+    // The feet's row is the anchor's row, the ground line animation QA measures contact against.
+    const oy = Math.min(frame.height - height, Math.max(0, Math.round(anchor.y) + 1 - height));
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        setPixel(strip, f * frame.width + ox + x, oy + y, getPixel(item.raster, x, y));
+  });
+  const bounds = opaqueBox(strip);
+  if (!bounds) return undefined;
+  return { strip, bounds, step: styled.step };
 }

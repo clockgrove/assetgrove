@@ -7,6 +7,7 @@ import type { FramesTrait } from "../frames.ts";
 import type { AudioContext, MediaTrait } from "../media.ts";
 import type { StabilityEntry } from "../qa/stability.ts";
 import type { Routes } from "../routes.ts";
+import type { TransformStep } from "../transform/types.ts";
 import type { CardSummary } from "../library/summary.ts";
 import type {
   AssetSpec,
@@ -51,6 +52,11 @@ export interface GeneratedCandidate {
   /** The prompt that defines the candidate (for animation, the key-pose prompt). */
   prompt: string;
   parameters: Record<string, unknown>;
+  /**
+   * The transformation steps that made the output, recorded in the candidate's provenance before
+   * the metadata step.
+   */
+  steps?: TransformStep[];
   /**
    * Files written for the person beside the candidate, such as a 3D model's turntable renders,
    * whether or not it passes QA. Written to `<run>/c<n>-<generator kind as a slug>/` (`safeSegment`:

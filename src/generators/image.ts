@@ -1,8 +1,8 @@
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeImage, encodePng, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
-import { overContrast, postprocessFrames, sideBySide } from "../postprocess.ts";
+import { overContrast, postprocessFrames, sideBySide, styleFrames } from "../postprocess.ts";
 import { parseSummary } from "../library/summary.ts";
 import type { Caller } from "../calls.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -19,9 +19,12 @@ import {
 } from "../request.ts";
 import type { FrameGrid } from "../request.ts";
 import { requireInsideProject } from "../bible.ts";
+import { resolveStyle } from "../style.ts";
+import type { ResolvedStyle } from "../style.ts";
+import type { TransformStep } from "../transform/types.ts";
 import { CUTOUT_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import type { AssetSpec, LoadedReference, Point, Reason } from "../types.ts";
+import type { AssetSpec, Box, LoadedReference, Point, Reason } from "../types.ts";
 import type { GeneratedCandidate, Generator, GeneratorContext, PlannedCall } from "./generator.ts";
 import { CUTOUT_CHECK, declarationOf, IMAGE_QA_CHECKS } from "../qa/stability.ts";
 
@@ -107,6 +110,21 @@ export async function judgeCutout(
   };
 }
 
+/** The palette colours (lowercase "#rrggbb", in palette order) that appear in the strip's opaque pixels. */
+function usedPalette(strip: Raster, palette: readonly string[]): string[] {
+  const seen = new Set<number>();
+  for (let i = 0; i < strip.data.length; i += 4) {
+    if ((strip.data[i + 3] ?? 0) === 0) continue;
+    seen.add(
+      ((strip.data[i] ?? 0) << 16) | ((strip.data[i + 1] ?? 0) << 8) | (strip.data[i + 2] ?? 0),
+    );
+  }
+  return palette
+    .map((hex) => parseHex(hex))
+    .filter(([r, g, b]) => seen.has((r << 16) | (g << 8) | b))
+    .map((rgb) => toHex(rgb));
+}
+
 async function finish(
   ctx: GeneratorContext,
   grid: FrameGrid,
@@ -117,18 +135,47 @@ async function finish(
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
-  const processed = postprocessFrames(frames, {
-    frame: grid.frame,
-    frameCount: grid.count,
-    anchor,
-    palette: bible.palette,
-  });
-  const bytes = encodePng(processed.strip);
-  const deterministic = deterministicChecks(processed.strip, {
-    frame: grid.frame,
-    frameCount: grid.count,
-    palette: bible.palette,
-  });
+  const profileStyle = ctx.profile.style;
+  const styles =
+    profileStyle?.alpha !== undefined ||
+    profileStyle?.color !== undefined ||
+    profileStyle?.edges !== undefined;
+  let strip: Raster;
+  let bounds: Box;
+  let palette: string[];
+  let deterministic: Reason[];
+  let style: ResolvedStyle | undefined;
+  let step: TransformStep | undefined;
+  if (styles) {
+    style = resolveStyle(profileStyle, bible.palette);
+    const styled = styleFrames(frames, { frame: grid.frame, anchor, style });
+    if (!styled) throw new Error("a frame has no subject after background removal");
+    ({ strip, bounds, step } = styled);
+    const rule = style.color.rule === "palette" ? style.color.palette : [];
+    deterministic = deterministicChecks(strip, {
+      frame: grid.frame,
+      frameCount: grid.count,
+      palette: rule,
+      alpha: style.alpha.mode,
+    });
+    if (style.color.rule === "full")
+      deterministic = deterministic.filter((r) => r.check !== "palette");
+    palette = usedPalette(strip, rule);
+  } else {
+    const processed = postprocessFrames(frames, {
+      frame: grid.frame,
+      frameCount: grid.count,
+      anchor,
+      palette: bible.palette,
+    });
+    ({ strip, bounds, palette } = processed);
+    deterministic = deterministicChecks(strip, {
+      frame: grid.frame,
+      frameCount: grid.count,
+      palette: bible.palette,
+    });
+  }
+  const bytes = encodePng(strip);
   const candidate: LoadedReference = {
     role: "candidate",
     path: "(candidate)",
@@ -137,7 +184,7 @@ async function finish(
     sha256: sha256(bytes),
   };
   const subject = subjectOf(spec);
-  const cutout = await judgeCutout(ctx.call, { subject, frames, cutout: processed.strip });
+  const cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
     subject,
@@ -164,13 +211,20 @@ async function finish(
           ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
         },
         anchor,
-        bounds: processed.bounds,
-        palette: processed.palette,
+        bounds,
+        palette,
       },
     },
     qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout]),
     prompt,
-    parameters: { ...parameters, frame: grid.frame, frameCount: grid.count, anchor },
+    parameters: {
+      ...parameters,
+      frame: grid.frame,
+      frameCount: grid.count,
+      anchor,
+      ...(style && { style }),
+    },
+    ...(step && { steps: [step] }),
     ...(summary !== undefined && { summary }),
   };
 }

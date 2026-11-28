@@ -532,7 +532,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       const pixelHashes = ["image/png", "image/jpeg"].includes(generated.output.mediaType)
         ? [pixelHash(decodeImage(generated.output.bytes))]
         : [];
-      provenance.steps = [metadataStep(digitalSourceType, pixelHashes)];
+      provenance.steps = [...(generated.steps ?? []), metadataStep(digitalSourceType, pixelHashes)];
       await writeFile(join(runDir, file), bytes);
       run.candidates.push({
         id,
