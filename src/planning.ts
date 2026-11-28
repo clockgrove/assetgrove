@@ -12,7 +12,7 @@ import { pixelHash } from "./transform/run.ts";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
-import { Budget, runCap } from "./budget.ts";
+import { Budget, resolveRunCap, type CapSource } from "./budget.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller } from "./calls.ts";
@@ -140,18 +140,26 @@ const STYLE_VERDICT_QUESTION = {
 
 /**
  * The run options file (`--run-options`): how many candidates, the seed, the QA strictness and
- * the exploration. Nothing in it costs money by itself: caps come from the developer settings
- * (`caps.runUsd`), routes from their routes and roles.
+ * the exploration, and optionally a `capUsd`. Nothing in it costs money by itself: `capUsd` may
+ * lower the developer settings' `caps.runUsd` for this run, never raise it; routes come from the
+ * settings' routes and roles.
  */
 export interface RunOptions {
   candidates: number;
   seed?: number;
   strictness: number;
   exploration: number;
+  capUsd?: number;
 }
 
 /** The fields a run options file may hold. */
-export const RUN_OPTION_FIELDS = ["candidates", "seed", "strictness", "exploration"] as const;
+export const RUN_OPTION_FIELDS = [
+  "candidates",
+  "seed",
+  "strictness",
+  "exploration",
+  "capUsd",
+] as const;
 
 export interface Clamp {
   field: string;
@@ -317,7 +325,7 @@ function optionalRoute(routes: Routes, operation: string): Route | undefined {
   }
 }
 
-/** A run options file's values, checked: only the four fields, each in range. */
+/** A run options file's values, checked: only its fields, each in range. */
 export function runOptionsOf(values: unknown): RunOptions {
   if (values === undefined) values = {};
   if (values === null || typeof values !== "object" || Array.isArray(values))
@@ -325,12 +333,13 @@ export function runOptionsOf(values: unknown): RunOptions {
   for (const key of Object.keys(values))
     if (!(RUN_OPTION_FIELDS as readonly string[]).includes(key))
       throw new InputError(
-        `run options hold only ${RUN_OPTION_FIELDS.join(", ")}; "${key}" is not one: caps come from the developer settings (caps.runUsd), routes from their routes and roles`,
+        `run options hold only ${RUN_OPTION_FIELDS.join(", ")}; "${key}" is not one: routes come from the developer settings' routes and roles`,
       );
   const given = values as Partial<RunOptions>;
   const options: RunOptions = {
     candidates: given.candidates ?? 4,
     ...(given.seed !== undefined && { seed: given.seed }),
+    ...(given.capUsd !== undefined && { capUsd: given.capUsd }),
     strictness: given.strictness ?? 0.8,
     exploration: given.exploration ?? 0,
   };
@@ -342,6 +351,11 @@ export function runOptionsOf(values: unknown): RunOptions {
   }
   if (options.seed !== undefined && (!Number.isInteger(options.seed) || options.seed < 0))
     throw new InputError("seed must be a nonnegative integer");
+  if (
+    options.capUsd !== undefined &&
+    !(typeof options.capUsd === "number" && Number.isFinite(options.capUsd) && options.capUsd >= 0)
+  )
+    throw new InputError("capUsd must be a nonnegative number");
   return options;
 }
 
@@ -413,6 +427,7 @@ interface Prepared {
   operations: string[];
   operationRoutes: Record<string, Route>;
   capUsd: number;
+  capSource: CapSource;
   resolutionSha256: string;
   inputs: Record<string, PlanInput>;
   /** The estimate of every call apply makes. */
@@ -462,10 +477,10 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const generationRoute = route(routes[generationOperation], "generation");
   const compilerRoute = route(optionalRoute(routes, "compiler") ?? routes.vision, "compiler");
   const verdictRoute = route(routes[STYLE_VERDICT_OPERATION], STYLE_VERDICT_OPERATION);
-  const capUsd =
-    options.runCapUsd === undefined
-      ? DEFAULT_CAP_USD
-      : runCap(undefined, { caps: { runUsd: options.runCapUsd } });
+  const { usd: capUsd, source: capSource } = resolveRunCap({
+    ...(runOptions.capUsd !== undefined && { committed: runOptions.capUsd }),
+    settings: { caps: { runUsd: options.runCapUsd ?? DEFAULT_CAP_USD } },
+  });
   if (runOptions.seed !== undefined && !generationRoute.supportsSeed)
     throw new InputError("generation route does not support the requested seed");
   const { brief, clamps, questions } = prepareBrief(originalBrief, doc.data, choices?.clamps);
@@ -719,6 +734,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     operations,
     operationRoutes,
     capUsd,
+    capSource,
     resolutionSha256,
     inputs,
     generationUsd,
@@ -745,7 +761,14 @@ export interface CreatedPlan {
   plan: SavedPlan;
   compiler: CompilerRecord;
   clamps: Clamp[];
-  forecast: { generationUsd: number; compilerUsd: number; totalUsd: number; withinCap: boolean };
+  forecast: {
+    generationUsd: number;
+    compilerUsd: number;
+    totalUsd: number;
+    withinCap: boolean;
+    capUsd: number;
+    capSource: CapSource;
+  };
   promptPolicy: PromptPolicyRecord;
   /**
    * The brief policy's model verdicts (src/policy/brief.ts): one per protected field on the
@@ -1084,6 +1107,8 @@ export async function createPlan(options: CreatePlanOptions): Promise<CreatedPla
       generationUsd: p.generationUsd,
       compilerUsd: spent,
       totalUsd: p.generationUsd + spent,
+      capUsd: p.capUsd,
+      capSource: p.capSource,
       withinCap: p.generationUsd + spent <= p.capUsd + 1e-9,
     },
     promptPolicy,
@@ -1178,6 +1203,8 @@ export interface JobForecast {
   jobs: PlanJob[];
   candidates: number;
   capUsd: number;
+  /** Where the cap came from. */
+  capSource?: CapSource;
   /** Files the plan reads that no argument names: the default prompt template. */
   reads?: Record<string, string>;
   /** The reference images the request loads (the key pose included), as apply's saved plan lists them. */
@@ -1217,6 +1244,7 @@ export async function planJobs(options: CreatePlanOptions): Promise<JobForecast>
     ],
     candidates: p.runOptions.candidates,
     capUsd: p.capUsd,
+    capSource: p.capSource,
     referencePaths: Object.entries(p.inputs)
       .filter(([name]) => name.startsWith("reference/"))
       .map(([, input]) => input.path),
@@ -1421,6 +1449,7 @@ export async function applyJobs(
     promptParts: await savedPlanPromptParts(plan, prepared),
     candidates: prepared.runOptions.candidates,
     capUsd: prepared.capUsd,
+    capSource: prepared.capSource,
     referencePaths: Object.entries(prepared.inputs)
       .filter(([name]) => name.startsWith("reference/"))
       .map(([, input]) => input.path),
@@ -1490,6 +1519,7 @@ export async function applyPlan(
     profile: prepared.profile,
     bibleVersion: doc.data.version,
     capUsd: prepared.capUsd,
+    capSource: prepared.capSource,
     estimateUsd: prepared.generationUsd,
     spentUsd: 0,
     requested: prepared.runOptions.candidates,

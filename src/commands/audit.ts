@@ -25,7 +25,7 @@ import { folderChildren, resolveMembers } from "../audit/members.ts";
 import type { Member } from "../audit/members.ts";
 import { loadBible } from "../bible.ts";
 import type { BibleDocument } from "../bible.ts";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { renderContact } from "../contact.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -180,7 +180,7 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
   }
   for (const m of scored) reads[`member/${m.address}`] = m.image!.path;
   for (const m of loudness) reads[`member/${m.address}`] = m.audio!.path;
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(auditCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: [],
@@ -193,6 +193,7 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
     }),
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: 0,

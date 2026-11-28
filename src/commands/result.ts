@@ -139,7 +139,7 @@ export function dryRunOutcome(
   if (work.forecastUsd > work.capUsd + 1e-9)
     return refusal(
       "cap_refused",
-      `forecast ${usd(work.forecastUsd)} exceeds the $${work.capUsd.toFixed(2)} cap`,
+      `forecast ${usd(work.forecastUsd)} exceeds the $${work.capUsd.toFixed(2)} cap${capFrom(work)}`,
       fields,
       text,
     );
@@ -153,6 +153,22 @@ export function dryRunOutcome(
   return { exitCode: 0, fields, human: text };
 }
 
+/** Where a WorkPlan's cap came from, as a clause for the cap line; empty when unknown. */
+function capFrom(work: WorkPlan): string {
+  switch (work.capSource) {
+    case "settings":
+      return " (caps.runUsd in the developer settings)";
+    case "runOptions":
+      return " (from the run options' capUsd)";
+    case "flag":
+      return " (--cap)";
+    case "command":
+      return " (the command's default)";
+    default:
+      return "";
+  }
+}
+
 /** A WorkPlan's jobs as dry-run text, for a command with no plan text of its own. */
 export function formatWork(command: string, work: WorkPlan): string {
   const calls = work.jobs.reduce((n, j) => n + j.count, 0);
@@ -161,7 +177,7 @@ export function formatWork(command: string, work: WorkPlan): string {
     ...work.jobs.map(
       (j) => `  ${j.operation}  ${j.model}  ${j.count} x ~${usd(j.estimatedCostUsd)}`,
     ),
-    `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap` +
+    `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap${capFrom(work)}` +
       (work.forecastUsd <= work.capUsd + 1e-9 ? "" : " (over the cap)"),
   ].join("\n");
 }

@@ -1,7 +1,7 @@
 import { parseOrigin } from "../origin.ts";
 import { readJson } from "../json.ts";
 import { join, resolve } from "node:path";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import {
   declarationOption,
@@ -110,7 +110,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     args.origin === undefined
       ? undefined
       : parseOrigin((await readJson<unknown>(args.origin)).value, args.origin);
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const slice = sliceOptions(args.grid, args.components, args.frames);
   const profile = await loadProfile(args.profile);
   const bible = args.bible ? await loadStyleBible(args.bible) : undefined;
@@ -172,6 +172,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     promptText: args.noPropose ? [] : [args.subject, args.hints].filter((t) => t !== undefined),
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: 1,

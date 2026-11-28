@@ -137,6 +137,8 @@ Refusals that depend on the adapter exit 2 with `settings_invalid`, and are chec
 - a pack adapter's entry whose fields beyond core's fail its `providerSettingsSchema`, or any such field when it declares none, naming the provider and the field;
 - a route or role whose `providerOptions` fail its adapter's `routeOptionsSchema` for the operation, naming the route.
 
+A run's cap is the lowest of `caps.runUsd`, `--cap` where the command takes it, a run options file's `capUsd` (`plan` and `apply`, [docs/generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). Committed values only lower it: a `capUsd` at or above `caps.runUsd` changes nothing and is not an error. The run reports the cap that applied as `capUsd` and where it came from as `capSource` (`settings`, `flag`, `runOptions` or `command`); the forecast, the spend confirmation and every reservation use it. Editing `capUsd` after planning makes `apply` refuse the plan as a stale input (exit 2). Only a person raises a cap, in the developer settings (`settings change`).
+
 Refusals of spend exit 3:
 
 - a paid call to a provider with no declared `limit` is `provider_limit_undeclared`, before any spend;
@@ -296,7 +298,7 @@ Every paid call is recorded in the spend ledger `<stateDir>/spend.jsonl`. A call
 
 | Cap                | Bounds                                                                                                    | Default |
 | ------------------ | --------------------------------------------------------------------------------------------------------- | ------- |
-| `caps.runUsd`      | One run. `--cap` may only lower it; a `--cap` above it is refused.                                        | $5      |
+| `caps.runUsd`      | One run. `--cap` and a run options file's `capUsd` may only lower it; a `--cap` above it is refused.      | $5      |
 | `caps.dailyUsd`    | Everything recorded in the last 24 hours.                                                                 | $10     |
 | `caps.workItemUsd` | One work item, named by `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies. | $5      |
 

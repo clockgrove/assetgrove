@@ -7,7 +7,7 @@ import { sha256 } from "../request.ts";
 import { evaluateIdentity, planEvaluation } from "../identity-eval.ts";
 import type { Breakdown, MediumReport } from "../identity-eval.ts";
 import { loadProfile } from "../inputs.ts";
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { IDENTITY_CHECK_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
@@ -120,7 +120,7 @@ async function prepare(args: IdentityEvalArgs, ctx: RunContext) {
     inputs: ["cases", "bible", "profile"],
     reads: set.reads,
     jobs,
-    capUsd: runCap(args.cap, ctx.settings),
+    ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(provider, jobs),
     providers: provider,
     candidates: 0,

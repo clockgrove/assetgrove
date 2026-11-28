@@ -15,6 +15,7 @@ import type { DigitalSourceType } from "./metadata.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { Budget, BudgetExceededError } from "./budget.ts";
+import type { CapSource } from "./budget.ts";
 import { SpendHoldError, ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller } from "./calls.ts";
@@ -227,6 +228,8 @@ export interface RunRecord {
   profile: TargetProfile;
   bibleVersion: string;
   capUsd: number;
+  /** Where the cap came from (planned runs): the settings, the run options, `--cap` or the command. */
+  capSource?: CapSource;
   estimateUsd: number;
   spentUsd: number;
   requested: number;

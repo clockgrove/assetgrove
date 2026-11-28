@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { BIBLE_PRESETS, serializeBible } from "../src/bible.ts";
+import { BudgetExceededError } from "../src/budget.ts";
 import {
   createPlan,
   applyPlan,
@@ -916,10 +917,14 @@ test("recorded model routes, seed sequence and exploration settings reach the ex
   await assert.rejects(create(f, { runOptions: { seed: 1 } }, { provider }), /does not support/);
 });
 
-test("a run options file holds only candidates, seed, strictness and exploration", async () => {
+test("a run options file holds candidates, seed, strictness, exploration and capUsd, no route", async () => {
   const f = await fixture();
   const provider = scripted();
-  for (const extra of [{ capUsd: 2 }, { modelRoute: { ...defaultRoutes.still, model: "x/y" } }]) {
+  for (const extra of [
+    { modelRoute: { ...defaultRoutes.still, model: "x/y" } },
+    { capUsd: -1 },
+    { capUsd: "2" },
+  ]) {
     await assert.rejects(
       create(f, { runOptions: { candidates: 1, ...extra } }, { provider }),
       (error) => {
@@ -932,6 +937,43 @@ test("a run options file holds only candidates, seed, strictness and exploration
     );
   }
   assert.equal(provider.calls.length, 0);
+  await create(f, { runOptions: { candidates: 1, capUsd: 2 } }, { provider, runCapUsd: 5 });
+});
+
+test("a run options capUsd lowers the run's cap, never raises it", async () => {
+  const f = await fixture();
+  const provider = scripted();
+  const three = { candidates: 3 };
+  await assert.rejects(
+    create(f, { runOptions: { ...three, capUsd: 0.1 } }, { provider, runCapUsd: 5 }),
+    (error) => error instanceof BudgetExceededError && /refused/.test(error.message),
+  );
+  assert.equal(provider.calls.length, 0);
+  const open = await create(f, { runOptions: three }, { provider, runCapUsd: 5 });
+  const opened = await applyPlan(open.plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(opened.run.capUsd, 5);
+  assert.equal(opened.run.capSource, "settings");
+  const above = await create(
+    f,
+    { runOptions: { ...three, capUsd: 50 } },
+    { provider, runCapUsd: 5 },
+  );
+  assert.equal(above.forecast.capUsd, 5);
+  assert.equal(above.forecast.capSource, "settings");
+  assert.equal(above.forecast.withinCap, open.forecast.withinCap);
+  const aboveRun = await applyPlan(above.plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(aboveRun.run.capUsd, 5);
+  assert.equal(aboveRun.run.capSource, "settings");
+  assert.equal(aboveRun.run.candidates.length, opened.run.candidates.length);
+  const lower = await create(
+    f,
+    { runOptions: { ...three, capUsd: 2 } },
+    { provider, runCapUsd: 5 },
+  );
+  assert.equal(lower.forecast.capUsd, 2);
+  const lowerRun = await applyPlan(lower.plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(lowerRun.run.capUsd, 2);
+  assert.equal(lowerRun.run.capSource, "runOptions");
 });
 
 test("all canonical prose paths refuse lowercase named styles while free context stays open", async () => {

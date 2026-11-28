@@ -1,4 +1,4 @@
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { resolve } from "node:path";
 import {
   DEFAULT_FIX_CAP_USD,
@@ -50,7 +50,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   if ((args.from === undefined) === (args.keyPose === undefined)) {
     throw new InputError("give exactly one of --from <frame> or --key-pose <image>");
   }
-  const capUsd = runCap(args.cap, ctx.settings, DEFAULT_FIX_CAP_USD);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings, DEFAULT_FIX_CAP_USD);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const profile = await loadProfile(args.profile);
@@ -81,6 +81,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     promptText: [args.family, args.subject, args.note].filter((t) => t !== undefined),
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: 1,

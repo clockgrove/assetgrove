@@ -200,19 +200,57 @@ export class CapRefusedError extends BudgetExceededError {
   }
 }
 
+/** Where a run's cap came from: the developer settings, the run options, `--cap`, or a command's own default. */
+export type CapSource = "settings" | "runOptions" | "flag" | "command";
+
 /**
- * The run's cap: `--cap` when given, which may lower the settings' `caps.runUsd` but never raise
- * it (`CapRefusedError`); else the settings' cap, or a command's own lower default.
+ * The run's cap and where it came from. It starts at the settings' `caps.runUsd`; `--cap`, the
+ * run options' committed `capUsd` and a command's own default may each lower it, never raise it.
+ * A `--cap` above the settings' cap is `CapRefusedError`; a committed value at or above the cap
+ * is ignored. A command's default applies only when no `--cap` is given.
  */
-export function runCap(
+export function resolveRunCap(input: {
+  flag?: number;
+  committed?: number;
+  settings: { caps: { runUsd: number } };
+  commandDefault?: number;
+}): { usd: number; source: CapSource } {
+  const ceiling = input.settings.caps.runUsd;
+  let cap: { usd: number; source: CapSource } = { usd: ceiling, source: "settings" };
+  const lower = (usd: number, source: CapSource) => {
+    if (usd < cap.usd) cap = { usd, source };
+  };
+  const { flag, committed } = input;
+  if (flag === undefined) {
+    if (input.commandDefault !== undefined) lower(input.commandDefault, "command");
+  } else {
+    if (!(typeof flag === "number" && Number.isFinite(flag) && flag >= 0))
+      throw new InputError(`invalid cost cap: ${flag}`);
+    if (flag > ceiling + 1e-9) throw new CapRefusedError(flag, ceiling);
+    lower(flag, "flag");
+  }
+  if (committed !== undefined) {
+    if (!(typeof committed === "number" && Number.isFinite(committed) && committed >= 0))
+      throw new InputError(`invalid committed cost cap: ${committed}`);
+    lower(committed, "runOptions");
+  }
+  return cap;
+}
+
+/**
+ * The run's cap of a command that takes `--cap`, as the `capUsd` and `capSource` a WorkPlan takes:
+ * `--cap` may lower the settings' `caps.runUsd` but never raise it (`CapRefusedError`); without it,
+ * the settings' cap or a command's own lower default.
+ */
+export function runCapParts(
   cap: number | undefined,
   settings: { caps: { runUsd: number } },
   commandDefault?: number,
-): number {
-  const ceiling = settings.caps.runUsd;
-  if (cap === undefined) return Math.min(ceiling, commandDefault ?? ceiling);
-  if (!(typeof cap === "number" && Number.isFinite(cap) && cap >= 0))
-    throw new InputError(`invalid cost cap: ${cap}`);
-  if (cap > ceiling + 1e-9) throw new CapRefusedError(cap, ceiling);
-  return cap;
+): { capUsd: number; capSource: CapSource } {
+  const { usd, source } = resolveRunCap({
+    ...(cap !== undefined && { flag: cap }),
+    settings,
+    ...(commandDefault !== undefined && { commandDefault }),
+  });
+  return { capUsd: usd, capSource: source };
 }

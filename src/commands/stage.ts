@@ -5,7 +5,7 @@ import { withSettingsLoudness } from "../audio/profile.ts";
 import { InputError } from "../errors.ts";
 import { canonicalJson, sha256Hex } from "../library/canonical.ts";
 import { readJson, loadProfile, loadStyleBible } from "../inputs.ts";
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { DEFAULT_CANDIDATES, planStage, stage } from "../loop.ts";
 import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
@@ -46,7 +46,7 @@ interface StageArgs {
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
 async function prepare(args: StageArgs, ctx: RunContext) {
   const candidates = args.candidates ?? DEFAULT_CANDIDATES;
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const spec = await readJson<AssetSpec>(args.spec);
   const bible = await loadStyleBible(args.bible);
   const loaded = await loadProfile(args.profile);
@@ -102,6 +102,7 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     },
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates,

@@ -1,4 +1,4 @@
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { loadBible } from "../bible.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
@@ -58,7 +58,7 @@ async function prepare(args: IdentityCheckArgs, ctx: RunContext) {
     inputs: ["bible"],
     reads: await bibleReads("bible", args.bible, subjects),
     jobs,
-    capUsd: runCap(args.cap, ctx.settings),
+    ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(provider, jobs),
     providers: provider,
     candidates: 0,

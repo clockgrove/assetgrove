@@ -26,7 +26,7 @@ import {
   workingFile,
 } from "../library/adopt.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import {
@@ -406,7 +406,7 @@ async function prepareJudge(args: JudgeStaleArgs, ctx: RunContext) {
       ),
     },
     jobs,
-    capUsd: runCap(args.cap, ctx.settings),
+    ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(provider, jobs),
     providers: provider,
     candidates: 0,
