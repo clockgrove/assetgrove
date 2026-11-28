@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import { BudgetExceededError } from "../budget.ts";
+import { BudgetExceededError, capFromClause } from "../budget.ts";
 import { EXIT, InputError, ProviderError } from "../errors.ts";
 import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
@@ -155,18 +155,7 @@ export function dryRunOutcome(
 
 /** Where a WorkPlan's cap came from, as a clause for the cap line; empty when unknown. */
 function capFrom(work: WorkPlan): string {
-  switch (work.capSource) {
-    case "settings":
-      return " (caps.runUsd in the developer settings)";
-    case "runOptions":
-      return " (from the run options' capUsd)";
-    case "flag":
-      return " (--cap)";
-    case "command":
-      return " (the command's default)";
-    default:
-      return "";
-  }
+  return capFromClause(work.capSource);
 }
 
 /** A WorkPlan's jobs as dry-run text, for a command with no plan text of its own. */
@@ -229,7 +218,7 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
 export function formatRun(run: RunRecord, runDir: string): string {
   const lines = [
     `run ${run.runId}: ${run.candidates.length} of ${run.requested} candidates passed QA` +
-      ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap)`,
+      ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
     `staged in ${runDir}`,
   ];
   if (run.stopped) lines.push(`stopped early: ${run.stopped}`);

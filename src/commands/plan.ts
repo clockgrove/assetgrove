@@ -101,7 +101,8 @@ The configured compiler LLM writes prompt and negatives from repository template
 Without an available LLM, a marked deterministic template fallback is recorded.
 The saved plan (assetgrove-plan/1) holds operation names, compiled prompts, input hashes, the
 request digest and a hash of the routes, estimates, grants and cap resolved from the developer
-settings; --run-options holds candidates, seed, strictness and exploration only.
+settings; --run-options holds candidates, seed, strictness, exploration and capUsd only;
+a capUsd there lowers the run's cap below caps.runUsd, never raises it.
 Review the saved plan before apply; this command never generates images.`,
   input: {
     type: "object",
@@ -113,7 +114,8 @@ Review the saved plan before apply; this command never generates images.`,
       brief: { type: "string", description: "the generation brief", placeholder: "<brief.json>" },
       runOptions: {
         type: "string",
-        description: "the run options: candidates, seed, strictness and exploration only",
+        description:
+          "the run options: candidates, seed, strictness, exploration and capUsd (lowers the cap only)",
         placeholder: "<run-options.json>",
       },
       template: {

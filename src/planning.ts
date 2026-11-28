@@ -252,7 +252,7 @@ export interface CreatePlanOptions {
   /** The target profile; the built-in planned-assets profile when absent. */
   profilePath?: string;
   briefPath?: string;
-  /** The run options file: candidates, seed, strictness and exploration only. */
+  /** The run options file: candidates, seed, strictness, exploration and a capUsd that only lowers the cap. */
   runOptionsPath?: string;
   templatePath?: string;
   /** Routes for a single provider; a `ProviderSet` brings the developer settings' own. */

@@ -216,6 +216,11 @@ test("a run options capUsd lowers the cap a plan reports and refuses, and never 
   assert.equal(body.capSource, "runOptions");
   const real = await cli(["plan", ...f.args]);
   assert.equal(real.code, 3, real.stderr);
+  const realBody = JSON.parse(real.stdout);
+  assert.equal(realBody.error.code, "cap_refused");
+  assert.equal(realBody.capUsd, 0);
+  assert.equal(realBody.capSource, "runOptions");
+  assert.match(realBody.error.message, /run options' capUsd/);
   await assert.rejects(readFile(f.events), { code: "ENOENT" });
 
   await writeFile(f.runOptions, JSON.stringify({ candidates: 1, strictness: 0.5, capUsd: 50 }));

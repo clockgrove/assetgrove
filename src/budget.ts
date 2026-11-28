@@ -203,6 +203,22 @@ export class CapRefusedError extends BudgetExceededError {
 /** Where a run's cap came from: the developer settings, the run options, `--cap`, or a command's own default. */
 export type CapSource = "settings" | "runOptions" | "flag" | "command";
 
+/** Where a run's cap came from, as a clause for a cap line; empty when unknown. */
+export function capFromClause(source: CapSource | undefined): string {
+  switch (source) {
+    case "settings":
+      return " (caps.runUsd in the developer settings)";
+    case "runOptions":
+      return " (from the run options' capUsd)";
+    case "flag":
+      return " (--cap)";
+    case "command":
+      return " (the command's default)";
+    default:
+      return "";
+  }
+}
+
 /**
  * The run's cap and where it came from. It starts at the settings' `caps.runUsd`; `--cap`, the
  * run options' committed `capUsd` and a command's own default may each lower it, never raise it.
