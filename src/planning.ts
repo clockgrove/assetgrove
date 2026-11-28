@@ -33,18 +33,8 @@ import type { ArtBible, BibleDocument } from "./bible.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
 import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
-import {
-  decodeImage,
-  encodePng,
-  createRaster,
-  getPixel,
-  opaqueBox,
-  setPixel,
-} from "./image/raster.ts";
-import { resampleTo } from "./image/resample.ts";
-import { applyStyle } from "./image/apply-style.ts";
-import { matteFigure } from "./sheet/matte.ts";
-import { wholeImageFigure } from "./sheet/slice.ts";
+import { decodeImage, encodePng, opaqueBox } from "./image/raster.ts";
+import { styleFrames } from "./postprocess.ts";
 import { resolveStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
@@ -1552,16 +1542,16 @@ export async function applyPlan(
         },
         prepared.postprocess.palette,
       );
-      const strip = createRaster(
-        prepared.postprocess.frame.width * frames.length,
-        prepared.postprocess.frame.height,
-      );
-      // Matte before measuring so an opaque plain background does not become the subject.
-      const cleanedFrames = frames.map(
-        (frame) => matteFigure(wholeImageFigure(frame), style).image,
-      );
-      const boxes = cleanedFrames.map((frame) => opaqueBox(frame));
-      if (boxes.some((box) => !box)) {
+      const frameSize = prepared.postprocess.frame;
+      const styled = styleFrames(frames, {
+        frame: frameSize,
+        anchor: prepared.spec.anchor ?? {
+          x: Math.floor(frameSize.width / 2),
+          y: frameSize.height - 1,
+        },
+        style,
+      });
+      if (!styled) {
         run.filtered++;
         (run.rejections ??= []).push({
           candidate: index + 1,
@@ -1576,38 +1566,7 @@ export async function applyPlan(
         });
         continue;
       }
-      const frameSize = prepared.postprocess.frame;
-      const anchor = prepared.spec.anchor ?? {
-        x: Math.floor(frameSize.width / 2),
-        y: frameSize.height - 1,
-      };
-      const scale = Math.min(
-        Math.max(1, frameSize.width - 2) / Math.max(...boxes.map((box) => box!.width)),
-        Math.max(1, frameSize.height - 2) / Math.max(...boxes.map((box) => box!.height)),
-      );
-      for (let f = 0; f < frames.length; f++) {
-        const source = cleanedFrames[f]!;
-        const box = boxes[f]!;
-        const cropped = createRaster(box.width, box.height);
-        for (let y = 0; y < box.height; y++)
-          for (let x = 0; x < box.width; x++)
-            setPixel(cropped, x, y, getPixel(source, box.x + x, box.y + y));
-        const width = Math.min(frameSize.width, Math.max(1, Math.round(box.width * scale)));
-        const height = Math.min(frameSize.height, Math.max(1, Math.round(box.height * scale)));
-        const normalized = applyStyle(
-          resampleTo(cropped, scale, { x: 0, y: 0 }, { width, height }, style.edges),
-          style,
-        );
-        const ox = Math.min(frameSize.width - width, Math.max(0, Math.round(anchor.x - width / 2)));
-        // The feet's row is the anchor's row, the ground line animation QA measures contact against.
-        const oy = Math.min(
-          frameSize.height - height,
-          Math.max(0, Math.round(anchor.y) + 1 - height),
-        );
-        for (let y = 0; y < height; y++)
-          for (let x = 0; x < width; x++)
-            setPixel(strip, f * frameSize.width + ox + x, oy + y, getPixel(normalized, x, y));
-      }
+      const strip = styled.strip;
       const image = { mediaType: "image/png", bytes: encodePng(strip) };
       const candidateRef: LoadedReference = {
         role: "candidate",
