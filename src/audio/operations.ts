@@ -260,18 +260,19 @@ const CONVERTERS = {
   "sinc-fastest": lsr.ConverterType.SRC_SINC_FASTEST,
 } as const;
 
-async function resample(item: AudioItem, params: Record<string, unknown>) {
-  const to = params["sampleRate"] as number;
-  const framesIn = frameCount(item);
-  if (to === item.sampleRate)
-    return { items: [item], report: { from: to, to, framesIn, framesOut: framesIn } };
-  const count = item.channels.length;
+/** Resamples planar channels with libsamplerate; the `resample` operation and the Opus encoder share it. */
+export async function resampleChannels(
+  channels: ArrayLike<number>[],
+  from: number,
+  to: number,
+  converter: keyof typeof CONVERTERS = "sinc-best",
+): Promise<Float64Array[]> {
+  const count = channels.length;
+  const framesIn = channels[0]!.length;
   const interleaved = new Float32Array(framesIn * count);
   for (let c = 0; c < count; c++)
-    for (let i = 0; i < framesIn; i++) interleaved[i * count + c] = item.channels[c]![i]!;
-  const src = await lsr.create(count, item.sampleRate, to, {
-    converterType: CONVERTERS[params["converter"] as keyof typeof CONVERTERS],
-  });
+    for (let i = 0; i < framesIn; i++) interleaved[i * count + c] = channels[c]![i]!;
+  const src = await lsr.create(count, from, to, { converterType: CONVERTERS[converter] });
   let result: Float32Array;
   try {
     result = src.simple(interleaved);
@@ -279,11 +280,25 @@ async function resample(item: AudioItem, params: Record<string, unknown>) {
     src.destroy();
   }
   const framesOut = Math.floor(result.length / count);
-  const channels = item.channels.map((_, c) => {
+  return channels.map((_, c) => {
     const plane = new Float64Array(framesOut);
     for (let i = 0; i < framesOut; i++) plane[i] = result[i * count + c]!;
     return plane;
   });
+}
+
+async function resample(item: AudioItem, params: Record<string, unknown>) {
+  const to = params["sampleRate"] as number;
+  const framesIn = frameCount(item);
+  if (to === item.sampleRate)
+    return { items: [item], report: { from: to, to, framesIn, framesOut: framesIn } };
+  const channels = await resampleChannels(
+    item.channels,
+    item.sampleRate,
+    to,
+    params["converter"] as keyof typeof CONVERTERS,
+  );
+  const framesOut = channels[0]!.length;
   return {
     items: [deriveAudio(item, channels, {}, to)],
     report: { from: item.sampleRate, to, framesIn, framesOut },

@@ -1,3 +1,4 @@
+import { shapeAudioHandoff } from "./audio/handoff.ts";
 import type { RuleFinding } from "./project-rules.ts";
 import { canCarryMark, markableMediaType, markProblems } from "./handoff/mark-check.ts";
 import {
@@ -114,6 +115,8 @@ export interface PickResult {
   /** The card, review record, indexes and log the pick wrote. */
   library?: LibraryResult;
   validator?: ValidatorResult;
+  /** An audio pick's findings, such as a variant-set member outside the set's loudness. */
+  audioWarnings?: string[];
 }
 
 /** One hand-off preset that ran: its name and the files it wrote, relative to the target. */
@@ -291,6 +294,11 @@ export interface TargetWrite {
       mediaType: string;
       field: string;
       extra?: Record<string, unknown>;
+      /**
+       * The key of the sidecar's output entry that records the media's sha256 as written, marked
+       * and signed: an audio rendition's `masterSha256`.
+       */
+      mediaSha256Field?: string;
     }>;
   };
   provenance: Provenance;
@@ -819,6 +827,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       ...sidecar.extra,
       path: rel,
       sha256: sha256(sidecar.bytes),
+      ...(sidecar.mediaSha256Field !== undefined && {
+        [sidecar.mediaSha256Field]: sha256(output.bytes),
+      }),
     });
     sidecarRels.push(rel);
   }
@@ -1335,12 +1346,26 @@ export async function pick(options: PickOptions): Promise<PickResult> {
     });
   }
   // A 3D output takes the shape its target declares: clip fields, side images (assetgrove#137).
+  const targetDir = resolve(options.targetDir);
+  // An audio master takes the engine-neutral contract and its target's renditions (docs/audio.md).
+  const audio =
+    candidate.mediaType === "audio/wav"
+      ? await shapeAudioHandoff({
+          profile: record.profile,
+          spec: record.spec,
+          targetDir,
+          bytes,
+          fields: candidate.fields,
+          sidecars,
+        })
+      : undefined;
   const shaped =
     candidate.mediaType === GLB_MEDIA_TYPE && record.profile.model3d !== undefined
       ? shapeModelHandoff(record.profile, { bytes, fields: candidate.fields, sidecars })
-      : { bytes, fields: candidate.fields, sidecars };
+      : audio !== undefined
+        ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
+        : { bytes, fields: candidate.fields, sidecars };
   const now = options.now ?? (() => new Date());
-  const targetDir = resolve(options.targetDir);
   const written = await writeToTarget({
     profile: record.profile,
     spec: record.spec,
@@ -1380,5 +1405,9 @@ export async function pick(options: PickOptions): Promise<PickResult> {
     files,
   };
   await writeRun(options.runDir, record);
-  return { candidate, ...rest };
+  return {
+    candidate,
+    ...rest,
+    ...(audio !== undefined && audio.warnings.length > 0 && { audioWarnings: audio.warnings }),
+  };
 }

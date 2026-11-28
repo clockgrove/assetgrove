@@ -61,13 +61,18 @@ export function render(template: unknown, context: unknown): unknown {
   return value === OMIT ? undefined : value;
 }
 
-/** Sets `value` at a dotted path, creating objects on the way. */
+/**
+ * Sets `value` at a dotted path, creating objects on the way. A key of digits followed by another
+ * key indexes a list: `renditions.0` creates `renditions` as a list and sets its first entry.
+ */
 export function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
   const keys = path.split(".");
   let node = target;
-  for (const key of keys.slice(0, -1)) {
+  for (const [i, key] of keys.slice(0, -1).entries()) {
     const next = node[key];
-    if (next === null || typeof next !== "object" || Array.isArray(next)) node[key] = {};
+    const list = /^\d+$/.test(keys[i + 1] as string);
+    if (next === null || typeof next !== "object" || Array.isArray(next) !== list)
+      node[key] = list ? [] : {};
     node = node[key] as Record<string, unknown>;
   }
   node[keys[keys.length - 1] as string] = value;

@@ -6,7 +6,7 @@
  */
 import { decodeAudio, sampleHash } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
-import { audioSettings } from "./profile.ts";
+import { audioSettings, loudnessFor } from "./profile.ts";
 import type { AudioKind } from "./profile.ts";
 import type { KindCheck, KindCheckInput } from "../generators/generator.ts";
 import { decodeWav } from "../media.ts";
@@ -232,8 +232,8 @@ const DURATION = check("audio:duration", ({ input, audio, kind, settings }) => {
   );
 });
 
-const TRUE_PEAK = check("audio:true-peak", ({ audio, settings }) => {
-  const { truePeakCeiling, encoderHeadroom } = settings.loudness;
+const TRUE_PEAK = check("audio:true-peak", ({ audio, kind, settings }) => {
+  const { truePeakCeiling, encoderHeadroom } = loudnessFor(settings.loudness, kind as AudioKind);
   const limit = truePeakCeiling - encoderHeadroom;
   const peak = measureLoudness(audio.channels, audio.sampleRate).truePeak;
   return reason(
@@ -245,7 +245,10 @@ const TRUE_PEAK = check("audio:true-peak", ({ audio, settings }) => {
 
 const LOUDNESS = check("audio:loudness", ({ input, audio, kind, settings }) => {
   const name = "audio:loudness";
-  const { target, tolerance, truePeakCeiling, encoderHeadroom } = settings.loudness;
+  const { target, tolerance, truePeakCeiling, encoderHeadroom } = loudnessFor(
+    settings.loudness,
+    kind as AudioKind,
+  );
   const refused = (input.output.fields["audio"] as { refused?: string } | undefined)?.refused;
   if (refused !== undefined)
     return reason(name, false, `the recipe stopped before the loudness was set: ${refused}`);

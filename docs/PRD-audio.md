@@ -21,7 +21,7 @@ Not in 1.0: voice and text-to-speech, synchronized stems, adaptive or layered sc
 ## Media, versions and renditions
 
 - **One master per version.** A picked version's media is a lossless PCM WAV, its **mezzanine** file. Every route is asked for WAV, and a route that returns anything else is refused at intake, so nothing is decoded from a lossy file.
-- **Renditions are derived.** A preview, or an Ogg Vorbis file for a target that wants one, is a rendition. It records the mezzanine hash, its own byte hash and the recipe with resolved settings and tool versions. A rendition is regenerated when the mezzanine or recipe changes. It carries its own AI mark and Content Credentials.
+- **Renditions are derived.** A preview, or an Ogg Vorbis file for a target that wants one, is a rendition. It records the mezzanine hash, its own byte hash and the recipe with resolved settings and tool versions. A rendition is regenerated when the mezzanine or recipe changes. It carries its own AI mark and Content Credentials. A target profile's `audio.delivery` asks for renditions at pick, and the hand-off's engine-neutral fields (loop points, loudness, encoder padding, variant sets) are a contract, in [audio.md](audio.md).
 - **Masters live in Git LFS.** The LFS rules cover `.wav` and `.ogg` beside the image and model types.
 - **Sample rate and channels.** The profile sets the sample rate, 44.1 kHz by default because it is Godot's mix rate and gives whole-sample lengths at common tempos. `sfx` is mono by default and `ambience` and `music` are stereo, each a profile value. Folding to mono is the `mono` recipe step. A stereo file whose channels are identical is refused, naming that step.
 - **Marks.** The AI mark is written as XMP in a WAV `_PMX` chunk and as a Vorbis comment in Ogg. A WAV master carries embedded C2PA Content Credentials. An Ogg rendition carries a sidecar manifest, unless the spike shows the C2PA SDK embeds one in Ogg. A vendor's manifest becomes an ingredient of the asset's own. Assetgrove never denoises or re-synthesises vendor audio, so a watermark in the signal survives trim, gain and encode.
@@ -38,6 +38,7 @@ Not in 1.0: voice and text-to-speech, synchronized stems, adaptive or layered sc
    | Loudness and true peak                                 | `@audio/loudness-lufs`, trusted only after it passes the EBU Tech 3341 test vectors | MIT                              |
    | Container facts for adopted files                      | `music-metadata`                                                                    | MIT                              |
    | Encode Ogg Vorbis (renditions only)                    | `@audio/encode-ogg`, libvorbis and libogg in WebAssembly with no LGPL code          | MIT (libvorbis BSD-3-Clause)     |
+   | Encode Ogg Opus (renditions only)                      | `@audio/encode-opus`, libopus in WebAssembly                                        | MIT (libopus BSD-3-Clause)       |
 
    Core never decodes an Ogg: checks judge the master, and the Godot pack's CI proves the delivered file imports and plays.
 
@@ -66,6 +67,7 @@ Not in 1.0: voice and text-to-speech, synchronized stems, adaptive or layered sc
 ## Loudness
 
 - The profile's `audio.loudness` block (`target` in LUFS, `tolerance`, `truePeakCeiling` in dBTP, `encoderHeadroom` in dB) has no default.
+- The block may set `target`, `tolerance` and `truePeakCeiling` per kind (`music`, `ambience`, `sfx`), each falling back to the block's value. `encoderHeadroom` is block-wide.
 - An audio kind on a profile without the block is refused at plan, naming the block.
 - `init` asks for the block, offering −23 LUFS and −1 dBTP (EBU R128) as the reference and naming where the numbers come from. Headless setups set the block in settings.
 - Loops and music are measured by integrated loudness.

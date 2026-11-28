@@ -25,6 +25,17 @@ export interface AudioLoudness {
   truePeakCeiling: number;
   /** dB kept under the ceiling for a lossy encoder. */
   encoderHeadroom: number;
+  /** Per-kind overrides of target, tolerance and truePeakCeiling; each falls back to the block's. */
+  music?: AudioKindLoudness;
+  ambience?: AudioKindLoudness;
+  sfx?: AudioKindLoudness;
+}
+
+/** The fields a kind may set in its own `audio.loudness.<kind>` block. */
+export interface AudioKindLoudness {
+  target?: number;
+  tolerance?: number;
+  truePeakCeiling?: number;
 }
 
 /** The profile's `audio` block as written; every field optional. */
@@ -43,6 +54,8 @@ export interface AudioProfile {
   silenceLimitMs?: number;
   /** How far, in LU, a variant set's member may sit from the set's median loudness; default 2. */
   setSpreadLu?: number;
+  /** What the target ships: the master WAV by default, or renditions made from it (docs/audio.md). */
+  delivery?: { formats?: DeliveryFormat[]; masterInSourceOnly?: boolean };
 }
 
 /** The `audio` block with every default filled and the loudness block present. */
@@ -80,12 +93,58 @@ export const EBU_R128_REFERENCE = {
 const finite = z.number().finite();
 
 /** The `loudness` block's schema, shared by the profile and the developer settings. */
+const kindLoudnessSchema = z.strictObject({
+  target: finite.max(0).optional(),
+  tolerance: finite.min(0).optional(),
+  truePeakCeiling: finite.max(0).optional(),
+});
+
 export const audioLoudnessSchema = z.strictObject({
   target: finite.max(0),
   tolerance: finite.min(0),
   truePeakCeiling: finite.max(0),
   encoderHeadroom: finite.min(0),
+  music: kindLoudnessSchema.optional(),
+  ambience: kindLoudnessSchema.optional(),
+  sfx: kindLoudnessSchema.optional(),
 });
+
+/** What a kind's masters aim for and are judged by: its own values, each falling back to the block's. */
+export function loudnessFor(
+  loudness: AudioLoudness,
+  kind: AudioKind,
+): { target: number; tolerance: number; truePeakCeiling: number; encoderHeadroom: number } {
+  const own = loudness[kind];
+  return {
+    target: own?.target ?? loudness.target,
+    tolerance: own?.tolerance ?? loudness.tolerance,
+    truePeakCeiling: own?.truePeakCeiling ?? loudness.truePeakCeiling,
+    encoderHeadroom: loudness.encoderHeadroom,
+  };
+}
+
+/** The formats a target may ship. */
+export const DELIVERY_FORMATS = ["wav", "vorbis", "opus"] as const;
+export type DeliveryFormat = (typeof DELIVERY_FORMATS)[number];
+
+/** The profile's `audio.delivery` block's schema. */
+export const audioDeliverySchema = z
+  .strictObject({
+    formats: z.array(z.enum(DELIVERY_FORMATS)).min(1).optional(),
+    masterInSourceOnly: z.boolean().optional(),
+  })
+  .superRefine((block, context) => {
+    const formats = block.formats ?? ["wav"];
+    if (new Set(formats).size !== formats.length)
+      context.addIssue({ code: "custom", path: ["formats"], message: "lists a format twice" });
+    if (block.masterInSourceOnly === true && formats.includes("wav"))
+      context.addIssue({
+        code: "custom",
+        path: ["masterInSourceOnly"],
+        message:
+          "keeps the master WAV out of the hand-off, so formats must list only renditions (vorbis, opus)",
+      });
+  });
 
 const layout = z.enum(["mono", "stereo"]);
 
@@ -100,6 +159,7 @@ export const audioProfileSchema = z.strictObject({
   durationToleranceS: finite.min(0).optional(),
   silenceLimitMs: finite.min(0).optional(),
   setSpreadLu: finite.min(0).optional(),
+  delivery: audioDeliverySchema.optional(),
 });
 
 /**
@@ -111,7 +171,11 @@ export function audioSettings(profile: TargetProfile): ResolvedAudioProfile {
   if (!parsed.success)
     throw new InputError(
       `the target profile "${profile.name}" has an invalid audio block: ${parsed.error.issues
-        .map((issue) => `audio.${issue.path.join(".")}: ${issue.message}`)
+        .flatMap((issue) =>
+          issue.code === "unrecognized_keys"
+            ? issue.keys.map((key) => `audio.${[...issue.path, key].join(".")}: ${issue.message}`)
+            : [`audio.${issue.path.join(".")}: ${issue.message}`],
+        )
         .join("; ")}`,
     );
   const block = parsed.data;
