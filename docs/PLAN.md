@@ -65,8 +65,9 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, taken from its [Scope o
 - Every default route option a game needs (such as a model's forward axis) can be set from a settings route.
 - The matte check catches a pale edge on a pale background.
 - Core checks every 3D model's container, budgets, bounds, rig and clips, so a target's own validator adds only what the game owns.
+- An audio hand-off any engine can read: loop points, tempo, loudness and variant sets as documented hand-off fields, with the renditions the target asks for.
 
-**Gate:** on the release candidate, the game makes a set of static props and structures and one rigged, animated character from photo-referenced turnarounds; each passes the game's own checks and loads in its engine; its art tools carry no workaround for anything listed above; and the [1.0 measures](PRD.md#success-measures-and-the-10-exit) hold on those runs.
+**Gate:** on the release candidate, the game makes a set of static props and structures, one rigged, animated character from photo-referenced turnarounds, and a simple soundtrack with its characters' sounds; each passes the game's own checks and loads or plays in its engine; its art tools carry no workaround for anything listed above; and the [1.0 measures](PRD.md#success-measures-and-the-10-exit) hold on those runs.
 
 ## Phase 5: first public release
 
@@ -77,7 +78,6 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, taken from its [Scope o
 - The quick start timed on a fresh machine from the packed release, by an automated run.
 - The prompt policy's red-team set, including prompts written outside the team.
 - Issue templates, one place for feedback, and listings in skills and MCP directories.
-- The trademark search and the EU AI Act Article 50 question, recorded in [decisions.md](decisions.md).
 - Positioning in the README and the launch guide.
 
 **Gate:** the [1.0 exit](PRD.md#success-measures-and-the-10-exit). 1.0.0 of core and every pack is published to npm and tagged.
