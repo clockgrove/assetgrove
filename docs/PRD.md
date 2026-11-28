@@ -309,7 +309,7 @@ What stays out of the repository: run costs, decisions about other projects, and
 | Measure | 1.0 bar | How it's measured |
 | --- | --- | --- |
 | Our games succeed unaided | The Phase 4 gate: props, structures, a rigged character, a soundtrack and character sounds made on the release candidate, passing the game's own checks, with no workaround in its art tools | That game's checks and run records |
-| Time to the first committed asset | 10 minutes or less, given Godot, Git and one provider key | A fresh machine, the quick start only, from the packed release, timed by an automated run with a scripted pick |
+| Time to the first committed asset | 10 minutes or less, given Godot, Git and one provider key | A fresh machine, the quick start only, from the packed release, timed by an automated run with a scripted pick: the quick-start job times it on every release run, and a real provider's generation time is reported beside the bar, not in it ([release.md](release.md#the-timed-quick-start)) |
 | Engine import without manual steps | Every preset's test project, and every pick in our own games | CI on a pinned Godot, and the game's own import checks |
 | Picks per request | At least 70%, at or under the cost bar | Run records |
 | Cost per approved asset | A bar per asset kind, set before that kind's first measured runs | Run records and the spend ledger |
