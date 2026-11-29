@@ -33,7 +33,8 @@ export async function folderChildren(
   while (address !== undefined) {
     const read = await readTree(project, address);
     const document = read.document as
-      { kind?: string; children?: { address: string; kind: string }[]; next?: string } | undefined;
+      | { kind?: string; children?: { address: string; kind: string }[]; next?: string }
+      | undefined;
     if (!read.folder || document?.kind !== "folder") {
       throw new InputError(`${label} ${set} is not a folder address of the asset tree`);
     }

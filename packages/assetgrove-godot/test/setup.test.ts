@@ -118,6 +118,7 @@ test("assetgrove extensions setup godot runs the built pack's setup through core
     });
     const listed = await project.cli(["extensions", "--json"]);
     assert.equal(listed.code, 0, listed.stderr);
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     const godot = (listed.json?.["extensions"] as Array<Record<string, unknown>>).find(
       (e) => e["name"] === "godot",
     );

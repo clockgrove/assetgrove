@@ -124,144 +124,140 @@ function drawCase(i: number): Case {
   return { frameCount, candidate: png("candidate", strip), reference: png("character", reference) };
 }
 
-test(
-  "QA stability: the image QA vision checks, repeated on synthetic strips",
-  { skip },
-  async () => {
-    const cases = count("QA_STABILITY_CASES", 4 * MIN_CLASS_CASES);
-    const repeats = count("QA_STABILITY_REPEATS", MIN_REPEATS);
-    const model = defaultRoutes.vision.model;
+test("QA stability: the image QA vision checks, repeated on synthetic strips", {
+  skip,
+}, async () => {
+  const cases = count("QA_STABILITY_CASES", 4 * MIN_CLASS_CASES);
+  const repeats = count("QA_STABILITY_REPEATS", MIN_REPEATS);
+  const model = defaultRoutes.vision.model;
 
-    const rb = realBudget();
-    const gateway = rb.provider("vercel-ai-gateway");
-    const perCase = repeats * defaultRoutes.vision.estimatedCostUsd;
+  const rb = realBudget();
+  const gateway = rb.provider("vercel-ai-gateway");
+  const perCase = repeats * defaultRoutes.vision.estimatedCostUsd;
 
-    const checks = IMAGE_QA_CHECKS.filter((c) => c.modelBacked && c.source === "vision");
-    assert.deepEqual(
-      checks.map((c) => c.id),
-      [...VISION_CHECKS],
-    );
-    /** Per check, per completed case: whether every repeat gave the same `passed`. */
-    let agreed: Record<string, boolean[]> = Object.fromEntries(checks.map((c) => [c.id, []]));
-    /** Per check, per completed case: whether any repeat contradicted the case's label. */
-    let wrong: Record<string, boolean[]> = Object.fromEntries(checks.map((c) => [c.id, []]));
-    const statePath = process.env["QA_STABILITY_STATE"] ?? join(rb.ledgerDir, "qa-stability.json");
-    const key = {
-      labelled: 1,
-      model,
-      repeats,
-      versions: checks.map((c) => `${c.id}@${c.version}`),
+  const checks = IMAGE_QA_CHECKS.filter((c) => c.modelBacked && c.source === "vision");
+  assert.deepEqual(
+    checks.map((c) => c.id),
+    [...VISION_CHECKS],
+  );
+  /** Per check, per completed case: whether every repeat gave the same `passed`. */
+  let agreed: Record<string, boolean[]> = Object.fromEntries(checks.map((c) => [c.id, []]));
+  /** Per check, per completed case: whether any repeat contradicted the case's label. */
+  let wrong: Record<string, boolean[]> = Object.fromEntries(checks.map((c) => [c.id, []]));
+  const statePath = process.env["QA_STABILITY_STATE"] ?? join(rb.ledgerDir, "qa-stability.json");
+  const key = {
+    labelled: 1,
+    model,
+    repeats,
+    versions: checks.map((c) => `${c.id}@${c.version}`),
+  };
+  try {
+    const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+      key?: unknown;
+      agreed?: Record<string, boolean[]>;
+      wrong?: Record<string, boolean[]>;
     };
-    try {
-      const saved = JSON.parse(await readFile(statePath, "utf8")) as {
-        key?: unknown;
-        agreed?: Record<string, boolean[]>;
-        wrong?: Record<string, boolean[]>;
-      };
-      if (JSON.stringify(saved.key) === JSON.stringify(key) && saved.agreed && saved.wrong) {
-        agreed = saved.agreed;
-        wrong = saved.wrong;
+    if (JSON.stringify(saved.key) === JSON.stringify(key) && saved.agreed && saved.wrong) {
+      agreed = saved.agreed;
+      wrong = saved.wrong;
+    }
+  } catch {
+    /* No state yet: start from the first case. */
+  }
+  const done = agreed[checks[0]!.id]!.length;
+
+  // The whole measurement's forecast, and this run's batch sized so its forecast fits.
+  const left = Math.max(0, cases - done);
+  console.log(
+    `forecast: ${left} case(s) left x $${perCase.toFixed(4)} = $${(left * perCase).toFixed(4)}`,
+  );
+  const fits = Math.floor((Math.min(rb.runLeftUsd(), rb.budgetLeftUsd()) + 1e-9) / perCase);
+  const batch = Math.min(left, fits);
+  // Refuses before any call when not one case fits (a forecast above the run cap or budget left).
+  const { caller } = rb.caller(gateway, Math.max(batch, 1) * perCase, "qa stability");
+
+  try {
+    for (let i = done; i < done + batch; i++) {
+      const c = drawCase(i);
+      const prompt = buildVisionPrompt({
+        subject: SUBJECT,
+        frameCount: c.frameCount,
+        frame: { width: FRAME, height: FRAME },
+        referenceRoles: [c.reference.role],
+      });
+      const verdicts: Map<string, boolean>[] = [];
+      for (let r = 0; r < repeats; r++) {
+        const text = await rb.cleared("qa stability", () =>
+          caller.vision("vision", prompt, [c.candidate, c.reference]),
+        );
+        verdicts.push(new Map(parseVisionVerdict(text).map((x) => [x.check, x.passed])));
       }
-    } catch {
-      /* No state yet: start from the first case. */
-    }
-    const done = agreed[checks[0]!.id]!.length;
-
-    // The whole measurement's forecast, and this run's batch sized so its forecast fits.
-    const left = Math.max(0, cases - done);
-    console.log(
-      `forecast: ${left} case(s) left x $${perCase.toFixed(4)} = $${(left * perCase).toFixed(4)}`,
-    );
-    const fits = Math.floor((Math.min(rb.runLeftUsd(), rb.budgetLeftUsd()) + 1e-9) / perCase);
-    const batch = Math.min(left, fits);
-    // Refuses before any call when not one case fits (a forecast above the run cap or budget left).
-    const { caller } = rb.caller(gateway, Math.max(batch, 1) * perCase, "qa stability");
-
-    try {
-      for (let i = done; i < done + batch; i++) {
-        const c = drawCase(i);
-        const prompt = buildVisionPrompt({
-          subject: SUBJECT,
-          frameCount: c.frameCount,
-          frame: { width: FRAME, height: FRAME },
-          referenceRoles: [c.reference.role],
-        });
-        const verdicts: Map<string, boolean>[] = [];
-        for (let r = 0; r < repeats; r++) {
-          const text = await rb.cleared("qa stability", () =>
-            caller.vision("vision", prompt, [c.candidate, c.reference]),
-          );
-          verdicts.push(new Map(parseVisionVerdict(text).map((x) => [x.check, x.passed])));
-        }
-        for (const check of checks) {
-          const first = verdicts[0]?.get(check.id);
-          agreed[check.id]!.push(verdicts.every((v) => v.get(check.id) === first));
-          const should = shouldPass(i, check.id);
-          wrong[check.id]!.push(verdicts.some((v) => v.get(check.id) !== should));
-        }
+      for (const check of checks) {
+        const first = verdicts[0]?.get(check.id);
+        agreed[check.id]!.push(verdicts.every((v) => v.get(check.id) === first));
+        const should = shouldPass(i, check.id);
+        wrong[check.id]!.push(verdicts.some((v) => v.get(check.id) !== should));
       }
-    } catch (error) {
-      if (!(error instanceof BudgetExceededError)) throw error;
-      console.log(`stopped at the budget: ${error.message}`);
     }
-    console.log(`budget left: $${rb.budgetLeftUsd().toFixed(4)}`);
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    console.log(`stopped at the budget: ${error.message}`);
+  }
+  console.log(`budget left: $${rb.budgetLeftUsd().toFixed(4)}`);
 
-    const completed = agreed[checks[0]!.id]!.length;
-    if (completed < cases) {
-      await writeFile(statePath, `${JSON.stringify({ key, agreed, wrong })}\n`);
-      console.log(
-        `judged ${completed} of ${cases} cases; the next run continues from ${statePath}`,
-      );
-      return;
-    }
-    await rm(statePath, { force: true });
-    const measuredAt = new Date().toISOString();
-    // The labelled set: each case's images and frame count with what every check should answer.
-    const labelledSetSha256 = sha256(
-      new TextEncoder().encode(
-        JSON.stringify(
-          Array.from({ length: completed }, (_, i) => {
-            const c = drawCase(i);
-            return {
-              candidate: c.candidate.sha256,
-              reference: c.reference.sha256,
-              frameCount: c.frameCount,
-              shouldPass: Object.fromEntries(checks.map((k) => [k.id, shouldPass(i, k.id)])),
-            };
-          }),
-        ),
+  const completed = agreed[checks[0]!.id]!.length;
+  if (completed < cases) {
+    await writeFile(statePath, `${JSON.stringify({ key, agreed, wrong })}\n`);
+    console.log(`judged ${completed} of ${cases} cases; the next run continues from ${statePath}`);
+    return;
+  }
+  await rm(statePath, { force: true });
+  const measuredAt = new Date().toISOString();
+  // The labelled set: each case's images and frame count with what every check should answer.
+  const labelledSetSha256 = sha256(
+    new TextEncoder().encode(
+      JSON.stringify(
+        Array.from({ length: completed }, (_, i) => {
+          const c = drawCase(i);
+          return {
+            candidate: c.candidate.sha256,
+            reference: c.reference.sha256,
+            frameCount: c.frameCount,
+            shouldPass: Object.fromEntries(checks.map((k) => [k.id, shouldPass(i, k.id)])),
+          };
+        }),
       ),
-    );
-    const entries: StabilityEntry[] = checks.map((check) => {
-      const should = Array.from({ length: completed }, (_, i) => shouldPass(i, check.id));
-      const miss = (label: boolean) =>
-        should.filter((s, i) => s === label && wrong[check.id]![i]).length;
-      return {
-        checkId: check.id,
-        version: check.version,
-        model,
-        cases: completed,
-        passCases: should.filter(Boolean).length,
-        failCases: should.filter((s) => !s).length,
-        falsePasses: miss(false),
-        falseFails: miss(true),
-        repeats,
-        // Rounded down, so rounding never lifts a check over the bar.
-        agreement: Math.floor((agreed[check.id]!.filter(Boolean).length / completed) * 1000) / 1000,
-        measuredAt,
-        measuredBy: "test/real/qa-stability.real.ts",
-        labelledSetSha256,
-      };
-    });
-    for (const e of entries) {
-      console.log(`${JSON.stringify(e)} qualifies: ${qualifies(e)}`);
-      assert.ok(e.checkId && e.version && e.model);
-      assert.equal(e.cases, e.passCases + e.failCases);
-      assert.ok(e.agreement >= 0 && e.agreement <= 1);
-      assert.ok(!Number.isNaN(Date.parse(e.measuredAt)));
-    }
-    parseStability(entries);
-    const out = process.env["QA_STABILITY_OUT"];
-    if (out) await writeFile(out, `${JSON.stringify(entries, null, 2)}\n`);
-  },
-);
+    ),
+  );
+  const entries: StabilityEntry[] = checks.map((check) => {
+    const should = Array.from({ length: completed }, (_, i) => shouldPass(i, check.id));
+    const miss = (label: boolean) =>
+      should.filter((s, i) => s === label && wrong[check.id]![i]).length;
+    return {
+      checkId: check.id,
+      version: check.version,
+      model,
+      cases: completed,
+      passCases: should.filter(Boolean).length,
+      failCases: should.filter((s) => !s).length,
+      falsePasses: miss(false),
+      falseFails: miss(true),
+      repeats,
+      // Rounded down, so rounding never lifts a check over the bar.
+      agreement: Math.floor((agreed[check.id]!.filter(Boolean).length / completed) * 1000) / 1000,
+      measuredAt,
+      measuredBy: "test/real/qa-stability.real.ts",
+      labelledSetSha256,
+    };
+  });
+  for (const e of entries) {
+    console.log(`${JSON.stringify(e)} qualifies: ${qualifies(e)}`);
+    assert.ok(e.checkId && e.version && e.model);
+    assert.equal(e.cases, e.passCases + e.failCases);
+    assert.ok(e.agreement >= 0 && e.agreement <= 1);
+    assert.ok(!Number.isNaN(Date.parse(e.measuredAt)));
+  }
+  parseStability(entries);
+  const out = process.env["QA_STABILITY_OUT"];
+  if (out) await writeFile(out, `${JSON.stringify(entries, null, 2)}\n`);
+});

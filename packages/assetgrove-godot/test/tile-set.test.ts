@@ -85,7 +85,8 @@ async function approving(args: string[]): Promise<CliResult> {
     if (result.code !== 8) return result;
     const confirmation = (result.json?.["error"] as { confirmation?: { command?: object } }) ?? {};
     const command = confirmation.confirmation?.command as
-      { hash: string; kind: string; argv: string[] } | undefined;
+      | { hash: string; kind: string; argv: string[] }
+      | undefined;
     assert.ok(command, result.stdout + result.stderr);
     approved.push({
       hash: command.hash,
@@ -251,6 +252,7 @@ test("a new TileSet from a fixture atlas: one Match Corners terrain set and ever
   const done = await handOff(cornerAtlas(TILE, LOWER, UPPER));
   assert.equal(done.code, 0, done.stderr + done.stdout);
   assert.deepEqual(
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     (done.json?.["handoff"] as Array<{ preset: string; files: string[] }>).find(
       (h) => h.preset === "godot:tile-set",
     )?.files,
@@ -396,6 +398,7 @@ test("a replaced atlas keeps the TileSet's UID, and its existing .import is neve
   assert.equal(done.code, 0, done.stderr + done.stdout);
   assert.notDeepEqual(readFileSync(join(project.dir, ATLAS)), before);
   assert.deepEqual(
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     (done.json?.["handoff"] as Array<{ preset: string; files: string[] }>).find(
       (h) => h.preset === "godot:tile-set",
     )?.files,
@@ -410,6 +413,7 @@ test("a replaced atlas keeps the TileSet's UID, and its existing .import is neve
 
 /** The `godot:tile-set` entry of a hand-off's result. */
 const tileSetEntry = (done: CliResult) =>
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   (done.json?.["handoff"] as Array<{ preset: string; files: string[]; warnings?: string[] }>).find(
     (h) => h.preset === "godot:tile-set",
   );

@@ -44,7 +44,7 @@ function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Res
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 const doc = (r: Result): Doc => JSON.parse(r.stdout);
 const checksOf = (c: Doc): Record<string, { passed: boolean; reason: string; shadow?: boolean }> =>

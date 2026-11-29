@@ -52,7 +52,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }
@@ -318,7 +318,8 @@ test("approve records an assessing annotation with the confirmation, sets the ca
   assert.equal(approval["ag:action"], "approve");
   assert.equal(approval["ag:confirmation"]?.method, "terminal");
   assert.equal(approval["ag:confirmation"]?.digest, d["confirmation"].digest);
-  const data = (await card(p.cardPath)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+  const data = (await card(p.cardPath)) as Record<string, any>;
   assert.equal(data["state"], "approved");
   assert.equal(data["lock"].sha256, record.versions[0]!.sha256);
   assert.equal(data["lock"].sha256, sha256(new Uint8Array(await readFile(p.mediaPath))));
@@ -455,7 +456,8 @@ test("library adopt on a modified PNG records a new version with a human-edit st
     credentials?.actions.slice(0, 2).map((a) => a.action),
     ["c2pa.opened", "c2pa.edited"],
   );
-  const data = (await card(p.cardPath)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+  const data = (await card(p.cardPath)) as Record<string, any>;
   assert.equal(data["version"], 2);
   assert.equal(data["lock"].sha256, version.sha256);
   assertLine(await logLines(p.logPath), / adopt \[.*\]\(lantern\.md\): version 2$/);

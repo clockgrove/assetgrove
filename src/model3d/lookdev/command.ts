@@ -606,7 +606,7 @@ export function register(
     let at = start;
     let score = iou(at, 2);
     for (let step = 8; step >= 0.25; step /= 2) {
-      for (let improved = true; improved;) {
+      for (let improved = true; improved; ) {
         improved = false;
         for (let k = 0; k < 4; k++) {
           const delta = k < 2 ? step / size : step;
@@ -1522,7 +1522,8 @@ export async function lookDev(
     );
     if (eyeTriangles > 0) {
       const eye = glb.json.materials?.find((m) => m.name === EYE_MATERIAL) as
-        Record<string, unknown> | undefined;
+        | Record<string, unknown>
+        | undefined;
       if (eye) {
         eye["emissiveTexture"] = { index };
         eye["emissiveFactor"] = [1, 1, 1];

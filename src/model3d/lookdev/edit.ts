@@ -97,7 +97,8 @@ export function setEmissiveAt(
 ): number {
   const json = glb.json;
   const material = json.materials?.[materialIndex] as
-    (Record<string, unknown> & { name?: string }) | undefined;
+    | (Record<string, unknown> & { name?: string })
+    | undefined;
   if (!material) return -1;
   json.images ??= [];
   json.images.push({ bufferView: appendBufferView(glb, png), mimeType: "image/png", name } as {
@@ -204,7 +205,8 @@ export function compactBin(glb: Glb): void {
   for (const a of json.accessors ?? []) {
     if (a.bufferView !== undefined) used.add(a.bufferView);
     const sparse = a["sparse"] as
-      { indices: { bufferView: number }; values: { bufferView: number } } | undefined;
+      | { indices: { bufferView: number }; values: { bufferView: number } }
+      | undefined;
     if (sparse) {
       used.add(sparse.indices.bufferView);
       used.add(sparse.values.bufferView);
@@ -239,7 +241,8 @@ export function compactBin(glb: Glb): void {
   for (const a of json.accessors ?? []) {
     if (a.bufferView !== undefined) a.bufferView = remap.get(a.bufferView)!;
     const sparse = a["sparse"] as
-      { indices: { bufferView: number }; values: { bufferView: number } } | undefined;
+      | { indices: { bufferView: number }; values: { bufferView: number } }
+      | undefined;
     if (sparse) {
       sparse.indices.bufferView = remap.get(sparse.indices.bufferView)!;
       sparse.values.bufferView = remap.get(sparse.values.bufferView)!;

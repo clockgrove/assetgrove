@@ -74,7 +74,7 @@ const dir = () => mkdtemp(join(tmpdir(), "assetgrove-atlas-"));
 const MEDIA = "assets/source/fern/shelter.png";
 const names = Array.from({ length: COUNT }, (_, i) => `fern_${String(i).padStart(3, "0")}`);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = any;
 const frameList = (doc: Doc): Doc[] =>
   Array.isArray(doc.frames) ? doc.frames : Object.values(doc.frames);

@@ -55,7 +55,8 @@ export const PREVIEW_FPS = 10;
 export const PREVIEW_FILE = "turntable-preview.webp";
 
 export type PropSize =
-  { heightM: number } | { bounds: { widthM: number; heightM: number; depthM: number } };
+  | { heightM: number }
+  | { bounds: { widthM: number; heightM: number; depthM: number } };
 
 const positive = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;

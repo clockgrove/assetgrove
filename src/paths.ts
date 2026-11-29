@@ -52,7 +52,7 @@ const RESERVED_NAME =
 
 /** Why Windows cannot hold `segment` as a file or directory name, or undefined when it can. */
 function windowsProblem(segment: string): string | undefined {
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the pattern matches control characters on purpose
   const bad = /[<>:"|?*\\\u0000-\u001f]/.exec(segment);
   if (bad) return `has ${JSON.stringify(bad[0])} in "${segment}"`;
   if (/[. ]$/.test(segment) && segment !== "." && segment !== "..") {
@@ -68,7 +68,7 @@ function windowsProblem(segment: string): string | undefined {
  * becomes `-`, a device name gets a `_` prefix, and `""`, `.` and `..` become `artifact`.
  */
 export function safeFileName(name: string): string {
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the pattern matches control characters on purpose
   let safe = name.replace(/[<>:"|?*\\/\u0000-\u001f]/g, "-");
   if (safe === "" || safe === "." || safe === "..") return "artifact";
   safe = safe.replace(/[. ]$/, "-");

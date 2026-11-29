@@ -28,7 +28,7 @@ import { syntheticProfile } from "../fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
 const BUDGETS = { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 3 };

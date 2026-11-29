@@ -15,7 +15,7 @@ import {
 function chunks(bytes: Uint8Array, png = false) {
   const b = Buffer.from(bytes);
   const out: { type: string; data: Buffer }[] = [];
-  for (let i = png ? 8 : 12; i < b.length;) {
+  for (let i = png ? 8 : 12; i < b.length; ) {
     const length = png ? b.readUInt32BE(i) : b.readUInt32LE(i + 4);
     out.push({
       type: b.toString("ascii", i + (png ? 4 : 0), i + (png ? 8 : 4)),

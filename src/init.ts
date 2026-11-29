@@ -91,7 +91,13 @@ export interface InitOptions {
 }
 
 export type FileRole =
-  "profile" | "bible" | "style-preset" | "template" | "skill" | "gitignore" | "gitattributes";
+  | "profile"
+  | "bible"
+  | "style-preset"
+  | "template"
+  | "skill"
+  | "gitignore"
+  | "gitattributes";
 export type FileStatus = "written" | "unchanged" | "overwritten";
 
 export interface InitFile {
@@ -495,11 +501,13 @@ export async function initProject(
     );
   const packSettings = (context.extensions?.loaded ?? [])
     .filter((extension) => extension.package !== CORE_PACKAGE)
-    .map((extension): PackSettings => ({
-      package: extension.package,
-      extension: extension.name,
-      settings: { ...context.extensions?.packSettings.get(extension.package) },
-    }));
+    .map(
+      (extension): PackSettings => ({
+        package: extension.package,
+        extension: extension.name,
+        settings: { ...context.extensions?.packSettings.get(extension.package) },
+      }),
+    );
   const providers = options.providers ?? [];
   const steps: InitStep[] = [
     {
@@ -515,12 +523,14 @@ export async function initProject(
           ? "Every project file is already in place; nothing changed."
           : `${written} project file${written === 1 ? "" : "s"} written; ${files.length - written} unchanged.`,
     },
-    ...recipe.steps.map((step): InitStep => ({
-      id: step.id,
-      status: "needs-person",
-      detail: `${step.title}. ${step.text}`,
-      ...(step.rules && { rules: step.rules }),
-    })),
+    ...recipe.steps.map(
+      (step): InitStep => ({
+        id: step.id,
+        status: "needs-person",
+        detail: `${step.title}. ${step.text}`,
+        ...(step.rules && { rules: step.rules }),
+      }),
+    ),
     {
       id: "settings",
       status: "needs-person",

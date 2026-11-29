@@ -44,7 +44,7 @@ function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Res
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 const profile3d = (overrides: Record<string, unknown> = {}) => ({

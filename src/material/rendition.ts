@@ -71,12 +71,14 @@ export function checkCompressed(bytes: Uint8Array, width: number, height: number
     dfdLength = view.getUint32(52, true);
   const basisDfd = dfdLength >= 28 && dfdOffset >= 104 && dfdOffset + dfdLength <= bytes.length;
   const model = basisDfd ? bytes[dfdOffset + 12] : undefined;
-  if (!(
-    blockCompressed ||
-    (vk === 0 &&
-      basisDfd &&
-      ((scheme === 1 && model === 163) || ([0, 2].includes(scheme) && model === 166)))
-  ))
+  if (
+    !(
+      blockCompressed ||
+      (vk === 0 &&
+        basisDfd &&
+        ((scheme === 1 && model === 163) || ([0, 2].includes(scheme) && model === 166)))
+    )
+  )
     throw new InputError("KTX2 is not GPU-compressed/Basis");
   const levels = view.getUint32(40, true);
   if (80 + levels * 24 > bytes.length) throw new InputError("truncated KTX2 level index");

@@ -18,7 +18,7 @@ import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
 const root = fileURLToPath(new URL("../..", import.meta.url));

@@ -200,7 +200,7 @@ for (const [name, channels] of [
     assert.equal(master.channels.length, channels);
     assert.equal(master.bitDepth, "16");
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     const audio = candidate.fields["audio"] as Record<string, any>;
     assert.equal(audio["kind"], spec["kind"]);
     assert.equal(audio["sampleRate"], 44100);
@@ -241,7 +241,7 @@ for (const [name, channels] of [
 }
 
 test("a gain that would pass the true-peak ceiling stops the recipe and the exact checks filter the candidate", async () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
   const made: Array<{ fields: Record<string, unknown> } & Record<string, any>> = [];
   const world = await syntheticWorld();
   temporary.push(world.dir);
@@ -279,7 +279,7 @@ test("a gain that would pass the true-peak ceiling stops the recipe and the exac
 
   // The refusal is recorded on the candidate, and audio:loudness is the check that fails it.
   const output = made[0]!;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
   const audio = output.fields["audio"] as Record<string, any>;
   assert.match(String(audio["refused"]), /ceiling/);
   assert.ok(!(audio["steps"] as Array<{ op: string }>).some((s) => s.op === "gain"));
@@ -307,7 +307,7 @@ test("an sfx under the 400 ms momentary window skips gain and passes on true pea
     candidate.reasons.find((r) => r.check === "audio:loudness")!.reason,
     /under the 400 ms momentary window, so true peak alone decides/,
   );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
   const audio = candidate.fields["audio"] as Record<string, any>;
   assert.equal(audio["refused"], undefined);
   assert.deepEqual(

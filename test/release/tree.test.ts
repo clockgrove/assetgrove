@@ -50,7 +50,7 @@ const A = (path: string) => `asset://${GAME}/${path}`;
 const project = () => openProject(lib.dir, stateDir);
 const read = async (address: string) => readTree(await project(), address);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const json = (r: ReadResult): any => JSON.parse((r.contents[0] as { text: string }).text);
 const encoded = (r: ReadResult) =>
   r.contents.reduce((n, c) => n + ("text" in c ? Buffer.byteLength(c.text) : c.blob.length), 0);

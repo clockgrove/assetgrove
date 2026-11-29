@@ -76,7 +76,8 @@ async function approving(args: string[]): Promise<CliResult> {
     if (result.code !== 8) return result;
     const confirmation = (result.json?.["error"] as { confirmation?: { command?: object } }) ?? {};
     const command = confirmation.confirmation?.command as
-      { hash: string; argv: string[] } | undefined;
+      | { hash: string; argv: string[] }
+      | undefined;
     assert.ok(command, result.stdout + result.stderr);
     approved.push({ hash: command.hash, kind: "tool", argv: command.argv, note: "godot test" });
     settings();
@@ -234,12 +235,14 @@ test("a replaced resource keeps its UID and an existing .import is never touched
 });
 
 /** The `godot:sprite-frames` entry of each family a write-families run handed off. */
+// biome-ignore-start lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
 const spriteFramesEntries = (done: CliResult) =>
   (
     done.json?.["families"] as Array<{
       result: { handoff: Array<{ preset: string; warnings?: string[] }> };
     }>
   ).map((f) => f.result.handoff.find((h) => h.preset === "godot:sprite-frames"));
+// biome-ignore-end lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
 
 test("a pixel-art profile's strip warns when the project's default texture filter is not Nearest, and never edits project.godot", async (t) => {
   if (!usable) return t.skip(SKIP!);
@@ -295,6 +298,7 @@ test("an earlier strip Godot cannot decode fails the hand-off with exit 6 and le
   try {
     const failed = await importFamilies([{ name: "attack", frames: [6, 7, 8] }]);
     assert.equal(failed.code, 6, failed.stderr + failed.stdout);
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     assert.equal((failed.json?.["error"] as { code?: string }).code, "handoff_check_failed");
     assert.equal(text("characters/fern.tres"), before);
   } finally {

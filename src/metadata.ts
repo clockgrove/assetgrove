@@ -281,7 +281,7 @@ function pngChunks(bytes: Uint8Array): Chunk[] {
   const b = Buffer.from(bytes);
   if (!b.subarray(0, 8).equals(pngSignature)) throw new Error("invalid PNG signature");
   const chunks: Chunk[] = [];
-  for (let offset = 8; offset < b.length;) {
+  for (let offset = 8; offset < b.length; ) {
     if (offset + 12 > b.length) throw new Error("truncated PNG chunk");
     const length = b.readUInt32BE(offset);
     if (offset + length + 12 > b.length) throw new Error("truncated PNG chunk");
@@ -385,7 +385,7 @@ function webpChunks(bytes: Uint8Array): Chunk[] {
   )
     throw new Error("invalid WebP container");
   const chunks: Chunk[] = [];
-  for (let offset = 12; offset < b.length;) {
+  for (let offset = 12; offset < b.length; ) {
     if (offset + 8 > b.length) throw new Error("truncated WebP chunk");
     const length = b.readUInt32LE(offset + 4);
     if (offset + 8 + length + (length & 1) > b.length) throw new Error("truncated WebP chunk");
@@ -448,7 +448,8 @@ export function embedGltfDigitalSourceType(
   if (value === "undeclared") return result;
   const extensions = (result.extensions ??= {});
   const old = extensions["KHR_xmp_json_ld"] as
-    { packets?: Record<string, unknown>[]; packet?: number } | undefined;
+    | { packets?: Record<string, unknown>[]; packet?: number }
+    | undefined;
   const packets = structuredClone(old?.packets ?? []);
   const asset = (result.asset ??= { version: "2.0" });
   const assetExtensions = (asset.extensions ??= {});
@@ -632,7 +633,7 @@ const mp4XmpUuid = Buffer.from("be7acfcb97a942e89c71999491e3afac", "hex");
 function mp4Boxes(bytes: Uint8Array): { type: string; start: number; data: number; end: number }[] {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const boxes = [];
-  for (let at = 0; at + 8 <= b.length;) {
+  for (let at = 0; at + 8 <= b.length; ) {
     const size32 = b.readUInt32BE(at);
     const large = size32 === 1;
     if (large && at + 16 > b.length) throw new Error("MP4 box header runs past the end");
@@ -677,7 +678,7 @@ function wavXmp(wav: InstanceType<typeof WaveFile>): string | undefined {
 function riffChunks(bytes: Uint8Array): { id: string; start: number; end: number }[] {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const chunks = [];
-  for (let at = 12; at + 8 <= b.length;) {
+  for (let at = 12; at + 8 <= b.length; ) {
     const end = Math.min(b.length, at + 8 + b.readUInt32LE(at + 4) + (b.readUInt32LE(at + 4) & 1));
     chunks.push({ id: b.toString("latin1", at, at + 4), start: at, end });
     at = end;
@@ -730,7 +731,8 @@ function ktx2Xmp(value: string | Uint8Array | undefined): string | undefined {
 }
 function gltfPacket(doc: Gltf): Record<string, unknown> | undefined {
   const ext = doc.extensions?.["KHR_xmp_json_ld"] as
-    { packets?: Record<string, unknown>[] } | undefined;
+    | { packets?: Record<string, unknown>[] }
+    | undefined;
   const reference = doc.asset?.extensions?.["KHR_xmp_json_ld"] as { packet?: number } | undefined;
   return reference?.packet === undefined ? undefined : ext?.packets?.[reference.packet];
 }

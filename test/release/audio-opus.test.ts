@@ -57,7 +57,7 @@ test("encodeOpus writes Ogg Opus at 48 kHz through libopus WASM, deterministical
   assert.equal(a.sampleRate, 48000);
   assert.ok(Math.abs(a.frames - 48000) <= 1);
   const serials = new Set<number>();
-  for (let at = 0; at < a.bytes.length;) {
+  for (let at = 0; at < a.bytes.length; ) {
     const view = Buffer.from(a.bytes);
     serials.add(view.readUInt32LE(at + 14));
     let size = 0;

@@ -46,7 +46,7 @@ function noKey(): NodeJS.ProcessEnv {
 }
 
 /** Stdout must be exactly one JSON document. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }

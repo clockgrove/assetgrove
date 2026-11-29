@@ -12,7 +12,8 @@ export const modelDeclarationsSchema = z.strictObject({
 
 export type ModelDeclarations = z.infer<typeof modelDeclarationsSchema>;
 export type ModelDeclarationFact =
-  { status: "unknown" } | ({ status: "documented" } & z.infer<typeof declarationSchema>);
+  | { status: "unknown" }
+  | ({ status: "documented" } & z.infer<typeof declarationSchema>);
 export interface ModelDeclarationRecord {
   source: ModelDeclarationFact;
   trainingData: ModelDeclarationFact;

@@ -27,7 +27,7 @@ import { loadSettings } from "../../src/settings.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 type Answer = (form: ElicitRequest["params"]) => Promise<ElicitResult> | ElicitResult;
 
@@ -316,10 +316,12 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
   const first = await stagedRun();
   const second = await stagedRun();
   useAttended();
-  const { client, forms } = await connect(freeScript, (form): ElicitResult =>
-    fields(form).includes("entry2")
-      ? { action: "accept", content: { approve: true, entry2: "c1" } }
-      : { action: "accept", content: { approve: true } },
+  const { client, forms } = await connect(
+    freeScript,
+    (form): ElicitResult =>
+      fields(form).includes("entry2")
+        ? { action: "accept", content: { approve: true, entry2: "c1" } }
+        : { action: "accept", content: { approve: true } },
   );
   const doc = await call(client, "pick_batch", {
     entries: [

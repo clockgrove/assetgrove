@@ -19,7 +19,6 @@
   "include": [
     "src",
     "test",
-    "eslint.config.js",
     "../../src/model3d/gltf-validator.d.ts",
     "../../src/spdx-expression-parse.d.ts"
   ]

@@ -46,7 +46,16 @@ import type { ProviderSettings, Settings } from "../settings.ts";
  * space (design section 7.7): an adapter that embeds only one of them does not declare it.
  */
 export type Capability =
-  "image" | "edit" | "vision" | "decide" | "model" | "rig" | "animate" | "mask" | "embed" | "audio";
+  | "image"
+  | "edit"
+  | "vision"
+  | "decide"
+  | "model"
+  | "rig"
+  | "animate"
+  | "mask"
+  | "embed"
+  | "audio";
 
 /** What an adapter is given to make one provider instance. */
 export interface AdapterContext {

@@ -171,6 +171,7 @@ test("a call with no parameters changes nothing: no output, no record field, the
   await withRunScope({ journal: new Journal(runDir, "r-0000000000000000") }, () =>
     caller.image("sprite", "a gem", []),
   );
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   assert.ok(!("output" in (provider.calls[0]?.request as object)));
   assert.ok(!("callParameters" in (caller.records[0]?.parameters ?? {})));
   assert.deepEqual(journalKeys(runDir), [

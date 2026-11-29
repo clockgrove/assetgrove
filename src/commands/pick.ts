@@ -372,7 +372,8 @@ A human runs pick; agents never do.`,
       configDir: ctx.settings.configDir,
     });
     const duplicates = request.details["duplicates"] as
-      (ExactMatch & { candidate: string })[] | undefined;
+      | (ExactMatch & { candidate: string })[]
+      | undefined;
     if (duplicates !== undefined && args.duplicate === undefined)
       return refusal(
         "invalid_input",

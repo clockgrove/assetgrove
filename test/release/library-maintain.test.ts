@@ -34,7 +34,7 @@ interface Result {
   stdout: string;
   stderr: string;
 }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
 function cli(args: string[]): Promise<Result> {

@@ -191,22 +191,20 @@ test("a hand-off write that fails part-way puts back every file written: git sta
   assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
 });
 
-test(
-  "a manifest folder that cannot be written fails the adopt with EACCES and leaves only the person's edit",
-  { skip: !permissionsHold },
-  async (t) => {
-    const { targetDir, media, adopt, versions } = await committedAsset();
-    const folder = join(targetDir, "assets/manifests/fern");
-    await chmod(folder, 0o555);
-    t.after(() => chmod(folder, 0o755));
-    const edited = await edit(media);
-    await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
-    await chmod(folder, 0o755);
-    assert.equal((await versions()).length, 1);
-    assert.deepEqual(await readFile(media), edited);
-    assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-  },
-);
+test("a manifest folder that cannot be written fails the adopt with EACCES and leaves only the person's edit", {
+  skip: !permissionsHold,
+}, async (t) => {
+  const { targetDir, media, adopt, versions } = await committedAsset();
+  const folder = join(targetDir, "assets/manifests/fern");
+  await chmod(folder, 0o555);
+  t.after(() => chmod(folder, 0o755));
+  const edited = await edit(media);
+  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
+  await chmod(folder, 0o755);
+  assert.equal((await versions()).length, 1);
+  assert.deepEqual(await readFile(media), edited);
+  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
+});
 
 test("a library write that fails after the review record puts back the record, the card and every hand-off file", async () => {
   const log = { path: "" };
@@ -247,26 +245,24 @@ test("a library file the adopt cannot read stops it before the first write", asy
   assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
 });
 
-test(
-  "a library log with no read permission stops the adopt before the first write and stays",
-  { skip: !permissionsHold },
-  async (t) => {
-    const { targetDir, media, adopt } = await committedAsset();
-    const log = join(targetDir, "assets/source/fern/log.md");
-    const before = await readFile(log);
-    const edited = await edit(media);
-    // A write renames a new file over the media, so an unwritten media keeps its inode.
-    const inode = statSync(media).ino;
-    await chmod(log, 0o000);
-    t.after(() => chmod(log, 0o644));
-    await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
-    await chmod(log, 0o644);
-    assert.deepEqual(await readFile(log), before, "the log is never removed or changed");
-    assert.deepEqual(await readFile(media), edited, "nothing was written");
-    assert.equal(statSync(media).ino, inode, "the media was never written");
-    assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-  },
-);
+test("a library log with no read permission stops the adopt before the first write and stays", {
+  skip: !permissionsHold,
+}, async (t) => {
+  const { targetDir, media, adopt } = await committedAsset();
+  const log = join(targetDir, "assets/source/fern/log.md");
+  const before = await readFile(log);
+  const edited = await edit(media);
+  // A write renames a new file over the media, so an unwritten media keeps its inode.
+  const inode = statSync(media).ino;
+  await chmod(log, 0o000);
+  t.after(() => chmod(log, 0o644));
+  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
+  await chmod(log, 0o644);
+  assert.deepEqual(await readFile(log), before, "the log is never removed or changed");
+  assert.deepEqual(await readFile(media), edited, "nothing was written");
+  assert.equal(statSync(media).ino, inode, "the media was never written");
+  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
+});
 
 test("a file the adopt cannot read stops it before the first write and is never removed", async () => {
   // A folder where the preset's new file goes cannot be read as a file.
@@ -282,28 +278,26 @@ test("a file the adopt cannot read stops it before the first write and is never 
   assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
 });
 
-test(
-  "a file with no read permission stops the adopt before the first write and stays",
-  { skip: !permissionsHold },
-  async (t) => {
-    // A file the run's preset writes over, which the person cannot read.
-    const { targetDir, media, adopt, commit } = await committedAsset(
-      writingPreset("assets/locked.txt"),
-    );
-    const locked = join(targetDir, "assets/locked.txt");
-    await writeFile(locked, "the person's file\n");
-    commit();
-    await chmod(locked, 0o000);
-    t.after(() => chmod(locked, 0o644));
-    const edited = await edit(media);
-    await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
-    assert.ok(existsSync(locked), "the file is never removed");
-    await chmod(locked, 0o644);
-    assert.equal(await readFile(locked, "utf8"), "the person's file\n");
-    assert.deepEqual(await readFile(media), edited, "nothing was written");
-    assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
-  },
-);
+test("a file with no read permission stops the adopt before the first write and stays", {
+  skip: !permissionsHold,
+}, async (t) => {
+  // A file the run's preset writes over, which the person cannot read.
+  const { targetDir, media, adopt, commit } = await committedAsset(
+    writingPreset("assets/locked.txt"),
+  );
+  const locked = join(targetDir, "assets/locked.txt");
+  await writeFile(locked, "the person's file\n");
+  commit();
+  await chmod(locked, 0o000);
+  t.after(() => chmod(locked, 0o644));
+  const edited = await edit(media);
+  await assert.rejects(adopt(), (error: NodeJS.ErrnoException) => error.code === "EACCES");
+  assert.ok(existsSync(locked), "the file is never removed");
+  await chmod(locked, 0o644);
+  assert.equal(await readFile(locked, "utf8"), "the person's file\n");
+  assert.deepEqual(await readFile(media), edited, "nothing was written");
+  assert.deepEqual(status(targetDir), [` M ${MEDIA}`]);
+});
 
 /** Moves the media beside itself and links its path to it; false where links cannot be made. */
 async function linkMedia(media: string): Promise<string | false> {

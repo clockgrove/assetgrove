@@ -111,7 +111,8 @@ export class ReferenceViewCache {
     if (held || this.#dir === undefined) return held;
     try {
       const value = JSON.parse(await readFile(join(this.#dir, `${sha256}.json`), "utf8")) as
-        Partial<CachedView> | undefined;
+        | Partial<CachedView>
+        | undefined;
       if (!value || !isReferenceView(value.view)) return undefined;
       const cached: CachedView = {
         view: value.view,

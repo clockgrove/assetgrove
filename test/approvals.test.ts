@@ -58,7 +58,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Resu
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }
@@ -360,24 +360,22 @@ test("confirm <hex> refuses a pending request whose command does not hash to its
   assert.equal(existsSync(join(settings.configDir, "approvals", `${identity.hash}.json`)), false);
 });
 
-test(
-  "on Windows a validator resolving to a .cmd file exits 2 command_refused",
-  { skip: process.platform !== "win32" && "win32 only" },
-  async () => {
-    const bin = await mkdtemp(join(tmpdir(), "assetgrove-shim-"));
-    await writeFile(join(bin, "shimtool.cmd"), "@echo off\r\nexit /b 0\r\n");
-    const validator = ["shimtool", "{{manifest}}"];
-    const { world, pick } = await stagedWorld(validator);
-    approve({ kind: "validator", argv: validator, cwd: world.targetDir });
-    const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
-    process.env[pathKey] = `${bin};${process.env[pathKey] ?? ""}`;
-    const r = await pick();
-    assert.equal(r.code, 2, r.stderr);
-    assert.equal(doc(r)["error"].code, "command_refused");
-    assert.match(doc(r)["error"].message, /node/);
-    assert.deepEqual((await readdir(world.targetDir)).sort(), [".git", ".gitattributes"]);
-  },
-);
+test("on Windows a validator resolving to a .cmd file exits 2 command_refused", {
+  skip: process.platform !== "win32" && "win32 only",
+}, async () => {
+  const bin = await mkdtemp(join(tmpdir(), "assetgrove-shim-"));
+  await writeFile(join(bin, "shimtool.cmd"), "@echo off\r\nexit /b 0\r\n");
+  const validator = ["shimtool", "{{manifest}}"];
+  const { world, pick } = await stagedWorld(validator);
+  approve({ kind: "validator", argv: validator, cwd: world.targetDir });
+  const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  process.env[pathKey] = `${bin};${process.env[pathKey] ?? ""}`;
+  const r = await pick();
+  assert.equal(r.code, 2, r.stderr);
+  assert.equal(doc(r)["error"].code, "command_refused");
+  assert.match(doc(r)["error"].message, /node/);
+  assert.deepEqual((await readdir(world.targetDir)).sort(), [".git", ".gitattributes"]);
+});
 
 test("an approved validator runs without any key variable, and its output is redacted", async () => {
   const gateway = ["AI", "GATEWAY", "API", "KEY"].join("_");

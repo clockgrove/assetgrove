@@ -309,6 +309,7 @@ test("the temporary project runs core's CLI and commands with the pack installed
   project.writeSettings({ extensions: ["assetgrove-fixture-extension"] });
   const listed = await project.cli(["extensions", "--json"]);
   assert.equal(listed.code, 0, listed.stderr);
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   const names = (listed.json?.["extensions"] as Array<{ name: string }>).map((e) => e.name);
   assert.deepEqual(names, ["core", "fixture"]);
   const inProcess = await project.run("extensions", {}, { extensions: [fixtureEntry] });

@@ -220,7 +220,8 @@ export class Caller {
       );
     };
     const offered = served.provider.jobs?.[kind] as
-      JobProvider<CallTypes[K][0], Result> | undefined;
+      | JobProvider<CallTypes[K][0], Result>
+      | undefined;
     // A provider whose models differ (Stable Audio 2.5 direct, 3.0 queued) declines a request.
     const jobs = offered?.serves?.(sent) === false ? undefined : offered;
     const startedAt = this.now().toISOString();

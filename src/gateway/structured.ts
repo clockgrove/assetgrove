@@ -83,7 +83,8 @@ export async function decideStructured(
     }),
   );
   const raw = result.output as
-    { score?: number; probability?: number; choice?: string } | undefined;
+    | { score?: number; probability?: number; choice?: string }
+    | undefined;
   let answer: DecisionAnswer;
   if (q.type === "score" && typeof raw?.score === "number")
     answer = { type: "score", score: raw.score };

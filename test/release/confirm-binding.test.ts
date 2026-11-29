@@ -121,7 +121,7 @@ async function stageArgs(round: number) {
 const recordOf = async (digest: string) =>
   JSON.parse(await readFile(join(confirmationsDir, `${digest}.json`), "utf8")) as Record<
     string,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     any
   >;
 

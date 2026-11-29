@@ -130,7 +130,7 @@ function cli(args: string[], env: Record<string, string> = childEnv()): Promise<
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 async function connect(): Promise<Client> {

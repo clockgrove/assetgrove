@@ -208,7 +208,7 @@ const BASE: Record<string, Record<string, string>> = {
 function withoutManifest(png: Uint8Array): Uint8Array {
   const bytes = Buffer.from(png);
   const kept: Buffer[] = [bytes.subarray(0, 8)];
-  for (let at = 8; at < bytes.length;) {
+  for (let at = 8; at < bytes.length; ) {
     const size = 12 + bytes.readUInt32BE(at);
     if (bytes.toString("latin1", at + 4, at + 8) !== "caBX")
       kept.push(bytes.subarray(at, at + size));
@@ -318,7 +318,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }
@@ -450,6 +450,7 @@ test("a preset's warnings are listed under its handoff entry and never fail the 
     });
     assert.ok(existsSync(join(world.targetDir, "validator-ran")));
     // A preset without warnings lists none.
+    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: a missing entry fails the test
     assert.equal(result.handoff?.[0]!.warnings, undefined);
     assert.deepEqual(result.handoff?.[1], {
       preset: "ext:warn",

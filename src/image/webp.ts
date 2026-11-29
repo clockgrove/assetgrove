@@ -138,7 +138,7 @@ function writePrefixCode(w: BitWriter, histogram: readonly number[]): PrefixCode
 
   const lengths = codeLengths(histogram, MAX_CODE_LENGTH);
   const tokens: { symbol: number; extra: number; extraBits: number }[] = [];
-  for (let i = 0; i < lengths.length;) {
+  for (let i = 0; i < lengths.length; ) {
     const l = lengths[i] ?? 0;
     if (l !== 0) {
       tokens.push({ symbol: l, extra: 0, extraBits: 0 });

@@ -1,6 +1,36 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
-import { ESLint } from "eslint";
+
+// Biome lints only files on disk (stdin gets no diagnostics), so each case is written under src/ and
+// test/ of a folder that holds the repository's own biome.json and boundary plugin.
+const biome = createRequire(import.meta.url).resolve("@biomejs/biome/bin/biome");
+
+/** Biome's GitHub-reporter lines (`::error title=…,file=…::message`) for `code` in src/ and test/. */
+function lint(code: string): string[] {
+  const dir = mkdtempSync(join(tmpdir(), "core-boundary-"));
+  try {
+    copyFileSync("biome.json", join(dir, "biome.json"));
+    mkdirSync(join(dir, "biome"));
+    copyFileSync("biome/core-boundary.grit", join(dir, "biome", "core-boundary.grit"));
+    for (const folder of ["src", "test"]) {
+      mkdirSync(join(dir, folder));
+      writeFileSync(join(dir, folder, "probe.ts"), `${code}\n`);
+    }
+    const run = spawnSync(
+      process.execPath,
+      [biome, "lint", "--vcs-enabled=false", "--reporter=github", "src/probe.ts", "test/probe.ts"],
+      { cwd: dir, encoding: "utf8" },
+    );
+    return run.stdout.split(/\r?\n/).filter((line) => line.startsWith("::"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 describe("core never imports the search stack", () => {
   const cases: Array<[string, string]> = [
@@ -11,13 +41,14 @@ describe("core never imports the search stack", () => {
     ["type-only import type", 'export type S = import("@clockgrove/assetgrove-search").Store;'],
   ];
   for (const [name, code] of cases) {
-    it(`fails lint on a ${name}`, async () => {
-      const eslint = new ESLint();
-      for (const filePath of ["src/probe.ts", "test/probe.ts"]) {
-        const [result] = await eslint.lintText(code, { filePath });
+    it(`fails lint on a ${name}`, () => {
+      const lines = lint(code);
+      for (const file of ["src/probe.ts", "test/probe.ts"]) {
         assert.ok(
-          result?.messages.some((m) => /Core never imports/.test(m.message)),
-          `${filePath}: ${JSON.stringify(result?.messages)}`,
+          lines.some(
+            (line) => /Core never imports/.test(line) && line.replaceAll("\\", "/").includes(file),
+          ),
+          `${file}: ${JSON.stringify(lines)}`,
         );
       }
     });

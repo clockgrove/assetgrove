@@ -32,7 +32,7 @@ const tag = (b: Uint8Array, o: number) => String.fromCharCode(...b.subarray(o, o
 
 function chunks(b: Uint8Array): { tag: string; start: number; size: number }[] {
   const list = [];
-  for (let o = 12; o < b.length;) {
+  for (let o = 12; o < b.length; ) {
     const size = u32(b, o + 4);
     list.push({ tag: tag(b, o), start: o + 8, size });
     o += 8 + size + (size % 2);
