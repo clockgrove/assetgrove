@@ -22,6 +22,8 @@ export interface GateEntry {
   command?: string[];
   check?: string;
   workflow?: string;
+  /** For a dispatch entry: the name the workflow's run must carry (its `run-name`). */
+  runName?: string;
   jobs?: string[];
   /** For `ci-main`: the systems each pack's CI leg must be green on. */
   packSystems?: string[];
@@ -170,6 +172,7 @@ interface WorkflowRun {
   status: string;
   conclusion: string | null;
   html_url: string;
+  display_title?: string;
 }
 
 function latestRun(ctx: Ctx, workflow: string, query = ""): WorkflowRun | undefined {
@@ -179,6 +182,19 @@ function latestRun(ctx: Ctx, workflow: string, query = ""): WorkflowRun | undefi
     `repos/${slug}/actions/workflows/${workflow}/runs?head_sha=${ctx.commit}&per_page=1${query}`,
   );
   return runs.workflow_runs?.[0];
+}
+
+/** A dispatch entry's run: its outcome, once it is the run the entry's `runName` names. */
+function dispatchOutcome(run: WorkflowRun | undefined, entry: GateEntry): Outcome {
+  const workflow = entry.workflow!;
+  if (run && entry.runName && run.display_title !== entry.runName) {
+    return {
+      status: "fail",
+      detail: `the latest ${workflow} run on this commit is "${run.display_title}", not "${entry.runName}"`,
+      run: run.html_url,
+    };
+  }
+  return runOutcome(run, workflow);
 }
 
 function runOutcome(run: WorkflowRun | undefined, workflow: string): Outcome {
@@ -420,7 +436,7 @@ function evaluate(ctx: Ctx, entry: GateEntry): Outcome {
       return { status: "owed", detail: "a person supplies the evidence" };
     case "dispatch":
       if (!entry.workflow) return { status: "fail", detail: "entry names no workflow" };
-      return runOutcome(latestRun(ctx, entry.workflow), entry.workflow);
+      return dispatchOutcome(latestRun(ctx, entry.workflow), entry);
     case "evidence":
       return checkEvidence(ctx, entry);
     case "automated": {

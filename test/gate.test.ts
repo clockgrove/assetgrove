@@ -48,7 +48,11 @@ const passing: Runner = (argv) => {
     };
   }
   if (path.includes("/runs")) {
-    const run = { id: 1, status: "completed", conclusion: "success", html_url: "https://e.test/1" };
+    const named = readEntries().find((e) => e.runName && path.includes(`/${e.workflow}/`));
+    const run = {
+      ...{ id: 1, status: "completed", conclusion: "success", html_url: "https://e.test/1" },
+      display_title: named?.runName ?? "a run",
+    };
     return { status: 0, stdout: JSON.stringify({ workflow_runs: [run] }), stderr: "" };
   }
   return { status: 0, stdout: "", stderr: "" };
@@ -181,6 +185,23 @@ test("an automated entry whose command fails makes ok false", () => {
     ],
   );
   assert.match(report.entries[1]!.detail, /exited 3/);
+});
+
+test("search-bars fails when the latest search-bench.yml run is not a bench-step run", () => {
+  const entry = readEntries().find((e) => e.id === "search-bars")!;
+  const run = { id: 3, status: "completed", conclusion: "success", html_url: "u" };
+  const answering =
+    (title: string): Runner =>
+    () => ({
+      status: 0,
+      stdout: JSON.stringify({ workflow_runs: [{ ...run, display_title: title }] }),
+      stderr: "",
+    });
+  const status = (title: string) =>
+    runGate({ entries: [entry], run: answering(title), commit: COMMIT }).entries[0]!;
+  assert.equal(status("Search bench: bench").status, "pass");
+  assert.equal(status("Search bench: card-texts").status, "fail");
+  assert.match(status("Search bench: card-texts").detail, /not "Search bench: bench"/);
 });
 
 test("a dispatch entry with no run on the commit, or one still running, makes ok false", () => {

@@ -66,14 +66,15 @@
       "kind": "dispatch",
       "title": "The real checks pass within their budget, including the prompt-policy bars on the red-team set",
       "workflow": "real-checks.yml",
-      "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, the prompt-policy check among them, which fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
+      "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, and the run fails when the prompt-policy check skipped or did not run, so that check ran and passed; it fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
     },
     {
       "id": "search-bars",
       "kind": "dispatch",
       "title": "Search meets its bars on the labelled library",
       "workflow": "search-bench.yml",
-      "evidence": "The latest search-bench.yml run on this commit succeeded: its bench fails on any bar its report counts as missed."
+      "runName": "Search bench: bench",
+      "evidence": "The latest search-bench.yml run on this commit is a bench-step run (its run name \"Search bench: bench\") and succeeded: the bench runs with --fail-on-miss, so a bar its report counts as missed fails the run."
     },
     {
       "id": "release-verify",
