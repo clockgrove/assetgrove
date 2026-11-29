@@ -1,0 +1,18 @@
+[
+  {
+    "file": "test/environment.test.ts",
+    "reason": "server start's refusal is the process's exit code 2 and empty stdout"
+  },
+  {
+    "file": "test/guard.test.ts",
+    "reason": "server start's key_tracked refusal is the process's exit code 2 and its stderr"
+  },
+  {
+    "file": "test/mcp-progress.test.ts",
+    "reason": "a client that closes mid-run stops the server process, and a new one resumes the run"
+  },
+  {
+    "file": "test/search-commands.test.ts",
+    "reason": "the server's working directory, the library, loads the search slot from its node_modules"
+  }
+]

@@ -3,7 +3,14 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { CHANGE_CAP, MUST_HAVES, SPINES, checkSuites, suiteProblems } from "../scripts/suites.ts";
+import {
+  CHANGE_CAP,
+  MUST_HAVES,
+  SPINES,
+  checkSuites,
+  spawnProblems,
+  suiteProblems,
+} from "../scripts/suites.ts";
 
 test("test/suites.json lists every test file once, each in its folder's suite, within the cap", () => {
   assert.deepEqual(checkSuites(fileURLToPath(new URL("..", import.meta.url))).problems, []);
@@ -39,4 +46,14 @@ test("the check fails on a file unlisted or listed twice, a missing reason, a ga
   const many = (file: string) => (file === files[0] ? one().repeat(CHANGE_CAP) : one());
   const over = `the change suite has ${CHANGE_CAP + files.length - 1} top-level tests, over ${CHANGE_CAP}`;
   assert.deepEqual(suiteProblems(listed, files, many), [over]);
+  // A change file that spawns `assetgrove mcp` is listed in test/spawn-allowlist.json with a reason.
+  // Built at run time, so this file's own source spawns nothing.
+  const spawn = `args: [cliPath, ${'"mcp"'}],\n`;
+  const spawning = (file: string) => (file === files[0] ? spawn : one());
+  assert.deepEqual(spawnProblems([{ file: files[0], reason: "exit code" }], files, spawning), []);
+  assert.deepEqual(spawnProblems([{ file: files[1] }], files, spawning), [
+    `${files[1]}: a spawn allowlist entry needs a reason`,
+    `${files[1]} is in test/spawn-allowlist.json but spawns no MCP server`,
+    `${files[0]} spawns \`assetgrove mcp\`: connect in process (src/testing/mcp.ts) or list it in test/spawn-allowlist.json with a reason`,
+  ]);
 });

@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { pidAlive } from "../src/runs/lock.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -67,7 +68,10 @@ async function stageArgs() {
   return { world, args: { spec, bible, profile, runs: world.runsDir, candidates: 2 } };
 }
 
-/** The official client over stdio, against `assetgrove mcp` with the scripted provider. */
+/**
+ * The official client over stdio, against `assetgrove mcp` with the scripted provider: a server
+ * process, for the test that stops one mid-run (test/spawn-allowlist.json).
+ */
 async function connect(script: string): Promise<{ client: Client; pid: number }> {
   const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
   const transport = new StdioClientTransport({
@@ -107,7 +111,9 @@ test("a stage with a progressToken receives at least one notification per job", 
   const { world, args } = await stageArgs();
   const provider = await slowScript(world.dir, 0);
   const plan = await dryRun(args);
-  const { client } = await connect(provider.script);
+  const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
+  await connectMcp(client, { providerScript: provider.script, env: childEnv() });
+  clients.push(client);
   const updates: { progress: number; total?: number }[] = [];
   const result = await client.callTool(
     { name: "stage", arguments: args },

@@ -19,13 +19,13 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { confirmCommand } from "../src/commands/confirm.ts";
 import { runCommand } from "../src/commands/runner.ts";
 import type { ConfirmPort } from "../src/confirm/prompt.ts";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { decodeImage } from "../src/image/raster.ts";
 import { loadSettings } from "../src/settings.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -292,15 +292,7 @@ test("the same five go through MCP staging, preview, a person's pick in the form
       ? { action: "accept", content: { candidate: "c1" } }
       : { action: "accept", content: { approve: true } };
   });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp", "--provider-script", SCRIPT],
-      cwd: root,
-      env: childEnv(),
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { providerScript: SCRIPT, env: childEnv() });
   clients.push(client);
 
   const previewed: string[] = [];

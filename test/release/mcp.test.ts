@@ -1257,85 +1257,101 @@ export default {
   },
 ];
 
-test("every tool's structuredContent deep-equals the CLI --json document", async () => {
-  const covered = new Set(rows.map((r) => r.tool));
-  // The search-only tools are compared in test/search-commands.test.ts, with a slot loaded, and
-  // extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts.
-  for (const c of commands)
-    if (c.tool !== null && c.requires !== "search" && c.tool !== "extensions_setup")
-      assert.ok(covered.has(c.tool), c.tool);
-  // One server per scripted provider; the shared one serves every row that names none.
-  const servers = new Map<string, Client>([[script, server]]);
-  let previous: Doc = {};
-  for (const row of rows) {
-    const provider = row.script ? await row.script() : script;
-    if (!servers.has(provider))
-      servers.set(provider, await connect(["--provider-script", provider]));
-    const listed = settingsText();
-    const args = await row.prepare(previous);
-    // The server loads the settings once: a command the row approved (headless settings list it)
-    // reaches the tool through a fresh server.
-    if (settingsText() !== listed)
-      servers.set(provider, await connect(["--provider-script", provider]));
-    // A paid row runs under the work directory, which is restored between the command and the
-    // tool, so neither returns a finished run another test left in the default runs directory.
-    const command = spec(row.tool);
-    if (command.plan !== undefined && "runs" in command.input.properties && !("runs" in args))
-      args["runs"] = join(work, ".runs");
-    const label = `${row.tool} ${JSON.stringify(args)}`;
-    // The command and the tool start from the same files: the work directory is restored between.
-    const snapshot = `${work}.snapshot`;
-    await rm(snapshot, { recursive: true, force: true });
-    await cp(work, snapshot, { recursive: true });
-    const ran = await cli(commandLine(spec(row.tool), row.cli?.(args) ?? args, provider));
-    const document = JSON.parse(ran.stdout) as Doc;
-    // A paid run's directory may sit outside the work directory (the default runs directory):
-    // it goes too, or the tool would return the command's finished run (reused) instead.
-    const removeRun = async (doc: Doc) => {
-      const runDir = doc["runDir"];
-      if (
-        typeof runDir === "string" &&
-        !runDir.startsWith(`${work}${sep}`) &&
-        /[\\/]r-[0-9a-f]{16}$/.test(runDir)
-      )
-        await rm(runDir, { recursive: true, force: true });
-    };
-    await removeRun(document);
-    await rm(work, { recursive: true, force: true });
-    await cp(snapshot, work, { recursive: true });
-    await rm(snapshot, { recursive: true, force: true });
-    const result = await servers.get(provider)!.callTool({ name: row.tool, arguments: args });
-    await removeRun(result.structuredContent as Doc);
-    assert.equal(ran.code, row.exitCode ?? 0, `${label}: ${ran.stderr}`);
-    // The document carries the command's own result fields, not only a refusal.
-    const fields = Object.keys(document).filter(
-      (k) => !["ok", "exitCode", "command", "error"].includes(k),
+// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded, and
+// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts.
+const compared = new Set(
+  commands
+    .filter((c) => c.tool !== null && c.requires !== "search" && c.tool !== "extensions_setup")
+    .map((c) => c.tool as string),
+);
+// One server per scripted provider; the shared one serves every row that names none.
+const servers = new Map<string, Client>();
+let previous: Doc = {};
+
+async function compareRow(row: Row): Promise<void> {
+  if (!servers.has(script)) servers.set(script, server);
+  const provider = row.script ? await row.script() : script;
+  if (!servers.has(provider)) servers.set(provider, await connect(["--provider-script", provider]));
+  const listed = settingsText();
+  const args = await row.prepare(previous);
+  // The server loads the settings once: a command the row approved (headless settings list it)
+  // reaches the tool through a fresh server.
+  if (settingsText() !== listed)
+    servers.set(provider, await connect(["--provider-script", provider]));
+  // A paid row runs under the work directory, which is restored between the command and the
+  // tool, so neither returns a finished run another test left in the default runs directory.
+  const command = spec(row.tool);
+  if (command.plan !== undefined && "runs" in command.input.properties && !("runs" in args))
+    args["runs"] = join(work, ".runs");
+  const label = `${row.tool} ${JSON.stringify(args)}`;
+  // The command and the tool start from the same files: the work directory is restored between.
+  const snapshot = `${work}.snapshot`;
+  await rm(snapshot, { recursive: true, force: true });
+  await cp(work, snapshot, { recursive: true });
+  const ran = await cli(commandLine(spec(row.tool), row.cli?.(args) ?? args, provider));
+  const document = JSON.parse(ran.stdout) as Doc;
+  // A paid run's directory may sit outside the work directory (the default runs directory):
+  // it goes too, or the tool would return the command's finished run (reused) instead.
+  const removeRun = async (doc: Doc) => {
+    const runDir = doc["runDir"];
+    if (
+      typeof runDir === "string" &&
+      !runDir.startsWith(`${work}${sep}`) &&
+      /[\\/]r-[0-9a-f]{16}$/.test(runDir)
+    )
+      await rm(runDir, { recursive: true, force: true });
+  };
+  await removeRun(document);
+  await rm(work, { recursive: true, force: true });
+  await cp(snapshot, work, { recursive: true });
+  await rm(snapshot, { recursive: true, force: true });
+  const result = await servers.get(provider)!.callTool({ name: row.tool, arguments: args });
+  await removeRun(result.structuredContent as Doc);
+  assert.equal(ran.code, row.exitCode ?? 0, `${label}: ${ran.stderr}`);
+  // The document carries the command's own result fields, not only a refusal.
+  const fields = Object.keys(document).filter(
+    (k) => !["ok", "exitCode", "command", "error"].includes(k),
+  );
+  assert.ok(fields.length > 0, `${label}: no result fields`);
+  assert.equal(result.isError, document["ok"] !== true, label);
+  if (row.tool === "cat") {
+    // cat carries the read once: the document lists each content's uri and mimeType, and the
+    // contents follow as image content or embedded resources, in order.
+    const contents = document["contents"] as Array<{ uri: string; mimeType: string }>;
+    const listed = contents.map(({ uri, mimeType }) => ({ uri, mimeType }));
+    assert.deepEqual(
+      normalise(result.structuredContent),
+      normalise({ ...document, contents: listed }),
+      label,
     );
-    assert.ok(fields.length > 0, `${label}: no result fields`);
-    assert.equal(result.isError, document["ok"] !== true, label);
-    if (row.tool === "cat") {
-      // cat carries the read once: the document lists each content's uri and mimeType, and the
-      // contents follow as image content or embedded resources, in order.
-      const contents = document["contents"] as Array<{ uri: string; mimeType: string }>;
-      const listed = contents.map(({ uri, mimeType }) => ({ uri, mimeType }));
-      assert.deepEqual(
-        normalise(result.structuredContent),
-        normalise({ ...document, contents: listed }),
-        label,
-      );
-      const items = (result.content as Array<Doc>).slice(1);
-      const carried = items.map((item, i) =>
-        item["type"] === "image" ? { ...listed[i], blob: item["data"] } : item["resource"],
-      );
-      assert.deepEqual(carried, contents, label);
-    } else {
-      assert.deepEqual(normalise(result.structuredContent), normalise(document), label);
-    }
-    const [text] = result.content as { type: string; text: string }[];
-    assert.deepEqual(JSON.parse(text!.text), result.structuredContent, label);
-    previous = result.structuredContent as Doc;
+    const items = (result.content as Array<Doc>).slice(1);
+    const carried = items.map((item, i) =>
+      item["type"] === "image" ? { ...listed[i], blob: item["data"] } : item["resource"],
+    );
+    assert.deepEqual(carried, contents, label);
+  } else {
+    assert.deepEqual(normalise(result.structuredContent), normalise(document), label);
   }
-});
+  const [text] = result.content as { type: string; text: string }[];
+  assert.deepEqual(JSON.parse(text!.text), result.structuredContent, label);
+  previous = result.structuredContent as Doc;
+}
+
+// One test per tool, in row order (a row may build on the previous row's result), running each of
+// the tool's rows; a registry tool with no row fails.
+const byTool = new Map<string, Row[]>();
+for (const row of rows) byTool.set(row.tool, [...(byTool.get(row.tool) ?? []), row]);
+for (const [tool, toolRows] of byTool) {
+  test(`${tool}: structuredContent deep-equals the CLI --json document`, async () => {
+    assert.ok(compared.has(tool), `${tool} is not a tool the CLI-equality table compares`);
+    for (const row of toolRows) await compareRow(row);
+  });
+}
+for (const tool of compared)
+  if (!byTool.has(tool))
+    test(`${tool}: structuredContent deep-equals the CLI --json document`, () => {
+      assert.fail(`${tool} has no row in the CLI-equality table`);
+    });
 
 async function settingsFile(settings: Doc): Promise<string> {
   const dir = await tempDir("assetgrove-mcp-settings-");

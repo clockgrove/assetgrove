@@ -7,16 +7,15 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { commands } from "../src/commands/registry.ts";
 import { pickRequest } from "../src/commands/pick.ts";
 import { CORE_REGISTRY } from "../src/extensions/registry.ts";
 import { digestOf } from "../src/confirm/records.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 import { fixtureLibrary, GAME, RUN_ID, sha256 } from "./fixtures/library.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
 const script = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
 approve(script);
 const clients: Client[] = [];
@@ -35,29 +34,9 @@ async function connect(target: string, readOnly = false, answer?: Answer) {
     },
   );
   if (answer) client.setRequestHandler("elicitation/create", (request) => answer(request.params));
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
+  const env = { ...process.env };
   delete env["AI_GATEWAY_API_KEY"];
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: [
-        "src/cli.ts",
-        "mcp",
-        "--target",
-        target,
-        "--provider-script",
-        script,
-        ...(readOnly ? ["--read-only"] : []),
-      ],
-      cwd: root,
-      env,
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { target, providerScript: script, readOnly, env });
   clients.push(client);
   return client;
 }

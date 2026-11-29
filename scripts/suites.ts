@@ -2,6 +2,7 @@
 // and assigns it to the change suite (`pnpm test`, every change) or the release suite (`pnpm test:release`,
 // per release and weekly; `pnpm test:all` runs both). A change file lives directly in test/ and names
 // the one reason it runs on every change; a release file lives in test/release/ and names none.
+// test/spawn-allowlist.json lists each change file that still spawns `assetgrove mcp`, with why.
 // `node scripts/suites.ts` prints what is wrong and exits 1, or prints the change suite's size;
 // test/suites.test.ts runs the same check in the change suite.
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,6 +10,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SUITES_FILE = "test/suites.json";
+/** The change files that still spawn `assetgrove mcp`, each with its reason (issue #574). */
+export const SPAWN_ALLOWLIST_FILE = "test/spawn-allowlist.json";
 export const RELEASE_DIR = "test/release";
 
 /** The change suite's ceiling on top-level tests. */
@@ -140,6 +143,48 @@ export function suiteProblems(
   return problems;
 }
 
+/**
+ * A test source that starts `assetgrove mcp` as a process: `"mcp"` as the CLI's first argument
+ * (`["src/cli.ts", "mcp"`, `[cliPath, "mcp"`, `cli(["mcp"]`) or the kit's `mcpServer(`.
+ */
+export function spawnsMcp(source: string): boolean {
+  return /(?:\[|cli\.ts"\s*,|cliPath\s*,)\s*"mcp"\s*[,\]]|\.mcpServer\(/u.test(source);
+}
+
+/**
+ * What is wrong with `listed` (test/spawn-allowlist.json's parsed content) for these change files:
+ * a file that spawns `assetgrove mcp` unlisted, a listed file that does not (or is no change file),
+ * and an entry without a reason. The MCP tests connect to the server in process
+ * (src/testing/mcp.ts); a file that tests the server process itself says why here.
+ */
+export function spawnProblems(
+  listed: unknown,
+  changeFiles: readonly string[],
+  read: (file: string) => string,
+): string[] {
+  if (!Array.isArray(listed)) return [`${SPAWN_ALLOWLIST_FILE} must be an array of entries`];
+  const problems: string[] = [];
+  const allowed = new Set<string>();
+  for (const [index, raw] of listed.entries()) {
+    const entry = raw as { file?: unknown; reason?: unknown };
+    if (typeof entry?.file !== "string") {
+      problems.push(`${SPAWN_ALLOWLIST_FILE}: entry ${index} names no file`);
+      continue;
+    }
+    allowed.add(entry.file);
+    if (typeof entry.reason !== "string" || entry.reason.trim() === "")
+      problems.push(`${entry.file}: a spawn allowlist entry needs a reason`);
+    if (!changeFiles.includes(entry.file) || !spawnsMcp(read(entry.file)))
+      problems.push(`${entry.file} is in ${SPAWN_ALLOWLIST_FILE} but spawns no MCP server`);
+  }
+  for (const file of changeFiles)
+    if (!allowed.has(file) && spawnsMcp(read(file)))
+      problems.push(
+        `${file} spawns \`assetgrove mcp\`: connect in process (src/testing/mcp.ts) or list it in ${SPAWN_ALLOWLIST_FILE} with a reason`,
+      );
+  return problems;
+}
+
 /** Every *.test.ts file under `root`/test, as a repository path with `/`. */
 export function testFiles(root: string): string[] {
   return readdirSync(join(root, "test"), { recursive: true, encoding: "utf8" })
@@ -156,7 +201,15 @@ export function checkSuites(root: string): { problems: string[]; changeTests: nu
   const changeTests = files
     .filter((file) => suiteOf(file) === "change")
     .reduce((sum, file) => sum + topLevelTests(read(file)), 0);
-  return { problems: suiteProblems(listed, files, read), changeTests };
+  const spawning: unknown = JSON.parse(readFileSync(join(root, SPAWN_ALLOWLIST_FILE), "utf8"));
+  const changeFiles = files.filter((file) => suiteOf(file) === "change");
+  return {
+    problems: [
+      ...suiteProblems(listed, files, read),
+      ...spawnProblems(spawning, changeFiles, read),
+    ],
+    changeTests,
+  };
 }
 
 // Not `import.meta.main`: Node added it in 24.2.0, and package.json allows any Node 24.

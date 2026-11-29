@@ -7,10 +7,10 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { ProviderError } from "../src/errors.ts";
 import { redact } from "../src/redact.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -134,21 +134,23 @@ test("a ProviderError carrying a key shows [redacted:...] in stderr and the --js
 test("a ProviderError carrying a key shows [redacted:...] in the MCP error text", async () => {
   const { world, spec, bible, profile, script } = await leakingStage();
   const client = new Client({ name: "assetgrove-redact-test", version: "0.0.0" });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: ["src/cli.ts", "mcp", "--provider-script", script],
-    cwd: root,
-    env: childEnv(),
-    stderr: "pipe",
-  });
+  // The server's own environment holds the key, as a spawned server's would: redaction reads it.
+  const own = process.env[GATEWAY];
+  process.env[GATEWAY] = KEY_VALUE;
   let stderr = "";
-  transport.stderr?.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
-  await client.connect(transport);
-  clients.push(client);
-  const result = await client.callTool({
-    name: "stage",
-    arguments: { spec, bible, profile, runs: world.runsDir, candidates: 1 },
-  });
+  const result = await (async () => {
+    try {
+      await connectMcp(client, { providerScript: script, log: (m) => (stderr += `${m}\n`) });
+      clients.push(client);
+      return await client.callTool({
+        name: "stage",
+        arguments: { spec, bible, profile, runs: world.runsDir, candidates: 1 },
+      });
+    } finally {
+      if (own === undefined) delete process.env[GATEWAY];
+      else process.env[GATEWAY] = own;
+    }
+  })();
   assert.equal(result.isError, true);
   const content = result.content as { type: string; text: string }[];
   const text = content.map((c) => c.text).join("\n");
