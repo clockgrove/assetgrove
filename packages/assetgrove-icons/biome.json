@@ -6,7 +6,7 @@
       "**",
       "!pnpm-lock.yaml",
       "!!**/node_modules",
-      "!!dist",
+      "!!**/dist",
       "!!**/.assetgrove",
       "!!**/.github",
       "!!**/.claude",
@@ -34,7 +34,7 @@
     }
   },
   "json": { "formatter": { "trailingCommas": "none" } },
-  "markdown": { "formatter": { "enabled": false } },
+  "markdown": { "formatter": { "enabled": true } },
   "assist": { "enabled": false },
   "linter": {
     "enabled": true,
@@ -163,6 +163,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["skills/**/*.md"],
+      "markdown": { "formatter": { "enabled": false } }
     }
   ]
 }

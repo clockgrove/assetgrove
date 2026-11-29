@@ -38,7 +38,7 @@
     }
   },
   "json": { "formatter": { "trailingCommas": "none" } },
-  "markdown": { "formatter": { "enabled": false } },
+  "markdown": { "formatter": { "enabled": true } },
   "assist": { "enabled": false },
   "linter": {
     "enabled": true,
@@ -168,6 +168,10 @@
         }
       }
     },
-    { "includes": ["src/**/*.ts", "test/**/*.ts"], "plugins": ["./biome/core-boundary.grit"] }
+    { "includes": ["src/**/*.ts", "test/**/*.ts"], "plugins": ["./biome/core-boundary.grit"] },
+    {
+      "includes": ["docs/PRD-search.md", "docs/library.md", "docs/settings.md", "skills/**/*.md"],
+      "markdown": { "formatter": { "enabled": false } }
+    }
   ]
 }
