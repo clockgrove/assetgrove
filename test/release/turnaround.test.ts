@@ -439,12 +439,12 @@ test("a flat subject gets a three-view sheet in three cells, and its lock takes 
   const layout = turnaroundLayout(bounds);
   assert.deepEqual(layout.views, ["front", "three-quarter", "back"]);
   assert.equal(layout.columns * layout.rows, 3);
-  // The limit is a third of the width (the slicer's SIZE_DROP), and the limit itself is flat.
-  const limit = { widthM: 1.2, heightM: 0.6, depthM: 0.4 };
-  assert.equal(isFlatSubject(limit), true);
-  assert.equal(isFlatSubject({ ...limit, depthM: 0.39 }), true);
-  assert.equal(isFlatSubject({ ...limit, depthM: 0.41 }), false);
-  assert.equal(turnaroundLayout({ ...limit, depthM: 0.41 }).views, undefined);
+  // The limit is a side view at the speck bound (0.2 m deep at 2.4 x 1.2 m), and it is not flat.
+  const limit = { widthM: 2.4, heightM: 1.2, depthM: 0.2 };
+  assert.equal(isFlatSubject(limit), false);
+  assert.equal(isFlatSubject({ ...limit, depthM: 0.19 }), true);
+  assert.equal(isFlatSubject({ ...limit, depthM: 0.21 }), false);
+  assert.equal(turnaroundLayout({ ...limit, depthM: 0.21 }).views, undefined);
   const sheet = createFlat(createRaster(192, 216));
   for (let cell = 0; cell < 3; cell++)
     for (let y = 16; y < 56; y++)
@@ -483,6 +483,30 @@ test("a flat subject gets a three-view sheet in three cells, and its lock takes 
     "turnarounds/slab/front.png",
     "turnarounds/slab/back.png",
   ]);
+});
+
+test("a counter's bounds get four views, not a three-view sheet", () => {
+  const counter = { widthM: 2.4, heightM: 0.9, depthM: 0.65 };
+  assert.equal(isFlatSubject(counter), false);
+  const layout = turnaroundLayout(counter);
+  assert.equal(layout.views, undefined);
+  assert.deepEqual([layout.columns, layout.rows], [2, 2]);
+});
+
+test("a side cell whose figure is a third of the front's area passes the empty-cell check", () => {
+  const sheet = createFlat(createRaster(192, 192));
+  [60, 20, 60, 60].forEach((width, cell) => {
+    const x0 = (cell % 2) * 96 + 10;
+    const y0 = Math.floor(cell / 2) * 96 + 18;
+    for (let y = 0; y < 60; y++)
+      for (let x = 0; x < width; x++) setPixel(sheet, x0 + x, y0 + y, [40, 36, 44, 255]);
+  });
+  const cut = cutTurnaround(sheet, style, { layout: { columns: 2, rows: 2 } });
+  assert.deepEqual(
+    cut.reasons.filter((r) => r.check === "turnaround-cell" && !r.passed),
+    [],
+  );
+  assert.ok(cut.views.side);
 });
 
 test("the not-subject check's stability entry names the committed labelled set's bytes", async () => {
