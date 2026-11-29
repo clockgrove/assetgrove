@@ -8,20 +8,28 @@ on:
   merge_group:
   push:
     branches: [main]
-  # Pendulum's work stage dispatches this on pendulum/<issue> to run the macOS and Windows test legs before
-  # review (PENDULUM_CROSS_OS_* in pendulum.yml). Not a pull request, so the matrix is the full three systems.
   workflow_dispatch:
+  # The release suite (release-suite.yml) calls this with full: true to run every leg on Linux, macOS and
+  # Windows. A change is checked on Linux only: macOS and Windows run per major release (docs/release.md).
+  workflow_call:
+    inputs:
+      full:
+        description: Run the test and pack legs on Linux, macOS and Windows.
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.full && 'full' || 'change' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 # check: format, lint and types, on Linux. test: the offline suite. A pull request runs it on Linux in four
-# shards, so a push gets its answer in about a third of the time. The merge queue and main run it whole on
-# Linux, macOS and Windows, so nothing reaches main that fails on any of them. packs lists the packs (every
+# shards, so a push gets its answer in about a third of the time; the merge queue runs the same Linux legs. macOS and
+# Windows run in the release suite (release-suite.yml): their failures have been environment conventions (a
+# symlinked temp folder, CRLF line endings) rather than OS behaviour. A push to main runs no tests: the queue
+# tested that same tree. packs lists the packs (every
 # directory under packages/ whose package.json has an `assetgrove` field, scripts/packs.ts), and pack runs
 # one leg per pack and system, on the same systems as test; each pack has its own install, and its leg does
 # its work only when the change touches the pack or what it reads of core and the repository. No pack is
@@ -73,7 +81,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/3"},{"os":"windows-2025","shard":"2/3"},{"os":"windows-2025","shard":"3/3"}]') }}
+        # A change (pull request, merge queue, dispatch) runs Linux in four shards. The release suite runs all three
+        # systems. A push to main tests nothing (the merge queue tested that tree) and only saves the pnpm store.
+        include: ${{ inputs.full && fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/3"},{"os":"windows-2025","shard":"2/3"},{"os":"windows-2025","shard":"3/3"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') }}
     name: test (${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
     # Decision: the offline suite is expected to take minutes; 20 bounds a hung run. The merge queue and
@@ -116,11 +126,12 @@ jobs:
 
       # The same command as `pnpm test`, with the shard this leg runs (1/1 is the whole suite).
       - name: Test
+        if: matrix.shard != 'cache'
         shell: bash
         run: node --test --test-shard=${{ matrix.shard }} "test/**/*.test.ts"
 
       - name: Save the pnpm store
-        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        if: (github.event_name == 'push' || inputs.full) && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
@@ -173,13 +184,14 @@ jobs:
 
   pack:
     needs: packs
-    if: needs.packs.outputs.list != '[]'
+    # A push to main runs no pack legs: the merge queue ran them on the same tree.
+    if: needs.packs.outputs.list != '[]' && github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
         pack: ${{ fromJSON(needs.packs.outputs.list) }}
-        # Pull requests run Linux only; the merge queue and main run Linux, macOS and Windows.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-26.04"]') || fromJSON('["ubuntu-26.04","macos-26","windows-2025"]') }}
+        # A change runs Linux only; the release suite runs Linux, macOS and Windows.
+        os: ${{ inputs.full && fromJSON('["ubuntu-26.04","macos-26","windows-2025"]') || fromJSON('["ubuntu-26.04"]') }}
     name: pack (${{ matrix.pack.short }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -366,7 +378,7 @@ jobs:
           test "$CHECK" = success
           test "$TEST" = success
           test "$PACKS" = success
-          if [ "$LIST" = "[]" ]; then test "$PACK" = skipped; else test "$PACK" = success; fi
+          if [ "$LIST" = "[]" ] || [ "$GITHUB_EVENT_NAME" = push ]; then test "$PACK" = skipped; else test "$PACK" = success; fi
           # Match the search-bench job's event condition when accepting a skip.
           [[ "$BENCH" == success || ( "$BENCH" == skipped && "$BENCH_REQUIRED" == false ) ]]
 
