@@ -9,15 +9,7 @@
 // the number of skipped tests rises. The base's coverage is cached by base commit and platform, under
 // node_modules/.cache/coverage-guard unless --cache names a folder.
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -34,7 +26,7 @@ function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env):
 
 const lines = (text: string) => text.split("\n").filter((line) => line !== "");
 
-/** A checkout of `sha` beside the repository, sharing its objects, Git LFS store and installs. */
+/** A checkout of `sha` beside the repository, sharing its objects and Git LFS store. */
 function checkOut(root: string, sha: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "coverage-guard-")));
   git(root, ["clone", "--quiet", "--shared", "--no-checkout", root, dir]);
@@ -49,12 +41,26 @@ function checkOut(root: string, sha: string): string {
     "--detach",
     sha,
   ]);
+  // Its own installs, from its own lockfiles: a link to the checkout's would let a test that runs pnpm
+  // in the base rewrite the checkout's node_modules.
   const packs = existsSync(join(root, "packages")) ? readdirSync(join(root, "packages")) : [];
-  const installs = ["node_modules", ...packs.map((p) => `packages/${p}/node_modules`)];
-  for (const install of installs) {
-    if (existsSync(join(root, install)) && existsSync(join(dir, install, ".."))) {
-      symlinkSync(join(root, install), join(dir, install), "junction");
-    }
+  for (const install of ["", ...packs.map((p) => `packages/${p}`)]) {
+    if (
+      !existsSync(join(root, install, "node_modules")) ||
+      !existsSync(join(dir, install, "package.json"))
+    )
+      continue;
+    const pnpm = spawnSync(
+      "pnpm",
+      ["install", "--frozen-lockfile", "--ignore-scripts", "--prefer-offline"],
+      {
+        cwd: join(dir, install),
+        encoding: "utf8",
+        shell: process.platform === "win32",
+      },
+    );
+    if (pnpm.status !== 0)
+      throw new Error(`pnpm install in the base's ${install || "root"}: ${pnpm.stderr}`);
   }
   return dir;
 }
