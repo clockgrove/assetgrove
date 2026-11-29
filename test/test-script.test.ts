@@ -1,9 +1,33 @@
 // scripts/test.ts: the arguments and environment `pnpm test` runs node with, checked without running
 // the suite.
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { testInvocation } from "../scripts/test.ts";
+import { linkTemp, testInvocation } from "../scripts/test.ts";
+
+test("pnpm test can run under a symlinked temp folder", () => {
+  const plain = testInvocation([], {}, 4, "real", undefined).env;
+  assert.deepEqual([plain.TMPDIR, plain.TMP, plain.TEMP], [undefined, undefined, undefined]);
+  const linked = testInvocation([], {}, 4, "real", "link").env;
+  assert.deepEqual([linked.TMPDIR, linked.TMP, linked.TEMP], ["link", "link", "link"]);
+  assert.equal(linked.NODE_COMPILE_CACHE, join("real", "assetgrove-node-compile-cache"));
+
+  assert.equal(linkTemp({ ASSETGROVE_TEST_REAL_TMP: "1" }), undefined);
+  const real = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-link-test-")));
+  try {
+    const link = linkTemp({}, real);
+    assert.ok(link);
+    assert.notEqual(link.dir, real);
+    assert.equal(realpathSync(link.dir), real);
+    link.remove();
+    assert.equal(existsSync(link.dir), false);
+    assert.ok(existsSync(real));
+  } finally {
+    rmSync(real, { recursive: true, force: true });
+  }
+});
 
 test("pnpm test turns on the compile cache and bounds test concurrency", () => {
   const temp = join("some", "temp");
