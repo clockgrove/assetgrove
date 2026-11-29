@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
+import { CORE_REGISTRY } from "../src/extensions/registry.ts";
 
-const SRC = fileURLToPath(new URL("../../src", import.meta.url));
+const SRC = fileURLToPath(new URL("../src", import.meta.url));
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
