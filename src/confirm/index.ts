@@ -13,6 +13,7 @@ import { InputError } from "../errors.ts";
 import type { Settings } from "../settings.ts";
 import type { ConfirmationMethod, ConfirmationRecord } from "../types.ts";
 import { savePending } from "./pending.ts";
+import { namedBatch } from "./prompt.ts";
 import type { ChannelFields, ConfirmPort, ConfirmRequest } from "./prompt.ts";
 import { bindingAllows, digestOf, readConfirmation, writeConfirmation } from "./records.ts";
 
@@ -57,6 +58,8 @@ export function recordOf(
   method: ConfirmationMethod,
   extra: {
     choice?: string;
+    /** A batch pick's candidate of each entry, in order. */
+    choices?: string[];
     operator?: string;
     channel?: ChannelFields;
     /** A spend's run directory, which the record is bound to. */
@@ -71,6 +74,8 @@ export function recordOf(
       : {};
   const choice =
     extra.choice ?? (typeof body["candidate"] === "string" ? body["candidate"] : undefined);
+  const choices =
+    extra.choices ?? (request.entries !== undefined ? namedBatch(request) : undefined);
   return {
     kind: request.kind,
     digest: request.id,
@@ -80,6 +85,7 @@ export function recordOf(
     capUsd: number(body["capUsd"]),
     inputs: { ...inputs },
     ...(choice !== undefined && { choice }),
+    ...(choices !== undefined && { choices }),
     ...(extra.channel?.client !== undefined && { client: extra.channel.client }),
     ...(extra.channel?.protocolVersion !== undefined && {
       protocolVersion: extra.channel.protocolVersion,
@@ -154,11 +160,17 @@ export async function requireConfirmation(
   const { settings, prompt } = gate;
   const { runDir } = options;
   const bound = runDir !== undefined ? { runDir } : {};
-  const named = typeof request.body["candidate"] === "string";
+  const batch = request.entries;
+  const named =
+    batch !== undefined
+      ? namedBatch(request) !== undefined
+      : typeof request.body["candidate"] === "string";
   if (settings.mode === "headless" && options.person !== true) {
     if (request.kind === "pick" && !named)
       throw new InputError(
-        "a headless pick must name its candidate: pass --candidate <id> (headless settings choose nothing)",
+        batch !== undefined
+          ? `a headless batch pick must name every entry's candidate (entry ${batch.findIndex((e) => e.candidate === null) + 1} names none; headless settings choose nothing)`
+          : "a headless pick must name its candidate: pass --candidate <id> (headless settings choose nothing)",
       );
     const record = recordOf(request, "headless", {
       ...(settings.headless && { operator: settings.headless.operator }),
@@ -178,15 +190,21 @@ export async function requireConfirmation(
   }
   const prior = await options.prior?.();
   if (prior !== undefined) return prior;
-  if (prompt && (named || request.kind !== "pick" || prompt.choose)) {
+  const chooses = batch !== undefined ? prompt?.chooseBatch : prompt?.choose;
+  if (prompt && (named || request.kind !== "pick" || chooses)) {
     let choice: string | undefined;
-    if (request.kind === "pick" && !named) {
+    let choices: string[] | undefined;
+    if (request.kind === "pick" && !named && batch !== undefined) {
+      choices = await prompt.chooseBatch!(request);
+      if (choices === undefined) throw await declinedPending(request, gate);
+    } else if (request.kind === "pick" && !named) {
       choice = await prompt.choose!(request);
       if (choice === undefined || choice === "none") throw await declinedPending(request, gate);
     } else if (!(await prompt.confirm(request))) throw await declinedPending(request, gate);
     const channel = prompt.recordFields?.(request);
     const record = recordOf(request, prompt.method, {
       ...(choice !== undefined && { choice }),
+      ...(choices !== undefined && { choices }),
       ...(channel && { channel }),
       ...bound,
     });

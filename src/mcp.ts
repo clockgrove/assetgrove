@@ -181,7 +181,8 @@ export function toolAnnotations(spec: CommandSpec, ctx?: RunContext): ToolAnnota
   const paid = ctx === undefined ? isPaid(spec) : canSpend(spec, ctx);
   return {
     readOnlyHint: spec.effect.readOnly,
-    destructiveHint: spec.tool === "pick" || spec.tool === "write_families",
+    destructiveHint:
+      spec.tool === "pick" || spec.tool === "pick_batch" || spec.tool === "write_families",
     idempotentHint: paid,
     openWorldHint: paid,
   };

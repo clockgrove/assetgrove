@@ -28,7 +28,9 @@ export function flagName(property: string): string {
 /** The input properties a command takes as flags: every property that is not a positional. */
 export function flagProperties(spec: CommandSpec): [string, JsonSchemaProperty][] {
   const positional = new Set((spec.positionals ?? []).map((p) => p.name));
-  return Object.entries(spec.input.properties).filter(([name]) => !positional.has(name));
+  return Object.entries(spec.input.properties).filter(
+    ([name, property]) => !positional.has(name) && property.toolOnly !== true,
+  );
 }
 
 /** Every flag a command accepts on the command line, `--help` and (unless it opts out) `--json`. */
@@ -238,6 +240,7 @@ export function toolInputSchema(spec: CommandSpec): JsonSchemaObject {
     if (CLI_ONLY_PROPERTIES.includes(name) || property.cliOnly) continue;
     const listed = { ...property };
     delete listed.placeholder;
+    delete listed.toolOnly;
     properties[name] = listed;
   }
   const required = (spec.input.required ?? []).filter(

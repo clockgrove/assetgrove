@@ -20,7 +20,15 @@ export interface Effect {
 export interface JsonSchemaProperty {
   type: "string" | "number" | "integer" | "boolean" | "array" | "object";
   description: string;
-  items?: { type: "string" };
+  /** A list's items: strings, or (for a tool-only list) objects of their own schema. */
+  items?:
+    | { type: "string" }
+    | {
+        type: "object";
+        properties: Record<string, { type: "string"; description: string }>;
+        required?: string[];
+        additionalProperties: false;
+      };
   /** The value the command uses when the option is absent; shown in help, applied by the command. */
   default?: string | number | boolean;
   minimum?: number;
@@ -28,6 +36,8 @@ export interface JsonSchemaProperty {
   placeholder?: string;
   /** True when only the CLI takes the option: the command's tool leaves it out of its schema. */
   cliOnly?: true;
+  /** True when only the tool takes the option: the command line has no flag for it. */
+  toolOnly?: true;
 }
 
 /** A command's input: an object schema whose properties are its options and positionals. */

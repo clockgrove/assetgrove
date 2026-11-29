@@ -89,6 +89,11 @@ export function clientOf(
   };
 }
 
+/** The form field that chooses the candidate of a batch's entry `i` (from 0). */
+function batchField(i: number): string {
+  return `entry${i + 1}`;
+}
+
 /** The candidates a pick form offers: the named one, or every passing one; and `none`. */
 function pickChoices(request: ConfirmRequest): string[] {
   const named = request.body?.["candidate"];
@@ -163,7 +168,8 @@ function settingsFields(change: SettingsChange): FormProperties {
 
 /**
  * The flat form of a request. The message shows the request's fields, one per line. A pick asks
- * `{candidate: enum(ids + "none"), note?}`; a settings change shows its proposed values filled in;
+ * `{candidate: enum(ids + "none"), note?}`; a batch pick `{approve, entry<N>?}`, an `entry<N>`
+ * enum for each entry that names no candidate; a settings change shows its proposed values filled in;
  * spend, write and command ask a Boolean `approve`.
  */
 export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
@@ -174,6 +180,29 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
       mode: "form",
       message,
       requestedSchema: { type: "object", properties: settingsFields(change) },
+    };
+  }
+  if (request.kind === "pick" && request.entries !== undefined) {
+    // A batch: one Boolean accepts every entry; an entry that names no candidate is chosen here.
+    const properties: FormProperties = {
+      approve: {
+        type: "boolean",
+        title: "Pick every entry",
+        description: `pick the ${request.entries.length} entries listed, as listed`,
+      },
+    };
+    for (const [i, entry] of request.entries.entries())
+      if (entry.candidate === null)
+        properties[batchField(i)] = {
+          type: "string",
+          title: `Entry ${i + 1}`,
+          description: `the candidate to pick for entry ${i + 1}`,
+          enum: entry.choices,
+        };
+    return {
+      mode: "form",
+      message,
+      requestedSchema: { type: "object", properties, required: Object.keys(properties) },
     };
   }
   if (request.kind === "pick") {
@@ -251,6 +280,8 @@ export function elicitationPort(options: {
     async confirm(request) {
       const answer = answerFor(request);
       if (answer.action !== "accept") return false;
+      if (request.kind === "pick" && request.entries !== undefined)
+        return answer.content?.["approve"] === true;
       if (request.kind === "pick")
         return answer.content?.["candidate"] === request.body?.["candidate"];
       return answer.content?.["approve"] === true;
@@ -262,6 +293,17 @@ export function elicitationPort(options: {
       return candidate === "none" || (request.choices ?? []).includes(candidate)
         ? candidate
         : undefined;
+    },
+    async chooseBatch(request) {
+      const answer = answerFor(request);
+      if (answer.action !== "accept" || answer.content?.["approve"] !== true) return undefined;
+      const chosen: string[] = [];
+      for (const [i, entry] of (request.entries ?? []).entries()) {
+        const candidate = entry.candidate ?? answer.content[batchField(i)];
+        if (typeof candidate !== "string" || !entry.choices.includes(candidate)) return undefined;
+        chosen.push(candidate);
+      }
+      return chosen;
     },
     async edit(request) {
       const answer = answerFor(request);
