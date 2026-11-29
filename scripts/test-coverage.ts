@@ -5,7 +5,8 @@
 // runs each test file (every *.test.ts under test/ and packages/*/test, or the files named) in its own
 // `node --test` with Node's built-in coverage and its own NODE_V8_COVERAGE directory, so CLI children
 // the test spawns count too. It writes <dir>/files/<file>.lcov per test file, <dir>/merged.lcov and
-// <dir>/summary.json (each file's exit status and skipped count). Only files under src/ and
+// <dir>/summary.json (each file's exit status and skipped count), and a failing file's TAP output
+// beside its lcov. Only files under src/ and
 // packages/*/src are kept. A pack's test files run from the pack's folder with its source condition,
 // as its own `pnpm test` does, so the pack needs its own install.
 import { spawn } from "node:child_process";
@@ -21,7 +22,7 @@ import {
 import { availableParallelism } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { mergeLcov, parseLcov, writeLcov, type Lcov } from "./lcov.ts";
+import { fromV8, mergeLcov, parseLcov, writeLcov, type Lcov } from "./lcov.ts";
 
 export const TEST_GLOBS = ["test/**/*.test.ts", "packages/*/test/**/*.test.ts"];
 const PRODUCTION = /^(src|packages\/[^/]+\/src)\//;
@@ -103,12 +104,18 @@ function runFile(
     });
     child.on("error", fail);
     child.on("close", (status) => {
+      const map = productionPath(cwd, roots);
+      const branches = fromV8(v8, map);
       rmSync(v8, { recursive: true, force: true });
       const tap = existsSync(tapPath) ? readFileSync(tapPath, "utf8") : "";
-      rmSync(tapPath, { force: true });
+      if (status === 0) rmSync(tapPath, { force: true });
       const skipped = Number([...tap.matchAll(/^# skipped (\d+)$/gm)].at(-1)?.[1] ?? 0);
       const text = existsSync(lcovPath) ? readFileSync(lcovPath, "utf8") : "";
-      const lcov = parseLcov(text, productionPath(cwd, roots));
+      const lines = parseLcov(text, map);
+      for (const entries of lines.values()) {
+        for (const key of entries.keys()) if (!key.startsWith("DA:")) entries.delete(key);
+      }
+      const lcov = mergeLcov([lines, branches]);
       writeFileSync(lcovPath, writeLcov(lcov));
       done({ status, skipped, lcov });
     });
