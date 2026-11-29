@@ -280,7 +280,22 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     if (error instanceof EntryError) return entryRefusal(error);
     throw error;
   }
-  checkBatchWrites(prepared.flatMap((p) => (p.turnaround ? [] : [p.pick.prepared])));
+  const collision = checkBatchWrites(
+    prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
+  );
+  if (collision !== undefined) {
+    const { first, second, path } = collision;
+    return entryRefusal(
+      new EntryError(
+        second,
+        entries[second]!,
+        new InputError(
+          `it writes ${path}, which entry ${first + 1} (${entries[first]!.run}) also writes; ` +
+            "pick one of them alone",
+        ),
+      ),
+    );
+  }
   const outcomes: Record<string, unknown>[] = [];
   const lines: string[] = [];
   let rejected = false;

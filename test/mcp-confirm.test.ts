@@ -370,6 +370,23 @@ test("pick_batch over MCP: a candidate changed while the form is open makes the 
   assert.equal(existsSync(join(first.world.targetDir, "assets")), false, "nothing was written");
 });
 
+test("pick_batch over MCP: two entries that write one file name the entry and write nothing", async () => {
+  const first = await stagedRun();
+  const second = await stagedRun();
+  useAttended();
+  const { client } = await connect(freeScript, acceptAll());
+  const doc = await call(client, "pick_batch", {
+    entries: [
+      { run: first.runDir, candidate: "c1", target: first.world.targetDir },
+      { run: second.runDir, candidate: "c1", target: first.world.targetDir },
+    ],
+  });
+  assert.equal(doc["exitCode"], 2, JSON.stringify(doc["error"]));
+  assert.equal(doc["entry"].entry, 2);
+  assert.match(doc["error"].message, /^entry 2 \(.*\): it writes .*, which entry 1 .*alone/);
+  assert.equal(existsSync(join(first.world.targetDir, "assets")), false, "nothing was written");
+});
+
 test("library adopt over MCP: the pick form names the run and its profile, and accepting it adopts the hand edit", async () => {
   const staging = await stageWorld();
   const { world } = staging;

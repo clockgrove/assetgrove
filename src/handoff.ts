@@ -268,14 +268,30 @@ export function checkPreparedWrites(prepared: readonly PreparedTargetWrite[]): v
   );
 }
 
+/** Two of a batch's picks that reach one file: their indexes in the batch and the file. */
+export interface BatchCollision {
+  first: number;
+  second: number;
+  path: string;
+}
+
 /**
- * Refuses, before the first of several picks writes anything, two picks that reach one file. The
- * hand-offs may go into different targets, so only absolute paths are compared.
+ * Finds, before the first of several picks writes anything, two picks that reach one file, through
+ * a link or a case-insensitive file system. The hand-offs may go into different targets, so only
+ * absolute paths are compared. `prepared` holds each pick's index in the batch beside its writes.
  */
-export function checkBatchWrites(prepared: readonly PreparedTargetWrite[]): void {
-  sameFile(
-    prepared.flatMap((p) => [...p.writes.map(([path]) => path), ...libraryFiles(p.library)]),
-  );
+export function checkBatchWrites(
+  prepared: readonly { index: number; write: PreparedTargetWrite }[],
+): BatchCollision | undefined {
+  const seen = new Map<string, number>();
+  for (const { index, write } of prepared)
+    for (const path of [...write.writes.map(([p]) => p), ...libraryFiles(write.library)]) {
+      const key = realOf(path).toLowerCase();
+      const other = seen.get(key);
+      if (other !== undefined && other !== index) return { first: other, second: index, path };
+      seen.set(key, index);
+    }
+  return undefined;
 }
 
 /** The asset's own library files, which no hand-off write may also name. */
