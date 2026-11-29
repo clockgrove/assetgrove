@@ -33,9 +33,10 @@ test("pnpm test turns on the compile cache and bounds test concurrency", () => {
   assert.equal(set.env.NODE_COMPILE_CACHE, "/mine");
   assert.equal(set.args[1], "--test-concurrency=7");
   for (const bad of ["0", "-1", "2.5", "many"]) {
-    assert.throws(
-      () => testInvocation([], { ASSETGROVE_TEST_CONCURRENCY: bad }, 8, temp),
-      /ASSETGROVE_TEST_CONCURRENCY must be a positive integer/,
+    // Not a positive integer: the default bound, never a refusal to run.
+    assert.equal(
+      testInvocation([], { ASSETGROVE_TEST_CONCURRENCY: bad }, 8, temp).args[1],
+      "--test-concurrency=4",
     );
   }
 });

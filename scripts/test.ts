@@ -4,8 +4,8 @@
 //
 // Node's compile cache is on (NODE_COMPILE_CACHE, under the OS temp folder unless already set), so the
 // test files and the CLI the suite spawns hundreds of times compile once. Test files run at most
-// min(4, cores - 1) at a time, or ASSETGROVE_TEST_CONCURRENCY when set, so the suite never floods a
-// shared machine.
+// min(4, cores - 1) at a time, or ASSETGROVE_TEST_CONCURRENCY when it holds a positive integer, so
+// the suite never floods a shared machine.
 import { spawnSync } from "node:child_process";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,16 +22,11 @@ export function testInvocation(
   cores: number = availableParallelism(),
   tempDir: string = tmpdir(),
 ): TestInvocation {
-  const override = env.ASSETGROVE_TEST_CONCURRENCY;
-  let concurrency: number;
-  if (override !== undefined && override !== "") {
-    if (!/^[1-9][0-9]*$/.test(override)) {
-      throw new Error(`ASSETGROVE_TEST_CONCURRENCY must be a positive integer, not "${override}"`);
-    }
-    concurrency = Number(override);
-  } else {
-    concurrency = Math.max(1, Math.min(4, cores - 1));
-  }
+  // A positive integer override wins; anything else (unset, empty, "0", "many") keeps the default.
+  const override = env.ASSETGROVE_TEST_CONCURRENCY ?? "";
+  const concurrency = /^[1-9][0-9]*$/.test(override)
+    ? Number(override)
+    : Math.max(1, Math.min(4, cores - 1));
   return {
     args: [
       "--test",
@@ -46,13 +41,7 @@ export function testInvocation(
 }
 
 if (import.meta.main) {
-  let invocation: TestInvocation;
-  try {
-    invocation = testInvocation(process.argv.slice(2), process.env);
-  } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
-    process.exit(2);
-  }
+  const invocation = testInvocation(process.argv.slice(2), process.env);
   const run = spawnSync(process.execPath, invocation.args, {
     stdio: "inherit",
     env: invocation.env,
