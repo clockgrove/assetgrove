@@ -16,7 +16,7 @@ Assetgrove reads three files: the asset spec and the target profile (JSON) and t
 }
 ```
 
-- `kind` selects the generator: `sprite-strip` (frame edits of an approved key pose), `still` (one image) or `character-3d` (a rigged, animated `.glb`; its fields `gait`, `clips` and `heightM` and the profile's `model3d` section are in [characters-3d.md](characters-3d.md), including `model3d.handoff`, the clip fields and side images a target's validator takes). A new kind is a new generator.
+- `kind` selects the generator: `sprite-strip` (frame edits of an approved key pose), `still` (one image), `prop-3d` (a static `.glb` prop; see [props-3d.md](props-3d.md)) or `character-3d` (a rigged, animated `.glb`; its fields `gait`, `clips` and `heightM` and the profile's `model3d` section are in [characters-3d.md](characters-3d.md), including `model3d.handoff`, the clip fields and side images a target's validator takes). A new kind is a new generator.
 - `tierClass` (optional, 3D models) names the class whose limits apply in a profile whose `model3d.tiers` are nested by class, for example `character` or `prop` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
 - `subject` names the bible subject; it defaults to `assetId`.
 - `look` (optional) names one of the bible's `looks`, such as `character` or `environment`. The asset gets that look's notes and references on top of the shared ones. An unknown look is refused before any spend.

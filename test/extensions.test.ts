@@ -99,6 +99,7 @@ test("core registers its kinds, presets and adapters through the extension contr
     "still",
     "sprite-strip",
     "character-3d",
+    "prop-3d",
     "sfx",
     "ambience",
     "music",

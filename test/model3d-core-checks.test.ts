@@ -202,6 +202,20 @@ test("bounds are held to heightM at the profile's tolerance", async () => {
   assert.match(find(wide, "bounds").reason, /\(60%\)/);
 });
 
+test("a bounds box is checked on a prop-3d spec only, never on a character-3d spec", async () => {
+  const box = { widthM: 1000, heightM: 1000, depthM: 1000 };
+  const character = await run({ spec: specOf({ heightM: undefined, bounds: box }) });
+  assert.deepEqual(
+    character.filter((r) => r.check === "bounds"),
+    [],
+  );
+
+  const prop = await run({
+    spec: specOf({ kind: "prop-3d", heightM: undefined, bounds: box }),
+  });
+  assert.deepEqual(failing(prop), ["bounds"]);
+});
+
 test("the bones must match the rig template by name and in order", async () => {
   const renamed = await run({ rig: rigOf([jointNames[0]!, "elbow"]) });
   assert.deepEqual(failing(renamed), ["rig-template"]);

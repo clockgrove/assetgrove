@@ -140,7 +140,7 @@ Why it works: the prompt is composed from the spec, the style bible and the prof
 
 Three files in the game repository describe a request, and one file outside it holds everything about money and keys:
 
-- **Asset spec**: one asset. Its kind (`still`, `sprite-strip` or `character-3d`), id, animation family, frames and anchor.
+- **Asset spec**: one asset. Its kind (`still`, `sprite-strip`, `character-3d` or `prop-3d`), id, animation family, frames and anchor.
 - **Style bible**: the world's look. Palette, tone, reference images, things to avoid.
 - **Target profile**: the game's side. Frame size, where files go, the manifest template, an optional validator command.
 - **Developer settings**: per user, never in a repository. Providers, routes, caps and limits.
@@ -218,6 +218,7 @@ Exit 1 is an unexpected internal error; please [report it](https://github.com/cl
 ## Beyond a first still
 
 - **Animation.** `import` slices a contact sheet from any tool into frames and proposes families; `generate-sheet` has a model draw a whole cycle as one sheet first. A person confirms the grouping and `write-families` writes one strip per family. `animation-qa` checks motion templates, loops and continuity and writes onion-skin and looping previews; `fix-frame` regenerates one bad frame. See [docs/sheet-import.md](docs/sheet-import.md) and [docs/animation.md](docs/animation.md).
+- **3D props.** A `prop-3d` spec stages static `.glb` candidates (furniture, plants, fences, small buildings) from approved references, scaled to a height or fitted inside a size box and checked against the target's budgets. See [docs/props-3d.md](docs/props-3d.md).
 - **3D characters.** A `character-3d` spec stages rigged, animated `.glb` candidates from an approved turnaround (Tripo by default), checked with the Khronos glTF validator and the target's budgets. `rig`, `lod` and `look-dev` refine a picked model. See [docs/characters-3d.md](docs/characters-3d.md) and [docs/look-dev.md](docs/look-dev.md).
 - **Changes and variations.** `request-change` edits marked regions of a picked asset, `vary` makes variations of a candidate, `compare` measures a candidate against the version before, and `audit` scores a set for style and identity.
 - **Local image operations.** `op` and `recipe` matte, trim, scale, slice and convert any image, generated or not, with a provenance record and no model call ([docs/transform.md](docs/transform.md)).

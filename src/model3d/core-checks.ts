@@ -12,10 +12,11 @@ import { InputError } from "../errors.ts";
 import type { AssetSpec, Reason, TargetProfile } from "../types.ts";
 import type { GltfDocument } from "./glb.ts";
 import { tierBudget } from "./lod/settings.ts";
-import { BUDGET_KEYS, model3dSettings } from "./profile.ts";
+import { BUDGET_KEYS, PROP_3D_KIND, model3dSettings, tierClassOf } from "./profile.ts";
 import type { BudgetKey } from "./profile.ts";
 import type { SkeletonTemplate } from "./rig/template.ts";
 import { clips, imageSize, measure } from "./scene.ts";
+import type { Axis } from "./scene.ts";
 
 export const DEFAULT_BOUNDS_TOLERANCE = 0.01;
 
@@ -30,6 +31,8 @@ export interface CoreModelSettings {
   tierClass?: string;
   /** How far the height may differ from the spec's `heightM`, as a fraction of it. */
   boundsTolerance: number;
+  /** The profile's forward axis: a `bounds` box's depth runs along it and its width across it. */
+  forward: Axis;
 }
 
 /**
@@ -37,8 +40,10 @@ export interface CoreModelSettings {
  * tier or class the profile does not declare), so a command refuses it before any spend.
  */
 export function coreModelSettings(profile: TargetProfile, spec: AssetSpec): CoreModelSettings {
-  const budgets = { ...model3dSettings(profile).budgets };
-  const { tier, tierClass } = spec;
+  const model3d = model3dSettings(profile);
+  const budgets = { ...model3d.budgets };
+  const { tier } = spec;
+  const tierClass = tierClassOf(spec);
   if (tier !== undefined && (typeof tier !== "string" || tier === "")) {
     throw new InputError("the spec's tier must name a tier of model3d.tiers");
   }
@@ -66,6 +71,7 @@ export function coreModelSettings(profile: TargetProfile, spec: AssetSpec): Core
     ...(tier !== undefined && { tier }),
     ...(tier !== undefined && tierClass !== undefined && { tierClass }),
     boundsTolerance,
+    forward: model3d.forward,
   };
 }
 
@@ -190,6 +196,10 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
 
   const heightM = input.spec.heightM;
   if (heightM !== undefined) reasons.push(boundsReason(measures.bounds, heightM, settings));
+  // The box is a prop's size; a character spec's stray bounds field stays ignored.
+  else if (input.spec.kind === PROP_3D_KIND && input.spec.bounds !== undefined) {
+    reasons.push(boxReason(measures.bounds, input.spec.bounds, settings));
+  }
 
   if (input.rig && input.spec.gait !== undefined) reasons.push(rigReason(json, input.rig));
 
@@ -272,6 +282,71 @@ function boundsReason(
     within
       ? `height ${metres(height)} within ${metres(limit)} (${tolerance}) of heightM ${heightM} m`
       : `height ${metres(height)} is ${metres(off)} from heightM ${heightM} m, over the tolerance of ${metres(limit)} (${tolerance})`,
+  );
+}
+
+/** A size box's extents in the model's axes: width across the forward axis, depth along it. */
+export function boxAxes(forward: Axis): { width: 0 | 2; depth: 0 | 2 } {
+  return forward.endsWith("x") ? { width: 2, depth: 0 } : { width: 0, depth: 2 };
+}
+
+/**
+ * A `prop-3d` spec's `bounds` box: every extent of the rest-pose bounds is within its bound plus
+ * the tolerance, and at least one meets its bound within it, as the uniform fit makes it.
+ */
+function boxReason(
+  bounds: ReturnType<typeof measure>["bounds"],
+  box: { widthM: number; heightM: number; depthM: number },
+  settings: CoreModelSettings,
+): Reason {
+  const limits = `${box.widthM} × ${box.heightM} × ${box.depthM} m`;
+  if (!bounds) {
+    return deterministic(
+      "bounds",
+      false,
+      `bounds not measured: the model has no geometry, so its size cannot be held to bounds ${limits}`,
+    );
+  }
+  const axes = boxAxes(settings.forward);
+  const extent = (axis: number) => bounds.max[axis]! - bounds.min[axis]!;
+  const sides = [
+    { name: "width", size: extent(axes.width), bound: box.widthM },
+    { name: "height", size: extent(1), bound: box.heightM },
+    { name: "depth", size: extent(axes.depth), bound: box.depthM },
+  ];
+  const tolerance = `${Number((settings.boundsTolerance * 100).toFixed(4))}%`;
+  const size = `size ${sides.map((s) => Number(s.size.toFixed(6))).join(" × ")} m (width × height × depth)`;
+  const over = sides.filter((s) => s.size - s.bound > settings.boundsTolerance * s.bound + 1e-9);
+  if (over.length > 0) {
+    return deterministic(
+      "bounds",
+      false,
+      `${size} does not fit bounds ${limits}: ` +
+        over
+          .map(
+            (s) =>
+              `${s.name} ${metres(s.size)} is ${metres(s.size - s.bound)} over ${metres(s.bound)}, ` +
+              `over the tolerance of ${metres(settings.boundsTolerance * s.bound)} (${tolerance})`,
+          )
+          .join("; "),
+    );
+  }
+  const meets = sides.find(
+    (s) => Math.abs(s.size - s.bound) <= settings.boundsTolerance * s.bound + 1e-9,
+  );
+  if (!meets) {
+    return deterministic(
+      "bounds",
+      false,
+      `${size} is inside bounds ${limits} but meets none of its sides within the tolerance of ` +
+        `${tolerance}: the model is not fitted to the box`,
+    );
+  }
+  return deterministic(
+    "bounds",
+    true,
+    `${size} fits bounds ${limits}, ${meets.name} within ` +
+      `${metres(settings.boundsTolerance * meets.bound)} (${tolerance}) of ${metres(meets.bound)}`,
   );
 }
 

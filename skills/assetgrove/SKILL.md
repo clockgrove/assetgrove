@@ -75,7 +75,7 @@ Decide on the exit and `error.code`, never on the message. What the commands ret
 - 1: an unexpected internal error; also `identity-check` when a record disagrees or could not be checked (no `error`).
 - 2: invalid input, including an unknown option. `asset_id_reserved`: the asset id is `index`, `log` or a view name (`by-kind`, `by-subject`, `by-tag`, `stale`, `runs`, `find`, `like`, `where`). `asset_conflict`: the asset id is already carded at another path in the library. `version_exists`: the picked bytes are an older version of the asset, or an adopted file is the current version's bytes. `version_changed`: the asset's current version is no longer the one the pick confirmed replacing. `card_field_owned`: a card edit named a machine field. `provenance_mismatch`: a provenance file named with media (`lod`, `rig`, `look-dev`, `fix-frame`) is not that media's record; the message names both files.
 - 3: the run's cap or a spend limit across runs (also a dry-run forecast over either).
-- 4: no `AI_GATEWAY_API_KEY` where a gateway call is needed, no `TRIPO_API_KEY` for a `character-3d` stage, or every candidate failed to generate.
+- 4: no `AI_GATEWAY_API_KEY` where a gateway call is needed, no `TRIPO_API_KEY` for a `character-3d` or `prop-3d` stage, or every candidate failed to generate.
 - 5: no candidate passed, or a check failed (`animation-qa`, `materials`, `rig`, `lod`, `look-dev`, a generated sheet with the wrong number of figures).
 - 6: a hand-off preset's check found problems in what `pick` or `write-families` wrote (`handoff_check_failed`, listed in `error.problems`; the validator did not run), or the target's validator rejected it (`validator_rejected`); `library check` found records and projections that disagree (`library_check_failed`, listed in `error.problems` as `{file, code}`).
 - 7: the provider's output grant does not let the target declare the output; nothing written.
@@ -87,7 +87,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 
 - `AI_GATEWAY_API_KEY`: the Vercel AI Gateway key, from the environment only. Not needed for `--dry-run` or `--provider-script`.
 - The key stays in the server's env, never the agent's shell. The per-harness key recipe is `docs/keys.md` in the repository.
-- `TRIPO_API_KEY`: the Tripo key, from the environment only, for the 3D calls of a `character-3d` stage.
+- `TRIPO_API_KEY`: the Tripo key, from the environment only, for the 3D calls of a `character-3d` or `prop-3d` stage.
 - `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls cost nothing and the ledger neither counts nor refuses them; `--cap` still applies.
 - The developer settings set the caps: `caps.runUsd` (`--cap`, a run options file's `capUsd` and a command's own lower default may only lower it; the lowest applies and is reported as `capSource`: `settings`, `flag`, `runOptions` or `command`; only a person raises it), `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`, $5, $10 and $5 by default. Every paid call is recorded in the ledger `<stateDir>/spend.jsonl`, and a call that would cross a cap is refused with exit 3. A target profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the daily and work-item caps. `--dry-run` shows the spend left under each.
 - A paid call to a provider whose settings entry declares no `limit` is refused with exit 3 (`provider_limit_undeclared`). `spend check` compares declared limits with the provider's balance; `settings check` validates the settings.
@@ -96,6 +96,6 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 ## Network
 
 - The Vercel AI Gateway at `ai-gateway.vercel.sh` (HTTPS), for `plan` with a key, `apply`, the `mcp` tools `plan` and `apply`, `materials`, `stage`, `look-dev`, `import` (unless `--no-propose` and no identity scoring), `generate-sheet`, `identity-eval`, `identity-check`, `animation-qa` (unless `--no-vision`) and `fix-frame`. A `baseURL` on the gateway entry in the developer settings moves them.
-- Tripo at `api.tripo3d.ai` (HTTPS), plus the model download URL each finished Tripo task returns, only for `stage` with a `character-3d` spec.
+- Tripo at `api.tripo3d.ai` (HTTPS), plus the model download URL each finished Tripo task returns, only for `stage` with a `character-3d` or `prop-3d` spec.
 - `spend check` and `settings check` read the balance from each configured gateway or Tripo provider whose key is set; they spend nothing.
 - Nothing is reached with `--dry-run` or `--provider-script`. `bible`, `pick`, `rig`, `lod`, `write-families`, `op`, `recipe` and `ops` reach no host; `pick` and `write-families` run the target profile's validator command locally.
