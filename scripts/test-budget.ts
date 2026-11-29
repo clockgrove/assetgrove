@@ -1,12 +1,13 @@
 // The test budget: `pnpm test:budget`. Fails when a change's net test lines exceed half its net
 // production lines plus 150: tests > 0.5 × max(0, production) + 150. Test lines are text files under
 // test/ and packages/*/test, production lines those under src/ and packages/*/src, both net
-// (added − deleted) from one `git diff --numstat` against PENDULUM_BASE_SHA, else the merge-base with
-// origin/main. It runs no tests. Exceptions exist only as owner-decision entries in test-budget.json:
-// `{"exceptions": [{"decision": "...", "paths": ["test/dir/", "test/a.test.ts"]}]}`, whose paths' test
-// lines are not counted. Exit 0 within budget, 1 over it, 2 when git or test-budget.json fails.
+// (added − deleted) from the merge-base of PENDULUM_BASE_SHA (else origin/main) and HEAD against the
+// working tree: `git diff --numstat` covers staged and unstaged changes, and untracked files that are
+// not ignored count as all added. It runs no tests. Exceptions exist only as owner-decision entries in
+// test-budget.json: `{"exceptions": [{"decision": "...", "paths": ["test/dir/", "test/a.test.ts"]}]}`,
+// whose paths' test lines are not counted. Exit 0 within budget, 1 over it, 2 when git or test-budget.json fails.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 interface Exception {
@@ -53,19 +54,35 @@ const excepted = (path: string, exceptions: Exception[]) =>
 const cwd = process.cwd();
 const exceptions = readExceptions(join(cwd, "test-budget.json"));
 const base = process.env.PENDULUM_BASE_SHA || "origin/main";
-const diff = spawnSync("git", ["diff", "--numstat", "-z", "--no-renames", `${base}...HEAD`], {
-  cwd,
-  encoding: "utf8",
-  maxBuffer: 256 * 1024 * 1024,
-});
+const git = (...args: string[]) =>
+  spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const mergeBase = git("merge-base", base, "HEAD");
+if (mergeBase.status !== 0) fail(`git merge-base ${base} HEAD failed: ${mergeBase.stderr.trim()}`);
+const diff = git("diff", "--numstat", "-z", "--no-renames", mergeBase.stdout.trim());
 if (diff.status !== 0) fail(`git diff against ${base} failed: ${diff.stderr.trim()}`);
+const untracked = git("ls-files", "--others", "--exclude-standard", "-z");
+if (untracked.status !== 0) fail(`git ls-files failed: ${untracked.stderr.trim()}`);
 
-let tests = 0;
-let production = 0;
+const changes: { added: number; deleted: number; path: string }[] = [];
 for (const row of diff.stdout.split("\0")) {
   const [added, deleted, path] = row.split("\t");
   if (path === undefined || added === "-") continue; // binary file
-  const net = Number(added) - Number(deleted);
+  changes.push({ added: Number(added), deleted: Number(deleted), path });
+}
+for (const path of untracked.stdout.split("\0")) {
+  if (!TEST.test(path) && !PRODUCTION.test(path)) continue;
+  if (!lstatSync(join(cwd, path)).isFile()) continue;
+  const bytes = readFileSync(join(cwd, path));
+  if (bytes.subarray(0, 8000).includes(0)) continue; // binary file, by git's heuristic
+  const newlines = bytes.reduce((n, byte) => n + (byte === 10 ? 1 : 0), 0);
+  const unterminated = bytes.length > 0 && bytes[bytes.length - 1] !== 10;
+  changes.push({ added: newlines + (unterminated ? 1 : 0), deleted: 0, path });
+}
+
+let tests = 0;
+let production = 0;
+for (const { added, deleted, path } of changes) {
+  const net = added - deleted;
   if (TEST.test(path) && !excepted(path, exceptions)) tests += net;
   else if (PRODUCTION.test(path)) production += net;
 }
