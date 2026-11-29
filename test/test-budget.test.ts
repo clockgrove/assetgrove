@@ -84,3 +84,15 @@ test("an owner-decision exception in test-budget.json leaves its paths uncounted
   assert.match(budget(dir, base).output, /exception 0 names no owner decision/);
   assert.equal(budget(dir, base).status, 2);
 });
+
+test("uncommitted changes and untracked files count, ignored files do not", () => {
+  const { dir, base } = fixture({ "test/b.test.ts": lines(100) });
+  assert.equal(budget(dir, base).status, 0);
+  writeFileSync(join(dir, ".gitignore"), "test/ignored.test.ts\n");
+  writeFileSync(join(dir, "test/ignored.test.ts"), lines(500));
+  writeFileSync(join(dir, "test/c.test.ts"), lines(60));
+  writeFileSync(join(dir, "src/a.ts"), lines(14));
+  const run = budget(dir, base);
+  assert.equal(run.status, 1, run.output);
+  assert.match(run.output, /over budget: net test lines 160, net production lines 4, limit 152/);
+});
