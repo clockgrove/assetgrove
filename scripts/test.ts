@@ -1,7 +1,10 @@
-// The offline suite: `pnpm test` runs every test/**/*.test.ts (CI runs it on Linux); `pnpm test
-// <file>...` runs only the files named; an argument starting with `-` (CI's `--test-shard=i/n`) is a
-// Node option, not a file. Pendulum's local validation runs `pnpm test:touched`
-// (scripts/test-touched.ts), which calls this with the files a branch changed.
+// The offline suites (issue #596; test/suites.json says which file is in which, scripts/suites.ts checks
+// it). `pnpm test` runs the change suite, test/*.test.ts, which every change runs on Linux;
+// `pnpm test:release` runs the release files, test/release/*.test.ts; `pnpm test:all` (`--all`) runs
+// both, as the release suite does. `pnpm test <file>...` runs only the files named. An argument
+// starting with `-` (CI's `--test-shard=1/4`, `--test-name-pattern=...`) is a Node option, not a
+// file, and passes through. Pendulum's local validation runs
+// `pnpm test:touched` (scripts/test-touched.ts), which calls this with the files a branch changed.
 //
 // Node's compile cache is on (NODE_COMPILE_CACHE, under the OS temp folder unless already set), so the
 // test files and the CLI the suite spawns hundreds of times compile once. Test files run at most
@@ -22,9 +25,12 @@ export interface TestInvocation {
   env: NodeJS.ProcessEnv;
 }
 
-/** The `node` arguments and environment `pnpm test` runs with, for these files and this machine. */
+export const CHANGE_GLOB = "test/*.test.ts";
+export const RELEASE_GLOB = "test/release/*.test.ts";
+
+/** The `node` arguments and environment `pnpm test` runs with, for these arguments and this machine. */
 export function testInvocation(
-  files: string[],
+  argv: string[],
   env: NodeJS.ProcessEnv,
   cores: number = availableParallelism(),
   tempDir: string = tmpdir(),
@@ -35,15 +41,20 @@ export function testInvocation(
   const concurrency = /^[1-9][0-9]*$/.test(override)
     ? Number(override)
     : Math.max(1, Math.min(4, cores - 1));
-  // Options (CI's --test-shard=i/n) go to Node; with no file named, every test file runs.
-  const options = files.filter((arg) => arg.startsWith("-"));
-  const named = files.filter((arg) => !arg.startsWith("-"));
+  const suite = argv.includes("--all")
+    ? [CHANGE_GLOB, RELEASE_GLOB]
+    : argv.includes("--release")
+      ? [RELEASE_GLOB]
+      : [CHANGE_GLOB];
+  const rest = argv.filter((arg) => arg !== "--all" && arg !== "--release");
+  const flags = rest.filter((arg) => arg.startsWith("-"));
+  const files = rest.filter((arg) => !arg.startsWith("-"));
   return {
     args: [
       "--test",
       `--test-concurrency=${concurrency}`,
-      ...options,
-      ...(named.length > 0 ? named : ["test/**/*.test.ts"]),
+      ...flags,
+      ...(files.length > 0 ? files : suite),
     ],
     env: {
       ...env,

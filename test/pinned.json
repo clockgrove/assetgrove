@@ -1,13 +1,16 @@
 {
-  "test/keys.test.ts": ["docs/keys.md marks every step id"],
-  "test/launch-guide.test.ts": [
+  "test/release/keys.test.ts": ["docs/keys.md marks every step id"],
+  "test/release/launch-guide.test.ts": [
     "every command and flag in the guide's shell blocks is in the command's usage"
   ],
   "test/skills.test.ts": [
     "every skill the package ships meets the Agent Skills rules",
     "the shipped skill describes every registry command with exactly its flags"
   ],
-  "test/names.test.ts": ["names.json is well formed", "no listed name appears in the swept files"],
+  "test/release/names.test.ts": [
+    "names.json is well formed",
+    "no listed name appears in the swept files"
+  ],
   "test/prompt-policy-band.test.ts": [
     "a cuts file entry must carry its measured rates, and they are held to the bars"
   ],

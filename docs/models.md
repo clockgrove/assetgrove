@@ -79,7 +79,7 @@ Everything 2D except `edit` runs with no network on two loopback OpenAI-compatib
 4. Measure the chat model on the prompt policy's red-team set and record its cut in the settings' `promptPolicy.cuts` under `openai-compatible:<model>` ([settings.md](settings.md#roles-and-routes)); without it, a request with prompt text exits 2 `route_unavailable`, since the prompt-policy check does not run on an unmeasured route.
 5. `stage` a `still`: every call goes to the loopback servers, decisions through structured output.
 
-A `sprite-strip` needs an `edit` route; with none, it exits 2 `route_unavailable` before any reservation. Route `edit` to a loopback image server that takes reference images, or to a paid provider, to make strips. test/local-route.test.ts proves both against a loopback fixture server.
+A `sprite-strip` needs an `edit` route; with none, it exits 2 `route_unavailable` before any reservation. Route `edit` to a loopback image server that takes reference images, or to a paid provider, to make strips. test/release/local-route.test.ts proves both against a loopback fixture server.
 
 ## 3D routes (Tripo, not the gateway)
 

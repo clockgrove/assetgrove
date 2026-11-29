@@ -261,7 +261,7 @@ Node 24 with pnpm ([docs/decisions.md](docs/decisions.md#language-and-tooling)).
 
 - `pnpm assetgrove …` runs the TypeScript sources directly; `pnpm build` compiles to `dist/` for the package.
 - `pnpm check` runs Prettier, ESLint and the type check.
-- `pnpm test` runs offline with a scripted provider and calls no real model. It includes a test that packs the package, installs it in a temp dir from the npm registry and runs it.
+- `pnpm test` runs the change suite offline with a scripted provider and calls no real model. `pnpm test:release` runs the release files under `test/release/`, and `pnpm test:all` runs both, as the release suite does.
 - `pnpm test:real` runs the opt-in real-provider checks, which skip without a key.
 
 ## Getting help
