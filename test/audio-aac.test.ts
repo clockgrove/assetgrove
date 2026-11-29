@@ -10,15 +10,26 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { after, test } from "node:test";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
 import { aacToolIdentity, encodeAac, readAacPadding } from "../src/audio/aac.ts";
 import type { AacRendition } from "../src/audio/aac.ts";
 import type { AudioItem } from "../src/audio/engine.ts";
+import { decodeAudio, deriveAudio, encodeWav } from "../src/audio/engine.ts";
+import { readCredentials } from "../src/credentials.ts";
+import { markProblems } from "../src/handoff/mark-check.ts";
+import { loadAsset, locateAsset } from "../src/library/actions.ts";
+import { adoptHandEdit, originalFile, workingFile } from "../src/library/adopt.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
+  readDigitalSourceType,
+  readMarkedCallsSha256,
+} from "../src/metadata.ts";
 import { resampleChannels } from "../src/audio/operations.ts";
 import { loadSettings } from "../src/settings.ts";
 import { audioProject, cleanAudioProjects, pickedAudio } from "./fixtures/audio-project.ts";
@@ -220,4 +231,84 @@ test("pick hands off an aac rendition with its recipe, encoder, tool step and pa
     ["resample", "encode-aac"],
   );
   assert.equal(r!["tool"].tool, "audio:ffmpeg");
+  // The .m4a carries the AI mark in XMP's uuid box, as docs/disclosure.md says of every hand-off.
+  assert.equal(readDigitalSourceType(bytes, "audio/mp4"), DIGITAL_SOURCE_TYPES.generated);
+  assert.deepEqual(
+    markProblems("step.m4a", bytes, "audio/mp4", {
+      digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+      models: [],
+    }),
+    [],
+  );
+  const again = embedDigitalSourceType(bytes, "audio/mp4", DIGITAL_SOURCE_TYPES.generated, {
+    callsSha256: readMarkedCallsSha256(bytes, "audio/mp4"),
+  });
+  assert.ok(Buffer.from(again).equals(Buffer.from(bytes)), "marking again leaves the bytes");
+  const remarked = embedDigitalSourceType(bytes, "audio/mp4", DIGITAL_SOURCE_TYPES.composite);
+  assert.equal(readDigitalSourceType(remarked, "audio/mp4"), DIGITAL_SOURCE_TYPES.composite);
+  assert.deepEqual(readAacPadding(remarked), readAacPadding(bytes));
+  const read = await readCredentials(bytes, "audio/mp4");
+  assert.equal(read?.state, "Valid", JSON.stringify(read?.failures));
+  assert.deepEqual(
+    read.actions.map((a) => [a.action, a.digitalSourceType]),
+    [["c2pa.created", DIGITAL_SOURCE_TYPES.generated]],
+  );
+  const [plain, marked] = [await decode(bytes, 1), await decode(remarked, 1)];
+  assert.deepEqual(marked[0], plain[0], "the mark moves no audio");
+});
+
+test("library adopt makes the aac rendition again through the gate it is given", async (t: TestContext) => {
+  if (executable === undefined) return t.skip(SKIP);
+  const p = await audioProject({ delivery: { formats: ["aac"], masterInSourceOnly: true } });
+  const profile = JSON.parse(await readFile(p.profilePath, "utf8")) as Doc;
+  profile["manifest"] = { ...profile["manifest"], output: "{{output}}" };
+  await writeFile(p.profilePath, JSON.stringify(profile));
+  writeSettings({ audio: { ffmpeg: executable } });
+  const { hash, kind, argv, cwd } = aacToolIdentity(executable, p.target);
+  approveCommand({ hash, kind, argv, cwd });
+  useAttended();
+  const { staged } = await pickedAudio(p, {
+    kind: "sfx",
+    assetId: "step",
+    brief: "a footstep",
+    maxDurationS: 1,
+  });
+  const runDir = staged["runDir"] as string;
+  await cp(runDir, join(p.target, ".assetgrove/runs", basename(runDir)), { recursive: true });
+  const media = join(p.target, "assets/step.wav");
+  const original = join(p.dir, "original.wav");
+  await copyFile(media, original);
+  const item = decodeAudio(new Uint8Array(await readFile(original)));
+  await writeFile(
+    media,
+    encodeWav(
+      deriveAudio(
+        item,
+        item.channels.map((c) => c.map((v) => v * 0.9)),
+      ),
+    ),
+  );
+  // The gate adopt is given names FFmpeg; the settings on disk no longer do, so a hand-off that
+  // loaded its own would refuse the run.
+  const gate = { settings: loadSettings() };
+  writeSettings({});
+  const asset = await loadAsset(locateAsset(join(p.target, "assets/step.md")));
+  const result = await adoptHandEdit({
+    asset,
+    targetDir: p.target,
+    edited: await workingFile(asset),
+    original: await originalFile(asset, original),
+    gate,
+  });
+  assert.equal(result.version, 2);
+  const manifest = JSON.parse(
+    await readFile(join(p.target, "manifests", "step.json"), "utf8"),
+  ) as Doc;
+  const out = manifest["output"] as Doc;
+  const [r] = out["renditions"] as Doc[];
+  const bytes = new Uint8Array(await readFile(join(p.target, r!["path"])));
+  assert.equal(r!["codec"], "aac");
+  assert.equal(r!["masterSha256"], out["sha256"]);
+  assert.equal(r!["sha256"], createHash("sha256").update(bytes).digest("hex"));
+  assert.equal(readDigitalSourceType(bytes, "audio/mp4"), DIGITAL_SOURCE_TYPES.composite);
 });

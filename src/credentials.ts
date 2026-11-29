@@ -24,8 +24,8 @@ import type { DigitalSourceType } from "./metadata.ts";
 import { hasC2paChunk, modelText } from "./metadata.ts";
 import { SettingsError } from "./errors.ts";
 
-/** The media types C2PA credentials are written into. */
-const SIGNABLE = new Set(["image/png", "image/jpeg", "image/webp", "audio/wav"]);
+/** The media types C2PA credentials are written into; `audio/mp4` is an AAC rendition (#553). */
+const SIGNABLE = new Set(["image/png", "image/jpeg", "image/webp", "audio/wav", "audio/mp4"]);
 /** The assertion that names the sha256 of the bytes a manifest was signed over. */
 export const INPUT_ASSERTION = "org.clockgrove.assetgrove.input";
 /** The development certificate's directory under the state directory. */
