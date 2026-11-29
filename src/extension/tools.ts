@@ -49,6 +49,8 @@ export interface ToolRunOptions {
   files?: Record<string, Uint8Array | string>;
   /** How long the tool may run; 10 minutes when absent. */
   timeoutMs?: number;
+  /** Bytes written to the tool's standard input, which is then closed. */
+  stdin?: Uint8Array;
 }
 
 /** A file the tool left in scratch, new or changed from what the pack passed in. */
@@ -133,7 +135,7 @@ export function presetToolRunner(presetName: string, scope: Omit<ToolScope, "pac
  * (exit 2 `command_refused`) otherwise, and on Windows when it is a `.cmd` or `.bat` shim.
  */
 export function toolExecutable(tool: RegisteredTool, platform = process.platform): string {
-  const where = `extensionSettings["${tool.package}"].${tool.setting}`;
+  const where = tool.where ?? `extensionSettings["${tool.package}"].${tool.setting}`;
   const value = tool.settings[tool.setting];
   if (typeof value !== "string" || value === "" || !isAbsolute(value))
     throw new CommandRefusedError(
@@ -260,9 +262,10 @@ function execute(
   args: string[],
   cwd: string,
   timeout: number,
+  stdin?: Uint8Array,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   return new Promise((done, fail) => {
-    execFile(
+    const child = execFile(
       program,
       args,
       { cwd, env: keyFreeEnv(), timeout, maxBuffer: MAX_BUFFER, windowsHide: true, shell: false },
@@ -278,6 +281,11 @@ function execute(
         );
       },
     );
+    if (stdin !== undefined) {
+      // A tool that exits before reading all of its input closes the pipe; its exit code says why.
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(stdin);
+    }
   });
 }
 
@@ -324,7 +332,13 @@ export async function runTool(
       method: approval.method,
     };
     scope.onStep?.(step);
-    const ran = await execute(executable, options.args, scratch, options.timeoutMs ?? TIMEOUT_MS);
+    const ran = await execute(
+      executable,
+      options.args,
+      scratch,
+      options.timeoutMs ?? TIMEOUT_MS,
+      options.stdin,
+    );
     const files: ToolOutputFile[] = [];
     for (const path of await listFiles(scratch)) {
       const content = new Uint8Array(await readFile(join(scratch, ...path.split("/"))));

@@ -7,6 +7,8 @@
  * the hand-off fills their path, hash and `masterSha256` once the master's bytes are final.
  */
 import { join } from "node:path";
+import { defaultGate } from "../approvals.ts";
+import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
 import { readMedia } from "../library/lfs.ts";
@@ -15,6 +17,7 @@ import { audioDelivery, makeRenditions } from "./delivery.ts";
 import type { AudioItem } from "./engine.ts";
 import { decodeAudio, frameCount, readWavLoop } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
+import { OGG_MEDIA_TYPE } from "./ogg.ts";
 import { AUDIO_KINDS, audioSettings, loudnessFor } from "./profile.ts";
 import type { AudioKind } from "./profile.ts";
 
@@ -186,6 +189,8 @@ export async function shapeAudioHandoff(input: {
   profile: TargetProfile;
   spec: AssetSpec;
   targetDir: string;
+  /** The gate an `aac` rendition's FFmpeg run is approved through; the developer settings' when absent. */
+  gate?: ApprovalGate;
   bytes: Uint8Array;
   fields: Record<string, unknown>;
   sidecars: AudioSidecar[];
@@ -215,7 +220,10 @@ export async function shapeAudioHandoff(input: {
         };
   const judged = await variantSetOf(profile, spec, input.targetDir, loudness);
   const variantSet = judged?.set;
-  const renditions = await makeRenditions(master, delivery);
+  const renditions = await makeRenditions(master, delivery, {
+    gate: input.gate ?? defaultGate(),
+    projectDir: input.targetDir,
+  });
   const stem = spec.animationFamily ? `${spec.assetId}-${spec.animationFamily}` : spec.assetId;
   const sidecars: AudioSidecar[] = renditions.map((r, i) => ({
     name: `${stem}.${r.extension}`,
@@ -232,9 +240,10 @@ export async function shapeAudioHandoff(input: {
       paddingEndFrames: r.paddingEndFrames,
       recipe: r.recipe,
       encoder: r.encoder,
+      ...(r.tool !== undefined && { tool: r.tool }),
     },
     mediaSha256Field: "masterSha256",
-    credentials: true,
+    ...(r.mediaType === OGG_MEDIA_TYPE && { credentials: true as const }),
     rendition: true,
   }));
   // Every member's hand-off rewrites the set file, so it lists the whole set handed off so far

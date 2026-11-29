@@ -63,7 +63,10 @@ export interface CommandStep {
 
 /** What deciding an approval reads: the settings, and a channel to ask a person when there is one. */
 export interface ApprovalGate {
-  settings: Pick<Settings, "configDir" | "stateDir" | "mode" | "commands" | "contentCredentials">;
+  settings: Pick<
+    Settings,
+    "configDir" | "stateDir" | "mode" | "commands" | "contentCredentials" | "audio"
+  >;
   prompt?: ConfirmPort;
 }
 
