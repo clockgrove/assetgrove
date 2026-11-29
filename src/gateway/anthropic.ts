@@ -1,5 +1,4 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { generateText } from "ai";
+import type { createAnthropic } from "@ai-sdk/anthropic";
 import { ProviderError } from "../errors.ts";
 import { providerFailure } from "./failure.ts";
 import type {
@@ -27,7 +26,8 @@ type Client = ReturnType<typeof createAnthropic>;
  */
 export class AnthropicProvider implements GenerationProvider {
   readonly billing: Billing;
-  readonly #client: Client | undefined;
+  readonly #apiKey: string | undefined;
+  #client: Client | undefined;
   readonly #keyEnv: string;
 
   constructor(options: {
@@ -36,18 +36,20 @@ export class AnthropicProvider implements GenerationProvider {
     billing: Omit<Billing, "hosts" | "readLimit">;
   }) {
     this.#keyEnv = options.keyEnv ?? "ANTHROPIC_API_KEY";
-    this.#client =
-      options.apiKey !== undefined && options.apiKey !== ""
-        ? createAnthropic({ apiKey: options.apiKey, baseURL: ANTHROPIC_BASE_URL })
-        : undefined;
+    this.#apiKey = options.apiKey !== "" ? options.apiKey : undefined;
     this.billing = { ...options.billing, hosts: [new URL(ANTHROPIC_BASE_URL).host] };
   }
 
-  #model(label: string, model: string) {
-    if (this.#client === undefined)
+  /** The SDK is imported on first use, so a process that never calls Anthropic never loads it. */
+  async #model(label: string, model: string) {
+    if (this.#apiKey === undefined)
       throw new ProviderError(
         `anthropic ${label}: ${this.#keyEnv} is not set; the Anthropic key must come from the environment`,
       );
+    if (this.#client === undefined) {
+      const { createAnthropic } = await import("@ai-sdk/anthropic");
+      this.#client ??= createAnthropic({ apiKey: this.#apiKey, baseURL: ANTHROPIC_BASE_URL });
+    }
     return this.#client(model);
   }
 
@@ -64,7 +66,8 @@ export class AnthropicProvider implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
-    const model = this.#model("vision", req.model);
+    const model = await this.#model("vision", req.model);
+    const { generateText } = await import("ai");
     const result = await this.#guard("vision", () =>
       generateText({
         model,
@@ -84,7 +87,7 @@ export class AnthropicProvider implements GenerationProvider {
 
   /** A typed decision through structured output (src/gateway/structured.ts). */
   async decide(req: DecisionRequest): Promise<DecisionResult> {
-    const model = this.#model("decide", req.model);
+    const model = await this.#model("decide", req.model);
     return decideStructured(
       "anthropic",
       model,

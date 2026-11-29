@@ -2,7 +2,6 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadProfile, readJson } from "../inputs.ts";
 import { readConfirmation, writeConfirmation } from "../confirm/records.ts";
-import { generationTool } from "../mcp.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { planJobs } from "../planning.ts";
 import type { GenerationBrief } from "../planning.ts";
@@ -168,6 +167,8 @@ Review the saved plan before apply; this command never generates images.`,
         ].join("\n"),
       };
     }
+    // The MCP server module is imported here, so start-up never loads the MCP SDK.
+    const { generationTool } = await import("../mcp.ts");
     const result = await generationTool(
       "plan",
       {

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import * as asn1js from "asn1js";
 import * as pkijs from "pkijs";
 import "./pure-cbor.ts";
-import { Algorithms, Headers, ProtectedHeaders, Sign1 } from "@auth0/cose";
+import type { Algorithms } from "@auth0/cose";
 import { initSync, WasmBuilder, WasmReader } from "@contentauth/c2pa-wasm";
 import type { DigitalSourceType } from "./metadata.ts";
 import { hasC2paChunk, modelText } from "./metadata.ts";
@@ -43,12 +43,17 @@ export function canCarryCredentials(mediaType: string): boolean {
 }
 
 type Alg = "es256" | "es384" | "ps256" | "ed25519";
-const COSE_ALG: Record<Alg, Algorithms> = {
-  es256: Algorithms.ES256,
-  es384: Algorithms.ES384,
-  ps256: Algorithms.PS256,
-  ed25519: Algorithms.EdDSA,
-};
+
+/** The COSE algorithm of each signing algorithm, from the COSE SDK's own table. */
+function coseAlg(algorithms: typeof Algorithms, alg: Alg): Algorithms {
+  const table: Record<Alg, Algorithms> = {
+    es256: algorithms.ES256,
+    es384: algorithms.ES384,
+    ps256: algorithms.PS256,
+    ed25519: algorithms.EdDSA,
+  };
+  return table[alg];
+}
 
 /** Which certificate signs, as recorded in provenance and results. */
 export interface SignerRecord {
@@ -367,15 +372,19 @@ function actions(claim: CredentialClaim): Record<string, unknown>[] {
 /** The sha256 of bytes, as hex. */
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** COSE_Sign1 with a detached payload and a `pad` header that fills the reserved space exactly. */
+/**
+ * COSE_Sign1 with a detached payload and a `pad` header that fills the reserved space exactly. The
+ * COSE SDK is imported here, on first use, so a process that signs nothing never loads it.
+ */
 async function coseSign(
   signer: ContentSigner,
   claim: Uint8Array,
   size: number,
 ): Promise<Uint8Array> {
+  const { Algorithms, Headers, ProtectedHeaders, Sign1 } = await import("@auth0/cose");
   const signed = await Sign1.sign(
     new ProtectedHeaders([
-      [Headers.Algorithm, COSE_ALG[signer.record.alg]],
+      [Headers.Algorithm, coseAlg(Algorithms, signer.record.alg)],
       [Headers.X5Chain, signer.chain.length === 1 ? signer.chain[0]! : signer.chain],
     ]),
     undefined,
