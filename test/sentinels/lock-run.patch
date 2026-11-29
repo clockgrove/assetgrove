@@ -1,0 +1,6 @@
+Must fail: test/runs.test.ts
+--- a/src/runs/lock.ts
++++ b/src/runs/lock.ts
+@@ -262 +262 @@
+-  return acquireLock(join(runDir, LOCK_FILE), (p) => new RunInProgressError(runDir, p), pid);
++  return acquireLock(join(runDir, `${LOCK_FILE}.${randomBytes(4).toString("hex")}`), (p) => new RunInProgressError(runDir, p), pid);

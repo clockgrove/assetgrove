@@ -34,6 +34,8 @@ Keep the per-change checks light. A change runs `pnpm check` and the change suit
 
 The test suite has a budget per change: `pnpm test:budget` fails when net test lines (`test/`, `packages/*/test`) exceed half the net production lines (`src/`, `packages/*/src`) plus 150, measured against `PENDULUM_BASE_SHA`, else the merge-base with `origin/main`. It reads one `git diff` and runs no tests. An exception is an entry in `test-budget.json` that names the owner decision allowing it; never add one without that decision.
 
+Sentinel mutants keep the must-have behaviours tested. Each `test/sentinels/<name>.patch` breaks one behaviour in `src/`, and its `Must fail:` lines name the test files that must catch it. `pnpm test:sentinels` checks that those files pass on the clean tree. It then applies each patch in a temporary copy of the tree and checks that every named file fails. A patch that no longer applies fails the command. `test/pinned.json` names the tests no sentinel exercises that must stay (docs, skills, policy data, the packed bin), and the command fails when one is absent or skipped. When you move or rewrite a guarded line, update its patch in the same change. Never delete a sentinel or a pinned test to get the command passing.
+
 Tests use a scripted generation provider and never call a real model by default. Real-provider checks are opt-in and skip cleanly without a key.
 
 Run tests with `pnpm test <files>` (or `pnpm test` for the whole suite), never bare `node --test`: `pnpm test` turns on Node's compile cache and runs at most min(4, cores - 1) test files at a time (`ASSETGROVE_TEST_CONCURRENCY` overrides it), so the suite starts fast and doesn't flood a shared machine.

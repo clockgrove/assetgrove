@@ -1,0 +1,11 @@
+Must fail: test/billing.test.ts
+Must fail: test/spend.test.ts
+--- a/src/calls.ts
++++ b/src/calls.ts
+@@ -239,3 +239,3 @@
+-      reservation = await reserve();
+-      try {
+-        result = await direct(served.provider, sent);
++      const early = direct(served.provider, sent);
++      reservation = await reserve();
++      try { result = await early;
