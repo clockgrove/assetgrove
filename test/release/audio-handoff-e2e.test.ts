@@ -5,7 +5,7 @@
  * the files themselves. Skips without `ffmpeg` on PATH, which the AAC rendition runs.
  */
 import "./fixtures/env.ts";
-import { approveCommand, useAttended, writeSettings } from "./fixtures/env.ts";
+import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -16,17 +16,17 @@ import { delimiter, join } from "node:path";
 import { after, test } from "node:test";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
-import { aacToolIdentity } from "../src/audio/aac.ts";
-import { decodeAudio, readWavLoop } from "../src/audio/engine.ts";
-import { resampleChannels } from "../src/audio/operations.ts";
+import { aacToolIdentity } from "../../src/audio/aac.ts";
+import { decodeAudio, readWavLoop } from "../../src/audio/engine.ts";
+import { resampleChannels } from "../../src/audio/operations.ts";
 import {
   LOUDNESS,
   audioProject,
   cleanAudioProjects,
   pickedAudio,
-} from "./fixtures/audio-project.ts";
-import type { Doc } from "./fixtures/audio-project.ts";
-import { decodeOpus } from "./fixtures/opus-decode.ts";
+} from "../fixtures/audio-project.ts";
+import type { Doc } from "../fixtures/audio-project.ts";
+import { decodeOpus } from "../fixtures/opus-decode.ts";
 
 after(cleanAudioProjects);
 

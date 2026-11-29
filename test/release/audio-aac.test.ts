@@ -5,7 +5,7 @@
  * without `ffmpeg` on PATH.
  */
 import "./fixtures/env.ts";
-import { approveCommand, useAttended, writeSettings } from "./fixtures/env.ts";
+import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -16,24 +16,24 @@ import { basename, delimiter, join } from "node:path";
 import { after, test } from "node:test";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
-import { aacToolIdentity, encodeAac, readAacPadding } from "../src/audio/aac.ts";
-import type { AacRendition } from "../src/audio/aac.ts";
-import type { AudioItem } from "../src/audio/engine.ts";
-import { decodeAudio, deriveAudio, encodeWav } from "../src/audio/engine.ts";
-import { readCredentials } from "../src/credentials.ts";
-import { markProblems } from "../src/handoff/mark-check.ts";
-import { loadAsset, locateAsset } from "../src/library/actions.ts";
-import { adoptHandEdit, originalFile, workingFile } from "../src/library/adopt.ts";
+import { aacToolIdentity, encodeAac, readAacPadding } from "../../src/audio/aac.ts";
+import type { AacRendition } from "../../src/audio/aac.ts";
+import type { AudioItem } from "../../src/audio/engine.ts";
+import { decodeAudio, deriveAudio, encodeWav } from "../../src/audio/engine.ts";
+import { readCredentials } from "../../src/credentials.ts";
+import { markProblems } from "../../src/handoff/mark-check.ts";
+import { loadAsset, locateAsset } from "../../src/library/actions.ts";
+import { adoptHandEdit, originalFile, workingFile } from "../../src/library/adopt.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   embedDigitalSourceType,
   readDigitalSourceType,
   readMarkedCallsSha256,
-} from "../src/metadata.ts";
-import { resampleChannels } from "../src/audio/operations.ts";
-import { loadSettings } from "../src/settings.ts";
-import { audioProject, cleanAudioProjects, pickedAudio } from "./fixtures/audio-project.ts";
-import type { Doc } from "./fixtures/audio-project.ts";
+} from "../../src/metadata.ts";
+import { resampleChannels } from "../../src/audio/operations.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { audioProject, cleanAudioProjects, pickedAudio } from "../fixtures/audio-project.ts";
+import type { Doc } from "../fixtures/audio-project.ts";
 
 after(cleanAudioProjects);
 

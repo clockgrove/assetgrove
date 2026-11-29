@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SWEPT = ["src/", "test/", "skills/", "docs/", "bench/", "packages/"];
 const EXEMPT = ["policy/", "test/fixtures/prompt-policy/", "test/fixtures/names.json"];
 const MAX_BYTES = 4 * 1024 * 1024;
