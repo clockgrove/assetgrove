@@ -63,12 +63,12 @@ test("the prompt names the four views in a 2 x 2 grid and the bible's look", asy
   for (const colour of world.bible.palette) assert.ok(prompt.includes(colour));
 });
 
-test("planTurnaround plans one sheet and one subject decision per candidate", () => {
+test("planTurnaround plans one sheet per candidate and one subject decision per view", () => {
   const plan = planTurnaround(defaultRoutes, 3);
-  assert.equal(plan.length, 6);
+  assert.equal(plan.length, 15);
   assert.deepEqual(
     plan.map((p) => p.operation),
-    [...Array(3).fill("turnaround"), ...Array(3).fill("turnaround-subject")],
+    [...Array(3).fill("turnaround"), ...Array(12).fill("turnaround-subject")],
   );
   assert.equal(plan[0]?.estimatedCostUsd, defaultRoutes["turnaround"]?.estimatedCostUsd);
   assert.throws(() => planTurnaround(defaultRoutes, 0), /at least 1/);
@@ -76,7 +76,7 @@ test("planTurnaround plans one sheet and one subject decision per candidate", ()
 
 test("a wide layout's larger sheet raises the turnaround sheet's planned cost bound", () => {
   const square = defaultRoutes["turnaround"]!;
-  const wide = turnaroundLayout({ widthM: 3, depthM: 0.5, heightM: 2 });
+  const wide = turnaroundLayout({ widthM: 3, depthM: 2, heightM: 2 });
   assert.equal(wide.size, "1536x1024");
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
@@ -146,7 +146,7 @@ test("a prop's prompt asks for it alone and leaves out the notes scoped to chara
 });
 
 test("a wide subject gets wide cells, and its sheet is cut on that grid", () => {
-  const layout = turnaroundLayout({ widthM: 2.4, heightM: 1, depthM: 0.1 });
+  const layout = turnaroundLayout({ widthM: 2.4, heightM: 1, depthM: 1 });
   assert.deepEqual(layout, { columns: 1, rows: 4, size: "1024x1536" });
   assert.equal(turnaroundLayout({ widthM: 1.5, heightM: 1, depthM: 1 }).size, "1536x1024");
   assert.deepEqual(turnaroundLayout(undefined), { columns: 2, rows: 2 });
@@ -358,11 +358,11 @@ test("turnaround:not-subject rejects a candidate once its check qualifies", asyn
       throw new Error("a turnaround makes no vision call");
     },
     image: () => ({ images: [{ mediaType: "image/png", bytes: sheet }], costUsd: 0.04 }),
-    turnaroundSubject: () => ({ answer: { type: "choice", choice: "front:animal" }, costUsd: 0 }),
+    turnaroundSubject: () => ({ answer: { type: "choice", choice: "animal" }, costUsd: 0 }),
   });
   const entry: StabilityEntry = {
     checkId: NOT_SUBJECT_CHECK,
-    version: "1",
+    version: "2",
     model: defaultRoutes["turnaround-subject"]!.model,
     cases: 30,
     passCases: 15,
@@ -396,6 +396,58 @@ test("turnaround:not-subject rejects a candidate once its check qualifies", asyn
   assert.equal(reason.shadow, undefined);
   assert.ok(reason.reason.includes("front"));
   assert.deepEqual(record.filtering, [{ check: NOT_SUBJECT_CHECK, state: "filtering" }]);
+});
+
+test("a flat subject gets a three-view sheet in three cells, and its lock takes those three", async () => {
+  const { photoPath, runDir, world } = await arrange();
+  const bounds = { widthM: 2.4, heightM: 1.2, depthM: 0.1 };
+  const doc = await loadBible(
+    await syntheticBibleMd(world, (b) => {
+      b.subjects = { ...b.subjects, slab: { description: "a stone slab", kind: "prop", bounds } };
+    }),
+  );
+  const layout = turnaroundLayout(bounds);
+  assert.deepEqual(layout.views, ["front", "three-quarter", "back"]);
+  assert.equal(layout.columns * layout.rows, 3);
+  assert.equal(turnaroundLayout({ ...bounds, depthM: 1 }).views, undefined);
+  const sheet = createFlat(createRaster(192, 216));
+  for (let cell = 0; cell < 3; cell++)
+    for (let y = 16; y < 56; y++)
+      for (let x = 16; x < 176; x++) setPixel(sheet, x, cell * 72 + y, [40, 36, 44, 255]);
+  let judged = 0;
+  const provider = new ScriptedProvider({
+    vision: () => {
+      throw new Error("a turnaround makes no vision call");
+    },
+    image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(sheet) }], costUsd: 0.04 }),
+    turnaroundSubject: () => {
+      judged++;
+      return { answer: { type: "choice", choice: "alone" }, costUsd: 0 };
+    },
+  });
+  const record = await runTurnaround({
+    subject: "slab",
+    photos: await loadPhotos([photoPath]),
+    bible: styleBibleOf(doc),
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider,
+    capUsd: 1,
+    runDir,
+    candidates: 1,
+  });
+  assert.ok(record.candidates[0]?.passed, JSON.stringify(record.candidates[0]?.reasons));
+  assert.equal(judged, 3);
+  assert.equal(existsSync(join(runDir, "c1", "side.png")), false);
+  const picked = await pickTurnaround({ runDir, candidate: "c1" });
+  assert.equal(picked.views.length, 3);
+  assert.equal(picked.lock.turnaround, "turnarounds/slab/three-quarter.png");
+  assert.deepEqual(picked.lock.references, [
+    "turnarounds/slab/front.png",
+    "turnarounds/slab/back.png",
+  ]);
 });
 
 test("the not-subject check's stability entry names the committed labelled set's bytes", async () => {
