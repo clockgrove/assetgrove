@@ -1,5 +1,7 @@
 [
+  { "file": "test/decision-table.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/env-names.test.ts", "suite": "change", "reason": "contract" },
+  { "file": "test/frame-name-guard.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/gate.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/kind-layout.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/layout-spec-values.test.ts", "suite": "change", "reason": "contract" },
@@ -124,7 +126,6 @@
   { "file": "test/release/content-credentials.test.ts", "suite": "release" },
   { "file": "test/release/core-boundary-lint.test.ts", "suite": "release" },
   { "file": "test/release/dataflows.test.ts", "suite": "release" },
-  { "file": "test/release/decision-table.test.ts", "suite": "release" },
   { "file": "test/release/declared-origin.test.ts", "suite": "release" },
   { "file": "test/release/delivery-policy.test.ts", "suite": "release" },
   { "file": "test/release/delivery.test.ts", "suite": "release" },
@@ -138,7 +139,6 @@
   { "file": "test/release/extension-setup.test.ts", "suite": "release" },
   { "file": "test/release/extension-tools.test.ts", "suite": "release" },
   { "file": "test/release/extension-version.test.ts", "suite": "release" },
-  { "file": "test/release/frame-name-guard.test.ts", "suite": "release" },
   { "file": "test/release/frame-traits.test.ts", "suite": "release" },
   { "file": "test/release/frames.test.ts", "suite": "release" },
   { "file": "test/release/gitlfs.test.ts", "suite": "release" },
