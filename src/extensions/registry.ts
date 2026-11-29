@@ -65,6 +65,8 @@ export interface RegisteredTool {
   setting: string;
   /** The pack's validated settings. */
   settings: Readonly<Record<string, unknown>>;
+  /** What messages call the setting when it is not a pack's `extensionSettings` entry. */
+  where?: string;
 }
 
 /** What one loaded entry brings: its extension, its package, and its validated settings. */

@@ -20,6 +20,7 @@ const MEDIA_TYPES: Record<string, string> = {
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
   ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
 };
 
 /** The media type of a path in a format that can carry the mark, by its extension. */

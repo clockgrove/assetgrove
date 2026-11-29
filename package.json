@@ -57,6 +57,7 @@
     "prepack": "pnpm build",
     "test": "node scripts/test.ts",
     "test:touched": "node scripts/test-touched.ts",
+    "test:budget": "node scripts/test-budget.ts",
     "test:real": "node --test --test-isolation=none \"test/real/**/*.real.ts\"",
     "gate": "node scripts/gate.ts"
   },
@@ -83,6 +84,7 @@
     "jsonc-parser": "3.3.1",
     "ktx-parse": "2.0.0",
     "meshoptimizer": "1.3.0",
+    "mp4box": "2.6.0",
     "music-metadata": "12.7.0",
     "pkijs": "4.0.1",
     "pngjs": "7.0.0",

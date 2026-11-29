@@ -570,6 +570,22 @@ export function embedDigitalSourceType(
     wav.set_PMX(packet);
     return keepC2paChunks(bytes, wav.toBuffer());
   }
+  if (mediaType === "audio/mp4") {
+    // The XMP packet lives in a top-level `uuid` box (XMP Specification Part 3, MP4). A packet
+    // there before becomes a `free` box of the same size, and the new one goes at the end, so no
+    // box moves and the chunk offsets into `mdat` still hold.
+    const found = mp4Boxes(bytes).find((box) => isMp4Xmp(bytes, box));
+    const previous = found === undefined ? undefined : mp4XmpText(bytes, found);
+    const packet = xmp(value, previous, options);
+    if (previous === packet) return bytes;
+    const out = Buffer.from(bytes);
+    if (found !== undefined) out.write("free", found.start + 4, "latin1");
+    const data = Buffer.from(packet);
+    const header = Buffer.alloc(8);
+    header.writeUInt32BE(8 + mp4XmpUuid.length + data.length, 0);
+    header.write("uuid", 4, "latin1");
+    return new Uint8Array(Buffer.concat([out, header, mp4XmpUuid, data]));
+  }
   if (mediaType === "audio/ogg") {
     // Vorbis comments. As in XMP, models named before stay when none are given, and a calls
     // sha256 is dropped when none is given.
@@ -607,6 +623,49 @@ function oggMark(bytes: Uint8Array): Record<string, unknown> | undefined {
     return value === undefined ? [] : [[key!, value] as const];
   });
   return entries.length === 0 ? undefined : Object.fromEntries(entries);
+}
+
+/** The UUID of XMP's box in an MP4 file, BE7ACFCB-97A9-42E8-9C71-999491E3AFAC. */
+const mp4XmpUuid = Buffer.from("be7acfcb97a942e89c71999491e3afac", "hex");
+
+/** The top-level boxes of an MP4 file: where each starts, its payload and its end. */
+function mp4Boxes(bytes: Uint8Array): { type: string; start: number; data: number; end: number }[] {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const boxes = [];
+  for (let at = 0; at + 8 <= b.length;) {
+    const size32 = b.readUInt32BE(at);
+    const large = size32 === 1;
+    if (large && at + 16 > b.length) throw new Error("MP4 box header runs past the end");
+    const size = size32 === 0 ? b.length - at : large ? Number(b.readBigUInt64BE(at + 8)) : size32;
+    const data = at + (large ? 16 : 8);
+    if (size < data - at || at + size > b.length)
+      throw new Error(`MP4 box at ${at} does not fit the file`);
+    boxes.push({ type: b.toString("latin1", at + 4, at + 8), start: at, data, end: at + size });
+    at += size;
+  }
+  if (boxes[0]?.type !== "ftyp") throw new Error("not an MP4 file: it does not start with ftyp");
+  return boxes;
+}
+
+type Mp4Box = ReturnType<typeof mp4Boxes>[number];
+
+/** Whether a top-level box is XMP's `uuid` box. */
+function isMp4Xmp(bytes: Uint8Array, box: Mp4Box): boolean {
+  if (box.type !== "uuid" || box.end - box.data < 16) return false;
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return b.subarray(box.data, box.data + 16).equals(mp4XmpUuid);
+}
+
+function mp4XmpText(bytes: Uint8Array, box: Mp4Box): string | undefined {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const text = b.toString("utf8", box.data + 16, box.end).replace(/\0+$/, "");
+  return text === "" ? undefined : text;
+}
+
+/** The XMP packet of an MP4 file's XMP `uuid` box, or undefined. */
+function mp4Xmp(bytes: Uint8Array): string | undefined {
+  const box = mp4Boxes(bytes).find((b) => isMp4Xmp(bytes, b));
+  return box === undefined ? undefined : mp4XmpText(bytes, box);
 }
 
 function wavXmp(wav: InstanceType<typeof WaveFile>): string | undefined {
@@ -709,6 +768,9 @@ export function readDigitalSourceType(
   } else if (mediaType === "audio/wav") {
     const xml = wavXmp(new WaveFile(bytes));
     return xml === undefined ? undefined : readXmp(xml);
+  } else if (mediaType === "audio/mp4") {
+    const xml = mp4Xmp(bytes);
+    return xml === undefined ? undefined : readXmp(xml);
   } else if (mediaType === "audio/ogg") {
     return sourceType(oggMark(bytes)?.["Iptc4xmpExt:DigitalSourceType"]);
   }
@@ -734,6 +796,7 @@ function markPacket(
     return json === undefined ? undefined : { json };
   } else if (mediaType === "image/ktx2") xml = ktx2Xmp(readKtx2(bytes).keyValue[ktx2Key]);
   else if (mediaType === "audio/wav") xml = wavXmp(new WaveFile(bytes));
+  else if (mediaType === "audio/mp4") xml = mp4Xmp(bytes);
   else if (mediaType === "image/webp")
     xml = webpChunks(bytes)
       .find((c) => c.type === "XMP ")

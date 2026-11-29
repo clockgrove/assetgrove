@@ -749,6 +749,7 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
           profile: source.profile,
           spec: source.spec,
           targetDir,
+          gate: options.gate,
           bytes: edited.bytes,
           fields: source.fields,
           sidecars: source.sidecars ?? [],

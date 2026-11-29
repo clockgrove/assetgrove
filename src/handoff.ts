@@ -1411,6 +1411,7 @@ export async function pick(options: PickOptions): Promise<PickResult> {
           profile: record.profile,
           spec: record.spec,
           targetDir,
+          gate: options.gate ?? defaultGate(),
           bytes,
           fields: candidate.fields,
           sidecars,

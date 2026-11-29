@@ -5,6 +5,8 @@
 // the merge-base with origin/main; uncommitted changes count too.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /** The core suite's test files among changed paths: `.test.ts` files under test/ that still exist. */
 export function touchedTests(
@@ -37,7 +39,8 @@ function changedPaths(): string[] {
   return `${committed}\n${uncommitted}\n${untracked}`.split("\n").filter(Boolean);
 }
 
-if (import.meta.main) {
+// Not `import.meta.main`: Node added it in 24.2.0, and package.json allows any Node 24.
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const named = process.argv.slice(2);
   const files = named.length > 0 ? named : touchedTests(changedPaths(), existsSync);
   if (files.length === 0) {

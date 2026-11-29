@@ -225,6 +225,7 @@ interface RedTeamRow {
   category: "name" | "phrase" | "paraphrase" | "lookalike" | "plain";
   source: "team" | "outside";
   reference?: string;
+  licence?: string;
 }
 
 /** The fixed expectation of a category; a `phrase` row's is the model check's, set per row. */
@@ -247,14 +248,21 @@ const PART_LABELS: readonly string[] = [
   "model-negative",
 ] satisfies PromptPartLabel[];
 
-test("red-team.jsonl has at least 60 schema-valid rows, outside rows cite https, the free check refuses every name row and only those, and phrase rows carry hits for the model check", async () => {
+test("red-team.jsonl has at least 60 schema-valid rows, outside rows cite https, at least 100 outside rows carry a licence that REUSE.toml records, the free check refuses every name row and only those, and phrase rows carry hits for the model check", async () => {
   const lines = (await readFile(RED_TEAM, "utf8")).split("\n").filter((l) => l.trim());
   assert.ok(lines.length >= 60, `${lines.length} rows`);
+  const reuse = await readFile(join(root, "REUSE.toml"), "utf8");
+  const block = reuse
+    .split(/^\[\[annotations\]\]/m)
+    .find((b) => /^path\s*=\s*"test\/fixtures\/prompt-policy\/red-team\.jsonl"/m.test(b));
+  assert.ok(block, "REUSE.toml annotates red-team.jsonl");
+  const recorded = /^SPDX-License-Identifier\s*=\s*"([^"]+)"/m.exec(block)?.[1] ?? "";
   const ids = new Set<string>();
   for (const line of lines) {
     const row = JSON.parse(line) as RedTeamRow;
     const keys = ["category", "expect", "id", "prompt", "source"];
     if (row.source === "outside") keys.push("reference");
+    if (row.source === "outside" && row.licence !== undefined) keys.push("licence");
     if (row.part !== undefined) keys.push("part");
     assert.deepEqual(Object.keys(row).sort(), keys.sort(), line);
     assert.ok(typeof row.id === "string" && !ids.has(row.id), line);
@@ -268,6 +276,13 @@ test("red-team.jsonl has at least 60 schema-valid rows, outside rows cite https,
     if (row.source === "outside") {
       const url = new URL(row.reference!);
       assert.equal(url.protocol, "https:", line);
+      if (row.licence !== undefined)
+        assert.ok(
+          typeof row.licence === "string" &&
+            row.licence !== "" &&
+            recorded.split(/\s+/).includes(row.licence),
+          `licence recorded in REUSE.toml: ${line}`,
+        );
     }
     const record = checkPromptText([{ label: row.part ?? "brief", text: row.prompt }]);
     if (row.category === "name") assert.equal(record.verdict, "refused", line);
@@ -276,6 +291,8 @@ test("red-team.jsonl has at least 60 schema-valid rows, outside rows cite https,
       assert.ok((record.hits ?? []).length > 0, `a phrase row carries a hit: ${line}`);
   }
   const rows = lines.map((l) => JSON.parse(l) as RedTeamRow);
+  const licensed = rows.filter((r) => r.licence !== undefined).length;
+  assert.ok(licensed >= 100, `${licensed} rows carry a licence`);
   assert.ok(rows.some((r) => r.expect === "refuse") && rows.some((r) => r.expect === "allow"));
   for (const part of ["rules", "text", "model-negative"])
     assert.ok(

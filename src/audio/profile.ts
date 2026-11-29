@@ -124,7 +124,7 @@ export function loudnessFor(
 }
 
 /** The formats a target may ship. */
-export const DELIVERY_FORMATS = ["wav", "vorbis", "opus"] as const;
+export const DELIVERY_FORMATS = ["wav", "vorbis", "opus", "aac"] as const;
 export type DeliveryFormat = (typeof DELIVERY_FORMATS)[number];
 
 /** The profile's `audio.delivery` block's schema. */
@@ -142,7 +142,7 @@ export const audioDeliverySchema = z
         code: "custom",
         path: ["masterInSourceOnly"],
         message:
-          "keeps the master WAV out of the hand-off, so formats must list only renditions (vorbis, opus)",
+          "keeps the master WAV out of the hand-off, so formats must list only renditions (vorbis, opus, aac)",
       });
   });
 
