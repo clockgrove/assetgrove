@@ -108,6 +108,14 @@ test("an unknown command with --json is one invalid_input document", async () =>
   assert.match(r.stderr, /unknown command/);
 });
 
+test("pick --batch is reached with its flag anywhere after pick, as any flag", async () => {
+  const r = await cli(["pick", "--json", "--batch", "missing-batch.json"]);
+  assert.equal(r.code, 2);
+  const d = doc(r);
+  assert.equal(d["command"], "pick --batch");
+  assert.match(d["error"].message, /cannot read the batch file missing-batch\.json/);
+});
+
 test("missing and malformed options are invalid_input", async () => {
   for (const args of [
     ["stage", "--json"],
