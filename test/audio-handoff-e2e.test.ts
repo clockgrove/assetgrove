@@ -57,15 +57,16 @@ async function decodeAac(bytes: Uint8Array, channels: number): Promise<Float32Ar
   }
 }
 
-/** The lag, within ±20 frames, at which `template` best matches `decoded` from `at`. */
-function bestLag(template: Float32Array, decoded: Float32Array, at: number): number {
+/** The lag, within ±20 frames, at which `decoded` from `at` is nearest `template` (least squares). */
+function bestLag(template: ArrayLike<number>, decoded: Float32Array, at: number): number {
   let best = 0;
-  let bestScore = -Infinity;
+  let bestError = Infinity;
   for (let lag = -20; lag <= 20; lag++) {
-    let score = 0;
-    for (let i = 0; i < template.length; i++) score += template[i]! * decoded[at + lag + i]!;
-    if (score > bestScore) {
-      bestScore = score;
+    let error = 0;
+    for (let i = 0; i < template.length; i++)
+      error += (template[i]! - (decoded[at + lag + i] ?? 0)) ** 2;
+    if (error < bestError) {
+      bestError = error;
       best = lag;
     }
   }
@@ -104,7 +105,8 @@ test("three sfx variants and a stereo music loop hand off every documented field
   for (const spec of specs) {
     const id = spec["assetId"] as string;
     const manifest = JSON.parse(await readFile(join(p.target, "manifests", `${id}.json`), "utf8"));
-    const out = (outputs[id] = manifest["output"] as Doc);
+    const out = manifest["output"] as Doc;
+    outputs[id] = out;
     const music = spec["kind"] === "music";
     const { target, tolerance, truePeakCeiling } = music
       ? { ...LOUDNESS, ...MUSIC_LOUDNESS }
@@ -174,10 +176,12 @@ test("three sfx variants and a stereo music loop hand off every documented field
       assert.ok(Math.abs(kept - expected) <= 1, `${r["path"]}: ${kept} frames kept, ${expected}`);
       if (!music) continue;
       const [reference] = await resampleChannels(master.channels, 44100, 48000);
-      for (const [name, frame] of [
-        ["startFrame", out["loop"]["startFrame"]],
-        ["endFrame", out["loop"]["endFrame"]],
-      ] as const) {
+      const { startFrame, endFrame } = out["loop"] as { startFrame: number; endFrame: number };
+      const marks: [string, number][] = [
+        ["startFrame", startFrame],
+        ["endFrame", endFrame],
+      ];
+      for (const [name, frame] of marks) {
         const at = Math.round((frame * 48000) / 44100);
         const from = name === "startFrame" ? at : at - 480;
         const lag = bestLag(
@@ -209,9 +213,6 @@ test("three sfx variants and a stereo music loop hand off every documented field
   const { file: _file, ...listed } = set;
   void _file;
   assert.deepEqual(JSON.parse(setBytes.toString("utf8")), listed);
-  console.log(
-    `measured sfx LUFS ${lufs.join(", ")}; music ${outputs["theme"]!["loudness"]["lufs"]}`,
-  );
 
   const written = readdirSync(p.target, { recursive: true, encoding: "utf8" });
   assert.deepEqual(
