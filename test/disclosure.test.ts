@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { audioGenerators } from "../src/audio/kinds.ts";
 import { disclose, disclosureMarkdown } from "../src/disclosure.ts";
 import type { Extension } from "../src/extension/api.ts";
@@ -17,6 +16,7 @@ import { createRaster, encodePng } from "../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../src/metadata.ts";
 import { developmentSigner } from "../src/credentials.ts";
 import { loadSettings } from "../src/settings.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Provenance } from "../src/types.ts";
 import { shelterSpec, syntheticProfile } from "./fixtures/synthetic.ts";
@@ -186,17 +186,9 @@ test("the CLI and the tool return the same JSON, and no output holds prompt text
   const doc = JSON.parse(printed) as Record<string, unknown>;
   assert.equal(doc["command"], "disclosure");
   const client = new Client({ name: "assetgrove-disclosure-test", version: "0.0.0" });
-  const env = { ...process.env } as Record<string, string>;
+  const env = { ...process.env };
   delete env["AI_GATEWAY_API_KEY"];
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp"],
-      cwd: root,
-      env,
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { env });
   clients.push(client);
   const tool = await client.callTool({ name: "disclosure", arguments: { root: target } });
   assert.deepEqual(tool.structuredContent, doc);
