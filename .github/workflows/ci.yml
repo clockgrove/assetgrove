@@ -129,9 +129,12 @@ jobs:
       - name: Test
         if: matrix.shard != 'cache'
         shell: bash
+        # A change runs the change suite (`pnpm test`); the release suite (full: true) runs it and the release
+        # files (`pnpm test:all`). test/suites.json says which file is in which (#596).
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
-        run: node scripts/test.ts --test-shard=${{ matrix.shard }}
+          SUITE: ${{ inputs.full && '--all' || '' }}
+        run: node scripts/test.ts $SUITE --test-shard=${{ matrix.shard }}
 
       - name: Save the pnpm store
         if: (github.event_name == 'push' || inputs.full) && steps.cache.outputs.cache-hit != 'true'
