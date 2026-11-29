@@ -124,14 +124,14 @@ jobs:
       - name: Install the locked dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # The same command as `pnpm test`, with the shard this leg runs (1/1 is the whole suite), and Node's
-      # compile cache on, as `pnpm test` turns it on.
+      # `pnpm test`'s own script, with the shard this leg runs (1/1 is the whole suite): it turns Node's
+      # compile cache on and runs the suite with TMPDIR behind a symlink, as macOS's /var is (#597).
       - name: Test
         if: matrix.shard != 'cache'
         shell: bash
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
-        run: node --test --test-shard=${{ matrix.shard }} "test/**/*.test.ts"
+        run: node scripts/test.ts --test-shard=${{ matrix.shard }}
 
       - name: Save the pnpm store
         if: (github.event_name == 'push' || inputs.full) && steps.cache.outputs.cache-hit != 'true'
