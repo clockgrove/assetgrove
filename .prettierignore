@@ -9,3 +9,4 @@ node_modules/
 docs/PRD.md
 docs/PLAN.md
 packages/
+.pendulum/

@@ -1,6 +1,6 @@
-// The offline suite: `pnpm test` runs every test/**/*.test.ts; `pnpm test <file>...` runs only the
-// files named. Pendulum's validation names this command, and a reviewer reply's test field appends
-// one test file to it, so a finding is settled by running that file.
+// The offline suite: `pnpm test` runs every test/**/*.test.ts (CI runs it on Linux); `pnpm test
+// <file>...` runs only the files named. Pendulum's local validation runs `pnpm test:touched`
+// (scripts/test-touched.ts), which calls this with the files a branch changed.
 import { spawnSync } from "node:child_process";
 
 const files = process.argv.slice(2);
