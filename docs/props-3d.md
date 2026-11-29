@@ -101,4 +101,4 @@ A candidate that fails a filtering check is not staged. It is listed in the run'
 
 ## Providers
 
-The provider contract, routes and prices are as for characters ([Providers](characters-3d.md#providers)). `test/prop-3d-cli.test.ts` runs the whole path through the CLI on the scripted provider (`test/fixtures/model3d-script.ts`).
+The provider contract, routes and prices are as for characters ([Providers](characters-3d.md#providers)). `test/release/prop-3d-cli.test.ts` runs the whole path through the CLI on the scripted provider (`test/fixtures/model3d-script.ts`).

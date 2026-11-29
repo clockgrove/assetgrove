@@ -1,3 +1,4 @@
+Must fail: test/json-shape.test.ts
 Must fail: test/release/cli.test.ts
 --- a/src/commands/result.ts
 +++ b/src/commands/result.ts

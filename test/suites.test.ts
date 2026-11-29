@@ -9,13 +9,13 @@ test("test/suites.json lists every test file once, each in its folder's suite, w
   assert.deepEqual(checkSuites(fileURLToPath(new URL("..", import.meta.url))).problems, []);
 });
 
-test("the check fails on a file unlisted or listed twice, a missing reason, a gap and the cap", () => {
+test("the check fails on a file unlisted or listed twice, a missing reason, a gap, a nested file and the cap", () => {
   const reasons = [...MUST_HAVES.map((m) => `must-have:${m}`), ...SPINES.map((s) => `spine:${s}`)];
   const files = reasons.map((_, i) => `test/c${i}.test.ts`);
   const listed = reasons.map((reason, i) => ({ file: files[i], suite: "change", reason }));
   const one = () => 'test("one", () => {});\n';
   assert.deepEqual(suiteProblems(listed, files, one), []);
-  const odd = ["test/r.test.ts", "test/release/n.test.ts", "test/u.test.ts"];
+  const odd = ["test/r.test.ts", "test/release/n.test.ts", "test/u.test.ts", "test/x/d.test.ts"];
   const problems = suiteProblems(
     [...listed.slice(1), listed[1], { file: odd[0], suite: "release" }, { file: odd[1] }],
     [...files, ...odd],
@@ -27,6 +27,8 @@ test("the check fails on a file unlisted or listed twice, a missing reason, a ga
     'test/release/n.test.ts: suite must be "change" or "release"',
     `${files[0]} is not listed`,
     "test/u.test.ts is not listed",
+    "test/x/d.test.ts is not listed",
+    "test/x/d.test.ts is not directly in test/ or test/release/, so no suite runs it",
     `no change file covers ${reasons[0]}`,
   ]);
   const unreasoned = [{ ...listed[0], reason: "fast" }, ...listed.slice(1)];

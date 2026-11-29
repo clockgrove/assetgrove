@@ -76,8 +76,9 @@ export function topLevelTests(source: string): number {
 /**
  * What is wrong with `listed` (test/suites.json's parsed content) for these test files, whose source
  * `read` returns: a file unlisted, listed twice or listed but missing; a suite that is unknown or
- * disagrees with the file's folder; a change entry without one allowed reason, or a release entry with
- * one; a must-have item or spine family no change file covers; and a change suite over CHANGE_CAP.
+ * disagrees with the file's folder; a file deeper than test/ or test/release/, which no suite runs;
+ * a change entry without one allowed reason, or a release entry with one; a must-have item or spine
+ * family no change file covers; and a change suite over CHANGE_CAP.
  */
 export function suiteProblems(
   listed: unknown,
@@ -120,7 +121,13 @@ export function suiteProblems(
     } else covered.add(entry.reason);
     if (present.has(file)) changeTests += topLevelTests(read(file));
   }
-  for (const file of files) if (!seen.has(file)) problems.push(`${file} is not listed`);
+  for (const file of files) {
+    if (!seen.has(file)) problems.push(`${file} is not listed`);
+    // scripts/test.ts runs test/*.test.ts and test/release/*.test.ts, so a deeper file never runs.
+    if (!/^test\/(?:release\/)?[^/]+\.test\.ts$/u.test(file)) {
+      problems.push(`${file} is not directly in test/ or ${RELEASE_DIR}/, so no suite runs it`);
+    }
+  }
   for (const item of MUST_HAVES) {
     if (!covered.has(`must-have:${item}`)) problems.push(`no change file covers must-have:${item}`);
   }

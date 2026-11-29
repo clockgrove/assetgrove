@@ -1,3 +1,4 @@
+Must fail: test/core.test.ts
 Must fail: test/release/billing.test.ts
 Must fail: test/spend.test.ts
 --- a/src/calls.ts

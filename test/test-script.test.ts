@@ -47,22 +47,13 @@ test("pnpm test turns on the compile cache and bounds test concurrency", () => {
     "test/a.test.ts",
   ]);
   // An option is passed to Node and still runs the change suite: CI's shard runs through this script.
-  assert.deepEqual(testInvocation(["--test-shard=1/2"], {}, 8, temp).args, [
-    "--test",
-    "--test-concurrency=4",
-    "--test-shard=1/2",
-    "test/*.test.ts",
-  ]);
+  const shard = testInvocation(["--test-shard=1/2"], {}, 8, temp).args.join(" ");
+  assert.equal(shard, "--test --test-concurrency=4 --test-shard=1/2 test/*.test.ts");
 
   // --release runs the release files, --all both suites; Node flags pass through before the files.
-  assert.deepEqual(testInvocation(["--release"], {}, 8, temp).args.slice(2), [
-    "test/release/*.test.ts",
-  ]);
-  assert.deepEqual(testInvocation(["--all", "--test-shard=2/3"], {}, 8, temp).args.slice(2), [
-    "--test-shard=2/3",
-    "test/*.test.ts",
-    "test/release/*.test.ts",
-  ]);
+  const all = testInvocation(["--all", "--test-shard=2/3"], {}, 8, temp).args.slice(2).join(" ");
+  assert.equal(all, "--test-shard=2/3 test/*.test.ts test/release/*.test.ts");
+  assert.equal(testInvocation(["--release"], {}, 8, temp).args[2], "test/release/*.test.ts");
 
   // A compile cache already set is kept; ASSETGROVE_TEST_CONCURRENCY overrides the bound.
   const set = testInvocation(

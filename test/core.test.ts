@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../src/budget.ts";
+import { Caller } from "../src/calls.ts";
+import { ScriptedProvider } from "../src/gateway/scripted.ts";
+import { defaultRoutes } from "../src/routes.ts";
 import { render, renderString } from "../src/template.ts";
 
 test("the budget reserves against the cap and refuses what would exceed it", () => {
@@ -13,6 +16,15 @@ test("the budget reserves against the cap and refuses what would exceed it", () 
   budget.settle(budget.reserve(0.8), 0.8);
   assert.throws(() => budget.reserve(0.01), /refused/);
   assert.throws(() => budget.settle(a, 0), /already settled/);
+});
+
+test("a call is reserved before the provider is called: one the cap refuses never reaches it", async () => {
+  let calls = 0;
+  const image = () => ({ images: [], costUsd: calls++ });
+  const provider = new ScriptedProvider({ image, vision: image } as never, { providerId: "t" });
+  const options = { provider, providerName: "t", budget: new Budget(0.01), routes: defaultRoutes };
+  await assert.rejects(new Caller(options).image("still", "a fox", []), BudgetExceededError);
+  assert.equal(calls, 0);
 });
 
 test("templates insert whole values, interpolate text, omit optional holes and refuse required ones", () => {
