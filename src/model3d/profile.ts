@@ -52,6 +52,11 @@ export interface Model3dProfile {
   lods?: Array<{ level: number; triangleRatio: number; minScreenHeight: number }>;
   /** Texture and budget tiers, flat or nested by tier class (assetgrove#136). */
   tiers?: Record<string, unknown>;
+  /**
+   * How far the model's height may differ from the spec's `heightM`, as a fraction of it (#542);
+   * 0.01 by default.
+   */
+  boundsTolerance?: number;
   /** Detail-level QA tolerances (assetgrove#136). */
   lodQa?: { silhouette?: number };
 }

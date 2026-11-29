@@ -135,6 +135,8 @@ function candidate(
     settings: model3dSettings(profileOf({})),
     character: { gait, clips },
     rig,
+    profile: profileOf({}),
+    spec: { kind: "character-3d", assetId: "a", gait, clips },
   });
 }
 

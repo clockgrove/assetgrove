@@ -225,6 +225,11 @@ export interface RunRecord {
   /** Absolute directory the spec's relative paths resolved against. */
   specDir: string;
   profile: TargetProfile;
+  /**
+   * Absolute directory the profile's relative paths resolved against, when known: `lod` on the
+   * staged run reads the rig template from it for the `rig-template` check.
+   */
+  profileDir?: string;
   bibleVersion: string;
   capUsd: number;
   estimateUsd: number;
@@ -392,6 +397,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     spec,
     specDir: resolve(options.specDir),
     profile,
+    ...(options.profileDir !== undefined && { profileDir: resolve(options.profileDir) }),
     bibleVersion: bible.version,
     capUsd,
     estimateUsd,

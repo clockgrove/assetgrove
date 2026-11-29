@@ -72,6 +72,8 @@ export async function rerig(
     settings,
     character,
     rig,
+    profile,
+    spec,
     // A re-rig keeps the handed-off model's own record (look-dev's groom, say).
     keepAssetExtras: true,
   });
@@ -151,6 +153,7 @@ export async function rerig(
     spec,
     specDir: resolve(options.specDir),
     profile,
+    profileDir: resolve(options.profileDir),
     bibleVersion: provenance.bibleVersion,
     capUsd: 0,
     estimateUsd: 0,

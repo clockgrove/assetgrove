@@ -29,7 +29,8 @@ Targets read the field names below. Fields may be added, but not renamed.
 - `gait` (`quadruped` or `biped`) chooses the rig.
 - `clips` lists the animation families to retarget, named as they will be in the model.
 - `fields` reaches the templates as `spec.fields.*`.
-- `heightM` (optional) scales the model to that standing height in metres. Without it, the provider's units are kept as metres.
+- `heightM` (optional) scales the model to that standing height in metres. Without it, the provider's units are kept as metres. It is also the size the `bounds` check holds the model to ([Core's model checks](#cores-model-checks)).
+- `tier` (optional) names a tier of the profile's `model3d.tiers` whose budgets the model is checked against, and `tierClass` (`character` or `prop`) the class a tier that declares its budgets per class is read under ([Detail levels and tiers](#detail-levels-and-tiers)). Without `tier`, `model3d.budgets` apply. A tier or class the profile does not declare is refused before any spend (exit 2).
 
 **Target profile**
 
@@ -47,6 +48,7 @@ Targets read the field names below. Fields may be added, but not renamed.
 - `forward` is `+z` (default), `-z`, `+x` or `-x`.
 - `turntable.sizePx` defaults to 512.
 - `loopTolerance` (optional) defaults to 2° and 1% of the model's height.
+- `boundsTolerance` (optional) is how far the model's height may differ from the spec's `heightM`, as a fraction of it: 0.01 by default, above 0 and below 1.
 - A profile without `model3d` is refused before any spend (exit 2).
 
 **Template outputs**
@@ -96,10 +98,7 @@ Also available:
 5. **QA**, recorded per candidate. All before the pick:
    - `gltf-validator`: the Khronos glTF validator (the `gltf-validator` package) reports no errors. Warnings are listed but do not fail.
    - `mesh-hierarchy`: a single scene root with triangle geometry.
-   - `budget-<name>`: triangles, texture size, materials, bones and LODs are each within the profile's budget. A value over budget fails with the measured value, for example `triangles 52000 over the budget of 40000`.
-     - Texture size is the largest edge of any embedded image.
-     - Bones are the unique joints over all skins.
-     - LODs are 1 plus the `MSFT_lod` levels.
+   - Core's model checks: `glb-container`, `budget-<name>`, `bounds` and, for a template rig, `rig-template` ([below](#cores-model-checks)).
    - `skeleton`: a skin with joints.
    - `clip-<family>`: the clip exists, lasts more than zero and animates joints of the skin. A missing family passes with the reason `missing, not faked`.
    - `loop-<family>`: for a looping family, the last pose returns to the first within the loop tolerance.
@@ -111,6 +110,25 @@ Also available:
      - versioned with the bible.
 
 A candidate that fails a filtering check is not staged. It is listed in the run's `rejections` with its reasons, its cost and its renders.
+
+## Core's model checks
+
+Core checks every `.glb` it writes as a candidate against the target profile and the spec: `stage` (both the provider's rig and a template rig), `rig`, `lod` (the main file) and `look-dev`. The checks run on the file as written, with its side images, before the candidate is staged, so before any target validator: `pick` takes only a candidate that passed, and the profile's validator still runs at `pick`, after them, under the same approval as before. A candidate that passes every check, for a target with no validator, passes QA.
+
+The checks read the model through glTF-Transform (`@gltf-transform/core`) and measure it as the rest of QA and the detail levels do. They make no model call, and the same bytes give the same reasons. Each check is its own exact reason, and a failing one names the field, the measured value and the limit:
+
+- `glb-container`: the file is a binary glTF 2.0. The header's magic and length, the JSON and binary chunks and `asset.version` are read. A file that fails gets only this reason. The Khronos validator's verdict stays its own reason, `gltf-validator`.
+- `budget-<name>`, one per budget: `triangles`, `textureMaxPx`, `materials`, `bones` and `lods` are each within the budget, for example `triangles 52000 over the budget of 40000`. The budget is the profile's `model3d.budgets`, or, when the spec names a `tier`, that tier's limits for each key it declares, read under the spec's `tierClass` when the tier declares them per class. The reason then names both: `triangles 52000 over the budget of 20000 (tier phone, class character)`.
+  - Triangles are counted over the scene's mesh nodes.
+  - Texture size is the largest edge of any image, embedded or given beside the model. An image whose size cannot be read fails the budget, naming the image.
+  - Materials are the file's materials.
+  - Bones are the unique joints over all skins.
+  - LODs are 1 plus the `MSFT_lod` levels.
+- `bounds`, when the spec gives `heightM`: the rest-pose bounds' height is within `model3d.boundsTolerance` of it, for example `height 0.52 m is 0.02 m from heightM 0.5 m, over the tolerance of 0.005 m (1%)`.
+- `rig-template`, when the profile declares a rig template (`model3d.rig`): every skin's bones are the template's joints, by name and in the template's order. A failure names the missing bones, the bones the template lacks, or the first bone out of order. The template is read from the profile's directory, which each run records (`profileDir` in `run.json`): `lod --run` without `--profile` reads it from there, and refuses a run that does not record it.
+- `clip-<family>`, for each family the spec's `clips` declares: a clip of that name is in the model and lasts more than 0 ms. A family the candidate reports missing (`missingClips`) passes with `missing, not faked`. `stage` and `rig` check each clip with their stricter `clip-<family>` above (it must also animate the skin and sample), which stands in for this one.
+
+What is left to a target's own validator is what its game owns: its manifest's shape and fields, its licences and credit lines, its paths and naming, the review status it expects, and any rule of its engine or its game beyond the profile, such as how it imports the model. It need not check the container, the budgets, the bounds or the rig again, nor that each clip core found is present with a duration above 0. A family the candidate reports missing (`missingClips`) passes core's `clip-<family>` with `missing, not faked`, so a target whose game needs every clip of the spec checks for it in its own validator.
 
 ## Shared rig and generated gait
 
@@ -404,7 +422,7 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
   - `minScreenHeight` is the screen height, as a fraction, down to which a level shows. It must not increase down the chain.
   - `budgets.lods` still caps the count measured in the main file.
 - `tiers.<name>` holds the tier's budgets: `triangles` and `textureMaxPx`, and, when present, `materials`, `bones` and `lods`.
-  - The budgets go either on the tier itself or under a class (`character`, `prop`). A class is chosen by the spec's `tierClass`.
+  - The budgets go either on the tier itself or under a class (`character`, `prop`). A class is chosen by the spec's `tierClass`. A spec's `tier` checks its main file against that tier's budgets ([Core's model checks](#cores-model-checks)).
   - `fur: false` marks a tier that draws no fur. Its rendition leaves out every external side map that look-dev writes (groom, tint and eye mask). The embedded textures stay.
   - Other keys, such as `status`, are ignored.
 - `lodQa.silhouette` (optional, default 0.06) is the largest share of the full model's silhouette that a level may cover differently.
@@ -429,7 +447,7 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
    - Every image over the tier's `textureMaxPx` is area-averaged down to fit, aspect kept, and written as PNG. That covers the embedded textures and look-dev's side maps. A tier without `fur` drops its side maps instead. An image over the size that cannot be decoded here (WebP, or bytes of no known type) fails the tier, its reason naming the image and its type.
    - `tier-<name>` checks the tier's triangles, texture size, materials and bones. It fails, and filters the candidate, when no level fits. That gives exit 5.
    - A tier that the main file already serves unchanged gets no files of its own: the same levels, textures already within its size, and fur drawn. The main file is still measured against the tier's `materials` and `bones`.
-4. **Checks of the files.** The main file gets every check a 3D candidate gets: the validator, the hierarchy and `budget-*`. Every other `.glb` passes the Khronos validator (`gltf-validator-<file>`).
+4. **Checks of the files.** The main file gets every check a 3D candidate gets: the validator, the hierarchy and [core's model checks](#cores-model-checks). Every other `.glb` passes the Khronos validator (`gltf-validator-<file>`).
 5. **Renders.** They go in `<run>/c1-lod/`:
    - `lod<n>-<view>.png` for each level;
    - `lods-<view>.png`, the levels side by side;

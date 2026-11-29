@@ -322,9 +322,19 @@ test("look-dev gives a rigged model its look, maps and eyes; pick hands it all o
     "eyes-catch-light",
     "gltf-validator",
     "lookdev-markings",
+    "glb-container",
+    "budget-triangles",
+    "budget-textureMaxPx",
+    "budget-materials",
+    "budget-bones",
+    "budget-lods",
+    "rig-template",
   ]) {
     assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
   }
+  // Core's checks read the painted model with its side maps, and hold its skin to the template.
+  assert.match(checks["rig-template"]!.reason, /match the rig template .*quadruped\.json/);
+  assert.equal(run["profileDir"], w.dir);
 
   const fields = c.sidecars.map((s: { field: string }) => s.field);
   for (const season of ["summer", "winter"]) {

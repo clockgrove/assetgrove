@@ -16,7 +16,9 @@ import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { model3dSettings } from "../profile.ts";
-import { budgetChecks, hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
+import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
+import { hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
+import { declaresRig, loadRig } from "../rig/template.ts";
 import { profileSha256 } from "../rig/candidate.ts";
 import { boundsOf, clips, imageSize, measure, posedPrimitives, yawBetween } from "../scene.ts";
 import { buildChain, dropUnusedMeshes } from "./chain.ts";
@@ -37,6 +39,8 @@ export interface LodOptions {
   specDir?: string;
   /** The target profile; defaults to the staged run's. */
   profile?: TargetProfile;
+  /** The given profile's directory, where its rig template is read for the `rig-template` check. */
+  profileDir?: string;
   runsDir: string;
   runId?: string;
   now?: () => Date;
@@ -50,6 +54,8 @@ interface Source {
   spec: AssetSpec;
   specDir: string;
   profile: TargetProfile;
+  /** Where the profile's rig template is read: the given profile's, or the one the run recorded. */
+  profileDir?: string;
   bibleVersion: string;
   name: string;
 }
@@ -90,6 +96,9 @@ async function stagedSource(options: LodOptions): Promise<Source> {
     spec: options.spec ?? record.spec,
     specDir: options.specDir ?? record.specDir,
     profile: options.profile ?? record.profile,
+    ...(options.profile
+      ? options.profileDir !== undefined && { profileDir: options.profileDir }
+      : record.profileDir !== undefined && { profileDir: record.profileDir }),
     bibleVersion: record.bibleVersion,
     name: candidate.file,
   };
@@ -183,6 +192,7 @@ async function givenSource(options: LodOptions): Promise<Source> {
     spec,
     specDir: resolve(options.specDir ?? "."),
     profile,
+    ...(options.profileDir !== undefined && { profileDir: resolve(options.profileDir) }),
     bibleVersion: provenance.bibleVersion,
     // The file name only: a local path would leak into the target's public provenance.
     name: basename(model.path),
@@ -239,6 +249,17 @@ export async function lodChain(
     throw new InputError("the spec's tierClass must be a string");
   }
   const lods = lodSettings(profile, tierClass);
+  coreModelSettings(profile, spec);
+  // The rig template is read from the profile's directory: the given profile's, or the run's.
+  let rig: Awaited<ReturnType<typeof loadRig>> | undefined;
+  if (declaresRig(profile)) {
+    if (source.profileDir === undefined) {
+      throw new InputError(
+        "the profile declares a rig template (model3d.rig), but the run does not record the profile's directory to read it from; give --profile",
+      );
+    }
+    rig = await loadRig(profile, source.profileDir);
+  }
   if (typeof spec.assetId !== "string" || spec.assetId === "") {
     throw new InputError("the spec needs an assetId: the chain's files are named after it");
   }
@@ -272,7 +293,16 @@ export async function lodChain(
   const reasons = [
     await validatorCheck(chain.bytes, resources),
     hierarchyCheck(main, measures),
-    ...budgetChecks(measures, settings),
+    ...(await coreModelChecks({
+      bytes: chain.bytes,
+      profile,
+      spec,
+      resources,
+      ...(rig && { rig }),
+      ...(Array.isArray(source.fields["missingClips"]) && {
+        missing: source.fields["missingClips"] as Array<{ family: string; why?: string }>,
+      }),
+    })),
   ];
   for (const side of chain.sidecars) {
     if (side.mediaType !== GLB_MEDIA_TYPE) continue;
@@ -361,6 +391,7 @@ export async function lodChain(
     spec,
     specDir: source.specDir,
     profile,
+    ...(source.profileDir !== undefined && { profileDir: source.profileDir }),
     bibleVersion: source.bibleVersion,
     capUsd: 0,
     estimateUsd: 0,

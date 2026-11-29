@@ -44,16 +44,10 @@ import {
   viewRecord,
 } from "./views.ts";
 import type { ViewedReference } from "./views.ts";
+import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
 import { CHARACTER_3D_KIND, FRAMES_PER_CLIP, characterSpec, model3dSettings } from "./profile.ts";
 import type { CharacterSpec } from "./profile.ts";
-import {
-  budgetChecks,
-  clipChecks,
-  hierarchyCheck,
-  qaPassed,
-  skeletonCheck,
-  validatorCheck,
-} from "./qa.ts";
+import { clipChecks, hierarchyCheck, qaPassed, skeletonCheck, validatorCheck } from "./qa.ts";
 import { renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
 import { profileSha256, riggedCandidate } from "./rig/candidate.ts";
@@ -159,6 +153,9 @@ function prompt(spec: AssetSpec, bible: StyleBible, character: CharacterSpec): s
 export const CHARACTER_3D_CHECKS: KindCheck[] = [
   ...[
     "gltf-validator",
+    "glb-container",
+    "bounds",
+    "rig-template",
     "mesh-hierarchy",
     "skeleton",
     "turntable",
@@ -195,7 +192,8 @@ export const character3dGenerator: Generator = {
 
   planCandidate(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[] {
     const character = characterSpec(spec);
-    model3dSettings(profile);
+    // The budgets of the spec's tier, refused before any spend when the profile lacks it.
+    coreModelSettings(profile, spec);
     const calls: PlannedCall[] = [];
     const add = (operation: string) => {
       const route = routes[operation];
@@ -316,6 +314,8 @@ export const character3dGenerator: Generator = {
         settings,
         character,
         rig,
+        profile,
+        spec,
       });
     }
     const built = rigged ? undefined : await providerRigged();
@@ -412,7 +412,8 @@ export const character3dGenerator: Generator = {
       const reasons: Reason[] = [
         await validatorCheck(bytes),
         hierarchyCheck(written, measures),
-        ...budgetChecks(measures, settings),
+        // Core's model checks; the provider's rig has no template, and clipChecks checks each clip.
+        ...(await coreModelChecks({ bytes, profile, spec, missing, clips: false })),
         skeletonCheck(measures),
         ...clipChecks(written, plan.planned, missing, settings, height, unmatched),
       ];

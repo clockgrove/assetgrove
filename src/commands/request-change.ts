@@ -768,6 +768,8 @@ version is appended with answers naming the requests. The run that made the asse
         bible: bible.value,
         bibleDir: bible.dir,
         profile: job === "audio-round" ? profile : source.profile,
+        ...(job === "3d-round" &&
+          source.profileDir !== undefined && { profileDir: source.profileDir }),
         routes: providers.routes,
         provider: providers,
         generators: prepared.generators,
@@ -1067,6 +1069,7 @@ version is appended with answers naming the requests. The run that made the asse
         spec: source.spec,
         specDir: source.specDir,
         profile: source.profile,
+        ...(source.profileDir !== undefined && { profileDir: source.profileDir }),
         bibleVersion: editBibleVersion,
         capUsd,
         estimateUsd: work.forecastUsd,
