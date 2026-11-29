@@ -260,7 +260,7 @@ Exit 1 is an unexpected internal error; please [report it](https://github.com/cl
 Node 24 with pnpm ([docs/decisions.md](docs/decisions.md#language-and-tooling)). `pnpm install`, then:
 
 - `pnpm assetgrove …` runs the TypeScript sources directly; `pnpm build` compiles to `dist/` for the package.
-- `pnpm check` runs Prettier, ESLint and the type check.
+- `pnpm check` runs Biome (format and lint) and the type check; `pnpm format` applies Biome's formatting.
 - `pnpm test` runs the change suite offline with a scripted provider and calls no real model. `pnpm test:release` runs the release files under `test/release/`, and `pnpm test:all` runs both, as the release suite does.
 - `pnpm test:real` runs the opt-in real-provider checks, which skip without a key.
 
