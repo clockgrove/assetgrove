@@ -235,13 +235,14 @@ test("a replaced resource keeps its UID and an existing .import is never touched
 });
 
 /** The `godot:sprite-frames` entry of each family a write-families run handed off. */
-// biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
+// biome-ignore-start lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
 const spriteFramesEntries = (done: CliResult) =>
   (
     done.json?.["families"] as Array<{
       result: { handoff: Array<{ preset: string; warnings?: string[] }> };
     }>
   ).map((f) => f.result.handoff.find((h) => h.preset === "godot:sprite-frames"));
+// biome-ignore-end lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
 
 test("a pixel-art profile's strip warns when the project's default texture filter is not Nearest, and never edits project.godot", async (t) => {
   if (!usable) return t.skip(SKIP!);
