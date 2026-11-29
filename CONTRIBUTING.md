@@ -1,6 +1,13 @@
 # Contributing to Assetgrove
 
-Until 1.0, Assetgrove does not accept pull requests from outside contributors: the design is still changing quickly. Issues are welcome, and so are private security reports ([SECURITY.md](SECURITY.md)).
+Until 1.0, Assetgrove does not take pull requests from outside contributors: the design is still changing quickly. Tell us instead:
+
+- **A bug:** [open a bug report](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml).
+- **A feature request:** [open a feature request](https://github.com/clockgrove/assetgrove/issues/new?template=feature.yml).
+- **A question, feedback or an idea to talk through:** [GitHub Discussions](https://github.com/clockgrove/assetgrove/discussions).
+- **A suspected vulnerability:** report it privately, as [SECURITY.md](SECURITY.md) describes.
+
+Never paste a key, a token or private art in any of them.
 
 Assetgrove is licensed under the [MIT License](LICENSE). Contributions are accepted under the MIT License: by opening a pull request you agree that your contribution is licensed under it, and you confirm that you have the right to license it so.
 
@@ -8,7 +15,7 @@ Read [AGENTS.md](AGENTS.md) for the repository rules; they apply to human and ag
 
 ## Issues
 
-Search the existing issues first. Each issue has a native type (`Feature`, `Task` or `Bug`) and exactly one priority label: `P0`, `P1` or `P2`.
+Search the existing issues first, then open one with the bug or feature form; blank issues are off. Each issue has a native type (`Feature`, `Task` or `Bug`) and exactly one priority label: `P0`, `P1` or `P2`.
 
 ## Pull requests
 

@@ -1,0 +1,23 @@
+name: Feature request
+description: Something you want Assetgrove to do.
+labels: [P2]
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste a key, a token or private art here.
+  - type: textarea
+    id: job
+    attributes:
+      label: The job to be done
+      description: What you are trying to get done in your game, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you get it done now, with or without Assetgrove, and what gets in the way.
+    validations:
+      required: true

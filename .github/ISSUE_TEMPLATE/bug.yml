@@ -1,0 +1,62 @@
+name: Bug report
+description: Something Assetgrove did that it should not have, or failed to do.
+labels: [P2]
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste a key, a token or private art here. Remove them from any output first.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `assetgrove --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: harness
+    attributes:
+      label: Harness
+      options:
+        - CLI only
+        - Claude Code
+        - Codex
+        - GitHub Copilot CLI
+        - Cursor
+        - VS Code
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command or tool
+      description: The CLI command with its flags, or the MCP tool name.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, what happened instead, and the exit code or error code.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: The output of `assetgrove doctor --profile <your profile> --json`.
+      render: json
+    validations:
+      required: true
