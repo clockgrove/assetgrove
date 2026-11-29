@@ -1,6 +1,6 @@
 Must fail: test/redact.test.ts
 --- a/src/redact.ts
 +++ b/src/redact.ts
-@@ -64 +64 @@
+@@ -76 +76 @@
 -    out = out.replace(new RegExp(escape(value), "g"), `[redacted:${name}]`);
 +    out = out.replace(new RegExp(escape(`${value}\0`), "g"), `[redacted:${name}]`);

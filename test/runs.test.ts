@@ -1,7 +1,7 @@
 import "./fixtures/env.ts";
 import { approve, approveProfile, ledgerPath } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs, { existsSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cli, type CliCallResult } from "../src/testing/index.ts";
 import { Client } from "@modelcontextprotocol/client";
 import { RunInProgressError, acquireRunLock, type RunLock } from "../src/runs/lock.ts";
 import { createRaster, encodePng, setPixel } from "../src/image/raster.ts";
@@ -32,21 +33,17 @@ async function tempDir(prefix: string): Promise<string> {
   return dir;
 }
 
-interface Result {
-  code: number | null;
-  signal: string | null;
-  stdout: string;
-  stderr: string;
-}
-
 /**
  * True when the child was killed, not ended by itself. POSIX reports the signal; Windows has no
  * signals, so a killed process shows a non-zero exit code and no result document.
  */
-function killed(result: Result): boolean {
+function killed(result: CliCallResult): boolean {
   if (result.signal === "SIGKILL") return true;
   return process.platform === "win32" && result.code !== 0 && result.stdout.trim() === "";
 }
+
+// No real gateway key reaches a run, in process or in a child (`childEnv`).
+delete process.env["AI_GATEWAY_API_KEY"];
 
 function childEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
@@ -54,27 +51,9 @@ function childEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: childEnv(), maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({
-          code: error ? ((error.code as unknown as number | null) ?? null) : 0,
-          signal: error?.signal ?? null,
-          stdout,
-          stderr,
-        }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;
+const doc = (r: CliCallResult): Doc => JSON.parse(r.stdout) as Doc;
 
 /**
  * A paid scripted provider that counts every call it answers in `events`, one line each. When the
@@ -297,7 +276,7 @@ test("a run stopped after k of n calls resumes making only n-k calls, and the le
   assert.ok(n > k);
 
   await writeFile(provider.stop, String(k));
-  const stopped = await cli([...args, "--json"]);
+  const stopped = await cli([...args, "--json"], { process: true });
   assert.ok(killed(stopped), "the run was killed mid-way");
   assert.equal(await provider.count(), k);
   assert.equal((await journal(plan.runDir)).length, k);
@@ -352,7 +331,7 @@ test("a resumed run is checked against the spend limit for its missing calls onl
   const k = 5;
   assert.ok(n > k);
   await writeFile(provider.stop, String(k));
-  const stopped = await cli(limited);
+  const stopped = await cli(limited, { process: true });
   assert.ok(killed(stopped), stopped.stderr);
   await rm(provider.stop);
   // The whole forecast again would cross the limit; the missing calls and the interrupted one fit.
@@ -394,7 +373,7 @@ export default {
   ];
   const codes: Array<string | undefined> = [];
   for (let attempt = 0; attempt < 6; attempt++) {
-    const r = await cli([...args, "--json"]);
+    const r = await cli([...args, "--json"], { process: true });
     const runId = doc(r).runId as string;
     codes.push(doc(r).error?.code as string | undefined);
     const { reserves } = await ledgerOf(runId);
@@ -449,7 +428,7 @@ test("round 2 creates a new run directory; a live lock exits 2 run_in_progress; 
   const runDir = doc(await cli([...round3, "--dry-run", "--json"])).runDir as string;
   await mkdir(runDir, { recursive: true });
   await writeFile(join(runDir, "lock"), `${process.pid}\n`);
-  const busy = await cli([...round3, "--json"]);
+  const busy = await cli([...round3, "--json"], { process: true });
   assert.equal(busy.code, 2, busy.stderr);
   assert.equal(doc(busy).error.code, "run_in_progress");
   assert.equal(await provider.count(), calls * 2);
@@ -460,7 +439,7 @@ test("round 2 creates a new run directory; a live lock exits 2 run_in_progress; 
   const deadPid = dead.pid as number;
   await new Promise((done) => dead.once("exit", done));
   await writeFile(join(runDir, "lock"), `${deadPid}\n`);
-  const taken = await cli([...round3, "--json"]);
+  const taken = await cli([...round3, "--json"], { process: true });
   assert.equal(taken.code, 0, taken.stderr);
   assert.equal(doc(taken).runDir, runDir);
   assert.equal(existsSync(join(runDir, "lock")), false);

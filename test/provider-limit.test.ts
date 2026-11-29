@@ -1,7 +1,6 @@
 import "./fixtures/env.ts";
 import { cleared } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -11,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cli } from "../src/testing/index.ts";
 import { Budget } from "../src/budget.ts";
 import { Caller } from "../src/calls.ts";
 import { failureOutcome } from "../src/commands/result.ts";
@@ -20,26 +20,7 @@ import { defaultRoutes } from "../src/routes.ts";
 import { SCRIPTED_LIMIT, approve, approveProfile, writeSettings } from "./fixtures/env.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
 const passingScript = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Result> {
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
-}
 
 /** A fresh stateDir for the settings, so each test starts from an empty ledger. */
 async function freshState(): Promise<string> {
@@ -250,9 +231,11 @@ test("a scripted gateway 402 quota error exits 3 cap_refused", async () => {
     });
     const { args } = await stageArgs();
     const r = await cli(args, {
-      ...process.env,
-      // Made at run time: a literal value in this tracked file would trip the tracked-key guard.
-      ASSETGROVE_TEST_GATEWAY_KEY: `quota-test-${randomUUID()}`,
+      env: {
+        ...process.env,
+        // Made at run time: a literal value in this tracked file would trip the tracked-key guard.
+        ASSETGROVE_TEST_GATEWAY_KEY: `quota-test-${randomUUID()}`,
+      },
     });
     assert.equal(r.code, 3, r.stderr);
     const document = JSON.parse(r.stdout) as { error: { code: string; message: string } };

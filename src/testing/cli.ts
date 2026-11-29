@@ -15,6 +15,8 @@ export interface CliCallResult {
   code: number;
   stdout: string;
   stderr: string;
+  /** The signal that ended a child process, when one did (POSIX; Windows has no signals). */
+  signal?: string;
 }
 
 export interface CliCallOptions {
@@ -64,7 +66,8 @@ function spawned(args: readonly string[], options: CliCallOptions): Promise<CliC
       },
       (error, stdout, stderr) => {
         const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
-        done({ code, stdout, stderr });
+        const signal = error?.signal ?? undefined;
+        done({ code, stdout, stderr, ...(signal !== undefined && { signal }) });
       },
     );
     child.stdin?.end();
