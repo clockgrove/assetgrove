@@ -1,6 +1,6 @@
 # Release
 
-Assetgrove is published to npm as `@clockgrove/assetgrove`, and each of its packs under its own name (from 0.2.0, the optional search as `@clockgrove/assetgrove-search`, the Godot pack as `@clockgrove/assetgrove-godot`, the icons pack as `@clockgrove/assetgrove-icons` and the tiles pack as `@clockgrove/assetgrove-tiles`). The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner publishes those exact tarballs. Its decisions are under [Packaging](decisions.md#packaging).
+Assetgrove is published to npm as `@clockgrove/assetgrove`, and each of its packs under its own name (the optional search as `@clockgrove/assetgrove-search`, the Godot pack as `@clockgrove/assetgrove-godot`, the icons pack as `@clockgrove/assetgrove-icons` and the tiles pack as `@clockgrove/assetgrove-tiles`). The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner publishes those exact tarballs. 1.0.0 is the first npm release of core and every pack. Its decisions are under [Packaging](decisions.md#packaging).
 
 ## Packs
 
@@ -8,6 +8,7 @@ A pack is a directory under `packages/` whose `package.json` has an `assetgrove`
 
 - **CI** (`ci.yml`): the `packs` job lists the packs, and the `pack` job runs one leg per pack and system, named `pack (<directory>, <system>)`: Linux on a pull request; Linux, macOS and Windows in the merge queue and on `main`. A leg installs core's and the pack's locked dependencies and runs the pack's `pnpm check` and `pnpm test`, only when the change touches the pack, core's `src/`, the root manifests, or a file outside the pack that its sources reach by a relative path (`node scripts/packs.ts list <base>` says which). The required `ci` check needs every leg.
 - **Release**: below. A pack ships `dist/` (and `skills/` when it has a skill) and has its own `test/package.test.ts`, which tests the released tarball when verify has put it in the pack's `out/`, and otherwise packs fresh.
+- **Packing**: core ships `dist/`, `skills/` and `policy/`. Each pack's `prepack` compiles `src/` to `dist/` (Node does not strip types under `node_modules`; the Godot pack also copies its build script `src/build.gd` there), so its tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`, with `assetgrove.entry` under `./dist/`. Its `test/package.test.ts` checks that listing and imports the packed entry with type stripping off, from a fresh pack or from the released tarball in `out/`.
 - **Gate**: the `package` entry checks every pack's `package.json`, the `skill-install` entry installs each pack's skill (named by its `skills/<dir>/SKILL.md`), and `ci-main` requires every pack's leg on each system its `packSystems` lists.
 
 ## What the release workflow does
@@ -21,63 +22,111 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 
 - **quick-start** times [the quick start](#the-timed-quick-start) from core's and the Godot pack's tarballs, on every run.
 
-A package does not exist on the registry before its first version (core before 0.1.0, a new pack before its first release), so for that version the workflow stops after **verify** and the owner publishes it by hand, once.
+A package does not exist on the registry before its first version (core and every pack before 1.0.0, a new pack after that before its first release), so for that version the workflow stops after **verify** and the owner publishes it by hand, once.
 
 ## The release suite
 
 A change is checked on Linux only (`ci.yml`). The release suite (`release-suite.yml`) runs `ci.yml`'s test and pack legs on Linux, macOS and Windows. It runs as part of every release run, which publishes only after it passes, plus weekly and when dispatched: `gh workflow run release-suite.yml`.
 
-## First publish (0.1.0), by the owner
+## First publish (1.0.0), by the owner
+
+1.0.0 is the first version of core and of every pack on npm, so none of them is on the registry yet and **publish** does not run for them: the owner publishes each verified tarball by hand, once. These steps are the whole procedure.
 
 You need: an npm account that owns the `@clockgrove` scope with two-factor authentication on for writes, the GitHub CLI (`gh`) signed in to the repository, and Node 24.
 
-1. Dispatch `release.yml` on `main` without publish and wait for **verify** to pass on all three systems.
-2. Download the run's artifact into an empty directory. `<artifact>` is the artifact's name as the run lists it (`gh run view <run-id> --repo clockgrove/assetgrove` shows it); naming it with `-n` puts its files in the current directory rather than in a directory of that name:
+1. Check the gate on the commit to release: `pnpm gate` reports every entry but `publish` as `pass` ([the 1.0 gate](#the-10-gate)). Its `release-verify` entry is the `release.yml` run, dispatched on `main` without publish, with **verify** passed on all three systems; note its run id.
+2. Download each tarball's artifact into its own empty directory. The artifacts are `assetgrove-1.0.0` (core), `assetgrove-godot-1.0.0`, `assetgrove-icons-1.0.0`, `assetgrove-search-1.0.0` and `assetgrove-tiles-1.0.0` (`gh run view <run-id> --repo clockgrove/assetgrove` lists them); naming one with `-n` puts its files in the current directory rather than in a directory of that name. For core:
 
    ```sh
-   mkdir assetgrove-0.1.0 && cd assetgrove-0.1.0
-   gh run download <run-id> --repo clockgrove/assetgrove -n <artifact>
-   ls   # clockgrove-assetgrove-0.1.0.tgz, its .sha256 and the attestation
+   mkdir assetgrove-1.0.0 && cd assetgrove-1.0.0
+   gh run download <run-id> --repo clockgrove/assetgrove -n assetgrove-1.0.0
+   ls   # clockgrove-assetgrove-1.0.0.tgz, its .sha256 and the attestation
    ```
 
-   Steps 3 to 5 run in this directory.
+   Steps 3 to 6 run in that directory, once for each tarball: `clockgrove-assetgrove-1.0.0.tgz`, `clockgrove-assetgrove-godot-1.0.0.tgz`, `clockgrove-assetgrove-icons-1.0.0.tgz`, `clockgrove-assetgrove-search-1.0.0.tgz` and `clockgrove-assetgrove-tiles-1.0.0.tgz`. Publish core first: each pack's peer range on core is `^1.0.0`.
 
 3. Check the tarball is the one the run verified and attested:
 
    ```sh
-   sha256sum -c clockgrove-assetgrove-0.1.0.tgz.sha256   # macOS: shasum -a 256 -c
-   gh attestation verify clockgrove-assetgrove-0.1.0.tgz --repo clockgrove/assetgrove
+   sha256sum -c clockgrove-assetgrove-1.0.0.tgz.sha256   # macOS: shasum -a 256 -c
+   gh attestation verify clockgrove-assetgrove-1.0.0.tgz --repo clockgrove/assetgrove
    ```
 
-4. Check what it holds: `tar -tzf clockgrove-assetgrove-0.1.0.tgz` lists only `package/package.json`, `package/README.md`, `package/LICENSE` and files under `package/dist/`, `package/skills/` and `package/policy/`, and `package/package.json` says `"version": "0.1.0"`.
-5. Sign in and publish the tarball itself, never a fresh pack of a checkout, under the dist-tag `latest`. npm asks for the one-time password from your authenticator; pass it with `--otp` if it does not:
+4. Check what it holds with `tar -tzf <tarball>`: core's lists only `package/package.json`, `package/README.md`, `package/LICENSE` and files under `package/dist/`, `package/skills/` and `package/policy/`; a pack's lists only `package/package.json`, `package/README.md`, `package/LICENSE` and files under `package/dist/` and `package/skills/`. `package/package.json` says `"version": "1.0.0"`.
+5. Sign in once and publish the tarball itself, never a fresh pack of a checkout, under the dist-tag `latest`. npm asks for the one-time password from your authenticator; pass it with `--otp` if it does not:
 
    ```sh
    npm login
-   npm publish ./clockgrove-assetgrove-0.1.0.tgz --access public --tag latest
+   npm publish ./clockgrove-assetgrove-1.0.0.tgz --access public --tag latest
    ```
 
-6. Check the registry: `npm view @clockgrove/assetgrove@0.1.0 version dist-tags` shows `0.1.0` and `latest: 0.1.0`, and `npx @clockgrove/assetgrove@0.1.0 --help --json` prints a document with `"ok": true`.
-7. Tag the commit the run built (`git tag v0.1.0 <commit> && git push origin v0.1.0`), so the next **verify** refuses to rebuild this version.
+6. Check the registry: `npm view <name>@1.0.0 version dist-tags` shows `1.0.0` and `latest: 1.0.0`. For core, `npx @clockgrove/assetgrove@1.0.0 --help --json` prints a document with `"ok": true`.
+7. Once all five are published, tag the commit the run built (`git tag v1.0.0 <commit> && git push origin v1.0.0`), so the next **verify** refuses to rebuild this version.
 
-A version on npm cannot be published again. If a step after 5 shows a fault, fix it on `main`, raise the version and release again; `npm deprecate @clockgrove/assetgrove@0.1.0 "<reason>"` marks the bad one.
+A version on npm cannot be published again. If a step after 5 shows a fault, fix it on `main`, raise the version and release again; `npm deprecate <name>@1.0.0 "<reason>"` marks the bad one.
 
 ## Later releases
 
 Raise `version` in `package.json` on `main` (core's, and each pack's that should be released), then dispatch `release.yml` with publish. **verify** runs as above; **publish** waits for the owner's approval in the `npm-release` environment and publishes the verified tarball.
 
-## The 0.2.0 release candidate (Phase 2)
+## The 1.0 gate
 
-Core and every pack are at `0.2.0`. `pnpm gate --json` lists the Phase 2 gate: each entry's kind (`automated`, `dispatch` or `manual-owner`) and, for each entry that is not automated, the evidence it needs.
+Core and every pack are at `1.0.0`, each pack's peer range on core `^1.0.0`. `pnpm gate` checks the [1.0 exit](PRD.md#success-measures-and-the-10-exit) on the checked-out commit and `pnpm gate --json` prints the same report: each entry's kind, its status (`pass`, `fail`, `missing`, `pending` or `owed`) and, for each entry that is not automated, the evidence it needs. It exits 0 when every entry but `publish` passes. The entries are in `scripts/gate-entries.json`.
 
-- **Core** packs as above. Installed alone it passes `test/package.test.ts`, and its `find` exits 2 `extension_unavailable`: core works without search.
-- **Search** is a pack: it packs with `pnpm pack` in its directory. Its `prepack` compiles `src/` to `dist/` (Node does not strip types under `node_modules`), and the tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`; `assetgrove.entry` is `./dist/extension.js`. Its `test/package.test.ts` checks the listing and imports the packed entry with type stripping off, from a fresh pack or from the released tarball in `out/`.
-- **Godot** is a pack packed the same way: `prepack` compiles `src/` to `dist/` and copies its build script `src/build.gd` there, so the tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`. Its `test/package.test.ts` checks that listing, `dist/build.gd` in it, and imports the packed entry with type stripping off, finding the build script beside it, from a fresh pack or from the released tarball in `out/`.
-- **Icons** is a pack packed the same way as search: `prepack` compiles `src/` to `dist/`, and the tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`. Its `test/package.test.ts` checks that listing and imports the packed entry with type stripping off, from a fresh pack or from the released tarball in `out/`.
-- **Tiles** is a pack packed the same way as search: `prepack` compiles `src/` to `dist/`, and the tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`. Its `test/package.test.ts` checks that listing and imports the packed entry with type stripping off, from a fresh pack or from the released tarball in `out/`.
-- **Skills:** the gate installs `assetgrove` and every pack's skill with `npx skills add` from the repository into a temporary folder and checks every file arrived.
-- **Search bars:** the gate reads the latest successful `search-bench.yml` run on `main` that uploaded `search-bench-report`. It fails unless the commit that last changed the bars table in [decisions.md](decisions.md#search-bars-design-section-79) is older than that run, and fails on any bar the report counts as missed; speed bars measured off the reference box are the `search-speed-bars` entry, checked by hand.
-- **Publish:** steps 2 to 7 above, once for each tarball (`clockgrove-assetgrove-0.2.0.tgz`, `clockgrove-assetgrove-search-0.2.0.tgz`, `clockgrove-assetgrove-godot-0.2.0.tgz`, `clockgrove-assetgrove-icons-0.2.0.tgz` and `clockgrove-assetgrove-tiles-0.2.0.tgz`), the search tarball's listing as the bullet above says, then one tag `v0.2.0`.
+- **Automated**, checked on the working tree, which must be clean: `check`, `test` (the change suite), `skill-install` (the gate installs `assetgrove` and every pack's skill with `npx skills add` from the repository into a temporary folder and checks every file arrived), `core-without-search` (the packed core, installed alone, passes `test/package.test.ts` and its `find` exits 2 `extension_unavailable`), and `package` (every `package.json` at `1.0.0`, shipping what [Packs](#packs) says). `ci-main` reads GitHub instead: the `ci.yml` merge-queue run on the commit, which ran the Linux legs a change runs (`check`, the four test shards, each pack's Linux leg and `ci`); a push to `main` runs no tests.
+- **Dispatch**, each read with one `gh api` call from its workflow's latest run on the commit, which must have succeeded: `release-suite` (`release-suite.yml`, every leg on Linux, macOS and Windows), `quick-start` (`quick-start.yml`, which fails when its timing is over 10 minutes), `real-checks` (`real-checks.yml`, whose prompt-policy check fails when the red-team set misses its bars), `search-bars` (`search-bench.yml`) and `release-verify` (`release.yml`, for the 1.0.0 tarballs). Dispatch each with `gh workflow run <workflow> --ref main` once the commit is on `main`.
+- **Evidence**, read from [the evidence file](#the-evidence-file): `games-first` (the Phase 4 gate), `measures` (the 1.0 measures read from run records) and `confirmations` (picks confirmed in Claude Code locally and from a remote session). A missing file or record is `owed`.
+- **Manual-owner:** `publish` only, the [first publish](#first-publish-100-by-the-owner).
+
+### The evidence file
+
+The owner's agent records the evidence entries in a JSON file outside the repository, so the public repository names no game, and points `ASSETGROVE_GATE_EVIDENCE` at it. The gate validates its shape (with zod) before reading it: a file that does not match fails every evidence entry, naming the fault. A record holds only commit shas, run ids, exit codes, each measure's value and each pick's confirmation method:
+
+- `format`: `"assetgrove-gate-evidence/1"`.
+- `entries`: an object of records, keyed by entry id. Every record has `commits` (one or more 40-character commit shas: the game's and Assetgrove's) and may have `runs` (run ids).
+- `games-first`: `exitCodes`, the game's own checks' exit codes on the art made on the release candidate. It passes when there is one or more and every one is 0.
+- `measures`: `measures`, one `{ "bar", "value" }` per bar of the `dataBars` block in [decisions.md](decisions.md#the-data-dependent-10-bars), named by its dotted path. A `min…` bar is met at or above its value, a `max…` bar at or below it. It fails on a missed bar, an unknown bar or a bar with no measure.
+- `confirmations`: `confirmations.local` and `confirmations.remote`, each `{ "run", "method" }`, the run id of a pick and the method its confirmation record names (`elicitation`, `tty`, `terminal` or `headless`). It passes when both are recorded and neither is `headless`.
+
+A synthetic example, with every bar met:
+
+```json
+{
+  "format": "assetgrove-gate-evidence/1",
+  "entries": {
+    "games-first": {
+      "commits": [
+        "1111111111111111111111111111111111111111",
+        "2222222222222222222222222222222222222222"
+      ],
+      "runs": ["run-0001", "run-0002"],
+      "exitCodes": [0, 0, 0]
+    },
+    "measures": {
+      "commits": ["2222222222222222222222222222222222222222"],
+      "runs": ["run-0001", "run-0002"],
+      "measures": [
+        { "bar": "qa.minPrecision", "value": 0.68 },
+        { "bar": "qa.minRecall", "value": 0.93 },
+        { "bar": "qa.minShownJudged", "value": 120 },
+        { "bar": "qa.minFilteredSampled", "value": 55 },
+        { "bar": "setConsistency.maxStdDev", "value": 0.07 },
+        { "bar": "setConsistency.maxBelowMedian", "value": 0.15 },
+        { "bar": "setConsistency.minSetSize", "value": 6 },
+        { "bar": "changeRequests.minApprovedWithinTwoVersions", "value": 0.76 },
+        { "bar": "changeRequests.minRequests", "value": 34 }
+      ]
+    },
+    "confirmations": {
+      "commits": ["2222222222222222222222222222222222222222"],
+      "confirmations": {
+        "local": { "run": "run-0003", "method": "elicitation" },
+        "remote": { "run": "run-0004", "method": "elicitation" }
+      }
+    }
+  }
+}
+```
 
 ## The timed quick start
 

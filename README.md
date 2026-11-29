@@ -8,7 +8,7 @@ It is for solo developers and small teams who have chosen AI-made art and want i
 
 Before you go further:
 
-- **It is pre-1.0 and not on npm yet.** The version is the 0.2.0 release candidate. Today you run it from a checkout of this repository ([Status](#status)).
+- **It is not on npm yet.** The version is 1.0.0, the first release, which its owner has not yet published. Today you run it from a checkout of this repository ([Status](#status)).
 - **Generation costs money, billed by the provider to your own account.** Assetgrove has no hosted service, sells no credits and takes no payment. Its spend caps are local estimates that refuse a call before it is made; the hard limit is the one you set with the provider ([Cost and control](#cost-and-control)).
 - **Model-backed QA is advisory.** Deterministic checks filter candidates. A vision model's verdict is recorded and shown beside each candidate but filters nothing in this version ([why](docs/decisions.md#model-backed-checks-advisory-at-01)).
 
@@ -253,7 +253,7 @@ Exit 1 is an unexpected internal error; please [report it](https://github.com/cl
 
 ## Status
 
-Pre-1.0 and under active design: commands, file formats and defaults can change between versions, and there is no supported release line yet. Core and its packs are at 0.2.0, a release candidate that its owner has not yet published to npm ([docs/release.md](docs/release.md)). Once it is, a game pins it as a dev dependency (`pnpm add -D --save-exact @clockgrove/assetgrove@<version>`, then `pnpm exec assetgrove`) or runs it once with `npx @clockgrove/assetgrove@<version> --help`. Until then, use a checkout at a pinned commit, as the quick start does. It runs on Node 24, and its test suite runs on Linux, macOS and Windows. Until 1.0, pull requests from outside are not taken: report a bug or ask for a feature with the issue forms, and bring questions and feedback to [Discussions](https://github.com/clockgrove/assetgrove/discussions) ([Getting help](#getting-help)).
+1.0.0 is the first release: core and its packs are at 1.0.0, and its owner has not yet published it to npm ([docs/release.md](docs/release.md)); `pnpm gate` checks the 1.0 gate it is published from. Once it is, a game pins it as a dev dependency (`pnpm add -D --save-exact @clockgrove/assetgrove@<version>`, then `pnpm exec assetgrove`) or runs it once with `npx @clockgrove/assetgrove@<version> --help`. Until then, use a checkout at a pinned commit, as the quick start does. It runs on Node 24, and its test suite runs on Linux, macOS and Windows. Until 1.0, pull requests from outside are not taken: report a bug or ask for a feature with the issue forms, and bring questions and feedback to [Discussions](https://github.com/clockgrove/assetgrove/discussions) ([Getting help](#getting-help)).
 
 ## Develop
 
