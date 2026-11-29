@@ -1,5 +1,5 @@
 import { loadBible } from "../bible.ts";
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { InputError } from "../errors.ts";
 import { loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -40,7 +40,7 @@ interface TurnaroundArgs {
 
 /** Turnaround's plan step: its inputs, providers, planned calls and WorkPlan, with no call. */
 async function prepare(args: TurnaroundArgs, ctx: RunContext) {
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   if (args.maxHalo !== undefined && !(args.maxHalo >= 0 && args.maxHalo <= 1))
     throw new InputError(
       `the matte limit --max-halo must be a fraction from 0 to 1, not ${args.maxHalo}`,
@@ -66,6 +66,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
     ],
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates,
