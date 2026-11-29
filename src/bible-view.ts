@@ -6,7 +6,7 @@
  */
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import { biblePalette } from "./bible.ts";
-import type { BibleReference, StyleBible } from "./types.ts";
+import type { BibleReference, StyleBible, StyleSubject } from "./types.ts";
 
 type Axes = ArtBible["axes"];
 type AxisKey = keyof Axes;
@@ -33,24 +33,31 @@ function axisText(key: AxisKey, axes: Partial<Axes>): string | undefined {
  * asset with "unless the asset's look sets it", and the look adds its own value, so an asset with
  * no look keeps the world's whole style and one with a look gets its look's.
  */
-function styleNotesOf(bible: ArtBible): { notes: string[]; looks: StyleBible["looks"] } {
+function styleNotesOf(bible: ArtBible): {
+  notes: string[];
+  characterNotes: string[];
+  looks: StyleBible["looks"];
+} {
   const looks = bible.looks ?? {};
   const overridden = new Set(
     Object.values(looks).flatMap((look) => Object.keys(look) as AxisKey[]),
   );
   const notes: string[] = [];
+  const characterNotes: string[] = [];
   for (const [key, label] of AXES) {
     const text = axisText(key, bible.axes);
     if (text === undefined) continue;
-    notes.push(
-      overridden.has(key)
-        ? `${label}: ${text} (unless the asset's look sets it)`
-        : `${label}: ${text}`,
-    );
+    const note = overridden.has(key)
+      ? `${label}: ${text} (unless the asset's look sets it)`
+      : `${label}: ${text}`;
+    notes.push(note);
+    // The proportions axis describes figures (heads, limbs), so it is the characters' alone.
+    if (key === "proportions") characterNotes.push(note);
   }
   notes.push(`audience: ${bible.tone.audience}`, ...bible.tone.contentLimits);
   return {
     notes,
+    characterNotes,
     looks: Object.fromEntries(
       Object.entries(looks).map(([name, look]) => [
         name,
@@ -92,20 +99,34 @@ function referencesOf(bible: ArtBible): BibleReference[] {
   return [...anchors, ...locked];
 }
 
-/** Each subject's description: `subjects`, else what its identity lock says of it. */
+/**
+ * Each subject's description: `subjects`, else what its identity lock says of it; its kind and
+ * bounds from `subjects`, else from its lock.
+ */
 function subjectsOf(bible: ArtBible): StyleBible["subjects"] {
-  const subjects: Record<string, { description: string }> = {};
+  const subjects: Record<string, StyleSubject> = {};
   for (const [name, lock] of Object.entries(bible.identities))
     subjects[name] = {
       description: [lock.proportions, ...lock.signatureFeatures].filter(Boolean).join("; "),
+      ...(lock.kind !== undefined && { kind: lock.kind }),
+      ...(lock.bounds !== undefined && { bounds: { ...lock.bounds } }),
     };
-  return { ...subjects, ...(bible.subjects ?? {}) };
+  for (const [name, subject] of Object.entries(bible.subjects ?? {})) {
+    const kind = subject.kind ?? subjects[name]?.kind;
+    const bounds = subject.bounds ?? subjects[name]?.bounds;
+    subjects[name] = {
+      description: subject.description,
+      ...(kind !== undefined && { kind }),
+      ...(bounds !== undefined && { bounds: { ...bounds } }),
+    };
+  }
+  return subjects;
 }
 
 /** The style view of a loaded BIBLE.md (see the module comment). */
 export function styleBibleOf(doc: BibleDocument): StyleBible {
   const bible = doc.data;
-  const { notes, looks } = styleNotesOf(bible);
+  const { notes, characterNotes, looks } = styleNotesOf(bible);
   return {
     ...(bible.format !== undefined && { format: bible.format }),
     version: bible.version,
@@ -119,6 +140,7 @@ export function styleBibleOf(doc: BibleDocument): StyleBible {
     subjects: subjectsOf(bible),
     mood: bible.tone.moodRange,
     notes,
+    ...(characterNotes.length > 0 && { characterNotes }),
     looks,
   };
 }

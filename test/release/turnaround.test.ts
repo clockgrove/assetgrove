@@ -9,9 +9,11 @@ import { styleBibleOf } from "../../src/bible-view.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { GATEWAY_DEFAULT_ROUTES, defaultRoutes, resolveRoutes } from "../../src/routes.ts";
+import type { StabilityEntry } from "../../src/qa/stability.ts";
 import { resolveStyle } from "../../src/style.ts";
 import {
+  NOT_SUBJECT_CHECK,
   TURNAROUND_FILE,
   TURNAROUND_VIEWS,
   cutTurnaround,
@@ -21,6 +23,7 @@ import {
   planTurnaround,
   readTurnaround,
   runTurnaround,
+  turnaroundLayout,
   turnaroundPrompt,
 } from "../../src/turnaround.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -60,12 +63,91 @@ test("the prompt names the four views in a 2 x 2 grid and the bible's look", asy
   for (const colour of world.bible.palette) assert.ok(prompt.includes(colour));
 });
 
-test("planTurnaround plans one edit per candidate", () => {
+test("planTurnaround plans one sheet and one subject decision per candidate", () => {
   const plan = planTurnaround(defaultRoutes, 3);
-  assert.equal(plan.length, 3);
-  assert.deepEqual(new Set(plan.map((p) => p.operation)), new Set(["edit"]));
-  assert.equal(plan[0]?.estimatedCostUsd, defaultRoutes.edit.estimatedCostUsd);
+  assert.equal(plan.length, 6);
+  assert.deepEqual(
+    plan.map((p) => p.operation),
+    [...Array(3).fill("turnaround"), ...Array(3).fill("turnaround-subject")],
+  );
+  assert.equal(plan[0]?.estimatedCostUsd, defaultRoutes["turnaround"]?.estimatedCostUsd);
   assert.throws(() => planTurnaround(defaultRoutes, 0), /at least 1/);
+});
+
+test("turnaround has its own route: a redrawing model by default, a settings route overrides it, edit keeps its own", () => {
+  const providers = [
+    {
+      id: "gateway",
+      adapter: {
+        id: "vercel-ai-gateway",
+        capabilities: ["image", "edit", "vision", "decide"],
+        defaultRoutes: GATEWAY_DEFAULT_ROUTES,
+      },
+    },
+  ];
+  const routes = resolveRoutes({ roles: {}, routes: {} }, providers);
+  assert.equal(routes["turnaround"]?.model, "openai/gpt-image-2");
+  assert.equal(routes.edit.model, "bfl/flux-kontext-pro");
+  const overridden = resolveRoutes(
+    {
+      roles: {},
+      routes: {
+        turnaround: {
+          provider: "gateway",
+          model: "google/gemini-3-pro-image",
+          estimatedCostUsd: 0.2,
+        },
+      },
+    },
+    providers,
+  );
+  assert.equal(overridden["turnaround"]?.model, "google/gemini-3-pro-image");
+  assert.equal(overridden.edit.model, "bfl/flux-kontext-pro");
+});
+
+test("a prop's prompt asks for it alone and leaves out the notes scoped to characters", async () => {
+  const world = await syntheticWorld();
+  const doc = await loadBible(
+    await syntheticBibleMd(world, (b) => {
+      b.subjects = { ...b.subjects, den: { description: "a wooden fox den", kind: "prop" } };
+    }),
+  );
+  const bible = styleBibleOf(doc);
+  const characterNotes = bible.characterNotes ?? [];
+  assert.ok(characterNotes.length > 0);
+  const prop = turnaroundPrompt(bible, "den", 1, 1, 1);
+  const character = turnaroundPrompt(bible, "fern", 1, 1, 1);
+  for (const note of characterNotes) {
+    assert.ok(!prop.includes(note));
+    assert.ok(character.includes(note));
+  }
+  for (const note of (bible.notes ?? []).filter((n) => !characterNotes.includes(n)))
+    assert.ok(prop.includes(note));
+  for (const left of ["no other animals", "no people", "no ground", "no sky"])
+    assert.ok(prop.includes(left));
+});
+
+test("a wide subject gets wide cells, and its sheet is cut on that grid", () => {
+  const layout = turnaroundLayout({ widthM: 2.4, heightM: 1, depthM: 0.1 });
+  assert.deepEqual(layout, { columns: 1, rows: 4, size: "1024x1536" });
+  assert.equal(turnaroundLayout({ widthM: 1.5, heightM: 1, depthM: 1 }).size, "1536x1024");
+  assert.deepEqual(turnaroundLayout(undefined), { columns: 2, rows: 2 });
+  // One column of four 192 x 72 cells, each holding a wide figure clear of its edges.
+  const sheet = createFlat(createRaster(192, 288));
+  for (let cell = 0; cell < 4; cell++)
+    for (let y = 16; y < 56; y++)
+      for (let x = 16; x < 176; x++) setPixel(sheet, x, cell * 72 + y, [40, 36, 44, 255]);
+  const cut = cutTurnaround(sheet, style, { layout });
+  assert.ok(
+    cut.reasons.every((r) => r.passed),
+    JSON.stringify(cut.reasons),
+  );
+  for (const view of TURNAROUND_VIEWS) {
+    const raster = cut.views[view];
+    assert.ok(raster && raster.width > raster.height * 2, view);
+  }
+  // Cut as 2 x 2, the same sheet's figures cross their cells' edges.
+  assert.ok(cutTurnaround(sheet, style).reasons.some((r) => !r.passed));
 });
 
 test("a clean sheet is cut into four passing views", () => {
@@ -184,6 +266,9 @@ test("a run writes the sheets, views, contact sheet and record, and never the ph
     candidates: 2,
   });
   assert.equal(record.candidates.length, 2);
+  assert.deepEqual(record.filtering, [
+    { check: NOT_SUBJECT_CHECK, state: "advisory", cause: "no-entry" },
+  ]);
   const first = record.candidates[0];
   assert.ok(first?.passed, JSON.stringify(first?.reasons));
   assert.equal(first.costUsd, 0.04);
@@ -248,4 +333,52 @@ test("pick writes the views, their provenance, the references and the identity l
     again.data.anchors.positive.filter((a) => a.path.startsWith("turnarounds/fern/")).length,
     4,
   );
+});
+
+test("turnaround:not-subject rejects a candidate once its check qualifies", async () => {
+  const { doc, photoPath, runDir, world } = await arrange();
+  const sheet = encodePng(sheetOf());
+  const provider = new ScriptedProvider({
+    vision: () => {
+      throw new Error("a turnaround makes no vision call");
+    },
+    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet }], costUsd: 0.04 }),
+    turnaroundSubject: () => ({ answer: { type: "choice", choice: "front:animal" }, costUsd: 0 }),
+  });
+  const entry: StabilityEntry = {
+    checkId: NOT_SUBJECT_CHECK,
+    version: "1",
+    model: defaultRoutes["turnaround-subject"]!.model,
+    cases: 30,
+    passCases: 15,
+    failCases: 15,
+    falsePasses: 0,
+    falseFails: 0,
+    repeats: 3,
+    agreement: 1,
+    measuredAt: "2026-11-29T00:00:00.000Z",
+    measuredBy: "test",
+    labelledSetSha256: "0".repeat(64),
+  };
+  const record = await runTurnaround({
+    subject: "fern",
+    photos: await loadPhotos([photoPath]),
+    bible: styleBibleOf(doc),
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider,
+    capUsd: 1,
+    runDir,
+    candidates: 1,
+    stability: [entry],
+  });
+  const [candidate] = record.candidates;
+  assert.equal(candidate?.passed, false);
+  const reason = candidate.reasons.find((r) => r.check === NOT_SUBJECT_CHECK);
+  assert.equal(reason?.passed, false);
+  assert.equal(reason.shadow, undefined);
+  assert.ok(reason.reason.includes("front"));
+  assert.deepEqual(record.filtering, [{ check: NOT_SUBJECT_CHECK, state: "filtering" }]);
 });

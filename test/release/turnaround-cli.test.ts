@@ -96,12 +96,13 @@ async function world() {
   return { dir, bible, profile, photos, photoShas: bytes.map(sha), runs, base, photoDir };
 }
 
-test("--dry-run plans one edit per candidate and spends nothing", async () => {
+test("--dry-run plans one sheet and one subject decision per candidate and spends nothing", async () => {
   const w = await world();
   const r = await cli(["turnaround", ...w.base, "--candidates", "2", "--dry-run", "--json"]);
   assert.equal(r.code, 0, r.stderr);
-  const edit = doc(r)["jobs"].find((j: { operation: string }) => j.operation === "edit");
-  assert.equal(edit.count, 2);
+  const jobs = doc(r)["jobs"] as { operation: string; count: number }[];
+  assert.equal(jobs.find((j) => j.operation === "turnaround")?.count, 2);
+  assert.equal(jobs.find((j) => j.operation === "turnaround-subject")?.count, 2);
   assert.equal(existsSync(w.runs), false);
 });
 
