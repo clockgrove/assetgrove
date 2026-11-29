@@ -96,6 +96,9 @@ function runFile(
   // A run started from inside a test would otherwise report to that test's runner, not to the files.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
+  // Code read from Node's compile cache can lose its block coverage.
+  delete env.NODE_COMPILE_CACHE;
+  env.NODE_DISABLE_COMPILE_CACHE = "1";
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, args, {
       cwd,
