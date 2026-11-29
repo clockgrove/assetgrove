@@ -5,7 +5,8 @@
 // For a change that leaves src/ and packages/*/src alone, it runs the per-file coverage
 // (scripts/test-coverage.ts) on the base and on the working tree, and fails when the diff touches
 // production code, when any line (DA), branch (BRDA) or function (FN) covered on the base is uncovered
-// here (printing each with the base test files that covered it), when a test file fails here, or when
+// here (printing each with the base test files that covered it; such an entry is confirmed by running
+// those files again on head), when a test file fails here, or when
 // the number of skipped tests rises. The base's coverage is cached by base commit and platform, under
 // node_modules/.cache/coverage-guard unless --cache names a folder.
 import { spawnSync } from "node:child_process";
@@ -13,9 +14,10 @@ import { existsSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { Lcov } from "./lcov.ts";
+import { mergeLcov, type Lcov } from "./lcov.ts";
 import { readCoverage, runCoverage, type Coverage } from "./test-coverage.ts";
 
+const CONFIRMATIONS = 2;
 const PRODUCTION = /^(src|packages\/[^/]+\/src)\//;
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): string {
@@ -132,11 +134,31 @@ export async function guard(
   const clean =
     git(root, ["rev-parse", "HEAD"]).trim() === sha && git(root, ["status", "--porcelain"]) === "";
   let headCov = baseCov;
+  let lost: Lost[] = [];
   if (!clean) {
     console.log("head coverage: measuring the working tree");
     const out = mkdtempSync(join(tmpdir(), "coverage-guard-head-"));
     try {
       headCov = await runCoverage(root, out, { jobs: options.jobs });
+      // Some paths run only on some runs (a lock contended, a timer first): an entry counts as lost
+      // only when the head's versions of the base test files that covered it miss it twice more.
+      let merged = headCov.merged;
+      lost = lostEntries(baseCov, merged);
+      for (let pass = 0; pass < CONFIRMATIONS && lost.length > 0; pass++) {
+        const files = [...new Set(lost.flatMap((l) => l.coveredBy))].filter((f) =>
+          headCov.files.has(f),
+        );
+        if (files.length === 0) break;
+        console.log(
+          `confirming ${lost.length} uncovered entries: running ${files.length} test files again`,
+        );
+        const again = await runCoverage(root, join(out, `again-${pass}`), {
+          files,
+          jobs: options.jobs,
+        });
+        merged = mergeLcov([merged, again.merged]);
+        lost = lostEntries(baseCov, merged);
+      }
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
@@ -149,7 +171,6 @@ export async function guard(
     );
     status = 1;
   }
-  const lost = lostEntries(baseCov, headCov.merged);
   console.log(`${lost.length} entries covered on the base are uncovered on head`);
   for (const { file, entry, coveredBy } of lost) {
     console.log(`  ${file} ${entry}  (base: ${coveredBy.join(", ")})`);

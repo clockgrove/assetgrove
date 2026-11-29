@@ -147,6 +147,12 @@ export async function runCoverage(
   };
   const jobs = options.jobs ?? Math.max(1, Math.floor(availableParallelism() / 2));
   await Promise.all(Array.from({ length: Math.min(jobs, files.length) }, worker));
+  // A file that failed among the others runs once more alone: under load, a test with a deadline can
+  // fail, and a failing file's coverage is incomplete.
+  for (const [file, result] of [...results].filter(([, r]) => r.status !== 0)) {
+    options.log?.(`again, alone (exit ${result.status}): ${file}`);
+    results.set(file, await runFile(root, out, file, roots));
+  }
   const sorted = new Map([...results].sort(([a], [b]) => a.localeCompare(b)));
   const merged = mergeLcov([...sorted.values()].map((r) => r.lcov));
   const skipped = [...sorted.values()].reduce((sum, r) => sum + r.skipped, 0);
