@@ -8,7 +8,8 @@
 // the suite never floods a shared machine.
 import { spawnSync } from "node:child_process";
 import { availableParallelism, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export interface TestInvocation {
   args: string[];
@@ -40,7 +41,9 @@ export function testInvocation(
   };
 }
 
-if (import.meta.main) {
+// Not `import.meta.main`: Node added it in 24.2.0 and package.json allows any Node 24, where it would
+// be undefined and `pnpm test` would run nothing and exit 0.
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const invocation = testInvocation(process.argv.slice(2), process.env);
   const run = spawnSync(process.execPath, invocation.args, {
     stdio: "inherit",
