@@ -198,8 +198,13 @@ const settingsSchema = z.strictObject({
     .record(name, z.strictObject({ method: name, at: name, client: z.string().optional() }))
     .optional(),
   search: searchSchema.optional(),
-  /** A headless setup's `audio.loudness`, used where the target profile has none. */
-  audio: z.strictObject({ loudness: audioLoudnessSchema.optional() }).optional(),
+  /**
+   * A headless setup's `audio.loudness`, used where the target profile has none; and `audio.ffmpeg`,
+   * the absolute path of the FFmpeg executable an `aac` rendition runs.
+   */
+  audio: z
+    .strictObject({ loudness: audioLoudnessSchema.optional(), ffmpeg: z.string().optional() })
+    .optional(),
 });
 
 /** The fields core reads in a `providers.<id>` entry; a pack adapter's entry may carry more. */
@@ -267,7 +272,7 @@ export interface Settings {
    * The `audio.loudness` block a headless setup sets (docs/PRD-audio.md, "Loudness"): audio kinds
    * use it where the target profile has no `audio.loudness`; a profile's own block wins.
    */
-  audio?: { loudness?: AudioLoudness };
+  audio?: { loudness?: AudioLoudness; ffmpeg?: string };
 }
 
 /** The credential variable names a remote store takes, per scheme. */

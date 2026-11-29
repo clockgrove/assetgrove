@@ -17,12 +17,12 @@ Targets read the field names below. Fields may be added, never renamed.
     "encoderHeadroom": 1,
     "music": { "target": -16, "truePeakCeiling": -1 }
   },
-  "delivery": { "formats": ["opus", "vorbis"], "masterInSourceOnly": true }
+  "delivery": { "formats": ["opus", "aac"], "masterInSourceOnly": true }
 }
 ```
 
 - `loudness.music`, `loudness.ambience` and `loudness.sfx` (optional) set `target`, `tolerance` and `truePeakCeiling` for that kind; each value the kind does not set is the block's own. `encoderHeadroom` is block-wide. See [target-profile.md](target-profile.md#audio).
-- `delivery.formats` lists what the target ships, each at most once: `wav` (the master itself, the default), `vorbis` (Ogg Vorbis), `opus` (Ogg Opus at 48 kHz).
+- `delivery.formats` lists what the target ships, each at most once: `wav` (the master itself, the default), `vorbis` (Ogg Vorbis), `opus` (Ogg Opus at 48 kHz), `aac` (AAC-LC in an MP4 audio container, `.m4a`, at 48 kHz; made by FFmpeg, see [below](#aac-through-ffmpeg)). For the web, list `opus` first and `aac` as the fallback for browsers that cannot decode Ogg.
 - `delivery.masterInSourceOnly` (default `false`): the master stays in the library and only the renditions are handed off. `formats` may then not list `wav`.
 - An invalid `delivery` block is refused at plan, before any spend (exit 2), naming `audio.delivery.<field>`.
 
@@ -42,17 +42,18 @@ Targets read the field names below. Fields may be added, never renamed.
 
 Each entry of `output.renditions`:
 
-| Field                                    | Value                                                                                               |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `format`                                 | `vorbis` or `opus`                                                                                  |
-| `path`, `sha256`                         | the rendition's file, beside the master as `<assetId>.ogg` or `<assetId>.opus`, and its bytes' hash |
-| `mediaType`, `codec`                     | `audio/ogg` with `vorbis`; `audio/ogg` with `opus`                                                  |
-| `sampleRate`, `channels`                 | the rendition's: the master's for Vorbis, 48000 for Opus                                            |
-| `masterSha256`                           | `output.sha256`: the master it was made from                                                        |
-| `paddingStartFrames`, `paddingEndFrames` | frames a decoder must drop from the start and the end, at the rendition's rate                      |
-| `recipe`                                 | the steps from the master, each `{ op, params }` with every setting resolved                        |
-| `encoder`                                | `{ name, version, vendor, license }`                                                                |
-| `contentCredentials`                     | the rendition's C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)          |
+| Field                                    | Value                                                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `format`                                 | `vorbis`, `opus` or `aac`                                                                                            |
+| `path`, `sha256`                         | the rendition's file, beside the master as `<assetId>.ogg`, `<assetId>.opus` or `<assetId>.m4a`, and its bytes' hash |
+| `mediaType`, `codec`                     | `audio/ogg` with `vorbis`; `audio/ogg` with `opus`; `audio/mp4` with `aac` (AAC-LC, `mp4a.40.2`)                     |
+| `sampleRate`, `channels`                 | the rendition's: the master's for Vorbis, 48000 for Opus and AAC                                                     |
+| `masterSha256`                           | `output.sha256`: the master it was made from                                                                         |
+| `paddingStartFrames`, `paddingEndFrames` | frames a decoder must drop from the start and the end, at the rendition's rate                                       |
+| `recipe`                                 | the steps from the master, each `{ op, params }` with every setting resolved                                         |
+| `encoder`                                | `{ name, version, vendor, license }`; AAC adds `sha256`, the FFmpeg executable's                                     |
+| `tool`                                   | AAC only: the approved FFmpeg run, `{ kind: "tool", tool: "audio:ffmpeg", hash, method }`                            |
+| `contentCredentials`                     | Ogg renditions: the rendition's C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)           |
 
 The hand-off's provenance (its own file, or the manifest that embeds it) lists the same entries under `renditions`, so a rendition's recipe, encoder version and master are recorded whether or not the profile's manifest names `output.renditions`.
 
@@ -72,6 +73,7 @@ The fields of `output.audio` (the recipe's steps, the requested tempo and the me
 A lossy encoder adds samples a decoder must drop to play the sound gaplessly:
 
 - **Opus** delays its output by a pre-skip, recorded in its `OpusHead`, and pads its last packet; the final page's granule position marks the end (RFC 7845). `paddingStartFrames` is the pre-skip; `paddingEndFrames` is the decoded samples past that end.
+- **AAC** delays its output by the encoder's priming (1024 samples for FFmpeg's encoder) and pads its last 1024-sample frame. The `.m4a`'s edit list records both: its `media_time` is the priming and its `segment_duration` the sound's length. `paddingStartFrames` is `media_time`; `paddingEndFrames` is the frames' decoded samples past the end of the edit.
 - **Vorbis** carries no pre-skip, and its last granule position ends the stream exactly, which decoders apply; both paddings are 0.
 
 Every rendition's padding is read back from the file written, and the tests decode each rendition with an independent decoder: after dropping the padding, the frame count is the master's at the rendition's rate, within one frame.
@@ -82,11 +84,15 @@ To loop a rendition, map a master frame `f` to the decoded rendition's frame:
 renditionFrame = round(f × rendition.sampleRate / output.sampleRate) + paddingStartFrames
 ```
 
-A decoder that applies the Ogg Opus pre-skip and end trim itself, as browsers' Web Audio `decodeAudioData` does, returns the master's length at 48 kHz, so the target sets `loopStart = startFrame / output.sampleRate` and `loopEnd = endFrame / output.sampleRate` in seconds on the buffer source. A decoder that returns every decoded sample drops `paddingStartFrames` and `paddingEndFrames` first.
+A decoder that applies the Ogg Opus pre-skip and end trim, or the MP4 edit list, itself, as browsers' Web Audio `decodeAudioData` does, returns the master's length at 48 kHz, so the target sets `loopStart = startFrame / output.sampleRate` and `loopEnd = endFrame / output.sampleRate` in seconds on the buffer source. A decoder that returns every decoded sample drops `paddingStartFrames` and `paddingEndFrames` first.
 
 ## The master
 
-The master is the version the library keeps, a lossless PCM WAV. A loop's points are also in its RIFF `smpl` chunk (`dwStart` the start, `dwEnd` the loop length, as Godot reads it; see [decisions.md](decisions.md#a-loop-masters-smpl-end-is-the-loop-length-as-godot-reads-it-521)). Renditions are made from it at pick, carry the AI mark in their comment header, and name it by `masterSha256`; they are made again, with the same bytes, from the same master and recipe.
+The master is the version the library keeps, a lossless PCM WAV. A loop's points are also in its RIFF `smpl` chunk (`dwStart` the start, `dwEnd` the loop length, as Godot reads it; see [decisions.md](decisions.md#a-loop-masters-smpl-end-is-the-loop-length-as-godot-reads-it-521)). Renditions are made from it at pick and name it by `masterSha256`; an Ogg rendition carries the AI mark in its comment header (an `.m4a` carries none: no library this repository takes writes and reads MP4 metadata, so its record is the provenance's `renditions` entry); they are made again, with the same bytes, from the same master and recipe.
+
+## AAC through FFmpeg
+
+No WebAssembly or JavaScript AAC encoder has a licence this repository takes ([decisions.md](decisions.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool-553)), so an `aac` rendition is made by FFmpeg, which the developer installs and names in the [developer settings](settings.md) as `audio.ffmpeg` (an absolute path). A profile that lists `aac` without it is refused at pick, naming the setting. Core runs it as the tool `audio:ffmpeg` the way a pack runs its tools ([extensions.md](extensions.md#tools)): in a scratch directory outside the project, with the key-free environment, only once the run is approved. The approval covers the executable's sha256 and the fixed argv, so it lapses when the binary changes; the master reaches FFmpeg on standard input, so the argv names no file of the asset and one approval holds for every sound. Its settings are fixed: FFmpeg's native `aac` encoder, profile LC, 128 kbps, bit-exact, without metadata, the master resampled to 48 kHz by libsamplerate first. The rendition records FFmpeg's version from the run's own banner, its licence (`GPL-2.0-or-later` for a build configured with `--enable-gpl`, else `LGPL-2.1-or-later`) and the executable's sha256.
 
 ## Engines
 
