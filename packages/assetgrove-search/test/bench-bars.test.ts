@@ -47,7 +47,8 @@ describe("bars in docs/decisions.md", () => {
     assert.deepEqual(b, { id: "x-y", op: "<=", value: 150, unit: "ms", where: "reference box" });
   });
 
-  const table = "| look-category | By look | >= 0.85 | dispatch |\n| indexing | Per image | <= 150 ms | reference box |\n";
+  const table =
+    "| look-category | By look | >= 0.85 | dispatch |\n| indexing | Per image | <= 150 ms | reference box |\n";
 
   it("finds no bar change when only text outside the bars is edited", () => {
     const edited = `# Decisions\n\nA new measurement.\n\n${table.replace("By look", "By look, reworded")}`;
