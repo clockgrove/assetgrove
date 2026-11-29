@@ -4,7 +4,7 @@
  * AAC with the master in source only, and every documented field is read back and checked against
  * the files themselves. Skips without `ffmpeg` on PATH, which the AAC rendition runs.
  */
-import "./fixtures/env.ts";
+import "../fixtures/env.ts";
 import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

@@ -4,7 +4,7 @@
  * the file's edit list is checked by decoding with FFmpeg's own decoder, edit list ignored. Skips
  * without `ffmpeg` on PATH.
  */
-import "./fixtures/env.ts";
+import "../fixtures/env.ts";
 import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
