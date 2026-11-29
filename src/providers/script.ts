@@ -23,12 +23,20 @@ function realOrResolved(path: string): string {
  * (src/approvals.ts, kind `provider-script`); otherwise this exits 8 before importing it.
  *
  * The code that runs is the approved bytes: each approved hash is imported under its own URL, so a
- * long-lived process runs an edited, re-approved module's new code, and a module whose bytes change
- * while it loads is rejected and not cached.
+ * long-lived process runs an edited, re-approved module's new code. The file is hashed again after
+ * approval returns, right before the import, so bytes written while approval waited are never
+ * imported; a module whose bytes change while it loads is rejected and not cached.
  */
 export async function loadScript(path: string, gate: ApprovalGate): Promise<Script> {
   const identity = scriptIdentity(path);
   await requireApproval(identity, gate);
+  // Approval can wait on a person (an MCP form); bytes written meanwhile must not be imported, since
+  // importing runs the module's top-level code before any post-import check could refuse it.
+  if (scriptIdentity(path).hash !== identity.hash) {
+    throw new InputError(
+      `provider script ${path} changed while it was being approved and must be approved again`,
+    );
+  }
   const key = `${realOrResolved(path)}\0${identity.hash}`;
   const cached = loaded.get(key);
   if (cached) return cached;
