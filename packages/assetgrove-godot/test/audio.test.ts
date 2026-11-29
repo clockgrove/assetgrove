@@ -117,9 +117,10 @@ async function runIn(
 function target(): string {
   const dir = realpathSync(mkdtempSync(join(stage, "target-")));
   mkdirSync(join(dir, "game"));
+  // Threaded import of two new WAVs can crash Godot 4.7.2 in inProject's --import (#598, scratch.ts).
   writeFileSync(
     join(dir, "game", "project.godot"),
-    'config_version=5\n\n[application]\n\nconfig/name="fixture"\n',
+    'config_version=5\n\n[application]\n\nconfig/name="fixture"\n\n[editor]\n\nimport/use_multiple_threads=false\n',
   );
   return dir;
 }
