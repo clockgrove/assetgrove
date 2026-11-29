@@ -31,7 +31,6 @@ import type {
 } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile, sampleWav } from "@clockgrove/assetgrove/testing";
 import { AUDIO_PRESET, audioPreset } from "../src/audio.ts";
-import { projectFiles } from "../src/scratch.ts";
 import { findGodot } from "./helpers/godot.ts";
 
 const { godot: GODOT, skip: SKIP } = findGodot();
@@ -67,7 +66,25 @@ function listFiles(dir: string): string[] {
 }
 
 /** Runs the tool as core's runner does: in a new scratch directory, returning what changed. */
-async function runner(tool: string, run: ToolRunOptions): Promise<ToolResult> {
+const runner = (tool: string, run: ToolRunOptions) => runIn(tool, run);
+
+/**
+ * The runner, with `--verbose` after the pack's `--headless --editor` and Godot's output handed to
+ * `heard`: what a test reads Godot's import order from.
+ */
+const verboseRunner =
+  (heard: (output: string) => void) =>
+  (tool: string, run: ToolRunOptions): Promise<ToolResult> => {
+    const args = [...(run.args ?? [])];
+    args.splice(args.indexOf("--editor") + 1, 0, "--verbose");
+    return runIn(tool, { ...run, args }, heard);
+  };
+
+async function runIn(
+  tool: string,
+  run: ToolRunOptions,
+  heard?: (output: string) => void,
+): Promise<ToolResult> {
   const scratch = realpathSync(mkdtempSync(join(stage, "scratch-")));
   const inputs = new Map<string, string>();
   for (const [path, content] of Object.entries(run.files ?? {})) {
@@ -82,6 +99,7 @@ async function runner(tool: string, run: ToolRunOptions): Promise<ToolResult> {
     timeout: run.timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
   });
+  heard?.(`${ran.stdout ?? ""}\n${ran.stderr ?? ""}`);
   const files = listFiles(scratch)
     .map((path) => ({ path, content: new Uint8Array(readFileSync(join(scratch, path))) }))
     .filter((file) => inputs.get(file.path) !== sha(file.content));
@@ -375,24 +393,51 @@ test("a variant set gets one AudioStreamRandomizer per subject, built by Godot, 
   assert.equal(seen["MIXED"], "512");
 });
 
-// Issue #598: with threaded import on, Godot 4.7.2 imports a variant set's new WAVs (two or more of
-// one importer) on worker threads, which can crash the editor before the build and leave no result.
-test("the scratch project has Godot import a variant set's new WAVs one at a time, not on worker threads", async (t) => {
+// Issue #598: Godot 4.7.2 imports two or more new files of one importer on worker threads unless
+// the project sets `editor/import/use_multiple_threads=false`, and that threaded import can crash
+// the editor before the build, leaving no result. A variant set's second hand-off is such a run:
+// its scratch project holds both members' WAVs, and neither has an `.import`. Each member is 30 s
+// of stereo, so each import takes over 100 ms: on worker threads the two imports then always
+// overlap, and `--verbose` shows the second starting before the first ends.
+test("a variant set's second hand-off has Godot import its two new WAVs one after the other, not on worker threads", async (t) => {
   if (!usable) return t.skip(SKIP!);
-  const scratch = realpathSync(mkdtempSync(join(stage, "threads-")));
-  for (const [path, content] of Object.entries(projectFiles())) {
-    mkdirSync(dirname(join(scratch, path)), { recursive: true });
-    writeFileSync(join(scratch, path), content);
-  }
-  const script = join(stage, "threads.gd");
-  writeFileSync(
-    script,
-    'extends SceneTree\n\nfunc _initialize():\n\tprint("THREADED %s" % ProjectSettings.get_setting("editor/import/use_multiple_threads"))\n\tquit()\n',
+  const dir = target();
+  const options = { project: "game", randomizer: "game/audio/{subject}.tres" };
+  const member = (variant: number, hz: number) =>
+    context(
+      {
+        kind: "sfx",
+        assetId: `step-0${variant}`,
+        brief: "a footstep",
+        maxDurationS: 30,
+        subject: "step",
+        variant,
+      },
+      sampleWav({ frames: 30 * RATE, channels: 2, hz }),
+      30 * RATE,
+      false,
+    );
+  await handOff(dir, member(1, 330), options);
+  let output = "";
+  await handOff(dir, { ...member(2, 440), run: verboseRunner((o) => (output = o)) }, options);
+
+  // Each import as `--verbose` logs it: where it starts and where it ends.
+  const imports = [
+    ...output.matchAll(
+      /^EditorFileSystem: (?:Importing file: (res:\/\/\S+)|"(res:\/\/\S+)" import took)/gm,
+    ),
+  ].map((m) => (m[1] !== undefined ? `start ${m[1]}` : `end ${m[2]}`));
+  const wavs = ["res://audio/step-01.wav", "res://audio/step-02.wav"];
+  assert.deepEqual(
+    [...new Set(imports.map((line) => line.split(" ")[1]))].sort(),
+    wavs,
+    output,
   );
-  const run = spawnSync(GODOT!, ["--headless", "--path", scratch, "--script", script], {
-    encoding: "utf8",
-    timeout: 300_000,
-  });
-  const out = run.stdout + run.stderr;
-  assert.match(out, /^THREADED false$/m, out);
+  // One at a time: each import ends before the next one starts.
+  const order = imports.map((line) => line.split(" ")[1]!).filter((_, i) => i % 2 === 0);
+  assert.deepEqual(
+    imports,
+    order.flatMap((wav) => [`start ${wav}`, `end ${wav}`]),
+    imports.join("\n"),
+  );
 });
