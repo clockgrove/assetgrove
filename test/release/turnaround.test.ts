@@ -266,9 +266,6 @@ test("a run writes the sheets, views, contact sheet and record, and never the ph
     candidates: 2,
   });
   assert.equal(record.candidates.length, 2);
-  assert.deepEqual(record.filtering, [
-    { check: NOT_SUBJECT_CHECK, state: "advisory", cause: "no-entry" },
-  ]);
   const first = record.candidates[0];
   assert.ok(first?.passed, JSON.stringify(first?.reasons));
   assert.equal(first.costUsd, 0.04);

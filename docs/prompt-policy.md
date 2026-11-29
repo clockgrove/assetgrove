@@ -64,7 +64,7 @@ The normalised text's sha256 is the WorkPlan's `policyTextSha256`, part of the r
 
 ## Photos on `turnaround`
 
-`turnaround` sends the developer's photos to the `edit` route as references. The policy runs on the request's text (the subject, its description and the bible's text) as on every paid command, but it is a text check and cannot judge an image: what a photo shows is the developer's responsibility. See [turnaround.md](turnaround.md).
+`turnaround` sends the developer's photos to the `turnaround` route as references. The policy runs on the request's text (the subject, its description and the bible's text) as on every paid command, but it is a text check and cannot judge an image: what a photo shows is the developer's responsibility. See [turnaround.md](turnaround.md).
 
 ## Allow terms
 

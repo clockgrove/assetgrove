@@ -1,6 +1,8 @@
 # Turnarounds from photos
 
-`turnaround` turns a subject's photos into turnaround candidates: the front, three-quarter, side and back views of the subject in the bible's look. A person picks one, and its views become that subject's references and identity lock, ready for character and 3D runs. A turnaround from a description alone is not offered.
+`turnaround` turns a subject's photos into turnaround candidates: the front, three-quarter, side and back views of the subject alone, redrawn in the bible's look. A person picks one, and its views become that subject's references and identity lock, ready for character and 3D runs. A turnaround from a description alone is not offered.
+
+The subject may be a character, a prop or a structure, and its photos may be ordinary scene photos: the dog on its lawn, the bowl on the kitchen floor with a raccoon at it, the fence with the garden behind. The request asks for the named subject alone, and a check rejects a view that shows anything else (below). Tight crops of the subject still help: the less of the scene a photo shows, the less there is for the model to draw by mistake.
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
@@ -16,25 +18,44 @@ It is a paid run like every other. The free plan step (`--dry-run`, or `estimate
 
 ## What is sent
 
-One image edit per candidate on the `edit` route. Each asks for one sheet of four views in a 2 x 2 grid: row 1 is the front and the three-quarter view, row 2 is the side (the subject's own left side) and the back. The views are redrawn in the bible's look: its palette, mood, style notes and the subject's description. The photos are sent as the edit's references, in the order given.
+One image call per candidate on the `turnaround` route, whose default is `openai/gpt-image-2`: a model that redraws from reference images, not one that keeps the photo (`edit`'s default, `bfl/flux-kontext-pro`, preserves the photo's look and scene, so it is not used). `routes.turnaround` in the settings overrides it like any operation, and `roles.edit` applies when that is unset ([settings.md](settings.md)). The photos are sent as references, in the order given.
+
+Each call asks for one sheet of four views: the front, the three-quarter view, the side (the subject's own left side) and the back, in reading order. It asks for the named subject alone, isolated from the photos' scene: no other animals, people or objects, no ground, floor, sky or surroundings, on a plain background. The views are redrawn in the bible's look, not the photos': its palette, mood, style notes and the subject's description. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the bible's style notes without the ones it scopes to characters (the `proportions` axis, which describes figures); `character` is the default ([target-profile.md](target-profile.md#style-bible)).
+
+## Proportions and the sheet's layout
+
+The sheet's cells take the subject's declared shape, from `subjects.<subject>.bounds` (or `identities.<subject>.bounds`): `widthM`, `heightM` and `depthM`. The cell's width over its height follows the wider of the subject's width and depth over its height:
+
+| Subject's width (or depth) over height | Sheet                                           | Cells                 |
+| -------------------------------------- | ----------------------------------------------- | --------------------- |
+| no `bounds`                            | 2 x 2, at the route's size                      | the route's shape     |
+| 0.8 or less (tall)                     | 2 x 2, 1024x1536                                | 2:3, taller than wide |
+| above 0.8, under 1.25                  | 2 x 2, 1024x1024                                | square                |
+| 1.25 to under 2 (wide)                 | 2 x 2, 1536x1024                                | 3:2, wider than tall  |
+| 2 or more (very wide)                  | one column of 4 cells, top to bottom, 1024x1536 | 8:3, wider than tall  |
+
+The prompt says the grid and the cell's shape, and the call asks for the layout's size in place of the route's. A wide fence panel or garage then fits its cells instead of touching their edges.
 
 ## The cut and its checks
 
-Each sheet is cut on its exact 2 x 2 grid into four views, and each view is matted (background removed). A candidate is rejected, and its reasons kept, when:
+Each sheet is cut on its layout's exact grid into four views, and each view is matted (background removed). A candidate is rejected, and its reasons kept, when:
 
 - a cell is empty;
 - a figure touches its cell's edge;
-- a view's matte leaves a background edge (the halo and leftover-background checks, limit `--max-halo`).
+- a view's matte leaves a background edge (the halo and leftover-background checks, limit `--max-halo`);
+- a view shows something besides the subject (`turnaround:not-subject`, below).
+
+**`turnaround:not-subject`.** One `turnaround-subject` decision per candidate ([models.md](models.md)) is shown the four views as drawn, before the matte, with the subject's description from the bible, and chooses between `alone` and `<view>:<what>`, where what is another animal, a person, scenery (ground, floor, sky, surroundings) or another object. Any answer but `alone` is a failing reason that names the view and what else it shows; a decision that fails is a failing reason too. The check is model-backed, so it filters only on a model it has been measured right on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). It met the bars on the default `turnaround-subject` model, `perplexity/pplx-decider-v1.2` ([decisions.md](decisions.md#turnaround-draws-the-subject-alone-and-checks-it-627)), so there it rejects; on another model its reason is marked `shadow`, recorded but not used to filter, and `turnaround.json`'s `filtering` says `advisory`. The labelled set and its measurement are `test/fixtures/turnaround-subject/` and `scripts/turnaround-subject-set.ts`.
 
 The command exits 0 with candidates when at least one passes, and exits 5 `qa_found_nothing` when none does.
 
 ## Files
 
-In the run directory, per candidate `c<n>/`: `sheet.png`, `front.png`, `three-quarter.png`, `side.png` and `back.png`. Beside them, the record `turnaround.json` and `contact.png`: one row per candidate's four views, beside the photos. Look at `contact.png` to choose.
+In the run directory, per candidate `c<n>/`: `sheet.png`, `front.png`, `three-quarter.png`, `side.png` and `back.png`. Beside them, the record `turnaround.json` (with the sheet's `layout` and each model-backed check's `filtering` state) and `contact.png`: one row per candidate's four views, beside the photos. Look at `contact.png` to choose.
 
 ## Photos stay with the developer
 
-Photos are never copied or committed. They are read where the developer keeps them and go only to the edit route's provider. The run record, the call records and the provenance name each photo by a label (`photo 1`), its sha256 and its media type, never its path. `contact.png` shows the photos, so it stays in the run directory, which `init` git-ignores.
+Photos are never copied or committed. They are read where the developer keeps them and go only to the turnaround route's provider. The run record, the call records and the provenance name each photo by a label (`photo 1`), its sha256 and its media type, never its path. `contact.png` shows the photos, so it stays in the run directory, which `init` git-ignores.
 
 ## The prompt policy
 
@@ -42,12 +63,12 @@ The [prompt policy](prompt-policy.md) runs on the request's text, as on every pa
 
 ## Picking
 
-`pick --run <turnaround run> [--candidate <id>]` needs no `--target` for a turnaround run; every other run still exits 2 without it. Its pick approves the subject's identity lock, so only a person confirms it: headless settings do not answer it, and it exits 8 `confirmation_required` until a record, an MCP client's form, the TTY or `assetgrove confirm <id>` does. A rejected candidate cannot be picked. It writes the chosen candidate's views to `turnarounds/<subject>/<view>.png` beside the bible, each with `<view>.provenance.json`: the subject, the view, its sha256, the sheet's sha256, the run and candidate, each photo's label, sha256 and media type, the edit call's record, the checks and the confirmation.
+`pick --run <turnaround run> [--candidate <id>]` needs no `--target` for a turnaround run; every other run still exits 2 without it. Its pick approves the subject's identity lock, so only a person confirms it: headless settings do not answer it, and it exits 8 `confirmation_required` until a record, an MCP client's form, the TTY or `assetgrove confirm <id>` does. A rejected candidate cannot be picked. It writes the chosen candidate's views to `turnarounds/<subject>/<view>.png` beside the bible, each with `<view>.provenance.json`: the subject, the view, its sha256, the sheet's sha256, the run and candidate, each photo's label, sha256 and media type, the sheet's and the decision's call records, the checks and the confirmation.
 
 It then rewrites the bible's front matter (YAML comments there are not kept):
 
 - one positive anchor per view, with `role: turnaround <view>`, `subject`, `view` (`front`, `three-quarter`, `left` or `back`) and `license` from the route's output grant. They replace earlier anchors under `turnarounds/<subject>/`.
-- `identities.<subject>`: `turnaround` is the three-quarter view, `references` are the other three, `approved: true` and `version` is `<runId>/<candidate>`. `signatureFeatures`, `proportions` and `palette` are kept from an existing lock, or else taken from `subjects.<subject>.description`, `axes.proportions` and the bible's palette. `referenceLicense` is `NOASSERTION` only when the bible has none.
+- `identities.<subject>`: `turnaround` is the three-quarter view, `references` are the other three, `approved: true` and `version` is `<runId>/<candidate>`. `signatureFeatures`, `proportions`, `palette`, `kind` and `bounds` are kept from an existing lock, or else taken from `subjects.<subject>.description`, `axes.proportions` and the bible's palette. `referenceLicense` is `NOASSERTION` only when the bible has none.
 
 ## Afterwards
 

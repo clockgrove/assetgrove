@@ -47,12 +47,15 @@ perspective: refs/yard.png
 perspectiveDescription: isometric, three-quarter view from above
 subjects:
   fern: { description: a grey adult four-legged character with a dark mask }
-  den: { description: a wooden den }
+  den:
+    description: a wooden den
+    kind: structure
+    bounds: { widthM: 1.6, heightM: 0.9, depthM: 1.2 }
 ```
 
 - **A subject's references** are the positive anchors that name it as `subject` (one with a `look` only for specs of that look), then its identity lock's approved turnaround and `references`, each once. The perspective sample is not sent as a reference unless its anchor names a subject, and negative anchors are `plan`'s alone. A request for a subject with no references is refused, naming the subject.
 - **`perspective`** (optional) is the image whose camera angle stills, strips and sheets match. A 2D request without it is refused, naming the field; 3D does not use it. **`perspectiveDescription`** (optional) tells vision QA what view the sample shows; without it QA compares against the sample alone.
-- **`subjects`** (optional) describes each subject in plain words for the prompt and QA. A subject with an identity lock and no description is described by its lock's proportions and signature features.
+- **`subjects`** (optional) describes each subject in plain words for the prompt and QA. A subject with an identity lock and no description is described by its lock's proportions and signature features. Each may also say what it is, `kind`: `character` (the default), `prop` or `structure`; a prop's or a structure's `turnaround` leaves out the notes the bible scopes to characters (the `proportions` axis). And it may declare its size, `bounds` (`widthM`, `heightM`, `depthM`, metres, each above 0), which shapes its turnaround's cells ([turnaround.md](turnaround.md)). An identity lock may carry the same `kind` and `bounds`; `subjects` wins where both set one.
 - **The palette** is `tokens.palette`. Post-processing snaps every colour to it, and QA compares the candidate with the references.
 - **The style notes** in each prompt come from the constitution: every axis, the audience and each content limit. An axis that a look overrides is written "unless the asset's look sets it", and a spec with that `look` also gets the look's value. The mood is `tone.moodRange`.
 - **The identity locks** are in the same file, so `generate-sheet` and `import` read `--bible` for `--lock-bible` unless `--lock-bible` names another.
