@@ -20,6 +20,7 @@ export const LFS_EXTENSIONS = [
   "ktx2",
   "wav",
   "ogg",
+  "opus",
 ] as const;
 const MARKER = "# BEGIN assetgrove";
 export const BLOCK_BEGIN = `${MARKER} (managed block: edits inside are replaced)`;

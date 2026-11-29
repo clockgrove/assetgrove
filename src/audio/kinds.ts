@@ -20,7 +20,7 @@ import { AUDIO_CHECKS, loopFrames } from "./checks.ts";
 import { decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import type { AudioItem } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
-import { audioSettings } from "./profile.ts";
+import { audioSettings, loudnessFor } from "./profile.ts";
 import type { AudioKind, ResolvedAudioProfile } from "./profile.ts";
 import { runAudioOperation } from "./run.ts";
 
@@ -202,7 +202,7 @@ function recipeOf(spec: AssetSpec, item: AudioItem, settings: ResolvedAudioProfi
   if (item.sampleRate !== settings.sampleRate)
     steps.push({ op: "resample", params: { sampleRate: settings.sampleRate } });
   if (settings.channels[kind] === "mono" && item.channels.length > 1) steps.push({ op: "mono" });
-  const { target, truePeakCeiling, encoderHeadroom } = settings.loudness;
+  const { target, truePeakCeiling, encoderHeadroom } = loudnessFor(settings.loudness, kind);
   const gain = (measure: "integrated" | "momentary"): RecipeStep => ({
     op: "gain",
     params: { target, truePeakCeiling, encoderHeadroom, measure },
@@ -329,7 +329,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         parameters: {
           durationS,
           recipe: steps.map((s) => s.op),
-          loudnessTarget: settings.loudness.target,
+          loudnessTarget: loudnessFor(settings.loudness, kind).target,
           ...(refused !== undefined && { refused }),
         },
       };

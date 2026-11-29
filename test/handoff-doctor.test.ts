@@ -277,7 +277,7 @@ test("an old managed block without the audio rules is one lfs-rules-outdated fin
   assert.equal(findings[0]!.code, "lfs-rules-outdated");
   assert.equal(findings[0]!.path, "assets/source/.gitattributes");
   assert.deepEqual(findings[0]!.presets, ["core"]);
-  assert.match(findings[0]!.problem, /\.wav, \.ogg files/);
+  assert.match(findings[0]!.problem, /\.wav, \.ogg, \.opus files/);
   assert.deepEqual(await hashes(dir), before);
 });
 

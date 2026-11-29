@@ -19,6 +19,7 @@ const MEDIA_TYPES: Record<string, string> = {
   ".ktx2": "image/ktx2",
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
 };
 
 /** The media type of a path in a format that can carry the mark, by its extension. */

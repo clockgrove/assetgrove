@@ -1,7 +1,9 @@
 /**
- * The Vorbis comment header of an Ogg Vorbis file, where the AI mark of an Ogg rendition lives
- * (docs/PRD-audio.md, "Marks"). Core never decodes an Ogg: this reads and rewrites only the three
- * Vorbis header packets and renumbers the audio pages after them, leaving the audio untouched.
+ * The comment header of an Ogg Vorbis or Ogg Opus file, where the AI mark of an Ogg rendition
+ * lives (docs/PRD-audio.md, "Marks"). Core never decodes an Ogg: this reads and rewrites only the
+ * header packets (Vorbis: identification, comment, setup; Opus: `OpusHead` and `OpusTags`, whose
+ * comments share the Vorbis layout without the framing bit, RFC 7845 §5.2) and renumbers the audio
+ * pages after them, leaving the audio untouched.
  * `@audio/encode-ogg/meta` writes a fixed set of tags and drops every other field, and
  * music-metadata only reads, so this rewrite is a recorded exception (docs/decisions.md).
  */
@@ -95,9 +97,46 @@ function lace(packets: Uint8Array[], firstFlags: number): Uint8Array[] {
   return out;
 }
 
+/** The codec of an Ogg: Vorbis or Opus, from its first packet. */
+export function oggCodec(bytes: Uint8Array): "vorbis" | "opus" {
+  const [first] = pages(bytes);
+  if (first === undefined) throw new InputError("not an Ogg file: it has no pages");
+  const packet = Buffer.from(bytes.subarray(first.payloadStart, first.end));
+  if (packet.toString("latin1", 0, 8) === "OpusHead") return "opus";
+  if (isVorbisHeader(packet, 1)) return "vorbis";
+  throw new InputError("unsupported Ogg: it is neither Vorbis nor Opus");
+}
+
+/** A packet of an Ogg stream and the granule position of the page it ends on. */
+export interface OggPacket {
+  data: Uint8Array;
+  granule: number;
+}
+
+/** Every packet of an Ogg, in order, each with the granule position of the page that completes it. */
+export function oggPackets(bytes: Uint8Array): OggPacket[] {
+  const out: OggPacket[] = [];
+  let current: Uint8Array[] = [];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (const page of pages(bytes)) {
+    const granule = Number(view.getBigInt64(page.start + 6, true));
+    let at = page.payloadStart;
+    for (const length of page.segments) {
+      current.push(bytes.subarray(at, at + length));
+      at += length;
+      if (length < 255) {
+        out.push({ data: Buffer.concat(current), granule });
+        current = [];
+      }
+    }
+  }
+  return out;
+}
+
 interface Headers {
-  /** The identification, comment and setup packets. */
-  packets: [Uint8Array, Uint8Array, Uint8Array];
+  codec: "vorbis" | "opus";
+  /** The header packets: identification, comment and setup (Vorbis), or OpusHead and OpusTags. */
+  packets: Uint8Array[];
   /** The index of the first page after the header pages. */
   audioPage: number;
   pages: Page[];
@@ -105,6 +144,8 @@ interface Headers {
 
 function headers(bytes: Uint8Array): Headers {
   const all = pages(bytes);
+  const codec = oggCodec(bytes);
+  const wanted = codec === "opus" ? 2 : 3;
   const packets: Uint8Array[] = [];
   let current: Uint8Array[] = [];
   for (const [index, page] of all.entries()) {
@@ -115,20 +156,22 @@ function headers(bytes: Uint8Array): Headers {
       if (length < 255) {
         packets.push(Buffer.concat(current));
         current = [];
-        if (packets.length === 3) {
+        if (packets.length === wanted) {
           if (s !== page.segments.length - 1)
-            throw new InputError("unsupported Ogg: audio shares a page with the Vorbis headers");
+            throw new InputError(`unsupported Ogg: audio shares a page with the ${codec} headers`);
           const [id, comment, setup] = packets as [Uint8Array, Uint8Array, Uint8Array];
-          if (!isVorbisHeader(id, 1) || !isVorbisHeader(comment, 3) || !isVorbisHeader(setup, 5))
-            throw new InputError(
-              "not an Ogg Vorbis file: its first packets are not Vorbis headers",
-            );
-          return { packets: [id, comment, setup], audioPage: index + 1, pages: all };
+          const valid =
+            codec === "opus"
+              ? Buffer.from(comment!.subarray(0, 8)).toString("latin1") === "OpusTags"
+              : isVorbisHeader(id!, 1) && isVorbisHeader(comment!, 3) && isVorbisHeader(setup!, 5);
+          if (!valid)
+            throw new InputError(`not an Ogg ${codec} file: its first packets are not its headers`);
+          return { codec, packets, audioPage: index + 1, pages: all };
         }
       }
     }
   }
-  throw new InputError("not an Ogg Vorbis file: its three Vorbis headers are incomplete");
+  throw new InputError(`not an Ogg ${codec} file: its headers are incomplete`);
 }
 
 function isVorbisHeader(packet: Uint8Array, type: number): boolean {
@@ -141,9 +184,9 @@ export interface VorbisComments {
   comments: string[];
 }
 
-function parseComment(packet: Uint8Array): VorbisComments {
+function parseComment(packet: Uint8Array, codec: "vorbis" | "opus"): VorbisComments {
   const b = Buffer.from(packet.buffer, packet.byteOffset, packet.byteLength);
-  let at = 7;
+  let at = codec === "opus" ? 8 : 7;
   const take = (): string => {
     if (at + 4 > b.length) throw new InputError("Vorbis comment header is cut short");
     const length = b.readUInt32LE(at);
@@ -162,8 +205,11 @@ function parseComment(packet: Uint8Array): VorbisComments {
   return { vendor, comments };
 }
 
-function buildComment({ vendor, comments }: VorbisComments): Uint8Array {
-  const parts: Buffer[] = [Buffer.from([3]), Buffer.from("vorbis", "latin1")];
+function buildComment({ vendor, comments }: VorbisComments, codec: "vorbis" | "opus"): Uint8Array {
+  const parts: Buffer[] =
+    codec === "opus"
+      ? [Buffer.from("OpusTags", "latin1")]
+      : [Buffer.from([3]), Buffer.from("vorbis", "latin1")];
   const field = (text: string) => {
     const bytes = Buffer.from(text, "utf8");
     const length = Buffer.alloc(4);
@@ -175,13 +221,14 @@ function buildComment({ vendor, comments }: VorbisComments): Uint8Array {
   count.writeUInt32LE(comments.length);
   parts.push(count);
   for (const c of comments) field(c);
-  parts.push(Buffer.from([1])); // the framing bit
+  if (codec === "vorbis") parts.push(Buffer.from([1])); // the framing bit
   return Buffer.concat(parts);
 }
 
-/** The Vorbis comment header of an Ogg Vorbis file. */
+/** The comment header of an Ogg Vorbis or Ogg Opus file. */
 export function readVorbisComments(bytes: Uint8Array): VorbisComments {
-  return parseComment(headers(bytes).packets[1]);
+  const { codec, packets } = headers(bytes);
+  return parseComment(packets[1]!, codec);
 }
 
 /** The value of the first comment named `name` (case-insensitive, as Vorbis field names are). */
@@ -204,9 +251,11 @@ function rewriteHeaders(
   const parsed = headers(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const stream = serial ?? view.getUint32(parsed.pages[0]!.start + 14, true);
-  const [id, comment, setup] = parsed.packets;
-  const newComment = edit ? buildComment(edit(parseComment(comment))) : comment;
-  const out = [...lace([id], 0x02), ...lace([newComment, setup], 0)];
+  const [id, comment, ...rest] = parsed.packets as [Uint8Array, Uint8Array, ...Uint8Array[]];
+  const newComment = edit
+    ? buildComment(edit(parseComment(comment, parsed.codec)), parsed.codec)
+    : comment;
+  const out = [...lace([id], 0x02), ...lace([newComment, ...rest], 0)];
   for (const page of parsed.pages.slice(parsed.audioPage))
     out.push(bytes.slice(page.start, page.end));
   return Buffer.concat(out.map((page, sequence) => stamp(page, stream, sequence)));
