@@ -30,14 +30,16 @@ function commit(dir: string, files: Record<string, string>) {
   return git(dir, "rev-parse", "HEAD");
 }
 
-/** A fixture repository whose base commit is also its `origin/main`, then one change on top. */
-function fixture(change: Record<string, string>) {
+/** A fixture repository: a base commit, one change on top, and `origin/main` at the base or at a commit `main` adds after it. */
+function fixture(change: Record<string, string>, main?: Record<string, string>) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-budget-")));
   dirs.push(dir);
   git(dir, "init", "-q");
   const base = commit(dir, { "src/a.ts": lines(10), "test/a.test.ts": lines(10) });
-  git(dir, "update-ref", "refs/remotes/origin/main", base);
-  commit(dir, change);
+  const head = commit(dir, change);
+  git(dir, "checkout", "-q", "--detach", base);
+  git(dir, "update-ref", "refs/remotes/origin/main", main ? commit(dir, main) : base);
+  git(dir, "checkout", "-q", head);
   return { dir, base };
 }
 
@@ -62,7 +64,10 @@ test("a change within 0.5 × production + 150 test lines passes against PENDULUM
 });
 
 test("a change one test line over the budget fails, measured from the merge-base with origin/main", () => {
-  const { dir } = fixture({ "src/a.ts": "", "test/b.test.ts": lines(151) });
+  const { dir } = fixture(
+    { "src/a.ts": "", "test/b.test.ts": lines(151) },
+    { "test/main.test.ts": lines(400) },
+  );
   const run = budget(dir);
   assert.equal(run.status, 1, run.output);
   assert.match(run.output, /over budget: net test lines 151, net production lines -10, limit 150/);
