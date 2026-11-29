@@ -41,15 +41,15 @@ Only a person:
 
 To make a subject's references from photos, run `turnaround --dry-run --json` with `--subject` and each `--photo`, then `turnaround --json` once the person confirms the spend. Show the person `contact.png` in the run directory; they `pick --run <run> --candidate <id>` (no `--target`; it needs a person even under headless settings), which writes the views and the subject's identity lock into the bible. Later `stage`, `generate-sheet` and `plan` of that subject send the views as references; `import` and `generate-sheet` of a sheet, `apply` of a character plan, `look-dev`, `audit` and `identity-eval` score against the lock (a 2D `stage` does not), and a `character-3d` `stage` reads them as its approved turnaround and scores against the lock. Photos are read where they are and go only to the edit route's provider; what a photo shows is the person's responsibility, since the prompt policy cannot judge an image. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
-## Batch picks
-
-When several runs wait for a pick, send the person each run's contact sheet and ask for their choices in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?}`. The person confirms the one form with one tap. You never answer it and never confirm for the person; headless settings are the operator's. A failing entry writes nothing for the whole batch, so fix it and call again. Every other pick stays a person's.
-
 Once a person has picked, they review with `review`, approve with `approve` (never under headless settings), adopt hand edits with `library adopt` and edit cards with `card edit`; agents run none of the confirmed ones.
 
 To suggest metadata without changing a card, use `card describe <address> --propose` after checking its `--dry-run` forecast. Give the resulting proposal path and suggested fields to the person. They apply a description, vocabulary labels or both with `card accept <proposal> --field description` and/or `--field labels`, through human confirmation. Unselected fields keep their values; conflicting edits, stale media and labels outside the current vocabulary are refused.
 
 To set up a target repository, run `init`, then walk the person through the steps it returns: the key recipe for their harness, `settings_change` for the caps and the provider limit (the person confirms it), and `spend check`. Draft the bible with them from its `bibleQuestions`, and show them `providers`, where each route sends data. Then `bible describe` the bible before writing a brief, then `plan`, show the plan to the human, and `apply` it once they approve. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md) for the brief, run settings and target template formats.
+
+## Batch picks
+
+When several runs wait for a pick, send the person each run's contact sheet and ask for their choices in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?}`. The person confirms the one form with one tap. You never answer it and never confirm for the person; headless settings are the operator's. A failing entry writes nothing for the whole batch, so fix it and call again. Every other pick stays a person's.
 
 ## Commands
 
