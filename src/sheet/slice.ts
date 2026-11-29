@@ -25,12 +25,19 @@ const EXCLUDE_FRINGE = 2;
 /** Ratio between neighbouring areas (largest first) that separates figures from labels. */
 export const SIZE_DROP = 3;
 
-/** The default share of the largest figure (or, judged alone, of a cell) under which a part is a speck. */
+/** The default share of the largest figure under which a part is a label or speck. */
 export const LABEL_FRACTION = 0.04;
 
+/**
+ * The share of a cell's area under which, judged alone, its largest part is a speck: 0.5%, about
+ * 2,600 px of a 512x1024 cell, well above matte noise and well below any real figure (owner
+ * decision, #645; docs/decisions.md).
+ */
+export const SPECK_FRACTION = 0.005;
+
 /** The smallest area, in px, a component needs to be a figure when a cell is judged alone. */
-export function speckBound(cellArea: number, labelFraction = LABEL_FRACTION): number {
-  return labelFraction * cellArea;
+export function speckBound(cellArea: number): number {
+  return SPECK_FRACTION * cellArea;
 }
 
 /** A figure this many times the median figure's area may be touching figures merged into one. */
@@ -603,9 +610,7 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
   const figures: SlicedFigure[] = [];
   const empty = new Map<string, string>();
   for (const { row, column, box, bg, parts } of cells) {
-    const cellCutoff = ctx.cellAlone
-      ? speckBound(box.width * box.height, ctx.labelFraction)
-      : cutoff;
+    const cellCutoff = ctx.cellAlone ? speckBound(box.width * box.height) : cutoff;
     const { figures: big, merged } = assign(parts, cellCutoff, ctx.verdicts, "cell");
     const main = big.sort((a, b) => b.pixels.length - a.pixels.length)[0];
     if (!main) {

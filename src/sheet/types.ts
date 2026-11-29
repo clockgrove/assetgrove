@@ -69,7 +69,7 @@ export interface SliceOptions {
   labelFraction?: number;
   /**
    * Only with a given grid: each cell's figure is judged on that cell alone. Its largest part
-   * counts when it is at least `labelFraction` of the cell's area, and the other cells' figures
+   * counts when it is at least the speck bound, 0.5% of the cell's area, and the other cells' figures
    * play no part.
    */
   cellAlone?: boolean;

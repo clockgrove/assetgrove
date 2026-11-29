@@ -439,12 +439,11 @@ test("a flat subject gets a three-view sheet in three cells, and its lock takes 
   const layout = turnaroundLayout(bounds);
   assert.deepEqual(layout.views, ["front", "three-quarter", "back"]);
   assert.equal(layout.columns * layout.rows, 3);
-  // The limit is a side view at the speck bound (0.2 m deep at 2.4 x 1.2 m), and it is not flat.
-  const limit = { widthM: 2.4, heightM: 1.2, depthM: 0.2 };
+  // The limit is a depth of a tenth of the width (0.24 m at 2.4 m wide), and it is not flat.
+  const limit = { widthM: 2.4, heightM: 1.2, depthM: 0.24 };
   assert.equal(isFlatSubject(limit), false);
-  assert.equal(isFlatSubject({ ...limit, depthM: 0.19 }), true);
-  assert.equal(isFlatSubject({ ...limit, depthM: 0.21 }), false);
-  assert.equal(turnaroundLayout({ ...limit, depthM: 0.21 }).views, undefined);
+  assert.equal(isFlatSubject({ ...limit, depthM: 0.23 }), true);
+  assert.equal(turnaroundLayout(limit).views, undefined);
   const sheet = createFlat(createRaster(192, 216));
   for (let cell = 0; cell < 3; cell++)
     for (let y = 16; y < 56; y++)
@@ -491,6 +490,28 @@ test("a counter's bounds get four views, not a three-view sheet", () => {
   const layout = turnaroundLayout(counter);
   assert.equal(layout.views, undefined);
   assert.deepEqual([layout.columns, layout.rows], [2, 2]);
+});
+
+test("a post gets four views, and its slender figures are not empty cells", () => {
+  const post = { widthM: 0.1, heightM: 3, depthM: 0.1 };
+  assert.equal(isFlatSubject(post), false);
+  const layout = turnaroundLayout(post);
+  assert.equal(layout.views, undefined);
+  assert.equal(layout.size, "1024x1536");
+  // A quarter of the tall sheet: 6 x 150 px figures, under the slicer's label fraction of a cell.
+  const sheet = createFlat(createRaster(256, 384));
+  for (let cell = 0; cell < 4; cell++) {
+    const x0 = (cell % 2) * 128 + 61;
+    const y0 = Math.floor(cell / 2) * 192 + 21;
+    for (let y = 0; y < 150; y++)
+      for (let x = 0; x < 6; x++) setPixel(sheet, x0 + x, y0 + y, [40, 36, 44, 255]);
+  }
+  const cut = cutTurnaround(sheet, style, { layout: { columns: 2, rows: 2 } });
+  assert.deepEqual(
+    cut.reasons.filter((r) => r.check === "turnaround-cell" && !r.passed),
+    [],
+  );
+  assert.equal(Object.keys(cut.views).length, 4);
 });
 
 test("a side cell whose figure is a third of the front's area passes the empty-cell check", () => {
