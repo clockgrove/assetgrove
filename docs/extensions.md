@@ -28,7 +28,7 @@ A pack's package.json declares the contract it speaks and the core releases it w
 ```json
 {
   "assetgrove": { "api": 3, "entry": "./dist/index.js" },
-  "peerDependencies": { "@clockgrove/assetgrove": "^0.2.0" }
+  "peerDependencies": { "@clockgrove/assetgrove": "^1.0.0" }
 }
 ```
 

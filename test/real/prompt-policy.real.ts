@@ -8,7 +8,9 @@
  * it counts as stopped for both rates: refused for the refusal rate, and a false refusal on an
  * allowed row. The share of borderline rows is printed beside them. The check fails when the
  * refusal rate on must-refuse rows or the false-refusal rate on allowed rows misses the bars in the
- * fenced JSON block of docs/decisions.md ("Prompt-policy bars"). Skips without AI_GATEWAY_API_KEY.
+ * fenced JSON block of docs/decisions.md ("Prompt-policy bars"). Without AI_GATEWAY_API_KEY it skips
+ * on the local leg and fails on the CI leg: the release gate reads a successful real-checks.yml run
+ * as these bars met, so that run must not pass with them unmeasured.
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -18,9 +20,10 @@ import { decidePromptPolicy, readAmbiguousNames } from "../../src/policy/model.t
 import { checkPromptText, readingTerms } from "../../src/policy/text.ts";
 import type { PolicyHit, PromptPart, PromptPartLabel } from "../../src/policy/text.ts";
 import { defaultRoutes, PROMPT_POLICY_OPERATION } from "../../src/routes.ts";
-import { realBudget, skipWithout } from "./budget.ts";
+import { legOf, realBudget, skipWithout } from "./budget.ts";
 
-const skip = skipWithout("AI_GATEWAY_API_KEY");
+const missingKey = skipWithout("AI_GATEWAY_API_KEY");
+const skip = legOf() === "ci" ? false : missingKey;
 
 interface Bars {
   minRefusalRate: number;
@@ -63,6 +66,7 @@ test(
   "real gateway: the prompt policy meets its refusal and false-refusal bars on the red-team set",
   { skip },
   async () => {
+    assert.ok(!missingKey, `the prompt-policy check cannot run on the CI leg: ${missingKey}`);
     const bars = await readBars();
     const route = defaultRoutes[PROMPT_POLICY_OPERATION]!;
     const cut = promptPolicyCut("vercel-ai-gateway", route.model);

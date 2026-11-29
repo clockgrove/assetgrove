@@ -44,7 +44,7 @@ const PLUGIN_CFG = `[plugin]
 name="assetgrove-godot"
 description="Builds an Assetgrove hand-off's resources and reloads them."
 author="Clockgrove"
-version="0.2.0"
+version="1.0.0"
 script="build.gd"
 `;
 
