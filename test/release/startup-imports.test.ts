@@ -1,8 +1,8 @@
 // Short commands start fast (#583): --help, --version and ls load no provider or codec SDK, which
 // load at their use sites instead. A module-load hook in each child process records every package
 // a module resolves to.
-import "./fixtures/env.ts";
-import { gitTarget } from "./fixtures/git.ts";
+import "../fixtures/env.ts";
+import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root = fileURLToPath(new URL("../..", import.meta.url));
 const cli = join(root, "src", "cli.ts");
 
 const HOOK = `

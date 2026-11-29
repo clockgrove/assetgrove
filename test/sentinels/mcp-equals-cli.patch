@@ -1,4 +1,4 @@
-Must fail: test/mcp.test.ts
+Must fail: test/release/mcp.test.ts
 --- a/src/mcp.ts
 +++ b/src/mcp.ts
 @@ -540 +540 @@

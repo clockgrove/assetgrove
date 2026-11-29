@@ -1,3 +1,10 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "decision": "2026-11-28, issue #596",
+      "reason": "The suite manifest this issue's acceptance requires; one entry per test file, data not test code, so its size follows the number of test files, not the testing a change adds.",
+      "lines": 284,
+      "paths": ["test/suites.json"]
+    }
+  ]
 }

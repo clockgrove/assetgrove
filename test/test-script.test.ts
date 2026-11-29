@@ -46,12 +46,12 @@ test("pnpm test turns on the compile cache and bounds test concurrency", () => {
     "--test-concurrency=4",
     "test/a.test.ts",
   ]);
-  // An option is passed to Node and still runs every file: CI's shard runs through this script.
+  // An option is passed to Node and still runs the change suite: CI's shard runs through this script.
   assert.deepEqual(testInvocation(["--test-shard=1/2"], {}, 8, temp).args, [
     "--test",
     "--test-concurrency=4",
     "--test-shard=1/2",
-    "test/**/*.test.ts",
+    "test/*.test.ts",
   ]);
 
   // --release runs the release files, --all both suites; Node flags pass through before the files.
