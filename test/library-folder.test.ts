@@ -24,6 +24,7 @@ import {
   emptyReview,
   type AnnotationInput,
 } from "../src/library/review.ts";
+import { bibleLines } from "../src/library/write.ts";
 
 const FOLDERS = ["props", "characters", "ui"];
 const ASSETS: IndexAsset[] = [
@@ -311,4 +312,6 @@ test("indexes and logs read CRLF text as they read LF text", () => {
   assert.ok(lines.length > 0);
   assert.deepEqual(logLinesFor(crlf(log), ids), lines);
   assert.deepEqual(logLinks(crlf(log)), logLinks(log));
+  assert.equal(bibleLines(log).length, 1);
+  assert.deepEqual(bibleLines(crlf(log)), bibleLines(log));
 });

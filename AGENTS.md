@@ -49,9 +49,9 @@ A change (pull request and merge queue) runs the suite on Linux only. The releas
 
 Reason: a failure only macOS or Windows shows is not seen until the release suite runs, possibly days later.
 
-Two of these conventions are reproduced on Linux, so a change's tests catch them:
+Two of these conventions are reproduced on Linux:
 
-- A symlinked temp folder: `pnpm test` (`scripts/test.ts`) runs the suite with `TMPDIR` pointing at a symlink to the real temp folder, as macOS's `/var` → `/private/var` does. A comparison of a typed path with a real one then fails on Linux too. Set `ASSETGROVE_TEST_REAL_TMP=1` to run on the real temp folder.
+- A symlinked temp folder: `scripts/test.ts`, which `pnpm test` and `pnpm test:touched` run, runs the suite with `TMPDIR` pointing at a symlink to the real temp folder, as macOS's `/var` → `/private/var` does. A comparison of a typed path with a real one then fails on Linux too. Set `ASSETGROVE_TEST_REAL_TMP=1` to run on the real temp folder. CI's change suite gets the link only when its Test step runs `node scripts/test.ts --test-shard=…`; until then the Godot doctor's regression test makes its own link.
 - CRLF line endings: each parser of a text format Assetgrove reads back has a test that gives it CRLF input. These are `project.godot`, `.tres` and `.import`, cards, folder logs and indexes, and bibles. A new parser of a file a person or an engine may write gets one too.
 
 Others stay macOS- or Windows-only and are caught only by the release suite: Windows 8.3 short names, signals (Windows has no POSIX signals), and terminal behaviour (the console, TTY detection and colour).

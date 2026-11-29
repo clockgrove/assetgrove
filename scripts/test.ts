@@ -1,5 +1,6 @@
 // The offline suite: `pnpm test` runs every test/**/*.test.ts (CI runs it on Linux); `pnpm test
-// <file>...` runs only the files named. Pendulum's local validation runs `pnpm test:touched`
+// <file>...` runs only the files named; an argument starting with `-` (CI's `--test-shard=i/n`) is a
+// Node option, not a file. Pendulum's local validation runs `pnpm test:touched`
 // (scripts/test-touched.ts), which calls this with the files a branch changed.
 //
 // Node's compile cache is on (NODE_COMPILE_CACHE, under the OS temp folder unless already set), so the
@@ -34,11 +35,15 @@ export function testInvocation(
   const concurrency = /^[1-9][0-9]*$/.test(override)
     ? Number(override)
     : Math.max(1, Math.min(4, cores - 1));
+  // Options (CI's --test-shard=i/n) go to Node; with no file named, every test file runs.
+  const options = files.filter((arg) => arg.startsWith("-"));
+  const named = files.filter((arg) => !arg.startsWith("-"));
   return {
     args: [
       "--test",
       `--test-concurrency=${concurrency}`,
-      ...(files.length > 0 ? files : ["test/**/*.test.ts"]),
+      ...options,
+      ...(named.length > 0 ? named : ["test/**/*.test.ts"]),
     ],
     env: {
       ...env,

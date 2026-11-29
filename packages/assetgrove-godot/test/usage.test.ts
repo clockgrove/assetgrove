@@ -290,6 +290,24 @@ test("a UID in a .uid sidecar, a folder path and a sub-resource path are not unr
   }
 });
 
+test("a CRLF scene parses as its LF text", () => {
+  const scene = [
+    `[gd_scene format=3 uid="uid://b1lvl"]`,
+    `[ext_resource type="Texture2D" uid="uid://b1fern" path="res://fern.png" id="1"]`,
+    `[node name="Level" type="Node2D"]`,
+    `[node name="Sprite" type="Sprite2D" parent="."]`,
+    `texture = ExtResource("1")`,
+    `metadata/portrait = "res://fern.png"`,
+    "",
+  ].join("\n");
+  const parse = (text: string) => parseText(new TextEncoder().encode(text));
+  const lf = parse(scene);
+  assert.equal(lf.uid, "uid://b1lvl");
+  assert.equal(lf.externals?.[0]?.uses.length, 1);
+  assert.equal(lf.literals?.length, 1);
+  assert.deepEqual(parse(scene.replaceAll("\n", "\r\n")), lf);
+});
+
 test("a long line of repeated text parses in linear time", () => {
   const started = performance.now();
   const lines = [

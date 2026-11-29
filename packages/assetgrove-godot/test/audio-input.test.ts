@@ -317,20 +317,25 @@ test("an existing randomizer reaches scratch with its UID and the streams it hol
   assert.deepEqual(input.imports, ["res://audio/step-01.wav", "res://audio/step-02.ogg"]);
 });
 
-test("an existing randomizer with a script is refused before Godot runs", async () => {
-  const seen: ToolRunOptions[] = [];
-  const target = {
-    "game/step.tres": `[gd_resource type="AudioStreamRandomizer" format=3]\n[ext_resource type="Script" path="res://x.gd" id="1"]\n`,
-  };
-  await assert.rejects(
-    write(
-      context(member(1), scripted(seen)),
-      parse({ project: "game", randomizer: "game/{subject}.tres" }),
-      targetOf(target),
-    ),
-    { code: "invalid_input", message: /carries a script/ },
-  );
-  assert.equal(seen.length, 0);
+test("an existing randomizer with a script is refused before Godot runs, LF or CRLF", async () => {
+  const head = `[gd_resource type="AudioStreamRandomizer" format=3]`;
+  for (const [eol, code] of [
+    ["\n", `[ext_resource type="Script" path="res://x.gd" id="1"]`],
+    ["\r\n", `[ext_resource type="Script" path="res://x.gd" id="1"]`],
+    ["\r\n", `script = ExtResource("1")`],
+  ]) {
+    const seen: ToolRunOptions[] = [];
+    const target = { "game/step.tres": `${head}${eol}${code}${eol}` };
+    await assert.rejects(
+      write(
+        context(member(1), scripted(seen)),
+        parse({ project: "game", randomizer: "game/{subject}.tres" }),
+        targetOf(target),
+      ),
+      { code: "invalid_input", message: /carries a script/ },
+    );
+    assert.equal(seen.length, 0);
+  }
 });
 
 test("the check names the Ogg's .import settings that disagree with the delivered version", async () => {
