@@ -9,7 +9,7 @@ import { checkedVocabulary, labelFilters } from "../library/labels.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { keyValue } from "../env.ts";
 import type { Env } from "../env.ts";
@@ -267,7 +267,7 @@ async function hostedPlan(
   const work = await buildWorkPlan(spec, args, {
     inputs: [],
     jobs,
-    capUsd: runCap(args.cap, ctx.settings),
+    ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(providers, jobs),
     providers,
     candidates: 0,
@@ -499,7 +499,7 @@ async function prepareOutliers(args: FindArgs & { outliers: string }, ctx: RunCo
   const work = await buildWorkPlan(findCommand, args, {
     inputs: [],
     jobs,
-    capUsd: runCap(args.cap, ctx.settings),
+    ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(providers, jobs),
     providers,
     candidates: 0,

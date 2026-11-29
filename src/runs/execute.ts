@@ -30,7 +30,7 @@ import {
   startRunReconcile,
 } from "../reconcile.ts";
 import type { ReconcileContext, ReconcileEntry, RunReconcile } from "../reconcile.ts";
-import { Budget } from "../budget.ts";
+import { Budget, capFromClause } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { checkPromptModel } from "../policy/model.ts";
 import type { PromptPart, PromptPolicyRecord } from "../policy/text.ts";
@@ -91,8 +91,9 @@ function refused(
   code: "cap_refused" | "run_in_progress" | "spend_hold",
   message: string,
   exitCode: number,
+  fields: Record<string, unknown> = {},
 ) {
-  return { exitCode, fields: {}, human: "", error: { code, message } } satisfies Outcome;
+  return { exitCode, fields, human: "", error: { code, message } } satisfies Outcome;
 }
 
 /** The fields every executed run adds to its command's result. */
@@ -266,8 +267,13 @@ export async function executeRun(options: {
   if (plan.forecastUsd > plan.capUsd + 1e-9)
     return refused(
       "cap_refused",
-      `refused: the forecast $${plan.forecastUsd.toFixed(4)} exceeds the $${plan.capUsd.toFixed(2)} cap`,
+      `refused: the forecast $${plan.forecastUsd.toFixed(4)} exceeds the $${plan.capUsd.toFixed(2)} cap${capFromClause(plan.capSource)}`,
       3,
+      {
+        forecastUsd: plan.forecastUsd,
+        capUsd: plan.capUsd,
+        ...(plan.capSource && { capSource: plan.capSource }),
+      },
     );
   // A paid run first retries pending reconcile lookups, then is refused while a spend hold is not
   // acknowledged (src/reconcile.ts), unless it had submitted jobs: it collects those, which spends

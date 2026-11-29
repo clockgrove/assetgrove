@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { declarationOption, readJson, loadProfile } from "../inputs.ts";
@@ -103,7 +103,7 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
   const provider = await providerSet(args.providerScript, ctx);
   const routes = provider.routes;
   const config = resolveMaterialProfile(profile.value.style?.materials);
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   new Budget(capUsd);
   const needed = new Set(config.channels);
   if (needed.has("normal") && derivation.value.maps?.normal?.method === "height-derived-normal")
@@ -135,6 +135,7 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
     },
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(provider, jobs),
     providers: provider,
     candidates: 1,

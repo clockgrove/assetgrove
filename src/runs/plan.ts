@@ -9,6 +9,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { plannedCallParameters } from "../call-parameters.ts";
 import type { CallParameters, PlannedCallParameters } from "../call-parameters.ts";
 import { bibleReferences, loadBible } from "../bible.ts";
+import type { CapSource } from "../budget.ts";
 import { InputError } from "../errors.ts";
 import type { JsonSchemaObject } from "../commands/types.ts";
 import {
@@ -52,6 +53,8 @@ export interface WorkPlan {
   /** The sum of every job's `count × estimatedCostUsd`. */
   forecastUsd: number;
   capUsd: number;
+  /** Where the cap came from, when the command says. Not part of the request digest. */
+  capSource?: CapSource;
   /** Whether a job's provider is billed. */
   paid: boolean;
   /** Each input file's argument name and the sha256 of its bytes. */
@@ -274,6 +277,7 @@ export interface WorkPlanParts {
   inputs: readonly string[];
   jobs: readonly PlanJob[];
   capUsd: number;
+  capSource?: CapSource;
   /** Whether the provider of a job bills (`billing.paid`); see `paidOf`. */
   paid: boolean;
   /**
@@ -515,6 +519,7 @@ export async function buildWorkPlan(
     candidates: parts.candidates,
     forecastUsd,
     capUsd: parts.capUsd,
+    ...(parts.capSource && { capSource: parts.capSource }),
     paid: parts.paid || paidBy(parts.providers, policyJobs),
     inputs,
     options,

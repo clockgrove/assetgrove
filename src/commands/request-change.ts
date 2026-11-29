@@ -21,7 +21,7 @@ import { choiceLoops, defaultAnchor, profileFrame } from "../animation/run.ts";
 import { qaStyle } from "../animation/commands.ts";
 import { fixFrame } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
-import { Budget, BudgetExceededError, runCap } from "../budget.ts";
+import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, RefusingCaller } from "../calls.ts";
 import {
   compareRasters,
@@ -240,7 +240,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const sourceCandidate = source.candidates.find((candidate) => candidate.id === version.candidate);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   let job: Job;
   let jobs: PlanJob[];
   // Text a prompt carries besides the region notes: a frame fix names the family and the subject
@@ -431,6 +431,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     promptText: [...regions.map((r) => r.note), ...promptText],
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates,

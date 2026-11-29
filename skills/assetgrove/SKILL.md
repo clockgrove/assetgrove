@@ -47,7 +47,7 @@ To set up a target repository, run `init`, then walk the person through the step
 
 ## Commands
 
-Every command, with its options and the MCP tool that serves it, is in [the command reference](references/commands.md). Paid commands reserve every call against their `--cap` (USD) and against the spend ledger (see [Environment](#environment)). Commands that stage write under `.assetgrove/` in the working directory by default; only `init`, `bible preset`, `migrate`, `pick` and `write-families` write into the target.
+Every command, with its options and the MCP tool that serves it, is in [the command reference](references/commands.md). Paid commands reserve every call against the run's cap (see [Environment](#environment)) and against the spend ledger (see [Environment](#environment)). Commands that stage write under `.assetgrove/` in the working directory by default; only `init`, `bible preset`, `migrate`, `pick` and `write-families` write into the target.
 
 ## Hand-off presets
 
@@ -87,7 +87,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 - The key stays in the server's env, never the agent's shell. The per-harness key recipe is `docs/keys.md` in the repository.
 - `TRIPO_API_KEY`: the Tripo key, from the environment only, for the 3D calls of a `character-3d` stage.
 - `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls cost nothing and the ledger neither counts nor refuses them; `--cap` still applies.
-- The developer settings set the caps: `caps.runUsd` (`--cap` may only lower it), `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`, $5, $10 and $5 by default. Every paid call is recorded in the ledger `<stateDir>/spend.jsonl`, and a call that would cross a cap is refused with exit 3. A target profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the daily and work-item caps. `--dry-run` shows the spend left under each.
+- The developer settings set the caps: `caps.runUsd` (`--cap`, a run options file's `capUsd` and a command's own lower default may only lower it; the lowest applies and is reported as `capSource`: `settings`, `flag`, `runOptions` or `command`; only a person raises it), `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`, $5, $10 and $5 by default. Every paid call is recorded in the ledger `<stateDir>/spend.jsonl`, and a call that would cross a cap is refused with exit 3. A target profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the daily and work-item caps. `--dry-run` shows the spend left under each.
 - A paid call to a provider whose settings entry declares no `limit` is refused with exit 3 (`provider_limit_undeclared`). `spend check` compares declared limits with the provider's balance; `settings check` validates the settings.
 - Name the work item with `--work-item` or `ASSETGROVE_WORK_ITEM`. With no work item, only the daily cap applies.
 

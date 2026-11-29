@@ -10,7 +10,7 @@ import {
 import { FLICKER_LOG, formatReport } from "../animation/run.ts";
 import { InputError } from "../errors.ts";
 import { specForQa, loadProfile } from "../inputs.ts";
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { dryRunOutcome, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -47,7 +47,7 @@ interface AnimationQaArgs {
 
 /** The plan step: the strips, their flicker and holes calls and the WorkPlan, with no call made. */
 async function prepare(args: AnimationQaArgs, ctx: RunContext) {
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const vision = !args.noVision;
@@ -105,6 +105,7 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     promptText: jobs.length > 0 ? [args.family, args.subject].filter((t) => t !== undefined) : [],
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: 0,

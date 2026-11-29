@@ -65,6 +65,7 @@ async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
     inputs: ["plan"],
     jobs: forecast.jobs,
     capUsd: forecast.capUsd,
+    ...(forecast.capSource && { capSource: forecast.capSource }),
     paid: paidBy(providers, forecast.jobs),
     providers,
     candidates: forecast.candidates,

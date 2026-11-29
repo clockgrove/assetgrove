@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { bindProvenance } from "../provenance-binding.ts";
 import { writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { compareRasters, comparisonFields, writeCompareSheet } from "../compare.ts";
 import type { CompareRow } from "../compare.ts";
@@ -90,7 +90,7 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
   const providers = await providerSet(args.providerScript, ctx);
   const route = providers.routes["edit"];
   if (!route) throw new InputError('no model route for operation "edit"');
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const jobs = [jobOf("edit", route, count)];
   const file = join(resolve(args.run), candidate.file);
   const work = await buildWorkPlan(varyCommand, args, {
@@ -99,6 +99,7 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
     reads: { candidate: file },
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: count,

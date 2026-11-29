@@ -16,7 +16,7 @@ import {
 } from "../library/suggestions.ts";
 import { canonicalLabels, checkedVocabulary, editLabels } from "../library/labels.ts";
 import { join, resolve } from "node:path";
-import { Budget, runCap } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
@@ -277,7 +277,7 @@ async function prepareDescribe(args: CardDescribeArgs, ctx: RunContext) {
       ),
     },
     jobs,
-    capUsd: runCap(args.cap, ctx.settings),
+    ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(provider, jobs),
     providers: provider,
     candidates: 0,

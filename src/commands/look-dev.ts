@@ -1,7 +1,7 @@
 import { basename, dirname } from "node:path";
 import { readJson, readModel, loadProfile, loadStyleBible } from "../inputs.ts";
 import { lookDev, lookdevViewCalls, planLookdev } from "../model3d/lookdev/command.ts";
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
 import { lookdevSettings } from "../model3d/lookdev/settings.ts";
@@ -45,7 +45,11 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   checkSpecValues(profile.value, spec.value);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const capUsd = runCap(args.cap, ctx.settings, planLookdev(profile.value, routes).capUsd);
+  const { capUsd, capSource } = runCapParts(
+    args.cap,
+    ctx.settings,
+    planLookdev(profile.value, routes).capUsd,
+  );
   // The view calls of the references that declare no view are part of the forecast.
   const plan = planLookdev(
     profile.value,
@@ -72,6 +76,7 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
     ],
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: 1,

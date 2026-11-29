@@ -2,7 +2,7 @@ import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { resolve } from "node:path";
 import type { GenerationBrief } from "../planning.ts";
 import { readJson, lockFor, loadProfile, loadStyleBible } from "../inputs.ts";
-import { runCap } from "../budget.ts";
+import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
@@ -52,7 +52,7 @@ interface GenerateSheetArgs {
 
 /** Generate-sheet's plan step: its inputs, providers, planned calls and WorkPlan, with no call. */
 async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
-  const capUsd = runCap(args.cap, ctx.settings);
+  const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   // Checked before the sheet is paid for; the import checks it again.
   if (args.maxHalo !== undefined && !(args.maxHalo >= 0 && args.maxHalo <= 1))
     throw new InputError(
@@ -130,6 +130,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     ],
     jobs,
     capUsd,
+    capSource,
     paid: paidBy(providers, jobs),
     providers,
     candidates: 1,

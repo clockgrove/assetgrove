@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import { BudgetExceededError } from "../budget.ts";
+import { BudgetExceededError, capFromClause } from "../budget.ts";
 import { EXIT, InputError, ProviderError } from "../errors.ts";
 import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
@@ -139,7 +139,7 @@ export function dryRunOutcome(
   if (work.forecastUsd > work.capUsd + 1e-9)
     return refusal(
       "cap_refused",
-      `forecast ${usd(work.forecastUsd)} exceeds the $${work.capUsd.toFixed(2)} cap`,
+      `forecast ${usd(work.forecastUsd)} exceeds the $${work.capUsd.toFixed(2)} cap${capFrom(work)}`,
       fields,
       text,
     );
@@ -153,6 +153,11 @@ export function dryRunOutcome(
   return { exitCode: 0, fields, human: text };
 }
 
+/** Where a WorkPlan's cap came from, as a clause for the cap line; empty when unknown. */
+function capFrom(work: WorkPlan): string {
+  return capFromClause(work.capSource);
+}
+
 /** A WorkPlan's jobs as dry-run text, for a command with no plan text of its own. */
 export function formatWork(command: string, work: WorkPlan): string {
   const calls = work.jobs.reduce((n, j) => n + j.count, 0);
@@ -161,7 +166,7 @@ export function formatWork(command: string, work: WorkPlan): string {
     ...work.jobs.map(
       (j) => `  ${j.operation}  ${j.model}  ${j.count} x ~${usd(j.estimatedCostUsd)}`,
     ),
-    `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap` +
+    `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap${capFrom(work)}` +
       (work.forecastUsd <= work.capUsd + 1e-9 ? "" : " (over the cap)"),
   ].join("\n");
 }
@@ -213,7 +218,7 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
 export function formatRun(run: RunRecord, runDir: string): string {
   const lines = [
     `run ${run.runId}: ${run.candidates.length} of ${run.requested} candidates passed QA` +
-      ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap)`,
+      ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
     `staged in ${runDir}`,
   ];
   if (run.stopped) lines.push(`stopped early: ${run.stopped}`);

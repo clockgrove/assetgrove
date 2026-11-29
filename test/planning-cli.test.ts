@@ -197,13 +197,62 @@ test("CLI apply has no --auto-approve, generates under its confirmation, stale t
   assert.equal(await readFile(f.events, "utf8"), before);
 });
 
-test("plan --settings is gone and run options hold no cap or route: each exits 2 invalid_input", async () => {
+test("a run options capUsd lowers the cap a plan reports and refuses, and never raises it", async () => {
+  const f = await setup();
+  writeSettings({ caps: { runUsd: 2, dailyUsd: 10, workItemUsd: 5 } });
+  const dry = [...f.args, "--dry-run"];
+  const baseline = await cli(["plan", ...dry]);
+  assert.equal(baseline.code, 0, baseline.stderr);
+  const baseWork = JSON.parse(baseline.stdout);
+  assert.equal(baseWork.capUsd, 2);
+  assert.equal(baseWork.capSource, "settings");
+
+  await writeFile(f.runOptions, JSON.stringify({ candidates: 1, strictness: 0.5, capUsd: 0 }));
+  const refused = await cli(["plan", ...dry]);
+  assert.equal(refused.code, 3, refused.stderr);
+  const body = JSON.parse(refused.stdout);
+  assert.equal(body.error.code, "cap_refused");
+  assert.equal(body.capUsd, 0);
+  assert.equal(body.capSource, "runOptions");
+  const real = await cli(["plan", ...f.args]);
+  assert.equal(real.code, 3, real.stderr);
+  const realBody = JSON.parse(real.stdout);
+  assert.equal(realBody.error.code, "cap_refused");
+  assert.equal(realBody.capUsd, 0);
+  assert.equal(realBody.capSource, "runOptions");
+  assert.match(realBody.error.message, /run options' capUsd/);
+  await assert.rejects(readFile(f.events), { code: "ENOENT" });
+
+  await writeFile(f.runOptions, JSON.stringify({ candidates: 1, strictness: 0.5, capUsd: 50 }));
+  const above = await cli(["plan", ...dry]);
+  assert.equal(above.code, 0, above.stderr);
+  const aboveWork = JSON.parse(above.stdout);
+  assert.equal(aboveWork.capUsd, 2);
+  assert.equal(aboveWork.capSource, "settings");
+  assert.equal(aboveWork.forecastUsd, baseWork.forecastUsd);
+  const planned = await cli(["plan", ...f.args]);
+  assert.equal(planned.code, 0, planned.stderr);
+  const applied = await cli([
+    "apply",
+    f.plan,
+    "--provider-script",
+    f.script,
+    "--out",
+    join(f.dir, "runs"),
+    "--json",
+  ]);
+  assert.equal(applied.code, 0, applied.stderr);
+  assert.equal(JSON.parse(applied.stdout).run.capUsd, 2);
+  writeSettings({});
+});
+
+test("plan --settings is gone and run options hold no route: each exits 2 invalid_input", async () => {
   const f = await setup();
   const withSettings = f.args.map((a) => (a === "--run-options" ? "--settings" : a));
   const gone = await cli(["plan", ...withSettings]);
   assert.equal(gone.code, 2, gone.stderr);
   assert.equal(JSON.parse(gone.stdout).error.code, "invalid_input");
-  for (const extra of [{ capUsd: 2 }, { modelRoute: { model: "x", estimatedCostUsd: 0 } }]) {
+  for (const extra of [{ modelRoute: { model: "x", estimatedCostUsd: 0 } }]) {
     await writeFile(f.runOptions, JSON.stringify({ candidates: 1, strictness: 0.5, ...extra }));
     const refused = await cli(["plan", ...f.args]);
     assert.equal(refused.code, 2, refused.stderr);
