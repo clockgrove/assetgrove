@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { loadBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { GATEWAY_DEFAULT_ROUTES, defaultRoutes, resolveRoutes } from "../../src/routes.ts";
@@ -146,27 +147,55 @@ test("a prop's prompt asks for it alone and leaves out the notes scoped to chara
     assert.ok(prop.includes(left));
 });
 
-test("a wide subject gets wide cells, and its sheet is cut on that grid", () => {
-  const layout = turnaroundLayout({ widthM: 2.4, heightM: 1, depthM: 1 });
-  assert.deepEqual(layout, { columns: 1, rows: 4, size: "1024x1536" });
+test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted inside their margins", async () => {
+  const { photoPath, runDir, world } = await arrange();
+  // Aspect 2.5: the 2.0 x 0.8 x 0.8 m bench of #638's live sample.
+  const bounds = { widthM: 2, heightM: 0.8, depthM: 0.8 };
+  const doc = await loadBible(
+    await syntheticBibleMd(world, (b) => {
+      b.subjects = { ...b.subjects, bench: { description: "a bench", kind: "prop", bounds } };
+    }),
+  );
   assert.equal(turnaroundLayout({ widthM: 1.5, heightM: 1, depthM: 1 }).size, "1536x1024");
   assert.deepEqual(turnaroundLayout(undefined), { columns: 2, rows: 2 });
-  // One column of four 192 x 72 cells, each holding a wide figure clear of its edges.
-  const sheet = createFlat(createRaster(192, 288));
+  // Four 96 x 64 cells, each holding a 2.5:1 figure inside its margin.
+  const sheet = createFlat(createRaster(192, 128));
   for (let cell = 0; cell < 4; cell++)
-    for (let y = 16; y < 56; y++)
-      for (let x = 16; x < 176; x++) setPixel(sheet, x, cell * 72 + y, [40, 36, 44, 255]);
-  const cut = cutTurnaround(sheet, style, { layout });
-  assert.ok(
-    cut.reasons.every((r) => r.passed),
-    JSON.stringify(cut.reasons),
-  );
-  for (const view of TURNAROUND_VIEWS) {
-    const raster = cut.views[view];
-    assert.ok(raster && raster.width > raster.height * 2, view);
-  }
-  // Cut as 2 x 2, the same sheet's figures cross their cells' edges.
-  assert.ok(cutTurnaround(sheet, style).reasons.some((r) => !r.passed));
+    for (let y = 17; y < 47; y++)
+      for (let x = 10; x < 86; x++)
+        setPixel(sheet, (cell % 2) * 96 + x, Math.floor(cell / 2) * 64 + y, [40, 36, 44, 255]);
+  const requests: ImageRequest[] = [];
+  const provider = new ScriptedProvider({
+    vision: () => {
+      throw new Error("a turnaround makes no vision call");
+    },
+    image: (request) => {
+      requests.push(request);
+      return { images: [{ mediaType: "image/png", bytes: encodePng(sheet) }], costUsd: 0.04 };
+    },
+    turnaroundSubject: () => ({ answer: { type: "choice", choice: "alone" }, costUsd: 0 }),
+  });
+  const record = await runTurnaround({
+    subject: "bench",
+    photos: await loadPhotos([photoPath]),
+    bible: styleBibleOf(doc),
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider,
+    capUsd: 1,
+    runDir,
+    candidates: 1,
+  });
+  assert.deepEqual(record.layout, { columns: 2, rows: 2, size: "1536x1024" });
+  assert.equal(requests[0]?.size, "1536x1024");
+  // The prompt gives the bench's own 2.5:1, not "fit the whole subject to" the 3:2 cell.
+  assert.match(requests[0]?.prompt ?? "", /its widest view is 2\.5:1 \(width:height\)/);
+  assert.doesNotMatch(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
+  assert.ok(record.candidates[0]?.passed, JSON.stringify(record.candidates[0]?.reasons));
+  const picked = await pickTurnaround({ runDir, candidate: "c1" });
+  assert.equal(picked.views.length, 4);
 });
 
 test("a clean sheet is cut into four passing views", () => {

@@ -121,8 +121,6 @@ export function layoutViews(layout: Pick<TurnaroundLayout, "views"> | undefined)
 /** The share of a cell's width and of its height kept clear on each side of a figure. */
 export const CELL_MARGIN = 0.1;
 
-/** Width over height at or above which a subject is wide enough for a single column of 4 cells. */
-const VERY_WIDE = 2;
 const WIDE = 1.25;
 const TALL = 0.8;
 
@@ -130,7 +128,6 @@ const TALL = 0.8;
 function turnaroundLayout4(bounds: SubjectBounds | undefined): TurnaroundLayout {
   if (bounds === undefined) return { columns: 2, rows: 2 };
   const aspect = Math.max(bounds.widthM, bounds.depthM) / bounds.heightM;
-  if (aspect >= VERY_WIDE) return { columns: 1, rows: 4, size: "1024x1536" };
   if (aspect >= WIDE) return { columns: 2, rows: 2, size: "1536x1024" };
   if (aspect <= TALL) return { columns: 2, rows: 2, size: "1024x1536" };
   return { columns: 2, rows: 2, size: "1024x1024" };
@@ -162,8 +159,9 @@ export function isFlatSubject(bounds: SubjectBounds): boolean {
 /**
  * The layout a subject's declared bounds call for: the cell's width over height is the wider of
  * its width and depth (the front and the side views show them) over its height. A wide subject
- * gets wide cells (3:2 in 2 x 2, or 8:3 in one column of 4 when it is twice as wide as it is
- * tall), a tall one tall cells (2:3), and anything else, or no bounds, today's 2 x 2. A flat
+ * gets wide cells (3:2 in 2 x 2, also when it is twice as wide as it is tall or more: the prompt
+ * then gives its declared width:height in place of fitting it to the cell's shape), a tall
+ * one tall cells (2:3), and anything else, or no bounds, today's 2 x 2. A flat
  * subject (`isFlatSubject`) has no side view worth a cell: it gets three cells for the front,
  * three-quarter and back views, stacked in one column when it is at least as wide as tall, else
  * side by side.
@@ -194,6 +192,28 @@ function cellShape(layout: TurnaroundLayout, routeSize: string | undefined): str
   return width > height
     ? `wider than tall, ${ratio} (width:height)`
     : `taller than wide, ${ratio} (width:height)`;
+}
+
+/**
+ * How the subject fills its cell. A subject wider than its cell (a very wide one in 3:2 cells)
+ * is told its widest view's declared width:height and drawn at that, at one scale that keeps
+ * every view inside the margin; any other is fitted to the cell's shape.
+ */
+function fitSentence(
+  layout: TurnaroundLayout,
+  bounds: SubjectBounds | undefined,
+  routeSize: string | undefined,
+  shape: string,
+): string {
+  const match = /^(\d+)x(\d+)$/.exec(layout.size ?? routeSize ?? "");
+  const cellAspect = match
+    ? Number(match[1]) / layout.columns / (Number(match[2]) / layout.rows)
+    : 1;
+  const aspect = bounds ? Math.max(bounds.widthM, bounds.depthM) / bounds.heightM : undefined;
+  if (aspect === undefined || aspect <= cellAspect * 1.1)
+    return `Each cell is ${shape}; fit the whole subject to that shape.`;
+  const ratio = `${Number(aspect.toFixed(1))}:1`;
+  return `Each cell is ${shape}. The subject is wider than its cell: its widest view is ${ratio} (width:height). Draw it at those proportions, never stretched taller to fill the cell, at one scale in every view, small enough that every view, the three-quarter view's depth in perspective included, stays inside the margin with clear room above and below.`;
 }
 
 /**
@@ -251,7 +271,7 @@ export function turnaroundPrompt(
     `Reference images 1 to ${photoCount} are photos of the subject. They may show it in a scene, among other things.`,
     `Draw the ${subject} alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the ${subject}, on the plain background.`,
     `Draw one sheet of ${grid}, holding ${views.length === 3 ? "three" : "four"} views of the subject in reading order (${order}): ${views.join(", ")}.${views.includes("side") ? " The side view shows the subject's own left side, in profile." : ""}`,
-    ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
+    ...(shape ? [fitSentence(layout, entry?.bounds, options.routeSize, shape)] : []),
     ...(geometry ? [geometry] : []),
     `The same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least ${percent}% of the cell's width clear on its left and right and ${percent}% of its height clear above and below the figure, never touching or crossed by the cell's edge.`,
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
