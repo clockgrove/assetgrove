@@ -1,0 +1,6 @@
+Must fail: test/core.test.ts
+--- a/src/budget.ts
++++ b/src/budget.ts
+@@ -168 +168 @@
+-    if (committed + amountUsd > this.capUsd + 1e-9) {
++    if (false && committed + amountUsd > this.capUsd + 1e-9) {

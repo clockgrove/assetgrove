@@ -107,12 +107,25 @@ async function checkSentinel(sentinel: Sentinel): Promise<string | undefined> {
 }
 
 /** Runs the pinned files and returns a problem for each pinned test that is absent or skipped. */
-async function checkPinned(pinned: Record<string, string[]>): Promise<string[]> {
+export async function checkPinned(pinned: Record<string, string[]>): Promise<string[]> {
   const seen = new Map<string, "pass" | "fail" | "skip">();
   const files = Object.keys(pinned);
   const missing = files.filter((file) => !existsSync(join(ROOT, file)));
   const stream = run({
     files: files.filter((file) => !missing.includes(file)).map((f) => join(ROOT, f)),
+    // Only the pinned tests run: each by its own name, the last part of its full name.
+    testNamePatterns: Object.values(pinned)
+      .flat()
+      .map(
+        (name) =>
+          new RegExp(
+            `^${name
+              .split(" > ")
+              .at(-1)!
+              .replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")}$`,
+            "u",
+          ),
+      ),
   });
   const parents = new Map<string, string[]>(); // per file, the suite names enclosing the next test
   for await (const event of stream) {

@@ -1,0 +1,6 @@
+Must fail: test/script-approval-window.test.ts
+--- a/src/providers/script.ts
++++ b/src/providers/script.ts
+@@ -32 +32 @@
+-  await requireApproval(identity, gate);
++  void requireApproval;

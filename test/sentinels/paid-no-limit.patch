@@ -1,0 +1,6 @@
+Must fail: test/provider-limit.test.ts
+--- a/src/limits.ts
++++ b/src/limits.ts
+@@ -41 +41 @@
+-  if (!billing.paid) return;
++  if (!billing.paid || billing.limit === undefined) return;

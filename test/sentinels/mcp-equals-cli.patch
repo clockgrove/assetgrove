@@ -1,0 +1,6 @@
+Must fail: test/mcp.test.ts
+--- a/src/mcp.ts
++++ b/src/mcp.ts
+@@ -540 +540 @@
+-          structuredContent: document,
++          structuredContent: { ...document, command: null },

@@ -1,0 +1,6 @@
+Must fail: test/library-lock.test.ts
+--- a/src/runs/lock.ts
++++ b/src/runs/lock.ts
+@@ -325 +325 @@
+-  return acquireLock(path, (p) => new LibraryInProgressError(path, p), pid);
++  return acquireLock(`${path}.${randomBytes(4).toString("hex")}`, (p) => new LibraryInProgressError(path, p), pid);

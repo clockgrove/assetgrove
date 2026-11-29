@@ -1,0 +1,6 @@
+Must fail: test/guard.test.ts
+--- a/src/guard.ts
++++ b/src/guard.ts
+@@ -342 +342 @@
+-  if (found.length === 0) return;
++  if (found.length >= 0) return;

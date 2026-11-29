@@ -1,0 +1,6 @@
+Must fail: test/cli.test.ts
+--- a/src/commands/result.ts
++++ b/src/commands/result.ts
+@@ -21 +21 @@
+-    exitCode,
++    exit_code: exitCode,

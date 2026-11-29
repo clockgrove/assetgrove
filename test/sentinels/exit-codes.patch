@@ -1,0 +1,6 @@
+Must fail: test/errors.test.ts
+--- a/src/errors.ts
++++ b/src/errors.ts
+@@ -44 +44 @@
+-  cap_refused: 3,
++  cap_refused: 2,
