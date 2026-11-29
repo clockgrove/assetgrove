@@ -10,9 +10,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { RunInProgressError, acquireRunLock, type RunLock } from "../src/runs/lock.ts";
 import { createRaster, encodePng, setPixel } from "../src/image/raster.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 import { syntheticSheet } from "./fixtures/sheet.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -673,15 +673,7 @@ try {
 
 async function connect(): Promise<Client> {
   const client = new Client({ name: "assetgrove-runs-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: ["src/cli.ts", "mcp"],
-      cwd: root,
-      env: childEnv() as Record<string, string>,
-      stderr: "pipe",
-    }),
-  );
+  await connectMcp(client, { env: childEnv() });
   clients.push(client);
   return client;
 }
