@@ -140,10 +140,11 @@ function turnaroundLayout4(bounds: SubjectBounds | undefined): TurnaroundLayout 
  * Whether a subject is too thin for a side view to be drawn as a figure of its own. In the
  * four-view layout a cell is the layout's size over its grid; the figure is fitted into the cell
  * less `CELL_MARGIN` on each side, at `scale` pixels per metre, so the side view is
- * `depthM * scale` pixels wide. The slicer counts a part as a figure only when its area is within
- * `SIZE_DROP` of its neighbour's; the views share the subject's height, so areas go as widths, and
- * a side view narrower than the front's `widthM * scale / SIZE_DROP` would count as a speck.
- * Flat is exactly: side view width < front view width / SIZE_DROP.
+ * `depthM * scale` pixels wide. The slicer drops a part when its neighbour's area is `SIZE_DROP`
+ * times its own or more; the views share the subject's height, so areas go as widths, and flat is
+ * exactly: side view width <= front view width / SIZE_DROP, the limit included. Bounds are
+ * decimal metres, so the comparison allows a part in a billion for binary rounding (1.2 m x 0.4 m
+ * is at the limit, though `0.4 * 3` is a hair over `1.2` in floating point).
  */
 export function isFlatSubject(bounds: SubjectBounds): boolean {
   const layout = turnaroundLayout4(bounds);
@@ -155,7 +156,7 @@ export function isFlatSubject(bounds: SubjectBounds): boolean {
     usableWidth / Math.max(bounds.widthM, bounds.depthM),
     usableHeight / bounds.heightM,
   );
-  return bounds.depthM * scale < (bounds.widthM * scale) / SIZE_DROP;
+  return bounds.depthM * scale * SIZE_DROP <= bounds.widthM * scale * (1 + 1e-9);
 }
 
 /**

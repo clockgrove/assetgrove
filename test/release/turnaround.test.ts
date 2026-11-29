@@ -17,6 +17,7 @@ import {
   TURNAROUND_FILE,
   TURNAROUND_VIEWS,
   cutTurnaround,
+  isFlatSubject,
   isTurnaroundRun,
   loadPhotos,
   pickTurnaround,
@@ -409,7 +410,12 @@ test("a flat subject gets a three-view sheet in three cells, and its lock takes 
   const layout = turnaroundLayout(bounds);
   assert.deepEqual(layout.views, ["front", "three-quarter", "back"]);
   assert.equal(layout.columns * layout.rows, 3);
-  assert.equal(turnaroundLayout({ ...bounds, depthM: 1 }).views, undefined);
+  // The limit is a third of the width (the slicer's SIZE_DROP), and the limit itself is flat.
+  const limit = { widthM: 1.2, heightM: 0.6, depthM: 0.4 };
+  assert.equal(isFlatSubject(limit), true);
+  assert.equal(isFlatSubject({ ...limit, depthM: 0.39 }), true);
+  assert.equal(isFlatSubject({ ...limit, depthM: 0.41 }), false);
+  assert.equal(turnaroundLayout({ ...limit, depthM: 0.41 }).views, undefined);
   const sheet = createFlat(createRaster(192, 216));
   for (let cell = 0; cell < 3; cell++)
     for (let y = 16; y < 56; y++)
