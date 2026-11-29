@@ -141,7 +141,7 @@ test("front alone uses image_to_model", async () => {
   const f = fake({});
   await provider(f).generateModel({ model: "tripo", views: [png("front")] });
   const create = f.calls.find((c) => c.url.endsWith("/task") && c.method === "POST");
-  // biome-ignore lint/correctness/noUnsafeOptionalChaining: the test asserts the value is present
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   assert.equal((create?.body as { type: string }).type, "image_to_model");
 });
 
@@ -371,7 +371,7 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
     assert.equal(await job.submit(request, { key: "k" }), "task-1");
     const posts = f.calls.filter((c) => c.url.endsWith("/task") && c.method === "POST");
     assert.equal(posts.length, 1);
-    // biome-ignore lint/correctness/noUnsafeOptionalChaining: the test asserts the value is present
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     assert.equal((posts[0]?.body as { type: string }).type, type);
     assert.equal(
       f.calls.filter((c) => c.url.includes("/task/task-1")).length,

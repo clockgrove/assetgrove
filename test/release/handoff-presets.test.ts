@@ -450,7 +450,7 @@ test("a preset's warnings are listed under its handoff entry and never fail the 
     });
     assert.ok(existsSync(join(world.targetDir, "validator-ran")));
     // A preset without warnings lists none.
-    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: the test asserts the entry is present
+    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: a missing entry fails the test
     assert.equal(result.handoff?.[0]!.warnings, undefined);
     assert.deepEqual(result.handoff?.[1], {
       preset: "ext:warn",

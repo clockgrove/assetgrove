@@ -4,7 +4,7 @@
  * `SCRIPT ERROR:`, `USER ERROR:` or `SHADER ERROR:`) fails the run, whatever the exit code.
  */
 
-// eslint-disable-next-line no-control-regex
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the pattern matches control characters on purpose
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
 
 /** The lines of Godot's output that report an error, without colour codes, in order. */

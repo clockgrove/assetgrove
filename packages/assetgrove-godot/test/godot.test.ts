@@ -236,6 +236,7 @@ test("a replaced resource keeps its UID and an existing .import is never touched
 /** The `godot:sprite-frames` entry of each family a write-families run handed off. */
 const spriteFramesEntries = (done: CliResult) =>
   (
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     done.json?.["families"] as Array<{
       result: { handoff: Array<{ preset: string; warnings?: string[] }> };
     }>
@@ -295,6 +296,7 @@ test("an earlier strip Godot cannot decode fails the hand-off with exit 6 and le
   try {
     const failed = await importFamilies([{ name: "attack", frames: [6, 7, 8] }]);
     assert.equal(failed.code, 6, failed.stderr + failed.stdout);
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     assert.equal((failed.json?.["error"] as { code?: string }).code, "handoff_check_failed");
     assert.equal(text("characters/fern.tres"), before);
   } finally {

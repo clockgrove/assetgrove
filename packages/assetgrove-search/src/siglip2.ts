@@ -29,7 +29,8 @@ export async function assertModelFiles(
 }
 
 // Transformers.js is loaded on demand: it is large, and its types are loose across modules.
-type Tjs = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: Transformers.js is loaded untyped
+type Tjs = Record<string, any>;
 
 function toTensorImage(img: RgbImage, tjs: Tjs) {
   return new tjs.RawImage(new Uint8ClampedArray(img.data), img.width, img.height, 3);

@@ -235,7 +235,7 @@ test("slice, matte and register over a sheet give registered frames with jitter 
     assert.deepEqual([i.raster.width, i.raster.height], [48, 48]);
     assert.ok((i.meta["jitterPx"] as number) <= 1);
   }
-  // biome-ignore lint/correctness/noUnsafeOptionalChaining: the test asserts the value is present
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   assert.equal((steps[0]?.report as { mode: string }).mode, "grid");
   assert.throws(() => runOperation([item(sheet.raster)], { op: "register" }), /frame size/);
 });

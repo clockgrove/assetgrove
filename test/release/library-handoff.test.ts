@@ -372,7 +372,7 @@ test("write-families of a sprite-strip family writes the library per family, and
   const record = await review(join(targetDir, "assets/source/fern/fern-idle.review.json"));
   const carried = record.annotations.find((a) => a.motivation === "commenting");
   assert.deepEqual(carried?.body, { type: "TextualBody", value: comment });
-  // biome-ignore lint/correctness/noUnsafeOptionalChaining: the test asserts the value is present
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   assert.equal((carried?.target as { source: string }).source, "idle.png");
 });
 

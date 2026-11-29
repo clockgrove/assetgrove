@@ -35,8 +35,8 @@
   },
   "scripts": {
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json",
-    "check": "prettier --check . && eslint . && tsc --noEmit",
-    "format": "prettier --write .",
+    "check": "biome check . && tsc --noEmit",
+    "format": "biome format --write .",
     "pin-model": "node scripts/pin-model.ts",
     "prepack": "pnpm build",
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
@@ -51,13 +51,10 @@
     "pngjs": "7.0.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@clockgrove/assetgrove": "link:../..",
-    "@eslint/js": "10.0.1",
     "@types/node": "24.19.2",
     "@types/pngjs": "6.0.5",
-    "eslint": "10.14.0",
-    "prettier": "3.9.10",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.72.1"
+    "typescript": "6.0.3"
   }
 }
