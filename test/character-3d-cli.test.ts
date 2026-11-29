@@ -2,13 +2,14 @@ import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli as runCli } from "../src/testing/cli.ts";
+import type { CliCallResult } from "../src/testing/cli.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { resetSettings, writeSettings } from "./fixtures/env.ts";
@@ -17,31 +18,18 @@ import { parseGlb } from "../src/model3d/glb.ts";
 import { clips as clipsOf, measure } from "../src/model3d/scene.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "./fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("./fixtures/model3d-script.ts", import.meta.url));
 const VALIDATOR = fileURLToPath(new URL("./fixtures/validator-3d.ts", import.meta.url));
 approve(SCRIPT);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
+type Result = CliCallResult;
 
 function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Result> {
   const env = { ...process.env, ...extraEnv };
   delete env["AI_GATEWAY_API_KEY"];
   delete env["TRIPO_API_KEY"];
   delete env["MESHY_API_KEY"];
-  return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-  });
+  return runCli(args, { env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

@@ -1,13 +1,13 @@
 import "./fixtures/env.ts";
 import { approve, stateDir, writeSettings, SCRIPTED_LIMIT } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { cpSync, existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { InputError } from "../src/errors.ts";
 import { loadProfile } from "../src/inputs.ts";
 import { checkKindLayoutPaths, checkLayout, checkSpecValues, layoutFor } from "../src/paths.ts";
@@ -23,7 +23,6 @@ import {
   writeStyleBible,
 } from "./fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
 const passingScript = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
 const fixture = fileURLToPath(new URL("./fixtures/extension-package", import.meta.url));
 const PACKAGE = "assetgrove-fixture-extension";
@@ -35,15 +34,7 @@ interface Result {
   stderr: string;
 }
 function cli(args: string[], cwd: string): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src", "cli.ts"), ...args],
-      { cwd, env: process.env, timeout: 60_000 },
-      (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  return runCli(args, { cwd });
 }
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (result: Result): Record<string, any> => JSON.parse(result.stdout);

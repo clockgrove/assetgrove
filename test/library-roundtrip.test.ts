@@ -10,7 +10,6 @@
 import "./fixtures/env.ts";
 import { approve, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -18,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { confirmCommand } from "../src/commands/confirm.ts";
 import { runCommand } from "../src/commands/runner.ts";
 import type { ConfirmPort } from "../src/confirm/prompt.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { createRaster, encodePng, setPixel } from "../src/image/raster.ts";
 import { parseReview, versionStatus } from "../src/library/review.ts";
 import type { ReviewRecord } from "../src/library/review.ts";
@@ -42,18 +42,9 @@ type Doc = Record<string, any>;
 // Run from the target: a region's mask file must lie inside the project root, which is the cwd.
 let cwd = root;
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), ...args],
-      { cwd, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["AI_GATEWAY_API_KEY"];
+  return runCli(args, { cwd, env });
 }
 
 const doc = (result: Result): Doc => JSON.parse(result.stdout);

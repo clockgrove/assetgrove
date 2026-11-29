@@ -1,20 +1,19 @@
 import { resetSettings, settingsPath, writeSettings } from "./fixtures/env.ts";
+import { git } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, symlinkSync, realpathSync, rmSync } from "node:fs";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 import { routeDataFlows } from "../src/dataflows.ts";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { searchSteps } from "../src/init.ts";
 import { loadSettings } from "../src/settings.ts";
 
-const cliPath = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const temporary: string[] = [];
 after(() => {
   for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
@@ -28,7 +27,7 @@ const KEY_VALUE = `agk-test-${"fedcba9876543210"}-synthetic-init`;
 function tempDir(): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-init-")));
   temporary.push(dir);
-  execFileSync("git", ["init", "-q", dir]);
+  git(dir, ["init", "-q"]);
   return dir;
 }
 
@@ -54,26 +53,17 @@ interface InitJson {
   error: { code: string };
 }
 
-function cli(args: string[], extra: Record<string, string> = {}, cwd?: string): Promise<Result> {
+async function cli(args: string[], extra: Record<string, string> = {}): Promise<Result> {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of [GATEWAY, OPENAI, ...REFUSED_VARIABLES]) delete env[name];
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [cliPath, ...args],
-      { env: { ...env, ...extra }, ...(cwd && { cwd }) },
-      (error, stdout, stderr) => {
-        let json: InitJson;
-        try {
-          json = JSON.parse(stdout) as InitJson;
-        } catch {
-          json = undefined as unknown as InitJson;
-        }
-        resolve({ code: error ? Number(error.code) : 0, stdout, stderr, json });
-      },
-    );
-    child.stdin?.end();
-  });
+  const { code, stdout, stderr } = await runCli(args, { env: { ...env, ...extra } });
+  let json: InitJson;
+  try {
+    json = JSON.parse(stdout) as InitJson;
+  } catch {
+    json = undefined as unknown as InitJson;
+  }
+  return { code, stdout, stderr, json };
 }
 
 function initArgs(dir: string, world = "Synthetic world", more: string[] = []): string[] {
@@ -112,12 +102,12 @@ async function snapshot(dir: string): Promise<Record<string, string>> {
 
 async function repository(files: Record<string, string>): Promise<string> {
   const dir = tempDir();
-  execFileSync("git", ["init", "-q", dir]);
+  git(dir, ["init", "-q"]);
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(dir, name)), { recursive: true });
     await writeFile(join(dir, name), content);
   }
-  execFileSync("git", ["add", "-A"], { cwd: dir });
+  git(dir, ["add", "-A"]);
   return dir;
 }
 
@@ -374,8 +364,7 @@ test("with a remote store configured, init's output carries the shared-index not
 });
 
 const LIBRARY = "assets/source";
-const gitOut = (dir: string, ...args: string[]) =>
-  execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+const gitOut = (dir: string, ...args: string[]) => git(dir, args);
 
 test("init writes one marked block in the library root's .gitattributes and none at the repository root", async () => {
   const dir = tempDir();

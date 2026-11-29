@@ -1,13 +1,13 @@
 import "./fixtures/env.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { checkSpecValues } from "../src/paths.ts";
 import type { AssetSpec, TargetProfile } from "../src/types.ts";
 import { gitTarget } from "./fixtures/git.ts";
@@ -29,16 +29,7 @@ interface Result {
 }
 
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  return runCli(args, { cwd: root });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

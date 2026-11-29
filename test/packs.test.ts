@@ -1,5 +1,5 @@
+import { git as sharedGit } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -152,10 +152,7 @@ test("the default runner hands Git's revision syntax over unchanged on every sys
 test("a leg runs when its pack, core or what it reads changed, and not for another pack's change", () => {
   const root = tree();
   const git = (...args: string[]) =>
-    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
-      cwd: root,
-      encoding: "utf8",
-    }).trim();
+    sharedGit(root, ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args]).trim();
   git("init", "-q");
   git("add", "-A");
   git("commit", "-q", "-m", "base");
