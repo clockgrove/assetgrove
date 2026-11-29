@@ -58,6 +58,7 @@
     "test": "node scripts/test.ts",
     "test:touched": "node scripts/test-touched.ts",
     "test:budget": "node scripts/test-budget.ts",
+    "test:sentinels": "node scripts/test-sentinels.ts",
     "test:real": "node --test --test-isolation=none \"test/real/**/*.real.ts\"",
     "gate": "node scripts/gate.ts"
   },
