@@ -213,7 +213,7 @@ Decide on the exit code and, with `--json`, on `error.code`, never on the messag
 | 8    | `confirmation_required`                                                  | A person runs `assetgrove confirm <id>` at a terminal, then the same command again.                |
 | 9    | `prompt_refused`                                                         | Describe the look in plain visual words, not by a name.                                            |
 
-Exit 1 is an unexpected internal error; please [report it](https://github.com/clockgrove/assetgrove/issues). An interrupted paid run resumes from its journal when you run the same command again, and does not pay twice for a finished call. Every code is listed in the [skill](skills/assetgrove/SKILL.md#exit-codes).
+Exit 1 is an unexpected internal error; please [report it](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml). An interrupted paid run resumes from its journal when you run the same command again, and does not pay twice for a finished call. Every code is listed in the [skill](skills/assetgrove/SKILL.md#exit-codes).
 
 ## Beyond a first still
 
