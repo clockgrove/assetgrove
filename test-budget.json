@@ -5,6 +5,12 @@
       "reason": "The suite manifest this issue's acceptance requires; one entry per test file, data not test code, so its size follows the number of test files, not the testing a change adds.",
       "lines": 284,
       "paths": ["test/suites.json"]
+    },
+    {
+      "decision": "2026-11-29, issue #627",
+      "reason": "The labelled set acceptance 3 requires; data the measurement script reads, not test code, so its size follows the set, not the testing a change adds.",
+      "lines": 536,
+      "paths": ["test/fixtures/turnaround-subject/"]
     }
   ]
 }
