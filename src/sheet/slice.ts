@@ -25,6 +25,21 @@ const EXCLUDE_FRINGE = 2;
 /** Ratio between neighbouring areas (largest first) that separates figures from labels. */
 export const SIZE_DROP = 3;
 
+/** The default share of the largest figure under which a part is a label or speck. */
+export const LABEL_FRACTION = 0.04;
+
+/**
+ * The share of a cell's area under which, judged alone, its largest part is a speck: 0.5%, about
+ * 2,600 px of a 512x1024 cell, well above matte noise and well below any real figure (owner
+ * decision, #645; docs/decisions.md).
+ */
+export const SPECK_FRACTION = 0.005;
+
+/** The smallest area, in px, a component needs to be a figure when a cell is judged alone. */
+export function speckBound(cellArea: number): number {
+  return SPECK_FRACTION * cellArea;
+}
+
 /** A figure this many times the median figure's area may be touching figures merged into one. */
 const MERGED_RATIO = 1.75;
 /** A figure at most this fraction of the median figure's area may be part of a figure. */
@@ -531,6 +546,7 @@ interface Context {
   hasAlpha: boolean;
   tolerance: number;
   labelFraction: number;
+  cellAlone: boolean;
   padding: number;
   sheetBg: Background;
   sheetComponents: Component[];
@@ -594,11 +610,12 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
   const figures: SlicedFigure[] = [];
   const empty = new Map<string, string>();
   for (const { row, column, box, bg, parts } of cells) {
-    const { figures: big, merged } = assign(parts, cutoff, ctx.verdicts, "cell");
+    const cellCutoff = ctx.cellAlone ? speckBound(box.width * box.height) : cutoff;
+    const { figures: big, merged } = assign(parts, cellCutoff, ctx.verdicts, "cell");
     const main = big.sort((a, b) => b.pixels.length - a.pixels.length)[0];
     if (!main) {
       const largest = Math.max(0, ...parts.map((p) => p.pixels.length));
-      empty.set(cellKey(row, column), emptyReason(largest, cutoff, tolerance));
+      empty.set(cellKey(row, column), emptyReason(largest, cellCutoff, tolerance));
       continue;
     }
     // Anything else in the cell that is figure-sized is dropped, as another figure is not ours.
@@ -796,13 +813,14 @@ function context(sheet: Raster, options: SliceOptions): Context {
     whole,
     sheet.width,
   );
-  const labelFraction = options.labelFraction ?? 0.04;
+  const labelFraction = options.labelFraction ?? LABEL_FRACTION;
   return {
     sheet,
     whole,
     hasAlpha,
     tolerance,
     labelFraction,
+    cellAlone: options.cellAlone ?? false,
     padding: options.padding ?? 4,
     sheetBg,
     sheetComponents,

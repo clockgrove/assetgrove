@@ -2,7 +2,7 @@
  * Turnaround: from photos of a subject, which may show it in a scene, one call per candidate on the
  * `turnaround` route asks for a single sheet of four views (front, three-quarter, side, back) of the
  * subject alone, redrawn in the bible's look. The sheet's cells take the subject's declared
- * proportions; a flat subject, whose side view would be a sliver, gets three views (no side). Each
+ * proportions; a flat subject, whose side view would be an edge-on line, gets three views (no side). Each
  * sheet is cut by its exact grid and matted, and one decision per view asks whether it shows the
  * subject alone; a person picks one candidate, and its views become the subject's
  * references and identity lock in the bible. The photos are read where they are and sent only to
@@ -28,7 +28,7 @@ import type { Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import { matteChecks, matteFigure } from "./sheet/matte.ts";
-import { SIZE_DROP, sliceSheet } from "./sheet/slice.ts";
+import { sliceSheet } from "./sheet/slice.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { resolveStyle } from "./style.ts";
@@ -133,27 +133,18 @@ function turnaroundLayout4(bounds: SubjectBounds | undefined): TurnaroundLayout 
   return { columns: 2, rows: 2, size: "1024x1024" };
 }
 
+/** A subject whose depth is under this share of its width is flat (owner decision, #645). */
+export const FLAT_DEPTH_RATIO = 0.1;
+
 /**
- * Whether a subject is too thin for a side view to be drawn as a figure of its own. In the
- * four-view layout a cell is the layout's size over its grid; the figure is fitted into the cell
- * less `CELL_MARGIN` on each side, at `scale` pixels per metre, so the side view is
- * `depthM * scale` pixels wide. The slicer drops a part when its neighbour's area is `SIZE_DROP`
- * times its own or more; the views share the subject's height, so areas go as widths, and flat is
- * exactly: side view width <= front view width / SIZE_DROP, the limit included. Bounds are
- * decimal metres, so the comparison allows a part in a billion for binary rounding (1.2 m x 0.4 m
- * is at the limit, though `0.4 * 3` is a hair over `1.2` in floating point).
+ * Whether a subject is too thin for a side view worth a cell: its depth is under a tenth of its
+ * width, so at the sheet's scale its side view is under a tenth of its front's width, an edge-on
+ * line that shows no shape the other views don't. A ratio of the subject's own bounds, apart from
+ * the cut's speck bound. Bounds are decimal metres, so the limit itself is not flat and the
+ * comparison allows a part in a billion for binary rounding.
  */
 export function isFlatSubject(bounds: SubjectBounds): boolean {
-  const layout = turnaroundLayout4(bounds);
-  const match = /^(\d+)x(\d+)$/.exec(layout.size ?? "");
-  if (!match) return false;
-  const usableWidth = (Number(match[1]) / layout.columns) * (1 - 2 * CELL_MARGIN);
-  const usableHeight = (Number(match[2]) / layout.rows) * (1 - 2 * CELL_MARGIN);
-  const scale = Math.min(
-    usableWidth / Math.max(bounds.widthM, bounds.depthM),
-    usableHeight / bounds.heightM,
-  );
-  return bounds.depthM * scale * SIZE_DROP <= bounds.widthM * scale * (1 + 1e-9);
+  return bounds.depthM < FLAT_DEPTH_RATIO * bounds.widthM * (1 - 1e-9);
 }
 
 /**
@@ -499,6 +490,7 @@ export function cutTurnaround(
 ): { views: Partial<Record<TurnaroundView, Raster>>; reasons: Reason[] } {
   const { columns, rows } = options.layout ?? { columns: 2, rows: 2 };
   const sliced = sliceSheet(sheet, {
+    cellAlone: true,
     grid: {
       columns,
       rows,
