@@ -170,6 +170,26 @@
     },
     { "includes": ["src/**/*.ts", "test/**/*.ts"], "plugins": ["./biome/core-boundary.grit"] },
     {
+      "includes": [
+        "test/*.test.ts",
+        "!test/approvals.test.ts",
+        "!test/environment.test.ts",
+        "!test/guard.test.ts",
+        "!test/library-lock.test.ts",
+        "!test/mcp-progress.test.ts",
+        "!test/package.test.ts",
+        "!test/runs.test.ts",
+        "!test/search-commands.test.ts",
+        "!test/spend.test.ts",
+        "!test/test-budget.test.ts"
+      ],
+      "plugins": ["./biome/no-child-process.grit"]
+    },
+    {
+      "includes": ["test/*.test.ts", "!test/mcp-progress.test.ts", "!test/runs.test.ts"],
+      "plugins": ["./biome/no-real-sleep.grit"]
+    },
+    {
       "includes": ["docs/PRD-search.md", "docs/library.md", "docs/settings.md", "skills/**/*.md"],
       "markdown": { "formatter": { "enabled": false } }
     }

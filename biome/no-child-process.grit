@@ -1,0 +1,14 @@
+language js
+
+// Change-suite test files call functions, not processes (issue #575). biome.json applies this to
+// test/*.test.ts except the files test/spawn-allowlist.json names, each with its reason.
+or {
+  JsModuleSource() as $s where {
+    $s <: r"^.(?:node:)?child_process.$",
+    register_diagnostic(span=$s, message="A change test calls functions, not processes: run the CLI with `cli` from src/testing, or list the file in test/spawn-allowlist.json with a reason.")
+  },
+  JsImportCallExpression() as $c where {
+    $c <: r"(?s).*[\"'`](?:node:)?child_process[\"'`].*",
+    register_diagnostic(span=$c, message="A change test calls functions, not processes: run the CLI with `cli` from src/testing, or list the file in test/spawn-allowlist.json with a reason.")
+  }
+}

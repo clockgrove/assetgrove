@@ -1,0 +1,17 @@
+language js
+
+// Change-suite test files never sleep for real (issue #575): mock the clock (node:test's
+// mock.timers) or wait on an event. biome.json applies this to test/*.test.ts except the files
+// test/sleep-allowlist.json names, each with its reason.
+or {
+  JsModuleSource() as $s where {
+    $s <: r"^.(?:node:)?timers(?:/promises)?.$",
+    register_diagnostic(span=$s, message="A change test never sleeps: mock the clock or wait on an event, or list the file in test/sleep-allowlist.json with a reason.")
+  },
+  `setTimeout($...)` as $c where {
+    register_diagnostic(span=$c, message="A change test never sleeps: mock the clock or wait on an event, or list the file in test/sleep-allowlist.json with a reason.")
+  },
+  `$_.setTimeout($...)` as $c where {
+    register_diagnostic(span=$c, message="A change test never sleeps: mock the clock or wait on an event, or list the file in test/sleep-allowlist.json with a reason.")
+  }
+}

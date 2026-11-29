@@ -1,5 +1,9 @@
 [
   {
+    "file": "test/approvals.test.ts",
+    "reason": "the Windows program lookup runs in a script whose working directory holds a planted node.exe"
+  },
+  {
     "file": "test/environment.test.ts",
     "reason": "server start's refusal is the process's exit code 2 and empty stdout"
   },
@@ -8,11 +12,31 @@
     "reason": "server start's key_tracked refusal is the process's exit code 2 and its stderr"
   },
   {
+    "file": "test/library-lock.test.ts",
+    "reason": "the library lock refuses a second live process, so a second process takes it"
+  },
+  {
     "file": "test/mcp-progress.test.ts",
     "reason": "a client that closes mid-run stops the server process, and a new one resumes the run"
   },
   {
+    "file": "test/package.test.ts",
+    "reason": "npm packs the package and the packed bin runs as an installed user would run it"
+  },
+  {
+    "file": "test/runs.test.ts",
+    "reason": "a dead process's pid, an interrupted run and processes racing for one run lock"
+  },
+  {
     "file": "test/search-commands.test.ts",
     "reason": "the server's working directory, the library, loads the search slot from its node_modules"
+  },
+  {
+    "file": "test/spend.test.ts",
+    "reason": "concurrent processes reserving against one ledger never exceed its cap"
+  },
+  {
+    "file": "test/test-budget.test.ts",
+    "reason": "the budget script reads one git diff, so the test builds a repository and runs the script"
   }
 ]

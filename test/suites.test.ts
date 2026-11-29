@@ -7,8 +7,11 @@ import {
   CHANGE_CAP,
   MUST_HAVES,
   SPINES,
+  LINTED,
+  SLEEP_ALLOWLIST,
+  SPAWN_ALLOWLIST,
+  allowlistProblems,
   checkSuites,
-  spawnProblems,
   suiteProblems,
 } from "../scripts/suites.ts";
 
@@ -46,14 +49,68 @@ test("the check fails on a file unlisted or listed twice, a missing reason, a ga
   const many = (file: string) => (file === files[0] ? one().repeat(CHANGE_CAP) : one());
   const over = `the change suite has ${CHANGE_CAP + files.length - 1} top-level tests, over ${CHANGE_CAP}`;
   assert.deepEqual(suiteProblems(listed, files, many), [over]);
-  // A change file that spawns `assetgrove mcp` is listed in test/spawn-allowlist.json with a reason.
-  // Built at run time, so this file's own source spawns nothing.
-  const spawn = `args: [cliPath, ${'"mcp"'}],\n`;
-  const spawning = (file: string) => (file === files[0] ? spawn : one());
-  assert.deepEqual(spawnProblems([{ file: files[0], reason: "exit code" }], files, spawning), []);
-  assert.deepEqual(spawnProblems([{ file: files[1] }], files, spawning), [
-    `${files[1]}: a spawn allowlist entry needs a reason`,
-    `${files[1]} is in test/spawn-allowlist.json but spawns no MCP server`,
-    `${files[0]} spawns \`assetgrove mcp\`: connect in process (src/testing/mcp.ts) or list it in test/spawn-allowlist.json with a reason`,
+});
+
+test("an allowlist fails on a missing reason, a file that no longer spawns or sleeps, an unlisted one and a lint override that differs", () => {
+  // Sources built at run time, so this file's own source neither spawns nor sleeps.
+  const child = `import { execFile } from ${JSON.stringify(["node:child", "process"].join("_"))};\n`;
+  const sleep = `await new Promise((r) => ${"setTimeout"}(r, 5));\n`;
+  const files = ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts"] as const;
+  const source: Record<string, string> = {
+    [files[0]]: child + sleep,
+    [files[1]]: child,
+    [files[2]]: "",
+  };
+  const read = (file: string) => source[file] ?? "";
+  const biome = (plugin: string, exempt: string[]) => ({
+    overrides: [{ includes: [LINTED, ...exempt.map((f) => `!${f}`)], plugins: [plugin] }],
+  });
+  const spawning = [files[0], files[1]].map((file) => ({ file, reason: "a second process" }));
+  const spawnLint = biome(SPAWN_ALLOWLIST.plugin, [files[0], files[1]]);
+  assert.deepEqual(allowlistProblems(SPAWN_ALLOWLIST, spawning, spawnLint, files, read), []);
+  const sleepLint = biome(SLEEP_ALLOWLIST.plugin, [files[0]]);
+  assert.deepEqual(
+    allowlistProblems(
+      SLEEP_ALLOWLIST,
+      [{ file: files[0], reason: "a race" }],
+      sleepLint,
+      files,
+      read,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    allowlistProblems(
+      SPAWN_ALLOWLIST,
+      [{ file: files[0] }, { file: files[2], reason: "was a process" }],
+      biome(SPAWN_ALLOWLIST.plugin, [files[0], files[1]]),
+      files,
+      read,
+    ),
+    [
+      `${files[0]}: an entry in ${SPAWN_ALLOWLIST.file} needs a reason`,
+      `${files[2]} is in ${SPAWN_ALLOWLIST.file} but has no process`,
+      `${files[1]} has a process: remove it or list the file in ${SPAWN_ALLOWLIST.file}`,
+      `biome.json does not exempt ${files[2]} from ${SPAWN_ALLOWLIST.plugin}`,
+      `biome.json exempts ${files[1]} from ${SPAWN_ALLOWLIST.plugin}, but ${SPAWN_ALLOWLIST.file} does not list it`,
+    ],
+  );
+  assert.deepEqual(
+    allowlistProblems(
+      SLEEP_ALLOWLIST,
+      [{ file: files[1], reason: "slept" }],
+      sleepLint,
+      files,
+      read,
+    ),
+    [
+      `${files[1]} is in ${SLEEP_ALLOWLIST.file} but has no real sleep`,
+      `${files[0]} has a real sleep: remove it or list the file in ${SLEEP_ALLOWLIST.file}`,
+      `biome.json does not exempt ${files[1]} from ${SLEEP_ALLOWLIST.plugin}`,
+      `biome.json exempts ${files[0]} from ${SLEEP_ALLOWLIST.plugin}, but ${SLEEP_ALLOWLIST.file} does not list it`,
+    ],
+  );
+  assert.deepEqual(allowlistProblems(SLEEP_ALLOWLIST, [], { overrides: [] }, [], read), [
+    `biome.json applies ${SLEEP_ALLOWLIST.plugin} to no override including ${LINTED}`,
   ]);
 });
