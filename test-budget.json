@@ -1,3 +1,8 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "decision": "Issue #596's acceptance: test/suites.json names every test file under test/, one line each",
+      "paths": ["test/suites.json"]
+    }
+  ]
 }

@@ -26,7 +26,7 @@ A package does not exist on the registry before its first version (core and ever
 
 ## The release suite
 
-A change is checked on Linux only (`ci.yml`). The release suite (`release-suite.yml`) runs `ci.yml`'s test and pack legs on Linux, macOS and Windows. It runs as part of every release run, which publishes only after it passes, plus weekly and when dispatched: `gh workflow run release-suite.yml`.
+A change is checked on Linux only (`ci.yml`), and runs only the change suite (`pnpm test`). The release suite (`release-suite.yml`) runs `ci.yml`'s test and pack legs on Linux, macOS and Windows, and its test legs run both suites (`pnpm test:all`): the change suite and the release files under `test/release/`. `test/suites.json` lists every core test file under `test/` with its suite, and gives each change file its reason (see AGENTS.md, Tests). It runs as part of every release run, which publishes only after it passes, plus weekly and when dispatched: `gh workflow run release-suite.yml`.
 
 ## First publish (1.0.0), by the owner
 

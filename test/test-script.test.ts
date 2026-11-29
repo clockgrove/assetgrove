@@ -32,9 +32,9 @@ test("pnpm test can run under a symlinked temp folder", () => {
 test("pnpm test turns on the compile cache and bounds test concurrency", () => {
   const temp = join("some", "temp");
 
-  // Defaults: the cache under the OS temp folder, min(4, cores - 1) files at a time, every test file.
+  // Defaults: the cache under the OS temp folder, min(4, cores - 1) files at a time, the change suite.
   const many = testInvocation([], { PATH: "p" }, 16, temp);
-  assert.deepEqual(many.args, ["--test", "--test-concurrency=4", "test/**/*.test.ts"]);
+  assert.deepEqual(many.args, ["--test", "--test-concurrency=4", "test/*.test.ts"]);
   assert.equal(many.env.NODE_COMPILE_CACHE, join(temp, "assetgrove-node-compile-cache"));
   assert.equal(many.env.PATH, "p");
   assert.deepEqual(testInvocation([], {}, 3, temp).args[1], "--test-concurrency=2");
@@ -52,6 +52,16 @@ test("pnpm test turns on the compile cache and bounds test concurrency", () => {
     "--test-concurrency=4",
     "--test-shard=1/2",
     "test/**/*.test.ts",
+  ]);
+
+  // --release runs the release files, --all both suites; Node flags pass through before the files.
+  assert.deepEqual(testInvocation(["--release"], {}, 8, temp).args.slice(2), [
+    "test/release/*.test.ts",
+  ]);
+  assert.deepEqual(testInvocation(["--all", "--test-shard=2/3"], {}, 8, temp).args.slice(2), [
+    "--test-shard=2/3",
+    "test/*.test.ts",
+    "test/release/*.test.ts",
   ]);
 
   // A compile cache already set is kept; ASSETGROVE_TEST_CONCURRENCY overrides the bound.

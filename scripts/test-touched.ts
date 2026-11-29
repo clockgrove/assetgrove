@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The core suite's test files among changed paths: `.test.ts` files under test/ that still exist. */
+/** The core test files among changed paths, either suite: `.test.ts` files under test/ that still exist. */
 export function touchedTests(
   paths: readonly string[],
   exists: (path: string) => boolean,

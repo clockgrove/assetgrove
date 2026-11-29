@@ -30,7 +30,9 @@ Assetgrove is a public repository. These rules apply to every contributor, human
 
 ## Tests
 
-Keep the per-change checks light. A change runs `pnpm check` and the change suite on Linux; everything heavier (macOS, Windows, the release files) runs in the release suite. Adding a CI job, a matrix leg, an operating system, or a step that reruns the suite (coverage runs, mutation runs, repeated passes) to what every change runs is an owner decision: propose it in the issue, never as part of a change. Reason: per-change overhead is paid by every Objective, and it has repeatedly grown back.
+Keep the per-change checks light. A change runs `pnpm check` and the change suite on Linux; everything heavier (macOS, Windows, the release files) runs in the release suite.
+
+The change suite is `test/*.test.ts`, capped at 450 top-level tests. It holds contract checks, one focused test per must-have rule and one end-to-end flow per command family. Every other core test file lives in `test/release/`. `test/suites.json` lists every test file once, with its suite, and each change file's one reason. The fixed set of reasons is in `scripts/suites.ts`, and `test/suites.test.ts` fails on an unlisted file, a file listed twice, a change file without an allowed reason, a must-have item or family left uncovered, or a change suite over its cap. A new test goes in the release suite unless it is one of those reasons. `pnpm test` runs the change suite, `pnpm test:release` the release files and `pnpm test:all` both. Helpers and fixtures (`test/fixtures/`, `test/real/`) are shared. Adding a CI job, a matrix leg, an operating system, or a step that reruns the suite (coverage runs, mutation runs, repeated passes) to what every change runs is an owner decision: propose it in the issue, never as part of a change. Reason: per-change overhead is paid by every Objective, and it has repeatedly grown back.
 
 The test suite has a budget per change: `pnpm test:budget` fails when net test lines (`test/`, `packages/*/test`) exceed half the net production lines (`src/`, `packages/*/src`) plus 150, measured against `PENDULUM_BASE_SHA`, else the merge-base with `origin/main`. It reads one `git diff` and runs no tests. An exception is an entry in `test-budget.json` that names the owner decision allowing it; never add one without that decision.
 
@@ -38,7 +40,7 @@ Sentinel mutants keep the must-have behaviours tested. Each `test/sentinels/<nam
 
 Tests use a scripted generation provider and never call a real model by default. Real-provider checks are opt-in and skip cleanly without a key.
 
-Run tests with `pnpm test <files>` (or `pnpm test` for the whole suite), never bare `node --test`: `pnpm test` turns on Node's compile cache and runs at most min(4, cores - 1) test files at a time (`ASSETGROVE_TEST_CONCURRENCY` overrides it), so the suite starts fast and doesn't flood a shared machine.
+Run tests with `pnpm test <files>` (or `pnpm test` for the change suite, `pnpm test:all` for both), never bare `node --test`: `pnpm test` turns on Node's compile cache and runs at most min(4, cores - 1) test files at a time (`ASSETGROVE_TEST_CONCURRENCY` overrides it), so the suite starts fast and doesn't flood a shared machine.
 
 A change (pull request and merge queue) runs the suite on Linux only. The release suite (`release-suite.yml`) runs it on Linux, macOS and Windows for each release, weekly and when dispatched. Write code and tests that hold on all three:
 

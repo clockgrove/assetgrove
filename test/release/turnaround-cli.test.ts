@@ -1,0 +1,330 @@
+import "../fixtures/env.ts";
+import { approve, approveProfile } from "../fixtures/env.ts";
+import { gitTarget } from "../fixtures/git.ts";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, realpathSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadBible } from "../../src/bible.ts";
+import { confirmCommand } from "../../src/commands/confirm.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { encodePng } from "../../src/image/raster.ts";
+import { syntheticSheet } from "../fixtures/sheet.ts";
+import {
+  drawSubject,
+  syntheticBibleMd,
+  syntheticProfile,
+  syntheticWorld,
+} from "../fixtures/synthetic.ts";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
+const SCRIPT_3D = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
+approve(SCRIPT);
+approve(SCRIPT_3D);
+
+interface Result {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Result> {
+  const env = { ...process.env, ...extraEnv };
+  delete env["AI_GATEWAY_API_KEY"];
+  return new Promise((resolve) => {
+    const child = execFile(
+      process.execPath,
+      ["src/cli.ts", ...args],
+      { cwd: root, env },
+      (error, stdout, stderr) =>
+        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
+    );
+    child.stdin?.end();
+  });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
+const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+async function walk(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await walk(path)));
+    else out.push(path);
+  }
+  return out;
+}
+
+async function world() {
+  const w = await syntheticWorld();
+  const dir = realpathSync(w.dir);
+  gitTarget(dir);
+  const bible = await syntheticBibleMd(w);
+  const profile = join(dir, "profile.json");
+  await writeFile(profile, JSON.stringify(w.profile));
+  approveProfile(w.profile, { targetDir: dir });
+  // The developer's own folder, outside the world.
+  const photoDir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-photos-")));
+  const photos = [join(photoDir, "fern-1.png"), join(photoDir, "fern-2.png")];
+  const bytes = [encodePng(drawSubject(80, 3)), encodePng(drawSubject(80, -3))];
+  await writeFile(photos[0] as string, bytes[0] as Uint8Array);
+  await writeFile(photos[1] as string, bytes[1] as Uint8Array);
+  const runs = join(dir, "runs");
+  const base = [
+    "--subject",
+    "fern",
+    "--photo",
+    photos[0] as string,
+    "--photo",
+    photos[1] as string,
+    "--bible",
+    bible,
+    "--profile",
+    profile,
+    "--runs",
+    runs,
+  ];
+  return { dir, bible, profile, photos, photoShas: bytes.map(sha), runs, base, photoDir };
+}
+
+test("--dry-run plans one edit per candidate and spends nothing", async () => {
+  const w = await world();
+  const r = await cli(["turnaround", ...w.base, "--candidates", "2", "--dry-run", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
+  const edit = doc(r)["jobs"].find((j: { operation: string }) => j.operation === "edit");
+  assert.equal(edit.count, 2);
+  assert.equal(existsSync(w.runs), false);
+});
+
+test("photos to a picked turnaround, and the lock is read by later runs with no hand edit", async () => {
+  const w = await world();
+  const r = await cli([
+    "turnaround",
+    ...w.base,
+    "--candidates",
+    "2",
+    "--provider-script",
+    SCRIPT,
+    "--json",
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const run = doc(r);
+  const [c1, c2] = run["candidates"];
+  assert.equal(c1.id, "c1");
+  assert.equal(c1.passed, true, JSON.stringify(c1.reasons));
+  assert.equal(Object.keys(c1.views).length, 4);
+  assert.ok(c1.costUsd > 0);
+  assert.equal(c1.costUsd, c1.calls[0].costUsd);
+  assert.deepEqual(c1.calls[0].referenceHashes, w.photoShas);
+  assert.equal(c2.passed, false);
+  assert.ok(c2.reasons.some((x: { reason: string }) => /back cell is empty/.test(x.reason)));
+  const runDir: string = run["runDir"];
+  assert.ok(existsSync(join(runDir, "contact.png")));
+
+  // The photos stay with the developer: no path in the record, no copy under the world.
+  const record = await readFile(join(runDir, "turnaround.json"), "utf8");
+  for (const photo of w.photos) assert.ok(!record.includes(photo));
+  assert.ok(!record.includes(w.photoDir));
+  const held = new Set(w.photoShas);
+  for (const file of await walk(w.dir)) assert.ok(!held.has(sha(await readFile(file))), file);
+
+  const rejected = await cli(["pick", "--run", runDir, "--candidate", "c2", "--json"]);
+  assert.equal(rejected.code, 2, rejected.stdout + rejected.stderr);
+
+  // The pick approves the lock, so headless settings do not answer it: a person confirms it.
+  const asked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--json"]);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  const pending = doc(asked)["error"];
+  assert.equal(pending.code, "confirmation_required");
+  const person = await runCommand(
+    confirmCommand,
+    { id: pending.confirmation.id },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: { method: "tty", confirm: async () => true },
+    },
+  );
+  assert.equal(person.exitCode, 0, person.error?.message);
+  const picked = await cli(["pick", "--run", runDir, "--candidate", "c1", "--json"]);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const bible = (await loadBible(w.bible)).data;
+  const anchors = bible.anchors.positive.filter((a) => a.path.startsWith("turnarounds/fern/"));
+  assert.deepEqual(
+    anchors.map((a) => a.view),
+    ["front", "three-quarter", "left", "back"],
+  );
+  assert.equal(bible.identities["fern"]?.turnaround, "turnarounds/fern/three-quarter.png");
+  const views: string[] = [];
+  for (const view of ["front", "three-quarter", "side", "back"]) {
+    const provenance = JSON.parse(
+      await readFile(
+        join(w.dir, "bible", "turnarounds", "fern", `${view}.provenance.json`),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(
+      provenance.photos.map((p: { sha256: string }) => p.sha256),
+      w.photoShas,
+    );
+    assert.equal(provenance.confirmation.method, "terminal");
+    views.push(sha(await readFile(join(w.dir, "bible", "turnarounds", "fern", `${view}.png`))));
+  }
+  assert.equal(new Set(views).size, 4, "each view has its own bytes");
+  const lock = bible.identities["fern"];
+  assert.equal(lock?.approved, true);
+  assert.equal(lock?.version, `${run["runId"]}/c1`);
+
+  const spec = join(w.dir, "still.json");
+  await writeFile(
+    spec,
+    JSON.stringify({
+      kind: "still",
+      assetId: "fern-idle",
+      animationFamily: "idle",
+      subject: "fern",
+    }),
+  );
+  const staged = await cli([
+    "stage",
+    "--spec",
+    spec,
+    "--bible",
+    w.bible,
+    "--profile",
+    w.profile,
+    "--runs",
+    w.runs,
+    "--candidates",
+    "1",
+    "--provider-script",
+    SCRIPT,
+    "--json",
+  ]);
+  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+  const stagedDir: string = doc(staged)["runDir"];
+  const text = (
+    await Promise.all((await walk(stagedDir)).map((f) => readFile(f, "utf8").catch(() => "")))
+  ).join("\n");
+  for (const hash of views) assert.ok(text.includes(hash), hash);
+
+  // A run that scores identity reads the new lock: its version, and the four views' own bytes.
+  const sheetPath = join(w.dir, "walk-sheet.png");
+  await writeFile(sheetPath, syntheticSheet().png);
+  const imported = await cli([
+    "import",
+    "--sheet",
+    sheetPath,
+    "--profile",
+    w.profile,
+    "--asset",
+    "fern-walk",
+    "--subject",
+    "fern",
+    "--tool",
+    "hand drawn",
+    "--no-propose",
+    "--bible",
+    w.bible,
+    "--imports",
+    join(w.dir, "imports"),
+    "--provider-script",
+    SCRIPT,
+    "--json",
+  ]);
+  assert.equal(imported.code, 0, imported.stdout + imported.stderr);
+  const identity = doc(imported)["identity"];
+  assert.equal(identity.lockVersion, `${run["runId"]}/c1`);
+  const importDir: string = doc(imported)["importDir"];
+  const importText = (
+    await Promise.all((await walk(importDir)).map((f) => readFile(f, "utf8").catch(() => "")))
+  ).join("\n");
+  for (const hash of views) assert.ok(importText.includes(hash), hash);
+
+  // A character-3d run of the subject takes the four views as its references: its front
+  // requirement is met, and the side view counts as the left one it declares.
+  const profile3d = {
+    ...syntheticProfile(),
+    name: "synthetic-grove-3d",
+    model3d: {
+      format: "glb",
+      budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+      forward: "+z",
+      units: "m",
+      turntable: { sizePx: 64 },
+    },
+    layout: {
+      media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+      manifest: "characters/{{spec.assetId}}/manifest.json",
+    },
+    manifest: { assetId: "{{spec.assetId}}", review: { status: "pending" } },
+  };
+  const profile3dPath = join(w.dir, "profile-3d.json");
+  await writeFile(profile3dPath, JSON.stringify(profile3d));
+  approveProfile(profile3d, { targetDir: w.dir });
+  const spec3d = join(w.dir, "character-3d.json");
+  await writeFile(
+    spec3d,
+    JSON.stringify({
+      kind: "character-3d",
+      assetId: "fern-3d",
+      subject: "fern",
+      gait: "biped",
+      clips: ["idle"],
+      heightM: 0.5,
+    }),
+  );
+  const staged3d = await cli(
+    [
+      "stage",
+      "--spec",
+      spec3d,
+      "--bible",
+      w.bible,
+      "--profile",
+      profile3dPath,
+      "--runs",
+      w.runs,
+      "--candidates",
+      "1",
+      "--provider-script",
+      SCRIPT_3D,
+      "--json",
+    ],
+    { SCRIPT_REFERENCE_VIEWS: JSON.stringify({ "character sheet": "front", turnaround: "left" }) },
+  );
+  assert.equal(staged3d.code, 0, staged3d.stdout + staged3d.stderr);
+  const model = doc(staged3d)["candidates"][0].provenance.calls.find(
+    (c: { operation: string }) => c.operation === "model3d",
+  );
+  // The fixture bible's own two fern references are judged as before; the picked views are
+  // declared, so none of them costs a view call.
+  const picked3d = model.parameters.views.filter((v: { path: string }) =>
+    v.path.startsWith("turnarounds/fern/"),
+  );
+  assert.deepEqual(
+    picked3d.map((v: { view: string }) => v.view),
+    ["front", "three-quarter", "left", "back"],
+  );
+  assert.deepEqual(
+    picked3d.map((v: { sha256: string }) => v.sha256),
+    views,
+  );
+  for (const hash of views) assert.ok(model.referenceHashes.includes(hash), hash);
+});
+
+test("pick of a normal run without --target still exits 2", async () => {
+  const w = await world();
+  await mkdir(join(w.dir, "empty-run"));
+  const r = await cli(["pick", "--run", join(w.dir, "empty-run"), "--json"]);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+});
