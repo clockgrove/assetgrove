@@ -31,6 +31,7 @@ import type {
 } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile, sampleWav } from "@clockgrove/assetgrove/testing";
 import { AUDIO_PRESET, audioPreset } from "../src/audio.ts";
+import { projectFiles } from "../src/scratch.ts";
 import { findGodot } from "./helpers/godot.ts";
 
 const { godot: GODOT, skip: SKIP } = findGodot();
@@ -372,4 +373,26 @@ test("a variant set gets one AudioStreamRandomizer per subject, built by Godot, 
   assert.equal(seen["STREAMS"], "res://audio/step-01.wav,res://audio/step-02.wav");
   assert.equal(seen["UID"], uid);
   assert.equal(seen["MIXED"], "512");
+});
+
+// Issue #598: with threaded import on, Godot 4.7.2 imports a variant set's new WAVs (two or more of
+// one importer) on worker threads, which can crash the editor before the build and leave no result.
+test("the scratch project has Godot import a variant set's new WAVs one at a time, not on worker threads", async (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const scratch = realpathSync(mkdtempSync(join(stage, "threads-")));
+  for (const [path, content] of Object.entries(projectFiles())) {
+    mkdirSync(dirname(join(scratch, path)), { recursive: true });
+    writeFileSync(join(scratch, path), content);
+  }
+  const script = join(stage, "threads.gd");
+  writeFileSync(
+    script,
+    'extends SceneTree\n\nfunc _initialize():\n\tprint("THREADED %s" % ProjectSettings.get_setting("editor/import/use_multiple_threads"))\n\tquit()\n',
+  );
+  const run = spawnSync(GODOT!, ["--headless", "--path", scratch, "--script", script], {
+    encoding: "utf8",
+    timeout: 300_000,
+  });
+  const out = run.stdout + run.stderr;
+  assert.match(out, /^THREADED false$/m, out);
 });

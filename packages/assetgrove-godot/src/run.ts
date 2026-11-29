@@ -120,7 +120,12 @@ export async function runGodot(
     throw new GodotConflictError(
       result.conflicts.map((sentence) => ({ preset, problem: `conflict: ${sentence}` })),
     );
-  if (result === undefined) problems.push({ preset, problem: "Godot left no result of the build" });
+  // A crash prints no ERROR line, so the exit code is what names it (139 for SIGSEGV).
+  if (result === undefined)
+    problems.push({
+      preset,
+      problem: `Godot left no result of the build${ran.exitCode !== 0 ? ` (it exited with ${ran.exitCode})` : ""}`,
+    });
   else if (!result.ok && problems.length === 0)
     for (const error of result.errors ?? []) problems.push({ preset, problem: `Godot: ${error}` });
   if (ran.exitCode !== 0 && problems.length === 0)
