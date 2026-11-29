@@ -2,7 +2,20 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!pnpm-lock.yaml", "!!**/node_modules", "!!dist"]
+    "includes": [
+      "**",
+      "!pnpm-lock.yaml",
+      "!!**/node_modules",
+      "!!dist",
+      "!!**/.assetgrove",
+      "!!**/.github",
+      "!!**/.claude",
+      "!!**/.agents",
+      "!!**/.codex",
+      "!**/.mcp.json",
+      "!docs/PRD.md",
+      "!docs/PLAN.md"
+    ]
   },
   "formatter": {
     "enabled": true,
