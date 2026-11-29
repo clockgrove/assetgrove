@@ -5,6 +5,8 @@
     "test/runs.test.ts",
     "test/approvals.test.ts",
     "test/redact.test.ts",
-    "test/environment.test.ts"
+    "test/environment.test.ts",
+    "test/guard.test.ts",
+    "test/extensions.test.ts"
   ]
 }

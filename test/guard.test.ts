@@ -1,6 +1,6 @@
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -15,9 +15,9 @@ import {
   configuredKeyEnv,
   findTrackedKeys,
 } from "../src/guard.ts";
+import { type CliCallResult, cli } from "../src/testing/index.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const cliPath = join(root, "src", "cli.ts");
 const temporary: string[] = [];
 after(() => {
   for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
@@ -51,25 +51,11 @@ async function repository(files: Record<string, string | Buffer>): Promise<strin
   return dir;
 }
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], cwd: string, extra: Record<string, string>): Promise<Result> {
+/** This process's environment without any key or refused variable, plus `extra`. */
+function keyless(extra: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const name of [GATEWAY, OPENAI, ...REFUSED_VARIABLES]) delete env[name];
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [cliPath, ...args],
-      { cwd, env: { ...env, ...extra } },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  return { ...env, ...extra };
 }
 
 test("a tracked key value makes a paid command, server start and pick exit 2 key_tracked", async () => {
@@ -78,9 +64,9 @@ test("a tracked key value makes a paid command, server start and pick exit 2 key
     "notes/setup.txt": `the gateway key is ${KEY_VALUE}\n`,
   });
   const env = { [GATEWAY]: KEY_VALUE };
-  const runs: [string, Result][] = [
-    ["stage", await cli(["stage", "--json"], repo, env)],
-    ["mcp", await cli(["mcp"], repo, env)],
+  const runs: [string, CliCallResult][] = [
+    ["stage", await cli(["stage", "--json"], { cwd: repo, env: keyless(env) })],
+    ["mcp", await cli(["mcp"], { cwd: repo, env: keyless(env) })],
     [
       "pick",
       await cli(
@@ -94,8 +80,7 @@ test("a tracked key value makes a paid command, server start and pick exit 2 key
           join(repo, "assets"),
           "--json",
         ],
-        root,
-        env,
+        { cwd: root, env: keyless(env) },
       ),
     ],
   ];
@@ -125,8 +110,7 @@ test("a clean repository lets pick reach its own checks", async () => {
       join(repo, "assets"),
       "--json",
     ],
-    root,
-    { [GATEWAY]: KEY_VALUE },
+    { cwd: root, env: keyless({ [GATEWAY]: KEY_VALUE }) },
   );
   const doc = JSON.parse(r.stdout) as { error: { code: string } };
   assert.notEqual(doc.error.code, "key_tracked");
