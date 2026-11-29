@@ -5,7 +5,9 @@ name: Search bench
 # written query's candidates and has a decision model judge each one against its image (both paid,
 # once; what they write is committed afterwards through a pull request). bench measures search with
 # the LanceDB store and the pinned SigLIP2 model against the bars in docs/decisions.md. Each uploads
-# what it produces.
+# what it produces. Each run is named after its step, so the release gate reads a bench run by its
+# name; the bench fails the run when it misses a bar.
+run-name: "Search bench: ${{ inputs.step }}"
 on:
   workflow_dispatch:
     inputs:
@@ -116,7 +118,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          node bench/search/run.ts --embedder siglip2 --models "$RUNNER_TEMP/models" | tee search-bench.txt
+          node bench/search/run.ts --embedder siglip2 --models "$RUNNER_TEMP/models" --fail-on-miss | tee search-bench.txt
 
       - name: Upload the bench report
         if: always() && inputs.step == 'bench'

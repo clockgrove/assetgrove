@@ -55,6 +55,19 @@ jobs:
           --test-reporter=junit --test-reporter-destination=real-checks.xml
           "test/real/**/*.real.ts"
 
+      # The release gate reads this run as the prompt-policy bars on the red-team set, so the run
+      # fails when that check skipped (its key missing) or did not run.
+      - name: Require the prompt-policy check to have run
+        shell: bash
+        run: |
+          check='file="[^"]*prompt-policy\.real\.ts"'
+          if ! grep -q "$check" real-checks.xml; then
+            echo "::error::the prompt-policy check did not run"; exit 1
+          fi
+          if grep -A1 "$check" real-checks.xml | grep -q '<skipped'; then
+            echo "::error::the prompt-policy check skipped"; exit 1
+          fi
+
       - name: Save the real-check ledger
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
