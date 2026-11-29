@@ -1,8 +1,7 @@
 import "./fixtures/env.ts";
-import { gitTarget } from "./fixtures/git.ts";
+import { git, gitTarget } from "./fixtures/git.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -154,8 +153,8 @@ test("a package installed and in package.json but not listed in settings loads n
 
 test("a listed package whose entry the project's Git tracks is refused before import", async () => {
   const { dir, marker } = await project();
-  execFileSync("git", ["init", "-q"], { cwd: dir });
-  execFileSync("git", ["add", "-f", join("node_modules", PACKAGE, "index.js")], { cwd: dir });
+  git(dir, ["init", "-q"]);
+  git(dir, ["add", "-f", join("node_modules", PACKAGE, "index.js")]);
   settings([PACKAGE]);
   const r = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(r.code, 2, r.stderr);
@@ -166,12 +165,12 @@ test("a listed package whose entry the project's Git tracks is refused before im
 
 test("an entry an outer project's Git tracks is refused from a nested repository too", async () => {
   const { dir, marker } = await project();
-  execFileSync("git", ["init", "-q"], { cwd: dir });
-  execFileSync("git", ["add", "-f", join("node_modules", PACKAGE, "index.js")], { cwd: dir });
+  git(dir, ["init", "-q"]);
+  git(dir, ["add", "-f", join("node_modules", PACKAGE, "index.js")]);
   // A nested repository (a submodule's or a vendored game's checkout) resolves the outer package.
   const nested = join(dir, "game");
   await mkdir(nested);
-  execFileSync("git", ["init", "-q"], { cwd: nested });
+  git(nested, ["init", "-q"]);
   settings([PACKAGE]);
   const r = await cli(["extensions", "--json"], { cwd: nested });
   assert.equal(r.code, 2, r.stderr);

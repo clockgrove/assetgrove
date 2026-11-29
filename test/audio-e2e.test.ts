@@ -10,7 +10,6 @@
 import "./fixtures/env.ts";
 import { approve, confirmationsDir, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -25,6 +24,8 @@ import type { ConfirmPort } from "../src/confirm/prompt.ts";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { decodeImage } from "../src/image/raster.ts";
 import { loadSettings } from "../src/settings.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
+import type { CliCallResult } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
@@ -35,12 +36,7 @@ approve(SCRIPT);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
-interface Result {
-  code: number | null;
-  signal: string | null;
-  stdout: string;
-  stderr: string;
-}
+type Result = CliCallResult;
 
 const temporary: string[] = [];
 const clients: Client[] = [];
@@ -108,24 +104,10 @@ async function project() {
   return { world, target, profilePath, bible, specs, runs: world.runsDir };
 }
 
-function cli(args: string[], cwd = root): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), ...args],
-      { cwd, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({
-          code: error ? ((error.code as unknown as number | null) ?? null) : 0,
-          signal: error?.signal ?? null,
-          stdout,
-          stderr,
-        }),
-    );
-    child.stdin?.end();
-  });
+function cli(args: string[], cwd = root): Promise<CliCallResult> {
+  const env = { ...process.env };
+  delete env["AI_GATEWAY_API_KEY"];
+  return runCli(args, { env, cwd });
 }
 
 const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;

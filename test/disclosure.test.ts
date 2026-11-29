@@ -1,6 +1,5 @@
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +15,7 @@ import { createRaster, encodePng } from "../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../src/metadata.ts";
 import { developmentSigner } from "../src/credentials.ts";
 import { loadSettings } from "../src/settings.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Provenance } from "../src/types.ts";
@@ -94,14 +94,16 @@ async function library(
   return target;
 }
 
-function cli(args: string[]): Promise<string> {
+function keylessEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env["AI_GATEWAY_API_KEY"];
-  return new Promise((resolve, reject) =>
-    execFile(process.execPath, ["src/cli.ts", ...args], { cwd: root, env }, (e, out) =>
-      e ? reject(e) : resolve(out),
-    ),
-  );
+  return env;
+}
+
+async function cli(args: string[]): Promise<string> {
+  const result = await runCli(args, { env: keylessEnv(), cwd: root });
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  return result.stdout;
 }
 
 test("disclose reports kinds, source types, models, providers and terms with dates", async () => {
@@ -199,16 +201,11 @@ test("the CLI and the tool return the same JSON, and no output holds prompt text
 test("--out writes the Markdown summary without prompt text", async () => {
   const target = await library();
   const cwd = await mkdtemp(join(tmpdir(), "assetgrove-disclosure-out-"));
-  const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
-  await new Promise<void>((resolve, reject) =>
-    execFile(
-      process.execPath,
-      [join(root, "src/cli.ts"), "disclosure", target, "--out", "summary.md"],
-      { cwd, env },
-      (e) => (e ? reject(e) : resolve()),
-    ),
-  );
+  const written = await runCli(["disclosure", target, "--out", "summary.md"], {
+    env: keylessEnv(),
+    cwd,
+  });
+  assert.equal(written.code, 0, written.stdout + written.stderr);
   const text = await readFile(join(cwd, "summary.md"), "utf8");
   assert.match(text, /Steam AI content survey/);
   assert.ok(!text.includes(prompt));

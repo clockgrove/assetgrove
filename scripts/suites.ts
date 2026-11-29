@@ -2,7 +2,8 @@
 // and assigns it to the change suite (`pnpm test`, every change) or the release suite (`pnpm test:release`,
 // per release and weekly; `pnpm test:all` runs both). A change file lives directly in test/ and names
 // the one reason it runs on every change; a release file lives in test/release/ and names none.
-// test/spawn-allowlist.json lists each change file that still spawns `assetgrove mcp`, with why.
+// test/spawn-allowlist.json and test/sleep-allowlist.json list each change file that still starts a
+// process or sleeps for real, with why; biome.json's lint rules exempt exactly those (issue #575).
 // `node scripts/suites.ts` prints what is wrong and exits 1, or prints the change suite's size;
 // test/suites.test.ts runs the same check in the change suite.
 import { readdirSync, readFileSync } from "node:fs";
@@ -10,8 +11,10 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SUITES_FILE = "test/suites.json";
-/** The change files that still spawn `assetgrove mcp`, each with its reason (issue #574). */
+/** The change files that still start a process, each with its reason (issues #574, #575). */
 export const SPAWN_ALLOWLIST_FILE = "test/spawn-allowlist.json";
+/** The change files that still sleep for real, each with its reason (issue #575). */
+export const SLEEP_ALLOWLIST_FILE = "test/sleep-allowlist.json";
 export const RELEASE_DIR = "test/release";
 
 /** The change suite's ceiling on top-level tests. */
@@ -151,36 +154,97 @@ export function spawnsMcp(source: string): boolean {
   return /(?:\[|cli\.ts"\s*,|cliPath\s*,)\s*"mcp"\s*[,\]]|\.mcpServer\(/u.test(source);
 }
 
+/** A test source that starts a process: it names `node:child_process`, or spawns `assetgrove mcp`. */
+export function spawns(source: string): boolean {
+  return /["'`](?:node:)?child_process["'`]/u.test(source) || spawnsMcp(source);
+}
+
+/** A test source that sleeps for real: a `setTimeout(` call or an import of `node:timers`. */
+export function sleeps(source: string): boolean {
+  return /\bsetTimeout\s*\(|["'`](?:node:)?timers(?:\/promises)?["'`]/u.test(source);
+}
+
+/** One of the lint rules a change test file is exempted from by an allowlist (issue #575). */
+export interface Allowlist {
+  /** The allowlist file, e.g. test/spawn-allowlist.json. */
+  file: string;
+  /** The Biome plugin biome.json applies to `test/*.test.ts`, minus each listed file. */
+  plugin: string;
+  /** Whether a test source does what the plugin forbids. */
+  does: (source: string) => boolean;
+  /** What it does, as in "spawns no process". */
+  what: string;
+}
+
+export const SPAWN_ALLOWLIST: Allowlist = {
+  file: SPAWN_ALLOWLIST_FILE,
+  plugin: "./biome/no-child-process.grit",
+  does: spawns,
+  what: "process",
+};
+
+export const SLEEP_ALLOWLIST: Allowlist = {
+  file: SLEEP_ALLOWLIST_FILE,
+  plugin: "./biome/no-real-sleep.grit",
+  does: sleeps,
+  what: "real sleep",
+};
+
+/** The change test files biome.json's override for `plugin` covers. */
+export const LINTED = "test/*.test.ts";
+
 /**
- * What is wrong with `listed` (test/spawn-allowlist.json's parsed content) for these change files:
- * a file that spawns `assetgrove mcp` unlisted, a listed file that does not (or is no change file),
- * and an entry without a reason. The MCP tests connect to the server in process
- * (src/testing/mcp.ts); a file that tests the server process itself says why here.
+ * What is wrong with `listed` (an allowlist's parsed content) for these change files: an entry
+ * without a reason, a listed file that no longer does what the rule forbids (or is no change
+ * file), a file that does it unlisted, and biome.json's (`biome`, parsed) override for the rule
+ * not exempting exactly the listed files.
  */
-export function spawnProblems(
+export function allowlistProblems(
+  list: Allowlist,
   listed: unknown,
+  biome: unknown,
   changeFiles: readonly string[],
   read: (file: string) => string,
 ): string[] {
-  if (!Array.isArray(listed)) return [`${SPAWN_ALLOWLIST_FILE} must be an array of entries`];
+  if (!Array.isArray(listed)) return [`${list.file} must be an array of entries`];
   const problems: string[] = [];
   const allowed = new Set<string>();
   for (const [index, raw] of listed.entries()) {
     const entry = raw as { file?: unknown; reason?: unknown };
     if (typeof entry?.file !== "string") {
-      problems.push(`${SPAWN_ALLOWLIST_FILE}: entry ${index} names no file`);
+      problems.push(`${list.file}: entry ${index} names no file`);
       continue;
     }
     allowed.add(entry.file);
     if (typeof entry.reason !== "string" || entry.reason.trim() === "")
-      problems.push(`${entry.file}: a spawn allowlist entry needs a reason`);
-    if (!changeFiles.includes(entry.file) || !spawnsMcp(read(entry.file)))
-      problems.push(`${entry.file} is in ${SPAWN_ALLOWLIST_FILE} but spawns no MCP server`);
+      problems.push(`${entry.file}: an entry in ${list.file} needs a reason`);
+    if (!changeFiles.includes(entry.file) || !list.does(read(entry.file)))
+      problems.push(`${entry.file} is in ${list.file} but has no ${list.what}`);
   }
   for (const file of changeFiles)
-    if (!allowed.has(file) && spawnsMcp(read(file)))
+    if (!allowed.has(file) && list.does(read(file)))
+      problems.push(`${file} has a ${list.what}: remove it or list the file in ${list.file}`);
+  const overrides = (biome as { overrides?: { includes?: unknown; plugins?: unknown }[] })
+    ?.overrides;
+  const override = Array.isArray(overrides)
+    ? overrides.find((o) => Array.isArray(o?.plugins) && o.plugins.includes(list.plugin))
+    : undefined;
+  const includes = Array.isArray(override?.includes) ? (override.includes as unknown[]) : [];
+  if (!includes.includes(LINTED)) {
+    problems.push(`biome.json applies ${list.plugin} to no override including ${LINTED}`);
+    return problems;
+  }
+  const exempt = new Set(
+    includes
+      .filter((i): i is string => typeof i === "string" && i.startsWith("!"))
+      .map((i) => i.slice(1)),
+  );
+  for (const file of allowed)
+    if (!exempt.has(file)) problems.push(`biome.json does not exempt ${file} from ${list.plugin}`);
+  for (const file of exempt)
+    if (!allowed.has(file))
       problems.push(
-        `${file} spawns \`assetgrove mcp\`: connect in process (src/testing/mcp.ts) or list it in ${SPAWN_ALLOWLIST_FILE} with a reason`,
+        `biome.json exempts ${file} from ${list.plugin}, but ${list.file} does not list it`,
       );
   return problems;
 }
@@ -195,18 +259,18 @@ export function testFiles(root: string): string[] {
 
 /** The check against the repository at `root`. */
 export function checkSuites(root: string): { problems: string[]; changeTests: number } {
-  const listed: unknown = JSON.parse(readFileSync(join(root, SUITES_FILE), "utf8"));
+  const json = (file: string): unknown => JSON.parse(readFileSync(join(root, file), "utf8"));
   const read = (file: string) => readFileSync(join(root, file), "utf8");
   const files = testFiles(root);
-  const changeTests = files
-    .filter((file) => suiteOf(file) === "change")
-    .reduce((sum, file) => sum + topLevelTests(read(file)), 0);
-  const spawning: unknown = JSON.parse(readFileSync(join(root, SPAWN_ALLOWLIST_FILE), "utf8"));
   const changeFiles = files.filter((file) => suiteOf(file) === "change");
+  const changeTests = changeFiles.reduce((sum, file) => sum + topLevelTests(read(file)), 0);
+  const biome = json("biome.json");
   return {
     problems: [
-      ...suiteProblems(listed, files, read),
-      ...spawnProblems(spawning, changeFiles, read),
+      ...suiteProblems(json(SUITES_FILE), files, read),
+      ...[SPAWN_ALLOWLIST, SLEEP_ALLOWLIST].flatMap((list) =>
+        allowlistProblems(list, json(list.file), biome, changeFiles, read),
+      ),
     ],
     changeTests,
   };

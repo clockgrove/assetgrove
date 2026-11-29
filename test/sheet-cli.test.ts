@@ -1,21 +1,32 @@
 import "./fixtures/env.ts";
 import { approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { cli } from "../src/testing/cli.ts";
 import { createRaster, encodePng } from "../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../src/metadata.ts";
 import type { Grouping } from "../src/sheet/types.ts";
 import { syntheticSheet } from "./fixtures/sheet.ts";
 import { syntheticProfile } from "./fixtures/synthetic.ts";
 
-const exec = promisify(execFile);
-const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+type Env = NodeJS.ProcessEnv;
+
+/** Runs the CLI and returns its output; a nonzero exit fails the test. */
+async function exec(args: string[], env?: Env): Promise<{ stdout: string; stderr: string }> {
+  const result = await cli(args, env === undefined ? {} : { env });
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  return result;
+}
+
+/** Runs the CLI expecting a nonzero exit, and returns the result. */
+async function fails(args: string[], env?: Env) {
+  const result = await cli(args, env === undefined ? {} : { env });
+  assert.notEqual(result.code, 0, result.stdout);
+  return result;
+}
 
 test("the CLI imports a sheet, refuses an unconfirmed grouping and writes the confirmed families", async () => {
   const root = await mkdtemp(join(tmpdir(), "assetgrove-cli-"));
@@ -35,33 +46,27 @@ test("the CLI imports a sheet, refuses an unconfirmed grouping and writes the co
   await writeFile(join(root, "profile.json"), JSON.stringify(profile));
   const env = { ...process.env, AI_GATEWAY_API_KEY: "" };
 
-  await assert.rejects(
-    exec(
-      process.execPath,
-      [
-        CLI,
-        "import",
-        "--sheet",
-        join(root, "sheet.png"),
-        "--profile",
-        join(root, "profile.json"),
-        "--asset",
-        "fern",
-        "--tool",
-        "hand drawn",
-        "--no-propose",
-        "--digital-source-type",
-        "unknown",
-      ],
-      { env },
-    ),
-    /invalid --digital-source-type/,
+  const refusedType = await fails(
+    [
+      "import",
+      "--sheet",
+      join(root, "sheet.png"),
+      "--profile",
+      join(root, "profile.json"),
+      "--asset",
+      "fern",
+      "--tool",
+      "hand drawn",
+      "--no-propose",
+      "--digital-source-type",
+      "unknown",
+    ],
+    env,
   );
+  assert.match(refusedType.stdout + refusedType.stderr, /invalid --digital-source-type/);
 
   const imported = await exec(
-    process.execPath,
     [
-      CLI,
       "import",
       ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
       ...[
@@ -75,7 +80,7 @@ test("the CLI imports a sheet, refuses an unconfirmed grouping and writes the co
       ],
       ...["--imports", join(root, "imports"), "--json"],
     ],
-    { env },
+    env,
   );
   const record = JSON.parse(imported.stdout) as {
     importDir: string;
@@ -88,17 +93,12 @@ test("the CLI imports a sheet, refuses an unconfirmed grouping and writes the co
   const proposal = JSON.parse(await readFile(groupingPath, "utf8")) as Grouping;
   assert.equal(proposal.status, "proposed");
 
-  const write = (grouping: string) =>
-    exec(
-      process.execPath,
-      [
-        CLI,
-        "write-families",
-        ...["--import", record.importDir, "--target", target, "--grouping", grouping],
-      ],
-      { env },
-    );
-  await assert.rejects(write(groupingPath), /confirmed/);
+  const writeArgs = (grouping: string) => [
+    "write-families",
+    ...["--import", record.importDir, "--target", target, "--grouping", grouping],
+  ];
+  const unconfirmed = await fails(writeArgs(groupingPath), env);
+  assert.match(unconfirmed.stdout + unconfirmed.stderr, /confirmed/);
 
   const confirmed: Grouping = {
     ...proposal,
@@ -110,7 +110,7 @@ test("the CLI imports a sheet, refuses an unconfirmed grouping and writes the co
   };
   const confirmedPath = join(root, "confirmed.json");
   await writeFile(confirmedPath, JSON.stringify(confirmed));
-  const { stdout } = await write(confirmedPath);
+  const { stdout } = await exec(writeArgs(confirmedPath), env);
   assert.match(stdout, /walk-right: 6 frames, jitter 0\.\d\d px/);
   assert.match(stdout, /walk-left: 6 frames \(mirrored\)/);
   assert.match(stdout, /target validator accepted it/);
@@ -126,23 +126,19 @@ test("import --frames refuses a sheet that slices into another count (exit 2)", 
   const root = await mkdtemp(join(tmpdir(), "assetgrove-cli-"));
   await writeFile(join(root, "sheet.png"), syntheticSheet().png);
   await writeFile(join(root, "profile.json"), JSON.stringify(syntheticProfile()));
-  const run = (frames: string) =>
-    exec(process.execPath, [
-      CLI,
-      "import",
-      ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
-      ...["--asset", "fern", "--tool", "hand drawn", "--no-propose", "--frames", frames],
-      ...["--imports", join(root, "imports"), "--json"],
-    ]);
-  const ok = JSON.parse((await run("16")).stdout) as { frames: unknown[] };
+  const runArgs = (frames: string) => [
+    "import",
+    ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
+    ...["--asset", "fern", "--tool", "hand drawn", "--no-propose", "--frames", frames],
+    ...["--imports", join(root, "imports"), "--json"],
+  ];
+  const ok = JSON.parse((await exec(runArgs("16"))).stdout) as { frames: unknown[] };
   assert.equal(ok.frames.length, 16);
-  await assert.rejects(run("17"), (error: { code: number; stdout: string }) => {
-    assert.equal(error.code, 2);
-    const doc = JSON.parse(error.stdout) as { error: { code: string; message: string } };
-    assert.equal(doc.error.code, "invalid_input");
-    assert.match(doc.error.message, /found 16 figures on the sheet where 17 are asked for/);
-    return true;
-  });
+  const refused = await cli(runArgs("17"));
+  assert.equal(refused.code, 2);
+  const doc = JSON.parse(refused.stdout) as { error: { code: string; message: string } };
+  assert.equal(doc.error.code, "invalid_input");
+  assert.match(doc.error.message, /found 16 figures on the sheet where 17 are asked for/);
 });
 
 test("import --max-halo sets the matte checks' limit for a style whose figures carry a pale rim", async () => {
@@ -161,16 +157,14 @@ test("import --max-halo sets the matte checks' limit for a style whose figures c
   const env = { ...process.env, AI_GATEWAY_API_KEY: "" };
   const run = async (extra: string[]) => {
     const { stdout } = await exec(
-      process.execPath,
       [
-        CLI,
         "import",
         ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
         ...["--asset", "fern", "--tool", "hand drawn", "--no-propose"],
         ...["--digital-source-type", "digitalCreation"],
         ...["--imports", join(root, "imports"), "--json", ...extra],
       ],
-      { env },
+      env,
     );
     return JSON.parse(stdout) as {
       frames: Array<{ checks: Array<{ check: string; passed: boolean; reason: string }> }>;

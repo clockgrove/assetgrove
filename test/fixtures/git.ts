@@ -7,6 +7,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BLOCK } from "../../src/gitlfs.ts";
 
+/** Runs `git args` in `cwd` and returns its stdout. */
+export function git(cwd: string, args: readonly string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" });
+}
+
 /** Makes `dir` a Git work tree with the library's rules at its root, and returns `dir`. */
 export function gitTarget(dir: string): string {
   mkdirSync(dir, { recursive: true });

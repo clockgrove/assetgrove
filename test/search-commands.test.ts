@@ -9,7 +9,6 @@
 import "./fixtures/env.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { REFUSED_VARIABLES } from "../src/env.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { GAME, fixtureLibrary } from "./fixtures/library.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -118,16 +118,7 @@ interface Result {
 }
 
 function cli(args: string[], env: Record<string, string> = childEnv()): Promise<Result> {
-  return new Promise((done) => {
-    const child = execFile(
-      process.execPath,
-      [cliPath, ...args],
-      { cwd: lib.dir, env },
-      (error, stdout, stderr) =>
-        done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  return runCli(args, { cwd: lib.dir, env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

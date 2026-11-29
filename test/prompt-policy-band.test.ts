@@ -7,7 +7,6 @@
 import "./fixtures/env.ts";
 import { approve, approveProfile, confirmationsDir, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,6 +21,7 @@ import { promptPolicyCut, readPromptPolicyCuts } from "../src/policy/cuts.ts";
 import { defaultRoutes, RouteUnavailableError } from "../src/routes.ts";
 import { promptPolicyCutOf } from "../src/runs/plan.ts";
 import type { PolicyProviders } from "../src/runs/plan.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { loadSettings } from "../src/settings.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -40,18 +40,9 @@ interface Result {
 }
 
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["AI_GATEWAY_API_KEY"];
+  return runCli(args, { cwd: root, env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

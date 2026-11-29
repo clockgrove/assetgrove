@@ -1,0 +1,10 @@
+[
+  {
+    "file": "test/mcp-progress.test.ts",
+    "reason": "it waits for the stopped server process to exit, which no event in this process reports"
+  },
+  {
+    "file": "test/runs.test.ts",
+    "reason": "racing processes wait until every claimant is ready, and the winner holds the lock while the others try"
+  }
+]

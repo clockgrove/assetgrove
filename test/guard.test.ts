@@ -1,6 +1,6 @@
 import "./fixtures/env.ts";
+import { git } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -42,12 +42,12 @@ const blobOf = (text: string) =>
 async function repository(files: Record<string, string | Buffer>): Promise<string> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-guard-")));
   temporary.push(dir);
-  execFileSync("git", ["init", "-q", dir]);
+  git(dir, ["init", "-q"]);
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(dir, name)), { recursive: true });
     await writeFile(join(dir, name), content);
   }
-  execFileSync("git", ["add", "-A"], { cwd: dir });
+  git(dir, ["add", "-A"]);
   return dir;
 }
 

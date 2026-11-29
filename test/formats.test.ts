@@ -1,14 +1,13 @@
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { loadBible } from "../src/bible.ts";
 import { writeProjectFiles } from "../src/init.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
 import { encodePng } from "../src/image/raster.ts";
 import { loadProfile, loadStyleBible } from "../src/inputs.ts";
 import { parseGait, parseTemplate } from "../src/model3d/rig/template.ts";
@@ -98,18 +97,11 @@ test("a registered 1-to-2 migration moves an older file forward and reports migr
 
 // --- Shared files through the CLI and the loaders (issue #167) ---
 
-const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const exec = promisify(execFile);
 
 async function cli(...args: string[]): Promise<{ code: number; doc: Record<string, unknown> }> {
-  try {
-    const { stdout } = await exec(process.execPath, [CLI, ...args, "--json"]);
-    return { code: 0, doc: JSON.parse(stdout) };
-  } catch (error) {
-    const e = error as { code: number; stdout: string };
-    return { code: e.code, doc: JSON.parse(e.stdout) };
-  }
+  const { code, stdout } = await runCli([...args, "--json"]);
+  return { code, doc: JSON.parse(stdout) };
 }
 
 const withoutFormat = <T extends { format?: string }>(value: T): Omit<T, "format"> => {

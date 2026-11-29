@@ -6,7 +6,6 @@
 import "./fixtures/env.ts";
 import { approve } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
@@ -14,37 +13,25 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { parseCard } from "../src/library/card.ts";
 import { summaryDigest } from "../src/library/summary.ts";
+import { cli as runCli } from "../src/testing/cli.ts";
+import type { CliCallResult } from "../src/testing/cli.ts";
 import type { AssetSpec } from "../src/types.ts";
 import { SUMMARY } from "./fixtures/summary-script.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 import type { World } from "./fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
 const plainScript = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
 const summaryScript = fileURLToPath(new URL("./fixtures/summary-script.ts", import.meta.url));
 const LFS = "*.png filter=lfs diff=lfs merge=lfs -text\n";
 approve(plainScript, summaryScript);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
+type Result = CliCallResult;
 
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["AI_GATEWAY_API_KEY"];
+  return runCli(args, { env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
