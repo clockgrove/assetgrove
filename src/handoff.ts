@@ -5,6 +5,7 @@ import {
   canCarryCredentials,
   credentialed,
   credentialProblem,
+  sidecarCredentialProblem,
   DEVELOPMENT_SIGNER_WARNING,
   resolveSigner,
   sidecarCredentialed,
@@ -299,6 +300,13 @@ export interface TargetWrite {
        * and signed: an audio rendition's `masterSha256`.
        */
       mediaSha256Field?: string;
+      /**
+       * A sidecar whose type takes a C2PA sidecar manifest (an Ogg): one is signed beside it as
+       * `<name>.c2pa`, and the entry names it as `contentCredentials`.
+       */
+      credentials?: true;
+      /** A rendition of the media: its entry is also recorded in the provenance's `renditions`. */
+      rendition?: true;
     }>;
   };
   provenance: Provenance;
@@ -443,6 +451,8 @@ export interface PreparedTargetWrite {
   provenanceBytes?: string;
   /** Where each sidecar is written, relative to the target. */
   sidecarRels: string[];
+  /** Each sidecar's own C2PA sidecar manifest and the sidecar it is for, relative to the target. */
+  sidecarCredentialRels: Array<[string, string]>;
   /**
    * The images carrying C2PA content credentials, relative to the target, and their signer; present
    * whenever the hand-off signs, its `rels` empty when no image was signed.
@@ -774,9 +784,13 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const gate = write.gate ?? defaultGate();
   const guard = targetGuard(targetDir, gate.settings, profile.validator?.command);
   // Every PNG, JPEG and WebP is signed with C2PA content credentials beside the IPTC mark.
+  // A rendition that takes a sidecar manifest (an Ogg) is signed too (docs/audio.md).
   const signs =
     canCarryCredentials(output.mediaType) ||
-    sidecars.some((sidecar) => canCarryCredentials(markableMediaType(sidecar.name) ?? ""));
+    sidecars.some((sidecar) => {
+      const type = markableMediaType(sidecar.name) ?? "";
+      return canCarryCredentials(type) || (sidecar.credentials === true && takesSidecar(type));
+    });
   const signer = signs ? await resolveSigner(gate.settings) : undefined;
   if (signer) provenance.contentCredentials = signer.record;
   // Before anything is written: the validator a profile names runs only with an approval.
@@ -813,6 +827,10 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const provenanceRel = ownProvenanceRel(profile, context, mediaRel);
   (context["output"] as Record<string, unknown>)["path"] = mediaRel;
   const sidecarRels: string[] = [];
+  // Each sidecar's own C2PA sidecar manifest: `<name>.c2pa`, so two renditions of one master
+  // never share one.
+  const credentialFiles: Array<[string, Uint8Array]> = [];
+  const sidecarCredentialRels: Array<[string, string]> = [];
   for (const sidecar of sidecars) {
     if (sidecar.name === "" || /[\\/]/.test(sidecar.name) || sidecar.name.includes("..")) {
       throw new InputError(`sidecar name "${sidecar.name}" must be a bare file name`);
@@ -823,14 +841,38 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       sidecar.bytes = await sign(rel, sidecar.bytes, type);
       signed.push(rel);
     }
-    setPath(context["output"] as Record<string, unknown>, sidecar.field, {
+    let credentialsRel: string | undefined;
+    if (signer && sidecar.credentials === true && type !== undefined && takesSidecar(type)) {
+      credentialsRel = `${rel}.c2pa`;
+      const existing = await readFile(targetPath(guard, credentialsRel)).then(
+        (data) => new Uint8Array(data),
+        () => undefined,
+      );
+      const content = await sidecarCredentialed(
+        sidecar.bytes,
+        type,
+        { digitalSourceType, models: provenance.models, title: sidecar.name },
+        signer,
+        assetgroveVersion(),
+        existing,
+      );
+      credentialFiles.push([credentialsRel, content]);
+      sidecarCredentialRels.push([credentialsRel, rel]);
+      signed.push(credentialsRel);
+    }
+    const entry = {
       ...sidecar.extra,
       path: rel,
       sha256: sha256(sidecar.bytes),
       ...(sidecar.mediaSha256Field !== undefined && {
         [sidecar.mediaSha256Field]: sha256(output.bytes),
       }),
-    });
+      ...(credentialsRel !== undefined && { contentCredentials: credentialsRel }),
+    };
+    setPath(context["output"] as Record<string, unknown>, sidecar.field, entry);
+    // A rendition's recipe, encoder and master are in the provenance whatever the manifest names.
+    if (sidecar.rendition === true)
+      provenance.renditions = [...(provenance.renditions ?? []), structuredClone(entry)];
     sidecarRels.push(rel);
   }
   if (provenanceRel !== undefined) context["provenancePath"] = provenanceRel;
@@ -923,6 +965,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     mediaRel,
     ...presetFiles.flat().map((file) => file.path),
     ...sidecarRels,
+    ...credentialFiles.map(([rel]) => rel),
     ...(provenanceRel === undefined ? [] : [provenanceRel]),
   ];
   checkWrites(rels);
@@ -938,6 +981,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   sidecars.forEach((sidecar, i) => {
     writes.push([targetPath(guard, sidecarRels[i] as string), sidecar.bytes]);
   });
+  for (const [rel, content] of credentialFiles) writes.push([targetPath(guard, rel), content]);
   const provenanceBytes = provenancePath ? provenanceText(provenance) : undefined;
   if (provenancePath && provenanceBytes !== undefined)
     writes.push([provenancePath, provenanceBytes]);
@@ -1004,6 +1048,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     provenance,
     ...(provenanceBytes !== undefined && { provenanceBytes }),
     sidecarRels,
+    sidecarCredentialRels,
     // A families preset run later may sign more images into the same list.
     ...(credentials && { credentials }),
     ...(contentSha256 !== undefined && { contentSha256 }),
@@ -1215,6 +1260,18 @@ async function commitWritten(
       models: prepared.provenance.models,
     };
     problems.push(...(await fileProblems(rel, await read(rel), type, expected, "sidecar")));
+  }
+  // A sidecar's own C2PA manifest is read back and validated against the sidecar as written.
+  for (const [manifestRel, rel] of prepared.sidecarCredentialRels) {
+    const bytes = await read(rel);
+    const found =
+      bytes === undefined
+        ? undefined
+        : await sidecarCredentialProblem(manifestRel, await read(manifestRel), bytes, {
+            digitalSourceType: prepared.provenance.digitalSourceType ?? "undeclared",
+            models: prepared.provenance.models,
+          });
+    if (found) problems.push({ preset: "sidecar", file: manifestRel, ...found });
   }
   // Each preset's tool runs, its checks' included, once every check has run.
   for (const [i, entry] of result.handoff.entries()) {

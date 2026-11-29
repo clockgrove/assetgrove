@@ -3,6 +3,8 @@ import { decodeOpus as decode } from "./fixtures/opus-decode.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AudioItem } from "../src/audio/engine.ts";
+import { OggVorbisDecoder } from "@wasm-audio-decoders/ogg-vorbis";
+import { makeRenditions } from "../src/audio/delivery.ts";
 import { resampleChannels } from "../src/audio/operations.ts";
 import { OPUS_ENCODER_LICENSE, encodeOpus, opusEncoder } from "../src/audio/opus.ts";
 import {
@@ -138,6 +140,52 @@ test("a loop's samples line up through the padding", async () => {
   }
   assert.ok(map(endFrame) < decoded!.length - rendition.paddingEndFrames);
   assert.ok(map(length) <= decoded!.length, "the master's end maps inside the decoded data");
+});
+
+test("a Vorbis rendition's loop samples line up with the master through its recorded padding", async () => {
+  const noise = random(13);
+  const length = 4 * 44100;
+  const startFrame = 22050;
+  const endFrame = 110250;
+  const burst = 441;
+  const left = new Float64Array(length);
+  const right = new Float64Array(length);
+  for (const at of [startFrame, endFrame])
+    for (let i = 0; i < burst; i++) {
+      left[at + i] = 0.8 * noise();
+      right[at + i] = 0.8 * noise();
+    }
+  const item = master([left, right]);
+  const [rendition] = await makeRenditions(item, { formats: ["vorbis"], masterInSourceOnly: true });
+  assert.equal(rendition!.codec, "vorbis");
+  const decoder = new OggVorbisDecoder();
+  await decoder.ready;
+  let decoded: Float32Array;
+  try {
+    decoded = (await decoder.decodeFile(rendition!.bytes)).channelData[0]!;
+  } finally {
+    decoder.free();
+  }
+  // After dropping the recorded padding, the decoded frames are the master's.
+  const kept = decoded.length - rendition!.paddingStartFrames - rendition!.paddingEndFrames;
+  assert.equal(kept, length);
+  const map = (frame: number) =>
+    Math.round((frame * rendition!.sampleRate) / 44100) + rendition!.paddingStartFrames;
+  for (const frame of [startFrame, endFrame]) {
+    const template = left.subarray(frame, frame + 441);
+    let best = 0;
+    let bestScore = -Infinity;
+    for (let lag = -20; lag <= 20; lag++) {
+      let score = 0;
+      for (let i = 0; i < template.length; i++)
+        score += template[i]! * decoded[map(frame) + lag + i]!;
+      if (score > bestScore) {
+        bestScore = score;
+        best = lag;
+      }
+    }
+    assert.equal(best, 0, `the marker at frame ${frame} is ${best} frames off`);
+  }
 });
 
 test("the AI mark goes into OpusTags and reads back", async () => {

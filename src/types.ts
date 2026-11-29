@@ -416,6 +416,12 @@ export interface Provenance {
   /** Which certificate signed the C2PA content credentials of the images hand-off wrote. */
   contentCredentials?: import("./credentials.ts").SignerRecord;
   /**
+   * The renditions the hand-off made from the media and wrote beside it (an audio target's
+   * `audio.delivery`, docs/audio.md): each file's path, hash and the master's hash, the recipe with
+   * every setting resolved, and the encoder and its version.
+   */
+  renditions?: Array<Record<string, unknown> & { path: string; sha256: string }>;
+  /**
    * Set when the media was made outside Assetgrove: its record came with no model call, and the
    * media's mark neither records calls nor names a model; never on a strip imported from a sheet
    * whose mark names its sheet tool (src/provenance-binding.ts).

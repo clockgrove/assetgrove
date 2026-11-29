@@ -44,6 +44,7 @@ import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { readRecordPath, relativeRecordPath } from "../paths.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../model3d/glb.ts";
 import { shapeModelHandoff } from "../model3d/handoff.ts";
+import { shapeAudioHandoff } from "../audio/handoff.ts";
 import { familyHandoff, IMPORT_FILE, readImport } from "../sheet/import.ts";
 import { read as readKtx2 } from "ktx-parse";
 import { deterministicChecks } from "../qa.ts";
@@ -697,6 +698,8 @@ export interface AdoptResult {
   validator?: ValidatorResult;
   /** A rejected adopt: each file that could not be put back, with the reason. */
   notRestored?: string[];
+  /** An audio adopt's findings, such as a variant-set member outside the set's loudness. */
+  audioWarnings?: string[];
 }
 
 /**
@@ -738,7 +741,19 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
     steps: [...(base.steps ?? []), humanEdit],
     ...(options.confirmation && { confirmation: options.confirmation }),
   };
-  // A 3D output takes the shape its target declares, as at pick (assetgrove#137).
+  // A 3D output takes the shape its target declares, as at pick (assetgrove#137); an audio master
+  // takes the contract fields and its target's renditions, made again from the edited WAV.
+  const audio =
+    source.mediaType === "audio/wav"
+      ? await shapeAudioHandoff({
+          profile: source.profile,
+          spec: source.spec,
+          targetDir,
+          bytes: edited.bytes,
+          fields: source.fields,
+          sidecars: source.sidecars ?? [],
+        })
+      : undefined;
   const shaped =
     source.mediaType === GLB_MEDIA_TYPE && source.profile.model3d !== undefined
       ? shapeModelHandoff(source.profile, {
@@ -746,7 +761,9 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
           fields: source.fields,
           sidecars: source.sidecars ?? [],
         })
-      : { bytes: edited.bytes, fields: source.fields, sidecars: source.sidecars ?? [] };
+      : audio !== undefined
+        ? { bytes: edited.bytes, fields: audio.fields, sidecars: audio.sidecars }
+        : { bytes: edited.bytes, fields: source.fields, sidecars: source.sidecars ?? [] };
   const prepared = await prepareTargetWrite({
     profile: source.profile,
     spec: source.spec,
@@ -791,5 +808,6 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
     ...(written.contentCredentials && { contentCredentials: written.contentCredentials }),
     ...(written.validator && { validator: written.validator }),
     ...(written.notRestored && { notRestored: written.notRestored }),
+    ...(audio !== undefined && audio.warnings.length > 0 && { audioWarnings: audio.warnings }),
   };
 }

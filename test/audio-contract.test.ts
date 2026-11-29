@@ -9,11 +9,12 @@ import "./fixtures/env.ts";
 import { useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, cp, readFile, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { OggVorbisDecoder } from "@wasm-audio-decoders/ogg-vorbis";
-import { decodeAudio, readWavLoop } from "../src/audio/engine.ts";
+import { decodeAudio, deriveAudio, encodeWav, readWavLoop } from "../src/audio/engine.ts";
+import { sidecarCredentialProblem } from "../src/credentials.ts";
 import { audioSettings } from "../src/audio/profile.ts";
 import { readVorbisComments } from "../src/audio/vorbis-comments.ts";
 import {
@@ -21,6 +22,7 @@ import {
   audioProject,
   cleanAudioProjects,
   cli,
+  confirm,
   doc,
   pickedAudio,
 } from "./fixtures/audio-project.ts";
@@ -53,7 +55,6 @@ async function project(audio: Record<string, unknown> = {}): Promise<AudioProjec
   const p = await audioProject(audio);
   const profile = JSON.parse(await readFile(p.profilePath, "utf8")) as Doc;
   profile["manifest"] = { ...profile["manifest"], output: "{{output}}" };
-  const { writeFile } = await import("node:fs/promises");
   await writeFile(p.profilePath, JSON.stringify(profile));
   return p;
 }
@@ -111,6 +112,9 @@ test("pick of a music loop writes the contract fields and an Opus and a Vorbis r
   assert.equal(out["audio"]["kind"], "music");
 
   const renditions = out["renditions"] as Doc[];
+  const provenance = JSON.parse(
+    await readFile(join(p.target, `${out["path"]}.provenance.json`), "utf8"),
+  ) as Doc;
   assert.deepEqual(
     renditions.map((r) => [r["format"], r["codec"], r["mediaType"], r["path"]]),
     [
@@ -130,7 +134,20 @@ test("pick of a music loop writes the contract fields and an Opus and a Vorbis r
       readVorbisComments(bytes).comments.some((c) => /DIGITALSOURCETYPE|XMP/i.test(c)),
       `${r["path"]} carries the mark`,
     );
+    // Each rendition has its own C2PA sidecar manifest, signed over its bytes as written.
+    assert.equal(r["contentCredentials"], `${r["path"]}.c2pa`);
+    const manifest = await read(p, r["contentCredentials"]);
+    const expected = {
+      digitalSourceType: provenance["digitalSourceType"],
+      models: provenance["models"],
+    };
+    assert.equal(
+      await sidecarCredentialProblem(r["contentCredentials"], manifest, bytes, expected),
+      undefined,
+    );
   }
+  // The provenance records each rendition's recipe, encoder and master, whatever the manifest names.
+  assert.deepEqual(provenance["renditions"], renditions);
 
   // The Opus padding is checked, not trusted: after dropping it, the decoded frames are the
   // master's at 48 kHz, within a frame of the resample ratio.
@@ -186,7 +203,6 @@ test("a variant set's members are named against the sfx loudness, and a member o
   // A third member staged under a louder sfx target: the first two are now outside the set's.
   const profile = JSON.parse(await readFile(p.profilePath, "utf8")) as Doc;
   profile["audio"]["loudness"] = { ...profile["audio"]["loudness"], sfx: { target: -16 } };
-  const { writeFile } = await import("node:fs/promises");
   await writeFile(p.profilePath, JSON.stringify(profile));
   const third = await pickedAudio(p, footstep(3));
   const out3 = await outputOf(p, "footstep-03");
@@ -196,6 +212,110 @@ test("a variant set's members are named against the sfx loudness, and a member o
     (third.picked["audioWarnings"] as string[]).join("\n"),
     /footstep-01, footstep-02 are outside -16 ± 1 LUFS/,
   );
+
+  // Whichever member an engine reads, its hand-off names the set file every member's pick
+  // rewrites, which lists the whole set handed off so far.
+  for (const id of ["footstep-01", "footstep-02", "footstep-03"]) {
+    const out = await outputOf(p, id);
+    assert.equal(out["variantSet"]["file"]["path"], "assets/footstep.variant-set.json", id);
+  }
+  const setFile = JSON.parse(
+    await readFile(join(p.target, "assets/footstep.variant-set.json"), "utf8"),
+  ) as Doc;
+  const { file: _file, ...latest } = out3["variantSet"] as Doc;
+  void _file;
+  assert.deepEqual(setFile, latest);
+  assert.deepEqual(
+    setFile["members"].map((m: Doc) => m["assetId"]),
+    ["footstep-01", "footstep-02", "footstep-03"],
+  );
+  assert.deepEqual(setFile["unmeasured"], []);
+});
+
+test("a plain sfx named after the subject is no member, and a member that cannot be measured is named", async () => {
+  useAttended();
+  const p = await project();
+  // A one-shot whose assetId is the set's subject: its card's subject is "footstep", but it has no
+  // variant and its id is no <subject>-NN.
+  await pickedAudio(p, {
+    kind: "sfx",
+    assetId: "footstep",
+    brief: "one heavy footstep",
+    maxDurationS: 1,
+  });
+  await pickedAudio(p, footstep(1));
+  // footstep-01's master is a Git LFS pointer whose object is not here (a clone without git lfs pull).
+  const media = join(p.target, "assets/footstep-01.wav");
+  const bytes = await read(p, "assets/footstep-01.wav");
+  await writeFile(
+    media,
+    `version https://git-lfs.github.com/spec/v1\noid sha256:${sha256(bytes)}\nsize ${bytes.length}\n`,
+  );
+  const second = await pickedAudio(p, footstep(2));
+  const out = await outputOf(p, "footstep-02");
+  assert.deepEqual(
+    out["variantSet"]["members"].map((m: Doc) => [m["assetId"], m["lufs"] === null]),
+    [
+      ["footstep-01", true],
+      ["footstep-02", false],
+    ],
+  );
+  assert.deepEqual(out["variantSet"]["unmeasured"], ["footstep-01"]);
+  assert.deepEqual(out["variantSet"]["outside"], []);
+  assert.match(
+    (second.picked["audioWarnings"] as string[]).join("\n"),
+    /footstep-01 could not be measured, so its loudness was not judged: its WAV is a Git LFS pointer/,
+  );
+});
+
+test("library adopt of an edited WAV hands off the contract and renditions made again from it", async () => {
+  useAttended();
+  const p = await project({ delivery: { formats: ["opus"], masterInSourceOnly: true } });
+  const { staged } = await pickedAudio(p, footstep(1));
+  const before = await outputOf(p, "footstep-01");
+  const runDir = staged["runDir"] as string;
+  await cp(runDir, join(p.target, ".assetgrove/runs", basename(runDir)), { recursive: true });
+  const media = join(p.target, "assets/footstep-01.wav");
+  const original = join(p.dir, "original.wav");
+  await copyFile(media, original);
+  const item = decodeAudio(new Uint8Array(await readFile(original)));
+  await writeFile(
+    media,
+    encodeWav(
+      deriveAudio(
+        item,
+        item.channels.map((c) => c.map((v, i) => (i % 7 === 0 ? v * 0.97 : v) * 0.98)),
+      ),
+    ),
+  );
+  const args = [
+    ...["library", "adopt", join(p.target, "assets/footstep-01.md"), "--original", original],
+    ...["--target", p.target, "--json"],
+  ];
+  const asked = await cli(args, p.target);
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  await confirm(doc(asked)["error"].confirmation.id as string);
+  const done = await cli(args, p.target);
+  assert.equal(done.code, 0, done.stdout + done.stderr);
+  assert.equal(doc(done)["version"], 2);
+
+  const out = await outputOf(p, "footstep-01");
+  const master = await read(p, out["path"]);
+  assert.equal(out["sha256"], sha256(master));
+  assert.notEqual(out["sha256"], before["sha256"]);
+  assert.equal(out["masterInSourceOnly"], true);
+  assert.equal(out["loudness"]["measure"], "momentary-max");
+  assert.equal(out["frames"], decodeAudio(master).channels[0]!.length);
+  assert.equal(out["variantSet"]["file"]["path"], "assets/footstep.variant-set.json");
+  const [opus] = out["renditions"] as Doc[];
+  assert.equal(opus!["codec"], "opus");
+  assert.equal(opus!["masterSha256"], out["sha256"], "the rendition names the adopted master");
+  const opusBytes = await read(p, opus!["path"]);
+  assert.equal(opus!["sha256"], sha256(opusBytes));
+  assert.notEqual(opus!["sha256"], before["renditions"][0]["sha256"], "made again from the edit");
+  const decoded = await decodeOpus(opusBytes, 1);
+  const kept = decoded[0]!.length - opus!["paddingStartFrames"] - opus!["paddingEndFrames"];
+  assert.ok(Math.abs(kept - Math.round((out["frames"] * 48000) / out["sampleRate"])) <= 1);
 });
 
 test("audio.delivery is checked before any spend: the master listed with masterInSourceOnly, a format twice, an unknown format", async () => {

@@ -26,6 +26,10 @@ export interface AudioSidecar {
   field: string;
   extra?: Record<string, unknown>;
   mediaSha256Field?: string;
+  /** An Ogg rendition: a C2PA sidecar manifest `<name>.c2pa` is signed beside it. */
+  credentials?: true;
+  /** A rendition of the media: its entry is also recorded in the provenance's `renditions`. */
+  rendition?: true;
 }
 
 /** `output.loudness`: integrated for ambience and music, maximum momentary for an sfx. */
@@ -40,21 +44,29 @@ export interface ContractLoudness {
 /** One member of a variant set, as `output.variantSet.members` lists it. */
 export interface VariantSetMember {
   assetId: string;
-  /** The member's maximum momentary loudness, LUFS; null under the 400 ms window or unreadable. */
+  /**
+   * The member's maximum momentary loudness, LUFS; null under the 400 ms window, or when the
+   * member could not be measured (then listed in `unmeasured`).
+   */
   lufs: number | null;
 }
 
 /** `output.variantSet`. */
 export interface ContractVariantSet {
   subject: string;
-  /** Every member, this one included, ordered by asset id. */
+  /** Every member handed off so far, this one included, ordered by asset id. */
   members: VariantSetMember[];
   /** The sfx kind's loudness target and tolerance the members are normalised to. */
   target: number;
   tolerance: number;
   /** The asset ids of the members whose loudness is outside target ± tolerance. */
   outside: string[];
+  /** The asset ids of the members whose master could not be read or decoded, so were not judged. */
+  unmeasured: string[];
 }
+
+/** The set file beside the master that every member's hand-off rewrites (docs/audio.md). */
+export const variantSetFileName = (subject: string): string => `${subject}.variant-set.json`;
 
 const finite = (value: number | null): number | null =>
   value !== null && Number.isFinite(value) ? value : null;
@@ -77,29 +89,53 @@ function loudnessOf(item: AudioItem, kind: AudioKind): ContractLoudness {
       };
 }
 
+/**
+ * Whether an asset id is a member of `subject`'s variant set: the `sfx` spec schema fixes a member's
+ * id to `<subject>-NN` with NN from 01 to 99 (src/audio/kinds.ts), so a plain sfx whose id or
+ * subject is the subject itself is no member.
+ */
+export function isVariantId(subject: string, assetId: string): boolean {
+  if (!assetId.startsWith(`${subject}-`)) return false;
+  return /^(0[1-9]|[1-9][0-9])$/.test(assetId.slice(subject.length + 1));
+}
+
+interface MeasuredMember extends VariantSetMember {
+  /** Why the member could not be measured; absent when it was. */
+  unmeasured?: string;
+}
+
 /** The library's other members of the set, read from their cards and WAV masters. */
 async function libraryMembers(
   profile: TargetProfile,
   targetDir: string,
   subject: string,
   assetId: string,
-): Promise<VariantSetMember[]> {
+): Promise<MeasuredMember[]> {
   const { root } = libraryConfig(profile, targetDir);
-  const members: VariantSetMember[] = [];
+  const members: MeasuredMember[] = [];
   for (const card of scanCards(root)) {
     if (card.kind !== "sfx" || card.subject !== subject || card.id === assetId) continue;
+    if (!isVariantId(subject, card.id)) continue;
     let lufs: number | null = null;
-    if (card.resource !== undefined) {
-      const read = await readMedia(join(card.dir, card.resource)).catch(() => undefined);
-      if (read !== undefined && read.kind !== "lfs-pointer") {
+    let unmeasured: string | undefined;
+    if (card.resource === undefined) unmeasured = "its card names no media";
+    else {
+      const read = await readMedia(join(card.dir, card.resource)).catch(
+        (error: unknown) => error as Error,
+      );
+      if (read instanceof Error) unmeasured = `its WAV cannot be read (${read.message})`;
+      else if (read.kind === "lfs-pointer")
+        unmeasured = "its WAV is a Git LFS pointer (run git lfs pull)";
+      else {
         try {
           lufs = loudnessOf(decodeAudio(read.bytes), "sfx").lufs;
         } catch (error) {
           if (!(error instanceof InputError)) throw error;
+          unmeasured = `its WAV does not decode (${error.message})`;
         }
       }
     }
-    members.push({ assetId: card.id, lufs });
+    members.push({ assetId: card.id, lufs, ...(unmeasured !== undefined && { unmeasured }) });
   }
   return members;
 }
@@ -109,21 +145,28 @@ async function variantSetOf(
   spec: AssetSpec,
   targetDir: string,
   own: ContractLoudness,
-): Promise<ContractVariantSet | undefined> {
+): Promise<{ set: ContractVariantSet; reasons: Map<string, string> } | undefined> {
   const subject = spec.subject;
   if (spec.kind !== "sfx" || field(spec, "variant") === undefined || subject === undefined)
     return undefined;
   const { target, tolerance } = loudnessFor(audioSettings(profile).loudness, "sfx");
-  const members = [
+  const measured: MeasuredMember[] = [
     ...(await libraryMembers(profile, targetDir, subject, spec.assetId)),
     { assetId: spec.assetId, lufs: own.lufs },
   ].sort((a, b) => (a.assetId < b.assetId ? -1 : a.assetId > b.assetId ? 1 : 0));
   // A member under the 400 ms window has no momentary loudness: true peak alone judges it, so it
-  // is never outside the set's loudness.
-  const outside = members
+  // is never outside the set's loudness. A member that could not be measured is named apart.
+  const outside = measured
     .filter((m) => m.lufs !== null && Math.abs(m.lufs - target) > tolerance + 1e-9)
     .map((m) => m.assetId);
-  return { subject, members, target, tolerance, outside };
+  const reasons = new Map(
+    measured.flatMap((m) => (m.unmeasured === undefined ? [] : [[m.assetId, m.unmeasured]])),
+  );
+  const members = measured.map(({ assetId, lufs }) => ({ assetId, lufs }));
+  return {
+    set: { subject, members, target, tolerance, outside, unmeasured: [...reasons.keys()] },
+    reasons,
+  };
 }
 
 /** What `pick` hands off for an audio candidate: the contract fields and the rendition files. */
@@ -170,7 +213,8 @@ export async function shapeAudioHandoff(input: {
               beatsPerBar: tempo.beatsPerBar,
             }),
         };
-  const variantSet = await variantSetOf(profile, spec, input.targetDir, loudness);
+  const judged = await variantSetOf(profile, spec, input.targetDir, loudness);
+  const variantSet = judged?.set;
   const renditions = await makeRenditions(master, delivery);
   const stem = spec.animationFamily ? `${spec.assetId}-${spec.animationFamily}` : spec.assetId;
   const sidecars: AudioSidecar[] = renditions.map((r, i) => ({
@@ -190,7 +234,18 @@ export async function shapeAudioHandoff(input: {
       encoder: r.encoder,
     },
     mediaSha256Field: "masterSha256",
+    credentials: true,
+    rendition: true,
   }));
+  // Every member's hand-off rewrites the set file, so it lists the whole set handed off so far
+  // whichever member an engine reads it from.
+  if (variantSet !== undefined)
+    sidecars.push({
+      name: variantSetFileName(variantSet.subject),
+      bytes: new TextEncoder().encode(`${JSON.stringify(variantSet, null, 2)}\n`),
+      mediaType: "application/json",
+      field: "variantSet.file",
+    });
   const fields: Record<string, unknown> = {
     ...input.fields,
     sampleRate: master.sampleRate,
@@ -199,15 +254,18 @@ export async function shapeAudioHandoff(input: {
     frames,
     loudness,
     ...(loop !== undefined && { loop }),
-    ...(variantSet !== undefined && { variantSet }),
+    ...(variantSet !== undefined && { variantSet: { ...variantSet } }),
     masterInSourceOnly: delivery.masterInSourceOnly,
     renditions: [],
   };
-  const warnings =
-    variantSet === undefined || variantSet.outside.length === 0
-      ? []
-      : [
-          `variant set "${variantSet.subject}": ${variantSet.outside.join(", ")} ${variantSet.outside.length === 1 ? "is" : "are"} outside ${variantSet.target} ± ${variantSet.tolerance} LUFS (maximum momentary loudness)`,
-        ];
+  const warnings: string[] = [];
+  if (variantSet !== undefined && variantSet.outside.length > 0)
+    warnings.push(
+      `variant set "${variantSet.subject}": ${variantSet.outside.join(", ")} ${variantSet.outside.length === 1 ? "is" : "are"} outside ${variantSet.target} ± ${variantSet.tolerance} LUFS (maximum momentary loudness)`,
+    );
+  for (const [id, reason] of judged?.reasons ?? [])
+    warnings.push(
+      `variant set "${variantSet!.subject}": ${id} could not be measured, so its loudness was not judged: ${reason}`,
+    );
   return { fields, sidecars: [...input.sidecars, ...sidecars], warnings };
 }

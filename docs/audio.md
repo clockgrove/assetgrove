@@ -1,6 +1,6 @@
 # Audio hand-off
 
-A picked sound reaches any engine through its hand-off, not only Godot through its preset. `pick` of an `sfx`, `ambience` or `music` candidate writes the fields below into the hand-off's `output`, which the profile's templates read (`{{output.loop}}`, `{{output.renditions}}`), and writes the renditions the profile asks for beside the master. The design, kinds and checks are in [PRD-audio.md](PRD-audio.md).
+A picked sound reaches any engine through its hand-off, not only Godot through its preset. `pick` of an `sfx`, `ambience` or `music` candidate, and `library adopt` of a hand-edited WAV master, writes the fields below into the hand-off's `output`, which the profile's templates read (`{{output.loop}}`, `{{output.renditions}}`), and writes the renditions the profile asks for beside the master. The design, kinds and checks are in [PRD-audio.md](PRD-audio.md).
 
 ## Contract
 
@@ -36,7 +36,7 @@ Targets read the field names below. Fields may be added, never renamed.
 | `output.frames`, `output.durationS`    | the master's length in frames, and in seconds (`frames / sampleRate`)                                                                                                                                                |
 | `output.loudness`                      | `{ measure, lufs, truePeak }`: `measure` is `integrated` (ambience, music) or `momentary-max` (sfx); `lufs` in LUFS, or `null` when it is undefined (silence, or an sfx under the 400 ms window); `truePeak` in dBTP |
 | `output.loop`                          | a loop only: `{ startFrame, endFrame }` in frames at the master's rate, `endFrame` exclusive; a music loop adds `bpm`, `bars` and `beatsPerBar`                                                                      |
-| `output.variantSet`                    | a member of a variant set only: `{ subject, members, target, tolerance, outside }`                                                                                                                                   |
+| `output.variantSet`                    | a member of a variant set only: `{ subject, members, target, tolerance, outside, unmeasured, file }`                                                                                                                 |
 | `output.masterInSourceOnly`            | `true` when the target ships only `output.renditions`                                                                                                                                                                |
 | `output.renditions`                    | one entry per rendition, in the order of `delivery.formats`; `[]` when the target ships the master alone                                                                                                             |
 
@@ -52,13 +52,18 @@ Each entry of `output.renditions`:
 | `paddingStartFrames`, `paddingEndFrames` | frames a decoder must drop from the start and the end, at the rendition's rate                      |
 | `recipe`                                 | the steps from the master, each `{ op, params }` with every setting resolved                        |
 | `encoder`                                | `{ name, version, vendor, license }`                                                                |
+| `contentCredentials`                     | the rendition's C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)          |
+
+The hand-off's provenance (its own file, or the manifest that embeds it) lists the same entries under `renditions`, so a rendition's recipe, encoder version and master are recorded whether or not the profile's manifest names `output.renditions`.
 
 `output.variantSet`:
 
 - `subject`: the set's subject.
-- `members`: every member in the library, this one included, ordered by asset id, each `{ assetId, lufs }` with its maximum momentary loudness (`null` under the 400 ms window).
+- `members`: every member handed off so far, this one included, ordered by asset id, each `{ assetId, lufs }` with its maximum momentary loudness. `lufs` is `null` under the 400 ms window, or when the member could not be measured (then it is in `unmeasured`). A member is an `sfx` in the library whose asset id is `<subject>-NN`, the id a variant's spec fixes; a plain `sfx` whose id or subject is the subject is none.
 - `target`, `tolerance`: the `sfx` kind's loudness the members are gained to.
 - `outside`: the asset ids of the members whose loudness is outside `target ± tolerance`. `pick` names them in a warning; it refuses nothing.
+- `unmeasured`: the asset ids of the members whose WAV could not be read or decoded (a Git LFS pointer in a clone without `git lfs pull`, say), so their loudness was not judged. `pick` names each in a warning, with the reason.
+- `file`: `{ path, sha256 }` of the set file, `<subject>.variant-set.json` beside the master. Every member's hand-off writes it again, so it holds the other fields above for the whole set handed off so far, whichever member's hand-off an engine starts from; the `members` of an earlier member's own hand-off list the set as it was at that member's pick.
 
 The fields of `output.audio` (the recipe's steps, the requested tempo and the measured figures) stay as they were.
 
