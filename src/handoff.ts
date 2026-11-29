@@ -268,6 +268,16 @@ export function checkPreparedWrites(prepared: readonly PreparedTargetWrite[]): v
   );
 }
 
+/**
+ * Refuses, before the first of several picks writes anything, two picks that reach one file. The
+ * hand-offs may go into different targets, so only absolute paths are compared.
+ */
+export function checkBatchWrites(prepared: readonly PreparedTargetWrite[]): void {
+  sameFile(
+    prepared.flatMap((p) => [...p.writes.map(([path]) => path), ...libraryFiles(p.library)]),
+  );
+}
+
 /** The asset's own library files, which no hand-off write may also name. */
 function libraryFiles(plan: LibraryPlan): string[] {
   return [plan.cardPath, plan.reviewPath];
@@ -1368,10 +1378,21 @@ async function fileProblems(
   return problems;
 }
 
+/** A pick checked and rendered, with nothing written yet (see `preparePick`). */
+export interface PreparedPick {
+  prepared: PreparedTargetWrite;
+  commit(): Promise<PickResult>;
+}
+
 /**
  * Writes the author's pick into the target (see `writeToTarget`) and records the pick in the run.
  */
 export async function pick(options: PickOptions): Promise<PickResult> {
+  return (await preparePick(options)).commit();
+}
+
+/** Checks and renders the author's pick (see `prepareTargetWrite`); `commit` writes it and records it. */
+export async function preparePick(options: PickOptions): Promise<PreparedPick> {
   const record = await readRun(options.runDir);
   const candidate = record.candidates.find((c) => c.id === options.candidateId);
   if (!candidate) {
@@ -1424,7 +1445,7 @@ export async function pick(options: PickOptions): Promise<PickResult> {
         ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
         : { bytes, fields: candidate.fields, sidecars };
   const now = options.now ?? (() => new Date());
-  const written = await writeToTarget({
+  const prepared = await prepareTargetWrite({
     profile: record.profile,
     spec: record.spec,
     bibleVersion: record.bibleVersion,
@@ -1455,17 +1476,22 @@ export async function pick(options: PickOptions): Promise<PickResult> {
     },
     now,
   });
-  const { files, ...rest } = written;
-  record.picked = {
-    candidateId: candidate.id,
-    at: now().toISOString(),
-    target: targetDir,
-    files,
-  };
-  await writeRun(options.runDir, record);
   return {
-    candidate,
-    ...rest,
-    ...(audio !== undefined && audio.warnings.length > 0 && { audioWarnings: audio.warnings }),
+    prepared,
+    async commit() {
+      const { files, ...rest } = await commitTargetWrite(prepared);
+      record.picked = {
+        candidateId: candidate.id,
+        at: now().toISOString(),
+        target: targetDir,
+        files,
+      };
+      await writeRun(options.runDir, record);
+      return {
+        candidate,
+        ...rest,
+        ...(audio !== undefined && audio.warnings.length > 0 && { audioWarnings: audio.warnings }),
+      };
+    },
   };
 }
