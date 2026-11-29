@@ -190,9 +190,9 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
   });
   assert.deepEqual(record.layout, { columns: 2, rows: 2, size: "1536x1024" });
   assert.equal(requests[0]?.size, "1536x1024");
-  // The prompt gives the bench's own 2.5:1, not "fit the whole subject to" the 3:2 cell.
-  assert.match(requests[0]?.prompt ?? "", /its widest view is 2\.5:1 \(width:height\)/);
-  assert.doesNotMatch(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
+  // The same cell sentence as every layout (#643): 7 of 9 passed live with it, 4 of 9 with the ratio.
+  assert.match(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
+  assert.doesNotMatch(requests[0]?.prompt ?? "", /2\.5:1/);
   assert.ok(record.candidates[0]?.passed, JSON.stringify(record.candidates[0]?.reasons));
   const picked = await pickTurnaround({ runDir, candidate: "c1" });
   assert.equal(picked.views.length, 4);
