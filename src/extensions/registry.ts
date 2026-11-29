@@ -239,9 +239,9 @@ export class ExtensionRegistry {
     };
     for (const [operation, route] of Object.entries(settings.routes ?? {}))
       check(`routes.${operation}`, route, operation);
+    // `routes.<operation>` wins over `roles.<role>` (resolveRoute), so the role's options never reach it.
     for (const [role, route] of Object.entries(settings.roles ?? {}))
       for (const [operation, of] of Object.entries(this.operations))
-        // `routes.<operation>` wins over `roles.<role>` (resolveRoute), so the role's options never reach it.
         if (of === role && !Object.hasOwn(settings.routes ?? {}, operation))
           check(`roles.${role}`, route, operation);
   }

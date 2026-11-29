@@ -234,9 +234,9 @@ test("a replaced resource keeps its UID and an existing .import is never touched
 });
 
 /** The `godot:sprite-frames` entry of each family a write-families run handed off. */
+// biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
 const spriteFramesEntries = (done: CliResult) =>
   (
-    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
     done.json?.["families"] as Array<{
       result: { handoff: Array<{ preset: string; warnings?: string[] }> };
     }>

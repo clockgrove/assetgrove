@@ -88,10 +88,10 @@ function assertOnlyShipped(paths: string[]): void {
   }
 }
 
+// With a prebuilt tarball the next test checks that tarball's own listing, and the checkout is
+// neither packed nor built.
 test(
   "npm pack lists only package.json, README.md, LICENSE, dist/, skills/ and policy/",
-  // With a prebuilt tarball the next test checks that tarball's own listing, and the checkout is
-  // neither packed nor built.
   { timeout: FIVE_MINUTES, skip: prebuilt ? "ASSETGROVE_TEST_TARBALL is set" : false },
   async () => {
     try {
