@@ -3,8 +3,12 @@
 //
 //   node scripts/packs.ts list [<base>]         the packs, one JSON line (CI's matrix); with <base>,
 //                                               each says whether the change since it touches the pack
+//                                               (`touched`: its check runs) and whether it edits the
+//                                               pack's own files (`tested`: its tests run)
 //   node scripts/packs.ts touched <dir> <base>  "true" when the change since <base> touches the pack
 //                                               or what it reads outside itself, else "false"
+//   node scripts/packs.ts tested <dir> <base>   "true" when the change since <base> touches the pack's
+//                                               directory or the root dependency files, else "false"
 //   node scripts/packs.ts release               core and every pack whose version is not yet on
 //                                               the registry, one JSON line (release's matrix)
 import { spawnSync } from "node:child_process";
@@ -194,8 +198,22 @@ export const defaultRunner: Runner = (argv, cwd) => {
 };
 
 /**
- * Whether the change from `base` to HEAD touches the pack's leg: true when any of its
- * `touchedPaths` differs, and when Git cannot tell (a base the clone lacks).
+ * What a change must touch for a pack's tests to run, besides the pack's own directory: the root
+ * dependency files, so a dependency update runs every pack's tests. Each is also in `SHARED_PATHS`,
+ * so a tested pack is always a touched one.
+ */
+export const TESTED_PATHS = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"] as const;
+
+/** Whether `paths` differ between `base` and HEAD; true when Git cannot tell (a base the clone lacks). */
+function changedSince(root: string, base: string, paths: string[], run: Runner): boolean {
+  if (!/^[0-9a-f]{40}$/.test(base) || /^0+$/.test(base)) return true;
+  if (run(["git", "cat-file", "-e", `${base}^{commit}`], root).status !== 0) return true;
+  return run(["git", "diff", "--quiet", base, "HEAD", "--", ...paths], root).status !== 0;
+}
+
+/**
+ * Whether the change from `base` to HEAD touches the pack's leg, so its `pnpm check` runs: true
+ * when any of its `touchedPaths` differs, and when Git cannot tell (a base the clone lacks).
  */
 export function touched(
   root: string,
@@ -203,13 +221,21 @@ export function touched(
   base: string,
   run: Runner = defaultRunner,
 ): boolean {
-  if (!/^[0-9a-f]{40}$/.test(base) || /^0+$/.test(base)) return true;
-  if (run(["git", "cat-file", "-e", `${base}^{commit}`], root).status !== 0) return true;
-  const diff = run(
-    ["git", "diff", "--quiet", base, "HEAD", "--", ...touchedPaths(root, pack)],
-    root,
-  );
-  return diff.status !== 0;
+  return changedSince(root, base, touchedPaths(root, pack), run);
+}
+
+/**
+ * Whether the change from `base` to HEAD edits the pack itself or the root dependency files
+ * (`TESTED_PATHS`), so its `pnpm test` runs: a change to core alone checks the pack's types but
+ * does not run its tests. True when Git cannot tell.
+ */
+export function tested(
+  root: string,
+  pack: Pick<Pack, "dir">,
+  base: string,
+  run: Runner = defaultRunner,
+): boolean {
+  return changedSince(root, base, [pack.dir, ...TESTED_PATHS], run);
 }
 
 export interface ReleaseTarget {
@@ -269,11 +295,15 @@ export function releasePlan(root: string = ROOT, run: Runner = defaultRunner): R
   return [target(".", "assetgrove", core.name, core.version, true), ...packs];
 }
 
-export type MatrixEntry = Pick<Pack, "dir" | "short" | "name"> & { touched?: boolean };
+export type MatrixEntry = Pick<Pack, "dir" | "short" | "name"> & {
+  touched?: boolean;
+  tested?: boolean;
+};
 
 /**
  * CI's matrix: each pack's directory, short name and package name; with `base`, whether the change
- * since it touches the pack's leg (`touched`).
+ * since it touches the pack's leg (`touched`, its check runs) and whether it edits the pack or the
+ * root dependency files (`tested`, its tests run).
  */
 export function matrix(
   root: string = ROOT,
@@ -284,7 +314,10 @@ export function matrix(
     dir: pack.dir,
     short: pack.short,
     name: pack.name,
-    ...(base !== undefined && { touched: touched(root, pack, base, run) }),
+    ...(base !== undefined && {
+      touched: touched(root, pack, base, run),
+      tested: tested(root, pack, base, run),
+    }),
   }));
 }
 
@@ -293,18 +326,18 @@ if (import.meta.main) {
   const out = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
   if (command === "list" && args.length <= 1) {
     out(matrix(ROOT, args[0]));
-  } else if (command === "touched" && args.length === 2) {
+  } else if ((command === "touched" || command === "tested") && args.length === 2) {
     const pack = listPacks().find((p) => p.dir === args[0] || p.short === args[0]);
     if (!pack) {
       process.stderr.write(`no pack at ${args[0]}\n`);
       process.exit(2);
     }
-    out(touched(ROOT, pack, args[1]!));
+    out((command === "touched" ? touched : tested)(ROOT, pack, args[1]!));
   } else if (command === "release") {
     out(releasePlan());
   } else {
     process.stderr.write(
-      "usage: node scripts/packs.ts list [<base>] | touched <dir> <base> | release\n",
+      "usage: node scripts/packs.ts list [<base>] | touched <dir> <base> | tested <dir> <base> | release\n",
     );
     process.exit(2);
   }

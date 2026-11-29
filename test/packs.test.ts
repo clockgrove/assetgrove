@@ -19,6 +19,7 @@ import {
   matrix,
   releasePlan,
   tarballName,
+  tested,
   touched,
   touchedPaths,
   type Runner,
@@ -192,6 +193,49 @@ test("a leg runs when its pack, core or what it reads changed, and not for anoth
   assert.equal(touched(root, tiles!, "0".repeat(40)), true);
   assert.equal(touched(root, tiles!, "f".repeat(40)), true);
   assert.equal(touched(root, tiles!, ""), true);
+});
+
+test("a pack's tests run when its directory or the root dependency files changed, not for core alone", () => {
+  const root = tree();
+  const git = (...args: string[]) =>
+    sharedGit(root, ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args]).trim();
+  git("init", "-q");
+  put(root, "pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+  put(root, "pnpm-workspace.yaml", "packages: []\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "base");
+  const [alpha, tiles] = listPacks(root);
+  const step = (path: string, content: string) => {
+    const base = git("rev-parse", "HEAD");
+    put(root, path, content);
+    git("commit", "-q", "-am", path);
+    return matrix(root, base).map((m) => [m.short, m.touched, m.tested]);
+  };
+
+  // Core and what a pack reads outside itself: every reaching pack is checked, none is tested.
+  assert.deepEqual(step("src/cli.ts", "export const core = 1;\n"), [
+    ["alpha-pack", true, false],
+    ["tiles-pack", true, false],
+  ]);
+  assert.deepEqual(step("bench/tiles/helper.ts", "export const y = 3;\n"), [
+    ["alpha-pack", false, false],
+    ["tiles-pack", true, false],
+  ]);
+  // The pack's own directory: that pack alone is tested.
+  assert.deepEqual(step("packages/tiles-pack/src/extension.ts", "export default { t: 1 };\n"), [
+    ["alpha-pack", false, false],
+    ["tiles-pack", true, true],
+  ]);
+  // The root dependency files: every pack is tested.
+  for (const file of ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"])
+    assert.deepEqual(step(file, `${readFileSync(join(root, file), "utf8")}\n`), [
+      ["alpha-pack", true, true],
+      ["tiles-pack", true, true],
+    ]);
+
+  // No usable base: the tests run.
+  assert.equal(tested(root, alpha!, "0".repeat(40)), true);
+  assert.equal(tested(root, tiles!, ""), true);
 });
 
 test("release builds core and every pack whose version is not on the registry", () => {
