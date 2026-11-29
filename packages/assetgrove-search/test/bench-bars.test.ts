@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseBars, readBars } from "../../../bench/search/bars.ts";
+import { barsChange, parseBars, readBars } from "../../../bench/search/bars.ts";
 
 // Design section 7.9, as confirmed by the owner.
 const DESIGN: Record<string, [string, number]> = {
@@ -45,5 +45,16 @@ describe("bars in docs/decisions.md", () => {
   it("parses a table row", () => {
     const [b] = parseBars("| x-y | Measure | <= 150 ms | reference box |");
     assert.deepEqual(b, { id: "x-y", op: "<=", value: 150, unit: "ms", where: "reference box" });
+  });
+
+  const table = "| look-category | By look | >= 0.85 | dispatch |\n| indexing | Per image | <= 150 ms | reference box |\n";
+
+  it("finds no bar change when only text outside the bars is edited", () => {
+    const edited = `# Decisions\n\nA new measurement.\n\n${table.replace("By look", "By look, reworded")}`;
+    assert.deepEqual(barsChange(table, edited), []);
+  });
+
+  it("names the bar whose value is edited", () => {
+    assert.deepEqual(barsChange(table, table.replace(">= 0.85", ">= 0.90")), ["look-category"]);
   });
 });

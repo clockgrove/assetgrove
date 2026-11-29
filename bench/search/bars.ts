@@ -35,6 +35,17 @@ export async function readBars(path: string | URL = DECISIONS_URL): Promise<Map<
   return new Map(parseBars(await readFile(path, "utf8")).map((b) => [b.id, b]));
 }
 
+/**
+ * The ids of the bars two copies of docs/decisions.md disagree on, as `parseBars` reads them: a bar
+ * added, removed, or with another op, value, unit or place. Prose and row order do not count.
+ */
+export function barsChange(before: string, after: string): string[] {
+  const key = (b: Bar) => JSON.stringify([b.op, b.value, b.unit, b.where]);
+  const was = new Map(parseBars(before).map((b) => [b.id, key(b)]));
+  const now = new Map(parseBars(after).map((b) => [b.id, key(b)]));
+  return [...new Set([...was.keys(), ...now.keys()])].filter((id) => was.get(id) !== now.get(id));
+}
+
 export function passes(bar: Bar, measured: number): boolean {
   switch (bar.op) {
     case ">=":
