@@ -8,7 +8,8 @@
 // here (printing each with the base test files that covered it; such an entry is confirmed by running
 // those files again on head), when a test file fails here, or when
 // the number of skipped tests rises. The base's coverage is cached by base commit and platform, under
-// node_modules/.cache/coverage-guard unless --cache names a folder.
+// node_modules/.cache/coverage-guard unless --cache names a folder. The base is measured twice, and an
+// entry counts as covered there only when both runs cover it.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +18,7 @@ import { parseArgs } from "node:util";
 import { mergeLcov, type Lcov } from "./lcov.ts";
 import { readCoverage, runCoverage, type Coverage } from "./test-coverage.ts";
 
-const CONFIRMATIONS = 2;
+const CONFIRMATIONS = 4;
 const PRODUCTION = /^(src|packages\/[^/]+\/src)\//;
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): string {
@@ -67,6 +68,10 @@ function checkOut(root: string, sha: string): string {
   return dir;
 }
 
+/**
+ * The base's coverage, measured twice: V8 sometimes leaves a block out of its report (its lines then
+ * take the enclosing count), so an entry counts as covered on the base only when both runs cover it.
+ */
 async function baseCoverage(
   root: string,
   sha: string,
@@ -76,19 +81,27 @@ async function baseCoverage(
   const dir = join(cache, `${sha}-${process.platform}-${process.arch}`);
   if (existsSync(join(dir, "summary.json"))) {
     console.log(`base coverage: cached in ${dir}`);
-    return readCoverage(dir);
+  } else {
+    console.log(`base coverage: measuring ${sha} twice`);
+    const checkout = checkOut(root, sha);
+    const partial = `${dir}.partial`;
+    rmSync(partial, { recursive: true, force: true });
+    try {
+      const aliases = [root, realpathSync(root)];
+      await runCoverage(checkout, join(partial, "again"), { jobs, aliases });
+      await runCoverage(checkout, partial, { jobs, aliases });
+    } finally {
+      rmSync(checkout, { recursive: true, force: true });
+    }
+    renameSync(partial, dir);
   }
-  console.log(`base coverage: measuring ${sha}`);
-  const checkout = checkOut(root, sha);
-  const partial = `${dir}.partial`;
-  rmSync(partial, { recursive: true, force: true });
-  try {
-    await runCoverage(checkout, partial, { jobs, aliases: [root, realpathSync(root)] });
-  } finally {
-    rmSync(checkout, { recursive: true, force: true });
+  const [first, second] = [readCoverage(dir), readCoverage(join(dir, "again"))];
+  for (const [file, entries] of first.merged) {
+    for (const [entry, hits] of entries) {
+      if (hits > 0 && !((second.merged.get(file)?.get(entry) ?? 0) > 0)) entries.set(entry, 0);
+    }
   }
-  renameSync(partial, dir);
-  return readCoverage(dir);
+  return first;
 }
 
 export interface Lost {
@@ -141,7 +154,8 @@ export async function guard(
     try {
       headCov = await runCoverage(root, out, { jobs: options.jobs });
       // Some paths run only on some runs (a lock contended, a timer first): an entry counts as lost
-      // only when the head's versions of the base test files that covered it miss it twice more.
+      // only when the head's versions of the base test files that covered it miss it on each of up
+      // to CONFIRMATIONS more runs.
       let merged = headCov.merged;
       lost = lostEntries(baseCov, merged);
       for (let pass = 0; pass < CONFIRMATIONS && lost.length > 0; pass++) {
