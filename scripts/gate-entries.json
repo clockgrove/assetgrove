@@ -66,7 +66,7 @@
       "kind": "dispatch",
       "title": "The real checks pass within their budget, including the prompt-policy bars on the red-team set",
       "workflow": "real-checks.yml",
-      "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, and the run fails when the prompt-policy check skipped or did not run, so that check ran and passed; it fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
+      "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, and the prompt-policy check fails rather than skips on that run's CI leg when AI_GATEWAY_API_KEY is unset, so that check ran and passed; it fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
     },
     {
       "id": "search-bars",
