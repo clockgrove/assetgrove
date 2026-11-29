@@ -1,8 +1,10 @@
 name: Release suite
 
-# The whole test suite and every pack leg on Linux, macOS and Windows. A change is checked on Linux only
-# (ci.yml); this suite runs for each release (release.yml calls it), when dispatched, and weekly, so a macOS
-# or Windows break surfaces within a week rather than at the release. It reuses ci.yml's jobs with full: true.
+# What runs per release: ci.yml's jobs with full: true, that is both test suites and every pack leg (its
+# check and its tests) on Linux, macOS and Windows, the search bench and the REUSE lint; this run saves the
+# bench's cache. A change runs only check, the change suite and the pack legs it reaches, on Linux (ci.yml
+# says which and why); everything else is here. It runs for each release (release.yml calls it), when
+# dispatched, and weekly, so a break only these catch surfaces within a week rather than at the release.
 on:
   workflow_dispatch:
   workflow_call:
