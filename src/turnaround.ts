@@ -121,8 +121,6 @@ export function layoutViews(layout: Pick<TurnaroundLayout, "views"> | undefined)
 /** The share of a cell's width and of its height kept clear on each side of a figure. */
 export const CELL_MARGIN = 0.1;
 
-/** Width over height at or above which a subject is wide enough for a single column of 4 cells. */
-const VERY_WIDE = 2;
 const WIDE = 1.25;
 const TALL = 0.8;
 
@@ -130,7 +128,6 @@ const TALL = 0.8;
 function turnaroundLayout4(bounds: SubjectBounds | undefined): TurnaroundLayout {
   if (bounds === undefined) return { columns: 2, rows: 2 };
   const aspect = Math.max(bounds.widthM, bounds.depthM) / bounds.heightM;
-  if (aspect >= VERY_WIDE) return { columns: 1, rows: 4, size: "1024x1536" };
   if (aspect >= WIDE) return { columns: 2, rows: 2, size: "1536x1024" };
   if (aspect <= TALL) return { columns: 2, rows: 2, size: "1024x1536" };
   return { columns: 2, rows: 2, size: "1024x1024" };
@@ -162,8 +159,9 @@ export function isFlatSubject(bounds: SubjectBounds): boolean {
 /**
  * The layout a subject's declared bounds call for: the cell's width over height is the wider of
  * its width and depth (the front and the side views show them) over its height. A wide subject
- * gets wide cells (3:2 in 2 x 2, or 8:3 in one column of 4 when it is twice as wide as it is
- * tall), a tall one tall cells (2:3), and anything else, or no bounds, today's 2 x 2. A flat
+ * gets wide cells (3:2 in 2 x 2, also when it is twice as wide as it is tall or more: its figure is
+ * then fitted inside the cell's margin at its own proportions, with room above and below), a tall
+ * one tall cells (2:3), and anything else, or no bounds, today's 2 x 2. A flat
  * subject (`isFlatSubject`) has no side view worth a cell: it gets three cells for the front,
  * three-quarter and back views, stacked in one column when it is at least as wide as tall, else
  * side by side.
