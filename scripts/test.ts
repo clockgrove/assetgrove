@@ -1,12 +1,18 @@
 // The offline suite: `pnpm test` runs every test/**/*.test.ts (CI runs it on Linux); `pnpm test
-// <file>...` runs only the files named. Pendulum's local validation runs `pnpm test:touched`
+// <file>...` runs only the files named; an argument starting with `-` (CI's `--test-shard=i/n`) is a
+// Node option, not a file. Pendulum's local validation runs `pnpm test:touched`
 // (scripts/test-touched.ts), which calls this with the files a branch changed.
 //
 // Node's compile cache is on (NODE_COMPILE_CACHE, under the OS temp folder unless already set), so the
 // test files and the CLI the suite spawns hundreds of times compile once. Test files run at most
 // min(4, cores - 1) at a time, or ASSETGROVE_TEST_CONCURRENCY when it holds a positive integer, so
 // the suite never floods a shared machine.
+//
+// The suite runs with TMPDIR pointing at a symlink to the real temp folder, as macOS's /var ->
+// /private/var does, so a path comparison that uses the typed path rather than its real path fails
+// here too. ASSETGROVE_TEST_REAL_TMP=1 turns that off.
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,32 +28,70 @@ export function testInvocation(
   env: NodeJS.ProcessEnv,
   cores: number = availableParallelism(),
   tempDir: string = tmpdir(),
+  linkedTemp?: string,
 ): TestInvocation {
   // A positive integer override wins; anything else (unset, empty, "0", "many") keeps the default.
   const override = env.ASSETGROVE_TEST_CONCURRENCY ?? "";
   const concurrency = /^[1-9][0-9]*$/.test(override)
     ? Number(override)
     : Math.max(1, Math.min(4, cores - 1));
+  // Options (CI's --test-shard=i/n) go to Node; with no file named, every test file runs.
+  const options = files.filter((arg) => arg.startsWith("-"));
+  const named = files.filter((arg) => !arg.startsWith("-"));
   return {
     args: [
       "--test",
       `--test-concurrency=${concurrency}`,
-      ...(files.length > 0 ? files : ["test/**/*.test.ts"]),
+      ...options,
+      ...(named.length > 0 ? named : ["test/**/*.test.ts"]),
     ],
     env: {
       ...env,
+      ...(linkedTemp === undefined
+        ? {}
+        : { TMPDIR: linkedTemp, TMP: linkedTemp, TEMP: linkedTemp }),
       NODE_COMPILE_CACHE: env.NODE_COMPILE_CACHE || join(tempDir, "assetgrove-node-compile-cache"),
     },
   };
 }
 
+/** A symlink to the real temp folder to run the suite under, or undefined when off or not possible. */
+export function linkTemp(
+  env: NodeJS.ProcessEnv,
+  realTemp: string = realpathSync.native(tmpdir()),
+): { dir: string; remove(): void } | undefined {
+  if (env.ASSETGROVE_TEST_REAL_TMP === "1") return undefined;
+  try {
+    const folder = mkdtempSync(join(realTemp, "assetgrove-tmp-"));
+    const link = join(folder, "tmp");
+    try {
+      symlinkSync(realTemp, link, "junction");
+    } catch (error) {
+      rmSync(folder, { recursive: true, force: true });
+      throw error;
+    }
+    return { dir: link, remove: () => rmSync(folder, { recursive: true, force: true }) };
+  } catch (error) {
+    console.error(`test: running on the real temp folder, could not link it: ${String(error)}`);
+    return undefined;
+  }
+}
+
 // Not `import.meta.main`: Node added it in 24.2.0 and package.json allows any Node 24, where it would
 // be undefined and `pnpm test` would run nothing and exit 0.
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const invocation = testInvocation(process.argv.slice(2), process.env);
+  const link = linkTemp(process.env);
+  const invocation = testInvocation(
+    process.argv.slice(2),
+    process.env,
+    undefined,
+    undefined,
+    link?.dir,
+  );
   const run = spawnSync(process.execPath, invocation.args, {
     stdio: "inherit",
     env: invocation.env,
   });
+  link?.remove();
   process.exit(run.status ?? 1);
 }

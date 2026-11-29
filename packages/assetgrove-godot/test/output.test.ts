@@ -4,7 +4,13 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { externalReferences, importUid, resourceHeader } from "../src/godot-text.ts";
+import {
+  externalReferences,
+  importParams,
+  importUid,
+  resourceHeader,
+  textHeaderUid,
+} from "../src/godot-text.ts";
 import { errorLines } from "../src/output.ts";
 
 test("every ERROR line counts, with or without colour, and nothing else does", () => {
@@ -38,7 +44,10 @@ test("an .import's UID is its [remap] uid", () => {
     "[params]",
     'uid="uid://notthisone"',
   ].join("\n");
-  assert.equal(importUid(text), "uid://cq2425ngttrok");
+  for (const t of [text, text.replaceAll("\n", "\r\n")]) {
+    assert.equal(importUid(t), "uid://cq2425ngttrok");
+    assert.equal(importParams(t)["uid"], "uid://notthisone");
+  }
   assert.equal(importUid("[params]\ncompress/mode=0\n"), undefined);
 });
 
@@ -49,11 +58,14 @@ test("a resource's header and references are read as text", () => {
     '[ext_resource type="Texture2D" uid="uid://cry7yfo2r3ek0" path="res://media/idle.png" id="1_e40do"]',
     '[ext_resource type="Texture2D" path="res://media/walk.png" id="2_x"]',
   ].join("\n");
-  assert.deepEqual(resourceHeader(text), { type: "SpriteFrames", uid: "uid://j8ywmkggyqim" });
-  assert.deepEqual(externalReferences(text), [
-    { type: "Texture2D", uid: "uid://cry7yfo2r3ek0", path: "res://media/idle.png" },
-    { type: "Texture2D", uid: undefined, path: "res://media/walk.png" },
-  ]);
+  for (const t of [text, text.replaceAll("\n", "\r\n")]) {
+    assert.deepEqual(resourceHeader(t), { type: "SpriteFrames", uid: "uid://j8ywmkggyqim" });
+    assert.equal(textHeaderUid(t), "uid://j8ywmkggyqim");
+    assert.deepEqual(externalReferences(t), [
+      { type: "Texture2D", uid: "uid://cry7yfo2r3ek0", path: "res://media/idle.png" },
+      { type: "Texture2D", uid: undefined, path: "res://media/walk.png" },
+    ]);
+  }
   assert.equal(resourceHeader("[gd_scene format=3]"), undefined);
   assert.equal(resourceHeader('[gd_resource type="X" uid="not a uid"]')?.uid, undefined);
 });
