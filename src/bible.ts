@@ -8,7 +8,8 @@ import { homeDir } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine, readFormat } from "./formats.ts";
 import { refuseSettingsBlocks } from "./shared-settings.ts";
-import type { BibleReference, ReferenceLicense } from "./types.ts";
+import type { BibleReference, ReferenceLicense, SubjectBounds, SubjectKind } from "./types.ts";
+import { SUBJECT_KINDS } from "./types.ts";
 
 /** The kinds of Markdown bible a file can be: the project's BIBLE.md or a style preset. */
 export type BibleKind = "style-bible" | "style-preset";
@@ -22,6 +23,10 @@ export interface IdentityLock {
   signatureFeatures: string[];
   proportions: string;
   palette: string[];
+  /** What the subject is; unset: a character (`subjects.<subject>.kind` wins where both are set). */
+  kind?: SubjectKind;
+  /** The subject's declared size (`subjects.<subject>.bounds` wins where both are set). */
+  bounds?: SubjectBounds;
 }
 export interface ArtBible {
   /** `assetgrove-style-bible/<n>` (or `assetgrove-style-preset/<n>` in a preset file). */
@@ -63,8 +68,11 @@ export interface ArtBible {
   perspective?: string;
   /** How the perspective sample's view is described, for vision QA (`isometric, three-quarter view`). */
   perspectiveDescription?: string;
-  /** A plain description per subject (characters, props), keyed as specs name them. */
-  subjects?: Record<string, { description: string }>;
+  /**
+   * A plain description per subject (characters, props), keyed as specs name them, with what it is
+   * (`kind`, a character when unset) and its declared size (`bounds`), both optional.
+   */
+  subjects?: Record<string, { description: string; kind?: SubjectKind; bounds?: SubjectBounds }>;
   [section: string]: unknown;
 }
 export interface BibleDocument {
@@ -94,6 +102,19 @@ function choice(value: unknown, allowed: string[], label: string) {
   if (typeof value !== "string" || !allowed.includes(value))
     throw new InputError(`${label} must be one of ${allowed.join(", ")}`);
 }
+/** A subject's optional `kind` and `bounds` (#627). */
+function subjectShape(subject: Obj, label: string): void {
+  if (subject["kind"] !== undefined) choice(subject["kind"], [...SUBJECT_KINDS], `${label}.kind`);
+  if (subject["bounds"] !== undefined) {
+    const bounds = object(subject["bounds"], `${label}.bounds`);
+    for (const key of ["widthM", "heightM", "depthM"]) {
+      const value = bounds[key];
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0)
+        throw new InputError(`${label}.bounds.${key} must be a positive number of metres`);
+    }
+  }
+}
+
 function number(value: unknown, label: string): asserts value is number {
   if (typeof value !== "number" || !Number.isFinite(value))
     throw new InputError(`${label} must be a finite number`);
@@ -415,8 +436,11 @@ export function validateBible(input: unknown): ArtBible {
   if (b["perspectiveDescription"] !== undefined)
     text(b["perspectiveDescription"], "perspectiveDescription");
   if (b["subjects"] !== undefined)
-    for (const [name, value] of Object.entries(object(b["subjects"], "subjects")))
-      text(object(value, `subjects.${name}`)["description"], `subjects.${name}.description`);
+    for (const [name, value] of Object.entries(object(b["subjects"], "subjects"))) {
+      const subject = object(value, `subjects.${name}`);
+      text(subject["description"], `subjects.${name}.description`);
+      subjectShape(subject, `subjects.${name}`);
+    }
   validateTokens(b["tokens"]);
   const tokens = object(b["tokens"], "tokens");
   const outlineTokens = [outline, ...Object.values(looks).map((l) => (l as Obj)["outline"])]
@@ -493,6 +517,7 @@ export function validateBible(input: unknown): ArtBible {
     if (lock["references"] !== undefined)
       strings(lock["references"], `identity.${name}.references`);
     for (const colour of lock["palette"] as string[]) hex(colour, `identity.${name}.palette`);
+    subjectShape(lock, `identity.${name}`);
   }
   const bible = b as unknown as ArtBible;
   if (!biblePalette(bible).length)

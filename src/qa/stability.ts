@@ -137,6 +137,18 @@ export const CUTOUT_CHECK: QaCheck = {
 };
 
 /**
+ * Turnaround's subject check (src/turnaround.ts, #627): a typed choice decision on whether each of
+ * a candidate's four views shows its subject alone, or names the view and what else it shows.
+ */
+export const TURNAROUND_SUBJECT_CHECK: QaCheck = {
+  id: "turnaround:not-subject",
+  version: "1",
+  modelBacked: true,
+  source: "decision",
+  operation: "turnaround-subject",
+};
+
+/**
  * Look-dev markings (src/model3d/lookdev/markings.ts): a typed decision judges each marking kept,
  * drifted or missing on the reference crop and the render crop (version 2, #365; version 1
  * measured pixels in boxes a vision model drew).
@@ -200,6 +212,7 @@ export const QA_CHECKS: readonly QaCheck[] = [
   ...IMAGE_QA_CHECKS,
   ...ANIMATION_VISION_CHECKS,
   CUTOUT_CHECK,
+  TURNAROUND_SUBJECT_CHECK,
   LOOKDEV_MARKINGS_CHECK,
   STYLE_SCORE_CHECK,
   ...MATERIAL_LIT_CHECKS,

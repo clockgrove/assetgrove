@@ -29,6 +29,7 @@ import {
   BRIEF_POLICY_OPERATION,
   CUTOUT_OPERATION,
   SHEET_BLOB_OPERATION,
+  TURNAROUND_SUBJECT_OPERATION,
   LOOKDEV_MARKING_OPERATION,
   MODEL3D_FACING_OPERATION,
   PROMPT_POLICY_OPERATION,
@@ -76,6 +77,14 @@ export interface Script {
    * reads every such name as an ordinary word.
    */
   promptReading?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
+    requestId?: string;
+  };
+  /**
+   * Answers whether a turnaround candidate's views show its subject alone (the
+   * `turnaround-subject` choice decision). A script without it answers `alone`; its calls do not
+   * count toward `decide`'s index.
+   */
+  turnaroundSubject?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
     requestId?: string;
   };
   /** Answers embedding calls (images and text in one space); a script without it cannot answer one. */
@@ -272,6 +281,7 @@ export class ScriptedProvider implements GenerationProvider {
   private facingCount = 0;
   private markingCount = 0;
   private templateCount = 0;
+  private turnaroundSubjectCount = 0;
   private cutoutCount = 0;
   private sheetBlobCount = 0;
   private verdictCount = 0;
@@ -404,6 +414,14 @@ export class ScriptedProvider implements GenerationProvider {
         ? this.script.cutout(request)
         : { answer: { type: "boolean" as const, probability: 0 }, costUsd: 0 };
       return { requestId: `scripted-cutout-${index}`, ...answer };
+    }
+    if (request.operation === TURNAROUND_SUBJECT_OPERATION) {
+      const index = this.turnaroundSubjectCount++;
+      const answer = this.script.turnaroundSubject
+        ? this.script.turnaroundSubject(request)
+        : { answer: { type: "choice" as const, choice: "alone" }, costUsd: 0 };
+      checkDecideAnswer(request, answer.answer);
+      return { requestId: `scripted-turnaround-subject-${index}`, ...answer };
     }
     if (request.operation === SHEET_BLOB_OPERATION) {
       const index = this.sheetBlobCount++;

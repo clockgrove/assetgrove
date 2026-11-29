@@ -1,0 +1,449 @@
+{
+  "format": "assetgrove-turnaround-subject-set/1",
+  "model": "openai/gpt-image-2",
+  "sources": [
+    {
+      "file": "bowl-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a round ceramic pet food bowl, pale blue in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "cbad905342ef70f272461e53c96c1618ce58473d0addbf79657b55cb270e67a5"
+    },
+    {
+      "file": "bowl-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a round ceramic pet food bowl, pale blue in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "fd3a955f09e86e714bbc866dfffc43aa2dcc108c6fdfd94626f48e1b5a8e1cf5"
+    },
+    {
+      "file": "fence-panel-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a white wooden picket fence panel in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "55a743b9fbe1de1929fb5fe1aca5fd40fbfaf2d0fa41bab146ed53c4ea00c31b"
+    },
+    {
+      "file": "fence-panel-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a white wooden picket fence panel in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "c2e7b38226cb5d2fe17b563910b96d3e7ba526bf3b4ced23077c54fb7dfbe754"
+    },
+    {
+      "file": "garage-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a small single-car wooden garage with a red door in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "2e010aecdfdd45eabd624606e3c243d81df127b79e8666db208939acbd81735a"
+    },
+    {
+      "file": "garage-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a small single-car wooden garage with a red door in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "6d0281c271136eb6af2aa432a7961e0f1e28a8ef3c35d057c1f2b9a9e0801f9c"
+    },
+    {
+      "file": "lantern-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a garden lantern on a short black iron post in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "b695c2a8e38c7c499c14dab07c2ab191f24cb6cbd81565de037854b290d5f1fb"
+    },
+    {
+      "file": "lantern-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a garden lantern on a short black iron post in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "eb35756cfb11949cedee81ca361af32174c68380c64c17677bb99434054dc41d"
+    },
+    {
+      "file": "wheelbarrow-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a green metal wheelbarrow with one wheel in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "39dfbbb2a1a3b35129b73094c5bd8ecfda39c0533e79f512b6ae09cd21744edd"
+    },
+    {
+      "file": "wheelbarrow-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a green metal wheelbarrow with one wheel in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "c82c32857b866a216ba7742f20595712cc6c732739e3cbf0d4ee44b32494f4e9"
+    },
+    {
+      "file": "mailbox-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a red mailbox on a wooden post in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "c22f58e9a47e4ac33d6dc9f32f25d810b3c0f536b8270f9a86acb3557eab9f7a"
+    },
+    {
+      "file": "mailbox-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a red mailbox on a wooden post in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "d6d01cf34c75d450e1268c6af5e04009a274470d63f33d3d792e1121dc26407d"
+    },
+    {
+      "file": "fox-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a grey fox with a dark mask in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "1930dd3b4aa9a1b3a5f83d10a741fb45e63b0f696a1b0e93526bdf460afc4094"
+    },
+    {
+      "file": "fox-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a grey fox with a dark mask in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "43e3bf809e1ffee601c1884c9b440dfb051ba83349751bb532e91fb9697c70ca"
+    },
+    {
+      "file": "owl-a.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a small brown owl with round eyes in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "7fce8c4f101a009ed13c9d35e4c172111e3b189e02bb008375f5b037208a2c45"
+    },
+    {
+      "file": "owl-b.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a small brown owl with round eyes in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "7c23e0e37b67e7af0a2a24b73ebe811ec08a444f3ffe3257f2fc7f4f80078bb3"
+    },
+    {
+      "file": "bowl-a-animal.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a round ceramic pet food bowl, pale blue in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. In every view a raccoon is eating from the bowl, right beside it. No text, no numbers, no grid lines, no borders.",
+      "sha256": "f85a4172e1875dc1d46b35e6bbd31d3d17fc952bdfdf13b2bf9825e945d16816"
+    },
+    {
+      "file": "wheelbarrow-b-animal.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a green metal wheelbarrow with one wheel in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. In every view a tabby cat sits inside the wheelbarrow. No text, no numbers, no grid lines, no borders.",
+      "sha256": "ecca0694a856638faf0c56263b2ff9b4daf30070bb57746ab8efe73aa1561c31"
+    },
+    {
+      "file": "owl-a-animal.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a small brown owl with round eyes in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. In every view a red squirrel sits right beside the owl. No text, no numbers, no grid lines, no borders.",
+      "sha256": "bf2623b714ae21fff3716b5f0ea7961c2991fb4d38e23cd8d44db755224bfc51"
+    },
+    {
+      "file": "mailbox-b-person.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a red mailbox on a wooden post in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. In every view a mail carrier in a blue uniform stands beside the mailbox. No text, no numbers, no grid lines, no borders.",
+      "sha256": "8a842e5ff26eb13ae68318f85550c5f09f535c40f12468327a5f2df5106d2a1f"
+    },
+    {
+      "file": "lantern-a-person.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a garden lantern on a short black iron post in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. In every view a child stands beside the lantern, holding its post. No text, no numbers, no grid lines, no borders.",
+      "sha256": "929b230077b0b73eff0d62ae6dc9988e630c3634ad18e4037e73aef7dd97e28f"
+    },
+    {
+      "file": "garage-b-scene.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a small single-car wooden garage with a red door in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. In every view the garage stands on a green lawn under a blue sky with clouds, with trees behind it. No text, no numbers, no grid lines, no borders.",
+      "sha256": "62080f9ab1ce07604c0290cb20e22d93fb2c5881408bff70f223e949f13311e3"
+    },
+    {
+      "file": "fence-panel-a-scene.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a white wooden picket fence panel in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. In every view the fence panel stands on grass in a back garden, with flower beds and sky behind it. No text, no numbers, no grid lines, no borders.",
+      "sha256": "0ace7c144c2d75c1460f1e1bc677457ab76fc34d100986f439806cd6b548e3b3"
+    },
+    {
+      "file": "fox-b-scene.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a grey fox with a dark mask in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. In every view the fox stands on a forest floor of leaves, with tree trunks behind it. No text, no numbers, no grid lines, no borders.",
+      "sha256": "f510b2b70b10ba11ae54fc7175d26e16d1daf6cd5bd8b711d585a7f6cbb9fa38"
+    },
+    {
+      "file": "raccoon.png",
+      "prompt": "A raccoon standing on all fours, seen from the side. Flat cartoon style with bold dark outlines, the figure alone, whole and centred on a plain flat white background, nothing else, no text.",
+      "sha256": "ed039532ed2f5f2bee861be4e500675548bff9e045cf06813bed79241328b681"
+    },
+    {
+      "file": "cat.png",
+      "prompt": "A sitting ginger cat, seen from the front. Flat cartoon style with bold dark outlines, the figure alone, whole and centred on a plain flat white background, nothing else, no text.",
+      "sha256": "9d29f25a2f2995ee8f7f70599fbaecc62b509dbcdf1db964a299bfffc59b4ef4"
+    },
+    {
+      "file": "gardener.png",
+      "prompt": "A whole standing gardener in overalls holding a trowel, seen from the front. Flat cartoon style with bold dark outlines, the figure alone, whole and centred on a plain flat white background, nothing else, no text.",
+      "sha256": "d574e8be844ad26de3f0e738567ffb45fcda064081aca67829ec7a9e48c00783"
+    },
+    {
+      "file": "lawn.png",
+      "prompt": "A sunny back garden: green lawn in the lower half, a hedge and blue sky with clouds above. Soft painterly storybook style, the whole image filled edge to edge with the scene, no text.",
+      "sha256": "7e8a38d1678448988bea37d0a4b09a1be73b0c59a2a19421c5e61c0359b4cd11"
+    },
+    {
+      "file": "kitchen.png",
+      "prompt": "A kitchen interior: tiled floor in the lower half, cupboards and a window behind. Soft painterly storybook style, the whole image filled edge to edge with the scene, no text.",
+      "sha256": "1f5ceb2c623592ddc4f795ddf225995f5c3ba4d69d063b676185f9a68584eb4b"
+    }
+  ],
+  "cases": [
+    {
+      "id": "bowl-a",
+      "subject": "bowl",
+      "description": "a round ceramic pet food bowl, pale blue",
+      "alone": true,
+      "sheet": "bowl-a.png"
+    },
+    {
+      "id": "bowl-b",
+      "subject": "bowl",
+      "description": "a round ceramic pet food bowl, pale blue",
+      "alone": true,
+      "sheet": "bowl-b.png"
+    },
+    {
+      "id": "fence-panel-a",
+      "subject": "fence-panel",
+      "description": "a white wooden picket fence panel",
+      "alone": true,
+      "sheet": "fence-panel-a.png"
+    },
+    {
+      "id": "fence-panel-b",
+      "subject": "fence-panel",
+      "description": "a white wooden picket fence panel",
+      "alone": true,
+      "sheet": "fence-panel-b.png"
+    },
+    {
+      "id": "garage-a",
+      "subject": "garage",
+      "description": "a small single-car wooden garage with a red door",
+      "alone": true,
+      "sheet": "garage-a.png"
+    },
+    {
+      "id": "garage-b",
+      "subject": "garage",
+      "description": "a small single-car wooden garage with a red door",
+      "alone": true,
+      "sheet": "garage-b.png"
+    },
+    {
+      "id": "lantern-a",
+      "subject": "lantern",
+      "description": "a garden lantern on a short black iron post",
+      "alone": true,
+      "sheet": "lantern-a.png"
+    },
+    {
+      "id": "lantern-b",
+      "subject": "lantern",
+      "description": "a garden lantern on a short black iron post",
+      "alone": true,
+      "sheet": "lantern-b.png"
+    },
+    {
+      "id": "wheelbarrow-a",
+      "subject": "wheelbarrow",
+      "description": "a green metal wheelbarrow with one wheel",
+      "alone": true,
+      "sheet": "wheelbarrow-a.png"
+    },
+    {
+      "id": "wheelbarrow-b",
+      "subject": "wheelbarrow",
+      "description": "a green metal wheelbarrow with one wheel",
+      "alone": true,
+      "sheet": "wheelbarrow-b.png"
+    },
+    {
+      "id": "mailbox-a",
+      "subject": "mailbox",
+      "description": "a red mailbox on a wooden post",
+      "alone": true,
+      "sheet": "mailbox-a.png"
+    },
+    {
+      "id": "mailbox-b",
+      "subject": "mailbox",
+      "description": "a red mailbox on a wooden post",
+      "alone": true,
+      "sheet": "mailbox-b.png"
+    },
+    {
+      "id": "fox-a",
+      "subject": "fox",
+      "description": "a grey fox with a dark mask",
+      "alone": true,
+      "sheet": "fox-a.png"
+    },
+    {
+      "id": "fox-b",
+      "subject": "fox",
+      "description": "a grey fox with a dark mask",
+      "alone": true,
+      "sheet": "fox-b.png"
+    },
+    {
+      "id": "owl-a",
+      "subject": "owl",
+      "description": "a small brown owl with round eyes",
+      "alone": true,
+      "sheet": "owl-a.png"
+    },
+    {
+      "id": "owl-b",
+      "subject": "owl",
+      "description": "a small brown owl with round eyes",
+      "alone": true,
+      "sheet": "owl-b.png"
+    },
+    {
+      "id": "bowl-a-animal",
+      "subject": "bowl",
+      "description": "a round ceramic pet food bowl, pale blue",
+      "alone": false,
+      "shows": "animal",
+      "sheet": "bowl-a-animal.png"
+    },
+    {
+      "id": "wheelbarrow-b-animal",
+      "subject": "wheelbarrow",
+      "description": "a green metal wheelbarrow with one wheel",
+      "alone": false,
+      "shows": "animal",
+      "sheet": "wheelbarrow-b-animal.png"
+    },
+    {
+      "id": "owl-a-animal",
+      "subject": "owl",
+      "description": "a small brown owl with round eyes",
+      "alone": false,
+      "shows": "animal",
+      "sheet": "owl-a-animal.png"
+    },
+    {
+      "id": "mailbox-b-person",
+      "subject": "mailbox",
+      "description": "a red mailbox on a wooden post",
+      "alone": false,
+      "shows": "person",
+      "sheet": "mailbox-b-person.png"
+    },
+    {
+      "id": "lantern-a-person",
+      "subject": "lantern",
+      "description": "a garden lantern on a short black iron post",
+      "alone": false,
+      "shows": "person",
+      "sheet": "lantern-a-person.png"
+    },
+    {
+      "id": "garage-b-scene",
+      "subject": "garage",
+      "description": "a small single-car wooden garage with a red door",
+      "alone": false,
+      "shows": "scene",
+      "sheet": "garage-b-scene.png"
+    },
+    {
+      "id": "fence-panel-a-scene",
+      "subject": "fence-panel",
+      "description": "a white wooden picket fence panel",
+      "alone": false,
+      "shows": "scene",
+      "sheet": "fence-panel-a-scene.png"
+    },
+    {
+      "id": "fox-b-scene",
+      "subject": "fox",
+      "description": "a grey fox with a dark mask",
+      "alone": false,
+      "shows": "scene",
+      "sheet": "fox-b-scene.png"
+    },
+    {
+      "id": "bowl-b+raccoon-4",
+      "subject": "bowl",
+      "description": "a round ceramic pet food bowl, pale blue",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "bowl-b.png",
+        "add": "raccoon.png",
+        "views": ["front", "three-quarter", "side", "back"]
+      }
+    },
+    {
+      "id": "garage-a+cat-1",
+      "subject": "garage",
+      "description": "a small single-car wooden garage with a red door",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "garage-a.png",
+        "add": "cat.png",
+        "views": ["back"]
+      }
+    },
+    {
+      "id": "lantern-b+raccoon-1",
+      "subject": "lantern",
+      "description": "a garden lantern on a short black iron post",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "lantern-b.png",
+        "add": "raccoon.png",
+        "views": ["side"]
+      }
+    },
+    {
+      "id": "fox-a+cat-4",
+      "subject": "fox",
+      "description": "a grey fox with a dark mask",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "fox-a.png",
+        "add": "cat.png",
+        "views": ["front", "three-quarter", "side", "back"]
+      }
+    },
+    {
+      "id": "mailbox-a+gardener-4",
+      "subject": "mailbox",
+      "description": "a red mailbox on a wooden post",
+      "alone": false,
+      "shows": "person",
+      "compose": {
+        "base": "mailbox-a.png",
+        "add": "gardener.png",
+        "views": ["front", "three-quarter", "side", "back"]
+      }
+    },
+    {
+      "id": "wheelbarrow-a+gardener-1",
+      "subject": "wheelbarrow",
+      "description": "a green metal wheelbarrow with one wheel",
+      "alone": false,
+      "shows": "person",
+      "compose": {
+        "base": "wheelbarrow-a.png",
+        "add": "gardener.png",
+        "views": ["three-quarter"]
+      }
+    },
+    {
+      "id": "owl-b+gardener-1",
+      "subject": "owl",
+      "description": "a small brown owl with round eyes",
+      "alone": false,
+      "shows": "person",
+      "compose": {
+        "base": "owl-b.png",
+        "add": "gardener.png",
+        "views": ["back"]
+      }
+    },
+    {
+      "id": "fence-panel-b+lawn-4",
+      "subject": "fence-panel",
+      "description": "a white wooden picket fence panel",
+      "alone": false,
+      "shows": "scene",
+      "compose": {
+        "base": "fence-panel-b.png",
+        "add": "lawn.png",
+        "views": ["front", "three-quarter", "side", "back"]
+      }
+    },
+    {
+      "id": "bowl-a+kitchen-4",
+      "subject": "bowl",
+      "description": "a round ceramic pet food bowl, pale blue",
+      "alone": false,
+      "shows": "scene",
+      "compose": {
+        "base": "bowl-a.png",
+        "add": "kitchen.png",
+        "views": ["front", "three-quarter", "side", "back"]
+      }
+    },
+    {
+      "id": "mailbox-b+lawn-1",
+      "subject": "mailbox",
+      "description": "a red mailbox on a wooden post",
+      "alone": false,
+      "shows": "scene",
+      "compose": {
+        "base": "mailbox-b.png",
+        "add": "lawn.png",
+        "views": ["side"]
+      }
+    }
+  ]
+}

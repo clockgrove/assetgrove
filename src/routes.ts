@@ -78,6 +78,16 @@ export const UI_ASSET_OPERATION = "ui-asset";
  */
 export const MAP_FLICKER_OPERATION = "map-flicker";
 /**
+ * A turnaround sheet (#627): the subject redrawn from its photos in the bible's look, on a model
+ * that redraws from reference images rather than one that preserves the photo.
+ */
+export const TURNAROUND_OPERATION = "turnaround";
+/**
+ * Whether each view of a turnaround candidate shows its subject alone (#627): one typed choice
+ * decision per candidate on its four views.
+ */
+export const TURNAROUND_SUBJECT_OPERATION = "turnaround-subject";
+/**
  * Which library clip of a 3D clip route is a requested animation family (#378): one choice
  * decision per family that is not exactly a library key, at most once per family per run, made
  * only on the provider-rig path.
@@ -721,6 +731,35 @@ export const defaultRoutes: Routes = {
   },
   // Look-dev (#82): each flat-lit render of a picked 3D character repainted in the look its
   // approved references and the bible define, then projected back onto the model's own UVs.
+  // Turnaround (#627): its own route, so a sheet is redrawn from the photos rather than edited
+  // from them; the reference-driven model the other core routes with references use.
+  [TURNAROUND_OPERATION]: {
+    model: "openai/gpt-image-2",
+    estimatedCostUsd: 0.25,
+    size: "1024x1024",
+    outputGrant: {
+      license: "LicenseRef-openai-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms:
+      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+    providerTermsAsOf: "2026-11-07",
+  },
+  // Turnaround (#627): whether each view shows the subject alone, on the typed decision model.
+  [TURNAROUND_SUBJECT_OPERATION]: {
+    model: "perplexity/pplx-decider-v1.2",
+    estimatedCostUsd: 0.001,
+    outputGrant: {
+      license: "LicenseRef-perplexity-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
+    providerTermsAsOf: "2026-11-15",
+  },
   [LOOKDEV_OPERATION]: {
     model: "openai/gpt-image-2",
     estimatedCostUsd: 0.25,
@@ -849,6 +888,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   sheet: "image",
   edit: "edit",
   [LOOKDEV_OPERATION]: "edit",
+  [TURNAROUND_OPERATION]: "edit",
   fix: "edit",
   vision: "vision",
   [LOOKDEV_LOCATE_OPERATION]: "vision",
@@ -876,6 +916,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [UI_ASSET_OPERATION]: "decisions",
   [MAP_FLICKER_OPERATION]: "decisions",
   [CLIP_MAP_OPERATION]: "decisions",
+  [TURNAROUND_SUBJECT_OPERATION]: "decisions",
   compiler: "planning",
   model3d: "model3d",
   rig3d: "rig3d",

@@ -5,8 +5,10 @@ import { loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import {
   DEFAULT_TURNAROUND_CANDIDATES,
+  TURNAROUND_OPERATION,
   loadPhotos,
   planTurnaround,
+  turnaroundLayout,
   runTurnaround,
   turnaroundPrompt,
 } from "../turnaround.ts";
@@ -52,7 +54,11 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   const photos = await loadPhotos(args.photo);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const perCall = planTurnaround(routes, candidates);
+  const perCall = planTurnaround(
+    routes,
+    candidates,
+    turnaroundLayout(bible.value.subjects?.[args.subject]?.bounds),
+  );
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(turnaroundCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -62,7 +68,11 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
     reads: styleBibleReads("bible", bible),
     promptText: [
       args.subject,
-      turnaroundPrompt(bible.value, args.subject, 1, candidates, photos.length),
+      turnaroundPrompt(bible.value, args.subject, 1, candidates, photos.length, {
+        ...(routes[TURNAROUND_OPERATION]?.size !== undefined && {
+          routeSize: routes[TURNAROUND_OPERATION]?.size,
+        }),
+      }),
     ],
     jobs,
     capUsd,
@@ -78,14 +88,17 @@ export const turnaroundCommand = defineCommand<TurnaroundArgs>({
   name: "turnaround",
   tool: "turnaround",
   summary: "turn a subject's photos into turnaround candidates for a person to pick",
-  details: `Asks the model, once per candidate, to redraw a subject's photos as one sheet of four views
-(front, three-quarter, side, back) in the bible's look within the cost cap in USD. Each sheet is cut
-on its exact 2 x 2 grid and each view is matted; a candidate is rejected, with its reasons kept,
-when a cell is empty, a figure touches its cell's edge, or a matte leaves a background edge
-(--max-halo, default 0.005). Writes each candidate's sheet and views, turnaround.json and
-contact.png in the run directory; exits 5 qa_found_nothing when no candidate passes.
-The photos are read where they are and go only to the edit route's provider; the records name
-each by a label, sha256 and media type, never its path.
+  details: `Asks the turnaround route's model, once per candidate, to redraw the subject alone from its
+photos (which may show it in a scene) as one sheet of four views (front, three-quarter, side,
+back) in the bible's look within the cost cap in USD. The sheet's cells follow the subject's
+declared bounds in the bible. Each sheet is cut on its exact grid and each view is matted; a
+candidate is rejected, with its reasons kept, when a cell is empty, a figure touches its cell's
+edge, or a matte leaves a background edge (--max-halo, default 0.005). One decision per candidate
+asks whether each view shows the subject alone (turnaround:not-subject, advisory until measured).
+Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
+exits 5 qa_found_nothing when no candidate passes.
+The photos are read where they are and go only to the turnaround route's provider; the records
+name each by a label, sha256 and media type, never its path.
 --dry-run prints the planned calls, the cost forecast and the spend left under the daily and
 work-item limits, writes nothing and needs no key.
 A person then picks one candidate with pick --run (no --target), which writes its views beside

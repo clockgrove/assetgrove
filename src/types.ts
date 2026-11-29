@@ -84,6 +84,26 @@ export interface BibleLook {
   notes?: string[];
 }
 
+/** What a bible subject is (#627): a character by default, or a prop or a structure. */
+export type SubjectKind = "character" | "prop" | "structure";
+export const SUBJECT_KINDS: readonly SubjectKind[] = ["character", "prop", "structure"];
+
+/** A subject's declared size in metres: width across, height up, depth front to back. */
+export interface SubjectBounds {
+  widthM: number;
+  heightM: number;
+  depthM: number;
+}
+
+/** A bible subject as the style view gives it. */
+export interface StyleSubject {
+  description: string;
+  /** Unset: a character. */
+  kind?: SubjectKind;
+  /** The subject's declared size, which shapes its turnaround's cells. */
+  bounds?: SubjectBounds;
+}
+
 /**
  * The style view of the project's BIBLE.md (`styleBibleOf`): what the generation commands read. It
  * is derived on every load and never written; BIBLE.md is the only style bible file.
@@ -103,10 +123,15 @@ export interface StyleBible {
   perspective?: string;
   /** How the perspective sample's view is described, for example `isometric, three-quarter view`. */
   perspectiveDescription?: string;
-  subjects?: Record<string, { description: string }>;
+  subjects?: Record<string, StyleSubject>;
   mood?: string[];
   /** Style notes for every asset. */
   notes?: string[];
+  /**
+   * Those of `notes` that describe characters (the bible's figure proportions), which a prop's or
+   * a structure's request leaves out.
+   */
+  characterNotes?: string[];
   /** Looks per domain, keyed by name; a spec's `look` adds that look's notes and references. */
   looks?: Record<string, BibleLook>;
 }

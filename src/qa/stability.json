@@ -1,1 +1,17 @@
-[]
+[
+  {
+    "checkId": "turnaround:not-subject",
+    "version": "1",
+    "model": "perplexity/pplx-decider-v1.2",
+    "cases": 34,
+    "passCases": 16,
+    "failCases": 18,
+    "falsePasses": 0,
+    "falseFails": 1,
+    "repeats": 3,
+    "agreement": 1,
+    "measuredAt": "2026-11-29T19:57:54.270Z",
+    "measuredBy": "scripts/turnaround-subject-set.ts",
+    "labelledSetSha256": "27f1534cf50205f609b3c2fdf9652edfb0c31e93374e6c2571aff2b537587304"
+  }
+]
