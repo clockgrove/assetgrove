@@ -12,7 +12,7 @@ import { InputError } from "../errors.ts";
 import type { AssetSpec, Reason, TargetProfile } from "../types.ts";
 import type { GltfDocument } from "./glb.ts";
 import { tierBudget } from "./lod/settings.ts";
-import { BUDGET_KEYS, model3dSettings, tierClassOf } from "./profile.ts";
+import { BUDGET_KEYS, PROP_3D_KIND, model3dSettings, tierClassOf } from "./profile.ts";
 import type { BudgetKey } from "./profile.ts";
 import type { SkeletonTemplate } from "./rig/template.ts";
 import { clips, imageSize, measure } from "./scene.ts";
@@ -196,7 +196,8 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
 
   const heightM = input.spec.heightM;
   if (heightM !== undefined) reasons.push(boundsReason(measures.bounds, heightM, settings));
-  else if (input.spec.bounds !== undefined) {
+  // The box is a prop's size; a character spec's stray bounds field stays ignored.
+  else if (input.spec.kind === PROP_3D_KIND && input.spec.bounds !== undefined) {
     reasons.push(boxReason(measures.bounds, input.spec.bounds, settings));
   }
 
