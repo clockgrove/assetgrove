@@ -64,6 +64,10 @@ jobs:
   quick-start:
     uses: ./.github/workflows/quick-start.yml
 
+  # The whole suite on Linux, macOS and Windows, which a change does not run (release-suite.yml).
+  release-suite:
+    uses: ./.github/workflows/release-suite.yml
+
   pack:
     needs: plan
     strategy:
@@ -207,7 +211,7 @@ jobs:
         run: ASSETGROVE_TEST_TARBALL="$PWD/out/$TARBALL" node --test test/package.test.ts
 
   publish:
-    needs: [plan, pack, verify]
+    needs: [plan, pack, verify, release-suite]
     if: inputs.publish && needs.plan.outputs.publishable != '[]'
     strategy:
       fail-fast: false

@@ -1,0 +1,19 @@
+name: Release suite
+
+# The whole test suite and every pack leg on Linux, macOS and Windows. A change is checked on Linux only
+# (ci.yml); this suite runs for each release (release.yml calls it), when dispatched, and weekly, so a macOS
+# or Windows break surfaces within a week rather than at the release. It reuses ci.yml's jobs with full: true.
+on:
+  workflow_dispatch:
+  workflow_call:
+  schedule:
+    - cron: "17 9 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true

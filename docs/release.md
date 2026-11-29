@@ -21,6 +21,10 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 
 A package does not exist on the registry before its first version (core before 0.1.0, a new pack before its first release), so for that version the workflow stops after **verify** and the owner publishes it by hand, once.
 
+## The release suite
+
+A change is checked on Linux only (`ci.yml`). The release suite (`release-suite.yml`) runs `ci.yml`'s test and pack legs on Linux, macOS and Windows. It runs as part of every release run, which publishes only after it passes, plus weekly and when dispatched: `gh workflow run release-suite.yml`.
+
 ## First publish (0.1.0), by the owner
 
 You need: an npm account that owns the `@clockgrove` scope with two-factor authentication on for writes, the GitHub CLI (`gh`) signed in to the repository, and Node 24.
