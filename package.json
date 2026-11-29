@@ -56,6 +56,7 @@
     "format": "prettier --write .",
     "prepack": "pnpm build",
     "test": "node scripts/test.ts",
+    "test:touched": "node scripts/test-touched.ts",
     "test:real": "node --test --test-isolation=none \"test/real/**/*.real.ts\"",
     "gate": "node scripts/gate.ts"
   },
