@@ -24,17 +24,19 @@ describe("bars in docs/decisions.md", () => {
   });
 
   it("states the precision, and the one re-run rule", async () => {
-    const text = await (
-      await import("node:fs/promises")
-    ).readFile(new URL("../../../docs/decisions.md", import.meta.url), "utf8");
+    const text = await (await import("node:fs/promises")).readFile(
+      new URL("../../../docs/decisions.md", import.meta.url),
+      "utf8",
+    );
     assert.match(text, /±0\.05/);
     assert.match(text, /re-run once/);
   });
 
   it("words look-pixel16 as recall@10 and names the library each measure runs on", async () => {
-    const text = await (
-      await import("node:fs/promises")
-    ).readFile(new URL("../../../docs/decisions.md", import.meta.url), "utf8");
+    const text = await (await import("node:fs/promises")).readFile(
+      new URL("../../../docs/decisions.md", import.meta.url),
+      "utf8",
+    );
     assert.match(text, /\| look-pixel16 +\| By look: recall@10 on 16-px pixel art +\|/);
     assert.match(text, /inventory-full\.csv/);
     assert.match(text, /LanceStore/);

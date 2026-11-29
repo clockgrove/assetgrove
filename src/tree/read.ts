@@ -48,7 +48,8 @@ import type { ThumbShape } from "./thumbs.ts";
 export const PAGE_SIZE = 200;
 
 export type Content =
-  { uri: string; mimeType: string; text: string } | { uri: string; mimeType: string; blob: string };
+  | { uri: string; mimeType: string; text: string }
+  | { uri: string; mimeType: string; blob: string };
 
 export interface Child {
   address: string;

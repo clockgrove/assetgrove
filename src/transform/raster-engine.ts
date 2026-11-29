@@ -147,20 +147,22 @@ const slice: OperationImpl = ([item], p) => {
   const it = item as ImageItem;
   const sliced = sliceSheet(it.raster, p as SliceOptions);
   if (sliced.figures.length === 0) throw new InputError("no figures found on the sheet");
-  const items = sliced.figures.map((figure): ImageItem => ({
-    name: `${it.name}-f${String(figure.id).padStart(3, "0")}`,
-    raster: figure.crop,
-    digitalSourceType: it.digitalSourceType ?? DIGITAL_SOURCE_TYPES.undeclared,
-    mediaType: it.mediaType,
-    meta: {
-      frame: figure.id,
-      cell: figure.cell,
-      box: figure.box,
-      background: toHex(figure.background),
-      transforms: figure.transforms,
-    },
-    figure,
-  }));
+  const items = sliced.figures.map(
+    (figure): ImageItem => ({
+      name: `${it.name}-f${String(figure.id).padStart(3, "0")}`,
+      raster: figure.crop,
+      digitalSourceType: it.digitalSourceType ?? DIGITAL_SOURCE_TYPES.undeclared,
+      mediaType: it.mediaType,
+      meta: {
+        frame: figure.id,
+        cell: figure.cell,
+        box: figure.box,
+        background: toHex(figure.background),
+        transforms: figure.transforms,
+      },
+      figure,
+    }),
+  );
   return {
     items,
     report: {

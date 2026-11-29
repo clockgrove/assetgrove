@@ -316,10 +316,12 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
   const first = await stagedRun();
   const second = await stagedRun();
   useAttended();
-  const { client, forms } = await connect(freeScript, (form): ElicitResult =>
-    fields(form).includes("entry2")
-      ? { action: "accept", content: { approve: true, entry2: "c1" } }
-      : { action: "accept", content: { approve: true } },
+  const { client, forms } = await connect(
+    freeScript,
+    (form): ElicitResult =>
+      fields(form).includes("entry2")
+        ? { action: "accept", content: { approve: true, entry2: "c1" } }
+        : { action: "accept", content: { approve: true } },
   );
   const doc = await call(client, "pick_batch", {
     entries: [

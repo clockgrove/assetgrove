@@ -182,7 +182,13 @@ export function checkIndexPaths(
 }
 
 export type LogAction =
-  "pick" | "replace" | "approve" | "reject" | "answer" | "card-edit" | "adopt";
+  | "pick"
+  | "replace"
+  | "approve"
+  | "reject"
+  | "answer"
+  | "card-edit"
+  | "adopt";
 
 export type LogEntry =
   | {

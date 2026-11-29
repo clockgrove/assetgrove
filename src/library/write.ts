@@ -91,7 +91,10 @@ export const RESERVED_IDS = [
  * current version other than the one the pick confirmed replacing (`version_changed`).
  */
 export type AssetIdErrorCode =
-  "asset_id_reserved" | "asset_conflict" | "version_exists" | "version_changed";
+  | "asset_id_reserved"
+  | "asset_conflict"
+  | "version_exists"
+  | "version_changed";
 
 export class AssetIdError extends InputError {
   readonly code: AssetIdErrorCode;

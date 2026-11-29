@@ -85,7 +85,8 @@ async function approving(args: string[]): Promise<CliResult> {
     if (result.code !== 8) return result;
     const confirmation = (result.json?.["error"] as { confirmation?: { command?: object } }) ?? {};
     const command = confirmation.confirmation?.command as
-      { hash: string; kind: string; argv: string[] } | undefined;
+      | { hash: string; kind: string; argv: string[] }
+      | undefined;
     assert.ok(command, result.stdout + result.stderr);
     approved.push({
       hash: command.hash,

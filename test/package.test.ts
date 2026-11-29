@@ -90,174 +90,167 @@ function assertOnlyShipped(paths: string[]): void {
 
 // With a prebuilt tarball the next test checks that tarball's own listing, and the checkout is
 // neither packed nor built.
-test(
-  "npm pack lists only package.json, README.md, LICENSE, dist/, skills/ and policy/",
-  { timeout: FIVE_MINUTES, skip: prebuilt ? "ASSETGROVE_TEST_TARBALL is set" : false },
-  async () => {
-    try {
+test("npm pack lists only package.json, README.md, LICENSE, dist/, skills/ and policy/", {
+  timeout: FIVE_MINUTES,
+  skip: prebuilt ? "ASSETGROVE_TEST_TARBALL is set" : false,
+}, async () => {
+  try {
+    await rm(join(root, "dist"), { recursive: true, force: true });
+    const { stdout } = await npm(["pack", "--dry-run", "--json"], { cwd: root });
+    const [packed] = JSON.parse(stdout) as Array<{ files: { path: string }[] }>;
+    assert.ok(packed);
+    const paths = packed.files.map((f) => f.path);
+    assertOnlyShipped(paths);
+    assertContents(paths);
+  } finally {
+    await rm(join(root, "dist"), { recursive: true, force: true });
+  }
+});
+
+test("the packed tarball installs and its bin runs without TypeScript stripping", {
+  timeout: EIGHT_MINUTES,
+}, async () => {
+  const temps: string[] = [];
+  const temp = async () => {
+    const dir = await mkdtemp(join(tmpdir(), "assetgrove-pkg-"));
+    temps.push(dir);
+    return dir;
+  };
+  try {
+    let tarball: string;
+    if (prebuilt) {
+      tarball = resolve(prebuilt);
+    } else {
+      // Pack the way a publish does: no prebuilt dist/, so the tarball's dist/ can only come
+      // from the package's own prepack script.
       await rm(join(root, "dist"), { recursive: true, force: true });
-      const { stdout } = await npm(["pack", "--dry-run", "--json"], { cwd: root });
-      const [packed] = JSON.parse(stdout) as Array<{ files: { path: string }[] }>;
+      const packDir = await temp();
+      const { stdout } = await npm(["pack", "--json", "--pack-destination", packDir], {
+        cwd: root,
+      });
+      const [packed] = JSON.parse(stdout) as Array<{
+        filename: string;
+        files: { path: string }[];
+      }>;
       assert.ok(packed);
-      const paths = packed.files.map((f) => f.path);
+      assertContents(packed.files.map((f) => f.path));
+      tarball = join(packDir, packed.filename);
+    }
+
+    const install = await temp();
+    await writeFile(join(install, "package.json"), JSON.stringify({ private: true }));
+    await npm(
+      ["install", "--no-audit", "--no-fund", "--ignore-scripts", "--no-package-lock", tarball],
+      { cwd: install },
+    );
+    await stat(join(install, "node_modules/.bin/assetgrove"));
+    const installed = join(install, "node_modules/@clockgrove/assetgrove");
+    if (prebuilt) {
+      // The installed package directory holds exactly the tarball's files.
+      const entries = await readdir(installed, { recursive: true, withFileTypes: true });
+      const paths = entries
+        .filter((e) => e.isFile())
+        .map((e) =>
+          join(e.parentPath, e.name)
+            .slice(installed.length + 1)
+            .split(sep)
+            .join("/"),
+        );
       assertOnlyShipped(paths);
       assertContents(paths);
-    } finally {
-      await rm(join(root, "dist"), { recursive: true, force: true });
     }
-  },
-);
 
-test(
-  "the packed tarball installs and its bin runs without TypeScript stripping",
-  { timeout: EIGHT_MINUTES },
-  async () => {
-    const temps: string[] = [];
-    const temp = async () => {
-      const dir = await mkdtemp(join(tmpdir(), "assetgrove-pkg-"));
-      temps.push(dir);
-      return dir;
+    const env = { ...process.env };
+    delete env["AI_GATEWAY_API_KEY"];
+    const bin = join(installed, "dist", "cli.js");
+    const run = (args: string[]) =>
+      exec(process.execPath, ["--no-experimental-strip-types", bin, ...args], {
+        cwd: install,
+        env,
+      });
+
+    const help = await run(["--help"]);
+    assert.match(help.stdout, /stage/);
+    assert.match(help.stdout, /pick/);
+
+    // The installed bin answers the structured help agents read.
+    const helpJson = JSON.parse((await run(["--help", "--json"])).stdout) as {
+      ok: boolean;
+      usage: string;
     };
-    try {
-      let tarball: string;
-      if (prebuilt) {
-        tarball = resolve(prebuilt);
-      } else {
-        // Pack the way a publish does: no prebuilt dist/, so the tarball's dist/ can only come
-        // from the package's own prepack script.
-        await rm(join(root, "dist"), { recursive: true, force: true });
-        const packDir = await temp();
-        const { stdout } = await npm(["pack", "--json", "--pack-destination", packDir], {
-          cwd: root,
-        });
-        const [packed] = JSON.parse(stdout) as Array<{
-          filename: string;
-          files: { path: string }[];
-        }>;
-        assert.ok(packed);
-        assertContents(packed.files.map((f) => f.path));
-        tarball = join(packDir, packed.filename);
-      }
+    assert.equal(helpJson.ok, true);
+    assert.match(helpJson.usage, /stage/);
 
-      const install = await temp();
-      await writeFile(join(install, "package.json"), JSON.stringify({ private: true }));
-      await npm(
-        ["install", "--no-audit", "--no-fund", "--ignore-scripts", "--no-package-lock", tarball],
-        { cwd: install },
-      );
-      await stat(join(install, "node_modules/.bin/assetgrove"));
-      const installed = join(install, "node_modules/@clockgrove/assetgrove");
-      if (prebuilt) {
-        // The installed package directory holds exactly the tarball's files.
-        const entries = await readdir(installed, { recursive: true, withFileTypes: true });
-        const paths = entries
-          .filter((e) => e.isFile())
-          .map((e) =>
-            join(e.parentPath, e.name)
-              .slice(installed.length + 1)
-              .split(sep)
-              .join("/"),
-          );
-        assertOnlyShipped(paths);
-        assertContents(paths);
-      }
+    // The extension API resolves through the package's exports, compiled.
+    const api = await exec(
+      process.execPath,
+      [
+        "--no-experimental-strip-types",
+        "--input-type=module",
+        "-e",
+        'const m = await import("@clockgrove/assetgrove/extension"); const t = await import("@clockgrove/assetgrove/testing"); console.log(m.EXTENSION_API, typeof m.z.object, typeof t.runConformance, typeof t.tempProject);',
+      ],
+      { cwd: install, env },
+    );
+    assert.equal(api.stdout.trim(), "3 function function function");
 
-      const env = { ...process.env };
-      delete env["AI_GATEWAY_API_KEY"];
-      const bin = join(installed, "dist", "cli.js");
-      const run = (args: string[]) =>
-        exec(process.execPath, ["--no-experimental-strip-types", bin, ...args], {
-          cwd: install,
-          env,
-        });
+    const world = await syntheticWorld();
+    temps.push(world.dir);
+    const spec = join(install, "spec.json");
+    const bible = join(world.bibleDir, "BIBLE.md");
+    const profile = join(install, "profile.json");
+    const script = join(install, "script.mjs");
+    await writeFile(spec, JSON.stringify(shelterSpec));
+    await writeStyleBible(bible, world.bible);
+    await writeFile(profile, JSON.stringify(world.profile));
+    await writeFile(
+      script,
+      `export default { image() { throw new Error("no"); }, vision() { throw new Error("no"); } };`,
+    );
+    approve(script);
+    const dry = await run([
+      "stage",
+      "--spec",
+      spec,
+      "--bible",
+      bible,
+      "--profile",
+      profile,
+      "--provider-script",
+      script,
+      "--dry-run",
+      "--json",
+    ]);
+    const doc = JSON.parse(dry.stdout);
+    assert.equal(doc.ok, true);
+    assert.ok(doc.plan.calls > 0);
 
-      const help = await run(["--help"]);
-      assert.match(help.stdout, /stage/);
-      assert.match(help.stdout, /pick/);
+    // Core works without search: installed alone, find exits 2 extension_unavailable, naming
+    // the package that would fill the slot. The fixture's settings list no extension.
+    await assert.rejects(
+      exec(process.execPath, ["--no-experimental-strip-types", bin, "find", "lantern", "--json"], {
+        cwd: install,
+        env,
+      }),
+      (error: { code?: number; stdout?: string }) => {
+        assert.equal(error.code, 2);
+        const found = JSON.parse(error.stdout ?? "") as {
+          ok: boolean;
+          error: { code: string; message: string };
+        };
+        assert.equal(found.ok, false);
+        assert.equal(found.error.code, "extension_unavailable");
+        assert.match(found.error.message, /@clockgrove\/assetgrove-search/);
+        return true;
+      },
+    );
+    assert.equal(existsSync(join(install, "node_modules/@clockgrove/assetgrove-search")), false);
 
-      // The installed bin answers the structured help agents read.
-      const helpJson = JSON.parse((await run(["--help", "--json"])).stdout) as {
-        ok: boolean;
-        usage: string;
-      };
-      assert.equal(helpJson.ok, true);
-      assert.match(helpJson.usage, /stage/);
-
-      // The extension API resolves through the package's exports, compiled.
-      const api = await exec(
-        process.execPath,
-        [
-          "--no-experimental-strip-types",
-          "--input-type=module",
-          "-e",
-          'const m = await import("@clockgrove/assetgrove/extension"); const t = await import("@clockgrove/assetgrove/testing"); console.log(m.EXTENSION_API, typeof m.z.object, typeof t.runConformance, typeof t.tempProject);',
-        ],
-        { cwd: install, env },
-      );
-      assert.equal(api.stdout.trim(), "3 function function function");
-
-      const world = await syntheticWorld();
-      temps.push(world.dir);
-      const spec = join(install, "spec.json");
-      const bible = join(world.bibleDir, "BIBLE.md");
-      const profile = join(install, "profile.json");
-      const script = join(install, "script.mjs");
-      await writeFile(spec, JSON.stringify(shelterSpec));
-      await writeStyleBible(bible, world.bible);
-      await writeFile(profile, JSON.stringify(world.profile));
-      await writeFile(
-        script,
-        `export default { image() { throw new Error("no"); }, vision() { throw new Error("no"); } };`,
-      );
-      approve(script);
-      const dry = await run([
-        "stage",
-        "--spec",
-        spec,
-        "--bible",
-        bible,
-        "--profile",
-        profile,
-        "--provider-script",
-        script,
-        "--dry-run",
-        "--json",
-      ]);
-      const doc = JSON.parse(dry.stdout);
-      assert.equal(doc.ok, true);
-      assert.ok(doc.plan.calls > 0);
-
-      // Core works without search: installed alone, find exits 2 extension_unavailable, naming
-      // the package that would fill the slot. The fixture's settings list no extension.
-      await assert.rejects(
-        exec(
-          process.execPath,
-          ["--no-experimental-strip-types", bin, "find", "lantern", "--json"],
-          {
-            cwd: install,
-            env,
-          },
-        ),
-        (error: { code?: number; stdout?: string }) => {
-          assert.equal(error.code, 2);
-          const found = JSON.parse(error.stdout ?? "") as {
-            ok: boolean;
-            error: { code: string; message: string };
-          };
-          assert.equal(found.ok, false);
-          assert.equal(found.error.code, "extension_unavailable");
-          assert.match(found.error.message, /@clockgrove\/assetgrove-search/);
-          return true;
-        },
-      );
-      assert.equal(existsSync(join(install, "node_modules/@clockgrove/assetgrove-search")), false);
-
-      const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-      const version = await run(["--version"]);
-      assert.equal(version.stdout.trim(), pkg.version);
-    } finally {
-      if (!prebuilt) await rm(join(root, "dist"), { recursive: true, force: true });
-      for (const dir of temps) await rm(dir, { recursive: true, force: true });
-    }
-  },
-);
+    const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+    const version = await run(["--version"]);
+    assert.equal(version.stdout.trim(), pkg.version);
+  } finally {
+    if (!prebuilt) await rm(join(root, "dist"), { recursive: true, force: true });
+    for (const dir of temps) await rm(dir, { recursive: true, force: true });
+  }
+});

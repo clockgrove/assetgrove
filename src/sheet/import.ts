@@ -910,14 +910,16 @@ export async function writeFamilies(
   const pins: RegisterPin[] = [];
   const flipSteps = new Map<string, TransformStep>();
   for (const p of plan) {
-    let items = p.frames.map((id): ImageItem => ({
-      name: `f${String(id).padStart(3, "0")}`,
-      raster: images.get(id) as Raster,
-      mediaType: "image/png",
-      meta: {},
-      digitalSourceType:
-        frameOrigins.get(id) ?? record.digitalSourceType ?? DIGITAL_SOURCE_TYPES.undeclared,
-    }));
+    let items = p.frames.map(
+      (id): ImageItem => ({
+        name: `f${String(id).padStart(3, "0")}`,
+        raster: images.get(id) as Raster,
+        mediaType: "image/png",
+        meta: {},
+        digitalSourceType:
+          frameOrigins.get(id) ?? record.digitalSourceType ?? DIGITAL_SOURCE_TYPES.undeclared,
+      }),
+    );
     if (p.mirrored) {
       const flipped = runOperation(items, { op: "flip" }, { style });
       flipSteps.set(p.family.name, flipped.step);

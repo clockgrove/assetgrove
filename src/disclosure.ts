@@ -348,7 +348,9 @@ export async function disclose(
         termDates.set(fields.providerTerms, fields.providerTermsAsOf);
     }
     const signer = (provenance?.["contentCredentials"] ?? credentials) as
-      Record<string, unknown> | null | undefined;
+      | Record<string, unknown>
+      | null
+      | undefined;
     if (signer && typeof signer === "object" && typeof signer["certificateSha256"] === "string") {
       const hash = signer["certificateSha256"];
       const entry = signers.get(hash) ?? {

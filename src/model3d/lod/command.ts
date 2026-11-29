@@ -161,7 +161,8 @@ function fieldsOf(glb: Glb, provenance: Provenance, spec: AssetSpec): Record<str
   return {
     clips: clips(glb).map((clip) => {
       const extras = glb.json.animations?.[clip.index]?.["extras"] as
-        { loop?: boolean; generated?: boolean } | undefined;
+        | { loop?: boolean; generated?: boolean }
+        | undefined;
       return {
         name: clip.name,
         durationMs: Math.round(clip.durationS * 1000),

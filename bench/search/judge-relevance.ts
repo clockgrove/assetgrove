@@ -90,9 +90,9 @@ if (values.sample) {
 } else if (values.pool) {
   const siglip = values.embedder === "siglip2";
   const embedder = siglip
-    ? await (
-        await import("../../packages/assetgrove-search/src/siglip2.ts")
-      ).loadSiglip2(values.models as string)
+    ? await (await import("../../packages/assetgrove-search/src/siglip2.ts")).loadSiglip2(
+        values.models as string,
+      )
     : new ScriptedEmbedder();
   const source = siglip
     ? await fetchImages(manifest, values.images as string)

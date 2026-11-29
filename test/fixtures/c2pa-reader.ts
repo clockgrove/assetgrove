@@ -44,7 +44,7 @@ function boxes(data: Uint8Array): Box[] {
 /** The data of a WebP's RIFF chunk. */
 function riffChunk(data: Uint8Array, fourcc: string): Uint8Array {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  for (let at = 12; at + 8 <= data.length;) {
+  for (let at = 12; at + 8 <= data.length; ) {
     const size = view.getUint32(at + 4, true);
     if (Buffer.from(data.subarray(at, at + 4)).toString("latin1") === fourcc)
       return data.subarray(at + 8, at + 8 + size);

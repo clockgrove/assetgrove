@@ -72,14 +72,7 @@ test("supplied model source and training declarations survive settings, route an
     );
     const files = await readdir(join(dir, "calls"));
     const persisted = JSON.parse(
-      await readFile(
-        join(
-          dir,
-          "calls",
-          files.find((file) => file.endsWith(".json"))!,
-        ),
-        "utf8",
-      ),
+      await readFile(join(dir, "calls", files.find((file) => file.endsWith(".json"))!), "utf8"),
     ) as { record: CallRecord };
     assert.deepEqual(persisted.record.modelDeclarations, {
       source: { status: "documented", ...declarations.source },

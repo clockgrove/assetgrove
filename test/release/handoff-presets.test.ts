@@ -208,7 +208,7 @@ const BASE: Record<string, Record<string, string>> = {
 function withoutManifest(png: Uint8Array): Uint8Array {
   const bytes = Buffer.from(png);
   const kept: Buffer[] = [bytes.subarray(0, 8)];
-  for (let at = 8; at < bytes.length;) {
+  for (let at = 8; at < bytes.length; ) {
     const size = 12 + bytes.readUInt32BE(at);
     if (bytes.toString("latin1", at + 4, at + 8) !== "caBX")
       kept.push(bytes.subarray(at, at + size));

@@ -189,12 +189,14 @@ test("a detected grid keeps the smallest figure whose tail reaches past its cell
   // the cell's edge, so the figure came out under the sheet's smallest figure area, the cutoff
   // that sheet-wide segmentation had set from this same figure, and it was dropped without a word.
   type Figure = { cx: number; cy: number; rx: number; ry: number; tailTo?: number };
-  const cells = [0, 1, 2, 3, 4, 5].map((k): Figure => ({
-    cx: (k % 3) * 64 + 32,
-    cy: Math.floor(k / 3) * 64 + 32,
-    rx: 20,
-    ry: 12,
-  }));
+  const cells = [0, 1, 2, 3, 4, 5].map(
+    (k): Figure => ({
+      cx: (k % 3) * 64 + 32,
+      cy: Math.floor(k / 3) * 64 + 32,
+      rx: 20,
+      ry: 12,
+    }),
+  );
   cells[0] = { cx: 40, cy: 32, rx: 16, ry: 10, tailTo: 67 };
   const result = sliceSheet(ellipseSheet(192, 128, cells));
   assert.equal(result.mode, "grid");

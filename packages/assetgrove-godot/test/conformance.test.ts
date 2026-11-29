@@ -26,7 +26,9 @@ function scripted(seen: ToolRunOptions[]) {
   return async (tool: string, options: ToolRunOptions): Promise<ToolResult> => {
     seen.push(options);
     const input = JSON.parse(String(options.files?.[INPUT_PATH])) as
-      BuildInput | TileSetInput | GltfInput;
+      | BuildInput
+      | TileSetInput
+      | GltfInput;
     if ("build" in input && input.build === "gltf")
       return {
         exitCode: 0,
@@ -152,7 +154,9 @@ test("the entry passes the conformance suite, its presets building through the t
   for (const options of seen) {
     assert.deepEqual(options.args, [...GODOT_ARGS]);
     const input = JSON.parse(String(options.files?.[INPUT_PATH])) as
-      BuildInput | TileSetInput | GltfInput;
+      | BuildInput
+      | TileSetInput
+      | GltfInput;
     if ("build" in input && input.build === "gltf")
       assert.deepEqual(input, {
         build: "gltf",

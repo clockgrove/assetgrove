@@ -86,7 +86,8 @@ export class StalenessCache {
   get(sha256: string, from: string, to: string): StalenessAnswer | undefined {
     try {
       const value = JSON.parse(readFileSync(this.file(sha256, from, to), "utf8")) as
-        Partial<StalenessAnswer> | undefined;
+        | Partial<StalenessAnswer>
+        | undefined;
       if (
         !value ||
         value.sha256 !== sha256 ||

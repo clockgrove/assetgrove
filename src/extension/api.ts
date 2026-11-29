@@ -374,7 +374,8 @@ export interface ExtensionContext<Settings = Record<string, unknown>> {
 
 /** An entry module's default export. */
 export type ExtensionEntry =
-  Extension | ((context: ExtensionContext) => Extension | Promise<Extension>);
+  | Extension
+  | ((context: ExtensionContext) => Extension | Promise<Extension>);
 
 export type {
   GeneratedCandidate,

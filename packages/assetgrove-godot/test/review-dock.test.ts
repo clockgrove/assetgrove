@@ -295,95 +295,89 @@ test("the shim runs core: runs list sees the staged run and vary takes the scrip
   assert.equal(dry.status, 0, dry.stdout + dry.stderr);
 });
 
-test(
-  "the dock loads a candidate with its provenance, and a cancelled request changes nothing",
-  { skip: SKIP, timeout: TIMEOUT },
-  () => {
-    const before = records();
-    const seen = drive({ phase: "inspect", command: dockCommand, candidate: "c1" });
-    const c1 = runJson().candidates[0]!;
-    assert.equal(seen.state, "pending");
-    assert.ok(seen.details!.includes(c1.provenance.route), seen.details);
-    assert.ok(seen.details!.includes(c1.provenance.prompt.split("\n")[0]!), seen.details);
-    assert.ok(seen.details!.includes("c1"), seen.details);
-    assert.equal(seen.hasPreview, true);
-    assert.equal(seen.ran, 0);
-    assert.equal(seen.lastOutcome, "cancelled");
-    assert.ok(seen.opened!.length > 0);
-    for (const path of seen.opened!)
-      assert.ok(within(runsDir, path), `${path} is outside the runs`);
-    assert.ok(!seen.opened!.some((p) => p.replaceAll("\\", "/").includes("private.txt")));
-    assert.deepEqual(records(), before);
-  },
-);
+test("the dock loads a candidate with its provenance, and a cancelled request changes nothing", {
+  skip: SKIP,
+  timeout: TIMEOUT,
+}, () => {
+  const before = records();
+  const seen = drive({ phase: "inspect", command: dockCommand, candidate: "c1" });
+  const c1 = runJson().candidates[0]!;
+  assert.equal(seen.state, "pending");
+  assert.ok(seen.details!.includes(c1.provenance.route), seen.details);
+  assert.ok(seen.details!.includes(c1.provenance.prompt.split("\n")[0]!), seen.details);
+  assert.ok(seen.details!.includes("c1"), seen.details);
+  assert.equal(seen.hasPreview, true);
+  assert.equal(seen.ran, 0);
+  assert.equal(seen.lastOutcome, "cancelled");
+  assert.ok(seen.opened!.length > 0);
+  for (const path of seen.opened!) assert.ok(within(runsDir, path), `${path} is outside the runs`);
+  assert.ok(!seen.opened!.some((p) => p.replaceAll("\\", "/").includes("private.txt")));
+  assert.deepEqual(records(), before);
+});
 
-test(
-  "the dock rejects a candidate through the review command",
-  { skip: SKIP, timeout: TIMEOUT },
-  () => {
-    const seen = drive({
-      phase: "act",
-      command: dockCommand,
-      candidate: "c2",
-      action: "reject",
-      reason: "too dark",
-    });
-    assert.equal(seen.result?.outcome, "done", JSON.stringify(seen.result));
-    assert.equal(seen.state, "rejected");
-    const record = readFileSync(join(runsDir, runId, "reviews", "c2.review.json"), "utf8");
-    assert.match(record, /"motivation":"assessing"/);
-    assert.match(record, /"ag:action":"reject"/);
-    assert.match(record, /too dark/);
-  },
-);
+test("the dock rejects a candidate through the review command", {
+  skip: SKIP,
+  timeout: TIMEOUT,
+}, () => {
+  const seen = drive({
+    phase: "act",
+    command: dockCommand,
+    candidate: "c2",
+    action: "reject",
+    reason: "too dark",
+  });
+  assert.equal(seen.result?.outcome, "done", JSON.stringify(seen.result));
+  assert.equal(seen.state, "rejected");
+  const record = readFileSync(join(runsDir, runId, "reviews", "c2.review.json"), "utf8");
+  assert.match(record, /"motivation":"assessing"/);
+  assert.match(record, /"ag:action":"reject"/);
+  assert.match(record, /too dark/);
+});
 
-test(
-  "the dock accepts a candidate only after the person confirms at a terminal",
-  { skip: SKIP, timeout: TIMEOUT },
-  async () => {
-    const asked = drive({ phase: "act", command: dockCommand, candidate: "c1", action: "accept" });
-    assert.equal(asked.result?.outcome, "confirm", JSON.stringify(asked.result));
-    const confirmCommand = String(asked.result?.confirmCommand);
-    assert.match(confirmCommand, /^assetgrove confirm [0-9a-f]+$/);
-    assert.ok(!existsSync(join(project.dir, "game", "art", "fern.png")));
-    assert.equal(asked.state, "pending");
-    // Refresh only re-reads the runs: the person completes the request with the same button.
-    assert.match(String(asked.status), /then press Accept again$/);
-    assert.ok(!String(asked.status).includes("Refresh"), asked.status);
+test("the dock accepts a candidate only after the person confirms at a terminal", {
+  skip: SKIP,
+  timeout: TIMEOUT,
+}, async () => {
+  const asked = drive({ phase: "act", command: dockCommand, candidate: "c1", action: "accept" });
+  assert.equal(asked.result?.outcome, "confirm", JSON.stringify(asked.result));
+  const confirmCommand = String(asked.result?.confirmCommand);
+  assert.match(confirmCommand, /^assetgrove confirm [0-9a-f]+$/);
+  assert.ok(!existsSync(join(project.dir, "game", "art", "fern.png")));
+  assert.equal(asked.state, "pending");
+  // Refresh only re-reads the runs: the person completes the request with the same button.
+  assert.match(String(asked.status), /then press Accept again$/);
+  assert.ok(!String(asked.status).includes("Refresh"), asked.status);
 
-    await confirmAsPerson(confirmCommand);
-    const done = drive({ phase: "act", command: dockCommand, candidate: "c1", action: "accept" });
-    assert.equal(done.result?.outcome, "done", JSON.stringify(done.result));
-    const after = drive({ phase: "state", command: dockCommand, candidate: "c1" });
-    assert.equal(after.state, "picked");
-    assert.ok(existsSync(join(project.dir, "game", "art", "fern.png")));
-  },
-);
+  await confirmAsPerson(confirmCommand);
+  const done = drive({ phase: "act", command: dockCommand, candidate: "c1", action: "accept" });
+  assert.equal(done.result?.outcome, "done", JSON.stringify(done.result));
+  const after = drive({ phase: "state", command: dockCommand, candidate: "c1" });
+  assert.equal(after.state, "picked");
+  assert.ok(existsSync(join(project.dir, "game", "art", "fern.png")));
+});
 
-test(
-  "the dock regenerates a candidate through the worker, after the person confirms the spend",
-  { skip: SKIP, timeout: TIMEOUT },
-  async () => {
-    const asked = drive({
-      phase: "act",
-      command: shimCommand,
-      candidate: "c1",
-      action: "regenerate",
-    });
-    assert.equal(asked.result?.outcome, "confirm", JSON.stringify(asked.result));
-    assert.equal(asked.runIds?.length, 1);
-    assert.match(String(asked.status), /then press Regenerate again$/);
+test("the dock regenerates a candidate through the worker, after the person confirms the spend", {
+  skip: SKIP,
+  timeout: TIMEOUT,
+}, async () => {
+  const asked = drive({
+    phase: "act",
+    command: shimCommand,
+    candidate: "c1",
+    action: "regenerate",
+  });
+  assert.equal(asked.result?.outcome, "confirm", JSON.stringify(asked.result));
+  assert.equal(asked.runIds?.length, 1);
+  assert.match(String(asked.status), /then press Regenerate again$/);
 
-    await confirmAsPerson(String(asked.result?.confirmCommand));
-    const done = drive({
-      phase: "act",
-      command: shimCommand,
-      candidate: "c1",
-      action: "regenerate",
-    });
-    assert.equal(done.result?.outcome, "done", JSON.stringify(done.result));
-    assert.equal(done.runIds?.length, 2, JSON.stringify(done.runIds));
-    for (const path of done.opened!)
-      assert.ok(within(runsDir, path), `${path} is outside the runs`);
-  },
-);
+  await confirmAsPerson(String(asked.result?.confirmCommand));
+  const done = drive({
+    phase: "act",
+    command: shimCommand,
+    candidate: "c1",
+    action: "regenerate",
+  });
+  assert.equal(done.result?.outcome, "done", JSON.stringify(done.result));
+  assert.equal(done.runIds?.length, 2, JSON.stringify(done.runIds));
+  for (const path of done.opened!) assert.ok(within(runsDir, path), `${path} is outside the runs`);
+});

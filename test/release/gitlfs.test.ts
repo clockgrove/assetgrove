@@ -156,18 +156,16 @@ test("two branches that each append a line merge without conflict and keep both 
   ]);
 });
 
-test(
-  "lfsSize reports the committed LFS bytes under the library root",
-  { skip: lfsVersion(tmpdir()) === undefined },
-  () => {
-    const root = library();
-    git(root, "lfs", "install", "--local");
-    assert.equal(lfsSize(join(root, "assets/source")), 0);
-    const png = Buffer.alloc(1234, 7);
-    writeFileSync(join(root, "assets/source/a.png"), png);
-    writeFileSync(join(root, "outside.png"), png);
-    git(root, "add", "-A");
-    git(root, "commit", "-q", "-m", "media");
-    assert.equal(lfsSize(join(root, "assets/source")), 1234);
-  },
-);
+test("lfsSize reports the committed LFS bytes under the library root", {
+  skip: lfsVersion(tmpdir()) === undefined,
+}, () => {
+  const root = library();
+  git(root, "lfs", "install", "--local");
+  assert.equal(lfsSize(join(root, "assets/source")), 0);
+  const png = Buffer.alloc(1234, 7);
+  writeFileSync(join(root, "assets/source/a.png"), png);
+  writeFileSync(join(root, "outside.png"), png);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "media");
+  assert.equal(lfsSize(join(root, "assets/source")), 1234);
+});

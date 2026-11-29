@@ -111,7 +111,8 @@ function embedInto(bytes: Uint8Array, byName: Map<string, ModelHandoff["sidecars
     delete image.uri;
   }
   const extras = glb.json.asset.extras as
-    { lookdev?: { images?: Record<string, Record<string, unknown>> } } | undefined;
+    | { lookdev?: { images?: Record<string, Record<string, unknown>> } }
+    | undefined;
   for (const entry of Object.values(extras?.lookdev?.images ?? {})) delete entry["uri"];
   return writeGlb(glb);
 }

@@ -65,84 +65,82 @@ const profile: TargetProfile = {
   },
 };
 
-test(
-  "real art: a four-legged character's families through animation QA, previews and a fix",
-  { skip },
-  async () => {
-    const out = process.env["ANIMATION_OUT"] ?? (await mkdtemp(join(tmpdir(), "assetgrove-anim-")));
-    await mkdir(out, { recursive: true });
-    const { importDir } = await importSheet({
-      sheet: new Uint8Array(await readFile(sheetPath as string)),
-      sheetPath: sheetPath as string,
-      tool: "ChatGPT image generation",
-      digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
-      assetId: ASSET_ID,
-      subject: SUBJECT,
-      profile,
-      importsDir: join(out, "imports"),
-    });
-    const grouping: unknown = JSON.parse(await readFile(groupingPath as string, "utf8"));
-    const written = await writeFamilies({ importDir, grouping, targetDir: join(out, "target") });
-    for (const f of written.families) {
-      console.log(`${f.name}: onion ${f.onionPath}, preview ${f.loopPreviewPath}`);
-      for (const r of f.animation.reasons.filter((x) => !x.passed)) {
-        console.log(`  ${r.check}: ${r.reason}`);
-      }
+test("real art: a four-legged character's families through animation QA, previews and a fix", {
+  skip,
+}, async () => {
+  const out = process.env["ANIMATION_OUT"] ?? (await mkdtemp(join(tmpdir(), "assetgrove-anim-")));
+  await mkdir(out, { recursive: true });
+  const { importDir } = await importSheet({
+    sheet: new Uint8Array(await readFile(sheetPath as string)),
+    sheetPath: sheetPath as string,
+    tool: "ChatGPT image generation",
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    assetId: ASSET_ID,
+    subject: SUBJECT,
+    profile,
+    importsDir: join(out, "imports"),
+  });
+  const grouping: unknown = JSON.parse(await readFile(groupingPath as string, "utf8"));
+  const written = await writeFamilies({ importDir, grouping, targetDir: join(out, "target") });
+  for (const f of written.families) {
+    console.log(`${f.name}: onion ${f.onionPath}, preview ${f.loopPreviewPath}`);
+    for (const r of f.animation.reasons.filter((x) => !x.passed)) {
+      console.log(`  ${r.check}: ${r.reason}`);
     }
+  }
 
-    const targets = await importTargets(importDir);
-    const qaDir = join(out, "qa");
-    const offline = await runAnimationQa({
-      targets,
+  const targets = await importTargets(importDir);
+  const qaDir = join(out, "qa");
+  const offline = await runAnimationQa({
+    targets,
+    outDir: qaDir,
+    routes: defaultRoutes,
+    capUsd: 0,
+  });
+  assert.equal(offline.results.length, written.families.length);
+  assert.equal(offline.spentUsd, 0);
+  if (!real) return;
+
+  const rb = realBudget();
+  const gateway = rb.provider("vercel-ai-gateway");
+  const provider = { provider: gateway.provider, name: gateway.id };
+  const first = targets[0];
+  assert.ok(first);
+  const flicker = await rb.cleared("real animation qa", () =>
+    runAnimationQa({
+      targets: [first],
       outDir: qaDir,
       routes: defaultRoutes,
-      capUsd: 0,
-    });
-    assert.equal(offline.results.length, written.families.length);
-    assert.equal(offline.spentUsd, 0);
-    if (!real) return;
-
-    const rb = realBudget();
-    const gateway = rb.provider("vercel-ai-gateway");
-    const provider = { provider: gateway.provider, name: gateway.id };
-    const first = targets[0];
-    assert.ok(first);
-    const flicker = await rb.cleared("real animation qa", () =>
-      runAnimationQa({
-        targets: [first],
-        outDir: qaDir,
-        routes: defaultRoutes,
-        capUsd: Math.min(1, rb.runLeftUsd()),
-        provider,
-        ledger: rb.ledger,
-      }),
-    );
-    const decisions = flicker.results[0]?.decisions ?? [];
-    for (const d of decisions) {
-      console.log(
-        `flicker ${d.pair.join("→")}: ${d.label} ${d.probability} (${d.model}, ${d.requestId})`,
-      );
-    }
-    // Fix the frame the QA flagged first, else frame 2, from its previous neighbour.
-    const report = flicker.results[0]?.report;
-    const flagged = report?.reasons.find((r) => !r.passed && r.frames?.length)?.frames;
-    const index = flagged?.[flagged.length - 1] ?? 2;
-    const fixed = await rb.cleared("real fix frame", () =>
-      runFixFrame({
-        target: first,
-        index,
-        from: { neighbour: index > 1 ? index - 1 : 2 },
-        outDir: join(out, "fix"),
-        routes: defaultRoutes,
-        capUsd: rb.runLeftUsd(),
-        provider,
-        ledger: rb.ledger,
-      }),
-    );
+      capUsd: Math.min(1, rb.runLeftUsd()),
+      provider,
+      ledger: rb.ledger,
+    }),
+  );
+  const decisions = flicker.results[0]?.decisions ?? [];
+  for (const d of decisions) {
     console.log(
-      `fixed ${first.family} frame ${index}: ${fixed.stripPath} ($${fixed.spentUsd.toFixed(4)}, ${fixed.fix.requestId})`,
+      `flicker ${d.pair.join("→")}: ${d.label} ${d.probability} (${d.model}, ${d.requestId})`,
     );
-    assert.ok(flicker.spentUsd + fixed.spentUsd <= RUN_USD);
-    console.log(`budget left: $${rb.budgetLeftUsd().toFixed(4)}`);
-  },
-);
+  }
+  // Fix the frame the QA flagged first, else frame 2, from its previous neighbour.
+  const report = flicker.results[0]?.report;
+  const flagged = report?.reasons.find((r) => !r.passed && r.frames?.length)?.frames;
+  const index = flagged?.[flagged.length - 1] ?? 2;
+  const fixed = await rb.cleared("real fix frame", () =>
+    runFixFrame({
+      target: first,
+      index,
+      from: { neighbour: index > 1 ? index - 1 : 2 },
+      outDir: join(out, "fix"),
+      routes: defaultRoutes,
+      capUsd: rb.runLeftUsd(),
+      provider,
+      ledger: rb.ledger,
+    }),
+  );
+  console.log(
+    `fixed ${first.family} frame ${index}: ${fixed.stripPath} ($${fixed.spentUsd.toFixed(4)}, ${fixed.fix.requestId})`,
+  );
+  assert.ok(flicker.spentUsd + fixed.spentUsd <= RUN_USD);
+  console.log(`budget left: $${rb.budgetLeftUsd().toFixed(4)}`);
+});

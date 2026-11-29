@@ -248,9 +248,9 @@ export class LanceStore implements Store {
       // A deleted store folder leaves the connection pointing at nothing; connect afresh.
       this.db = undefined;
     }
-    const t = await (
-      await this.connection()
-    ).createEmptyTable(name, this.schemas(name), { mode: "overwrite" });
+    const t = await (await this.connection()).createEmptyTable(name, this.schemas(name), {
+      mode: "overwrite",
+    });
     this.tables.set(name, t);
     return t;
   }

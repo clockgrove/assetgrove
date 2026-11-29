@@ -7,7 +7,9 @@
 import { InputError } from "../errors.ts";
 
 export type ExtensionErrorCode =
-  "extension_unavailable" | "extension_refused" | "extension_conflict";
+  | "extension_unavailable"
+  | "extension_refused"
+  | "extension_conflict";
 
 export class ExtensionError extends InputError {
   readonly code: ExtensionErrorCode;
