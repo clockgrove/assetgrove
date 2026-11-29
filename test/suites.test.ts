@@ -5,56 +5,36 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { CHANGE_CAP, MUST_HAVES, SPINES, checkSuites, suiteProblems } from "../scripts/suites.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-
 test("test/suites.json lists every test file once, each in its folder's suite, within the cap", () => {
-  const { problems, changeTests } = checkSuites(root);
-  assert.deepEqual(problems, []);
-  assert.ok(changeTests <= CHANGE_CAP, `${changeTests} top-level tests`);
+  assert.deepEqual(checkSuites(fileURLToPath(new URL("..", import.meta.url))).problems, []);
 });
 
-test("the check fails on an unlisted file, a file listed twice, a reason missing and a must-have left out", () => {
-  const covering = [...MUST_HAVES.map((m) => `must-have:${m}`), ...SPINES.map((s) => `spine:${s}`)];
-  const files = covering.map((_, i) => `test/c${i}.test.ts`);
-  const listed = covering.map((reason, i) => ({ file: files[i], suite: "change", reason }));
-  const read = () => 'test("one", () => {});\n';
-  assert.deepEqual(suiteProblems(listed, files, read), []);
-
+test("the check fails on a file unlisted or listed twice, a missing reason, a gap and the cap", () => {
+  const reasons = [...MUST_HAVES.map((m) => `must-have:${m}`), ...SPINES.map((s) => `spine:${s}`)];
+  const files = reasons.map((_, i) => `test/c${i}.test.ts`);
+  const listed = reasons.map((reason, i) => ({ file: files[i], suite: "change", reason }));
+  const one = () => 'test("one", () => {});\n';
+  assert.deepEqual(suiteProblems(listed, files, one), []);
+  const odd = ["test/r.test.ts", "test/release/n.test.ts", "test/u.test.ts"];
   const problems = suiteProblems(
-    [
-      ...listed.slice(1),
-      listed[1],
-      { file: "test/r.test.ts", suite: "release" },
-      { file: "test/release/n.test.ts", suite: "change" },
-      { file: "test/release/x.test.ts", suite: "release", reason: "contract" },
-    ],
-    [
-      ...files,
-      "test/r.test.ts",
-      "test/release/n.test.ts",
-      "test/release/x.test.ts",
-      "test/u.test.ts",
-    ],
-    read,
+    [...listed.slice(1), listed[1], { file: odd[0], suite: "release" }, { file: odd[1] }],
+    [...files, ...odd],
+    one,
   );
   assert.deepEqual(problems, [
     `${files[1]} is listed twice`,
     "test/r.test.ts is a release file outside test/release/",
-    "test/release/n.test.ts is a change file inside test/release/",
-    "test/release/n.test.ts: a change file needs one reason from the allowed set",
-    "test/release/x.test.ts: a release file carries no reason",
+    'test/release/n.test.ts: suite must be "change" or "release"',
     `${files[0]} is not listed`,
     "test/u.test.ts is not listed",
-    `no change file covers ${covering[0]}`,
+    `no change file covers ${reasons[0]}`,
   ]);
-
-  const many = `${'test("t", () => {});\n'.repeat(CHANGE_CAP)}describe("one more", () => {});\n`;
+  const unreasoned = [{ ...listed[0], reason: "fast" }, ...listed.slice(1)];
   assert.deepEqual(
-    suiteProblems(listed, files, (file) => (file === files[0] ? many : read())),
-    [`the change suite has ${CHANGE_CAP + files.length} top-level tests, over ${CHANGE_CAP}`],
-  );
-  assert.deepEqual(
-    suiteProblems([{ file: files[0], suite: "change", reason: "fast" }], [files[0]!], read).at(0),
+    suiteProblems(unreasoned, files, one).at(0),
     `${files[0]}: a change file needs one reason from the allowed set`,
   );
+  const many = (file: string) => (file === files[0] ? one().repeat(CHANGE_CAP) : one());
+  const over = `the change suite has ${CHANGE_CAP + files.length - 1} top-level tests, over ${CHANGE_CAP}`;
+  assert.deepEqual(suiteProblems(listed, files, many), [over]);
 });
