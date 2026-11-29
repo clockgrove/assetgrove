@@ -53,7 +53,8 @@ test("pnpm test turns on the compile cache and bounds test concurrency", () => {
   // --release runs the release files, --all both suites; Node flags pass through before the files.
   const all = testInvocation(["--all", "--test-shard=2/3"], {}, 8, temp).args.slice(2).join(" ");
   assert.equal(all, "--test-shard=2/3 test/*.test.ts test/release/*.test.ts");
-  assert.equal(testInvocation(["--release"], {}, 8, temp).args[2], "test/release/*.test.ts");
+  const release = testInvocation(["--release"], {}, 8, temp).args.slice(2).join(" ");
+  assert.equal(release, "test/release/*.test.ts");
 
   // A compile cache already set is kept; ASSETGROVE_TEST_CONCURRENCY overrides the bound.
   const set = testInvocation(
