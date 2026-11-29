@@ -1,7 +1,6 @@
 import "./fixtures/env.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -11,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { pidAlive } from "../src/runs/lock.ts";
+import { cli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -87,18 +87,16 @@ async function connect(script: string): Promise<{ client: Client; pid: number }>
 }
 
 /** The request's WorkPlan, from the CLI's dry run. */
-function dryRun(
+async function dryRun(
   args: Record<string, unknown>,
 ): Promise<{ jobs: { count: number }[]; runDir: string }> {
   const flags = Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)]);
-  return new Promise((resolve, reject) =>
-    execFile(
-      process.execPath,
-      ["src/cli.ts", "stage", ...flags, "--dry-run", "--json"],
-      { cwd: root, env: childEnv() },
-      (error, stdout) => (error ? reject(error) : resolve(JSON.parse(stdout))),
-    ),
-  );
+  const result = await cli(["stage", ...flags, "--dry-run", "--json"], {
+    cwd: root,
+    env: childEnv(),
+  });
+  assert.equal(result.code, 0, result.stderr);
+  return JSON.parse(result.stdout);
 }
 
 async function journaled(runDir: string): Promise<number> {
