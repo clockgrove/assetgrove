@@ -193,14 +193,48 @@ export function turnaroundPrompt(
   ].join("\n");
 }
 
-/** One sheet and one subject decision per candidate. */
-export function planTurnaround(routes: Routes, candidates: number): PlannedCall[] {
+function pixels(size: string | undefined): number | undefined {
+  const match = /^(\d+)x(\d+)$/.exec(size ?? "");
+  return match ? Number(match[1]) * Number(match[2]) : undefined;
+}
+
+/**
+ * The turnaround route a layout asks for: at the layout's size, where it has one, with the
+ * route's cost bound raised by the size's pixel count over the route's own size (never lowered),
+ * so a 1536x1024 sheet is reserved and capped above a 1024x1024 one.
+ */
+export function turnaroundRoute<R extends { estimatedCostUsd: number; size?: string }>(
+  route: R,
+  layout: Pick<TurnaroundLayout, "size"> | undefined,
+): R {
+  const size = layout?.size;
+  if (size === undefined || size === route.size) return route;
+  const asked = pixels(size);
+  const own = pixels(route.size);
+  const scale = asked !== undefined && own !== undefined && asked > own ? asked / own : 1;
+  return {
+    ...route,
+    size,
+    estimatedCostUsd: Math.round(route.estimatedCostUsd * scale * 1e6) / 1e6,
+  };
+}
+
+/**
+ * One sheet and one subject decision per candidate; the sheet's bound follows the layout's size
+ * (`turnaroundRoute`) when the subject's declared bounds give one.
+ */
+export function planTurnaround(
+  routes: Routes,
+  candidates: number,
+  layout?: Pick<TurnaroundLayout, "size">,
+): PlannedCall[] {
   if (!Number.isInteger(candidates) || candidates < 1)
     throw new InputError("candidates must be a whole number of at least 1");
   const calls: PlannedCall[] = [];
   for (const operation of [TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION]) {
-    const route = routes[operation];
-    if (!route) throw new InputError(`no model route for operation "${operation}"`);
+    const declared = routes[operation];
+    if (!declared) throw new InputError(`no model route for operation "${operation}"`);
+    const route = operation === TURNAROUND_OPERATION ? turnaroundRoute(declared, layout) : declared;
     for (let i = 0; i < candidates; i++)
       calls.push({ operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd });
   }
@@ -457,15 +491,16 @@ export interface RunTurnaroundOptions {
 export async function runTurnaround(options: RunTurnaroundOptions): Promise<TurnaroundRecord> {
   const { subject, photos, bible, profile, routes, runDir, candidates } = options;
   requireSubject(subject);
-  const plan = planTurnaround(routes, candidates);
   const style = resolveStyle(profile.style, bible.palette);
   const entry = bible.subjects?.[subject];
   const layout = turnaroundLayout(entry?.bounds);
-  // The layout's size, where the subject declares its bounds, is asked for on this run's route.
+  const plan = planTurnaround(routes, candidates, layout);
+  // The layout's size, where the subject declares its bounds, is asked for on this run's route,
+  // with its cost bound raised to match, so the reservation and each call's ceiling are the size's.
   const route = routes[TURNAROUND_OPERATION];
   const runRoutes: Routes =
-    layout.size !== undefined && route !== undefined
-      ? { ...routes, [TURNAROUND_OPERATION]: { ...route, size: layout.size } }
+    route !== undefined
+      ? { ...routes, [TURNAROUND_OPERATION]: turnaroundRoute(route, layout) }
       : routes;
   const budget = new Budget(options.capUsd, ledgerFor(options.ledger, options.provider, profile));
   budget.check(

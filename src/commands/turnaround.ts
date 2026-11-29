@@ -8,6 +8,7 @@ import {
   TURNAROUND_OPERATION,
   loadPhotos,
   planTurnaround,
+  turnaroundLayout,
   runTurnaround,
   turnaroundPrompt,
 } from "../turnaround.ts";
@@ -53,7 +54,11 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   const photos = await loadPhotos(args.photo);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const perCall = planTurnaround(routes, candidates);
+  const perCall = planTurnaround(
+    routes,
+    candidates,
+    turnaroundLayout(bible.value.subjects?.[args.subject]?.bounds),
+  );
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(turnaroundCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,

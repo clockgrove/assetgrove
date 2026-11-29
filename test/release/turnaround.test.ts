@@ -74,6 +74,24 @@ test("planTurnaround plans one sheet and one subject decision per candidate", ()
   assert.throws(() => planTurnaround(defaultRoutes, 0), /at least 1/);
 });
 
+test("a wide layout's larger sheet raises the turnaround sheet's planned cost bound", () => {
+  const square = defaultRoutes["turnaround"]!;
+  const wide = turnaroundLayout({ widthM: 3, depthM: 0.5, heightM: 2 });
+  assert.equal(wide.size, "1536x1024");
+  const plan = planTurnaround(defaultRoutes, 2, wide);
+  const sheet = plan.find((p) => p.operation === "turnaround")!;
+  assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
+  assert.equal(sheet.estimatedCostUsd, square.estimatedCostUsd * 1.5);
+  const subject = plan.find((p) => p.operation === "turnaround-subject")!;
+  assert.equal(subject.estimatedCostUsd, defaultRoutes["turnaround-subject"]?.estimatedCostUsd);
+  // A square layout at the route's own size keeps the route's bound.
+  assert.equal(
+    planTurnaround(defaultRoutes, 1, turnaroundLayout({ widthM: 1, depthM: 1, heightM: 1 }))[0]
+      ?.estimatedCostUsd,
+    square.estimatedCostUsd,
+  );
+});
+
 test("turnaround has its own route: a redrawing model by default, a settings route overrides it, edit keeps its own", () => {
   const providers = [
     {
@@ -378,4 +396,15 @@ test("turnaround:not-subject rejects a candidate once its check qualifies", asyn
   assert.equal(reason.shadow, undefined);
   assert.ok(reason.reason.includes("front"));
   assert.deepEqual(record.filtering, [{ check: NOT_SUBJECT_CHECK, state: "filtering" }]);
+});
+
+test("the not-subject check's stability entry names the committed labelled set's bytes", async () => {
+  const { createHash } = await import("node:crypto");
+  const entries = JSON.parse(
+    await readFile(new URL("../../src/qa/stability.json", import.meta.url), "utf8"),
+  ) as StabilityEntry[];
+  const entry = entries.find((e) => e.checkId === NOT_SUBJECT_CHECK);
+  assert.ok(entry);
+  const set = await readFile(new URL("../fixtures/turnaround-subject/set.json", import.meta.url));
+  assert.equal(entry.labelledSetSha256, createHash("sha256").update(set).digest("hex"));
 });
