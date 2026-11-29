@@ -16,11 +16,18 @@ import { runCommand } from "../src/commands/runner.ts";
 import { loadSettings } from "../src/settings.ts";
 import { encodePng } from "../src/image/raster.ts";
 import { syntheticSheet } from "./fixtures/sheet.ts";
-import { drawSubject, syntheticBibleMd, syntheticWorld } from "./fixtures/synthetic.ts";
+import {
+  drawSubject,
+  syntheticBibleMd,
+  syntheticProfile,
+  syntheticWorld,
+} from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("./fixtures/turnaround-script.ts", import.meta.url));
+const SCRIPT_3D = fileURLToPath(new URL("./fixtures/model3d-script.ts", import.meta.url));
 approve(SCRIPT);
+approve(SCRIPT_3D);
 
 interface Result {
   code: number;
@@ -28,8 +35,8 @@ interface Result {
   stderr: string;
 }
 
-function cli(args: string[]): Promise<Result> {
-  const env = { ...process.env };
+function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Result> {
+  const env = { ...process.env, ...extraEnv };
   delete env["AI_GATEWAY_API_KEY"];
   return new Promise((resolve) => {
     const child = execFile(
@@ -242,6 +249,77 @@ test("photos to a picked turnaround, and the lock is read by later runs with no 
     await Promise.all((await walk(importDir)).map((f) => readFile(f, "utf8").catch(() => "")))
   ).join("\n");
   for (const hash of views) assert.ok(importText.includes(hash), hash);
+
+  // A character-3d run of the subject takes the four views as its references: its front
+  // requirement is met, and the side view counts as the left one it declares.
+  const profile3d = {
+    ...syntheticProfile(),
+    name: "synthetic-grove-3d",
+    model3d: {
+      format: "glb",
+      budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+      forward: "+z",
+      units: "m",
+      turntable: { sizePx: 64 },
+    },
+    layout: {
+      media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+      manifest: "characters/{{spec.assetId}}/manifest.json",
+    },
+    manifest: { assetId: "{{spec.assetId}}", review: { status: "pending" } },
+  };
+  const profile3dPath = join(w.dir, "profile-3d.json");
+  await writeFile(profile3dPath, JSON.stringify(profile3d));
+  approveProfile(profile3d, { targetDir: w.dir });
+  const spec3d = join(w.dir, "character-3d.json");
+  await writeFile(
+    spec3d,
+    JSON.stringify({
+      kind: "character-3d",
+      assetId: "fern-3d",
+      subject: "fern",
+      gait: "biped",
+      clips: ["idle"],
+      heightM: 0.5,
+    }),
+  );
+  const staged3d = await cli(
+    [
+      "stage",
+      "--spec",
+      spec3d,
+      "--bible",
+      w.bible,
+      "--profile",
+      profile3dPath,
+      "--runs",
+      w.runs,
+      "--candidates",
+      "1",
+      "--provider-script",
+      SCRIPT_3D,
+      "--json",
+    ],
+    { SCRIPT_REFERENCE_VIEWS: JSON.stringify({ "character sheet": "front", turnaround: "left" }) },
+  );
+  assert.equal(staged3d.code, 0, staged3d.stdout + staged3d.stderr);
+  const model = doc(staged3d)["candidates"][0].provenance.calls.find(
+    (c: { operation: string }) => c.operation === "model3d",
+  );
+  // The fixture bible's own two fern references are judged as before; the picked views are
+  // declared, so none of them costs a view call.
+  const picked3d = model.parameters.views.filter((v: { path: string }) =>
+    v.path.startsWith("turnarounds/fern/"),
+  );
+  assert.deepEqual(
+    picked3d.map((v: { view: string }) => v.view),
+    ["front", "three-quarter", "left", "back"],
+  );
+  assert.deepEqual(
+    picked3d.map((v: { sha256: string }) => v.sha256),
+    views,
+  );
+  for (const hash of views) assert.ok(model.referenceHashes.includes(hash), hash);
 });
 
 test("pick of a normal run without --target still exits 2", async () => {
