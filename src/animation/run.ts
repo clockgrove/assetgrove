@@ -125,6 +125,11 @@ export interface StripQaOptions {
    */
   holeSources?: ReadonlyArray<HoleSource | undefined>;
   /**
+   * Per strip frame, the background colour its matte removed ("#rrggbb"), from its provenance;
+   * the edge-halo check measures each such frame's fringe against it.
+   */
+  backgrounds?: ReadonlyArray<string | undefined>;
+  /**
    * Runs the model-backed checks (identity flicker per pair, and holes on frames with an image
    * before background removal or a see-through area inside the outline) through this caller;
    * omitted, both are skipped.
@@ -183,6 +188,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
       family,
       durationMs,
       ...(options.gait !== undefined && { gait: options.gait }),
+      ...(options.backgrounds !== undefined && { backgrounds: options.backgrounds }),
     },
     profile,
     style,

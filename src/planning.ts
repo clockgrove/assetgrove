@@ -35,6 +35,9 @@ import { loadProfile, readJson } from "./inputs.ts";
 import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng, opaqueBox } from "./image/raster.ts";
 import { styleFrames } from "./postprocess.ts";
+import { edgeHaloReasons } from "./animation/halo.ts";
+import { splitStrip } from "./animation/strip.ts";
+import { thresholdsFor } from "./animation/templates.ts";
 import { resolveStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
@@ -1482,6 +1485,8 @@ export async function applyPlan(
     ledgerFor(options.ledger, options.provider, prepared.profile),
   );
   budget.check(prepared.generationUsd, "planned generation");
+  // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
+  const fringeThresholds = thresholdsFor(prepared.profile);
   const runId =
     options.runId ??
     `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
@@ -1599,6 +1604,19 @@ export async function applyPlan(
         continue;
       }
       const strip = styled.strip;
+      // The fringe the matte left, measured against the background it removed (#548): exact, so a
+      // fringed candidate is rejected before the paid style verdict.
+      const haloReasons: Reason[] = edgeHaloReasons(
+        splitStrip(strip, frameSize),
+        fringeThresholds,
+        styled.backgrounds.map((b) => b ?? undefined),
+        { fringeOnly: true },
+      ).filter((r) => r.check === "edge-halo");
+      if (haloReasons.some((r) => !r.passed)) {
+        run.filtered++;
+        (run.rejections ??= []).push({ candidate: index + 1, reasons: haloReasons });
+        continue;
+      }
       const image = { mediaType: "image/png", bytes: encodePng(strip) };
       const candidateRef: LoadedReference = {
         role: "candidate",
@@ -1701,6 +1719,7 @@ export async function applyPlan(
           identity: prepared.identity,
           runOptions: prepared.runOptions,
           clamps: prepared.clamps,
+          matteBackgrounds: styled.backgrounds,
         },
         promptPolicy,
         ...(seed !== undefined && { seed }),
@@ -1730,7 +1749,7 @@ export async function applyPlan(
         mediaType: image.mediaType,
         extension,
         sha256: sha256(bytes),
-        reasons: [styleReason, ...identityReasons],
+        reasons: [styleReason, ...haloReasons, ...identityReasons],
         fields: {
           review: "pending",
           ...(identity && { identity }),

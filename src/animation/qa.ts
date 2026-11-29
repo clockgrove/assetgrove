@@ -472,7 +472,7 @@ export function checkAnimation(
     }
   }
 
-  reasons.push(...edgeHaloReasons(frames, thresholds));
+  reasons.push(...edgeHaloReasons(frames, thresholds, input.backgrounds));
 
   return {
     family,

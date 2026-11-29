@@ -2,6 +2,9 @@ import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import { decodeImage, encodePng, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
+import { edgeHaloReasons } from "../animation/halo.ts";
+import { splitStrip } from "../animation/strip.ts";
+import { thresholdsFor } from "../animation/templates.ts";
 import {
   overContrast,
   postprocessFrames,
@@ -152,6 +155,7 @@ async function finish(
   let deterministic: Reason[];
   let style: ResolvedStyle | undefined;
   let step: TransformStep | undefined;
+  let backgrounds: Array<string | null>;
   if (styles) {
     style = resolveStyle(profileStyle, bible.palette);
     const styled = styleFrames(frames, {
@@ -161,7 +165,7 @@ async function finish(
       backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
     });
     if (!styled) throw new Error("a frame has no subject after background removal");
-    ({ strip, bounds, step } = styled);
+    ({ strip, bounds, step, backgrounds } = styled);
     const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
@@ -179,7 +183,7 @@ async function finish(
       anchor,
       palette: bible.palette,
     });
-    ({ strip, bounds, palette } = processed);
+    ({ strip, bounds, palette, backgrounds } = processed);
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
       frameCount: grid.count,
@@ -187,6 +191,18 @@ async function finish(
     });
   }
   const bytes = encodePng(strip);
+  // The matte's background per frame goes into the candidate's provenance, and the edge-halo
+  // check reads it from there.
+  const recorded = { ...parameters, matteBackgrounds: backgrounds };
+  deterministic = [
+    ...deterministic,
+    ...edgeHaloReasons(
+      splitStrip(strip, grid.frame),
+      thresholdsFor(ctx.profile),
+      recorded.matteBackgrounds.map((b) => b ?? undefined),
+      { fringeOnly: true },
+    ).filter((r) => r.check === "edge-halo"),
+  ];
   const candidate: LoadedReference = {
     role: "candidate",
     path: "(candidate)",
@@ -229,7 +245,7 @@ async function finish(
     qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout]),
     prompt,
     parameters: {
-      ...parameters,
+      ...recorded,
       frame: grid.frame,
       frameCount: grid.count,
       anchor,
@@ -249,11 +265,15 @@ export const stillGenerator: Generator = {
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: { still: "image", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
-  planCandidate: (_spec, _profile, routes) => [
-    plannedCall(routes, "still"),
-    plannedCall(routes, CUTOUT_OPERATION),
-    plannedCall(routes, "vision"),
-  ],
+  planCandidate: (_spec, profile, routes) => {
+    // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
+    thresholdsFor(profile);
+    return [
+      plannedCall(routes, "still"),
+      plannedCall(routes, CUTOUT_OPERATION),
+      plannedCall(routes, "vision"),
+    ];
+  },
   async generate(ctx) {
     const grid = frameGrid(
       { ...ctx.spec, frames: { ...ctx.spec.frames, count: 1 } },
@@ -301,6 +321,7 @@ export const spriteStripGenerator: Generator = {
     const grid = frameGrid(spec, profile, 1);
     requireAnimationFamily(spec);
     requireKeyPose(spec);
+    thresholdsFor(profile);
     const edit = plannedCall(routes, "edit");
     return [
       ...Array.from({ length: grid.count }, () => edit),

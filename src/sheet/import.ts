@@ -57,6 +57,7 @@ import { checkConfirmed, familyFrames, proposeGrouping } from "./group.ts";
 import { judgeBlobs } from "./blobs.ts";
 import type { JudgedBlobs } from "./blobs.ts";
 import { SliceError } from "./slice.ts";
+import { matteBackground } from "../animation/halo.ts";
 import { animationQa } from "../animation/qa.ts";
 import { choiceLoops, DEFAULT_DURATION_MS, renderPreviews } from "../animation/run.ts";
 import { templateWithoutCall, UNDECIDED } from "../animation/template-choice.ts";
@@ -1108,7 +1109,7 @@ export async function writeFamilies(
   // families-scope preset runs once, over every family of the asset (the library's and these).
   const preparedWrites = await prepareTargetWrites(pending.map((p) => p.write));
 
-  for (const [i, { s, count, bytes, strip, digitalSourceType }] of pending.entries()) {
+  for (const [i, { s, count, bytes, strip, digitalSourceType, write }] of pending.entries()) {
     const prepared = preparedWrites[i] as PreparedTargetWrite;
     const result = await commitTargetWrite(prepared);
     const previewFile = `preview/${s.family.name}.png`;
@@ -1123,6 +1124,8 @@ export async function writeFamilies(
         family: s.family.name,
         durationMs,
         ...(record.gait !== undefined && { gait: record.gait }),
+        // The edge-halo check measures each frame's fringe against the background its matte removed.
+        backgrounds: (write.provenance.frames ?? []).map((f) => matteBackground(f.transforms)),
       },
       record.profile,
       style,

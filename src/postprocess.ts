@@ -28,6 +28,11 @@ export interface Processed {
   bounds: Box;
   /** Bible colours actually used, in bible order. */
   palette: string[];
+  /**
+   * Per frame, the background colour ("#rrggbb") the matte removed, or null for a frame that was
+   * already cut out (its own alpha was kept). Recorded in the candidate's provenance.
+   */
+  backgrounds: Array<string | null>;
 }
 
 function distance(a: readonly number[], b: readonly number[]): number {
@@ -83,15 +88,16 @@ export function isCutOut(src: Raster): boolean {
  * (`wholeImageFigure` then `matteFigure`): background is what is connected to the border and is the
  * border's colour, so a pale part of the subject next to a light background stays the subject's.
  */
-function toTrueAlpha(src: Raster, tolerance: number): Raster {
+function toTrueAlpha(src: Raster, tolerance: number): { image: Raster; background?: Rgb } {
   const out = createRaster(src.width, src.height);
   out.data.set(src.data);
   if (isCutOut(src)) {
     for (let i = 3; i < out.data.length; i += 4) out.data[i] = (out.data[i] ?? 0) < 128 ? 0 : 255;
-    return out;
+    return { image: out };
   }
   for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
-  return matteFigure(wholeImageFigure(out, tolerance), STAGE_MATTE_STYLE).image;
+  const figure = wholeImageFigure(out, tolerance);
+  return { image: matteFigure(figure, STAGE_MATTE_STYLE).image, background: figure.background };
 }
 
 /** Frames side by side on a transparent canvas, top-aligned: a strip's source as one image. */
@@ -201,7 +207,8 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   if (options.palette.length === 0) throw new Error("palette is empty");
   const palette = options.palette.map(parseHex);
 
-  const keyed = frames.map((f) => toTrueAlpha(f, tolerance));
+  const matted = frames.map((f) => toTrueAlpha(f, tolerance));
+  const keyed = matted.map((m) => m.image);
   const boxes = keyed.map((f, i) => {
     const box = opaqueBox(f);
     if (!box) throw new Error(`frame ${i} has no subject after background removal`);
@@ -268,6 +275,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
       .map((hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
       .filter((p) => used.has(p.idx))
       .map((p) => p.hex),
+    backgrounds: matted.map((m) => (m.background ? toHex(m.background) : null)),
   };
 }
 
@@ -289,22 +297,24 @@ function stageFigure(src: Raster, tolerance: number) {
  * subject, scaled by one common factor, run through the `apply-style` operation, and placed with
  * its feet on the anchor. With `backgroundTolerance` (stage), frames are prepared for the matte as
  * {@link postprocessFrames} prepares them: only an image already cut out keeps its alpha. Undefined
- * when a frame has no opaque subject after matting, or the styled strip has none left.
+ * when a frame has no opaque subject after matting, or the styled strip has none left. `backgrounds`
+ * is each frame's matte background colour, as {@link Processed.backgrounds}.
  */
 export function styleFrames(
   frames: Raster[],
   options: { frame: Size; anchor: Point; style: ResolvedStyle; backgroundTolerance?: number },
-): { strip: Raster; bounds: Box; step: TransformStep } | undefined {
+):
+  | { strip: Raster; bounds: Box; step: TransformStep; backgrounds: Array<string | null> }
+  | undefined {
   const { frame, anchor, style, backgroundTolerance } = options;
   // Matte before measuring so an opaque plain background does not become the subject.
-  const cleaned = frames.map(
-    (f) =>
-      matteFigure(
-        backgroundTolerance === undefined
-          ? wholeImageFigure(f)
-          : stageFigure(f, backgroundTolerance),
-        style,
-      ).image,
+  const figures = frames.map((f) =>
+    backgroundTolerance === undefined ? wholeImageFigure(f) : stageFigure(f, backgroundTolerance),
+  );
+  const cleaned = figures.map((figure) => matteFigure(figure, style).image);
+  // The colour the matte removed, per frame; null where the frame kept its own alpha (#548).
+  const backgrounds = figures.map((figure) =>
+    figure.crop.data.every((v, i) => i % 4 !== 3 || v === 255) ? toHex(figure.background) : null,
   );
   const boxes = cleaned.map((f) => opaqueBox(f));
   if (boxes.some((box) => !box)) return undefined;
@@ -341,5 +351,5 @@ export function styleFrames(
   });
   const bounds = opaqueBox(strip);
   if (!bounds) return undefined;
-  return { strip, bounds, step: styled.step };
+  return { strip, bounds, step: styled.step, backgrounds };
 }

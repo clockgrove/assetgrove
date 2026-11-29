@@ -26,6 +26,7 @@ import type {
   Point,
   Provenance,
   Size,
+  Transform,
 } from "../types.ts";
 import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
@@ -48,6 +49,11 @@ export interface FrameFix {
   at: string;
   beforeHash: string;
   afterHash: string;
+  /**
+   * The matte step that cut the edited frame from its backdrop, when the edit came back opaque:
+   * names the background the edge-halo check measures the frame's fringe against (#548).
+   */
+  matte?: Transform;
   /** The size the frame was registered at: the candidates, the one chosen and who chose it. */
   scale?: {
     chosen: string;
@@ -383,6 +389,7 @@ export async function fixFrame(
     digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
   };
   let transparent = false;
+  let matteStep: Transform | undefined;
   for (let i = 3; i < edited.data.length; i += 4) {
     if ((edited.data[i] as number) < 255) {
       transparent = true;
@@ -399,6 +406,10 @@ export async function fixFrame(
     }
     if (!largest || largest.area === 0) throw new InputError("the edited frame has no figure");
     item = largest.item;
+    // Recorded in the fixed frame's provenance: the background its matte removed.
+    matteStep = (item.meta["transforms"] as Transform[] | undefined)?.findLast(
+      (t) => t.op === "matte",
+    );
   }
 
   const figure = measureFrame(item.raster, threshold);
@@ -569,6 +580,7 @@ export async function fixFrame(
     at,
     beforeHash: pixelHash(bad),
     afterHash: pixelHash(fixed),
+    ...(matteStep && { matte: matteStep }),
     scale: {
       chosen: chosen.name,
       value: scale,
@@ -637,6 +649,7 @@ export async function fixFrame(
                   model: record.model,
                   requestId: record.requestId,
                 },
+                ...(matteStep ? [matteStep] : []),
               ],
             }
           : f,

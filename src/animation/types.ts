@@ -99,6 +99,13 @@ export interface AnimationThresholds {
    */
   edgeHaloShare: number;
   /**
+   * Where the matte's background colour is known from the provenance: the share of a frame's edge
+   * pixels whose colour is closer to that background than to the figure's interior near them,
+   * above which the frame keeps a fringe of the background. It replaces `edgeHaloShare` on such a
+   * frame. Default 0.08 (docs/decisions.md, "Edge fringe against the matte's background").
+   */
+  edgeFringeShare: number;
+  /**
    * Where no image before background removal exists: the smallest see-through area inside the
    * figure's outline that the holes check judges, as a share of the frame's figure area (pixels
    * at or above the alpha cut), and at least 1 px. Default 0.0001.
@@ -152,6 +159,11 @@ export interface StripInput {
    * declares that no template applies. Unset: the template named like the family, else decided.
    */
   template?: string;
+  /**
+   * Per frame, the matte's background colour ("#rrggbb") read from the frame's provenance, where
+   * it was matted from one; the edge-halo check then measures the fringe against it.
+   */
+  backgrounds?: ReadonlyArray<string | undefined>;
 }
 
 /** The animation QA report of one strip. Each reason's text names the frame(s). */

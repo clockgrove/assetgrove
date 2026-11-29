@@ -13,6 +13,7 @@ import {
 } from "../src/animation/fix.ts";
 import type { FixFrameOptions } from "../src/animation/fix.ts";
 import { animationQa } from "../src/animation/qa.ts";
+import { matteBackground } from "../src/animation/halo.ts";
 import { postprocessFrames } from "../src/postprocess.ts";
 import { joinStrip, splitStrip } from "../src/animation/strip.ts";
 import { registrationPin, templateFor, templatesFor } from "../src/animation/templates.ts";
@@ -198,6 +199,9 @@ test("provenance records the call, the fix and the frame transform", async () =>
     model: record.model,
     requestId: record.requestId,
   });
+  // The edited frame was opaque, so it was matted: its matte's background is recorded after the
+  // edit, for the edge-halo check to measure its fringe against.
+  assert.equal(matteBackground(p.frames?.[2]?.transforms), "#f5f3ee");
   assert.equal(p.frames?.[1]?.transforms.length, 0);
   assert.ok(p.steps?.some((s) => s.op === "register"));
 });
@@ -869,4 +873,49 @@ test("fix-scale: the plan forecasts the decision and a cap below both refuses", 
   assert.equal(plan.estimateUsd, edit + scale);
   assert.equal(plan.withinCap, false);
   assert.equal(planFrameFix(defaultRoutes, edit + scale).withinCap, true);
+});
+
+test("fix-frame's QA measures the fringe against each frame's matte background, with or without a sidecar", async () => {
+  // No sidecar: the opaque edit is matted off #f5f3ee, and the fixed frame is measured against it.
+  const { root, path, target } = await stripOnDisk();
+  const { provider } = setup();
+  const bare = await runOn(target, provider, join(root, "bare"));
+  const p = JSON.parse(await readFile(bare.provenancePath, "utf8"));
+  assert.equal(p.fixes[0].matte.background, "#f5f3ee");
+  const halo = bare.qa.report.reasons.filter((r) => r.check === "edge-halo");
+  assert.deepEqual(
+    halo.map((r) => r.passed),
+    [true, true],
+  );
+  assert.match(
+    halo[0]!.reason,
+    /^every matted frame's edge keeps the figure's colours: .* closer to the matte's background #f5f3ee than to the figure's interior within 4 px \(limit 8\.0%\)$/,
+  );
+  assert.match(halo[1]!.reason, /^every other frame's soft edge/);
+
+  // A staged strip: its frames' backgrounds come from parameters.matteBackgrounds, the fixed
+  // frame's from its own matte.
+  const staged = {
+    generator: "sprite-strip",
+    route: "scripted",
+    models: ["m"],
+    prompt: "p",
+    parameters: { matteBackgrounds: ["#e0e4ea", null, "#e0e4ea", "#e0e4ea"] },
+    requestIds: ["a"],
+    referenceHashes: [],
+    bibleVersion: "1",
+    license: "MIT",
+    providerTerms: [],
+    startedAt: "2026-01-01T00:00:00.000Z",
+    finishedAt: "2026-01-01T00:00:00.000Z",
+    costUsd: 0,
+    calls: [],
+  };
+  const provenancePath = `${path}.provenance.json`;
+  await writeFile(provenancePath, JSON.stringify(staged));
+  const { provider: second } = setup();
+  const fixed = await runOn(target, second, join(root, "staged"), provenancePath);
+  const reasons = fixed.qa.report.reasons.filter((r) => r.check === "edge-halo");
+  assert.match(reasons[0]!.reason, /closer to the matte's background #e0e4ea, #f5f3ee than/);
+  assert.match(reasons[1]!.reason, /^every other frame's soft edge/);
 });

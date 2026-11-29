@@ -44,6 +44,34 @@ import { planTemplateDecisions, TemplateChooser } from "./template-choice.ts";
 import type { TemplateChoice } from "./template-choice.ts";
 import { choiceLoops, defaultAnchor, familyMayLoop, profileFrame, qaStrip } from "./run.ts";
 import type { StripQaResult } from "./run.ts";
+import { matteBackground } from "./halo.ts";
+
+/**
+ * Per frame of a fixed strip, the background its matte removed: from the frames' own transforms (a
+ * sheet import's strip), else from a staged strip's `parameters.matteBackgrounds`, then each fix in
+ * order (a fix's edited frame is a new image, with the background its own matte removed or none).
+ */
+export function fixedBackgrounds(
+  provenance: Provenance & { fixes?: FrameFix[] },
+  count: number,
+): Array<string | undefined> {
+  if (provenance.frames !== undefined) {
+    const byIndex = new Map(provenance.frames.map((f) => [f.index, f.transforms]));
+    return Array.from({ length: count }, (_, i) => matteBackground(byIndex.get(i)));
+  }
+  const staged = provenance.parameters["matteBackgrounds"];
+  const out = Array.from({ length: count }, (_, i) => {
+    const b = Array.isArray(staged) ? (staged[i] as unknown) : undefined;
+    return typeof b === "string"
+      ? matteBackground([{ op: "matte", mode: "unmix", background: b }])
+      : undefined;
+  });
+  for (const fix of provenance.fixes ?? []) {
+    if (fix.frame >= 1 && fix.frame <= count)
+      out[fix.frame - 1] = matteBackground(fix.matte ? [fix.matte] : []);
+  }
+  return out;
+}
 
 /** One strip to check: where it is and how to read it. */
 export interface StripTarget {
@@ -66,6 +94,11 @@ export interface StripTarget {
   template?: string;
   /** The template a recorded motion-template decision (generate-sheet's) chose for the family. */
   judgedTemplate?: string;
+  /**
+   * Per strip frame, the background colour its matte removed ("#rrggbb"), read from the frame's
+   * provenance (a sheet import's frames); the edge-halo check measures the fringe against it.
+   */
+  backgrounds?: Array<string | undefined>;
 }
 
 /** QA measures alpha only, so a palette rule needs no palette here. */
@@ -156,6 +189,15 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
     });
     return sources.some((x) => x !== undefined) ? sources : undefined;
   };
+  // The background each frame's matte removed, from the frame's own transforms.
+  const backgroundsOf = (family: string): StripTarget["backgrounds"] => {
+    const ids = (record.written ?? []).findLast((w) => w.families.includes(family))?.frames?.[
+      family
+    ];
+    if (ids === undefined) return undefined;
+    const backgrounds = ids.map((id) => matteBackground(byId.get(id)?.transforms));
+    return backgrounds.some((x) => x !== undefined) ? backgrounds : undefined;
+  };
   // A template the grouping declared for a family in the last write that wrote it, else the
   // spec's for its own family, as writeFamilies took it. An earlier write's declaration that the
   // last one no longer makes does not count.
@@ -187,6 +229,7 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
     subject: record.subject ?? record.assetId,
     ...(record.gait !== undefined && { gait: record.gait }),
     ...((h) => (h !== undefined ? { holeSources: h } : {}))(sourcesOf(family)),
+    ...((b) => (b !== undefined ? { backgrounds: b } : {}))(backgroundsOf(family)),
   }));
 }
 
@@ -408,6 +451,7 @@ export async function runAnimationQa(options: {
         outDir: options.outDir,
         ...(origin !== undefined && { digitalSourceType: origin }),
         ...(holeSources !== undefined && { holeSources }),
+        ...(t.backgrounds !== undefined && { backgrounds: t.backgrounds }),
         ...(call &&
           vision && {
             vision: {
@@ -662,6 +706,8 @@ export async function runFixFrame(options: {
     ...(target.gait !== undefined && { gait: target.gait }),
     outDir: options.outDir,
     ...(origin2 !== undefined && { digitalSourceType: origin2 }),
+    // The fixed strip's provenance records each frame's matte, the fixed frame's among them.
+    backgrounds: fixedBackgrounds(fixed.provenance, splitStrip(fixed.strip, target.frame).length),
   });
   return { stripPath, provenancePath, fix: fixed.fix, qa, spentUsd: budget.spentUsd };
 }
