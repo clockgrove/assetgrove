@@ -45,7 +45,7 @@ function cli(args: string[], cwd: string): Promise<Result> {
     child.stdin?.end();
   });
 }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (result: Result): Record<string, any> => JSON.parse(result.stdout);
 
 function profile(): TargetProfile {

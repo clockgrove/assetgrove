@@ -51,7 +51,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 const doc = (r: Result): Doc => JSON.parse(r.stdout) as Doc;
 

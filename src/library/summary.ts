@@ -64,7 +64,7 @@ export function describePrompt(input: {
 
 function plain(text: string): string {
   // Control characters and line breaks fold to spaces: the text is one line of data.
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the pattern matches control characters on purpose
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\s]+/g, " ").trim();
 }
 

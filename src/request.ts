@@ -298,7 +298,7 @@ export function withSharedText<T extends Record<string, unknown>>(
   const found = new Map<number, SharedText>();
   // Longest first, so a text that contains another is replaced whole.
   const order = shared
-    .map((s, i) => i)
+    .map((_s, i) => i)
     .sort((a, b) => shared[b]!.text.length - shared[a]!.text.length);
   const walk = (value: unknown, prose: boolean): unknown => {
     if (typeof value === "string") {

@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const manifestPath = process.argv[2] ?? "";
-const m = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+const m = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, any>;
 const failures: string[] = [];
 const fail = (rule: string, detail: string) => failures.push(`${rule}: ${detail}`);
 

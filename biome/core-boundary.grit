@@ -1,0 +1,16 @@
+language js
+
+or {
+  JsModuleSource() as $s where {
+    $s <: r"^.(?:@clockgrove/assetgrove-search|@lancedb/|@huggingface/|onnxruntime-).*|.*assetgrove-search.*",
+    register_diagnostic(span=$s, message="Core never imports the search package, LanceDB or Transformers.js.")
+  },
+  TsImportType() as $c where {
+    $c <: r"(?s).*(?:lancedb|huggingface|onnxruntime-|assetgrove-search).*",
+    register_diagnostic(span=$c, message="Core never imports the search package, LanceDB or Transformers.js.")
+  },
+  JsImportCallExpression() as $c where {
+    $c <: r"(?s).*(?:lancedb|huggingface|onnxruntime-|assetgrove-search).*",
+    register_diagnostic(span=$c, message="Core never imports the search package, LanceDB or Transformers.js.")
+  }
+}

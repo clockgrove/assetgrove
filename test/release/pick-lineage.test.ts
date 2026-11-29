@@ -43,7 +43,7 @@ function cli(args: string[]): Promise<Result> {
     child.stdin?.end();
   });
 }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
@@ -236,7 +236,7 @@ test("a source outside the library root refuses the pick with exit 2 and writes 
 });
 
 function scanAssets(
-  libraryRoot: string,
+  _libraryRoot: string,
   paths: string[],
   records: Array<ReturnType<typeof parseReview>>,
 ) {

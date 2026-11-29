@@ -29,7 +29,7 @@ import { formStateCodec } from "../../src/mcp.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { applySettingsChange } from "../../src/settings-write.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 type Form = ElicitRequest["params"];
 

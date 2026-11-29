@@ -30,7 +30,7 @@ export function readAseprite(bytes: Uint8Array, path: string): AsepriteDocument 
 
   // Header flag 1: layer opacity is valid; a file without it shows every layer opaque.
   const layerOpacity = (buffer.readUInt32LE(14) & 1) === 1;
-  const shown = file.layers.map((layer, index) => effectivelyVisible(file.layers, index));
+  const shown = file.layers.map((_layer, index) => effectivelyVisible(file.layers, index));
   file.layers.forEach((layer, index) => {
     if (!shown[index] || layer.flags.reference) return;
     if (layer.type === 2) {

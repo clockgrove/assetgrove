@@ -53,7 +53,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 const BENCH = { widthM: 1.2, heightM: 0.8, depthM: 0.5 };
@@ -251,7 +251,7 @@ test("the MCP stage tool validates a prop-3d spec as the CLI does", async () => 
         candidates: 1,
       },
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     return result.structuredContent as Record<string, any>;
   };
   const valid = await call(await world());

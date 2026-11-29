@@ -127,7 +127,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 /** Every file under `dir` with its sha256, so a test can tell nothing was written there. */

@@ -318,7 +318,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }
@@ -450,6 +450,7 @@ test("a preset's warnings are listed under its handoff entry and never fail the 
     });
     assert.ok(existsSync(join(world.targetDir, "validator-ran")));
     // A preset without warnings lists none.
+    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: the test asserts the entry is present
     assert.equal(result.handoff?.[0]!.warnings, undefined);
     assert.deepEqual(result.handoff?.[1], {
       preset: "ext:warn",

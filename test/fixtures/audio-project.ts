@@ -22,7 +22,7 @@ export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const AUDIO_SCRIPT = fileURLToPath(new URL("./audio-script.ts", import.meta.url));
 approve(AUDIO_SCRIPT);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 export type Doc = Record<string, any>;
 
 export interface CliResult {

@@ -192,6 +192,7 @@ test("the run is refused without approval, and without audio.ffmpeg", async (t: 
     writeSettings({});
     await assert.rejects(
       encodeAac(master, { gate: { settings: loadSettings() }, projectDir: dir }),
+      // biome-ignore lint/correctness/noEmptyCharacterClassInRegex: [^] matches any character, line breaks included
       /audio\.delivery lists aac[^]*audio\.ffmpeg/,
     );
   } finally {

@@ -272,7 +272,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
     strip,
     bounds: union as Box,
     palette: options.palette
-      .map((hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
+      .map((_hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
       .filter((p) => used.has(p.idx))
       .map((p) => p.hex),
     backgrounds: matted.map((m) => (m.background ? toHex(m.background) : null)),

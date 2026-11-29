@@ -57,7 +57,7 @@ function cli(args: string[], cwd = root): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 function flat(w: number, h: number, rgb = [90, 120, 160]): Raster {

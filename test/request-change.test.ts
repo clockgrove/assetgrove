@@ -534,7 +534,8 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
 
     const done = await runCommand(requestChangeCommand, args, context());
     assert.equal(done.exitCode, 0, done.error?.message);
-    const f = done.fields as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+    const f = done.fields as Record<string, any>;
     assert.equal(f.job, "masked-edit");
     assert.equal(f.reused, false);
     const calls = await s.calls();
@@ -663,7 +664,8 @@ test("without the mask capability the job edits the whole image with the note; a
       context(),
     );
     assert.equal(done.exitCode, 0, done.error?.message);
-    const f = done.fields as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+    const f = done.fields as Record<string, any>;
     assert.equal(f.job, "edit");
     const [call] = await s.calls();
     assert.equal(call!.mask, null, "no mask is sent");
@@ -817,7 +819,8 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
       context(),
     );
     assert.equal(done.exitCode, 0, done.error?.message);
-    const f = done.fields as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+    const f = done.fields as Record<string, any>;
     assert.equal(f.job, "fix-frame");
     assert.deepEqual(f.requests[0].frame, 3);
     const calls = await s.calls();
@@ -908,7 +911,8 @@ test("a frame region of a family no template names makes one motion-template dec
       context(),
     );
     assert.equal(done.exitCode, 0, done.error?.message);
-    const f = done.fields as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+    const f = done.fields as Record<string, any>;
     assert.equal(f.job, "fix-frame");
     const run = JSON.parse(await readFile(join(f.runDir, "run.json"), "utf8"));
     assert.equal(run.candidates.length, 2);
@@ -1183,7 +1187,8 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     }
     assert.equal(done.exitCode, 0, done.error?.message);
     assert.equal(readdirSync(join(stateDir, "reference-views")).length, 1);
-    const f = done.fields as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+    const f = done.fields as Record<string, any>;
     assert.equal(f.job, "3d-round");
     assert.equal(f.requests[0].view, 2);
     const run = JSON.parse(await readFile(join(f.runDir, "run.json"), "utf8"));

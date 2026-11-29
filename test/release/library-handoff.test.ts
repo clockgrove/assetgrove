@@ -81,7 +81,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 function doc(result: Result): Record<string, any> {
   return JSON.parse(result.stdout);
 }
@@ -372,6 +372,7 @@ test("write-families of a sprite-strip family writes the library per family, and
   const record = await review(join(targetDir, "assets/source/fern/fern-idle.review.json"));
   const carried = record.annotations.find((a) => a.motivation === "commenting");
   assert.deepEqual(carried?.body, { type: "TextualBody", value: comment });
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: the test asserts the value is present
   assert.equal((carried?.target as { source: string }).source, "idle.png");
 });
 

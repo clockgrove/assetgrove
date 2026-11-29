@@ -27,7 +27,7 @@ import { loadSettings } from "../../src/settings.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 type Answer = (form: ElicitRequest["params"]) => Promise<ElicitResult> | ElicitResult;
 

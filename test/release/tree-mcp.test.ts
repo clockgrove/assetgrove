@@ -75,7 +75,7 @@ async function connect(): Promise<Client> {
 }
 
 type Contents = Array<{ uri: string; mimeType?: string; text?: string; blob?: string }>;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const first = (contents: Contents): any => JSON.parse(contents[0]!.text!);
 const size = (contents: Contents) =>
   contents.reduce(

@@ -117,7 +117,7 @@ async function imported(
 const IDLE = { name: "idle", frames: [1, 2, 3, 4], reason: "standing still" };
 const WALK = { name: "walk", frames: [5, 6, 7, 8, 9, 10], reason: "walking right" };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const readOut = async (targetDir: string): Promise<any> =>
   JSON.parse(await readFile(join(targetDir, OUT), "utf8"));
 

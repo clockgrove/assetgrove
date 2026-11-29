@@ -82,7 +82,7 @@ function cli(args: string[]): Promise<Result> {
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 const doc = (r: Result): Doc => JSON.parse(r.stdout);
 
@@ -464,7 +464,7 @@ test("a ProviderSet image call with a blocklisted final prompt is refused with e
     routes: {},
     path: "settings.json",
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
   const provider = ProviderSet.fromSettings(settings as any, { script: script as any });
   const caller = new Caller({ provider, budget: new Budget(5), routes: provider.routes });
   await assert.rejects(

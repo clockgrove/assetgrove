@@ -93,6 +93,7 @@ test("recipe runs trim-silence, fade and loop over a WAV with chained sample has
   assert.deepEqual(prov.steps[2]?.outputs, [prov.outputs[0]?.samples]);
   assert.equal(prov.outputs[0]?.samples, sampleHash(wav));
   assert.equal(prov.outputs[0]?.frames, 88200);
+  // biome-ignore lint/correctness/noUnsafeOptionalChaining: the test asserts the value is present
   assert.equal((prov.outputs[0]?.meta?.["loop"] as { lengthFrames: number }).lengthFrames, 88200);
 });
 

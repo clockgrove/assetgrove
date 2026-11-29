@@ -20,7 +20,7 @@ import { fixtureLibrary } from "../fixtures/library.ts";
 import type { FixtureLibrary } from "../fixtures/library.ts";
 
 const cwd = fileURLToPath(new URL("../..", import.meta.url));
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 
 function worklist(lib: FixtureLibrary, ...args: string[]): Promise<Doc> {

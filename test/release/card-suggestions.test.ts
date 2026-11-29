@@ -23,7 +23,7 @@ const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.me
 approve(script);
 const dirs: string[] = [];
 after(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))));
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 async function cli(...args: string[]): Promise<Doc> {
   const env = { ...process.env };

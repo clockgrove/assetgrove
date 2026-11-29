@@ -57,7 +57,7 @@ function cli(args: string[]): Promise<Result> {
     child.stdin?.end();
   });
 }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 const spec: AssetSpec = { kind: "still", assetId: "lantern", subject: "fern" };
@@ -92,7 +92,7 @@ async function stage(style: StyleProfile | undefined) {
   ]);
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const runDir = doc(staged)["runDir"] as string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
   const run: Record<string, any> = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
   assert.equal(run["candidates"].length, 1);
   const candidate = run["candidates"][0];
