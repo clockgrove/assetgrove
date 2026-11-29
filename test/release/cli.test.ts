@@ -1,13 +1,15 @@
 import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { approve, approveProfile, writeSettings } from "../fixtures/env.ts";
+import { approve, approveProfile, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { run } from "../../src/cli/main.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import {
   shelterSpec,
@@ -533,4 +535,62 @@ test("stage refuses a reference that is not an image, naming the file, with no p
   assert.equal(d.error.code, "invalid_input");
   assert.ok(d.error.message.includes(perspective), d.error.message);
   assert.equal(existsSync(provider.marker), false, "a provider call was made");
+});
+
+test("run() with a non-TTY stdin builds no prompt port: an unapproved script exits 8 unasked", async () => {
+  useAttended();
+  const world = await syntheticWorld();
+  const spec = join(world.dir, "spec.json");
+  const bible = join(world.bibleDir, "BIBLE.md");
+  const profile = join(world.dir, "profile.json");
+  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeStyleBible(bible, world.bible);
+  await writeFile(profile, JSON.stringify(world.profile));
+  const copy = join(world.dir, "unapproved-script.ts");
+  await copyFile(passingScript, copy);
+  await writeFile(copy, `${await readFile(copy, "utf8")}\n// a copy\n`);
+  let reads = 0;
+  const stdin = new Readable({
+    read() {
+      reads++;
+      this.push(null);
+    },
+  });
+  let out = "";
+  let err = "";
+  const sink = (append: (text: string) => void) =>
+    new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        append(chunk.toString("utf8"));
+        done();
+      },
+    });
+  // stderr is a terminal; stdin is not, so a person at it cannot be asked.
+  const stderr = Object.assign(
+    sink((t) => (err += t)),
+    { isTTY: true },
+  );
+  const code = await run(
+    [
+      "stage",
+      "--spec",
+      spec,
+      "--bible",
+      bible,
+      "--profile",
+      profile,
+      "--runs",
+      world.runsDir,
+      "--candidates",
+      "1",
+      "--provider-script",
+      copy,
+      "--json",
+    ],
+    { stdout: sink((t) => (out += t)), stderr, stdin },
+  );
+  assert.equal(code, 8, err);
+  assert.equal(JSON.parse(out).error.code, "confirmation_required");
+  assert.equal(reads, 0, "stdin was read");
+  assert.ok(!err.includes("Approve?"), err);
 });

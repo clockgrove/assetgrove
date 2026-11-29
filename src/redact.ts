@@ -19,6 +19,18 @@ export function registerKeyEnv(names: Iterable<string>): void {
   for (const name of names) registered.add(name);
 }
 
+/**
+ * Marks the names registered so far; the function returned forgets every name registered since.
+ * A test that runs several CLI commands in one process (`cli()` in src/testing) scopes each, as
+ * each CLI process starts with none registered.
+ */
+export function keyEnvScope(): () => void {
+  const before = new Set(registered);
+  return () => {
+    for (const name of registered) if (!before.has(name)) registered.delete(name);
+  };
+}
+
 /** Every key variable name redaction knows: the defaults and those registered from settings. */
 export function keyEnvNames(): string[] {
   return [...new Set<string>([...DEFAULT_KEY_ENV, ...registered])];

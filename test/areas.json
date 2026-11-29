@@ -1,0 +1,9 @@
+{
+  "money-trust": [
+    "test/spend.test.ts",
+    "test/provider-limit.test.ts",
+    "test/runs.test.ts",
+    "test/approvals.test.ts",
+    "test/redact.test.ts"
+  ]
+}
