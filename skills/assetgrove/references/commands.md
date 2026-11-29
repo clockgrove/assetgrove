@@ -108,6 +108,16 @@ On a `turnaround` run `--target` is not needed (every other run exits 2 without 
 
 MCP tool: `pick`, arguments `run`, `candidate`, `target`, `duplicate`, `existingVersion`.
 
+### `pick --batch`
+
+```text
+pick --batch <file.json> [--json]
+```
+
+Picks one candidate of each of several runs with one confirmation. The file is a JSON list of `{run, candidate?, target?}`, one entry per run, under pick's rules (a turnaround run takes no target). Every entry is planned and checked as pick checks it, then one form lists each entry on its own line: subject, run, candidate and whether it approves an identity lock. Accepting confirms exactly that list; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would answer every entry's pick alone, so a batch with a turnaround pick needs a person. One failing entry writes nothing for the whole batch and is named in `error.message` and `entry`. After the write each entry gets pick's records (card, review record, index, log, hand-off), and the confirmation its review record and provenance carry is the batch's, by its digest: the record's `choices` lists each entry's candidate, and each entry's own `choice` is its candidate. `entries` lists each entry's outcome in order. The MCP result and `--json` have the same shape. The MCP form is `{approve, entry<N>?}`, with an `entry<N>` enum for an entry that names no candidate. Only a person confirms it.
+
+MCP tool: `pick_batch`, arguments `entries`.
+
 ### `intake`
 
 ```text

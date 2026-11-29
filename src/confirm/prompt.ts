@@ -24,6 +24,25 @@ export interface ConfirmRequest {
   body?: Record<string, unknown>;
   /** For a pick that names no candidate: the ids a person chooses among (`none` declines). */
   choices?: string[];
+  /**
+   * For a batch pick: each entry's named candidate (null when the person chooses) and the ids it
+   * offers, in the batch's order.
+   */
+  entries?: BatchEntryChoice[];
+}
+
+/** One entry of a batch pick request: its named candidate, or null, and the ids it offers. */
+export interface BatchEntryChoice {
+  candidate: string | null;
+  choices: string[];
+}
+
+/** The candidate of each entry of a batch request when every entry names one; else undefined. */
+export function namedBatch(request: ConfirmRequest): string[] | undefined {
+  const entries = request.entries ?? [];
+  return entries.every((e) => e.candidate !== null)
+    ? entries.map((e) => e.candidate as string)
+    : undefined;
 }
 
 /** What a channel reports about itself for a record: the client, its protocol, the tool mark. */
@@ -43,6 +62,11 @@ export interface ConfirmPort {
   confirm(request: ConfirmRequest): Promise<boolean>;
   /** The choice a person names among `request.choices`; `none` or undefined declines. */
   choose?(request: ConfirmRequest): Promise<string | undefined>;
+  /**
+   * For a batch pick with an entry that names no candidate: every entry's candidate, in order,
+   * once the person chose each unnamed one and accepted the batch; undefined declines.
+   */
+  chooseBatch?(request: ConfirmRequest): Promise<string[] | undefined>;
   /**
    * For a settings request: the values the person accepted in a form that showed the proposed
    * ones; undefined declines.
@@ -90,6 +114,22 @@ export function ttyPort(
         `${describeRequest(request)}\nChoose one of ${[...choices, "none"].join(", ")}: `,
       );
       return choices.includes(answer) ? answer : undefined;
+    },
+    async chooseBatch(request) {
+      const chosen: string[] = [];
+      stderr.write(`${describeRequest(request)}\n`);
+      for (const [i, entry] of (request.entries ?? []).entries()) {
+        if (entry.candidate !== null) {
+          chosen.push(entry.candidate);
+          continue;
+        }
+        const answer = await ask(
+          `Entry ${i + 1}: choose one of ${[...entry.choices, "none"].join(", ")}: `,
+        );
+        if (!entry.choices.includes(answer)) return undefined;
+        chosen.push(answer);
+      }
+      return /^y(es)?$/i.test(await ask(`Pick ${chosen.join(", ")}? [y/N] `)) ? chosen : undefined;
     },
   };
 }

@@ -8,6 +8,8 @@ import type { ExactMatch } from "../library/exact.ts";
 import { readRecordPath } from "../paths.ts";
 import { InputError } from "../errors.ts";
 import { pick } from "../handoff.ts";
+import type { PickResult } from "../handoff.ts";
+import type { ConfirmationRecord } from "../types.ts";
 import { replacementUsage } from "../handoff/usage.ts";
 import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
@@ -361,11 +363,8 @@ A human runs pick; agents never do.`,
         candidate: confirmation.choice ?? args.candidate ?? "",
         confirmation,
       });
-      const lines = [
-        ...result.views.flatMap((v) => [`wrote ${v.file}`, `wrote ${v.provenance}`]),
-        `updated ${result.bible}: identity lock ${result.subject} → ${result.lock.turnaround}`,
-      ];
-      return { exitCode: 0, fields: { ...result, confirmation }, human: lines.join("\n") };
+      const { fields, lines } = turnaroundPicked(result, confirmation);
+      return { exitCode: 0, fields, human: lines.join("\n") };
     }
     const request = await pickRequest(args, {
       ...(ctx.extensions && { registry: ctx.extensions }),
@@ -431,45 +430,10 @@ A human runs pick; agents never do.`,
       requireLfs: true,
       replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
     });
-    const lines = [`wrote ${result.mediaPath}`, `wrote ${result.manifestPath}`];
-    if (result.provenancePath) lines.push(`wrote ${result.provenancePath}`);
-    if (result.library) {
-      const { assetId, version, state, files } = result.library;
-      lines.push(`library: ${assetId} version ${version} (${state})`);
-      for (const file of files) lines.push(`wrote ${file}`);
-      for (const { file, code } of result.library.unreadable ?? []) {
-        lines.push(
-          code === "index_invalid"
-            ? `warning: ${file} does not parse (${code}) and holds the rows of a card that does not parse either; it was left as it was until both are fixed and library rebuild runs`
-            : `warning: ${file} does not parse (${code}); its rows in its folder's index.md and log.md were kept as they were until it is fixed and library rebuild runs`,
-        );
-      }
-    }
-    if (result.contentCredentials) {
-      const { subject, files, warning } = result.contentCredentials;
-      lines.push(`C2PA content credentials on ${files.join(", ")}, signed by ${subject}`);
-      if (warning) lines.push(`warning: ${warning}`);
-    }
-    if (result.validator) {
-      lines.push(
-        `target validator ${result.validator.accepted ? "accepted" : "REJECTED"} the pick` +
-          (result.validator.output ? `:\n${result.validator.output}` : ""),
-      );
-    }
-    for (const f of result.ruleFindings ?? [])
-      if (f.status === "failed" && f.severity === "warning")
-        lines.push(`warning: project rule ${f.rule}: ${f.asset} (${f.evidence})`);
-    for (const { preset, warnings } of result.handoff ?? [])
-      for (const warning of warnings ?? []) lines.push(`warning: ${preset}: ${warning}`);
-    for (const warning of result.audioWarnings ?? []) lines.push(`warning: ${warning}`);
-    const human = lines.join("\n");
-    // The candidate by its id and file only: its provenance and QA reasons hold the bible's text,
-    // which a tool result carries only under sharedText (design section 10).
-    const { id, file, mediaType, extension, sha256 } = result.candidate;
+    const picked = targetPicked(result, confirmation);
+    const human = picked.lines.join("\n");
     const fields = {
-      ...result,
-      candidate: { id, file, mediaType, extension, sha256 },
-      confirmation,
+      ...picked.fields,
       ...((duplicates !== undefined || args.duplicate === "keep-separate") && {
         outcome: "keep-separate",
         ...(duplicates !== undefined && { duplicates }),
@@ -486,3 +450,58 @@ A human runs pick; agents never do.`,
     return { exitCode: 0, fields, human };
   },
 });
+
+/** A turnaround pick's result fields and summary lines, as `pick` returns them. */
+export function turnaroundPicked(
+  result: Awaited<ReturnType<typeof pickTurnaround>>,
+  confirmation: ConfirmationRecord,
+): { fields: Record<string, unknown>; lines: string[] } {
+  const lines = [
+    ...result.views.flatMap((v) => [`wrote ${v.file}`, `wrote ${v.provenance}`]),
+    `updated ${result.bible}: identity lock ${result.subject} → ${result.lock.turnaround}`,
+  ];
+  return { fields: { ...result, confirmation }, lines };
+}
+
+/** A pick into a target: its result fields and summary lines, as `pick` returns them. */
+export function targetPicked(
+  result: PickResult,
+  confirmation: ConfirmationRecord,
+): { fields: Record<string, unknown>; lines: string[] } {
+  const lines = [`wrote ${result.mediaPath}`, `wrote ${result.manifestPath}`];
+  if (result.provenancePath) lines.push(`wrote ${result.provenancePath}`);
+  if (result.library) {
+    const { assetId, version, state, files } = result.library;
+    lines.push(`library: ${assetId} version ${version} (${state})`);
+    for (const file of files) lines.push(`wrote ${file}`);
+    for (const { file, code } of result.library.unreadable ?? []) {
+      lines.push(
+        code === "index_invalid"
+          ? `warning: ${file} does not parse (${code}) and holds the rows of a card that does not parse either; it was left as it was until both are fixed and library rebuild runs`
+          : `warning: ${file} does not parse (${code}); its rows in its folder's index.md and log.md were kept as they were until it is fixed and library rebuild runs`,
+      );
+    }
+  }
+  if (result.contentCredentials) {
+    const { subject, files, warning } = result.contentCredentials;
+    lines.push(`C2PA content credentials on ${files.join(", ")}, signed by ${subject}`);
+    if (warning) lines.push(`warning: ${warning}`);
+  }
+  if (result.validator) {
+    lines.push(
+      `target validator ${result.validator.accepted ? "accepted" : "REJECTED"} the pick` +
+        (result.validator.output ? `:\n${result.validator.output}` : ""),
+    );
+  }
+  for (const f of result.ruleFindings ?? [])
+    if (f.status === "failed" && f.severity === "warning")
+      lines.push(`warning: project rule ${f.rule}: ${f.asset} (${f.evidence})`);
+  for (const { preset, warnings } of result.handoff ?? [])
+    for (const warning of warnings ?? []) lines.push(`warning: ${preset}: ${warning}`);
+  for (const warning of result.audioWarnings ?? []) lines.push(`warning: ${warning}`);
+  // The candidate by its id and file only: its provenance and QA reasons hold the bible's text,
+  // which a tool result carries only under sharedText (design section 10).
+  const { id, file, mediaType, extension, sha256 } = result.candidate;
+  const fields = { ...result, candidate: { id, file, mediaType, extension, sha256 }, confirmation };
+  return { fields, lines };
+}

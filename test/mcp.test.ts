@@ -209,7 +209,7 @@ test("tools/list names equal the registry's tool names and no tool takes a CLI-o
     assert.equal(tool.annotations?.openWorldHint, command.effect.spends !== "never", tool.name);
     assert.equal(
       tool.annotations?.destructiveHint,
-      tool.name === "pick" || tool.name === "write_families",
+      ["pick", "pick_batch", "write_families"].includes(tool.name),
       tool.name,
     );
   }
@@ -242,6 +242,8 @@ interface Row {
   prepare: (previous: Doc) => Promise<Args>;
   script?: () => Promise<string>;
   exitCode?: number;
+  /** The command line's arguments, when they are not the tool's. */
+  cli?: (args: Args) => Args;
 }
 
 const paths = {
@@ -585,6 +587,20 @@ const rows: Row[] = [
       approveProfile(syntheticProfile(), { targetDir: target });
       return { run: join(runs, run!), candidate: "c1", target };
     },
+  },
+  // The CLI reads the batch from a file; the tool takes the same entries.
+  {
+    tool: "pick_batch",
+    prepare: async () => {
+      const runs = join(paths.world(), "runs");
+      const [run] = await readdir(runs);
+      const target = gitTarget(join(work, "batch-target"));
+      approveProfile(syntheticProfile(), { targetDir: target });
+      const entries = [{ run: join(runs, run!), candidate: "c1", target }];
+      await writeFile(join(work, "batch.json"), JSON.stringify(entries));
+      return { entries };
+    },
+    cli: () => ({ file: join(work, "batch.json") }),
   },
   {
     tool: "intake",
@@ -1271,7 +1287,7 @@ test("every tool's structuredContent deep-equals the CLI --json document", async
     const snapshot = `${work}.snapshot`;
     await rm(snapshot, { recursive: true, force: true });
     await cp(work, snapshot, { recursive: true });
-    const ran = await cli(commandLine(spec(row.tool), args, provider));
+    const ran = await cli(commandLine(spec(row.tool), row.cli?.(args) ?? args, provider));
     const document = JSON.parse(ran.stdout) as Doc;
     // A paid run's directory may sit outside the work directory (the default runs directory):
     // it goes too, or the tool would return the command's finished run (reused) instead.

@@ -1,0 +1,400 @@
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { ConfirmationError } from "../approvals.ts";
+import { digestOf, requireConfirmation } from "../confirm/index.ts";
+import type { KindRequest } from "../confirm/index.ts";
+import { InputError } from "../errors.ts";
+import { checkTrackedKeys } from "../guard.ts";
+import { checkBatchWrites, preparePick } from "../handoff.ts";
+import type { PickResult, PreparedPick } from "../handoff.ts";
+import { readRun } from "../loop.ts";
+import { readRecordPath } from "../paths.ts";
+import { sha256 } from "../request.ts";
+import { PlanChangedError } from "../planning.ts";
+import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turnaround.ts";
+import type { TurnaroundPickResult } from "../turnaround.ts";
+import type { ConfirmationRecord } from "../types.ts";
+import { pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
+import type { UsageInput } from "./pick.ts";
+import { classify, refusal } from "./result.ts";
+import type { Outcome, RunContext } from "./types.ts";
+import { defineCommand } from "./types.ts";
+
+/** One entry of a batch: the arguments of one `pick`. */
+export interface BatchEntry {
+  run: string;
+  candidate?: string;
+  target?: string;
+}
+
+interface PickBatchArgs {
+  /** The CLI's batch file: a JSON array of entries. */
+  file?: string;
+  /** The tool's entries. */
+  entries?: unknown;
+}
+
+const ENTRY_KEYS = new Set(["run", "candidate", "target"]);
+
+/** The batch's entries, checked: each `{run, candidate?, target?}`, each run once. */
+export function batchEntries(value: unknown): BatchEntry[] {
+  if (!Array.isArray(value) || value.length === 0)
+    throw new InputError("a batch is a non-empty list of {run, candidate?, target?} entries");
+  const seen = new Map<string, number>();
+  return value.map((entry: unknown, i) => {
+    const at = `entry ${i + 1}`;
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry))
+      throw new InputError(`${at} is not an object {run, candidate?, target?}`);
+    const fields = entry as Record<string, unknown>;
+    for (const key of Object.keys(fields))
+      if (!ENTRY_KEYS.has(key))
+        throw new InputError(`${at} has "${key}", not run, candidate or target`);
+    for (const key of ENTRY_KEYS)
+      if (fields[key] !== undefined && (typeof fields[key] !== "string" || fields[key] === ""))
+        throw new InputError(`${at}: ${key} must be a non-empty string`);
+    if (fields["run"] === undefined) throw new InputError(`${at} names no run`);
+    const run = resolve(fields["run"] as string);
+    const earlier = seen.get(run);
+    if (earlier !== undefined)
+      throw new InputError(
+        `entries ${earlier} and ${i + 1} name one run, ${run}: one entry per run`,
+      );
+    seen.set(run, i + 1);
+    return fields as unknown as BatchEntry;
+  });
+}
+
+/** An error of one entry: its index (from 0) and the error its pick would have exited with. */
+class EntryError extends Error {
+  readonly index: number;
+  readonly entry: BatchEntry;
+  readonly error: unknown;
+  constructor(index: number, entry: BatchEntry, error: unknown) {
+    super(error instanceof Error ? error.message : String(error));
+    this.index = index;
+    this.entry = entry;
+    this.error = error;
+  }
+}
+
+/** Runs `step` for entry `i`, naming the entry in what it throws; a confirmation passes through. */
+async function forEntry<T>(i: number, entry: BatchEntry, step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof ConfirmationError || error instanceof PlanChangedError) throw error;
+    throw new EntryError(i, entry, error);
+  }
+}
+
+/** The refusal of an entry's error: its pick's code, the entry named in the message and fields. */
+function entryRefusal(error: EntryError, written: unknown[] = []): Outcome {
+  const failure = classify(error.error);
+  const { index, entry } = error;
+  return refusal(
+    failure.code,
+    `entry ${index + 1} (${entry.run}): ${failure.message}`,
+    {
+      entry: { entry: index + 1, ...entry },
+      ...(written.length > 0 && { entries: written }),
+    },
+    written.length > 0 ? `wrote ${written.length} entries before entry ${index + 1} failed` : "",
+  );
+}
+
+/** An entry's line in the form: subject, run, candidate and whether it approves an identity lock. */
+async function entryLine(entry: BatchEntry, request: KindRequest): Promise<string> {
+  const { details, body } = request;
+  const candidate =
+    typeof body["candidate"] === "string" ? body["candidate"] : "chosen in this confirmation";
+  const turnaround = typeof details["subject"] === "string" && body["bible"] !== undefined;
+  let subject: string;
+  if (turnaround) subject = details["subject"] as string;
+  else {
+    const { spec } = await readRun(resolve(entry.run));
+    subject = spec.subject ?? spec.assetId ?? "(no subject)";
+  }
+  const replaces = details["replaces"] as { assetId: string; version: number } | undefined;
+  return (
+    `${subject}, run ${String(body["runId"])}, candidate ${candidate}, identity lock: ` +
+    (turnaround ? `approves ${subject}'s` : "none") +
+    (turnaround ? "" : `, into ${String(body["target"])}`) +
+    (replaces === undefined
+      ? ""
+      : `, replacing version ${replaces.version} of ${replaces.assetId}`) +
+    (typeof details["warning"] === "string" ? `. Warning: ${details["warning"]}` : "")
+  );
+}
+
+/**
+ * The digest of the bytes an entry would pick as they are now: the named candidate's staged files
+ * (a turnaround candidate's views), or every candidate's when none is named, so a candidate changed
+ * after the batch was confirmed changes the batch's digest. An unreadable file hashes as absent.
+ */
+async function stagedBytes(entry: BatchEntry): Promise<string> {
+  const runDir = resolve(entry.run);
+  const hashOf = (file: string) =>
+    readFile(join(runDir, readRecordPath(file, "staged file"))).then(
+      (bytes) => sha256(new Uint8Array(bytes)),
+      () => null,
+    );
+  const files: Array<[string, string | null]> = [];
+  if (isTurnaroundRun(runDir)) {
+    for (const c of (await readTurnaround(runDir)).candidates)
+      if (entry.candidate === undefined || c.id === entry.candidate)
+        for (const view of Object.values(c.views))
+          if (view !== undefined) files.push([view.file, await hashOf(view.file)]);
+  } else {
+    for (const c of (await readRun(runDir)).candidates)
+      if (entry.candidate === undefined || c.id === entry.candidate)
+        for (const file of [c.file, ...(c.sidecars ?? []).map((s) => s.file)])
+          files.push([file, await hashOf(file)]);
+  }
+  return digestOf(files);
+}
+
+/**
+ * The batch's request (issue #614): every entry planned as `pick` plans it, then one request whose
+ * body lists each entry's pick body and the digest of its staged bytes as they are now, so its
+ * digest covers each run, candidate, candidate bytes, target and replaced version. Its details give each entry its own line. An entry that fails its
+ * plan, or whose candidate exactly matches a tracked version, throws an EntryError.
+ */
+export async function pickBatchRequest(
+  entries: readonly BatchEntry[],
+  usage?: UsageInput,
+): Promise<{ request: KindRequest; picks: KindRequest[] }> {
+  const picks: KindRequest[] = [];
+  const lines: Record<string, string> = {};
+  for (const [i, entry] of entries.entries()) {
+    const pick = await forEntry(i, entry, async () => {
+      const planned = await pickRequest(entry, usage);
+      if (planned.details["duplicates"] !== undefined)
+        throw new InputError(
+          "exact bytes already tracked: pick this run alone to choose --duplicate existing-version, keep-separate or exit",
+        );
+      lines[`entry ${i + 1}`] = await entryLine(entry, planned);
+      return planned;
+    });
+    picks.push(pick);
+  }
+  const staged: string[] = [];
+  for (const entry of entries) staged.push(await stagedBytes(entry));
+  const body = {
+    command: "pick_batch",
+    entries: picks.map((p, i) => ({ ...p.body, staged: staged[i] })),
+  };
+  const id = digestOf(body);
+  return {
+    picks,
+    request: {
+      kind: "pick",
+      id,
+      summary: `pick ${entries.length} entries, each as listed`,
+      details: { ...lines, digest: id },
+      body,
+      entries: picks.map((p) => ({
+        candidate: typeof p.body["candidate"] === "string" ? p.body["candidate"] : null,
+        choices: p.choices ?? [],
+      })),
+    },
+  };
+}
+
+/** An entry checked and rendered, ready to write. */
+type Prepared =
+  | { turnaround: true; commit(): Promise<TurnaroundPickResult> }
+  | { turnaround: false; pick: PreparedPick; commit(): Promise<PickResult> };
+
+/** The whole batch: plan, one confirmation, every entry checked, then every write in order. */
+async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome> {
+  const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
+  const gate = { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) };
+  const usage: UsageInput = {
+    ...(ctx.extensions && { registry: ctx.extensions }),
+    stateDir: ctx.settings.stateDir,
+    configDir: ctx.settings.configDir,
+  };
+  const turnaround = entries.map((e) => isTurnaroundRun(resolve(e.run)));
+  let planned: Awaited<ReturnType<typeof pickBatchRequest>>;
+  try {
+    for (const [i, entry] of entries.entries())
+      if (entry.target !== undefined)
+        await forEntry(i, entry, async () => checkTrackedKeys(entry.target as string, guard));
+    planned = await pickBatchRequest(entries, usage);
+  } catch (error) {
+    if (error instanceof EntryError) return entryRefusal(error);
+    throw error;
+  }
+  const { request, picks } = planned;
+  // A turnaround pick approves an identity lock, a person's decision: headless settings answer
+  // the batch only where they would answer every entry's pick alone.
+  const confirmation = await requireConfirmation(request, gate, {
+    person: turnaround.includes(true),
+  });
+  const recheck = await pickBatchRequest(entries).then(
+    (rebuilt) => rebuilt.request.id,
+    () => undefined,
+  );
+  if (recheck !== request.id)
+    return refusal(
+      "plan_changed",
+      "an entry's run, candidate or library version changed since the batch was confirmed; pick again",
+      {},
+      "",
+    );
+  const choices = confirmation.choices ?? [];
+  // Each entry's records name the batch's confirmation, with the entry's own candidate.
+  const own = (i: number): ConfirmationRecord => ({
+    ...confirmation,
+    choice: choices[i] ?? entries[i]!.candidate ?? "",
+  });
+  const prepared: Prepared[] = [];
+  try {
+    for (const [i, entry] of entries.entries()) {
+      prepared.push(
+        await forEntry(i, entry, async (): Promise<Prepared> => {
+          if (turnaround[i]) {
+            const ready = await prepareTurnaroundPick({
+              runDir: resolve(entry.run),
+              candidate: own(i).choice!,
+              confirmation: own(i),
+            });
+            return { turnaround: true, commit: () => ready.commit() };
+          }
+          const replaces = picks[i]!.body["replaces"];
+          const pick = await preparePick({
+            runDir: entry.run,
+            candidateId: own(i).choice!,
+            targetDir: entry.target as string,
+            gate,
+            ...(ctx.extensions && { registry: ctx.extensions }),
+            confirmation: own(i),
+            requireLfs: true,
+            replaces: typeof replaces === "string" ? replaces : null,
+          });
+          return { turnaround: false, pick, commit: () => pick.commit() };
+        }),
+      );
+    }
+  } catch (error) {
+    if (error instanceof EntryError) return entryRefusal(error);
+    throw error;
+  }
+  const collision = checkBatchWrites(
+    prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
+  );
+  if (collision !== undefined) {
+    const { first, second, path } = collision;
+    return entryRefusal(
+      new EntryError(
+        second,
+        entries[second]!,
+        new InputError(
+          `it writes ${path}, which entry ${first + 1} (${entries[first]!.run}) also writes; ` +
+            "pick one of them alone",
+        ),
+      ),
+    );
+  }
+  const outcomes: Record<string, unknown>[] = [];
+  const lines: string[] = [];
+  let rejected = false;
+  for (const [i, entry] of entries.entries()) {
+    const item = prepared[i]!;
+    let picked: { fields: Record<string, unknown>; lines: string[] };
+    try {
+      picked = item.turnaround
+        ? turnaroundPicked(await item.commit(), own(i))
+        : targetPicked(await item.commit(), own(i));
+    } catch (error) {
+      return entryRefusal(new EntryError(i, entry, error), outcomes);
+    }
+    // The batch's confirmation is given once, beside the entries.
+    const fields = { ...picked.fields };
+    delete fields["confirmation"];
+    const validator = fields["validator"] as { accepted?: boolean } | undefined;
+    if (validator?.accepted === false) rejected = true;
+    outcomes.push({
+      entry: i + 1,
+      run: resolve(entry.run),
+      outcome: validator?.accepted === false ? "validator_rejected" : "picked",
+      ...fields,
+    });
+    lines.push(`entry ${i + 1}:`, ...picked.lines.map((line) => `  ${line}`));
+  }
+  const fields = { entries: outcomes, confirmation };
+  const human = lines.join("\n");
+  if (rejected)
+    return refusal(
+      "validator_rejected",
+      "the target's validator rejected an entry's pick",
+      fields,
+      human,
+    );
+  return { exitCode: 0, fields, human };
+}
+
+export const pickBatchCommand = defineCommand<PickBatchArgs>({
+  name: "pick --batch",
+  tool: "pick_batch",
+  summary: "pick a batch of candidates across runs with one confirmation",
+  details: `Picks one candidate of each run in the batch, the way pick picks each, with one
+confirmation for the whole batch. The CLI reads the batch from a JSON file; the tool takes it as
+entries. Each entry is {run, candidate?, target?}, one per run, under pick's rules (a turnaround run
+takes no target). Before anything is written every entry is planned and checked as pick checks it;
+then one request, whose digest covers every entry's run, candidate and candidate bytes, lists each
+entry on its own line: the subject, the run, the candidate and whether it approves an identity lock.
+Accepting confirms exactly that list: a candidate's bytes or the list changed afterwards exits 2
+plan_changed. An entry that names no candidate is chosen in the same form or prompt. Headless
+settings answer the batch only where they would answer every entry's pick alone: each entry names
+its candidate and none is a turnaround pick. An entry that fails its checks writes nothing for the
+whole batch and is named in the error (error.message and entry). An entry whose candidate exactly
+matches a tracked version fails: pick it alone to choose an outcome. Then each entry is written
+with the records a single pick writes (card, review record, index, log and hand-off), each naming
+the batch's confirmation, and entries lists each entry's outcome in order. A validator that rejects
+an entry exits 6 validator_rejected once every entry is written.`,
+  input: {
+    type: "object",
+    properties: {
+      file: {
+        type: "string",
+        description: "the batch: a JSON file holding a list of {run, candidate?, target?}",
+        placeholder: "<file.json>",
+        cliOnly: true,
+      },
+      entries: {
+        type: "array",
+        description:
+          "the batch, one entry per run: {run, candidate?, target?}, each as pick's arguments",
+        items: {
+          type: "object",
+          properties: {
+            run: { type: "string", description: "the run directory" },
+            candidate: { type: "string", description: "the candidate to pick" },
+            target: { type: "string", description: "the directory to write into" },
+          },
+          required: ["run"],
+          additionalProperties: false,
+        },
+        toolOnly: true,
+      },
+    },
+    additionalProperties: false,
+  },
+  positionals: [{ name: "file" }],
+  effect: { readOnly: false, spends: "never", writes: "target" },
+  confirm: "pick",
+  async run(args, ctx) {
+    if ((args.file === undefined) === (args.entries === undefined))
+      throw new InputError("name the batch: a <file.json> on the CLI, entries in the tool");
+    let value = args.entries;
+    if (args.file !== undefined) {
+      try {
+        value = JSON.parse(await readFile(args.file, "utf8")) as unknown;
+      } catch (error) {
+        throw new InputError(`cannot read the batch file ${args.file}`, { cause: error });
+      }
+    }
+    return runBatch(batchEntries(value), ctx);
+  },
+});

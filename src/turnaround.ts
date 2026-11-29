@@ -356,13 +356,31 @@ export interface PickedView {
   sha256: string;
 }
 
-/** Writes the picked candidate's views into the bible's references and sets the subject's identity lock. */
-export async function pickTurnaround(options: {
+export interface TurnaroundPickOptions {
   runDir: string;
   candidate: string;
   confirmation?: unknown;
   now?: () => Date;
-}): Promise<{ bible: string; subject: string; views: PickedView[]; lock: IdentityLock }> {
+}
+
+export interface TurnaroundPickResult {
+  bible: string;
+  subject: string;
+  views: PickedView[];
+  lock: IdentityLock;
+}
+
+/** Writes the picked candidate's views into the bible's references and sets the subject's identity lock. */
+export async function pickTurnaround(
+  options: TurnaroundPickOptions,
+): Promise<TurnaroundPickResult> {
+  return (await prepareTurnaroundPick(options)).commit();
+}
+
+/** Checks a turnaround pick and reads its views, writing nothing; `commit` writes them and the bible. */
+export async function prepareTurnaroundPick(
+  options: TurnaroundPickOptions,
+): Promise<{ commit(): Promise<TurnaroundPickResult> }> {
   const record = await readTurnaround(options.runDir);
   const chosen = record.candidates.find((c) => c.id === options.candidate);
   if (!chosen) {
@@ -395,7 +413,17 @@ export async function pickTurnaround(options: {
       throw new InputError(`${entry.file} no longer matches its recorded hash`);
     bytesOf.set(view, bytes);
   }
+  await loadBible(record.bible.path);
+  return { commit: () => commitTurnaroundPick(options, record, chosen, subject, bytesOf) };
+}
 
+async function commitTurnaroundPick(
+  options: TurnaroundPickOptions,
+  record: TurnaroundRecord,
+  chosen: TurnaroundRecord["candidates"][number],
+  subject: string,
+  bytesOf: ReadonlyMap<TurnaroundView, Uint8Array>,
+): Promise<TurnaroundPickResult> {
   const doc = await loadBible(record.bible.path);
   const createdAt = (options.now ?? (() => new Date()))().toISOString();
   const folder = `turnarounds/${subject}`;

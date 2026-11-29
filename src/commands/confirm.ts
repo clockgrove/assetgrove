@@ -7,11 +7,12 @@ import {
 } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { readPending, removePending } from "../confirm/pending.ts";
-import { describeRequest } from "../confirm/prompt.ts";
+import { describeRequest, namedBatch } from "../confirm/prompt.ts";
 import type { ConfirmRequest } from "../confirm/prompt.ts";
 import { policyRequest, spendShown } from "../runs/execute.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { pickRequest } from "./pick.ts";
+import { batchEntries, pickBatchRequest } from "./pick-batch.ts";
 import type { UsageInput } from "./pick.ts";
 import { rebuildApproveRequest } from "./review.ts";
 import { applySettingsChange, rebuiltSettingsRequest } from "../settings-write.ts";
@@ -89,6 +90,20 @@ async function shownRequest(
             : await rebuildAdoptRequest(body);
       if (again === undefined) return undefined;
       rebuilt = again;
+    } else if (request.kind === "pick" && body["command"] === "pick_batch") {
+      // A batch is made again from each entry's run, candidate and target.
+      if (!Array.isArray(body["entries"])) return undefined;
+      const entries = (body["entries"] as Record<string, unknown>[]).map((entry) => {
+        const run = text(entry["run"]) ?? "";
+        const candidate = text(entry["candidate"]);
+        const target = text(entry["target"]);
+        return {
+          run,
+          ...(candidate !== undefined && { candidate }),
+          ...(target !== undefined && { target }),
+        };
+      });
+      rebuilt = (await pickBatchRequest(batchEntries(entries), usage)).request;
     } else if (request.kind === "pick") {
       const run = text(body["run"]);
       const target = text(body["target"]);
@@ -146,7 +161,7 @@ export const confirmCommand = defineCommand<ConfirmArgs>({
   details: `Shows the request a command saved to <stateDir>/pending/<id>.json when it exited 8
 confirmation_required, and asks at the terminal. A spend, pick, write or policy request (id its digest)
 writes <configDir>/confirmations/<id>.json (method terminal); a pick that names no candidate asks
-which one (or none). It shows what the id hashes, rebuilt from the saved body (a spend) or by
+which one (or none), and a batch pick asks for each entry that names none. It shows what the id hashes, rebuilt from the saved body (a spend) or by
 making the pick or write request again from its run, import and grouping. A policy request is a
 borderline prompt-policy answer (from the route's confirmAt up to its refuseAt): it shows the
 command, the request digest, the policy text hash, the deciding model and its probability, and
@@ -234,13 +249,24 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
       }
       const fields = { id: request.id, kind: request.kind, request: request.details };
       let choice: string | undefined;
-      if (request.kind === "pick" && typeof request.body["candidate"] !== "string") {
+      let choices: string[] | undefined;
+      if (request.entries !== undefined && namedBatch(request) === undefined) {
+        if (!ctx.prompt.chooseBatch)
+          return refusal("invalid_input", "this terminal cannot choose a candidate", fields, "");
+        choices = await ctx.prompt.chooseBatch(request);
+        if (choices === undefined) return decline(request, fields);
+      } else if (request.entries !== undefined) {
+        if (!(await ctx.prompt.confirm(request))) return decline(request, fields);
+      } else if (request.kind === "pick" && typeof request.body["candidate"] !== "string") {
         if (!ctx.prompt.choose)
           return refusal("invalid_input", "this terminal cannot choose a candidate", fields, "");
         choice = await ctx.prompt.choose(request);
         if (choice === undefined || choice === "none") return decline(request, fields);
       } else if (!(await ctx.prompt.confirm(request))) return decline(request, fields);
-      const record = recordOf(request, "terminal", choice === undefined ? {} : { choice });
+      const record = recordOf(request, "terminal", {
+        ...(choice !== undefined && { choice }),
+        ...(choices !== undefined && { choices }),
+      });
       const path = await writeConfirmation(configDir, record);
       await removePending(stateDir, request.id);
       return {

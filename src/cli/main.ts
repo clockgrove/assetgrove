@@ -75,13 +75,21 @@ async function listedCommands(): Promise<CommandSpec[]> {
 /** Runs one command line and returns its exit code. */
 export async function main(argv: string[]): Promise<number> {
   const json = argv.includes("--json");
-  // A two-word command (`runs list`) is named by its first two words.
+  // A two-word command (`runs list`) is named by its first two words. One whose second word is a
+  // flag (`pick --batch`) is named by its first word and that flag anywhere after it, as any flag.
+  const flagged = argv
+    .slice(1)
+    .findIndex(
+      (word) => word.startsWith("--") && commands.some((c) => c.name === `${argv[0]} ${word}`),
+    );
   const [first, ...rest] =
     argv[0] !== undefined &&
     argv[1] !== undefined &&
     commands.some((c) => c.name === `${argv[0]} ${argv[1]}`)
       ? [`${argv[0]} ${argv[1]}`, ...argv.slice(2)]
-      : argv;
+      : flagged >= 0
+        ? [`${argv[0]} ${argv[flagged + 1]}`, ...argv.slice(1).filter((_, i) => i !== flagged)]
+        : argv;
   if (first === undefined) {
     console.error(mainUsage());
     return EXIT.invalid_input;

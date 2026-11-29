@@ -312,6 +312,81 @@ test("pick over MCP: a run changed while the form is open exits 2 plan_changed",
   assert.equal(doc["error"].code, "plan_changed");
 });
 
+test("pick_batch over MCP: one form lists both entries, accepting it writes both picks, and each record names the batch's confirmation", async () => {
+  const first = await stagedRun();
+  const second = await stagedRun();
+  useAttended();
+  const { client, forms } = await connect(freeScript, (form): ElicitResult =>
+    fields(form).includes("entry2")
+      ? { action: "accept", content: { approve: true, entry2: "c1" } }
+      : { action: "accept", content: { approve: true } },
+  );
+  const doc = await call(client, "pick_batch", {
+    entries: [
+      { run: first.runDir, candidate: "c1", target: first.world.targetDir },
+      { run: second.runDir, target: second.world.targetDir },
+    ],
+  });
+  assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
+  assert.deepEqual(fields(forms[0]!), ["approve", "entry2"]);
+  assert.match(forms[0]!.message, /entry 1: .*, run .*, candidate c1, identity lock: none/);
+  assert.match(forms[0]!.message, /entry 2: .*candidate chosen in this confirmation/);
+  // The rest are the two targets' validator approvals.
+  assert.equal(forms.filter((f) => fields(f).includes("entry2")).length, 1);
+  const { digest, choices, method } = doc["confirmation"];
+  assert.equal(method, "elicitation");
+  assert.deepEqual(choices, ["c1", "c1"]);
+  assert.deepEqual(
+    doc["entries"].map((e: Doc) => [e["entry"], e["outcome"]]),
+    [
+      [1, "picked"],
+      [2, "picked"],
+    ],
+  );
+  for (const [i, entry] of (doc["entries"] as Doc[]).entries()) {
+    const review = (entry["library"].files as string[]).find((f) => f.endsWith(".review.json"))!;
+    const target = [first, second][i]!.world.targetDir;
+    assert.match(await readFile(join(target, review), "utf8"), new RegExp(digest));
+  }
+});
+
+test("pick_batch over MCP: a candidate changed while the form is open makes the confirmation stale (plan_changed) and writes nothing", async () => {
+  const first = await stagedRun();
+  const second = await stagedRun();
+  useAttended();
+  const { client } = await connect(freeScript, async () => {
+    const run = JSON.parse(await readFile(join(second.runDir, "run.json"), "utf8")) as Doc;
+    await appendFile(join(second.runDir, run["candidates"][0].file), "changed");
+    return { action: "accept", content: { approve: true } };
+  });
+  const doc = await call(client, "pick_batch", {
+    entries: [
+      { run: first.runDir, candidate: "c1", target: first.world.targetDir },
+      { run: second.runDir, candidate: "c1", target: second.world.targetDir },
+    ],
+  });
+  assert.equal(doc["exitCode"], 2, JSON.stringify(doc["error"]));
+  assert.equal(doc["error"].code, "plan_changed");
+  assert.equal(existsSync(join(first.world.targetDir, "assets")), false, "nothing was written");
+});
+
+test("pick_batch over MCP: two entries that write one file name the entry and write nothing", async () => {
+  const first = await stagedRun();
+  const second = await stagedRun();
+  useAttended();
+  const { client } = await connect(freeScript, acceptAll());
+  const doc = await call(client, "pick_batch", {
+    entries: [
+      { run: first.runDir, candidate: "c1", target: first.world.targetDir },
+      { run: second.runDir, candidate: "c1", target: first.world.targetDir },
+    ],
+  });
+  assert.equal(doc["exitCode"], 2, JSON.stringify(doc["error"]));
+  assert.equal(doc["entry"].entry, 2);
+  assert.match(doc["error"].message, /^entry 2 \(.*\): it writes .*, which entry 1 .*alone/);
+  assert.equal(existsSync(join(first.world.targetDir, "assets")), false, "nothing was written");
+});
+
 test("library adopt over MCP: the pick form names the run and its profile, and accepting it adopts the hand edit", async () => {
   const staging = await stageWorld();
   const { world } = staging;

@@ -476,6 +476,8 @@ export interface ConfirmationRecord {
   inputs: Record<string, string>;
   /** A pick's chosen candidate. */
   choice?: string;
+  /** A batch pick's candidate of each entry, in the batch's order. */
+  choices?: string[];
   /** A pick's note, when the person gave one through a form. */
   note?: string;
   client?: string;

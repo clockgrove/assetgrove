@@ -39,6 +39,7 @@ import { migrateCommand } from "./migrate.ts";
 import { opCommand } from "./op.ts";
 import { opsCommand } from "./ops.ts";
 import { pickCommand } from "./pick.ts";
+import { pickBatchCommand } from "./pick-batch.ts";
 import { planCommand } from "./plan.ts";
 import { deliverCommand } from "./deliver.ts";
 import { renditionCommand } from "./rendition.ts";
@@ -66,6 +67,7 @@ export const commands: readonly CommandSpec[] = [
   stageCommand,
   stageSourceCommand,
   pickCommand,
+  pickBatchCommand,
   intakeCommand,
   reviewCommand,
   approveCommand,

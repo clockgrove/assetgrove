@@ -17,7 +17,7 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 ## The rule
 
-**Agents may plan, apply authorized generation plans, stage candidates, generate and import sheets, check animation and identity, fix frames and run local operations, dry-running paid commands first to check cost. Agents never run `pick` or `card accept`, never confirm a grouping, never run `write-families` and never approve. A human picks, and Assetgrove never marks anything approved.** Report the run or import directory and the candidate IDs to the human instead.
+**Agents may plan, apply authorized generation plans, stage candidates, generate and import sheets, check animation and identity, fix frames and run local operations, dry-running paid commands first to check cost. Agents never run `pick` or `card accept`, never confirm a grouping, never run `write-families` and never approve. A human picks, and Assetgrove never marks anything approved.** Report the run or import directory and the candidate IDs to the human instead. The one pick an agent starts is a batch pick (`pick --batch`, tool `pick_batch`): see [Batch picks](#batch-picks).
 
 Only a person:
 
@@ -46,6 +46,10 @@ Once a person has picked, they review with `review`, approve with `approve` (nev
 To suggest metadata without changing a card, use `card describe <address> --propose` after checking its `--dry-run` forecast. Give the resulting proposal path and suggested fields to the person. They apply a description, vocabulary labels or both with `card accept <proposal> --field description` and/or `--field labels`, through human confirmation. Unselected fields keep their values; conflicting edits, stale media and labels outside the current vocabulary are refused.
 
 To set up a target repository, run `init`, then walk the person through the steps it returns: the key recipe for their harness, `settings_change` for the caps and the provider limit (the person confirms it), and `spend check`. Draft the bible with them from its `bibleQuestions`, and show them `providers`, where each route sends data. Then `bible describe` the bible before writing a brief, then `plan`, show the plan to the human, and `apply` it once they approve. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md) for the brief, run settings and target template formats.
+
+## Batch picks
+
+When several runs wait for a pick, send the person each run's contact sheet and ask for their choices in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?}`. The person confirms the one form with one tap. You never answer it and never confirm for the person; headless settings are the operator's. A failing entry writes nothing for the whole batch, so fix it and call again. Every other pick stays a person's.
 
 ## Commands
 
