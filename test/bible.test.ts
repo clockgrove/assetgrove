@@ -111,6 +111,9 @@ test("Markdown YAML retains unknown front matter and prose including Do's and Do
   assert.deepEqual(parsed.data, data);
   assert.equal(parsed.prose, prose);
   assert.equal(doDontSection(prose), "Don't use [this image](anchors/avoid.png).");
+  const crlf = parseBible(serializeBible(data, prose).replaceAll("\n", "\r\n"));
+  assert.deepEqual(crlf.data, data);
+  assert.equal(doDontSection(crlf.prose), "Don't use [this image](anchors/avoid.png).");
   assert.throws(() => parseBible(serializeBible(data, "# No constraints")), /Do's and Don'ts/);
   assert.throws(() => parseBible("{}"), /YAML front matter/);
 });

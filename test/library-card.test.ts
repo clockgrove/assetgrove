@@ -58,6 +58,10 @@ test("a parsed card writes back byte-identical", () => {
   ]) {
     assert.equal(writeCard(parseCard(text, "c.md")), text);
   }
+  assert.deepEqual(
+    parseCard(CARD.replace(/\n/g, "\r\n"), "c.md").data,
+    parseCard(CARD, "c.md").data,
+  );
 });
 
 function input(operator?: string): MachineInput {
