@@ -357,6 +357,7 @@ async function loadOne(
   cwd: string,
   settingsPath: string,
   block: Record<string, unknown> | undefined,
+  log: ((line: string) => void) | undefined,
 ): Promise<RegistryEntry> {
   const line = `extensions[${index}] "${name}" of ${settingsPath}`;
   if (!PACKAGE_NAME.test(name)) {
@@ -426,7 +427,7 @@ async function loadOne(
       { cause: error },
     );
   }
-  const context: ExtensionContext = createExtensionContext(name);
+  const context: ExtensionContext = createExtensionContext(name, log);
   let exported: unknown;
   try {
     exported =
@@ -669,11 +670,13 @@ export function checkExtension(value: unknown, line: string): Extension {
  * Core and every extension the settings list, each loaded from the project at `cwd`. Throws an
  * `ExtensionError` (exit 2) for a listed package that does not resolve (`extension_unavailable`),
  * one core will not load (`extension_refused`), or a repeated name or id (`extension_conflict`).
+ * Each pack's `context.log` writes its lines to `log`, else to this process's stderr.
  */
 export async function loadExtensions(
   settings: Pick<Settings, "extensions" | "path"> &
     Partial<Pick<Settings, "routes" | "roles" | "providers" | "extensionSettings">>,
   cwd: string = process.cwd(),
+  log?: (line: string) => void,
 ): Promise<ExtensionRegistry> {
   const listed = settings.extensions;
   const seen = new Set<string>();
@@ -687,7 +690,9 @@ export async function loadExtensions(
   }
   const loaded = [];
   for (const [i, name] of listed.entries())
-    loaded.push(await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name]));
+    loaded.push(
+      await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name], log),
+    );
   const registry = new ExtensionRegistry([CORE_ENTRY, ...loaded], settings.path);
   if (settings.routes !== undefined)
     registry.checkRoutes({ routes: settings.routes, path: settings.path });

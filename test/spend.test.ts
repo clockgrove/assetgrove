@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cli } from "../src/testing/index.ts";
 import { Budget, BudgetExceededError } from "../src/budget.ts";
 import { Caller } from "../src/calls.ts";
 import { InputError, ProviderError } from "../src/errors.ts";
@@ -342,28 +343,9 @@ async function freshLedger(settings: Record<string, unknown> = {}): Promise<stri
 
 /** Runs the CLI with the fixture's settings and returns its JSON document. */
 async function cliJson(args: string[]): Promise<Record<string, unknown>> {
-  const r = await cli(args, process.env);
+  const r = await cli(args);
   assert.equal(r.code, 0, r.stderr);
   return JSON.parse(r.stdout) as Record<string, unknown>;
-}
-
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], env: NodeJS.ProcessEnv): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
 }
 
 /**
@@ -406,15 +388,14 @@ export default {
 test("two paid runs whose combined forecast crosses the work-item limit: the second is refused before any call", async () => {
   const { world, args, callCount } = await stageWorld(true);
   const path = await freshLedger({ caps: { workItemUsd: 0.5 } });
-  const env = process.env;
-  const first = await cli(args, env);
+  const first = await cli(args);
   assert.equal(first.code, 0, first.stderr);
   assert.equal(await callCount(), 7);
   const ledgerAfterFirst = await readFile(path, "utf8");
   assert.match(ledgerAfterFirst, /"route":"scripted:edit:/);
 
   // The dry run shows what is left under each limit, and that the run would not fit.
-  const dry = await cli([...args, "--dry-run"], env);
+  const dry = await cli([...args, "--dry-run"]);
   assert.equal(dry.code, 3);
   const plan = JSON.parse(dry.stdout);
   assert.equal(plan.withinLimits, false);
@@ -431,14 +412,14 @@ test("two paid runs whose combined forecast crosses the work-item limit: the sec
   assert.ok(Math.abs(item.remainingUsd - 0.18) < 1e-9);
 
   // Repeating the same request returns its finished run: no call, no ledger entry.
-  const repeat = await cli(args, env);
+  const repeat = await cli(args);
   assert.equal(repeat.code, 0, repeat.stderr);
   assert.equal(JSON.parse(repeat.stdout).reused, true);
   assert.equal(await callCount(), 7);
   assert.equal(await readFile(path, "utf8"), ledgerAfterFirst);
 
   // A new round is a new run, and it does not fit.
-  const second = await cli([...args, "--round", "2"], env);
+  const second = await cli([...args, "--round", "2"]);
   assert.equal(second.code, 3);
   const refused = JSON.parse(second.stdout);
   assert.equal(refused.error.code, "cap_refused");
@@ -460,21 +441,17 @@ test("two paid runs whose combined forecast crosses the work-item limit: the sec
       assert.equal((await readdir(join(world.runsDir, dir))).includes("calls"), false);
 
   // Another work item still has room under the daily limit.
-  const other = await cli(
-    args.map((a) => (a === "obj-72" ? "obj-73" : a)),
-    env,
-  );
+  const other = await cli(args.map((a) => (a === "obj-72" ? "obj-73" : a)));
   assert.equal(other.code, 0, other.stderr);
 });
 
 test("free scripted runs over the caps are not refused and write nothing to the ledger", async () => {
   const { world, args, callCount } = await stageWorld(false);
   const path = await freshLedger({ caps: { dailyUsd: 0.1, workItemUsd: 0.1 } });
-  const env = process.env;
   // Each run's $0.32 forecast alone is over both limits.
   for (let run = 1; run <= 2; run++) {
     // Each round is its own request, so its own run directory.
-    const r = await cli([...args, "--round", String(run)], env);
+    const r = await cli([...args, "--round", String(run)]);
     assert.equal(r.code, 0, r.stderr);
     assert.equal(await callCount(), 7 * run);
   }
@@ -482,7 +459,7 @@ test("free scripted runs over the caps are not refused and write nothing to the 
   assert.equal(existsSync(path), false);
 
   // The dry run still prints the limits, marked not counted, and is never refused by them.
-  const dry = await cli([...args, "--dry-run"], env);
+  const dry = await cli([...args, "--dry-run"]);
   assert.equal(dry.code, 0, dry.stderr);
   const plan = JSON.parse(dry.stdout);
   assert.equal(plan.spend.counted, false);
@@ -493,12 +470,12 @@ test("free scripted runs over the caps are not refused and write nothing to the 
       ["work-item", 0.1],
     ],
   );
-  const human = await cli([...args.filter((a) => a !== "--json"), "--dry-run"], env);
+  const human = await cli([...args.filter((a) => a !== "--json"), "--dry-run"]);
   assert.equal(human.code, 0);
   assert.match(human.stdout, /free provider: not counted/);
 
   // The run's own cap still refuses a scripted run.
-  const capped = await cli([...args, "--cap", "0.1"], env);
+  const capped = await cli([...args, "--cap", "0.1"]);
   assert.equal(capped.code, 3);
   assert.equal(JSON.parse(capped.stdout).error.limit, undefined);
   assert.equal(existsSync(path), false);
@@ -507,7 +484,7 @@ test("free scripted runs over the caps are not refused and write nothing to the 
 test("--cap above caps.runUsd exits 3 cap_refused with no ledger entry", async () => {
   const { world, args, callCount } = await stageWorld(true);
   const path = await freshLedger({ caps: { runUsd: 1 } });
-  const r = await cli([...args, "--cap", "2"], process.env);
+  const r = await cli([...args, "--cap", "2"]);
   assert.equal(r.code, 3, r.stderr);
   const document = JSON.parse(r.stdout);
   assert.equal(document.error.code, "cap_refused");
@@ -516,7 +493,7 @@ test("--cap above caps.runUsd exits 3 cap_refused with no ledger entry", async (
   assert.equal(existsSync(join(world.dir, "calls.txt")), false);
   void callCount;
   // At or under the settings' cap, the run goes ahead.
-  const fits = await cli([...args, "--cap", "1"], process.env);
+  const fits = await cli([...args, "--cap", "1"]);
   assert.equal(fits.code, 0, fits.stderr);
   assert.ok(existsSync(path));
 });

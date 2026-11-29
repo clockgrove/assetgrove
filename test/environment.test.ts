@@ -1,6 +1,5 @@
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -8,7 +7,6 @@ import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 import {
   checkEnvironment,
@@ -17,6 +15,7 @@ import {
   refusedVariables,
   SettingsError,
 } from "../src/env.ts";
+import { cli } from "../src/testing/index.ts";
 
 const refused = (error: unknown) => {
   assert.ok(error instanceof SettingsError, String(error));
@@ -59,21 +58,6 @@ test("allowing one variable does not allow another", () => {
   assert.deepEqual(refusedVariables(["HTTPS_PROXY"], env), ["NODE_EXTRA_CA_CERTS"]);
   assert.throws(() => checkEnvironment(["HTTPS_PROXY"], env), refused);
 });
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-
-/** Runs the CLI with stdin closed, so `mcp` serves until its input ends. */
-function cli(args: string[], env: NodeJS.ProcessEnv) {
-  return new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, timeout: 30_000 },
-      (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
 
 /** This process's environment without a model key or any proxy or TLS variable. */
 function cleanEnv(): NodeJS.ProcessEnv {
@@ -118,19 +102,19 @@ test("server start and a paid CLI command exit 2 settings_invalid with HTTPS_PRO
     HTTPS_PROXY: "http://127.0.0.1:9",
     ASSETGROVE_CONFIG: await settings([]),
   };
-  const server = await cli(["mcp"], env);
+  const server = await cli(["mcp"], { env, process: true });
   assert.equal(server.code, 2, server.stderr);
   assert.equal(server.stdout, "");
   assert.match(server.stderr, /HTTPS_PROXY is set/);
 
-  const paid = await cli(await stageArgs(), env);
+  const paid = await cli(await stageArgs(), { env });
   assert.equal(paid.code, 2, paid.stderr);
   const document = JSON.parse(paid.stdout) as { ok: boolean; error: { code: string } };
   assert.equal(document.ok, false);
   assert.equal(document.error.code, "settings_invalid");
 
   // A free command is not refused.
-  const free = await cli(["ops", "--json"], env);
+  const free = await cli(["ops", "--json"], { env });
   assert.equal(free.code, 0, free.stderr);
 });
 
@@ -140,10 +124,10 @@ test("server start and a paid CLI command proceed when environment.allow lists H
     HTTPS_PROXY: "http://127.0.0.1:9",
     ASSETGROVE_CONFIG: await settings(["HTTPS_PROXY"]),
   };
-  const server = await cli(["mcp"], env);
+  const server = await cli(["mcp"], { env, process: true });
   assert.equal(server.code, 0, server.stderr);
 
-  const paid = await cli(await stageArgs(), env);
+  const paid = await cli(await stageArgs(), { env });
   assert.equal(paid.code, 0, paid.stderr);
   assert.equal((JSON.parse(paid.stdout) as { ok: boolean }).ok, true);
 });
@@ -188,11 +172,11 @@ test("spend check and spend reconcile refuse a refused environment before any pr
       ["spend", "check", "--json"],
       ["spend", "reconcile", "--json"],
     ]) {
-      const r = await cli(args, env);
+      const r = await cli(args, { env });
       assert.equal(r.code, 2, `${args.join(" ")}: ${r.stdout}`);
       assert.equal(JSON.parse(r.stdout).error.code, "settings_invalid");
     }
-    const checked = await cli(["settings", "check", "--json"], env);
+    const checked = await cli(["settings", "check", "--json"], { env });
     const document = JSON.parse(checked.stdout) as {
       environment: { refused: string[] };
       providers: { limit: { verified: boolean; reading: unknown; note?: string } }[];
@@ -204,7 +188,7 @@ test("spend check and spend reconcile refuse a refused environment before any pr
 
     // Allowed, the same reading reaches the endpoint.
     await write(["NODE_TLS_REJECT_UNAUTHORIZED", "HTTPS_PROXY"]);
-    const allowed = await cli(["spend", "check", "--json"], env);
+    const allowed = await cli(["spend", "check", "--json"], { env });
     assert.equal(allowed.code, 0, allowed.stdout);
     assert.ok(requests.length > 0);
   } finally {
@@ -226,20 +210,18 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
       [name]: "synthetic",
       ASSETGROVE_CONFIG: await settings([], s3Search),
     };
-    const refused = await cli(await stageArgs(), env);
+    const refused = await cli(await stageArgs(), { env });
     assert.equal(refused.code, 2, refused.stderr);
     assert.equal(JSON.parse(refused.stdout).error.code, "settings_invalid");
     assert.match(refused.stdout, new RegExp(`${name} is set`));
 
     const unconfigured = await cli(await stageArgs(), {
-      ...env,
-      ASSETGROVE_CONFIG: await settings([]),
+      env: { ...env, ASSETGROVE_CONFIG: await settings([]) },
     });
     assert.equal(unconfigured.code, 0, unconfigured.stderr);
 
     const allowed = await cli(await stageArgs(), {
-      ...env,
-      ASSETGROVE_CONFIG: await settings([name], s3Search),
+      env: { ...env, ASSETGROVE_CONFIG: await settings([name], s3Search) },
     });
     assert.equal(allowed.code, 0, allowed.stderr);
   }

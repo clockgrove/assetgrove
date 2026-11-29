@@ -1,7 +1,6 @@
 import "./fixtures/env.ts";
 import { approve, SCRIPTED_LIMIT, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -10,6 +9,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { ProviderError } from "../src/errors.ts";
 import { redact } from "../src/redact.ts";
+import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -96,32 +96,25 @@ test("a ProviderError's message is redacted", () => {
 
 test("a ProviderError carrying a key shows [redacted:...] in stderr and the --json document", async () => {
   const { world, spec, bible, profile, script } = await leakingStage();
-  const r = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [
-        "src/cli.ts",
-        "stage",
-        "--spec",
-        spec,
-        "--bible",
-        bible,
-        "--profile",
-        profile,
-        "--runs",
-        world.runsDir,
-        "--candidates",
-        "1",
-        "--provider-script",
-        script,
-        "--json",
-      ],
-      { cwd: root, env: childEnv() },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const r = await cli(
+    [
+      "stage",
+      "--spec",
+      spec,
+      "--bible",
+      bible,
+      "--profile",
+      profile,
+      "--runs",
+      world.runsDir,
+      "--candidates",
+      "1",
+      "--provider-script",
+      script,
+      "--json",
+    ],
+    { env: childEnv() },
+  );
   assert.equal(r.code, 4, r.stderr);
   const doc = JSON.parse(r.stdout) as { error: { code: string; message: string } };
   assert.equal(doc.error.code, "provider_error");
@@ -179,14 +172,8 @@ test("a custom keyEnv's value is redacted on a free command, where no guard runs
   );
   approve(script);
   writeSettings({ providers: { scripted: { limit: { ...SCRIPTED_LIMIT }, keyEnv: name } } });
-  const r = await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-    execFile(
-      process.execPath,
-      ["src/cli.ts", "spend", "check", "--provider-script", script, "--json"],
-      { cwd: root, env: { ...childEnv(), [name]: value } },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
+  const r = await cli(["spend", "check", "--provider-script", script, "--json"], {
+    env: { ...childEnv(), [name]: value },
   });
   assert.match(r.stdout, new RegExp(`upstream echoed \\[redacted:${name}\\]`), r.stderr);
   assert.ok(!r.stdout.includes(value), "stdout holds the key value");

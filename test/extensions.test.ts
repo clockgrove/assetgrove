@@ -2,7 +2,7 @@ import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,33 +10,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CORE_REGISTRY } from "../src/extensions/registry.ts";
+import { type CliCallResult, cli } from "../src/testing/index.ts";
 import { syntheticProfile, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
 const fixture = fileURLToPath(new URL("./fixtures/extension-package", import.meta.url));
 const PACKAGE = "assetgrove-fixture-extension";
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], cwd: string): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      [join(root, "src", "cli.ts"), ...args],
-      { cwd, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-function doc(result: Result): Record<string, any> {
+function doc(result: CliCallResult): Record<string, any> {
   return JSON.parse(result.stdout);
 }
 
@@ -123,7 +104,7 @@ test("core registers its kinds, presets and adapters through the extension contr
 test("a listed package's kind, preset and adapter stage and pick offline", async () => {
   const { dir, marker } = await project();
   settings([PACKAGE], true);
-  const listed = await cli(["extensions", "--json"], dir);
+  const listed = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(listed.code, 0, listed.stderr);
   const fixtureExt = doc(listed)["extensions"].find((e: { name: string }) => e.name === "fixture");
   assert.equal(fixtureExt.package, PACKAGE);
@@ -133,7 +114,7 @@ test("a listed package's kind, preset and adapter stage and pick offline", async
   assert.ok(existsSync(marker));
 
   const base = await inputs(dir);
-  const staged = await cli(["stage", ...base, "--candidates", "1", "--json"], dir);
+  const staged = await cli(["stage", ...base, "--candidates", "1", "--json"], { cwd: dir });
   assert.equal(staged.code, 0, staged.stderr);
   const run = doc(staged);
   assert.equal(run["candidates"].length, 1);
@@ -144,7 +125,7 @@ test("a listed package's kind, preset and adapter stage and pick offline", async
   gitTarget(target);
   const picked = await cli(
     ["pick", "--run", run["runDir"], "--candidate", "c1", "--target", target, "--json"],
-    dir,
+    { cwd: dir },
   );
   assert.equal(picked.code, 0, picked.stderr);
   assert.equal(await readFile(join(target, "tiles.txt"), "utf8"), "tile-1\n");
@@ -157,14 +138,14 @@ test("a listed package's kind, preset and adapter stage and pick offline", async
 test("a package installed and in package.json but not listed in settings loads nothing", async () => {
   const { dir, marker } = await project();
   settings([]);
-  const listed = await cli(["extensions", "--json"], dir);
+  const listed = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(listed.code, 0, listed.stderr);
   assert.deepEqual(
     doc(listed)["extensions"].map((e: { name: string }) => e.name),
     ["core"],
   );
   // A spec naming the package's kind is refused, naming the settings file; nothing is imported.
-  const staged = await cli(["stage", ...(await inputs(dir)), "--json"], dir);
+  const staged = await cli(["stage", ...(await inputs(dir)), "--json"], { cwd: dir });
   assert.equal(staged.code, 2, staged.stderr);
   assert.equal(doc(staged)["error"].code, "extension_unavailable");
   assert.ok(doc(staged)["error"].message.includes(settingsPath));
@@ -176,7 +157,7 @@ test("a listed package whose entry the project's Git tracks is refused before im
   execFileSync("git", ["init", "-q"], { cwd: dir });
   execFileSync("git", ["add", "-f", join("node_modules", PACKAGE, "index.js")], { cwd: dir });
   settings([PACKAGE]);
-  const r = await cli(["extensions", "--json"], dir);
+  const r = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(r.code, 2, r.stderr);
   assert.equal(doc(r)["error"].code, "extension_refused");
   assert.match(doc(r)["error"].message, /tracks its entry/);
@@ -192,7 +173,7 @@ test("an entry an outer project's Git tracks is refused from a nested repository
   await mkdir(nested);
   execFileSync("git", ["init", "-q"], { cwd: nested });
   settings([PACKAGE]);
-  const r = await cli(["extensions", "--json"], nested);
+  const r = await cli(["extensions", "--json"], { cwd: nested });
   assert.equal(r.code, 2, r.stderr);
   assert.equal(doc(r)["error"].code, "extension_refused");
   assert.match(doc(r)["error"].message, /tracks its entry/);
@@ -205,7 +186,7 @@ test("an api mismatch is refused before import", async () => {
   manifest.assetgrove.api = 4;
   await writeFile(join(pkg, "package.json"), JSON.stringify(manifest));
   settings([PACKAGE]);
-  const r = await cli(["extensions", "--json"], dir);
+  const r = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(r.code, 2, r.stderr);
   assert.equal(doc(r)["error"].code, "extension_refused");
   assert.match(doc(r)["error"].message, /api 4.*speaks api 3/);
@@ -227,12 +208,12 @@ test("two packages registering one extension's ids exit 2 extension_conflict", a
     JSON.stringify({ ...manifest, name: twin }),
   );
   settings([PACKAGE, twin]);
-  const r = await cli(["extensions", "--json"], dir);
+  const r = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(r.code, 2, r.stderr);
   assert.equal(doc(r)["error"].code, "extension_conflict");
 
   settings([PACKAGE, PACKAGE]);
-  const twice = await cli(["extensions", "--json"], dir);
+  const twice = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(twice.code, 2, twice.stderr);
   assert.equal(doc(twice)["error"].code, "extension_conflict");
 });
@@ -254,7 +235,7 @@ export default function extension(context) {
 `,
   );
   settings([PACKAGE]);
-  const r = await cli(["extensions", "--json"], dir);
+  const r = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(r.code, 2, r.stderr);
   assert.equal(doc(r)["error"].code, "extension_conflict");
   assert.match(doc(r)["error"].message, /asset kind "fixture:tile" of extension "fixture"/);
@@ -263,7 +244,7 @@ export default function extension(context) {
 test("an unknown id exits 2 extension_unavailable naming the settings line", async () => {
   const { dir } = await project();
   settings(["assetgrove-no-such-extension"]);
-  const r = await cli(["extensions", "--json"], dir);
+  const r = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(r.code, 2, r.stderr);
   assert.equal(doc(r)["error"].code, "extension_unavailable");
   assert.ok(doc(r)["error"].message.includes(`extensions[0] "assetgrove-no-such-extension"`));
@@ -271,7 +252,7 @@ test("an unknown id exits 2 extension_unavailable naming the settings line", asy
 
   // An adapter of an extension the settings do not list.
   settings([], true);
-  const adapter = await cli(["extensions", "--json"], dir);
+  const adapter = await cli(["extensions", "--json"], { cwd: dir });
   assert.equal(adapter.code, 2, adapter.stderr);
   assert.equal(doc(adapter)["error"].code, "extension_unavailable");
   assert.match(doc(adapter)["error"].message, /fixture:echo/);
@@ -280,7 +261,9 @@ test("an unknown id exits 2 extension_unavailable naming the settings line", asy
 test("an extension kind's artifacts stage in a directory whose name holds no ':'", async () => {
   const { dir } = await project();
   settings([PACKAGE], true);
-  const staged = await cli(["stage", ...(await inputs(dir)), "--candidates", "1", "--json"], dir);
+  const staged = await cli(["stage", ...(await inputs(dir)), "--candidates", "1", "--json"], {
+    cwd: dir,
+  });
   assert.equal(staged.code, 0, staged.stderr);
   const run = doc(staged);
   assert.equal(run["candidates"].length, 1);
@@ -309,7 +292,7 @@ test("a spec without a kind exits 2 invalid_input from stage, --dry-run and esti
       "--json",
     ],
   ]) {
-    const r = await cli(args, dir);
+    const r = await cli(args, { cwd: dir });
     assert.equal(r.code, 2, `${args.join(" ")}: ${r.stderr}`);
     assert.equal(doc(r)["error"].code, "invalid_input", args.join(" "));
     assert.match(doc(r)["error"].message, /"kind"/);
@@ -343,7 +326,7 @@ test("a package whose import, factory or package.json fails is refused naming it
     const { dir, pkg } = await project();
     await breakIt(pkg);
     settings([PACKAGE]);
-    const r = await cli(["extensions", "--json"], dir);
+    const r = await cli(["extensions", "--json"], { cwd: dir });
     assert.equal(r.code, 2, `${what}: ${r.stderr}`);
     assert.equal(doc(r)["error"].code, "extension_refused", what);
     assert.ok(doc(r)["error"].message.includes(line), `${what}: ${doc(r)["error"].message}`);

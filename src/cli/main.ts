@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Readable, Writable } from "node:stream";
 import { EXIT, EXIT_MEANING } from "../errors.ts";
 import { InputError } from "../errors.ts";
 import { commands } from "../commands/registry.ts";
@@ -11,6 +12,7 @@ import {
   runCommand,
 } from "../commands/runner.ts";
 import { resultDocument } from "../commands/result.ts";
+import { ttyPort } from "../confirm/prompt.ts";
 import type { CommandSpec, Outcome } from "../commands/types.ts";
 import { WORK_ITEM_ENV } from "../spend.ts";
 
@@ -51,11 +53,23 @@ function version(): string {
   return pkg.version;
 }
 
+/** The streams one CLI run reads and writes; a stream whose `isTTY` is true is a terminal. */
+export interface CliIo {
+  stdout: Writable;
+  stderr: Writable;
+  stdin: Readable;
+}
+
+const isTTY = (stream: Readable | Writable): boolean =>
+  (stream as { isTTY?: boolean }).isTTY === true;
+
+const line = (stream: Writable, text: string): void => void stream.write(`${text}\n`);
+
 /** Prints an outcome: the result document with --json, else the human text; returns the exit. */
-function emit(json: boolean, command: string | null, outcome: Outcome): number {
-  if (outcome.error) console.error(outcome.error.message);
-  if (json) console.log(JSON.stringify(resultDocument(command, outcome), null, 2));
-  else if (outcome.human) console.log(outcome.human);
+function emit(io: CliIo, json: boolean, command: string | null, outcome: Outcome): number {
+  if (outcome.error) line(io.stderr, outcome.error.message);
+  if (json) line(io.stdout, JSON.stringify(resultDocument(command, outcome), null, 2));
+  else if (outcome.human) line(io.stdout, outcome.human);
   return outcome.exitCode;
 }
 
@@ -63,17 +77,36 @@ function emit(json: boolean, command: string | null, outcome: Outcome): number {
  * The commands help lists: a slot command only when the settings load an extension that fills its
  * slot. Settings or extensions that cannot load leave core's commands alone.
  */
-async function listedCommands(): Promise<CommandSpec[]> {
+async function listedCommands(stderr: Writable): Promise<CommandSpec[]> {
   try {
-    const ctx = await createRunContext({ log: () => {} });
+    const ctx = await createRunContext({ log: () => {}, packLog: (m) => line(stderr, m) });
     return availableCommands(commands, ctx.extensions);
   } catch {
     return availableCommands(commands, undefined);
   }
 }
 
-/** Runs one command line and returns its exit code. */
-export async function main(argv: string[]): Promise<number> {
+/**
+ * Runs one command line on the streams given and returns its exit code: what the process does
+ * (`src/cli.ts`) and what a test runs in process (`cli()` in src/testing). The inline prompt is
+ * built only when stdin and stderr are both TTYs. An error nothing else handled is written to
+ * stderr and exits `internal_error`.
+ */
+export async function run(argv: readonly string[], io: CliIo): Promise<number> {
+  try {
+    return await dispatch([...argv], io);
+  } catch (error) {
+    line(io.stderr, error instanceof Error ? error.message : String(error));
+    return EXIT.internal_error;
+  }
+}
+
+/** Runs one command line on the process's own streams and returns its exit code. */
+export function main(argv: string[]): Promise<number> {
+  return run(argv, { stdout: process.stdout, stderr: process.stderr, stdin: process.stdin });
+}
+
+async function dispatch(argv: string[], io: CliIo): Promise<number> {
   const json = argv.includes("--json");
   // A two-word command (`runs list`) is named by its first two words. One whose second word is a
   // flag (`pick --batch`) is named by its first word and that flag anywhere after it, as any flag.
@@ -91,17 +124,17 @@ export async function main(argv: string[]): Promise<number> {
         ? [`${argv[0]} ${argv[flagged + 1]}`, ...argv.slice(1).filter((_, i) => i !== flagged)]
         : argv;
   if (first === undefined) {
-    console.error(mainUsage());
+    line(io.stderr, mainUsage());
     return EXIT.invalid_input;
   }
   if (first === "--help" || first === "-h" || first === "help") {
-    const listed = await listedCommands();
+    const listed = await listedCommands(io.stderr);
     const usage = mainUsage(listed);
     const fields = { usage, commands: listed.map((c) => c.name) };
-    return emit(json, null, { exitCode: 0, fields, human: usage });
+    return emit(io, json, null, { exitCode: 0, fields, human: usage });
   }
   if (first === "--version") {
-    console.log(version());
+    line(io.stdout, version());
     return 0;
   }
   const spec = commands.find((c) => c.name === first);
@@ -111,15 +144,20 @@ export async function main(argv: string[]): Promise<number> {
     const { args, help } = parseCommandLine(spec, rest);
     if (help) {
       const usage = commandUsage(spec);
-      return emit(json, name, { exitCode: 0, fields: { usage }, human: usage });
+      return emit(io, json, name, { exitCode: 0, fields: { usage }, human: usage });
     }
+    const prompt =
+      isTTY(io.stdin) && isTTY(io.stderr)
+        ? ttyPort(io.stdin as NodeJS.ReadStream, io.stderr as NodeJS.WriteStream)
+        : undefined;
     const ctx = await createRunContext({
-      log: (m) => console.error(m),
-      interactive: true,
+      log: (m) => line(io.stderr, m),
+      packLog: (m) => line(io.stderr, m),
+      ...(prompt !== undefined && { prompt }),
       ...settingsScope(args),
     });
-    return emit(json, name, await runCommand(spec, args, ctx));
+    return emit(io, json, name, await runCommand(spec, args, ctx));
   } catch (error) {
-    return emit(json, name, errorOutcome(error));
+    return emit(io, json, name, errorOutcome(error));
   }
 }

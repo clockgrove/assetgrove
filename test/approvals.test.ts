@@ -28,6 +28,7 @@ import { recordOf, writeConfirmation } from "../src/confirm/index.ts";
 import { runCommand } from "../src/commands/runner.ts";
 import type { ConfirmPort, ConfirmRequest } from "../src/confirm/prompt.ts";
 import { loadSettings } from "../src/settings.ts";
+import { cli, type CliCallResult } from "../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 // These tests ask a person: attended settings, where an approval record counts.
@@ -39,27 +40,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const passingScript = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function cli(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
-}
-
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
-function doc(result: Result): Record<string, any> {
+function doc(result: CliCallResult): Record<string, any> {
   return JSON.parse(result.stdout);
 }
 
@@ -403,7 +385,7 @@ test("an approved validator runs without any key variable, and its output is red
   const saved = { [gateway]: process.env[gateway], [own]: process.env[own] };
   process.env[gateway] = gatewayValue;
   process.env[own] = ownValue;
-  let picked: Result;
+  let picked: CliCallResult;
   try {
     picked = await pick();
   } finally {
@@ -471,7 +453,7 @@ test("on Windows a bare program name resolves through PATH only, and one found o
     }
     console.log(JSON.stringify(out));
   `;
-  const result = await new Promise<Result>((done) => {
+  const result = await new Promise<CliCallResult>((done) => {
     execFile(
       process.execPath,
       ["--input-type=module", "--eval", code],

@@ -4,7 +4,7 @@
  */
 import { checkEnvironment, envUses } from "../env.ts";
 import type { Env } from "../env.ts";
-import { ttyPort } from "../confirm/prompt.ts";
+import type { ConfirmPort } from "../confirm/prompt.ts";
 import { loadExtensions } from "../extensions/registry.ts";
 import { createProviders } from "../providers/adapter.ts";
 import { registerKeyEnv } from "../redact.ts";
@@ -25,8 +25,10 @@ export interface ContextOptions {
   providerScript?: string;
   /** The server's --work-item, given to every tool call that names none. */
   workItem?: string;
-  /** True for the CLI: a person at a TTY (stdin and stderr) can be asked inline. */
-  interactive?: boolean;
+  /** The CLI's inline prompt, given when a person at a TTY (stdin and stderr) can be asked. */
+  prompt?: ConfirmPort;
+  /** Where each pack's `context.log` writes its lines; this process's stderr when absent. */
+  packLog?: (line: string) => void;
 }
 
 /**
@@ -99,7 +101,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...(options.inputs && { inputs: options.inputs }),
   });
   // Extensions first: a listed package that cannot load refuses (exit 2) before anything else.
-  const extensions = await loadExtensions(settings, options.cwd ?? process.cwd());
+  const extensions = await loadExtensions(settings, options.cwd ?? process.cwd(), options.packLog);
   // Each provider is made by its adapter now, so an adapter-aware refusal (an unknown adapter, a
   // baseURL the adapter does not take) exits 2 settings_invalid before any command runs.
   const configured = createProviders(settings, {
@@ -112,7 +114,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...configured.flatMap((c) => (c.keyEnv !== undefined ? [c.keyEnv] : [])),
     ...extensions.adapters.flatMap((a) => (a.defaultKeyEnv !== undefined ? [a.defaultKeyEnv] : [])),
   ]);
-  const prompt = options.interactive ? ttyPort() : undefined;
+  const prompt = options.prompt;
   return {
     settings,
     extensions,

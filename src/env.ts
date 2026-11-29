@@ -248,3 +248,21 @@ export function isolateForSettings(settingsPath: string, env: Env = process.env)
     }
   };
 }
+
+/**
+ * Replaces the variables of `env` (the process environment) with `next`'s, in place, or keeps them
+ * when `next` is absent; returns a function that puts back what `env` held before. The test kit's
+ * `cli()` (src/testing/cli.ts) runs one command line in process so.
+ */
+export function replaceEnv(next: Env | undefined, env: Env = process.env): () => void {
+  const saved = { ...env };
+  const assign = (values: Env) => {
+    for (const name of Object.keys(env)) if (!(name in values)) delete env[name];
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) delete env[name];
+      else env[name] = value;
+    }
+  };
+  if (next !== undefined) assign({ ...next });
+  return () => assign(saved);
+}
