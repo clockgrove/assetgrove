@@ -78,6 +78,8 @@
     "@gltf-transform/core": "4.5.1",
     "@modelcontextprotocol/server": "2.4.0",
     "ai": "7.0.173",
+    "ajv": "8.18.0",
+    "ajv-formats": "3.0.1",
     "ase-parser": "0.0.19",
     "asn1js": "4.0.0",
     "gltf-validator": "2.0.0-dev.3.10",

@@ -1,4 +1,3 @@
-import { serveMcp } from "../mcp.ts";
 import { defineCommand } from "./types.ts";
 
 interface McpArgs {
@@ -46,6 +45,8 @@ settings' environment.allow does not list. With --read-only, registers only read
   },
   effect: { readOnly: false, spends: "conditional", writes: "target" },
   async run(args, ctx) {
+    // The MCP server module is imported here, so start-up never loads the MCP SDK.
+    const { serveMcp } = await import("../mcp.ts");
     // Decision-call log lines go to stderr; stdout carries only JSON-RPC.
     await serveMcp(
       {

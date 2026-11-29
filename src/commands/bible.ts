@@ -1,5 +1,4 @@
 import { InputError } from "../errors.ts";
-import { generationTool } from "../mcp.ts";
 import { defineCommand } from "./types.ts";
 
 interface BibleArgs {
@@ -36,6 +35,8 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
   async run(args) {
     if (!args.action || !["describe", "preset"].includes(args.action))
       throw new InputError("bible requires describe or preset; init sets up a project");
+    // The MCP server module is imported here, so start-up never loads the MCP SDK.
+    const { generationTool } = await import("../mcp.ts");
     const result = await generationTool(`bible_${args.action}`, {
       bible: args.bible,
       preset: args.preset,

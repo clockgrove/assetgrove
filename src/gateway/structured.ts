@@ -3,7 +3,6 @@
  * vision or decision call, the request ID of a result, and a typed decision through the AI SDK's
  * structured output (`Output.object`), recorded with `decisionSource: "structured-output"`.
  */
-import { generateText, Output } from "ai";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
 import { ProviderError } from "../errors.ts";
@@ -73,6 +72,7 @@ export async function decideStructured(
         : `${q.instructions}\nAnswer with probability, from 0 to 1, that this holds.` +
           `${q.whenTrue !== undefined ? ` True means: ${q.whenTrue}.` : ""}` +
           `${q.whenFalse !== undefined ? ` False means: ${q.whenFalse}.` : ""}`;
+  const { generateText, Output } = await import("ai");
   const result = await guard("decide", () =>
     generateText({
       model,

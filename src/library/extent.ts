@@ -10,7 +10,6 @@
  */
 import { readFile } from "node:fs/promises";
 import { read as readKtx2 } from "ktx-parse";
-import { parseBuffer } from "music-metadata";
 import { InputError } from "../errors.ts";
 import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
@@ -112,6 +111,8 @@ export async function versionExtent(asset: LoadedAsset, version: Version): Promi
     }
     return extent;
   }
+  // Imported on first use, so a process that measures no audio never loads it.
+  const { parseBuffer } = await import("music-metadata");
   try {
     const { format } = await parseBuffer(bytes, undefined, { duration: true, skipCovers: true });
     if (typeof format.duration === "number" && Number.isFinite(format.duration)) {

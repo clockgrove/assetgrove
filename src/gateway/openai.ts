@@ -1,5 +1,4 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { generateImage, generateText } from "ai";
+import type { createOpenAI } from "@ai-sdk/openai";
 import { ProviderError } from "../errors.ts";
 import { providerFailure } from "./failure.ts";
 import type {
@@ -43,7 +42,8 @@ type Client = ReturnType<typeof createOpenAI>;
  */
 export class OpenAIProvider implements GenerationProvider {
   readonly billing: Billing;
-  readonly #client: Client | undefined;
+  readonly #apiKey: string | undefined;
+  #client: Client | undefined;
   readonly #keyEnv: string;
 
   constructor(options: {
@@ -52,18 +52,20 @@ export class OpenAIProvider implements GenerationProvider {
     billing: Omit<Billing, "hosts" | "readLimit">;
   }) {
     this.#keyEnv = options.keyEnv ?? "OPENAI_API_KEY";
-    this.#client =
-      options.apiKey !== undefined && options.apiKey !== ""
-        ? createOpenAI({ apiKey: options.apiKey, baseURL: OPENAI_BASE_URL })
-        : undefined;
+    this.#apiKey = options.apiKey !== "" ? options.apiKey : undefined;
     this.billing = { ...options.billing, hosts: [new URL(OPENAI_BASE_URL).host] };
   }
 
-  #clientFor(label: string): Client {
-    if (this.#client === undefined)
+  /** The SDK is imported on first use, so a process that never calls OpenAI never loads it. */
+  async #clientFor(label: string): Promise<Client> {
+    if (this.#apiKey === undefined)
       throw new ProviderError(
         `openai ${label}: ${this.#keyEnv} is not set; the OpenAI key must come from the environment`,
       );
+    if (this.#client === undefined) {
+      const { createOpenAI } = await import("@ai-sdk/openai");
+      this.#client ??= createOpenAI({ apiKey: this.#apiKey, baseURL: OPENAI_BASE_URL });
+    }
     return this.#client;
   }
 
@@ -76,7 +78,8 @@ export class OpenAIProvider implements GenerationProvider {
   }
 
   async generateImage(req: ImageRequest): Promise<ImageResult> {
-    const model = this.#clientFor("image").image(req.model);
+    const model = (await this.#clientFor("image")).image(req.model);
+    const { generateImage } = await import("ai");
     const result = await this.#guard("image", () =>
       generateImage({
         model,
@@ -104,7 +107,8 @@ export class OpenAIProvider implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
-    const model = this.#clientFor("vision")(req.model);
+    const model = (await this.#clientFor("vision"))(req.model);
+    const { generateText } = await import("ai");
     const result = await this.#guard("vision", () =>
       generateText({
         model,
@@ -123,7 +127,7 @@ export class OpenAIProvider implements GenerationProvider {
 
   /** A typed decision through structured output (src/gateway/structured.ts). */
   async decide(req: DecisionRequest): Promise<DecisionResult> {
-    const model = this.#clientFor("decide")(req.model);
+    const model = (await this.#clientFor("decide"))(req.model);
     return decideStructured(
       "openai",
       model,

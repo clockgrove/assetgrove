@@ -1,4 +1,5 @@
-import { createGateway, embed, experimental_decide, generateImage, generateText } from "ai";
+import type * as Ai from "ai";
+import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
 import type {
@@ -76,7 +77,9 @@ async function retryRateLimited<T>(call: () => Promise<T>): Promise<T> {
  */
 export class VercelGateway implements GenerationProvider {
   readonly billing: Billing;
-  readonly #gateway: Gateway | undefined;
+  readonly #apiKey: string | undefined;
+  readonly #baseURL: string;
+  #gateway: Gateway | undefined;
   readonly #keyEnv: string;
 
   /**
@@ -92,10 +95,8 @@ export class VercelGateway implements GenerationProvider {
   }) {
     const baseURL = options.baseURL ?? GATEWAY_BASE_URL;
     this.#keyEnv = options.keyEnv ?? "AI_GATEWAY_API_KEY";
-    this.#gateway =
-      options.apiKey !== undefined && options.apiKey !== ""
-        ? createGateway({ apiKey: options.apiKey, baseURL })
-        : undefined;
+    this.#apiKey = options.apiKey !== "" ? options.apiKey : undefined;
+    this.#baseURL = baseURL;
     this.billing = {
       adapter: "vercel-ai-gateway",
       providerId: "vercel-ai-gateway",
@@ -112,18 +113,27 @@ export class VercelGateway implements GenerationProvider {
   /** The base URL the SDK is given when settings name none. */
   static readonly defaultBaseURL = GATEWAY_BASE_URL;
 
-  #client(label: string): Gateway {
-    if (this.#gateway === undefined)
+  /**
+   * The `ai` SDK and the gateway client. The SDK is imported on first use, so a process that never
+   * calls the gateway never loads it.
+   */
+  async #client(label: string): Promise<{ gateway: Gateway; ai: typeof Ai }> {
+    if (this.#apiKey === undefined)
       throw new ProviderError(
         `gateway ${label}: ${this.#keyEnv} is not set; the gateway key must come from the environment`,
       );
-    return this.#gateway;
+    const ai = await import("ai");
+    this.#gateway ??= ai.createGateway({ apiKey: this.#apiKey, baseURL: this.#baseURL });
+    return { gateway: this.#gateway, ai };
   }
 
-  async #guard<T>(label: string, call: (gateway: Gateway) => Promise<T>): Promise<T> {
-    const gateway = this.#client(label);
+  async #guard<T>(
+    label: string,
+    call: (gateway: Gateway, ai: typeof Ai) => Promise<T>,
+  ): Promise<T> {
+    const { gateway, ai } = await this.#client(label);
     try {
-      return await call(gateway);
+      return await call(gateway, ai);
     } catch (error) {
       throw providerFailure("gateway", label, error);
     }
@@ -146,10 +156,11 @@ export class VercelGateway implements GenerationProvider {
    */
   async generationCost(requestId: string): Promise<number | null | undefined> {
     if (!requestId.startsWith("gen_")) return null;
-    if (this.#gateway === undefined) return undefined;
+    if (this.#apiKey === undefined) return undefined;
+    const { gateway } = await this.#client("generation");
     let info: { totalCost?: unknown };
     try {
-      info = await this.#gateway.getGenerationInfo({ id: requestId });
+      info = await gateway.getGenerationInfo({ id: requestId });
     } catch (error) {
       const status = (error as { statusCode?: unknown }).statusCode;
       return status === 400 || status === 401 || status === 403 ? null : undefined;
@@ -158,8 +169,8 @@ export class VercelGateway implements GenerationProvider {
   }
 
   async generateImage(req: ImageRequest): Promise<ImageResult> {
-    const result = await this.#guard("image", (gateway) =>
-      generateImage({
+    const result = await this.#guard("image", (gateway, ai) =>
+      ai.generateImage({
         model: gateway.imageModel(req.model),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,
@@ -191,8 +202,8 @@ export class VercelGateway implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
-    const result = await this.#guard("vision", (gateway) =>
-      generateText({
+    const result = await this.#guard("vision", (gateway, ai) =>
+      ai.generateText({
         model: gateway.languageModel(req.model),
         maxRetries: 0,
         messages: [
@@ -242,9 +253,9 @@ export class VercelGateway implements GenerationProvider {
                 ...(q.whenFalse !== undefined && { false: q.whenFalse }),
               },
             };
-    const result = await this.#guard("decide", (gateway) =>
+    const result = await this.#guard("decide", (gateway, ai) =>
       retryRateLimited(() =>
-        experimental_decide({
+        ai.experimental_decide({
           model: gateway.decisionModel(req.model),
           state: [
             { type: "text", text: req.prompt },
@@ -328,8 +339,8 @@ export class VercelGateway implements GenerationProvider {
               ],
             },
           };
-    const result = await this.#guard("embed", (gateway) =>
-      embed({
+    const result = await this.#guard("embed", (gateway, ai) =>
+      ai.embed({
         model: gateway.embeddingModel(req.model),
         value: "text" in req.input ? req.input.text : "",
         dimensions: req.dimensions,

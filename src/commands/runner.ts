@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
-import { fromJsonSchema } from "@modelcontextprotocol/server";
+import type { ValidateFunction } from "ajv";
+import type { Ajv2020 } from "ajv/dist/2020.js";
 import { SettingsError } from "../env.ts";
 import { EXIT, InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
@@ -103,9 +104,36 @@ export function parseCommandLine(spec: CommandSpec, argv: string[]): { args: Arg
   return { args, help };
 }
 
+let ajv: Ajv2020 | undefined;
+
+/**
+ * The input schema's validator: AJV's 2020-12 engine with ajv-formats, built as the MCP SDK builds
+ * its default validator (the versions it bundles, its options and its `errorsText` message), so
+ * the CLI and MCP refuse the same input with the same words. Imported on first use, so commands
+ * that validate nothing never load it.
+ */
+async function inputValidator(schema: CommandSpec["input"]): Promise<ValidateFunction> {
+  if (ajv === undefined) {
+    const [{ Ajv2020 }, formats] = await Promise.all([
+      import("ajv/dist/2020.js"),
+      import("ajv-formats"),
+    ]);
+    // ajv-formats is CommonJS: its plugin is both module.exports and module.exports.default.
+    const addFormats = formats.default.default;
+    ajv ??= new Ajv2020({
+      strict: false,
+      validateFormats: true,
+      validateSchema: false,
+      allErrors: true,
+    });
+    addFormats(ajv);
+  }
+  return ajv.compile(schema);
+}
+
 /**
  * Checks a command's input: every required option present and not empty, then the whole object
- * against the spec's input schema through the MCP SDK's JSON Schema validator.
+ * against the spec's input schema through the JSON Schema validator the MCP SDK uses.
  */
 export async function validateArgs(spec: CommandSpec, args: Args): Promise<void> {
   const missing = (spec.input.required ?? []).filter(
@@ -116,11 +144,9 @@ export async function validateArgs(spec: CommandSpec, args: Args): Promise<void>
       `missing required option ${missing.map((n) => `--${flagName(n)}`).join(", ")}`,
     );
   }
-  const result = await fromJsonSchema<Args>(spec.input)["~standard"].validate(args);
-  if (result.issues) {
-    throw new InputError(
-      `invalid ${spec.name} input: ${result.issues.map((i) => i.message).join("; ")}`,
-    );
+  const validate = await inputValidator(spec.input);
+  if (!validate(args)) {
+    throw new InputError(`invalid ${spec.name} input: ${ajv!.errorsText(validate.errors)}`);
   }
 }
 

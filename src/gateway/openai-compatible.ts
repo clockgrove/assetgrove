@@ -1,5 +1,5 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateImage, generateText } from "ai";
+import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import type * as Ai from "ai";
 import { providerFailure } from "./failure.ts";
 import type {
   Billing,
@@ -23,20 +23,31 @@ type Client = ReturnType<typeof createOpenAICompatible>;
  */
 export class OpenAICompatibleProvider implements GenerationProvider {
   readonly billing: Billing;
-  readonly #client: Client;
+  readonly #options: Parameters<typeof createOpenAICompatible>[0];
+  #client: Client | undefined;
 
   constructor(options: {
     baseURL: string;
     apiKey?: string;
     billing: Omit<Billing, "hosts" | "readLimit">;
   }) {
-    this.#client = createOpenAICompatible({
+    this.#options = {
       name: "openai-compatible",
       baseURL: options.baseURL,
       supportsStructuredOutputs: true,
       ...(options.apiKey !== undefined && { apiKey: options.apiKey }),
-    });
+    };
     this.billing = { ...options.billing, hosts: [new URL(options.baseURL).host] };
+  }
+
+  /** The SDK is imported on first use, so a process that never calls the endpoint never loads it. */
+  async #sdk(): Promise<{ client: Client; ai: typeof Ai }> {
+    const [{ createOpenAICompatible }, ai] = await Promise.all([
+      import("@ai-sdk/openai-compatible"),
+      import("ai"),
+    ]);
+    this.#client ??= createOpenAICompatible(this.#options);
+    return { client: this.#client, ai };
   }
 
   async #guard<T>(label: string, call: () => Promise<T>): Promise<T> {
@@ -48,9 +59,10 @@ export class OpenAICompatibleProvider implements GenerationProvider {
   }
 
   async generateImage(req: ImageRequest): Promise<ImageResult> {
+    const { client, ai } = await this.#sdk();
     const result = await this.#guard("image", () =>
-      generateImage({
-        model: this.#client.imageModel(req.model),
+      ai.generateImage({
+        model: client.imageModel(req.model),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,
         prompt:
@@ -71,9 +83,10 @@ export class OpenAICompatibleProvider implements GenerationProvider {
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
+    const { client, ai } = await this.#sdk();
     const result = await this.#guard("vision", () =>
-      generateText({
-        model: this.#client.chatModel(req.model),
+      ai.generateText({
+        model: client.chatModel(req.model),
         maxRetries: 0,
         messages: userMessage(req.prompt, req.images),
         ...(req.providerOptions !== undefined && {
@@ -85,12 +98,10 @@ export class OpenAICompatibleProvider implements GenerationProvider {
   }
 
   /** A typed decision through structured output (src/gateway/structured.ts). */
-  decide(req: DecisionRequest): Promise<DecisionResult> {
-    return decideStructured(
-      "openai-compatible",
-      this.#client.chatModel(req.model),
-      req,
-      (label, call) => this.#guard(label, call),
+  async decide(req: DecisionRequest): Promise<DecisionResult> {
+    const { client } = await this.#sdk();
+    return decideStructured("openai-compatible", client.chatModel(req.model), req, (label, call) =>
+      this.#guard(label, call),
     );
   }
 }
