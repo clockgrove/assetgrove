@@ -27,6 +27,8 @@ export interface ContextOptions {
   workItem?: string;
   /** The CLI's inline prompt, given when a person at a TTY (stdin and stderr) can be asked. */
   prompt?: ConfirmPort;
+  /** Where each pack's `context.log` writes its lines; this process's stderr when absent. */
+  packLog?: (line: string) => void;
 }
 
 /**
@@ -99,7 +101,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...(options.inputs && { inputs: options.inputs }),
   });
   // Extensions first: a listed package that cannot load refuses (exit 2) before anything else.
-  const extensions = await loadExtensions(settings, options.cwd ?? process.cwd());
+  const extensions = await loadExtensions(settings, options.cwd ?? process.cwd(), options.packLog);
   // Each provider is made by its adapter now, so an adapter-aware refusal (an unknown adapter, a
   // baseURL the adapter does not take) exits 2 settings_invalid before any command runs.
   const configured = createProviders(settings, {

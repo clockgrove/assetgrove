@@ -77,9 +77,9 @@ function emit(io: CliIo, json: boolean, command: string | null, outcome: Outcome
  * The commands help lists: a slot command only when the settings load an extension that fills its
  * slot. Settings or extensions that cannot load leave core's commands alone.
  */
-async function listedCommands(): Promise<CommandSpec[]> {
+async function listedCommands(stderr: Writable): Promise<CommandSpec[]> {
   try {
-    const ctx = await createRunContext({ log: () => {} });
+    const ctx = await createRunContext({ log: () => {}, packLog: (m) => line(stderr, m) });
     return availableCommands(commands, ctx.extensions);
   } catch {
     return availableCommands(commands, undefined);
@@ -128,7 +128,7 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
     return EXIT.invalid_input;
   }
   if (first === "--help" || first === "-h" || first === "help") {
-    const listed = await listedCommands();
+    const listed = await listedCommands(io.stderr);
     const usage = mainUsage(listed);
     const fields = { usage, commands: listed.map((c) => c.name) };
     return emit(io, json, null, { exitCode: 0, fields, human: usage });
@@ -152,6 +152,7 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
         : undefined;
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
+      packLog: (m) => line(io.stderr, m),
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args),
     });

@@ -51,13 +51,15 @@ const ALLOWED = [
 
 /**
  * The functions in src/env.ts that index the environment by a name they are given, or (for
- * `isolateForSettings`, as for `refusedVariables`) by each of `REFUSED_VARIABLES`.
+ * `isolateForSettings`, as for `refusedVariables`) by each of `REFUSED_VARIABLES`, or (for
+ * `replaceEnv`) by each name of the environment it is given.
  */
 const DYNAMIC_READERS = new Set([
   "refusedVariables",
   "keyValue",
   "windowsSearchPath",
   "isolateForSettings",
+  "replaceEnv",
 ]);
 
 function files(dir: string, pattern: RegExp): string[] {

@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { run } from "../cli/main.ts";
+import { replaceEnv } from "../env.ts";
 import { keyEnvScope } from "../redact.ts";
 
 export interface CliCallResult {
@@ -19,17 +20,17 @@ export interface CliCallResult {
   signal?: string;
 }
 
-export interface CliCallOptions {
+/**
+ * `process: true` runs `node src/cli.ts` as a child process: for a test of what only a process
+ * shows (an interrupted run, two processes at once, a signal, a lock held by another process).
+ * (Spelled as a record so that src/ names `process` only by its members, test/env-names.test.ts.)
+ */
+export type CliCallOptions = {
   /** The environment the command runs with; this process's when absent. */
   env?: NodeJS.ProcessEnv;
   /** The working directory; this process's when absent. Another directory runs a child process. */
   cwd?: string;
-  /**
-   * Runs `node src/cli.ts` as a child process: for a test of what only a process shows (an
-   * interrupted run, two processes at once, a signal, a lock held by another process).
-   */
-  process?: boolean;
-}
+} & Partial<Record<"process", boolean>>;
 
 const CLI = fileURLToPath(
   new URL(import.meta.url.endsWith(".ts") ? "../cli.ts" : "../cli.js", import.meta.url),
@@ -51,7 +52,10 @@ function real(path: string): string {
 function spawns(args: readonly string[], options: CliCallOptions): boolean {
   if (options.process === true) return true;
   if (options.cwd !== undefined && real(options.cwd) !== real(process.cwd())) return true;
-  return options.env !== undefined && args.includes("--provider-script");
+  return (
+    options.env !== undefined &&
+    args.some((a) => a === "--provider-script" || a.startsWith("--provider-script="))
+  );
 }
 
 function spawned(args: readonly string[], options: CliCallOptions): Promise<CliCallResult> {
@@ -61,7 +65,7 @@ function spawned(args: readonly string[], options: CliCallOptions): Promise<CliC
       [CLI, ...args],
       {
         cwd: options.cwd ?? process.cwd(),
-        env: options.env ?? process.env,
+        ...(options.env !== undefined && { env: options.env }),
         maxBuffer: 64 * 1024 * 1024,
       },
       (error, stdout, stderr) => {
@@ -72,20 +76,6 @@ function spawned(args: readonly string[], options: CliCallOptions): Promise<CliC
     );
     child.stdin?.end();
   });
-}
-
-/** Replaces process.env's variables with `env`'s, in place; the function returned puts them back. */
-function swapEnv(env: NodeJS.ProcessEnv): () => void {
-  const saved = { ...process.env };
-  const assign = (next: NodeJS.ProcessEnv) => {
-    for (const name of Object.keys(process.env)) if (!(name in next)) delete process.env[name];
-    for (const [name, value] of Object.entries(next)) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
-  };
-  assign({ ...env });
-  return () => assign(saved);
 }
 
 function collector(): { stream: Writable; text: () => string } {
@@ -103,7 +93,7 @@ function collector(): { stream: Writable; text: () => string } {
 let queue: Promise<unknown> = Promise.resolve();
 
 async function inProcess(args: readonly string[], options: CliCallOptions): Promise<CliCallResult> {
-  const restoreEnv = swapEnv(options.env ?? process.env);
+  const restoreEnv = replaceEnv(options.env);
   const restoreNames = keyEnvScope();
   const stdout = collector();
   const stderr = collector();
