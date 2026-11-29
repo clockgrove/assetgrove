@@ -428,11 +428,7 @@ test("a variant set's second hand-off has Godot import its two new WAVs one afte
     ),
   ].map((m) => (m[1] !== undefined ? `start ${m[1]}` : `end ${m[2]}`));
   const wavs = ["res://audio/step-01.wav", "res://audio/step-02.wav"];
-  assert.deepEqual(
-    [...new Set(imports.map((line) => line.split(" ")[1]))].sort(),
-    wavs,
-    output,
-  );
+  assert.deepEqual([...new Set(imports.map((line) => line.split(" ")[1]))].sort(), wavs, output);
   // One at a time: each import ends before the next one starts.
   const order = imports.map((line) => line.split(" ")[1]!).filter((_, i) => i % 2 === 0);
   assert.deepEqual(
