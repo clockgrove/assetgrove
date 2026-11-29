@@ -8,6 +8,8 @@ import { InputError } from "../src/errors.ts";
 import {
   checkIndexPaths,
   escapeText,
+  logLinesFor,
+  logLinks,
   logEntriesFromReview,
   normalizeLog,
   parseIndex,
@@ -289,4 +291,24 @@ test("an index row that leaves the library root is refused", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("indexes and logs read CRLF text as they read LF text", () => {
+  const crlf = (text: string) => text.replaceAll("\n", "\r\n");
+  const index = renderIndex({
+    name: "props",
+    root: { game: "my-game" },
+    folders: ["a"],
+    assets: ASSETS,
+  });
+  const parsed = parseIndex(index, "index.md");
+  assert.equal(parsed.assets.find((a) => a.id === "key")?.description, "Old.");
+  assert.deepEqual(parseIndex(crlf(index), "index.md"), parsed);
+  const log = renderLog(ENTRIES);
+  assert.equal(normalizeLog(crlf(log)), normalizeLog(log));
+  const ids = new Set([ASSET.id]);
+  const lines = logLinesFor(log, ids);
+  assert.ok(lines.length > 0);
+  assert.deepEqual(logLinesFor(crlf(log), ids), lines);
+  assert.deepEqual(logLinks(crlf(log)), logLinks(log));
 });

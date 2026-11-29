@@ -43,7 +43,7 @@ function fresh() {
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: project.dir, stdio: "ignore" });
   const profilePath = join(profiles, `profile-${projects.length}.json`);
-  const run = async (project_: string) => {
+  const run = async (project_: string, target = project.dir) => {
     const handoff = ["godot:sprite-frames", "godot:gltf"].map((preset) => ({
       preset,
       options: { project: project_ },
@@ -51,7 +51,7 @@ function fresh() {
     writeFileSync(profilePath, JSON.stringify(sampleProfile({ handoff: handoff as never })));
     return project.run(
       "doctor",
-      { profile: profilePath, target: project.dir },
+      { profile: profilePath, target },
       { extensions: [godotExtension] },
     );
   };
@@ -92,7 +92,7 @@ test("a broken project is reported with exact paths and corrections, and left un
   put("game/scripts/gone.gd.uid", "uid://orphan1\n");
   put("game/art/missing.png.import", importFile("uid://missingpng"));
   put("game/art/hero.png", samplePng());
-  put("game/art/hero.png.import", importFile("uid://hero1"));
+  put("game/art/hero.png.import", importFile("uid://hero1").replaceAll("\n", "\r\n"));
   put(
     "game/scenes/main.tscn",
     scene(
@@ -100,7 +100,7 @@ test("a broken project is reported with exact paths and corrections, and left un
       '[ext_resource type="Texture2D" uid="uid://oldhero" path="res://art/hero.png" id="1"]',
       // An LFS pointer's UID cannot be read, so the reference is not called an orphan.
       '[ext_resource type="PackedScene" uid="uid://level1" path="res://levels/level.tscn" id="2"]',
-    ),
+    ).replaceAll("\n", "\r\n"),
   );
   put("game/art/hero2.png", samplePng());
   put(
@@ -238,6 +238,13 @@ test("files outside the project folder are not reported, and a target without pr
   const before = hashAll(project.dir);
   assert.deepEqual(findingsOf(await run("game")), []);
   assert.deepEqual(hashAll(project.dir), before);
+  const typed = join(profiles, `via-${projects.length}`);
+  symlinkSync(project.dir, typed, "junction");
+  assert.deepEqual(findingsOf(await run("game", typed)), []);
+  assert.deepEqual(
+    findingsOf(await run("other", typed)).map((f) => f.path),
+    ["other/orphan.gd.uid"],
+  );
   const none = await run("nowhere");
   assert.deepEqual(findingsOf(none), []);
   const reported = findingsOf(await run("other"));
