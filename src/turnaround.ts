@@ -195,6 +195,25 @@ function cellShape(layout: TurnaroundLayout, routeSize: string | undefined): str
     : `taller than wide, ${ratio} (width:height)`;
 }
 
+/**
+ * The cells in pixels, from the layout's size or else the route's: each cell's size, where the
+ * invisible borders between cells fall, and the box inside each cell a figure keeps to with
+ * `CELL_MARGIN` clear on every side. None when no size is known.
+ */
+function cellGeometry(layout: TurnaroundLayout, routeSize: string | undefined): string | undefined {
+  const match = /^(\d+)x(\d+)$/.exec(layout.size ?? routeSize ?? "");
+  if (!match) return undefined;
+  const width = Math.floor(Number(match[1]) / layout.columns);
+  const height = Math.floor(Number(match[2]) / layout.rows);
+  const borders = (count: number, step: number, axis: string) =>
+    Array.from({ length: count - 1 }, (_, i) => (i + 1) * step).map((v) => `${axis} = ${v}`);
+  const lines = [...borders(layout.columns, width, "x"), ...borders(layout.rows, height, "y")].join(
+    ", ",
+  );
+  const inner = (v: number) => Math.round(v * (1 - 2 * CELL_MARGIN));
+  return `The sheet is ${match[1]} x ${match[2]} px; each cell is exactly ${width} x ${height} px, the invisible borders between cells at ${lines} px. Keep each figure inside the central ${inner(width)} x ${inner(height)} px of its own cell, never crossing a border.`;
+}
+
 /** The subject's kind as the bible declares it; a character when it declares none. */
 export function subjectKind(bible: StyleBible, subject: string): SubjectKind {
   return bible.subjects?.[subject]?.kind ?? "character";
@@ -216,6 +235,7 @@ export function turnaroundPrompt(
   const views = layoutViews(layout);
   const percent = Math.round(CELL_MARGIN * 100);
   const shape = cellShape(layout, options.routeSize);
+  const geometry = cellGeometry(layout, options.routeSize);
   const grid =
     layout.columns === 1
       ? `${layout.rows} rows of equal cells in one column`
@@ -231,6 +251,7 @@ export function turnaroundPrompt(
     `Draw the ${subject} alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the ${subject}, on the plain background.`,
     `Draw one sheet of ${grid}, holding ${views.length === 3 ? "three" : "four"} views of the subject in reading order (${order}): ${views.join(", ")}.${views.includes("side") ? " The side view shows the subject's own left side, in profile." : ""}`,
     ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
+    ...(geometry ? [geometry] : []),
     `The same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least ${percent}% of the cell's width clear on its left and right and ${percent}% of its height clear above and below the figure, never touching or crossed by the cell's edge.`,
     `Redraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: ${bible.palette.join(", ")}.`,
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
