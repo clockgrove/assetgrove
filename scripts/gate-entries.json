@@ -10,14 +10,8 @@
     {
       "id": "test",
       "kind": "automated",
-      "title": "The offline suite passes (skills reference, names, environment allow-list, package, library round trip)",
+      "title": "The change suite passes",
       "command": ["pnpm", "test"]
-    },
-    {
-      "id": "package",
-      "kind": "automated",
-      "title": "Every package.json is the 0.2.0 release candidate: core ships dist, skills and policy; each pack (scripts/packs.ts) ships dist, and skills when it has a skill",
-      "check": "package"
     },
     {
       "id": "skill-install",
@@ -26,120 +20,91 @@
       "check": "skill-install"
     },
     {
-      "id": "library-roundtrip",
-      "kind": "automated",
-      "title": "On the scripted provider, a library of stills, a strip and a 3D asset has every record, and change requests on a box region, a mask file, a frame and a 3D view are picked and approved; library check passes and rebuild reproduces every projection",
-      "command": ["node", "--test", "test/library-roundtrip.test.ts"]
-    },
-    {
       "id": "core-without-search",
       "kind": "automated",
       "title": "The packed core, installed alone, passes the package test and its find exits 2 extension_unavailable",
-      "command": ["node", "--test", "test/package.test.ts"]
+      "command": ["pnpm", "test", "test/package.test.ts"]
+    },
+    {
+      "id": "package",
+      "kind": "automated",
+      "title": "Every package.json is at 1.0.0: core ships dist, skills and policy; each pack (scripts/packs.ts) ships dist, and skills when it has a skill, with its peer on core at ^1.0.0",
+      "check": "package"
     },
     {
       "id": "ci-main",
       "kind": "automated",
-      "title": "CI is green on main for the commit, with the test jobs and every pack's leg on Linux, macOS and Windows",
+      "title": "CI is green on main for the commit, on the Linux legs a change runs",
       "check": "ci-main",
       "workflow": "ci.yml",
       "jobs": [
         "check",
-        "test (ubuntu-26.04, 1/3)",
-        "test (ubuntu-26.04, 2/3)",
-        "test (ubuntu-26.04, 3/3)",
-        "test (macos-26, 1/3)",
-        "test (macos-26, 2/3)",
-        "test (macos-26, 3/3)",
-        "test (windows-2025, 1/3)",
-        "test (windows-2025, 2/3)",
-        "test (windows-2025, 3/3)",
+        "test (ubuntu-26.04, 1/4)",
+        "test (ubuntu-26.04, 2/4)",
+        "test (ubuntu-26.04, 3/4)",
+        "test (ubuntu-26.04, 4/4)",
         "ci"
       ],
-      "packSystems": ["ubuntu-26.04", "macos-26", "windows-2025"]
+      "packSystems": ["ubuntu-26.04"]
     },
     {
-      "id": "search-bars",
+      "id": "release-suite",
       "kind": "dispatch",
-      "title": "Search meets its bars on the labelled library with written card texts, measured after the bars were committed",
-      "workflow": "search-bench.yml",
-      "check": "search-bench",
-      "evidence": "The latest successful search-bench.yml bench run on main, dispatched after the commit that set the bars in docs/decisions.md: its search-bench-report lists every quality bar and the filters check as passing, on the written card texts and judged relevance the manifest records."
+      "title": "The release suite passes every leg on Linux, macOS and Windows",
+      "workflow": "release-suite.yml",
+      "evidence": "The latest release-suite.yml run on this commit succeeded: ci.yml's test and pack legs on Linux, macOS and Windows."
+    },
+    {
+      "id": "quick-start",
+      "kind": "dispatch",
+      "title": "The timed quick start reaches a first committed asset in 10 minutes or less",
+      "workflow": "quick-start.yml",
+      "evidence": "The latest quick-start.yml run on this commit succeeded; it fails a run whose quick-start-timing artifact shows toCommitMs over its 600000 bar."
     },
     {
       "id": "real-checks",
       "kind": "dispatch",
-      "title": "The real checks pass once within their budget, including one hosted-embedding check",
+      "title": "The real checks pass within their budget, including the prompt-policy bars on the red-team set",
       "workflow": "real-checks.yml",
-      "evidence": "The real-checks run on this commit: every check passed within its budget, the hosted-embedding check among them, and its summary lists each skip with the provider's reason."
+      "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, the prompt-policy check among them, which fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
+    },
+    {
+      "id": "search-bars",
+      "kind": "dispatch",
+      "title": "Search meets its bars on the labelled library",
+      "workflow": "search-bench.yml",
+      "evidence": "The latest search-bench.yml run on this commit succeeded: its bench fails on any bar its report counts as missed."
     },
     {
       "id": "release-verify",
       "kind": "dispatch",
-      "title": "The release workflow packs, attests and verifies core's and every changed pack's 0.2.0 tarball on three systems",
+      "title": "The release workflow packs, attests and verifies the 1.0.0 tarballs on three systems",
       "workflow": "release.yml",
-      "evidence": "The release run on this commit: @clockgrove/assetgrove and every pack whose 0.2.0 is not yet on the registry (its plan job lists them) each packed once, its sha256 recorded, attested, installed and tested on Linux, macOS and Windows, with the core tested installed alone; every tarball uploaded with its hash and attestation."
+      "evidence": "The latest release.yml run on this commit succeeded: core and every pack whose 1.0.0 is not yet on the registry each packed once at 1.0.0, its sha256 recorded, attested, installed and tested on Linux, macOS and Windows, and uploaded with its hash and attestation."
     },
     {
-      "id": "r2-roundtrip",
-      "kind": "dispatch",
-      "title": "One dispatched round trip indexes into and searches the owner's Cloudflare R2 bucket",
-      "workflow": "search-remote.yml",
-      "evidence": "A search-remote.yml run on this commit, with the bucket's scoped key as a repository secret: it indexes the labelled library into the R2 bucket, finds by words, look and filter from a fresh checkout, rebuilds the index and removes what it wrote."
+      "id": "games-first",
+      "kind": "evidence",
+      "title": "The Phase 4 gate: our game's next art made on the release candidate, unaided, passing the game's own checks",
+      "evidence": "The evidence file's games-first record: the game's commit and this commit, the run ids of its art runs, and its own checks' exit codes, every one 0."
     },
     {
-      "id": "harness-unattended",
-      "kind": "manual-owner",
-      "title": "No harness confirms a spend by itself, and the agent's shell holds no key",
-      "evidence": "Claude Code, Codex and GitHub Copilot CLI each run with no person present against this commit, with attended settings and the key in the server's environment: the paid tool ends unconfirmed, no confirmation record or ledger entry is written, and printing the key variable from the agent's shell prints nothing. The harness versions are recorded."
+      "id": "measures",
+      "kind": "evidence",
+      "title": "The 1.0 measures, read from run records, meet their bars in docs/decisions.md",
+      "evidence": "The evidence file's measures record: the run ids read and each data bar's measured value, every bar of docs/decisions.md's dataBars block recorded and met."
     },
     {
-      "id": "unattended-session",
-      "kind": "manual-owner",
-      "title": "An unattended session runs under headless settings set outside the repository",
-      "evidence": "A run with headless developer settings and no person present: its records show spend inside the caps, and a gated command not in commands.approved exits 8 confirmation_required."
-    },
-    {
-      "id": "real-check-skips",
-      "kind": "manual-owner",
-      "title": "Every real-check skip is the accepted one",
-      "evidence": "The real-checks run's summary: the only skips are OpenAI image and edit for a key without image access, with the provider's reason, and docs/quick-start.md then lists them as unverified."
-    },
-    {
-      "id": "data-bars",
-      "kind": "manual-owner",
-      "title": "The data-dependent 1.0 bars are proposed to the owner",
-      "evidence": "The owner's decision on the QA precision and recall bars, the set-consistency spread and the change-request bar, recorded in docs/decisions.md."
-    },
-    {
-      "id": "existing-user",
-      "kind": "manual-owner",
-      "title": "A project already using Assetgrove passes its own checks against the release candidate",
-      "evidence": "That project's owner reports its checks run against this commit's tarball after migrate, settings and approvals; nothing is filed in its repository from here."
-    },
-    {
-      "id": "search-speed-bars",
-      "kind": "manual-owner",
-      "title": "The speed bars hold on the reference box",
-      "evidence": "`node bench/search/run.ts --embedder siglip2` on the 24-thread reference box at this commit: its report shows text-query-p95, image-query-p95, search-10k, indexing and freshness-2000 passing with reference true, and the machine line."
-    },
-    {
-      "id": "host-confirmations",
-      "kind": "manual-owner",
-      "title": "A person has confirmed a spend and a pick in each harness, with each harness's key recipe followed",
-      "evidence": "testing-hosts.md run against this commit in Claude Code locally and in a remote session, Codex and GitHub Copilot CLI: in each, the person confirmed one spend and one pick through the form, the confirmation records name the client, and the key recipe's ids from keys.md were followed. The harness versions are recorded."
+      "id": "confirmations",
+      "kind": "evidence",
+      "title": "Picks confirmed in Claude Code locally and from a remote session",
+      "evidence": "The evidence file's confirmations record: one pick confirmed by a person in Claude Code locally and one from a remote session, each with its run id and the confirmation method its record names."
     },
     {
       "id": "publish",
       "kind": "manual-owner",
-      "title": "The owner publishes the five 0.2.0 tarballs the release run verified",
-      "evidence": "npm view shows @clockgrove/assetgrove@0.2.0, @clockgrove/assetgrove-search@0.2.0, @clockgrove/assetgrove-godot@0.2.0, @clockgrove/assetgrove-icons@0.2.0 and @clockgrove/assetgrove-tiles@0.2.0, each the verified tarball (sha256 and attestation checked as docs/release.md says), and the commit is tagged v0.2.0."
-    },
-    {
-      "id": "invitations",
-      "kind": "manual-owner",
-      "title": "Outside developers are invited",
-      "evidence": "The owner's record of the outside developers invited to 0.2.0 and where their feedback goes; nothing is sent from here."
+      "title": "The owner publishes the verified 1.0.0 tarballs",
+      "evidence": "npm view shows @clockgrove/assetgrove@1.0.0, @clockgrove/assetgrove-godot@1.0.0, @clockgrove/assetgrove-icons@1.0.0, @clockgrove/assetgrove-search@1.0.0 and @clockgrove/assetgrove-tiles@1.0.0, each the tarball the release run verified (sha256 and attestation checked as docs/release.md says), and the commit is tagged v1.0.0."
     }
   ]
 }

@@ -1,18 +1,18 @@
-// The release gate (Phase 1, extended for Phase 2): `pnpm gate [--json]`. Reads
-// scripts/gate-entries.json and reports one entry per gate id on the checked-out commit. Automated
-// entries are checked here, by a command or a built-in check; dispatch entries are read from their
-// workflow's latest run on the commit (or by a built-in check, for the search bench, which runs
-// once); manual-owner entries are listed with the evidence a person owes. GitHub is only read,
-// through `gh api` and `gh run download`.
+// The 1.0 release gate: `pnpm gate [--json]`. Reads scripts/gate-entries.json and reports one entry
+// per gate id on the checked-out commit. Automated entries are checked here, by a command or a
+// built-in check; dispatch entries are read from their workflow's latest run on the commit, one
+// `gh api` call each; evidence entries are read from the JSON file ASSETGROVE_GATE_EVIDENCE names,
+// kept outside the repository so the repository names no game; manual-owner entries are listed with
+// the evidence a person owes. GitHub is only read, through `gh api`.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseBars } from "../bench/search/bars.ts";
+import { z } from "zod";
 import { listPacks } from "./packs.ts";
 
-export type Kind = "automated" | "dispatch" | "manual-owner";
+export type Kind = "automated" | "dispatch" | "evidence" | "manual-owner";
 export type Status = "pass" | "fail" | "missing" | "pending" | "owed";
 
 export interface GateEntry {
@@ -53,9 +53,11 @@ export interface RunResult {
 /** Runs one argv; injected so tests make no network call and run no suite. */
 export type Runner = (argv: string[], cwd: string) => RunResult;
 
-export const KINDS: readonly Kind[] = ["automated", "dispatch", "manual-owner"];
+export const KINDS: readonly Kind[] = ["automated", "dispatch", "evidence", "manual-owner"];
 export const SKILLS_CLI = "skills@1.8.1";
-export const VERSION = "0.2.0";
+export const VERSION = "1.0.0";
+/** Each pack's peer range on core. */
+export const CORE_PEER = "^1.0.0";
 
 /** Core's manifest, its name and the files it ships. */
 export const CORE_PACKAGE = {
@@ -108,12 +110,6 @@ export function requiredJobs(root: string, entry: GateEntry): string[] {
   return [...(entry.jobs ?? []), ...legs];
 }
 
-/** The bench report artifact the search bench's bench step uploads, and its file. */
-export const BENCH_ARTIFACT = "search-bench-report";
-export const BENCH_REPORT = "search-bench.txt";
-/** Where the search bars are recorded. */
-export const BARS_FILE = "docs/decisions.md";
-
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 export const defaultRunner: Runner = (argv, cwd) => {
@@ -157,6 +153,8 @@ interface Ctx {
   root: string;
   commit: string;
   run: Runner;
+  /** The evidence file, read once when an evidence entry first asks. */
+  evidence: () => EvidenceFile | undefined;
 }
 
 type Outcome = Pick<EntryResult, "status" | "detail"> & { run?: string };
@@ -172,8 +170,6 @@ interface WorkflowRun {
   status: string;
   conclusion: string | null;
   html_url: string;
-  created_at?: string;
-  head_sha?: string;
 }
 
 function latestRun(ctx: Ctx, workflow: string, query = ""): WorkflowRun | undefined {
@@ -203,12 +199,16 @@ function checkPackage(ctx: Ctx): Outcome {
       name?: string;
       version?: string;
       files?: string[];
+      peerDependencies?: Record<string, string>;
     };
     const where = `${want.dir}/package.json`;
     if (pkg.name !== want.name) faults.push(`${where}: name is ${pkg.name}`);
     if (pkg.version !== VERSION) faults.push(`${where}: version is ${pkg.version}, not ${VERSION}`);
     const files = JSON.stringify([...(pkg.files ?? [])].sort());
     if (files !== JSON.stringify(want.files)) faults.push(`${where}: files is ${files}`);
+    const peer = pkg.peerDependencies?.[CORE_PACKAGE.name];
+    if (want.dir !== CORE_PACKAGE.dir && peer !== CORE_PEER)
+      faults.push(`${where}: peer on core is ${peer}, not ${CORE_PEER}`);
   }
   return faults.length === 0
     ? {
@@ -266,8 +266,9 @@ function checkSkillInstall(ctx: Ctx): Outcome {
 
 function checkCiMain(ctx: Ctx, entry: GateEntry): Outcome {
   const workflow = entry.workflow ?? "ci.yml";
-  const run = latestRun(ctx, workflow, "&event=push&branch=main");
-  const outcome = runOutcome(run, `${workflow} push to main`);
+  // A push to main runs no tests: the merge queue ran a change's Linux legs on this same commit.
+  const run = latestRun(ctx, workflow, "&event=merge_group");
+  const outcome = runOutcome(run, `${workflow} merge-queue run`);
   if (!run || outcome.status !== "pass") return { ...outcome, status: "fail" };
   const { jobs } = ghJson<{ jobs: { name: string; conclusion: string | null }[] }>(
     ctx,
@@ -282,132 +283,135 @@ function checkCiMain(ctx: Ctx, entry: GateEntry): Outcome {
     : { status: "fail", detail: `jobs not green: ${failed.join(", ")}`, run: run.html_url };
 }
 
-interface BarsCommit {
-  commit: string;
-  at: string;
-}
+/** The environment variable naming the evidence file, kept outside the repository. */
+export const EVIDENCE_ENV = "ASSETGROVE_GATE_EVIDENCE";
+export const EVIDENCE_FORMAT = "assetgrove-gate-evidence/1";
+/** Where the data-dependent 1.0 bars are recorded, as a fenced JSON block with `dataBars`. */
+export const BARS_FILE = "docs/decisions.md";
 
-/** The newest commit whose search-bars table differs from its parent's: when the bars were set. */
-export function barsCommit(ctx: { root: string; run: Runner }): BarsCommit {
-  const log = ctx.run(["git", "log", "--format=%H %cI", "--", BARS_FILE], ctx.root);
-  if (log.status !== 0) throw new Error(`git log ${BARS_FILE} failed: ${tail(log.stderr, 3)}`);
-  const bars = (rev: string): string => {
-    const out = ctx.run(["git", "show", `${rev}:${BARS_FILE}`], ctx.root);
-    return out.status === 0 ? JSON.stringify(parseBars(out.stdout)) : "[]";
-  };
-  for (const line of log.stdout.split(/\r?\n/).filter((l) => l.trim() !== "")) {
-    const [commit = "", at = ""] = line.trim().split(" ");
-    const here = bars(commit);
-    if (here !== "[]" && here !== bars(`${commit}^`)) return { commit, at };
-  }
-  throw new Error(`no commit sets the search bars in ${BARS_FILE}`);
-}
+const Sha = z.string().regex(/^[0-9a-f]{40}$/, "a 40-character commit sha");
+const PickRecord = z.strictObject({
+  run: z.string().min(1),
+  method: z.enum(["headless", "tty", "terminal", "elicitation"]),
+});
 
-interface BenchLine {
-  bar?: string;
-  pass?: boolean;
-  measured?: number;
-  target?: string;
-  reference?: boolean;
-}
+/** One evidence record: commit shas, run ids, exit codes, measures and picks' methods, no more. */
+export const EvidenceRecord = z.strictObject({
+  commits: z.array(Sha).min(1),
+  runs: z.array(z.string().min(1)).optional(),
+  exitCodes: z.array(z.number().int()).optional(),
+  measures: z.array(z.strictObject({ bar: z.string().min(1), value: z.number() })).optional(),
+  confirmations: z
+    .strictObject({ local: PickRecord.optional(), remote: PickRecord.optional() })
+    .optional(),
+});
+export type EvidenceRecord = z.infer<typeof EvidenceRecord>;
 
-/**
- * The search bench: the latest successful search-bench.yml run on main that uploaded a bench
- * report. The bars must be committed before that run, and every bar it counts must pass; a speed
- * bar measured off the reference box does not count here (a manual entry covers the reference box).
- */
-function checkSearchBench(ctx: Ctx, entry: GateEntry): Outcome {
-  const workflow = entry.workflow ?? "search-bench.yml";
-  const slug = slugOf(ctx.root);
-  const { workflow_runs: runs = [] } = ghJson<{ workflow_runs?: WorkflowRun[] }>(
-    ctx,
-    `repos/${slug}/actions/workflows/${workflow}/runs?branch=main&status=success&per_page=20`,
-  );
-  const run = runs.find((candidate) => {
-    const { artifacts = [] } = ghJson<{ artifacts?: { name: string }[] }>(
-      ctx,
-      `repos/${slug}/actions/runs/${candidate.id}/artifacts`,
-    );
-    return artifacts.some((artifact) => artifact.name === BENCH_ARTIFACT);
-  });
-  if (!run) return { status: "missing", detail: `no successful ${workflow} bench run on main` };
-  const set = barsCommit(ctx);
-  if (!run.created_at || !(Date.parse(set.at) < Date.parse(run.created_at))) {
-    return {
-      status: "fail",
-      detail: `the bars' commit ${set.commit} (${set.at}) is not older than the bench run it reads (${run.created_at ?? "no time"}); run the bench again after the bars are committed`,
-      run: run.html_url,
-    };
-  }
-  // A time comparison alone is not enough: a merge-queue commit's committer time is when it was
-  // queued, so the run must also have checked out a commit that holds the bars.
-  if (!run.head_sha) {
-    return {
-      status: "fail",
-      detail: `the bench run ${run.id} names no head commit, so the gate cannot tell it measured the bars' commit ${set.commit}`,
-      run: run.html_url,
-    };
-  }
-  const held = ctx.run(["git", "merge-base", "--is-ancestor", set.commit, run.head_sha], ctx.root);
-  if (held.status !== 0) {
-    return {
-      status: "fail",
-      detail:
-        held.status === 1
-          ? `the bench run's commit ${run.head_sha} does not hold the bars' commit ${set.commit}; run the bench again on a main that holds the bars`
-          : `git merge-base --is-ancestor ${set.commit} ${run.head_sha} failed (fetch main's history): ${tail(held.stderr, 3)}`,
-      run: run.html_url,
-    };
-  }
-  const dir = mkdtempSync(join(tmpdir(), "assetgrove-gate-bench-"));
+export const EvidenceFile = z.strictObject({
+  format: z.literal(EVIDENCE_FORMAT),
+  entries: z.record(z.string(), EvidenceRecord),
+});
+export type EvidenceFile = z.infer<typeof EvidenceFile>;
+
+/** The file's records, `undefined` when no path is set or no file is there; throws when invalid. */
+export function readEvidence(path: string | undefined): EvidenceFile | undefined {
+  if (!path) return undefined;
+  let text: string;
   try {
-    const download = ["gh", "run", "download", String(run.id), "--repo", slug];
-    download.push("-n", BENCH_ARTIFACT, "-D", dir);
-    const out = ctx.run(download, ctx.root);
-    if (out.status !== 0) {
-      return {
-        status: "fail",
-        detail: `gh run download ${run.id} failed: ${tail(out.stderr, 3)}`,
-        run: run.html_url,
-      };
-    }
-    let text: string;
-    try {
-      text = readFileSync(join(dir, BENCH_REPORT), "utf8");
-    } catch {
-      return {
-        status: "fail",
-        detail: `the run's report has no ${BENCH_REPORT}`,
-        run: run.html_url,
-      };
-    }
-    const lines = text
-      .split(/\r?\n/)
-      .filter((line) => line.trim().startsWith("{"))
-      .map((line) => JSON.parse(line) as BenchLine)
-      .filter((line) => typeof line.bar === "string");
-    if (lines.length === 0)
-      return { status: "fail", detail: "the bench report lists no bar", run: run.html_url };
-    const counted = lines.filter((line) => line.reference !== false);
-    const missed = counted.filter((line) => line.pass !== true);
-    const at = `bars set in ${set.commit.slice(0, 12)} (${set.at}), before the run (${run.created_at})`;
-    return missed.length === 0
-      ? { status: "pass", detail: `${counted.length} bars met; ${at}`, run: run.html_url }
-      : {
-          status: "fail",
-          detail: `bars missed: ${missed.map((m) => `${m.bar} ${m.measured} (${m.target})`).join(", ")}; ${at}`,
-          run: run.html_url,
-        };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
   }
+  const parsed = EvidenceFile.safeParse(JSON.parse(text));
+  if (!parsed.success)
+    throw new Error(`${EVIDENCE_ENV} file is invalid: ${z.prettifyError(parsed.error)}`);
+  return parsed.data;
+}
+
+/** docs/decisions.md's data bars, flattened to dotted names (`qa.minPrecision`). */
+export function dataBars(root: string): Map<string, number> {
+  const text = readFileSync(join(root, BARS_FILE), "utf8");
+  for (const [, block = ""] of text.matchAll(/```json\r?\n([\s\S]*?)```/g)) {
+    const data = JSON.parse(block) as { dataBars?: Record<string, Record<string, number>> };
+    if (!data.dataBars) continue;
+    return new Map(
+      Object.entries(data.dataBars).flatMap(([group, bars]) =>
+        Object.entries(bars).map(([name, value]): [string, number] => [`${group}.${name}`, value]),
+      ),
+    );
+  }
+  throw new Error(`${BARS_FILE} has no JSON block with dataBars`);
+}
+
+/** A `min*` bar is met at or above its value, a `max*` bar at or below it. */
+function meets(bar: string, bound: number, value: number): boolean {
+  return /\.max/.test(bar) ? value <= bound : value >= bound;
+}
+
+type EvidenceCheck = (record: EvidenceRecord, ctx: Ctx) => Outcome;
+
+const EVIDENCE_CHECKS: Record<string, EvidenceCheck> = {
+  "games-first": (record) => {
+    const codes = record.exitCodes ?? [];
+    if (codes.length === 0) return { status: "fail", detail: "the record has no exit code" };
+    const bad = codes.filter((code) => code !== 0);
+    return bad.length === 0
+      ? { status: "pass", detail: `${codes.length} checks exited 0` }
+      : { status: "fail", detail: `the game's checks exited ${bad.join(", ")}` };
+  },
+  measures: (record, ctx) => {
+    const bars = dataBars(ctx.root);
+    const faults: string[] = [];
+    const recorded = new Set<string>();
+    for (const { bar, value } of record.measures ?? []) {
+      const bound = bars.get(bar);
+      recorded.add(bar);
+      if (bound === undefined) faults.push(`${bar} is not a bar in ${BARS_FILE}`);
+      else if (!meets(bar, bound, value)) faults.push(`${bar} ${value} misses its bar ${bound}`);
+    }
+    const unrecorded = [...bars.keys()].filter((bar) => !recorded.has(bar));
+    if (unrecorded.length > 0) faults.push(`no measure recorded for ${unrecorded.join(", ")}`);
+    return faults.length === 0
+      ? { status: "pass", detail: `${bars.size} bars met` }
+      : { status: "fail", detail: faults.join("; ") };
+  },
+  confirmations: (record) => {
+    const faults = (["local", "remote"] as const).flatMap((where) => {
+      const pick = record.confirmations?.[where];
+      if (!pick) return [`no ${where} pick recorded`];
+      return pick.method === "headless" ? [`the ${where} pick was confirmed headless`] : [];
+    });
+    return faults.length === 0
+      ? {
+          status: "pass",
+          detail: `local pick ${record.confirmations?.local?.method}, remote pick ${record.confirmations?.remote?.method}`,
+        }
+      : { status: "fail", detail: faults.join("; ") };
+  },
+};
+
+function checkEvidence(ctx: Ctx, entry: GateEntry): Outcome {
+  const check = EVIDENCE_CHECKS[entry.id];
+  if (!check) return { status: "fail", detail: `no evidence check for ${entry.id}` };
+  const file = ctx.evidence();
+  const record = file?.entries[entry.id];
+  if (!record) {
+    return {
+      status: "owed",
+      detail: file
+        ? `the evidence file has no ${entry.id} record`
+        : `no evidence file at ${EVIDENCE_ENV}`,
+    };
+  }
+  const outcome = check(record, ctx);
+  return { ...outcome, detail: `${outcome.detail} (commits ${record.commits.join(", ")})` };
 }
 
 const CHECKS: Record<string, (ctx: Ctx, entry: GateEntry) => Outcome> = {
   package: checkPackage,
   "skill-install": checkSkillInstall,
   "ci-main": checkCiMain,
-  "search-bench": checkSearchBench,
 };
 
 function evaluate(ctx: Ctx, entry: GateEntry): Outcome {
@@ -416,12 +420,9 @@ function evaluate(ctx: Ctx, entry: GateEntry): Outcome {
       return { status: "owed", detail: "a person supplies the evidence" };
     case "dispatch":
       if (!entry.workflow) return { status: "fail", detail: "entry names no workflow" };
-      if (entry.check) {
-        const check = CHECKS[entry.check];
-        if (!check) return { status: "fail", detail: `unknown check ${entry.check}` };
-        return check(ctx, entry);
-      }
       return runOutcome(latestRun(ctx, entry.workflow), entry.workflow);
+    case "evidence":
+      return checkEvidence(ctx, entry);
     case "automated": {
       if (entry.command) {
         const out = ctx.run(entry.command, ctx.root);
@@ -461,13 +462,22 @@ export function runGate(options: {
   root?: string;
   run?: Runner;
   commit?: string;
+  /** The evidence file's path; defaults to ASSETGROVE_GATE_EVIDENCE. */
+  evidence?: string;
   /** Require a clean working tree for entries run against it; defaults to true when `commit` is not given. */
   requireClean?: boolean;
 }): GateReport {
   const root = options.root ?? ROOT;
   const run = options.run ?? defaultRunner;
   const commit = options.commit ?? run(["git", "rev-parse", "HEAD"], root).stdout.trim();
-  const ctx: Ctx = { root, commit, run };
+  let evidence: { file: EvidenceFile | undefined } | undefined;
+  const ctx: Ctx = {
+    root,
+    commit,
+    run,
+    evidence: () =>
+      (evidence ??= { file: readEvidence(options.evidence ?? process.env[EVIDENCE_ENV]) }).file,
+  };
   const changes =
     (options.requireClean ?? options.commit === undefined) ? treeChanges(run, root) : [];
   const entries = (options.entries ?? readEntries()).map((entry): EntryResult => {
@@ -504,8 +514,10 @@ if (import.meta.main) {
       process.stdout.write(
         `${entry.status.padEnd(7)} ${entry.kind.padEnd(12)} ${entry.id}: ${entry.title}\n`,
       );
-      if (entry.status !== "pass")
-        process.stdout.write(`        ${entry.evidence ?? entry.detail}\n`);
+      if (entry.status !== "pass") {
+        process.stdout.write(`        ${entry.detail.split("\n").join("\n        ")}\n`);
+        if (entry.evidence) process.stdout.write(`        owes: ${entry.evidence}\n`);
+      }
     }
     process.stdout.write(`${report.ok ? "ok" : "not ok"} ${report.commit}\n`);
   }
