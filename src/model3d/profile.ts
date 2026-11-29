@@ -9,6 +9,18 @@ import { AXES } from "./scene.ts";
 import type { Axis } from "./scene.ts";
 
 export const CHARACTER_3D_KIND = "character-3d";
+/** Static 3D props and structures (#543; docs/props-3d.md). */
+export const PROP_3D_KIND = "prop-3d";
+/** The detail-level class a `prop-3d` spec's budgets are read under when it names none. */
+export const PROP_TIER_CLASS = "prop";
+
+/**
+ * The class (`character`, `prop`) a class-nested tier's budgets are read under: the spec's
+ * `tierClass`, else `prop` for a `prop-3d` spec, else none.
+ */
+export function tierClassOf(spec: AssetSpec): unknown {
+  return spec.tierClass ?? (spec.kind === PROP_3D_KIND ? PROP_TIER_CLASS : undefined);
+}
 export const GAITS = ["quadruped", "biped"] as const;
 export type Gait = (typeof GAITS)[number];
 

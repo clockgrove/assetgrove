@@ -1,0 +1,8 @@
+{
+  "kind": "prop-3d",
+  "assetId": "bench",
+  "subject": "bench",
+  "bounds": { "widthM": 1.2, "heightM": 0.8, "depthM": 0.5 },
+  "tier": "phone",
+  "fields": { "semantic": { "role": "prop", "entity": "grove.bench" } }
+}

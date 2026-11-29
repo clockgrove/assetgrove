@@ -11,6 +11,7 @@ import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
+import { CHARACTER_3D_KIND, PROP_3D_KIND } from "../model3d/profile.ts";
 import type { AssetSpec, StyleBible } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
@@ -54,12 +55,12 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     ...loaded,
     value: withSettingsLoudness(loaded.value, ctx.settings.audio?.loudness),
   };
-  // Every asset kind of the registry: core's (still, sprite-strip, character-3d) and the loaded
+  // Every asset kind of the registry: core's (still, sprite-strip, character-3d, prop-3d...) and the loaded
   // extensions'.
   const registry = ctx.extensions ?? CORE_REGISTRY;
   registry.requireKind(spec.value.kind);
-  if (args.note !== undefined && spec.value.kind === "character-3d")
-    throw new InputError("--note applies to image kinds; a character-3d spec takes no note");
+  if (args.note !== undefined && [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind))
+    throw new InputError(`--note applies to image kinds; a ${spec.value.kind} spec takes no note`);
   const stageGenerators = [...registry.kinds];
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
@@ -136,6 +137,8 @@ work-item limits, writes nothing and needs no key.
 A character-3d spec makes rigged, animated .glb candidates from the subject's approved
 turnaround: its 3D calls go to Tripo (TRIPO_API_KEY from the environment) and its identity call to
 the gateway; turntable renders are written beside each candidate (docs/characters-3d.md).
+A prop-3d spec makes static .glb props and structures the same way, with no rig or clip calls,
+sized by heightM or a bounds box (docs/props-3d.md).
 A sprite-strip spec needs an approved keyPose: stage a still of the pose first, choose one
 of its staged candidates, and name that file as keyPose in the strip spec.`,
   input: {

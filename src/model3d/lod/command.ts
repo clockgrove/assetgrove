@@ -15,7 +15,7 @@ import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
-import { model3dSettings } from "../profile.ts";
+import { PROP_3D_KIND, model3dSettings, tierClassOf } from "../profile.ts";
 import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
@@ -156,6 +156,8 @@ async function sidesBeside(glb: Glb, dir: string): Promise<SideFile[]> {
 function fieldsOf(glb: Glb, provenance: Provenance, spec: AssetSpec): Record<string, unknown> {
   const rig = (glb.json.asset.extras as { rig?: unknown } | undefined)?.rig;
   const missing = (provenance.parameters as Record<string, unknown> | undefined)?.["missingClips"];
+  // A static prop has no clips, rig or gait to carry (docs/props-3d.md).
+  if (spec.kind === PROP_3D_KIND) return {};
   return {
     clips: clips(glb).map((clip) => {
       const extras = glb.json.animations?.[clip.index]?.["extras"] as
@@ -244,7 +246,7 @@ export async function lodChain(
   const source = options.run ? await stagedSource(options) : await givenSource(options);
   const { spec, profile } = source;
   const settings = model3dSettings(profile);
-  const tierClass = (spec as { tierClass?: unknown }).tierClass;
+  const tierClass = tierClassOf(spec);
   if (tierClass !== undefined && typeof tierClass !== "string") {
     throw new InputError("the spec's tierClass must be a string");
   }

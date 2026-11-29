@@ -504,14 +504,38 @@ export function yawBetween(from: Axis, to: Axis): number {
  */
 export function normalize(
   glb: Glb,
-  options: { sourceForward: Axis; forward: Axis; heightM?: number },
+  options: {
+    sourceForward: Axis;
+    forward: Axis;
+    heightM?: number;
+    /**
+     * A box to fit the model into, scaled uniformly: width across `forward`, depth along it
+     * (a `prop-3d` spec's `bounds`). Ignored when `heightM` is given.
+     */
+    box?: { widthM: number; heightM: number; depthM: number };
+  },
 ): Bounds {
   const { json } = glb;
   const before = boundsOf(posedPrimitives(glb));
   if (!before) throw new InputError("the model has no triangle geometry");
   const yaw = yawBetween(options.sourceForward, options.forward);
   const height = before.max[1] - before.min[1];
-  const scale = options.heightM !== undefined && height > 0 ? options.heightM / height : 1;
+  let scale = options.heightM !== undefined && height > 0 ? options.heightM / height : 1;
+  if (options.heightM === undefined && options.box) {
+    // A quarter turn about y swaps the x and z extents.
+    const quarter = Math.abs(Math.round(yaw / (Math.PI / 2))) % 2 === 1;
+    const extentX = before.max[quarter ? 2 : 0] - before.min[quarter ? 2 : 0];
+    const extentZ = before.max[quarter ? 0 : 2] - before.min[quarter ? 0 : 2];
+    const alongX = options.forward.endsWith("x");
+    const fits = [
+      [alongX ? extentZ : extentX, options.box.widthM],
+      [height, options.box.heightM],
+      [alongX ? extentX : extentZ, options.box.depthM],
+    ]
+      .filter(([extent]) => extent! > 0)
+      .map(([extent, bound]) => bound! / extent!);
+    if (fits.length > 0) scale = Math.min(...fits);
+  }
   const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
   const turned = fromTrs([0, 0, 0], rotation, [scale, scale, scale]);
   // Bounds after rotation and scale, to find the translation that grounds and centres the model.

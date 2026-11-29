@@ -48,11 +48,16 @@ export interface AssetSpec {
   fields?: Record<string, unknown>;
   /** `character-3d`: the animation families to retarget onto the rig, for example `["idle"]`. */
   clips?: string[];
-  /** `character-3d`: the standing height in metres the model is scaled to; unset keeps its size. */
+  /** `character-3d`, `prop-3d`: the height in metres the model is scaled to; unset keeps its size. */
   heightM?: number;
-  /** `character-3d`: the quality tier (`model3d.tiers.<tier>`) whose budgets the model is checked against; unset uses `model3d.budgets`. */
+  /**
+   * `prop-3d`: the box in metres the model is scaled to fit, uniformly: width across the
+   * profile's forward axis, height up, depth along it. A spec gives this or `heightM`.
+   */
+  bounds?: { widthM: number; heightM: number; depthM: number };
+  /** `character-3d`, `prop-3d`: the quality tier (`model3d.tiers.<tier>`) whose budgets the model is checked against; unset uses `model3d.budgets`. */
   tier?: string;
-  /** `character-3d`: the class (`character`, `prop`) a class-nested tier's budgets are read under. */
+  /** `character-3d`, `prop-3d`: the class (`character`, `prop`) a class-nested tier's budgets are read under; `prop` by default for `prop-3d`. */
   tierClass?: string;
 }
 
