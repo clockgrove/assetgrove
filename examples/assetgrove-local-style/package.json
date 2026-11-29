@@ -8,7 +8,7 @@
     "entry": "index.js"
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^0.2.0"
+    "@clockgrove/assetgrove": "^1.0.0"
   },
   "private": true
 }

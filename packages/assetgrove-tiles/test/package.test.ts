@@ -38,14 +38,14 @@ const SHIPPED_FILES = ["package.json", "README.md", "LICENSE"];
 const SHIPPED_DIRS = ["dist/", "skills/"];
 
 test(
-  "the tarball packs at 0.2.0 with dist/ and the skill, and its entry imports without type stripping",
+  "the tarball packs at 1.0.0 with dist/ and the skill, and its entry imports without type stripping",
   { timeout: FIVE_MINUTES },
   async () => {
     const temp = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-tiles-pack-")));
     try {
       const packed =
         prebuilt === undefined ? await packFresh(temp) : await listPrebuilt(prebuilt, temp);
-      assert.equal(packed.version, "0.2.0");
+      assert.equal(packed.version, "1.0.0");
       const paths = packed.files;
       assert.deepEqual(
         paths.filter(
@@ -79,9 +79,9 @@ test(
         assetgrove: { api: number; entry: string };
         peerDependencies: Record<string, string>;
       };
-      assert.equal(manifest.version, "0.2.0");
+      assert.equal(manifest.version, "1.0.0");
       assert.deepEqual(manifest.assetgrove, { api: 3, entry: "./dist/extension.js" });
-      assert.equal(manifest.peerDependencies["@clockgrove/assetgrove"], "^0.2.0");
+      assert.equal(manifest.peerDependencies["@clockgrove/assetgrove"], "^1.0.0");
       const probe = `const e = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.assetgrove.entry)).href)});
 const m = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.main)).href)});
 console.log(typeof e.default, typeof m.tilesExtension, typeof m.templateAtlas);`;
