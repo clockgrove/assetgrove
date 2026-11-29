@@ -137,12 +137,13 @@ export const CUTOUT_CHECK: QaCheck = {
 };
 
 /**
- * Turnaround's subject check (src/turnaround.ts, #627): a typed choice decision on whether each of
- * a candidate's four views shows its subject alone, or names the view and what else it shows.
+ * Turnaround's subject check (src/turnaround.ts, #627): a typed choice decision on whether a view
+ * shows its subject alone, or what else it shows, asked of each of a candidate's views on its own
+ * (version 2, #638; version 1 asked once of all four views together).
  */
 export const TURNAROUND_SUBJECT_CHECK: QaCheck = {
   id: "turnaround:not-subject",
-  version: "1",
+  version: "2",
   modelBacked: true,
   source: "decision",
   operation: "turnaround-subject",

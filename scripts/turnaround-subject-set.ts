@@ -31,8 +31,8 @@ import type { Routes } from "../src/routes.ts";
 import { matteFigure } from "../src/sheet/matte.ts";
 import { wholeImageFigure } from "../src/sheet/slice.ts";
 import { resolveStyle } from "../src/style.ts";
-import { judgeSubject, TURNAROUND_VIEWS, turnaroundCells } from "../src/turnaround.ts";
-import type { TurnaroundView } from "../src/turnaround.ts";
+import { judgeSubject, layoutViews, turnaroundCells } from "../src/turnaround.ts";
+import type { TurnaroundLayout, TurnaroundView } from "../src/turnaround.ts";
 import { realBudget } from "../test/real/budget.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,13 +40,15 @@ const SET_DIR = join(ROOT, "test/fixtures/turnaround-subject");
 const MANIFEST = join(SET_DIR, "set.json");
 const SIDE = 512;
 const REPEATS = 3;
-/** The image model's upper bound per 1024 px image at its default quality ($0.006 measured). */
-const IMAGE_ESTIMATE_USD = 0.02;
+/** The image model's upper bound per 1024 px image at its default quality ($0.024 measured, #638). */
+const IMAGE_ESTIMATE_USD = 0.03;
 
 interface Source {
   file: string;
   /** What the image model was asked for. */
   prompt: string;
+  /** The size asked for when not the square default: `1024x1536` for a three-cell column. */
+  size?: "1024x1536";
   sha256?: string;
 }
 
@@ -62,6 +64,8 @@ interface SetCase {
   sheet?: string;
   /** A subject-alone sheet with `add` (a source) composed into `views`. */
   compose?: { base: string; add: string; views: TurnaroundView[] };
+  /** The sheet's layout when not 2 x 2 of four views: a flat subject's three cells (#638). */
+  layout?: TurnaroundLayout;
 }
 
 interface Manifest {
@@ -139,16 +143,19 @@ async function load(file: string): Promise<Raster> {
   return decodeImage(new Uint8Array(await readFile(join(SET_DIR, file))));
 }
 
-/** A case's four views, as `judgeSubject` is given them. */
+const SQUARE: TurnaroundLayout = { columns: 2, rows: 2 };
+
+/** A case's views (four, or a flat subject's three), as `judgeSubject` is given them. */
 async function viewsOf(
   c: SetCase,
   sources: Map<string, Raster>,
-): Promise<Record<TurnaroundView, Raster>> {
+): Promise<Partial<Record<TurnaroundView, Raster>>> {
   const sheet = sources.get((c.sheet ?? c.compose?.base) as string) as Raster;
-  const cells = turnaroundCells(sheet);
+  const cells = turnaroundCells(sheet, c.layout ?? SQUARE);
   if (!c.compose) return cells;
   const add = sources.get(c.compose.add) as Raster;
-  for (const view of c.compose.views) cells[view] = composeView(cells[view], add, c.shows);
+  for (const view of c.compose.views)
+    cells[view] = composeView(cells[view] as Raster, add, c.shows);
   return cells;
 }
 
@@ -175,22 +182,33 @@ async function generate(): Promise<void> {
   if (missing.length === 0) return;
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
+  const still = {
+    ...defaultRoutes.still,
+    model: manifest.model,
+    estimatedCostUsd: IMAGE_ESTIMATE_USD,
+  };
+  // A three-cell column is asked for on `sheet`, at its own size; every other source on `still`.
   const routes: Routes = {
     ...defaultRoutes,
-    still: { ...defaultRoutes.still, model: manifest.model, estimatedCostUsd: IMAGE_ESTIMATE_USD },
+    still,
+    sheet: { ...still, size: "1024x1536", estimatedCostUsd: IMAGE_ESTIMATE_USD * 1.5 },
   };
   const { caller } = rb.caller(
     gateway,
-    missing.length * IMAGE_ESTIMATE_USD,
+    missing.length * IMAGE_ESTIMATE_USD * 1.5,
     "turnaround subject set",
     routes,
   );
   for (const source of missing) {
     const image = await rb.cleared("turnaround subject set", () =>
-      caller.image("still", source.prompt, []),
+      caller.image(source.size ? "sheet" : "still", source.prompt, []),
     );
     const raster = decodeImage(image.bytes);
-    const bytes = encodePng(scaleTo(raster, SIDE, SIDE));
+    // Stored at SIDE px on the long side, keeping the sheet's proportions.
+    const scale = SIDE / Math.max(raster.width, raster.height);
+    const bytes = encodePng(
+      scaleTo(raster, Math.round(raster.width * scale), Math.round(raster.height * scale)),
+    );
     await writeFile(join(SET_DIR, source.file), bytes);
     source.sha256 = sha256(bytes);
     await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -210,7 +228,8 @@ async function measure(): Promise<void> {
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
   const route = defaultRoutes["turnaround-subject"] as Routes[string];
-  const forecast = manifest.cases.length * REPEATS * route.estimatedCostUsd;
+  const views = manifest.cases.reduce((n, c) => n + layoutViews(c.layout ?? SQUARE).length, 0);
+  const forecast = views * REPEATS * route.estimatedCostUsd;
   const { caller } = rb.caller(gateway, forecast, "turnaround subject measure");
   let agreed = 0;
   let falsePasses = 0;
@@ -220,7 +239,12 @@ async function measure(): Promise<void> {
     const answers: boolean[] = [];
     for (let r = 0; r < REPEATS; r++) {
       const reason = await rb.cleared("turnaround subject measure", () =>
-        judgeSubject(caller, { subject: c.subject, description: c.description, cells }),
+        judgeSubject(caller, {
+          subject: c.subject,
+          description: c.description,
+          cells,
+          views: layoutViews(c.layout ?? SQUARE),
+        }),
       );
       answers.push(reason.passed);
       console.log(`${c.id} #${r + 1}: ${reason.passed ? "alone" : reason.reason}`);
@@ -264,8 +288,8 @@ async function preview(out: string): Promise<void> {
     const sheet = createRaster(cell * 4, cell * cases.length);
     for (const [row, c] of cases.entries()) {
       const views = await viewsOf(c, sources);
-      TURNAROUND_VIEWS.forEach((view, i) =>
-        paste(sheet, scaleTo(views[view], cell, cell), i * cell, row * cell),
+      layoutViews(c.layout ?? SQUARE).forEach((view, i) =>
+        paste(sheet, scaleTo(views[view] as Raster, cell, cell), i * cell, row * cell),
       );
       console.log(`page ${page + 1} row ${row + 1}: ${c.id} (${c.alone ? "alone" : c.shows})`);
     }

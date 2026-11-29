@@ -23,7 +23,7 @@ interface Found {
 /** Px around a dropped label, speck or neighbour also kept out of the frame (its soft fringe). */
 const EXCLUDE_FRINGE = 2;
 /** Ratio between neighbouring areas (largest first) that separates figures from labels. */
-const SIZE_DROP = 3;
+export const SIZE_DROP = 3;
 
 /** A figure this many times the median figure's area may be touching figures merged into one. */
 const MERGED_RATIO = 1.75;

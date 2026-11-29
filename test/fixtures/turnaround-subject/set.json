@@ -146,6 +146,48 @@
       "file": "kitchen.png",
       "prompt": "A kitchen interior: tiled floor in the lower half, cupboards and a window behind. Soft painterly storybook style, the whole image filled edge to edge with the scene, no text.",
       "sha256": "1f5ceb2c623592ddc4f795ddf225995f5c3ba4d69d063b676185f9a68584eb4b"
+    },
+    {
+      "file": "rabbit.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a brown rabbit with long upright ears in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "1b64c3791087f262a703c94a60e5fca5c57b800ecfdabce2c614087b9bb8904c"
+    },
+    {
+      "file": "armchair.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a green upholstered armchair with wooden legs in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "e574950be81a155b6f3eba193fafe3d00b7663f530df6efc6dcb5b565d969364"
+    },
+    {
+      "file": "steel-bowl.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a shallow plain steel bowl in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "1110863edf66b43e39e4546c2ffdde6ed8d2cf94d93d84b1d7c05082ddbecc44"
+    },
+    {
+      "file": "easel-sign.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a wooden A-frame chalkboard sign in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "788893415bae69f95fa629299c258fea73d6e3b031a19855bdf4fe296ef40fd0"
+    },
+    {
+      "file": "garden-gate.png",
+      "prompt": "A turnaround sheet: one tall image divided into one column of 3 equal cells, each twice as wide as tall, showing a wide white wooden garden gate panel in three views, top to bottom: front, three-quarter, back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a clear margin of at least 10% of the cell on every side. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "size": "1024x1536",
+      "sha256": "5c6a2029d4532bd9392b639ea6596f51f729e917b4de35c3377824045ae75f95"
+    },
+    {
+      "file": "shop-sign.png",
+      "prompt": "A turnaround sheet: one tall image divided into one column of 3 equal cells, each twice as wide as tall, showing a flat painted wooden shop sign board, wider than tall in three views, top to bottom: front, three-quarter, back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a clear margin of at least 10% of the cell on every side. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "size": "1024x1536",
+      "sha256": "64ba4efe4a499e713efdefba4bd63f052200a74cd60094fdbfd9f7e1afc4de03"
+    },
+    {
+      "file": "grill-counter.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a brick outdoor kitchen counter with a built-in grill and a small sink in four views in reading order: front, three-quarter, side (its left side, in profile), back. Flat cartoon style with bold dark outlines and flat colours. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "b4cb346ec0c14bd720aca80cb429ff78a051b4784b1a897e7aa0b09f07fd8c0c"
+    },
+    {
+      "file": "stairs.png",
+      "prompt": "A turnaround sheet: one square image divided into 2 columns and 2 rows of equal square cells, showing a short wooden staircase of four steps with a railing on each side in four views in reading order: front, three-quarter, side (its left side, in profile), back. Soft painterly storybook style with gentle shading. Each view whole and centred in its cell with a margin around it. The subject alone on a plain flat light background: nothing else, no other objects, animals or people, no ground, no sky. No text, no numbers, no grid lines, no borders.",
+      "sha256": "285e704d742ff6cac92e90fbda393de8aef70451260f0c7434d2edbfb061f057"
     }
   ],
   "cases": [
@@ -442,6 +484,182 @@
       "compose": {
         "base": "mailbox-b.png",
         "add": "lawn.png",
+        "views": ["side"]
+      }
+    },
+    {
+      "id": "rabbit",
+      "subject": "rabbit",
+      "description": "a brown rabbit with long upright ears",
+      "alone": true,
+      "sheet": "rabbit.png"
+    },
+    {
+      "id": "armchair",
+      "subject": "armchair",
+      "description": "a green upholstered armchair with wooden legs",
+      "alone": true,
+      "sheet": "armchair.png"
+    },
+    {
+      "id": "steel-bowl",
+      "subject": "steel-bowl",
+      "description": "a shallow plain steel bowl",
+      "alone": true,
+      "sheet": "steel-bowl.png"
+    },
+    {
+      "id": "easel-sign",
+      "subject": "easel-sign",
+      "description": "a wooden A-frame chalkboard sign",
+      "alone": true,
+      "sheet": "easel-sign.png"
+    },
+    {
+      "id": "garden-gate",
+      "subject": "garden-gate",
+      "description": "a wide white wooden garden gate panel",
+      "alone": true,
+      "sheet": "garden-gate.png",
+      "layout": {
+        "columns": 1,
+        "rows": 3,
+        "size": "1024x1536",
+        "views": ["front", "three-quarter", "back"]
+      }
+    },
+    {
+      "id": "shop-sign",
+      "subject": "shop-sign",
+      "description": "a flat painted wooden shop sign board, wider than tall",
+      "alone": true,
+      "sheet": "shop-sign.png",
+      "layout": {
+        "columns": 1,
+        "rows": 3,
+        "size": "1024x1536",
+        "views": ["front", "three-quarter", "back"]
+      }
+    },
+    {
+      "id": "grill-counter",
+      "subject": "grill-counter",
+      "description": "a brick outdoor kitchen counter with a built-in grill and a small sink",
+      "alone": true,
+      "sheet": "grill-counter.png"
+    },
+    {
+      "id": "stairs",
+      "subject": "stairs",
+      "description": "a short wooden staircase of four steps with a railing on each side",
+      "alone": true,
+      "sheet": "stairs.png"
+    },
+    {
+      "id": "rabbit+cat-1",
+      "subject": "rabbit",
+      "description": "a brown rabbit with long upright ears",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "rabbit.png",
+        "add": "cat.png",
+        "views": ["back"]
+      }
+    },
+    {
+      "id": "armchair+gardener-1",
+      "subject": "armchair",
+      "description": "a green upholstered armchair with wooden legs",
+      "alone": false,
+      "shows": "person",
+      "compose": {
+        "base": "armchair.png",
+        "add": "gardener.png",
+        "views": ["back"]
+      }
+    },
+    {
+      "id": "steel-bowl+raccoon-1",
+      "subject": "steel-bowl",
+      "description": "a shallow plain steel bowl",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "steel-bowl.png",
+        "add": "raccoon.png",
+        "views": ["side"]
+      }
+    },
+    {
+      "id": "easel-sign+kitchen-1",
+      "subject": "easel-sign",
+      "description": "a wooden A-frame chalkboard sign",
+      "alone": false,
+      "shows": "scene",
+      "compose": {
+        "base": "easel-sign.png",
+        "add": "kitchen.png",
+        "views": ["side"]
+      }
+    },
+    {
+      "id": "garden-gate+gardener-1",
+      "subject": "garden-gate",
+      "description": "a wide white wooden garden gate panel",
+      "alone": false,
+      "shows": "person",
+      "compose": {
+        "base": "garden-gate.png",
+        "add": "gardener.png",
+        "views": ["back"]
+      },
+      "layout": {
+        "columns": 1,
+        "rows": 3,
+        "size": "1024x1536",
+        "views": ["front", "three-quarter", "back"]
+      }
+    },
+    {
+      "id": "shop-sign+raccoon-1",
+      "subject": "shop-sign",
+      "description": "a flat painted wooden shop sign board, wider than tall",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "shop-sign.png",
+        "add": "raccoon.png",
+        "views": ["three-quarter"]
+      },
+      "layout": {
+        "columns": 1,
+        "rows": 3,
+        "size": "1024x1536",
+        "views": ["front", "three-quarter", "back"]
+      }
+    },
+    {
+      "id": "grill-counter+lawn-1",
+      "subject": "grill-counter",
+      "description": "a brick outdoor kitchen counter with a built-in grill and a small sink",
+      "alone": false,
+      "shows": "scene",
+      "compose": {
+        "base": "grill-counter.png",
+        "add": "lawn.png",
+        "views": ["three-quarter"]
+      }
+    },
+    {
+      "id": "stairs+cat-1",
+      "subject": "stairs",
+      "description": "a short wooden staircase of four steps with a railing on each side",
+      "alone": false,
+      "shows": "animal",
+      "compose": {
+        "base": "stairs.png",
+        "add": "cat.png",
         "views": ["side"]
       }
     }
