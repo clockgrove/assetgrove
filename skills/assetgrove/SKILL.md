@@ -17,7 +17,7 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 ## The rule
 
-**Agents may plan, apply authorized generation plans, stage candidates, generate and import sheets, check animation and identity, fix frames and run local operations, dry-running paid commands first to check cost. Agents never run `pick` or `card accept`, never confirm a grouping, never run `write-families` and never approve. A human picks, and Assetgrove never marks anything approved.** Report the run or import directory and the candidate IDs to the human instead.
+**Agents may plan, apply authorized generation plans, stage candidates, generate and import sheets, check animation and identity, fix frames and run local operations, dry-running paid commands first to check cost. Agents never run `pick` or `card accept`, never confirm a grouping, never run `write-families` and never approve. A human picks, and Assetgrove never marks anything approved.** Report the run or import directory and the candidate IDs to the human instead. The one pick an agent starts is a batch pick (`pick --batch`, tool `pick_batch`): see [Batch picks](#batch-picks).
 
 Only a person:
 
@@ -40,6 +40,10 @@ Only a person:
 3. Hand the run directory and candidate IDs to the human.
 
 To make a subject's references from photos, run `turnaround --dry-run --json` with `--subject` and each `--photo`, then `turnaround --json` once the person confirms the spend. Show the person `contact.png` in the run directory; they `pick --run <run> --candidate <id>` (no `--target`; it needs a person even under headless settings), which writes the views and the subject's identity lock into the bible. Later `stage`, `generate-sheet` and `plan` of that subject send the views as references; `import` and `generate-sheet` of a sheet, `apply` of a character plan, `look-dev`, `audit` and `identity-eval` score against the lock (a 2D `stage` does not), and a `character-3d` `stage` reads them as its approved turnaround and scores against the lock. Photos are read where they are and go only to the edit route's provider; what a photo shows is the person's responsibility, since the prompt policy cannot judge an image. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+
+## Batch picks
+
+When several runs wait for a pick, send the person each run's contact sheet and ask for their choices in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?}`. The person confirms the one form with one tap. You never answer it and never confirm for the person; headless settings are the operator's. A failing entry writes nothing for the whole batch, so fix it and call again. Every other pick stays a person's.
 
 Once a person has picked, they review with `review`, approve with `approve` (never under headless settings), adopt hand edits with `library adopt` and edit cards with `card edit`; agents run none of the confirmed ones.
 

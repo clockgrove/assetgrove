@@ -267,6 +267,14 @@ Each line is rendered from an annotation carrying `ag:action` (other than `resol
 - **Indexes and log.** Every `index.md` from the root to each card is regenerated from the cards found under the root (dot folders, `node_modules` and `<id>.review` folders are skipped); one whose text is unchanged is not rewritten. The folder's `log.md` is rendered from the review records of the cards in it. The root log keeps its `bible` lines and gains one when the bible version is newer than its latest bible line, or, without one, than the newest bible any card already recorded. `library.log: false` writes no log.
 - **Completing a half-finished hand-off.** Re-running the same pick completes it. If the record lacks the version it is appended; if it has it, nothing is appended and only the card, indexes and log are rewritten. Nothing is counted twice.
 
+### Batch picks
+
+`pick --batch <file.json>` (MCP tool `pick_batch`, argument `entries`) picks one candidate of each of several runs with one confirmation. An agent sends the person each run's contact sheet, takes their choices in one reply, then calls `pick_batch` once with every entry. The person confirms the one form; the agent never answers it.
+
+The form lists each entry on its own line: subject, run, candidate and whether it approves an identity lock. Accepting confirms exactly that list, so changed candidate bytes or a changed list exit 2 `plan_changed`. Headless settings answer a batch only where they would answer every entry's pick alone, so a batch with a turnaround pick needs a person.
+
+Up to the first write the batch is all or nothing: an entry that fails its checks writes nothing for the whole batch and is named in `error.message` and `entry`. Then each entry is written as a single pick writes it (card, review record, index, log and hand-off), and the confirmation its review record and provenance carry is the batch's, by its digest. The record's `choices` lists each entry's candidate, and each entry's own `choice` is its candidate.
+
 ## Commands
 
 `library check`, `library rebuild`, `library stats`, `library drift` and `library judge-stale` (`src/library/maintain.ts`, `src/library/stale.ts`, `src/commands/library.ts`) take `--target` and `--profile` (default `<target>/.assetgrove/profile.json`).

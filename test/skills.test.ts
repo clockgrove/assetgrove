@@ -113,7 +113,8 @@ function referenceProblems(
       continue;
     }
     const accepted = new Set(cliFlags(spec).map((f) => `--${f}`));
-    const mentioned = flags(section);
+    // A command's name may hold a flag (`pick --batch`): that is its name, not an option.
+    const mentioned = flags(spec.name.includes("--") ? section.replaceAll(spec.name, "") : section);
     for (const flag of accepted)
       if (flag !== "--help" && !mentioned.has(flag))
         problems.push(`the ${spec.name} section lacks ${flag}`);
@@ -160,6 +161,7 @@ function referenceProblems(
     "--help",
     "--version",
     ...commands.flatMap((c) => cliFlags(c).map((f) => `--${f}`)),
+    ...commands.flatMap((c) => [...flags(c.name)]),
   ]);
   for (const flag of flags(rest.join("\n")))
     if (!known.has(flag)) problems.push(`the skill names unknown ${flag}`);
