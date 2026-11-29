@@ -13,6 +13,7 @@ import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
 import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
 import { readRun } from "../loop.ts";
+import { isTurnaroundRun, pickTurnaround, readTurnaround } from "../turnaround.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -26,7 +27,7 @@ export interface UsageInput {
 interface PickArgs {
   run: string;
   candidate?: string;
-  target: string;
+  target?: string;
   duplicate?: "existing-version" | "keep-separate" | "exit";
   existingVersion?: string;
 }
@@ -46,13 +47,17 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
   )
     throw new InputError("--duplicate must be existing-version, keep-separate or exit");
   const runDir = resolve(args.run);
+  if (isTurnaroundRun(runDir)) return turnaroundPickRequest(args, runDir);
+  if (args.target === undefined)
+    throw new InputError("--target is required: the directory to write into");
+  const target = args.target;
   const run = await readRun(runDir);
   const ids = run.candidates.map((c) => c.id);
   if (args.candidate !== undefined && !ids.includes(args.candidate))
     throw new InputError(
       `"${args.candidate}" is not a QA-passing candidate of run ${run.runId} (passing: ${ids.join(", ") || "none"})`,
     );
-  const current = await currentVersion(run.profile, run.spec, resolve(args.target));
+  const current = await currentVersion(run.profile, run.spec, resolve(target));
   const change = run.changeRequest;
   // Re-running an interrupted pick completes it: when the current version is this run's own
   // candidate (the one named, or any when none is), the pick already appended it.
@@ -87,7 +92,7 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
       sha256: c.sha256,
     }));
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
-  const matches = (await exactMatches(run.profile, resolve(args.target), hashes)).filter(
+  const matches = (await exactMatches(run.profile, resolve(target), hashes)).filter(
     (m) => m.assetId !== current.assetId || m.sha256 !== current.sha256,
   );
   const duplicates = candidates.flatMap((c) =>
@@ -124,7 +129,7 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
     run: runDir,
     runId: run.runId,
     inputs: { candidates: digestOf(run.candidates.map((c) => ({ id: c.id, sha256: c.sha256 }))) },
-    target: resolve(args.target),
+    target: resolve(target),
     candidate: args.candidate ?? null,
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
@@ -139,7 +144,7 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
           profile: run.profile,
           assetId: current.assetId,
           media: current.media,
-          targetDir: resolve(args.target),
+          targetDir: resolve(target),
           registry: usageInput.registry,
           stateDir: usageInput.stateDir,
           configDir: usageInput.configDir,
@@ -206,6 +211,52 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
   };
 }
 
+/** The pick request of a turnaround run: its candidates' sheets, the bible it rewrites and the subject. */
+async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<KindRequest> {
+  if (args.duplicate !== undefined || args.existingVersion !== undefined)
+    throw new InputError("--duplicate and --existing-version do not apply to a turnaround run");
+  const record = await readTurnaround(runDir);
+  const passing = record.candidates.filter((c) => c.passed);
+  const ids = passing.map((c) => c.id);
+  if (args.candidate !== undefined && !ids.includes(args.candidate))
+    throw new InputError(
+      `"${args.candidate}" is not a passing candidate of run ${record.runId} (passing: ${ids.join(", ") || "none"})`,
+    );
+  const body = {
+    command: "pick",
+    run: runDir,
+    runId: record.runId,
+    inputs: {
+      candidates: digestOf(record.candidates.map((c) => ({ id: c.id, sha256: c.sheet.sha256 }))),
+    },
+    bible: record.bible.path,
+    subject: record.subject,
+    candidate: args.candidate ?? null,
+  };
+  const id = digestOf(body);
+  return {
+    kind: "pick",
+    id,
+    summary: `pick turnaround ${args.candidate === undefined ? "a candidate" : `candidate ${args.candidate}`} of run ${record.runId} for subject ${record.subject} into ${record.bible.path}`,
+    details: {
+      run: runDir,
+      contactSheet: record.contactSheet ? join(runDir, record.contactSheet) : null,
+      candidates: ids,
+      rejected: record.candidates
+        .filter((c) => !c.passed)
+        .map((c) => ({
+          id: c.id,
+          reasons: c.reasons.filter((r) => !r.passed).map((r) => r.reason),
+        })),
+      subject: record.subject,
+      bible: record.bible.path,
+      digest: id,
+    },
+    body,
+    choices: ids,
+  };
+}
+
 function referenceText(ref: UsageReference): string {
   const where = [ref.line === undefined ? ref.file : `${ref.file}:${ref.line}`, ref.path, ref.uid]
     .filter((part) => part !== undefined)
@@ -256,7 +307,10 @@ than the current one exits 2 version_changed. Re-running an interrupted pick com
 the target profile's validator when it declares one. The validator runs only with an approval tied
 to its exact command (settings.commands.approved or <configDir>/approvals/<hash>.json); otherwise
 pick asks in an MCP client's form or on a TTY, or exits 8 confirmation_required before writing, and \`assetgrove confirm <hash>\`
-approves it. A human runs pick; agents never do.`,
+approves it. A turnaround run needs no --target: pick writes the candidate's views beside the bible
+and sets the subject's identity lock (docs/turnaround.md); a rejected candidate cannot be picked.
+Its pick approves that lock, so it needs a person even in headless mode.
+A human runs pick; agents never do.`,
   input: {
     type: "object",
     properties: {
@@ -281,12 +335,38 @@ approves it. A human runs pick; agents never do.`,
         placeholder: "<target directory>",
       },
     },
-    required: ["run", "target"],
+    required: ["run"],
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "target" },
   confirm: "pick",
   async run(args, ctx) {
+    if (isTurnaroundRun(resolve(args.run))) {
+      const request = await pickRequest(args);
+      // The pick approves the identity lock, and approval is a person's: headless settings
+      // never answer it (AGENTS.md), so it needs a record, a form, the TTY or `confirm`.
+      const confirmation = await requireConfirmation(
+        request,
+        { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+        { person: true },
+      );
+      const recheck = await pickRequest(args).then(
+        (rebuilt) => rebuilt.id,
+        () => undefined,
+      );
+      if (recheck !== request.id)
+        return refusal("plan_changed", "the run's candidates changed; pick again", {}, "");
+      const result = await pickTurnaround({
+        runDir: resolve(args.run),
+        candidate: confirmation.choice ?? args.candidate ?? "",
+        confirmation,
+      });
+      const lines = [
+        ...result.views.flatMap((v) => [`wrote ${v.file}`, `wrote ${v.provenance}`]),
+        `updated ${result.bible}: identity lock ${result.subject} → ${result.lock.turnaround}`,
+      ];
+      return { exitCode: 0, fields: { ...result, confirmation }, human: lines.join("\n") };
+    }
     const request = await pickRequest(args, {
       ...(ctx.extensions && { registry: ctx.extensions }),
       stateDir: ctx.settings.stateDir,
@@ -344,7 +424,7 @@ approves it. A human runs pick; agents never do.`,
     const result = await pick({
       runDir: args.run,
       candidateId: confirmation.choice ?? args.candidate ?? "",
-      targetDir: args.target,
+      targetDir: args.target as string,
       gate: { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
       ...(ctx.extensions && { registry: ctx.extensions }),
       confirmation,

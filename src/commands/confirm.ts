@@ -102,11 +102,13 @@ async function shownRequest(
       )
         return undefined;
       const existingVersion = text(body["existingVersion"]);
-      if (run === undefined || target === undefined) return undefined;
+      if (run === undefined) return undefined;
+      // A turnaround pick names its bible and has no target.
+      if (target === undefined && text(body["bible"]) === undefined) return undefined;
       rebuilt = await pickRequest(
         {
           run,
-          target,
+          ...(target !== undefined && { target }),
           ...(candidate !== undefined && { candidate }),
           ...(duplicate !== undefined && { duplicate }),
           ...(existingVersion !== undefined && { existingVersion }),

@@ -62,6 +62,10 @@ A `ProviderSet` runs the free check on every final prompt again before an image 
 
 The normalised text's sha256 is the WorkPlan's `policyTextSha256`, part of the request digest. The `promptPolicy` record goes in `request.json`, the run record and, for `apply`, each candidate's provenance.
 
+## Photos on `turnaround`
+
+`turnaround` sends the developer's photos to the `edit` route as references. The policy runs on the request's text (the subject, its description and the bible's text) as on every paid command, but it is a text check and cannot judge an image: what a photo shows is the developer's responsibility. See [turnaround.md](turnaround.md).
+
 ## Allow terms
 
 An ambiguous name no longer needs an allow term: the reading call decides it from its sentence, for that request only. The developer settings' `promptPolicy.allow` lists terms the policy lets through for good, for a term that is an ordinary word in a world and that the developer does not want decided each run; it clears any hit, name or phrase, and each one that cleared a hit is recorded in `allowedBy`. Allow terms are the developer's decision and live in the settings, never in a shared file.
