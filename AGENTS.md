@@ -32,6 +32,8 @@ Assetgrove is a public repository. These rules apply to every contributor, human
 
 Keep the per-change checks light. A change runs `pnpm check` and the change suite on Linux; everything heavier (macOS, Windows, the release files) runs in the release suite. Adding a CI job, a matrix leg, an operating system, or a step that reruns the suite (coverage runs, mutation runs, repeated passes) to what every change runs is an owner decision: propose it in the issue, never as part of a change. Reason: per-change overhead is paid by every Objective, and it has repeatedly grown back.
 
+The test suite has a budget per change: `pnpm test:budget` fails when net test lines (`test/`, `packages/*/test`) exceed half the net production lines (`src/`, `packages/*/src`) plus 150, measured against `PENDULUM_BASE_SHA`, else the merge-base with `origin/main`. It reads one `git diff` and runs no tests. An exception is an entry in `test-budget.json` that names the owner decision allowing it; never add one without that decision.
+
 Tests use a scripted generation provider and never call a real model by default. Real-provider checks are opt-in and skip cleanly without a key.
 
 A change (pull request and merge queue) runs the suite on Linux only. The release suite (`release-suite.yml`) runs it on Linux, macOS and Windows for each release, weekly and when dispatched. Write code and tests that hold on all three:
