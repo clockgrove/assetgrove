@@ -49,6 +49,11 @@ export interface FrameFix {
   at: string;
   beforeHash: string;
   afterHash: string;
+  /**
+   * The matte step that cut the edited frame from its backdrop, when the edit came back opaque:
+   * names the background the edge-halo check measures the frame's fringe against (#548).
+   */
+  matte?: Transform;
   /** The size the frame was registered at: the candidates, the one chosen and who chose it. */
   scale?: {
     chosen: string;
@@ -575,6 +580,7 @@ export async function fixFrame(
     at,
     beforeHash: pixelHash(bad),
     afterHash: pixelHash(fixed),
+    ...(matteStep && { matte: matteStep }),
     scale: {
       chosen: chosen.name,
       value: scale,

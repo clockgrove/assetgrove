@@ -46,6 +46,33 @@ import { choiceLoops, defaultAnchor, familyMayLoop, profileFrame, qaStrip } from
 import type { StripQaResult } from "./run.ts";
 import { matteBackground } from "./halo.ts";
 
+/**
+ * Per frame of a fixed strip, the background its matte removed: from the frames' own transforms (a
+ * sheet import's strip), else from a staged strip's `parameters.matteBackgrounds`, then each fix in
+ * order (a fix's edited frame is a new image, with the background its own matte removed or none).
+ */
+export function fixedBackgrounds(
+  provenance: Provenance & { fixes?: FrameFix[] },
+  count: number,
+): Array<string | undefined> {
+  if (provenance.frames !== undefined) {
+    const byIndex = new Map(provenance.frames.map((f) => [f.index, f.transforms]));
+    return Array.from({ length: count }, (_, i) => matteBackground(byIndex.get(i)));
+  }
+  const staged = provenance.parameters["matteBackgrounds"];
+  const out = Array.from({ length: count }, (_, i) => {
+    const b = Array.isArray(staged) ? (staged[i] as unknown) : undefined;
+    return typeof b === "string"
+      ? matteBackground([{ op: "matte", mode: "unmix", background: b }])
+      : undefined;
+  });
+  for (const fix of provenance.fixes ?? []) {
+    if (fix.frame >= 1 && fix.frame <= count)
+      out[fix.frame - 1] = matteBackground(fix.matte ? [fix.matte] : []);
+  }
+  return out;
+}
+
 /** One strip to check: where it is and how to read it. */
 export interface StripTarget {
   family: string;
@@ -680,9 +707,7 @@ export async function runFixFrame(options: {
     outDir: options.outDir,
     ...(origin2 !== undefined && { digitalSourceType: origin2 }),
     // The fixed strip's provenance records each frame's matte, the fixed frame's among them.
-    ...(fixed.provenance.frames !== undefined && {
-      backgrounds: fixed.provenance.frames.map((f) => matteBackground(f.transforms)),
-    }),
+    backgrounds: fixedBackgrounds(fixed.provenance, splitStrip(fixed.strip, target.frame).length),
   });
   return { stripPath, provenancePath, fix: fixed.fix, qa, spentUsd: budget.spentUsd };
 }

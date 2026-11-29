@@ -26,6 +26,7 @@ import {
   UI_ASSET_OPERATION,
 } from "../src/routes.ts";
 import { syntheticProfile } from "./fixtures/synthetic.ts";
+import { fringedStill } from "./fixtures/fringe.ts";
 import { ScriptedProvider } from "../src/gateway/scripted.ts";
 import { briefPolicyAsked } from "../src/policy/brief.ts";
 import type { BriefPolicyField, BriefPolicyTarget } from "../src/policy/brief.ts";
@@ -1239,4 +1240,39 @@ test("the contact sheet shows identity, key-pose and positive references, never 
       "key-pose:approved",
     ],
   );
+});
+
+test("a planned still whose matte left a fringe of its backdrop is rejected before the style verdict, naming the share and limit", async () => {
+  const f = await fixture();
+  const { plan } = await create(f, {
+    spec: { ...spec, frames: { width: 32, height: 32 } },
+    profile: syntheticProfile({ style: { alpha: { mode: "soft" }, color: { rule: "full" } } }),
+  });
+  const provider = scripted({ image: fringedStill(96) });
+  const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(run.candidates.length, 0);
+  assert.equal(run.filtered, 1);
+  const reasons = run.rejections![0]!.reasons;
+  assert.equal(reasons.length, 1);
+  assert.equal(reasons[0]!.check, "edge-halo");
+  assert.equal(reasons[0]!.passed, false);
+  assert.match(
+    reasons[0]!.reason,
+    /^frame 1: \d+ of \d+ edge pixels are closer to the matte's background #f5f3ee than to the figure's interior within 4 px \(\d+\.\d%, limit 8\.0%\)$/,
+  );
+  // Exact and free: the fringed candidate costs no style verdict.
+  assert.deepEqual(decisions(provider, STYLE_VERDICT_OPERATION), []);
+
+  // The same figure without the rim passes, and its provenance records the matte's background.
+  const clean = fringedStill(96, false);
+  const ok = await applyPlan(plan, {
+    provider: scripted({ image: clean }),
+    outDir: join(f.root, "runs"),
+  });
+  const candidate = ok.run.candidates[0]!;
+  assert.deepEqual(candidate.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
+  const halo = candidate.reasons.filter((r) => r.check === "edge-halo");
+  assert.equal(halo.length, 1);
+  assert.equal(halo[0]!.passed, true);
+  assert.match(halo[0]!.reason, /closer to the matte's background #f5f3ee than/);
 });

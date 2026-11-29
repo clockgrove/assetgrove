@@ -178,12 +178,15 @@ const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
  * `edgeFringeShare`; any other frame by its soft edge share of halo against `edgeHaloShare`. Each
  * frame whose fully transparent pixels keep a colour adds a passing `transparent-colour` note: that
  * colour shows only where a renderer drops alpha, and the sheet path and fix-frame clear it
- * (apply-style), so it never fails the strip.
+ * (apply-style), so it never fails the strip. With `fringeOnly` (stage and planned stills and
+ * strips), a frame with no known background is not measured: it came already cut out, so no matte
+ * left a fringe on it, and the old measure is not applied there.
  */
 export function edgeHaloReasons(
   frames: Raster[],
   thresholds: Pick<AnimationThresholds, "edgeHaloShare" | "edgeFringeShare">,
   backgrounds: ReadonlyArray<string | undefined> = [],
+  options: { fringeOnly?: boolean } = {},
 ): AnimationReason[] {
   const haloLimit = thresholds.edgeHaloShare;
   const fringeLimit = thresholds.edgeFringeShare;
@@ -215,6 +218,8 @@ export function edgeHaloReasons(
       }
       return;
     }
+    // A still's frame that came already cut out has no matte to have left a fringe (#548).
+    if (options.fringeOnly) return;
     const s = haloShare(h);
     haloShares.push(s);
     if (s > haloLimit) {
@@ -236,7 +241,10 @@ export function edgeHaloReasons(
       source: "deterministic",
     });
   }
-  if (failing.length === 0 && (haloShares.length > 0 || frames.length === 0)) {
+  if (
+    failing.length === 0 &&
+    (haloShares.length > 0 || (frames.length === 0 && !options.fringeOnly))
+  ) {
     passing.push({
       check: "edge-halo",
       passed: true,

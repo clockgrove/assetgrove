@@ -13,7 +13,9 @@ import { stage } from "../src/loop.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { importSheet, writeFamilies } from "../src/sheet/import.ts";
 import type { Grouping } from "../src/sheet/types.ts";
+import type { GeneratedCandidate, Generator } from "../src/generators/generator.ts";
 import type { AssetSpec, TargetProfile } from "../src/types.ts";
+import { fringeCases, fringedStill } from "./fixtures/fringe.ts";
 import { syntheticSheet } from "./fixtures/sheet.ts";
 import { scriptedProvider, syntheticProfile, syntheticWorld } from "./fixtures/synthetic.ts";
 
@@ -127,4 +129,107 @@ test("stage records each still's matte background in its provenance and checks t
     assert.equal(halo[0]!.source, "deterministic");
     assert.ok(halo[0]!.reason.includes(`closer to the matte's background ${recorded[0]}`));
   }
+});
+
+test("stage rejects a still whose matte left a fringe of its backdrop, naming the share and limit", async () => {
+  const w = await syntheticWorld();
+  // Soft alpha and full colour: stage's styled path, which keeps the image's own colours.
+  const styled: TargetProfile = {
+    ...w.profile,
+    style: { alpha: { mode: "soft" }, color: { rule: "full" } },
+  };
+  approveProfile(styled, { targetDir: w.targetDir });
+  const still: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
+  // The real still generator, with what it returns kept for the reasons stage filtered it by.
+  const generated: GeneratedCandidate[] = [];
+  const capturing: Generator[] = imageGenerators.map((g) =>
+    g.kind !== "still"
+      ? g
+      : {
+          ...g,
+          async generate(input) {
+            const out = await g.generate(input);
+            generated.push(out);
+            return out;
+          },
+        },
+  );
+  const { run } = await stage({
+    spec: still,
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.bibleDir,
+    profile: styled,
+    routes: defaultRoutes,
+    provider: scriptedProvider({ drawFrame: () => fringedStill(96) }),
+    providerName: "scripted",
+    generators: capturing,
+    runsDir: w.runsDir,
+  });
+  // Every candidate is filtered by QA, and the edge-halo reason is what failed it.
+  assert.ok(generated.length > 0);
+  assert.equal(run.candidates.length, 0);
+  assert.equal(run.filtered, generated.length);
+  for (const g of generated) {
+    assert.deepEqual(g.parameters["matteBackgrounds"], ["#f5f3ee"]);
+    const halo = g.qa.reasons.filter((r) => r.check === "edge-halo");
+    assert.equal(halo.length, 1);
+    assert.equal(halo[0]!.passed, false);
+    assert.equal(halo[0]!.source, "deterministic");
+    assert.match(
+      halo[0]!.reason,
+      /^frame 1: \d+ of \d+ edge pixels are closer to the matte's background #f5f3ee than to the figure's interior within 4 px \(\d+\.\d%, limit 8\.0%\)$/,
+    );
+    assert.equal(g.qa.passed, false);
+    assert.deepEqual(
+      g.qa.reasons.filter((r) => !r.passed && r.shadow !== true).map((r) => r.check),
+      ["edge-halo"],
+    );
+  }
+});
+
+test("stage leaves a still that came already cut out to the fringe measure alone: the painterly edge is not rejected", async () => {
+  const w = await syntheticWorld();
+  const styled: TargetProfile = {
+    ...w.profile,
+    style: { alpha: { mode: "soft" }, color: { rule: "full" } },
+  };
+  approveProfile(styled, { targetDir: w.targetDir });
+  // The painterly fixture, which the 64-distance measure rejects at its default, drawn cut out.
+  const painterly = fringeCases().find((c) => c.name === "painterly-soft")!;
+  const generated: GeneratedCandidate[] = [];
+  const capturing: Generator[] = imageGenerators.map((g) =>
+    g.kind !== "still"
+      ? g
+      : {
+          ...g,
+          async generate(input) {
+            const out = await g.generate(input);
+            generated.push(out);
+            return out;
+          },
+        },
+  );
+  const { run } = await stage({
+    spec: { kind: "still", assetId: "den", animationFamily: "idle" },
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.bibleDir,
+    profile: styled,
+    routes: defaultRoutes,
+    provider: scriptedProvider({ drawFrame: () => painterly.frame }),
+    providerName: "scripted",
+    generators: capturing,
+    runsDir: w.runsDir,
+  });
+  assert.ok(generated.length > 0);
+  for (const g of generated) {
+    // No matte ran, so no background is recorded and no edge-halo reason is given.
+    assert.deepEqual(g.parameters["matteBackgrounds"], [null]);
+    assert.deepEqual(
+      g.qa.reasons.filter((r) => r.check === "edge-halo"),
+      [],
+    );
+  }
+  assert.equal(run.candidates.length, generated.length);
 });

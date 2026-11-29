@@ -200,6 +200,7 @@ async function finish(
       splitStrip(strip, grid.frame),
       thresholdsFor(ctx.profile),
       recorded.matteBackgrounds.map((b) => b ?? undefined),
+      { fringeOnly: true },
     ).filter((r) => r.check === "edge-halo"),
   ];
   const candidate: LoadedReference = {
