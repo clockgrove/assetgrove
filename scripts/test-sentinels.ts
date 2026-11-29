@@ -1,7 +1,7 @@
 // Sentinel mutants: `pnpm test:sentinels [name...]`. Each test/sentinels/<name>.patch breaks one
 // must-have behaviour in src/. Its opening lines, before the diff, name the test files that must then
-// fail (`Must fail: test/x.test.ts`). The command runs every named file on the clean tree and requires
-// it to pass. Then, for each sentinel, it copies the tree into a temporary folder, applies the patch
+// fail (`Must fail: test/x.test.ts`). The command runs every named file in an unpatched temporary copy of
+// the tree and requires it to pass. Then, for each sentinel, it copies the tree into a temporary folder, applies the patch
 // there (`git apply --unidiff-zero`), runs each named file and requires it to fail. A patch that no
 // longer applies fails the command. It also runs test/pinned.json, `{"test/x.test.ts": ["full test
 // name", ...]}`: the tests no sentinel exercises that must stay. A pinned test that is absent or
@@ -171,15 +171,18 @@ async function main(): Promise<number> {
   const named = [...new Set(sentinels.flatMap((s) => s.files))].sort();
   const absent = named.filter((file) => !existsSync(join(ROOT, file)));
   problems.push(...absent.map((file) => `named test file ${file} is absent`));
+  // The clean run uses an unpatched copy made as each sentinel's is, so a named file that fails only
+  // because the copy lacks something (ignored build output, `.git`) fails here, not as `caught`.
+  const cleanTree = copyTree();
   const clean = await runTests(
-    ROOT,
+    cleanTree,
     named.filter((file) => !absent.includes(file)),
-  );
+  ).finally(() => rmSync(cleanTree, { recursive: true, force: true }));
   if (clean.status !== 0) {
     console.error(clean.output);
     problems.push("the named test files fail on the clean tree");
   } else {
-    console.log(`test:sentinels: ${named.length} named test files pass on the clean tree`);
+    console.log(`test:sentinels: ${named.length} named test files pass in an unpatched copy`);
   }
 
   // A few sentinels at a time: each runs its own test processes.
