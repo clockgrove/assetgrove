@@ -75,11 +75,8 @@ export async function pickRequest(
     throw new InputError(
       `"${args.candidate}" is not a QA-passing candidate of run ${run.runId} (passing: ${ids.join(", ") || "none"})`,
     );
-  const chosen = pickProfile(
-    run.profile,
-    await readCurrentProfile(args.profile, resolve(target), loudness),
-    run.runId,
-  );
+  const currentProfile = await readCurrentProfile(args.profile, resolve(target), loudness);
+  const chosen = pickProfile(run.profile, currentProfile, run.runId);
   const profile = chosen.profile;
   const current = await currentVersion(profile, run.spec, resolve(target));
   const change = run.changeRequest;
@@ -158,9 +155,11 @@ export async function pickRequest(
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
-    ...(chosen.record !== undefined && {
-      profile: { path: chosen.record.path, sha256: chosen.record.sha256 },
-    }),
+    // The profile named or used, so confirm rebuilds the same request from the body.
+    ...(currentProfile !== undefined &&
+      (chosen.record !== undefined || args.profile !== undefined) && {
+        profile: { path: currentProfile.path, sha256: currentProfile.sha256 },
+      }),
   };
   const id = digestOf(body);
   const usage =
@@ -343,11 +342,12 @@ Its pick approves that lock, so it needs a person even in headless mode.
 The run hands off with the profile snapshot taken at stage time, unless the target's current
 profile (--profile, else <target>/.assetgrove/profile.json when it exists) differs from it: when it
 differs only in hand-off fields (the manifest and layout templates, a kind's layout override and the
-validator), pick uses the current profile, whose path and sha256 enter the digest and the pick's
-provenance (currentProfile, with the fields taken from it); any other difference exits 2
-plan_changed naming every differing field (fields). The QA verdict stays the staged one. A
-template value that is undefined and not marked optional exits 2 invalid_input naming the template,
-the field and its "{{field?}}" form, before any write.
+validator), pick uses the current profile, whose path and sha256 enter the digest; the pick's
+provenance records currentProfile: the fields taken, the sha256 and the path relative to the target
+when it is inside it. Any other difference exits 2 plan_changed naming every differing field
+(fields). The QA verdict stays the staged one. A template value that is undefined and not marked
+optional exits 2 invalid_input before any write, naming the template, the field and its
+"{{field?}}" form (error.template).
 A human runs pick; agents never do.`,
   input: {
     type: "object",

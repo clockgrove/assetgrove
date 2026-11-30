@@ -505,6 +505,37 @@ test("attended pick: no TTY exits 8 pending; confirm <id> chooses the candidate 
   assert.equal(doc(picked)["confirmation"].choice, "c1");
 });
 
+test("attended pick with --profile and a manifest-only change: confirm <id> rebuilds the same request (#659)", async () => {
+  const { world, flags } = await stageRequest();
+  approve(passingScript);
+  gitTarget(world.targetDir);
+  approveProfile(world.profile, { targetDir: world.targetDir });
+  const staged = await cli([
+    "stage",
+    ...flags,
+    "--candidates",
+    "1",
+    "--provider-script",
+    passingScript,
+    "--json",
+  ]);
+  assert.equal(staged.code, 0, staged.stderr);
+  const manifest = { ...(world.profile.manifest as object), handedOff: "current" };
+  const changed = join(world.dir, "current-profile.json");
+  await writeFile(changed, JSON.stringify({ ...world.profile, manifest }));
+  useAttended();
+  const pickArgs = [
+    ...["pick", "--run", doc(staged)["runDir"], "--target", world.targetDir],
+    ...["--profile", changed, "--json"],
+  ];
+  const refused = await cli(pickArgs);
+  assert.equal(refused.code, 8, refused.stderr);
+  const asked = doc(refused)["error"].confirmation;
+  const chooser: ConfirmPort = { ...port(true), choose: async () => "c1" };
+  const confirmed = await runCommand(confirmCommand, { id: asked.id }, context(chooser));
+  assert.equal(confirmed.exitCode, 0, confirmed.error?.message);
+});
+
 test("apply --auto-approve exits 2 invalid_input and a saved plan has no approved field", async () => {
   const f = await planFiles();
   const planned = await cli([...f.planArgs, "--json"]);

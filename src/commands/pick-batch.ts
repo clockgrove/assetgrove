@@ -97,7 +97,7 @@ async function forEntry<T>(i: number, entry: BatchEntry, step: () => Promise<T>)
 function entryRefusal(error: EntryError, written: unknown[] = []): Outcome {
   const failure = classify(error.error);
   const { index, entry } = error;
-  return refusal(
+  const outcome = refusal(
     failure.code,
     `entry ${index + 1} (${entry.run}): ${failure.message}`,
     {
@@ -107,6 +107,10 @@ function entryRefusal(error: EntryError, written: unknown[] = []): Outcome {
     },
     written.length > 0 ? `wrote ${written.length} entries before entry ${index + 1} failed` : "",
   );
+  // A template value missing at pick names the template and the field (#659).
+  if (failure.template !== undefined && outcome.error !== undefined)
+    outcome.error = { ...outcome.error, template: failure.template };
+  return outcome;
 }
 
 /** An entry's line in the form: subject, run, candidate and whether it approves an identity lock. */

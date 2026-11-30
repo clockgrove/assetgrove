@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
+import { profileDifferences } from "../../src/handoff/current-profile.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -125,8 +126,9 @@ test("a manifest-only change picks with the target's current template and record
   const hash = createHash("sha256")
     .update(await readFile(file))
     .digest("hex");
+  // The path is the target's own, never the machine's absolute one.
   assert.deepEqual(provenance.currentProfile, {
-    path: realpathSync(file),
+    path: ".assetgrove/profile.json",
     sha256: hash,
     fields: ["manifest"],
   });
@@ -151,7 +153,21 @@ test("a template value missing at pick --batch exits 2 invalid_input naming it, 
   assert.equal(r.code, 2, r.stdout + r.stderr);
   const error = doc(r)["error"];
   assert.equal(error.code, "invalid_input");
-  for (const part of ["manifest", "output.clips", "{{output.clips?}}"])
-    assert.ok(error.message.includes(part), `${part}: ${error.message}`);
+  assert.deepEqual(error.template, {
+    name: "manifest",
+    field: "output.clips",
+    optional: "{{output.clips?}}",
+  });
   assert.equal(existsSync(join(into, "props")), false);
+});
+
+test("a kind's layout override added where the snapshot has none is named as that hand-off field", () => {
+  const layout = { media: "a", manifest: "b" };
+  const added = { layout, kinds: { "prop-3d": { layout: { media: "c" } } } };
+  assert.deepEqual(profileDifferences({ layout }, added), ["kinds.prop-3d.layout"]);
+  const other = { layout, kinds: { "sprite-sheet": { layout: { media: "d" } } } };
+  assert.deepEqual(
+    profileDifferences(other, { layout, kinds: { ...other.kinds, ...added.kinds } }),
+    ["kinds.prop-3d.layout"],
+  );
 });

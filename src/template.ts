@@ -19,9 +19,11 @@ const OMIT = Symbol("omit");
 export class TemplateValueError extends InputError {
   readonly template: string;
   readonly field: string;
+  /** The `?` form that makes the value optional, when it is a whole value (inline ones cannot be). */
+  readonly optional: string | undefined;
   constructor(template: string, field: string, whole: boolean) {
     super(
-      `the ${template} template's value "{{${field}}}" is undefined: ` +
+      `the ${template} template's value "${field}" is undefined: ` +
         (whole
           ? `write "{{${field}?}}" to make it optional, or give the field a value`
           : `a value inside a longer string cannot be optional ("{{${field}?}}" applies only to a whole value), so give the field a value`),
@@ -29,6 +31,7 @@ export class TemplateValueError extends InputError {
     this.name = "TemplateValueError";
     this.template = template;
     this.field = field;
+    this.optional = whole ? `{{${field}?}}` : undefined;
   }
 }
 

@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { withSettingsLoudness } from "../audio/profile.ts";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
@@ -18,16 +18,23 @@ import { sha256 } from "../request.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
 import type { TargetProfile } from "../types.ts";
 
-/** The target's profile file as it is now: its real path, the sha256 of its bytes and its value. */
+/**
+ * The target's profile file as it is now: its absolute path (for the pick's digest), its path
+ * relative to the target when it is inside it (for the provenance), its bytes' sha256 and value.
+ */
 export interface CurrentProfile {
   path: string;
+  targetPath?: string;
   sha256: string;
   value: TargetProfile;
 }
 
-/** What a pick records of the current profile it used: the file, its hash and the fields taken. */
+/**
+ * What a pick records of the current profile it used: the file's hash, the fields taken and, when
+ * the file is inside the target, its path relative to the target (never a machine's absolute path).
+ */
 export interface CurrentProfileRecord {
-  path: string;
+  path?: string;
   sha256: string;
   fields: string[];
 }
@@ -65,7 +72,14 @@ export async function readCurrentProfile(
   } catch (error) {
     throw new InputError(`cannot read the target profile ${path}`, { cause: error });
   }
-  return { path, sha256: sha256(bytes), value: withSettingsLoudness(value, loudness) };
+  const rel = relative(resolve(targetDir), path).split("\\").join("/");
+  const inside = rel !== "" && !rel.startsWith("../") && rel !== ".." && !isAbsolute(rel);
+  return {
+    path,
+    ...(inside && { targetPath: rel }),
+    sha256: sha256(bytes),
+    value: withSettingsLoudness(value, loudness),
+  };
 }
 
 /** The hand-off field a dotted path belongs to, or undefined when it is not one. */
@@ -81,6 +95,12 @@ const isPlain = (v: unknown): v is Record<string, unknown> =>
 
 /** Every dotted path where `a` and `b` differ: plain objects field by field, anything else whole. */
 export function profileDifferences(a: unknown, b: unknown, at = ""): string[] {
+  // Under `kinds`, a missing block is an empty one, so a kind's layout override added or removed
+  // is named as `kinds.<kind>.layout`, not as the whole block.
+  if (at === "kinds" || /^kinds\.[^.]+$/.test(at)) {
+    if (a === undefined && isPlain(b)) a = {};
+    if (b === undefined && isPlain(a)) b = {};
+  }
   if (isPlain(a) && isPlain(b)) {
     const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
     return keys.flatMap((key) => {
@@ -112,6 +132,10 @@ export function pickProfile(
   if (differences.length === 0) return { profile: snapshot };
   return {
     profile: current.value,
-    record: { path: current.path, sha256: current.sha256, fields: differences },
+    record: {
+      ...(current.targetPath !== undefined && { path: current.targetPath }),
+      sha256: current.sha256,
+      fields: differences,
+    },
   };
 }
