@@ -2,7 +2,8 @@
  * The `prop-3d` generator (#543): a static `.glb` prop or structure (furniture, plants, fences, small
  * buildings) from its approved references, made like a 3D character without the rig and clip
  * stages. One candidate makes a 3D generation call, a facing decision on renders of the raw mesh
- * and an identity call in shadow mode; nothing else. Core's model checks hold it to the spec's
+ * beside the subject's front reference (which turns the model once qualified, and never rejects it,
+ * #649) and an identity call in shadow mode; nothing else. Core's model checks hold it to the spec's
  * tier under its class (`prop` by default) and to its size (`heightM`, or a `bounds` box), and
  * every candidate gets turntable renders and a turning preview (docs/props-3d.md).
  */
@@ -31,14 +32,17 @@ import { MODEL3D_FACING_OPERATION, REFERENCE_VIEW_OPERATION } from "../routes.ts
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
-import { judgeFacing } from "./facing.ts";
+import { judgePropFacing } from "./facing.ts";
+import type { PropFacingAnswer } from "./facing.ts";
 import { MODEL_OPERATION, identityRecordOf } from "./generator.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
 import { PROP_3D_KIND, model3dSettings } from "./profile.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "./qa.ts";
+import { PROP_FACING_CHECK, filteringState } from "../qa/stability.ts";
 import { renderTurntable, renderView } from "./render.ts";
 import { boundsOf, keepClips, measure, normalize, posedPrimitives, yawBetween } from "./scene.ts";
+import type { Axis } from "./scene.ts";
 import {
   ReferenceViewCache,
   loadReferenceViews,
@@ -176,6 +180,33 @@ export function turntablePreview(glb: Glb, sizePx: number, forwardYawDeg: number
   return encodeAnimatedWebp(frames, { durationMs: Math.round(1000 / PREVIEW_FPS), loopCount: 0 });
 }
 
+/** The yaw in degrees, in (-180, 180], that turns a model facing `from` to face `to`. */
+function turnDeg(from: Axis, to: Axis): number {
+  const deg = Math.round((yawBetween(from, to) * 180) / Math.PI);
+  const wrapped = ((deg % 360) + 360) % 360;
+  return wrapped > 180 ? wrapped - 360 : wrapped;
+}
+
+function propFacingReason(
+  facing: PropFacingAnswer,
+  routeForward: Axis,
+  qualified: boolean,
+  rotationDeg: number,
+): string {
+  const p =
+    facing.probability !== undefined ? `, probability ${facing.probability.toFixed(2)}` : "";
+  const said =
+    facing.facing === undefined
+      ? `the facing decision finds no render that clearly shows the front reference's side${p}`
+      : `the facing decision answers ${facing.facing} (yaw ${facing.choice}${p})`;
+  if (facing.facing === undefined)
+    return `${said}; the model keeps the route's facing, ${routeForward}`;
+  if (!qualified) {
+    return `${said}; not yet measured to turn a prop, so the model keeps the route's facing, ${routeForward}`;
+  }
+  return `${said}; the model was turned ${rotationDeg}° from the route's facing, ${routeForward}, so that side faces forward`;
+}
+
 /**
  * The checks a prop's reasons name: core's model checks, the validator, the hierarchy and the
  * turntable, all deterministic, and the facing and identity decisions core gates by its rules.
@@ -255,13 +286,28 @@ export const prop3dGenerator: Generator = {
       throw new ProviderError(`the provider returned no usable glTF: ${(error as Error).message}`);
     }
     const routeForward = call.route(MODEL_OPERATION).forward ?? "+z";
-    const facing = await judgeFacing(call, source, routeForward, settings.turntablePx);
+    // The prop question: which render shows the side the approved front reference shows (#649).
+    const front = references.find((r) => r.view === "front") as ViewedReference;
+    const facing = await judgePropFacing(call, source, front, settings.turntablePx);
+    // Its answer turns the model only once the question is measured and qualifies on the run's
+    // model; unclear, or a question not yet qualified, keeps the route's facing.
+    const qualified =
+      filteringState(
+        PROP_FACING_CHECK,
+        call.route(MODEL3D_FACING_OPERATION).model,
+        context.stability,
+      ).state === "filtering";
+    const sourceForward = qualified && facing.facing !== undefined ? facing.facing : routeForward;
+    const rotationDeg = turnDeg(sourceForward, routeForward);
     const facingParameters = {
       answer: facing.facing ?? facing.choice,
       ...(facing.probability !== undefined && {
         probability: Math.round(facing.probability * 1e4) / 1e4,
       }),
       routeForward,
+      qualified,
+      sourceForward,
+      rotationDeg,
     };
     const parameters = {
       forward: settings.forward,
@@ -271,29 +317,17 @@ export const prop3dGenerator: Generator = {
       references: viewRecord(references),
       facing: facingParameters,
     };
-    if (!facing.reason.passed) {
-      // No identity call is paid for a model that would be handed off facing the wrong way.
-      return {
-        output: {
-          mediaType: GLB_MEDIA_TYPE,
-          extension: "glb",
-          bytes: made.glb,
-          fields: { facing: facingParameters },
-        },
-        qa: { passed: false, reasons: [facing.reason] },
-        prompt: text,
-        parameters,
-        artifacts: facing.renders.map((r) => ({
-          name: `facing-yaw-${r.yawDeg}.png`,
-          bytes: r.bytes,
-        })),
-      };
-    }
+    const facingReason: Reason = {
+      check: "facing",
+      passed: true,
+      reason: propFacingReason(facing, routeForward, qualified, rotationDeg),
+      source: "decision",
+    };
 
     // A prop is static: whatever animation the provider returned is dropped.
     keepClips(source, []);
     const bounds = normalize(source, {
-      sourceForward: routeForward,
+      sourceForward,
       forward: settings.forward,
       ...("heightM" in size ? { heightM: size.heightM } : { box: size.bounds }),
     });
@@ -301,7 +335,7 @@ export const prop3dGenerator: Generator = {
     const written = parseGlb(bytes);
     const measures = measure(written);
     const reasons: Reason[] = [
-      facing.reason,
+      facingReason,
       await validatorCheck(bytes),
       hierarchyCheck(written, measures),
       ...(await coreModelChecks({ bytes, profile, spec })),
@@ -376,6 +410,8 @@ export const prop3dGenerator: Generator = {
       artifacts: [
         ...renders.map((r) => ({ name: r.name, bytes: r.png })),
         { name: PREVIEW_FILE, bytes: preview },
+        // The renders the facing decision saw, so a person can check its answer.
+        ...facing.renders.map((r) => ({ name: `facing-yaw-${r.yawDeg}.png`, bytes: r.bytes })),
       ],
     };
   },

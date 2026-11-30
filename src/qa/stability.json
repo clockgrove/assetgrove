@@ -13,5 +13,20 @@
     "measuredAt": "2026-11-29T22:16:41.042Z",
     "measuredBy": "scripts/turnaround-subject-set.ts",
     "labelledSetSha256": "d4bc8f8a4a9a23b59592f418b7565362cbe8a0e34689861d60af4870f32f8816"
+  },
+  {
+    "checkId": "prop-facing",
+    "version": "1",
+    "model": "perplexity/pplx-decider-v1.2",
+    "cases": 36,
+    "passCases": 18,
+    "failCases": 18,
+    "falsePasses": 0,
+    "falseFails": 0,
+    "repeats": 3,
+    "agreement": 1,
+    "measuredAt": "2026-11-30T02:13:44.194Z",
+    "measuredBy": "scripts/prop-facing-set.ts",
+    "labelledSetSha256": "887932db7048505445f311102b851dad44a85965e63ab2ca59a8d45db471cd13"
   }
 ]

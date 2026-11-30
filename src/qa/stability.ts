@@ -11,7 +11,7 @@
  * as in identity evaluation (src/identity-eval.ts). Otherwise its reasons are advisory: marked
  * `shadow` (recorded beside QA, never used to filter), and the result's `filtering` field says why.
  */
-import { STYLE_VERDICT_OPERATION, defaultRoutes } from "../routes.ts";
+import { MODEL3D_FACING_OPERATION, STYLE_VERDICT_OPERATION, defaultRoutes } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import type { Reason } from "../types.ts";
 import shipped from "./stability.json" with { type: "json" };
@@ -150,6 +150,19 @@ export const TURNAROUND_SUBJECT_CHECK: QaCheck = {
 };
 
 /**
+ * A prop's facing (src/model3d/prop.ts, #649): a typed choice decision on which yaw render of the
+ * raw mesh shows the side the subject's approved front reference shows, or unclear. It never fails
+ * a candidate; once it qualifies, its answer turns the model, and until then the route's facing holds.
+ */
+export const PROP_FACING_CHECK: QaCheck = {
+  id: "prop-facing",
+  version: "1",
+  modelBacked: true,
+  source: "decision",
+  operation: MODEL3D_FACING_OPERATION,
+};
+
+/**
  * Look-dev markings (src/model3d/lookdev/markings.ts): a typed decision judges each marking kept,
  * drifted or missing on the reference crop and the render crop (version 2, #365; version 1
  * measured pixels in boxes a vision model drew).
@@ -214,6 +227,7 @@ export const QA_CHECKS: readonly QaCheck[] = [
   ...ANIMATION_VISION_CHECKS,
   CUTOUT_CHECK,
   TURNAROUND_SUBJECT_CHECK,
+  PROP_FACING_CHECK,
   LOOKDEV_MARKINGS_CHECK,
   STYLE_SCORE_CHECK,
   ...MATERIAL_LIT_CHECKS,

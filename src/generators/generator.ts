@@ -44,6 +44,12 @@ export interface GeneratorContext {
   referenceViews?: ReferenceViewCache;
   /** The run's cache of clip-map decisions, shared by its candidates. */
   clipMaps?: ClipMapCache;
+  /**
+   * The stability entries the run's model-backed checks are judged by (the kind's QA registry);
+   * src/qa/stability.json when absent. A kind reads it where a qualified decision changes what it
+   * makes, as `prop-3d`'s facing does.
+   */
+  stability?: readonly StabilityEntry[];
 }
 
 export interface GeneratedCandidate {

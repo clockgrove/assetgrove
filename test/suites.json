@@ -208,6 +208,7 @@
   { "file": "test/release/model3d-clips.test.ts", "suite": "release" },
   { "file": "test/release/model3d-core-checks.test.ts", "suite": "release" },
   { "file": "test/release/model3d-facing.test.ts", "suite": "release" },
+  { "file": "test/release/prop-3d-facing.test.ts", "suite": "release" },
   { "file": "test/release/model3d-qa.test.ts", "suite": "release" },
   { "file": "test/release/model3d-render.test.ts", "suite": "release" },
   { "file": "test/release/names.test.ts", "suite": "release" },

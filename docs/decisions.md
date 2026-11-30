@@ -163,6 +163,7 @@ These model-backed checks are advisory at 0.1, with no qualifying entry on the c
   "holes",
   "cutout",
   "turnaround:not-subject",
+  "prop-facing",
   "lookdev-markings",
   "style-score",
   "flat-albedo",
@@ -212,6 +213,16 @@ A live run gave a counter 2.4 m wide, 0.9 m tall and 0.65 m deep the three-view 
 
 - **The cut's speck bound.** Turnaround's exact-grid cut judges each cell alone (`cellAlone` in the slice options). A cell is empty when its largest matte figure covers less than 0.5% of that cell's area (`SPECK_FRACTION`); the other cells play no part. 0.5% of a 512x1024 cell is about 2,600 px (roughly 51 x 51): well above matte noise and anti-aliasing specks, and well below any real figure at these sizes. A post drawn 24 x 390 px (9,360 px, 1.8%) is a figure. Every other sheet kind keeps the slicer's size drop.
 - **The flat rule.** A subject is flat when its depth is under 10% of its width (`FLAT_DEPTH_RATIO`), so its side view is under a tenth of the front's width at the same scale: an edge-on line that shows no shape the front, three-quarter and back views don't. It is a ratio of the subject's own bounds, independent of the cut's bound, and the limit itself is not flat. A panel 2.4 m wide and 0.1 m deep (4%) is flat; the counter (27%) gets four views; a post 0.1 x 3 x 0.1 m (depth equals width) gets four views, since its side looks like its front.
+
+## A prop is oriented by its front reference, never rejected for facing (#649)
+
+A `prop-3d` candidate's facing decision asked the character question (which render shows the head and face). A bowl, a shrub or a fence panel has no face, so the decision rightly answered unclear, and the candidate failed with its $0.50 model call lost. In a live gate run of 7 props, 4 had none of their 2 candidates staged.
+
+**The rule.** A prop's `model3d-facing` decision is shown the subject's approved front reference beside the four yaw renders of the raw mesh. It asks which render shows the side the reference shows, with `unclear` when none clearly does or the prop looks the same from every side. The answer never fails a prop: the `facing` reason always passes. The answer turns the model only when the `prop-facing` check (version 1, model-backed, on the `model3d-facing` route) qualifies on the run's model by the bars [above](#model-backed-checks-advisory-at-01). A yaw answer then sets the axis normalise turns from, so that render's side faces the profile's `forward`. `unclear`, or a question not qualified on the run's model, keeps the route's `forward`. The run records the answer, its probability, whether it qualified, the axis turned from and the turn it added (`rotationDeg`), in `parameters.facing` and `output.facing` ([props-3d.md](props-3d.md)). The character question is unchanged and still rejects.
+
+**Measured.** The check was measured by `scripts/prop-facing-set.ts measure` on a labelled synthetic set added with it, `bench/prop-facing/`. The props are made-up and neutral, built in code from boxes, prisms, cones and spheres, so no model files are committed and the script rebuilds them. There are 9 with a clear front (a chair, a cabinet, a mailbox, an armchair, a stove, a bookshelf, a signpost, a bench, a dresser), each built at two of the four facings so every yaw is an answer twice or more: 18 should-pass cases. There are 18 symmetric props (a bowl, a round planter, a barrel, a round stool, a round table, a vase, a lamp post, a globe topiary, a bucket, a column, a cone shrub, a square planter, a round bin, a fountain, a mushroom stool, a pot, a birdbath, a drum): 18 should-fail cases, whose right answer is `unclear`. Each prop's front reference is its own front render repainted as painted concept art by `openai/gpt-image-2` through the gateway (`set.json` lists each prompt and sha256), so the label is known. A should-pass case is wrong when any repeat answers other than its yaw, a wrong yaw included (a false fail). A should-fail case is wrong when any repeat answers a yaw (a false pass). On 2026-11-29, on `perplexity/pplx-decider-v1.2`, 3 repeats: 36 cases, 0 false passes, 0 false fails, agreement 1.0, 108 decisions for under $0.01. That meets the bars (false-pass rate 0, bar 0.05; false-fail rate 0, bar 0.10), so the entry is in `src/qa/stability.json` and props are turned by the answer on that model. On any other model the route's facing holds until it is measured there. Like `turnaround:not-subject`, it stays in the advisory list above, which is judged on the core default vision model.
+
+The set is easier than real candidates. The renders are of clean, flat-coloured meshes, and each reference is drawn from the same mesh. A Tripo model's texture and shape differ from its reference more than these do. A wrong answer turns a prop the wrong way rather than losing it, and the person sees the turntable before picking. Re-measure on real candidates' renders when a wrong turn is seen.
 
 ## 3D identity results are provisional
 
