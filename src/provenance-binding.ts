@@ -61,6 +61,11 @@ export function bindProvenance<T extends Provenance>(record: T, bytes: Uint8Arra
   return { ...rest, binding: bindingOf(rest as T, bytes) } as T;
 }
 
+export interface ProvenanceOptions {
+  /** Also match the run record's rejected candidates (those that kept a model), not only staged ones. */
+  rejected?: boolean;
+}
+
 export interface NamedProvenance {
   /** The media as given: its path, bytes and media type. */
   media: { path: string; bytes: Uint8Array; mediaType: string };
@@ -81,8 +86,14 @@ export function callsSha256(record: Pick<Provenance, "calls">): string {
  * record's own copy), with `madeOutsideAssetgrove: true` when it records no call and nothing outside
  * the file records calls or names a model (and `modelMadeOutsideAssetgrove` when the media's mark
  * or credentials say a model made it, derived from the media, not the file). Throws a ProvenanceError naming both files otherwise.
+ * The run record's rejected candidates vouch for their model only when `options.rejected` is set
+ * (a command that accepts a rejected candidate's model, such as rig); otherwise a rejected
+ * candidate's model is an unbound file like any other.
  */
-export async function checkProvenance(named: NamedProvenance): Promise<Provenance> {
+export async function checkProvenance(
+  named: NamedProvenance,
+  options: ProvenanceOptions = {},
+): Promise<Provenance> {
   const { media, provenance } = named;
   const record = provenance.value;
   const refuse = (why: string, next?: string) =>
@@ -111,7 +122,7 @@ export async function checkProvenance(named: NamedProvenance): Promise<Provenanc
     );
   }
   // The run record beside the media, when it stages these bytes.
-  const run = await runListing(media.path, media.bytes, record);
+  const run = await runListing(media.path, media.bytes, record, options.rejected === true);
   if (run === "other") {
     throw refuse("the run record beside the media stages these bytes with another record");
   }
@@ -300,12 +311,14 @@ async function libraryListing(
  * What the run record of the media's folder says of these bytes: "same" when a candidate stages
  * them with exactly this record, the candidate's own record when this is that record's `--json`
  * view (shared text masked as `[sharedText:<n>]`), "other" when candidates stage them only with
- * other records, undefined when none stages them.
+ * other records, undefined when none stages them. With `rejected`, the run's rejected candidates
+ * that kept a model and its record are matched the same way.
  */
 async function runListing(
   mediaPath: string,
   mediaBytes: Uint8Array,
   record: Provenance,
+  rejected: boolean,
 ): Promise<"same" | "other" | { record: Provenance } | undefined> {
   let run: RunRecord;
   try {
@@ -316,7 +329,8 @@ async function runListing(
   const media = sha256Hex(mediaBytes);
   const given = plain(record);
   let listed: "other" | { record: Provenance } | undefined;
-  for (const c of Array.isArray(run.candidates) ? run.candidates : []) {
+  const kept = rejected && Array.isArray(run.rejections) ? run.rejections : [];
+  for (const c of [...(Array.isArray(run.candidates) ? run.candidates : []), ...kept]) {
     if (c?.sha256 !== media || c.provenance === undefined) continue;
     const staged = plain(c.provenance);
     if (canonicalJson(staged) === canonicalJson(given)) return "same";
@@ -378,11 +392,12 @@ function maskedView(view: unknown, actual: unknown, slots: Map<string, string>):
 
 /**
  * Reads a provenance file named with media and checks it is that media's record
- * (`checkProvenance`). Throws an InputError when it is not JSON.
+ * (`checkProvenance`, with its `options`). Throws an InputError when it is not JSON.
  */
 export async function readNamedProvenance(
   provenancePath: string,
   media: NamedProvenance["media"],
+  options: ProvenanceOptions = {},
 ): Promise<Provenance> {
   let bytes: Buffer;
   let value: unknown;
@@ -397,8 +412,11 @@ export async function readNamedProvenance(
       `the provenance file ${provenancePath} is not an Assetgrove provenance record`,
     );
   }
-  return checkProvenance({
-    media,
-    provenance: { path: provenancePath, bytes, value: value as Provenance },
-  });
+  return checkProvenance(
+    {
+      media,
+      provenance: { path: provenancePath, bytes, value: value as Provenance },
+    },
+    options,
+  );
 }

@@ -113,7 +113,7 @@ Also available:
      - the palette;
      - versioned with the bible.
 
-A candidate that fails a filtering check is not staged. It is listed in the run's `rejections` with its reasons, its cost and its renders.
+A candidate that fails a filtering check is not staged. It is listed in the run's `rejections` with its reasons, its cost and its renders. A candidate whose model was generated keeps it, as a staged candidate does: its model is written as `c<n>.glb` in the run folder, and its rejection also holds `id`, `file`, `mediaType`, `extension`, `sha256` and its `provenance` record. `pick` never takes it, but `rig` can re-rig it for free when it failed only rig or clip checks ([below](#shared-rig-and-generated-gait)). A candidate that failed before its model was generated is listed in the run's `errors` and has no model.
 
 ## Core's model checks
 
@@ -144,6 +144,13 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target ../my-game
 ```
 
 The provenance must be the model's own record: for a handed-off model, the provenance file hand-off wrote beside it; for a staged candidate given by its file in the run folder, its `provenance` in that folder's `run.json`, or the candidate's `provenance` in the `stage --json` document (its masked shared text is matched against `run.json`, whose copy is used); for a model made outside Assetgrove, a record with no calls. Any other file exits 2 `provenance_mismatch` naming both files ([decisions](decisions.md#provenance-is-bound-to-its-media)). `lod` and `look-dev` check a given model's provenance the same way.
+
+`rig` also takes a candidate that `stage` rejected, the same way: its model by its file in the run folder (`c<n>.glb`) and its record from its rejection in that folder's `run.json` (or the rejection in the `stage --json` document). Its mesh was paid for, and another rig template may make it pass. It is taken only when every check that filtered it is a rig or clip check: `rig-template`, `skeleton`, `budget-bones`, `clip-*`, `loop-*`, `ends-*`, `contact-*`, `joint-limits-*`, `skinning-*`, `compare-*` or `reference-*`. One whose mesh failed a check a new rig cannot change (`facing`, `budget-triangles` or any other) exits 2 naming those checks, and so does a candidate that failed before its model was generated, naming its error. `lod` and `look-dev` take staged candidates only: given a rejected candidate's record, they exit 2 `provenance_mismatch`.
+
+```sh
+jq '.rejections[] | select(.id == "c2") | .provenance' .assetgrove/runs/<run>/run.json > c2-provenance.json
+assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.json --spec fern-3d.json --profile profile.json
+```
 
 `rig` stages a one-candidate run, `c1`, with the same renders, reasons and provenance as a `stage` candidate. It calls no model and spends nothing. It exits 5 when the re-rigged model fails QA, and the renders are still written. A draft template and walk for a four-legged character are in [examples/rig/](examples/rig/).
 

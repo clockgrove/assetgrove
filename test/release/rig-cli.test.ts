@@ -54,7 +54,13 @@ const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 /** A target that declares the shared rig: the template file sits beside the profile. */
 async function world(
-  options: { template?: string; reference?: boolean; motions?: boolean; lods?: boolean } = {},
+  options: {
+    template?: string;
+    reference?: boolean;
+    motions?: boolean;
+    lods?: boolean;
+    qa?: Record<string, number>;
+  } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-rig-"));
   await mkdir(join(dir, "refs"));
@@ -128,7 +134,11 @@ async function world(
         }),
         units: "m",
         turntable: { sizePx: 64 },
-        rig: { template: options.template ?? "rig/quadruped.json", kind: "synthetic-quadruped" },
+        rig: {
+          template: options.template ?? "rig/quadruped.json",
+          kind: "synthetic-quadruped",
+          ...(options.qa && { qa: options.qa }),
+        },
         gaits: {
           walk: { ...walkGait(), ...(options.reference && { reference: "gait-reference" }) },
         },
@@ -550,4 +560,52 @@ test("rig refuses a profile without a rig template", async () => {
   ]);
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.match(doc(r)["error"].message, /declares no rig template/);
+});
+
+test("a candidate rejected only on a clip check is re-rigged with another profile's template for free", async () => {
+  const w = await world({ qa: { contactBodyLengths: 1e-9 } });
+  const staged = doc(
+    await cli([
+      "stage",
+      ...w.base,
+      ...["--runs", w.runs, "--candidates", "1", "--provider-script", SCRIPT, "--json"],
+    ]),
+  );
+  const run = JSON.parse(await readFile(join(staged["runDir"], "run.json"), "utf8"));
+  const [rejected] = run.rejections;
+  assert.deepEqual(
+    rejected.reasons
+      .filter((x: { passed: boolean; shadow?: boolean }) => !x.passed && !x.shadow)
+      .map((x: { check: string }) => x.check),
+    ["contact-walk"],
+  );
+  const provenancePath = join(w.dir, "c1.provenance.json");
+  await writeFile(provenancePath, JSON.stringify(rejected.provenance));
+  // Another profile: the same template, with the default contact tolerance.
+  const other = JSON.parse(await readFile(w.files.profile, "utf8"));
+  delete other.model3d.rig.qa;
+  const otherPath = join(w.dir, "profile-other.json");
+  await writeFile(otherPath, JSON.stringify(other));
+  // Only `rig` takes a rejected candidate: `lod` refuses its record.
+  const lod = await cli([
+    "lod",
+    ...["--model", join(staged["runDir"], rejected.file), "--provenance", provenancePath],
+    ...["--spec", w.files.spec, "--profile", otherPath, "--runs", w.runs, "--json"],
+  ]);
+  assert.equal(lod.code, 2, lod.stdout + lod.stderr);
+  assert.match(lod.stdout, /provenance_mismatch/);
+  const r = await cli([
+    "rig",
+    ...["--model", join(staged["runDir"], rejected.file), "--provenance", provenancePath],
+    ...["--spec", w.files.spec, "--profile", otherPath, "--runs", w.runs, "--json"],
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const rerun = doc(r);
+  assert.equal(rerun["spentUsd"], 0);
+  assert.equal(rerun["candidates"][0].id, "c1");
+  // No model call: the re-rigged record carries the source's calls and nothing more.
+  assert.deepEqual(
+    rerun["candidates"][0].provenance.calls.map((c: { requestId: string }) => c.requestId),
+    rejected.provenance.calls.map((c: { requestId: string }) => c.requestId),
+  );
 });
