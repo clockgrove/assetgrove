@@ -481,8 +481,11 @@ test("a prop-3d spec with no tier reads the budgets of its class when they nest 
   const [c] = doc(staged)["candidates"];
   assert.equal(c.provenance.calls[0].parameters.maxTriangles, 30000);
   assert.match(reasonsOf(c)["budget-triangles"]!.reason, /within 30000 \(class prop\)$/);
+});
 
-  const missing = await world({ tier: undefined }, { budgets: { character: nested.character } });
+test("class-nested model3d.budgets without the spec's class exit 2 invalid_input, naming both (#662)", async () => {
+  const character = { triangles: 60000, ...LIMITS };
+  const missing = await world({ tier: undefined }, { budgets: { character } });
   const r = await cli(["stage", ...missing.base, "--dry-run", "--json"]);
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.equal(doc(r)["error"].code, "invalid_input");

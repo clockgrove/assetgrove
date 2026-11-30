@@ -45,7 +45,13 @@ import {
 } from "./views.ts";
 import type { ViewedReference } from "./views.ts";
 import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
-import { CHARACTER_3D_KIND, FRAMES_PER_CLIP, characterSpec, model3dSettings } from "./profile.ts";
+import {
+  CHARACTER_3D_KIND,
+  FRAMES_PER_CLIP,
+  characterSpec,
+  model3dSettings,
+  profileBudgets,
+} from "./profile.ts";
 import type { CharacterSpec } from "./profile.ts";
 import { clipChecks, hierarchyCheck, qaPassed, skeletonCheck, validatorCheck } from "./qa.ts";
 import { renderTurntable } from "./render.ts";
@@ -264,7 +270,8 @@ export const character3dGenerator: Generator = {
       text,
       references,
       context.seed,
-      coreModelSettings(profile, spec).budgets.triangles,
+      // The profile's own budget (its class's when nested), as before a tier: a tier only changes QA.
+      profileBudgets(profile, spec).budgets.triangles,
     );
     let source: Glb;
     try {
