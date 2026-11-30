@@ -53,7 +53,8 @@ The same `model3d` section as for characters ([Contract](characters-3d.md#contra
 | `output.extension`                                                                           | `glb`                    |
 | `output.triangles`, `output.textureMaxPx`, `output.materials`, `output.bones`, `output.lods` | measured                 |
 | `output.bounds`                                                                              | `{ min, max }` in metres |
-| `output.facing`, `output.identity`                                                           | as for characters        |
+| `output.facing`                                                                              | see Facing below         |
+| `output.identity`                                                                            | as for characters        |
 
 There is no `output.rig`, `output.clips`, `output.gait` or `output.missingClips`.
 
@@ -62,12 +63,26 @@ There is no `output.rig`, `output.clips`, `output.gait` or `output.missingClips`
 Per candidate, three calls are made:
 
 1. **Generate** (`model3d` route: image-to-3D, Tripo by default). The checked triangle budget goes with the call as `maxTriangles`.
-2. **Facing**: one `model3d-facing` decision ($0.001). As for characters ([Facing](characters-3d.md#what-a-candidate-is)), the raw model is rendered at four yaws and the decision picks its front. The `facing` check passes only when that is the route's `forward`. Otherwise the candidate fails with the four `facing-yaw-<deg>.png` renders, and no identity call is made.
+2. **Facing**: one `model3d-facing` decision ($0.001), asked a prop question. The raw model is rendered at four yaws (0°, 90°, 180° and 270°), and the decision is shown those renders beside the subject's approved front reference (the first reference whose view is `front`). It asks which render shows the side the front reference shows. The answer is `unclear` when none clearly does, or when the prop looks the same from every side (a bowl, a round planter). The character question (which render shows the head and face) is not asked of a prop.
+
+   The facing never fails a prop. What it does depends on whether the `prop-facing` check qualifies to filter on the run's `model3d-facing` model: a stability entry in `src/qa/stability.json` that meets the bars in [decisions.md](decisions.md#model-backed-checks-advisory-at-01).
+   - Qualified, with a yaw answer: normalise turns the model so that render's side faces the profile's `forward`.
+   - `unclear`, or not yet qualified: the model keeps the orientation the provider returned it in, the route's `forward`.
+
+   The `facing` check always passes. Its reason, `parameters.facing` and `output.facing` record:
+   - `answer`: the axis the answer names, or `unclear`;
+   - `probability`: the decision's confidence;
+   - `routeForward`;
+   - `qualified`;
+   - `sourceForward`: the axis normalise turned from;
+   - `rotationDeg`: the yaw the answer added to the route's turn, in (-180, 180], 0 when the route's facing held.
+
+   The four `facing-yaw-<deg>.png` renders are written beside the candidate.
 3. **Identity** (`identity` route), in shadow mode: it never filters.
 
 No `rig3d`, `clips3d` or `clip-map` call is planned or made. The forecast (`--dry-run`, `perCandidate`) lists only `model3d`, `model3d-facing` and `identity`, plus, per request, one `reference-view` call for each reference without a declared view.
 
-**Normalise.** The scene gets a single root node that turns the model from the route's `forward` to the profile's, scales it (to `heightM`, or to fit `bounds`), stands it on y = 0 and centres it on x and z. Any animation the provider returned is dropped.
+**Normalise.** The scene gets a single root node that turns the model from its facing (the route's `forward`, or the qualified facing answer) to the profile's `forward`, scales it (to `heightM`, or to fit `bounds`), stands it on y = 0 and centres it on x and z. Any animation the provider returned is dropped.
 
 **QA**, recorded per candidate:
 
@@ -82,7 +97,7 @@ No `rig3d`, `clips3d` or `clip-map` call is planned or made. The forecast (`--dr
 
   The run's `contact.png` shows each candidate's turntable views.
 
-- `facing`, as above.
+- `facing`, as above: recorded, never filtering.
 - `identity-lock`, in shadow mode as for characters.
 
 A candidate that fails a filtering check is not staged. It is listed in the run's `rejections` with its reasons, its cost and its renders.
