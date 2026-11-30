@@ -41,12 +41,12 @@ function childEnv(): Record<string, string> {
   return env;
 }
 
-function cli(args: string[]): Promise<Result> {
+function cli(args: string[], env: Record<string, string> = {}): Promise<Result> {
   return new Promise((resolve) => {
     execFile(
       process.execPath,
       ["src/cli.ts", ...args],
-      { cwd: root, env: childEnv(), maxBuffer: 64 * 1024 * 1024 },
+      { cwd: root, env: { ...childEnv(), ...env }, maxBuffer: 64 * 1024 * 1024 },
       (error, stdout, stderr) =>
         resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
     );
@@ -442,6 +442,26 @@ test("a bounds box fits along the profile's forward axis, and a model over the p
   const failed = reasonsOf(doc(o)["rejections"][0])["budget-triangles"]!;
   assert.equal(failed.passed, false);
   assert.match(failed.reason, /^triangles \d+ over the budget of 100 \(tier phone, class prop\)$/);
+});
+
+test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped model passes (#654)", async () => {
+  const panel = { bounds: { widthM: 2.4, heightM: 1.8, depthM: 0.1 } };
+  // The synthetic box (0.6 wide, 2 tall, 1 deep) fits by its depth, as the crate did.
+  const box = await cli(stageArgs(await world(panel), 1));
+  assert.equal(box.code, 5, box.stdout + box.stderr);
+  const failed = reasonsOf(doc(box)["rejections"][0])["bounds"]!;
+  assert.equal(failed.passed, false);
+  assert.match(
+    failed.reason,
+    /width 0\.06 m is 2\.5% of its bound 2\.4 m.*; height 0\.2 m is 11\.1% of its bound 1\.8 m/,
+  );
+
+  // A panel 0.1 deep along the route's +x, 2.4 wide: every extent meets its bound.
+  const flat = await cli(stageArgs(await world(panel), 1), { SCRIPT_3D_EXTENTS: "0.05 0.9 1.2" });
+  assert.equal(flat.code, 0, flat.stdout + flat.stderr);
+  const passed = reasonsOf(doc(flat)["candidates"][0])["bounds"]!;
+  assert.equal(passed.passed, true, passed.reason);
+  assert.match(passed.reason, /^size 2\.4 × 1\.8 × 0\.1 m/);
 });
 
 test("lod makes a prop's detail levels and tier renditions from the profile's tiers under its class", async () => {

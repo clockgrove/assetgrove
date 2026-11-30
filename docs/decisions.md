@@ -224,6 +224,14 @@ A `prop-3d` candidate's facing decision asked the character question (which rend
 
 The set is easier than real candidates. The renders are of clean, flat-coloured meshes, and each reference is drawn from the same mesh. A Tripo model's texture and shape differ from its reference more than these do. A wrong answer turns a prop the wrong way rather than losing it, and the person sees the turntable before picking. Re-measure on real candidates' renders when a wrong turn is seen.
 
+## A prop's fitted extents must each reach a fifth of their bound (#654)
+
+A live `prop-3d` run declared a fence panel 2.4 × 1.8 × 0.1 m. The image-to-3D model built a crate-shaped box. The uniform fit met only the 0.1 m depth, so the model came out 0.15 × 0.09 × 0.1 m: 6% of its declared width and 5% of its height. The `bounds` check passed both candidates, because it asked only that every extent be within its bound plus the tolerance and that one meet it.
+
+**The rule.** A `bounds` box also fails a candidate when any fitted extent is under `MIN_BOUNDS_SHARE`, 20%, of its bound (`src/model3d/core-checks.ts`). The reason names each such axis, its size, its share and its bound. `heightM` specs are unchanged: a height alone has no shape to hold.
+
+**Measured.** `scripts/flat-prop-sample.ts` sent the neutral synthetic garden-gate three-view sheet (#638's labelled set, declared 2.4 × 1.2 × 0.1 m) to the default `model3d` route (Tripo `v2.5-20250123`) on 2026-11-29. It fitted each model with the product's `normalize` after the product's facing decision. All 5 models came back as flat gate panels, judged by eye from their front, three-quarter and side renders. Their smallest fitted share was 71%, 73% and 80% (lock views, 3 models) and 80% and 91% (front view alone, 2 models). The crate's was 5–6%. The floor sits at about the geometric middle of 6% and 71%, so each side has a margin of about 3.5×. At 20% a model that meets one bound must be at least a fifth of every other bound, which a crate fitted to a panel's depth is not. The non-flat neutral props (a bench, a cabinet, a bookshelf, an armchair) and the sign were not measured: the Tripo account ran out of credit after these 5 models. Re-measure when a correct prop is rejected by the floor, or once those props are run.
+
 ## 3D identity results are provisional
 
 `identity-eval` reports 3D cases apart and marks them provisional: no threshold or bar rests on them. Identity never filters a 3D character (`stage` of a `character-3d` spec, `look-dev`), because no question separates lit renders of the right character from their drift. With `enforce`, a 3D character is scored in shadow mode, its reason says why, and no record check runs.

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coreModelChecks, coreModelSettings } from "../../src/model3d/core-checks.ts";
+import {
+  boxAxes,
+  coreModelChecks,
+  coreModelSettings,
+  MIN_BOUNDS_SHARE,
+} from "../../src/model3d/core-checks.ts";
 import type { CoreModelInput } from "../../src/model3d/core-checks.ts";
 import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { qaPassed } from "../../src/model3d/qa.ts";
@@ -214,6 +219,28 @@ test("a bounds box is checked on a prop-3d spec only, never on a character-3d sp
     spec: specOf({ kind: "prop-3d", heightM: undefined, bounds: box }),
   });
   assert.deepEqual(failing(prop), ["bounds"]);
+});
+
+test("a bounds box's shape floor holds at a fifth of a bound and fails just under it (#654)", async () => {
+  const prop = (heightShare: number) => {
+    const spec = specOf({ kind: "prop-3d", heightM: undefined });
+    const axes = boxAxes(coreModelSettings(profileOf(), spec).forward);
+    const b = measure(glb).bounds!;
+    const extent = (axis: number) => b.max[axis]! - b.min[axis]!;
+    const bounds = {
+      widthM: extent(axes.width),
+      heightM: height / heightShare,
+      depthM: extent(axes.depth),
+    };
+    return run({ spec: specOf({ kind: "prop-3d", heightM: undefined, bounds }) });
+  };
+  const at = find(await prop(MIN_BOUNDS_SHARE), "bounds");
+  assert.equal(at.passed, true, at.reason);
+
+  // 19.97% rounds down, so the stated share is under the stated floor.
+  const under = find(await prop(0.1997), "bounds");
+  assert.equal(under.passed, false);
+  assert.match(under.reason, /height .* is 19\.9% of its bound .*, under the shape floor of 20%$/);
 });
 
 test("the bones must match the rig template by name and in order", async () => {

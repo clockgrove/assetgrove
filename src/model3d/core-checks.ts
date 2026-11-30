@@ -20,6 +20,13 @@ import type { Axis } from "./scene.ts";
 
 export const DEFAULT_BOUNDS_TOLERANCE = 0.01;
 
+/**
+ * The shape floor of a `bounds` box: a model fitted into it fails when any extent is under this
+ * share of its bound, so a box-shaped model fitted to a panel's depth is not passed for fitting
+ * one side (#654). Measured: docs/decisions.md.
+ */
+export const MIN_BOUNDS_SHARE = 0.2;
+
 /** The core checks' names, as the 3D kind declares them. */
 export const CORE_MODEL_CHECKS = ["glb-container", "budget-*", "bounds", "rig-template", "clip-*"];
 
@@ -139,6 +146,9 @@ const deterministic = (check: string, passed: boolean, reason: string): Reason =
 });
 
 const metres = (v: number) => `${Number(v.toFixed(6))} m`;
+const percent = (v: number) => `${Number((v * 100).toFixed(1))}%`;
+/** A share rounded down to 0.1%, so a share under the floor never prints as the floor. */
+const percentDown = (v: number) => `${Math.floor(v * 1000 + 1e-4) / 10}%`;
 
 /** Every core check of one model, in order: container, budgets, bounds, rig, clips. */
 export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> {
@@ -292,7 +302,8 @@ export function boxAxes(forward: Axis): { width: 0 | 2; depth: 0 | 2 } {
 
 /**
  * A `prop-3d` spec's `bounds` box: every extent of the rest-pose bounds is within its bound plus
- * the tolerance, and at least one meets its bound within it, as the uniform fit makes it.
+ * the tolerance and at least `MIN_BOUNDS_SHARE` of it, and at least one meets its bound within the
+ * tolerance, as the uniform fit makes it.
  */
 function boxReason(
   bounds: ReturnType<typeof measure>["bounds"],
@@ -327,6 +338,21 @@ function boxReason(
             (s) =>
               `${s.name} ${metres(s.size)} is ${metres(s.size - s.bound)} over ${metres(s.bound)}, ` +
               `over the tolerance of ${metres(settings.boundsTolerance * s.bound)} (${tolerance})`,
+          )
+          .join("; "),
+    );
+  }
+  const thin = sides.filter((s) => s.size / s.bound < MIN_BOUNDS_SHARE - 1e-6);
+  if (thin.length > 0) {
+    return deterministic(
+      "bounds",
+      false,
+      `${size} is not the shape of bounds ${limits}: ` +
+        thin
+          .map(
+            (s) =>
+              `${s.name} ${metres(s.size)} is ${percentDown(s.size / s.bound)} of its bound ` +
+              `${metres(s.bound)}, under the shape floor of ${percent(MIN_BOUNDS_SHARE)}`,
           )
           .join("; "),
     );

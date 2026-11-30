@@ -13,6 +13,8 @@ export interface SyntheticCharacterOptions {
   /** When set, each clip also moves the last joint by this much along z by its last frame. */
   translationDrift?: number;
   heightUnits?: number;
+  /** The box's full x, y and z sizes; its y size replaces `heightUnits`. */
+  extents?: [number, number, number];
   forward?: "+z";
 }
 
@@ -101,14 +103,16 @@ function minMax(values: number[], width: number) {
  * on x = 0.3), so normalisation has work to do.
  */
 export function syntheticCharacter(options: SyntheticCharacterOptions = {}): Uint8Array {
-  const height = options.heightUnits ?? 2;
+  const height = options.extents?.[1] ?? options.heightUnits ?? 2;
   const jointCount = Math.max(1, options.joints ?? 2);
   const materialCount = Math.max(1, options.materials ?? 1);
   const textureSize = options.textureSize ?? 8;
   const n = Math.max(1, Math.round(Math.sqrt((options.triangles ?? 12) / 12)));
   const bottom = 0.5;
   const centreX = 0.3;
-  const half: [number, number, number] = [0.5, height / 2, 0.3];
+  const half: [number, number, number] = options.extents
+    ? [options.extents[0] / 2, height / 2, options.extents[2] / 2]
+    : [0.5, height / 2, 0.3];
   const centre: [number, number, number] = [centreX, bottom + height / 2, 0];
 
   const positions: number[] = [];
