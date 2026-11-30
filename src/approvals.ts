@@ -9,7 +9,7 @@
  * or `.bat` shim is refused (exit 2 `command_refused`).
  */
 import { isGitMarker } from "./git-marker.ts";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
@@ -378,11 +378,26 @@ export async function readApproval(
 }
 
 /**
+ * Records one delegated command approval at `<stateDir>/delegated/<time>-<hex>.json`: the step
+ * (argv, `delegatedBy`, scope, client, `selfReported`), its cwd and when. Every delegated command
+ * leaves this record, a provider script too, whose run keeps no command step; it approves nothing
+ * later (approval files live under `<configDir>/approvals`).
+ */
+async function recordDelegated(stateDir: string, step: CommandStep, cwd: string): Promise<void> {
+  const at = new Date().toISOString();
+  const dir = join(stateDir, "delegated");
+  await mkdir(dir, { recursive: true });
+  const name = `${at.replace(/[:.]/g, "-")}-${step.hash}-${randomBytes(4).toString("hex")}.json`;
+  await writeFile(join(dir, name), `${JSON.stringify({ ...step, cwd, at }, null, 2)}\n`);
+}
+
+/**
  * Returns how a command is approved, asking a person when no approval exists and a channel can.
  * Sources, in order: `settings.commands.approved` (in any project); attended, the record at
  * `<configDir>/approvals/<hex>.json` when it lists the command's project; the settings'
- * `delegation` with the `command` scope, for this run only (no record is written); under headless
- * settings nothing else counts; the prompt, whose accept writes that record.
+ * `delegation` with the `command` scope, for this run only (it writes no approval record, only
+ * the delegated record under `<stateDir>/delegated`); under headless settings nothing else
+ * counts; the prompt, whose accept writes that record.
  * Otherwise the request is saved to `<stateDir>/pending/<hex>.json` and exit 8 carries the command.
  */
 export async function requireApproval(
@@ -403,13 +418,16 @@ export async function requireApproval(
     settings.mode === "headless" ? undefined : await readApproval(settings.configDir, identity);
   if (record !== undefined) return step(record.method);
   const delegation = delegationFor(settings, "command");
-  if (delegation !== undefined)
-    return {
+  if (delegation !== undefined) {
+    const delegated: CommandStep = {
       ...step("delegated"),
       argv: identity.argv,
       ...delegatedFields(delegation, "command", gate.client),
       scope: "command",
     };
+    await recordDelegated(settings.stateDir, delegated, identity.cwd);
+    return delegated;
+  }
   if (settings.mode === "headless") {
     throw new ConfirmationError(
       "confirmation_required",

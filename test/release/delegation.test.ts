@@ -1,14 +1,14 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile, approvalsDir, writeSettings } from "../fixtures/env.ts";
+import { approve, approveProfile, approvalsDir, stateDir, writeSettings } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { commandIdentity } from "../../src/approvals.ts";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { commandIdentity, scriptIdentity } from "../../src/approvals.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { cli, type CliCallResult } from "../../src/testing/index.ts";
 import {
@@ -130,5 +130,51 @@ test("a delegated gated command runs for that run, names the command in provenan
   assert.deepEqual(doc(picked)["validator"].approval, step);
   const manifest = JSON.parse(await readFile(doc(picked)["manifestPath"], "utf8"));
   assert.deepEqual(manifest.provenance.generated.commands, [step]);
+  assert.equal(existsSync(join(approvalsDir, `${hash}.json`)), false);
+});
+
+test("a delegated provider script loads and leaves a record naming it, who delegated it and the client", async () => {
+  const world = await syntheticWorld();
+  const scriptDir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-delegated-script-")));
+  const script = join(scriptDir, "delegated-script.ts");
+  await writeFile(
+    script,
+    `export { default } from ${JSON.stringify(pathToFileURL(PASSING).href)};\n`,
+  );
+  const spec = join(world.dir, "spec.json");
+  const bible = join(world.bibleDir, "BIBLE.md");
+  const profile = join(world.dir, "profile.json");
+  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeStyleBible(bible, world.bible);
+  await writeFile(profile, JSON.stringify(world.profile));
+  const stage = () =>
+    cli([
+      "stage",
+      ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
+      ...["--candidates", "1", "--provider-script", script, "--json"],
+    ]);
+  const asked = await stage();
+  assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+  delegate("command");
+  const staged = await stage();
+  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+  const { hash } = scriptIdentity(script);
+  const names = (await readdir(join(stateDir, "delegated"))).filter((n) => n.includes(hash));
+  assert.ok(names.length >= 1, "the delegated script left a record");
+  const record = JSON.parse(await readFile(join(stateDir, "delegated", names[0]!), "utf8"));
+  const { kind, method, argv, delegatedBy, scope, client, selfReported } = record;
+  assert.deepEqual(
+    { kind, hash: record.hash, method, argv, delegatedBy, scope, client, selfReported },
+    {
+      kind: "provider-script",
+      hash,
+      method: "delegated",
+      argv: ["delegated-script.ts"],
+      delegatedBy: "dev:example",
+      scope: "command",
+      client: "cli",
+      selfReported: true,
+    },
+  );
   assert.equal(existsSync(join(approvalsDir, `${hash}.json`)), false);
 });

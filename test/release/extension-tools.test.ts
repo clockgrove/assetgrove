@@ -5,10 +5,10 @@
  * without key variables, its outputs returned as data the hand-off checks like any preset file.
  */
 import "../fixtures/env.ts";
-import { approveCommand, useAttended } from "../fixtures/env.ts";
+import { approveCommand, stateDir, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
@@ -180,6 +180,43 @@ test("headless, a tool runs only with a settings approval; it runs in scratch wi
   assert.ok(rel.startsWith("..") || rel === cwd, `${cwd} is outside ${dir}`);
   assert.match(cwd, /assetgrove-tool-/);
   assert.equal(existsSync(cwd), false, "scratch is removed after the run");
+});
+
+test("a delegated tool run records method delegated, its argv, who delegated it and the client", async () => {
+  const { script, marker } = await packScript();
+  const dir = await project();
+  writeSettings({ delegation: { by: "dev:example", scopes: ["command"] } });
+  const steps: unknown[] = [];
+  const result = await toolRunner({
+    pack: "tooler",
+    tools: tools(process.execPath),
+    gate: gate(),
+    projectDir: dir,
+    onStep: (step) => steps.push(step),
+  })("tooler:node", { args: [script] });
+  assert.equal(result.exitCode, 0, result.stderr);
+  const delegated = {
+    kind: "tool",
+    tool: "tooler:node",
+    hash: result.step.hash,
+    method: "delegated",
+    argv: [process.execPath, script],
+    delegatedBy: "dev:example",
+    scope: "command",
+    client: "cli",
+    selfReported: true,
+  };
+  assert.deepEqual(result.step, delegated);
+  assert.deepEqual(steps, [delegated]);
+  assert.equal(await runs(marker), 1);
+  const records = await Promise.all(
+    (await readdir(join(stateDir, "delegated")))
+      .filter((name) => name.includes(result.step.hash))
+      .map(async (name) => JSON.parse(await readFile(join(stateDir, "delegated", name), "utf8"))),
+  );
+  assert.equal(records.length, 1);
+  assert.equal(records[0].method, "delegated");
+  assert.deepEqual(records[0].argv, delegated.argv);
 });
 
 test("an approval lapses when the binary changes", async () => {
