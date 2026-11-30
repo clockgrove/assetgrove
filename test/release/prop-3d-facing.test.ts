@@ -13,6 +13,7 @@ import { test } from "node:test";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { Script } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
+import { sha256 } from "../../src/request.ts";
 import { stage } from "../../src/loop.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { prop3dGenerator } from "../../src/model3d/prop.ts";
@@ -121,6 +122,12 @@ test("an unclear answer stages the prop as the provider returned it, asked besid
   );
   assert.ok(asked?.kind === "decide");
   assert.equal(asked.request.images.length, 5, "the front reference and four renders");
+  const front = await readFile(join(runDir, "..", "..", "refs", "front.png"));
+  assert.equal(
+    sha256(asked.request.images[0]!.bytes),
+    sha256(front),
+    "image 1 is the approved front reference, refs/front.png",
+  );
   assert.equal(run.candidates.length, 1);
   const [c1] = run.candidates;
   assert.equal(await rootRotation(runDir, c1!.file), undefined, "no turn");
