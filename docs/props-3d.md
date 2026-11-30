@@ -69,6 +69,8 @@ Per candidate, three calls are made:
    - Qualified, with a yaw answer: normalise turns the model so that render's side faces the profile's `forward`.
    - `unclear`, or not yet qualified: the model keeps the orientation the provider returned it in, the route's `forward`.
 
+   It qualifies on `perplexity/pplx-decider-v1.2`, the default `model3d-facing` model ([measurement](decisions.md#a-prop-is-oriented-by-its-front-reference-never-rejected-for-facing-649)). On any other model the route's facing holds until the check is measured there.
+
    The `facing` check always passes. Its reason, `parameters.facing` and `output.facing` record:
    - `answer`: the axis the answer names, or `unclear`;
    - `probability`: the decision's confidence;

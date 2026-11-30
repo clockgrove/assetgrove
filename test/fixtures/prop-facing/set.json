@@ -1,0 +1,168 @@
+{
+  "format": "assetgrove-prop-facing-set/1",
+  "model": "openai/gpt-image-2",
+  "props": [
+    {
+      "id": "chair",
+      "file": "chair.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a wooden chair with a blue cushion and a padded backrest, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "fcc9310b962e5aacd41134dbf6128339cda4061d97b2e22dd85df5d9c217b0a2"
+    },
+    {
+      "id": "cabinet",
+      "file": "cabinet.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a cabinet with two green doors and gold handles, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "7dcbc1a2296ade8e8f2324e2b696aeaecd0ac7ceb9b1ceb7d139c250a959e861"
+    },
+    {
+      "id": "mailbox",
+      "file": "mailbox.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a blue post mailbox with a red flag and a door with a letter slot, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "f3d6643f6b34801f937f63e7cf2dbbfb5cf331c3b6c10905c9912697e0c03317"
+    },
+    {
+      "id": "armchair",
+      "file": "armchair.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a red armchair with a tall back and two arms, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "aa7199abba0c23ff70181e3922988fa94208d4b96041f068c2180a3248029fda"
+    },
+    {
+      "id": "stove",
+      "file": "stove.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a white kitchen stove with an oven door, knobs and four burners, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "295156b0d175fc04c033a7012e6e75f7373df1f4e6dbcabfe11f618cfd9aeacc"
+    },
+    {
+      "id": "bookshelf",
+      "file": "bookshelf.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a wooden bookshelf with a closed back, open front and colourful books, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "9d3cbea26f5663fa48892a1d086c91e666516fe5a3145262dcb306679194fafc"
+    },
+    {
+      "id": "signpost",
+      "file": "signpost.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a signpost with a painted board on its front and battens on its back, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "a5bccb16fb943ea2233b255572a3248a1e3279ff3104ae487acbff103cbfea17"
+    },
+    {
+      "id": "bench",
+      "file": "bench.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a park bench with a slatted seat, a slatted backrest and armrests, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "719323338923494464f691401bbeea8d7eb6609ca55bd0a7254bac0dca0c855c"
+    },
+    {
+      "id": "dresser",
+      "file": "dresser.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a wooden dresser with three drawers and black knobs, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "c1e9598146e0f1853d4c4c23f87caf535b0dc83a1830b708e26e81f5c612413d"
+    },
+    {
+      "id": "bowl",
+      "file": "bowl.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a plain round bowl, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "a5545957a50f5821f35fa79a79da6277039ccce769162173165f17479ed6fe20"
+    },
+    {
+      "id": "round-planter",
+      "file": "round-planter.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round terracotta planter with a green shrub, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "ae155cc2bafea6df359e6160ec67f7d6ff1b70e0e5e0bb20379dbc9d0309f5bd"
+    },
+    {
+      "id": "barrel",
+      "file": "barrel.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a wooden barrel, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "6ddc5f9397364d465b30b2f3b58971dd31219f246b98dc2393b722557eecc83c"
+    },
+    {
+      "id": "round-stool",
+      "file": "round-stool.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round yellow stool on a single pedestal, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "9fbac871e8a7a9eccdd613aa9bbc7d883978b548817e9e880a395b0afd327e23"
+    },
+    {
+      "id": "round-table",
+      "file": "round-table.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round table on a single pedestal, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "7ca8ce8584bd33cb19559e38844928fd391507e491de3ea6349f9d4a81e85c41"
+    },
+    {
+      "id": "vase",
+      "file": "vase.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round blue vase, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "31b168ab5aa5404bca3efceb06d2396e80a1323a1b8d4b9e2536a6811c2b023b"
+    },
+    {
+      "id": "lamp-post",
+      "file": "lamp-post.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a street lamp post with a round lamp, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "612d51173314e5a3894df7a1c9ef0c8c715c049cf8c38be7e03aa507df564e60"
+    },
+    {
+      "id": "globe",
+      "file": "globe.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a globe ball on a small stand, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "61afc78434cbfc997ff25955927679c3c44f93028881b80387f226d6bd24adc8"
+    },
+    {
+      "id": "bucket",
+      "file": "bucket.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a plain metal bucket without a handle, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "fb50e7fb7df7952e8a1ae53f793a00c2c86fc2fa23cca082250e64e08c874eee"
+    },
+    {
+      "id": "column",
+      "file": "column.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round stone column, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "cd83f336dff8eba54989bfc5b6774de2ba335d814023a7138b0437cbe29e6643"
+    },
+    {
+      "id": "shrub",
+      "file": "shrub.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a cone-shaped shrub in a round pot, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "e255910ef8158c226219fdbbe2cdea453daeed69aed114a61bf49876e583c0ab"
+    },
+    {
+      "id": "square-planter",
+      "file": "square-planter.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a square stone planter with a flowering bush, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "7968943aef676892d244bae5d54ffb98be1dfb578dd5c74be606e67c7ecf1320"
+    },
+    {
+      "id": "round-bin",
+      "file": "round-bin.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round green waste bin, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "7e944ec5d6b632f4d187daeacff7d0f135b6a0b13b8ad0408296c5b12ed1312d"
+    },
+    {
+      "id": "fountain",
+      "file": "fountain.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round stone fountain basin with a central pedestal, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "d2fa379949fadb69489fecbbbcf4b811bdab63df66baffce15c8d9985bd0f274"
+    },
+    {
+      "id": "mushroom-stool",
+      "file": "mushroom-stool.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a mushroom-shaped stool with a red cap, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "837e5762f8bed63bbddbc5cb43bb6d6e4d53aac39be9c95e41d7bd16593fc6c4"
+    },
+    {
+      "id": "pot",
+      "file": "pot.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a terracotta flower pot, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "324a18720416be5887d234db0622d5099f292ec5d0b023afafe13a617d136caa"
+    },
+    {
+      "id": "birdbath",
+      "file": "birdbath.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a stone birdbath on a pedestal, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "2558853c68ae818dcf0d296dd063aefe64c592aac3e555ff652cc226c03c091f"
+    },
+    {
+      "id": "drum",
+      "file": "drum.png",
+      "prompt": "Repaint the attached render as a painted 2D concept-art front reference view of a round red drum, on a plain light background. Keep exactly the same viewpoint, the same side of the prop and the same proportions as the render. Show the prop alone, with no text, labels or ground shadow.",
+      "sha256": "9d84eff9acdd4332c6c42c336e48a34355017c46a2b9867aefa5b0989bae7630"
+    }
+  ]
+}
