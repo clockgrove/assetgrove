@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { basename, dirname, extname, resolve } from "node:path";
+import { InputError } from "../errors.ts";
+import { readRun } from "../loop.ts";
 import { readJson, readModel, loadProfile } from "../inputs.ts";
 import { readProvenance, rerig } from "../model3d/rig/command.ts";
 import type { AssetSpec } from "../types.ts";
@@ -46,7 +48,9 @@ and nothing is spent (docs/characters-3d.md).`,
   },
   effect: { readOnly: false, spends: "never", writes: "runs" },
   async run(args) {
-    const model = await readModel(args.model);
+    const model = await readModel(args.model).catch(async (error) => {
+      throw (await failedBeforeModel(args.model)) ?? error;
+    });
     const spec = await readJson<AssetSpec>(args.spec);
     const profile = await loadProfile(args.profile);
     const { run, runDir, passed } = await rerig({
@@ -64,3 +68,17 @@ and nothing is spent (docs/characters-3d.md).`,
     return refusal("qa_found_nothing", "the re-rigged model did not pass QA", fields, human);
   },
 });
+
+/** The refusal for a model file that is no file because its candidate failed before generation. */
+async function failedBeforeModel(path: string): Promise<InputError | undefined> {
+  const dir = dirname(resolve(path));
+  const n = /^c(\d+)$/.exec(basename(path, extname(path)))?.[1];
+  if (n === undefined) return undefined;
+  const run = await readRun(dir).catch(() => undefined);
+  const prefix = `candidate ${n}: `;
+  const error = run?.errors?.find((e) => e.startsWith(prefix));
+  if (error === undefined) return undefined;
+  return new InputError(
+    `candidate c${n} of ${dir} failed before its model was generated (${error.slice(prefix.length)}): there is no model to re-rig`,
+  );
+}

@@ -1,4 +1,5 @@
 import { ConfirmationError } from "./approvals.ts";
+import { CHARACTER_3D_KIND } from "./model3d/profile.ts";
 import { ReferenceViewCache } from "./model3d/views.ts";
 import { ClipMapCache } from "./model3d/clip-map.ts";
 import type { PromptPolicyRecord } from "./policy/text.ts";
@@ -257,6 +258,21 @@ export interface RunRecord {
      * design section 14): the file written and the name returned.
      */
     artifactNames?: Array<{ file: string; original: string }>;
+    /**
+     * The candidate id, `c<n>`. This and the five fields below are kept only for a `character-3d`
+     * candidate generated and filtered by QA, so `rig` can re-rig it (docs/characters-3d.md).
+     */
+    id?: string;
+    /** The model's file name inside the run directory. */
+    file?: string;
+    /** The model's media type. */
+    mediaType?: string;
+    /** The model's file extension. */
+    extension?: string;
+    /** The model file's SHA-256. */
+    sha256?: string;
+    /** How the model was made, as a staged candidate records it. */
+    provenance?: Provenance;
   }>;
   /**
    * The identity lock check of a planned run: which lock version scored the candidates, the mode
@@ -498,9 +514,48 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       const passed = advised
         ? qa.reasons.every((r) => r.shadow === true || r.passed)
         : generated.qa.passed;
+      const file = `${id}.${generated.output.extension}`;
+      const finish = async (): Promise<{ bytes: Uint8Array; provenance: Provenance }> => {
+        let digitalSourceType: DigitalSourceType = DIGITAL_SOURCE_TYPES.generated;
+        if (spec.keyPose && call.records.some((record) => record.operation === "edit")) {
+          const source = new Uint8Array(await readFile(resolve(options.specDir, spec.keyPose)));
+          const sourceType = readDigitalSourceType(source, sniffMediaType(source));
+          if (sourceType !== DIGITAL_SOURCE_TYPES.generated)
+            digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
+        }
+        const bytes = embedDigitalSourceType(
+          generated.output.bytes,
+          generated.output.mediaType,
+          digitalSourceType,
+          { models: [...new Set(call.records.map((r) => r.model))] },
+        );
+        const provenance = provenanceOf(
+          generator,
+          call.records,
+          generated.prompt,
+          generated.parameters,
+          bible,
+          profile,
+          call.records.some((r) => r.seed !== undefined) ? seed : undefined,
+        );
+        provenance.digitalSourceType = digitalSourceType;
+        if (promptPolicy) provenance.promptPolicy = promptPolicy;
+        const pixelHashes = ["image/png", "image/jpeg"].includes(generated.output.mediaType)
+          ? [pixelHash(decodeImage(generated.output.bytes))]
+          : [];
+        provenance.steps = [
+          ...(generated.steps ?? []),
+          metadataStep(digitalSourceType, pixelHashes),
+        ];
+        return { bytes, provenance };
+      };
       if (!passed) {
         run.filtered++;
-        if (generated.artifacts) {
+        // A rejected 3D character keeps its model and provenance so `rig` can re-rig it.
+        const keeps = generator.kind === CHARACTER_3D_KIND;
+        if (generated.artifacts || keeps) {
+          const kept = keeps ? await finish() : undefined;
+          if (kept) await writeFile(join(runDir, file), kept.bytes);
           // Recorded per candidate, with what it cost, so the filtered ones can be reviewed too.
           (run.rejections ??= []).push({
             candidate: index + 1,
@@ -508,40 +563,20 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
             costUsd: call.records.reduce((sum, r) => sum + r.costUsd, 0),
             artifacts,
             ...(artifactNames.length > 0 && { artifactNames }),
+            ...(kept && {
+              id,
+              file,
+              mediaType: generated.output.mediaType,
+              extension: generated.output.extension,
+              sha256: sha256(kept.bytes),
+              provenance: kept.provenance,
+            }),
           });
         }
         log(`candidate ${index + 1}/${requested}: filtered by QA`);
         continue;
       }
-      const file = `${id}.${generated.output.extension}`;
-      let digitalSourceType: DigitalSourceType = DIGITAL_SOURCE_TYPES.generated;
-      if (spec.keyPose && call.records.some((record) => record.operation === "edit")) {
-        const source = new Uint8Array(await readFile(resolve(options.specDir, spec.keyPose)));
-        const sourceType = readDigitalSourceType(source, sniffMediaType(source));
-        if (sourceType !== DIGITAL_SOURCE_TYPES.generated)
-          digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
-      }
-      const bytes = embedDigitalSourceType(
-        generated.output.bytes,
-        generated.output.mediaType,
-        digitalSourceType,
-        { models: [...new Set(call.records.map((r) => r.model))] },
-      );
-      const provenance = provenanceOf(
-        generator,
-        call.records,
-        generated.prompt,
-        generated.parameters,
-        bible,
-        profile,
-        call.records.some((r) => r.seed !== undefined) ? seed : undefined,
-      );
-      provenance.digitalSourceType = digitalSourceType;
-      if (promptPolicy) provenance.promptPolicy = promptPolicy;
-      const pixelHashes = ["image/png", "image/jpeg"].includes(generated.output.mediaType)
-        ? [pixelHash(decodeImage(generated.output.bytes))]
-        : [];
-      provenance.steps = [...(generated.steps ?? []), metadataStep(digitalSourceType, pixelHashes)];
+      const { bytes, provenance } = await finish();
       await writeFile(join(runDir, file), bytes);
       run.candidates.push({
         id,

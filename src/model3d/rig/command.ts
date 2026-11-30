@@ -15,7 +15,7 @@ import {
   readDigitalSourceType,
 } from "../../metadata.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
-import { writeRun } from "../../loop.ts";
+import { readRun, writeRun } from "../../loop.ts";
 import type { RunRecord, StagedCandidate } from "../../loop.ts";
 import { readNamedProvenance } from "../../provenance-binding.ts";
 import { sha256 } from "../../request.ts";
@@ -207,12 +207,63 @@ async function externalImages(source: Glb, dir: string): Promise<Record<string, 
 }
 
 /**
+ * The checks a re-rig can change: the rig and the clips. A candidate rejected by these alone can be
+ * re-rigged; one rejected by any other check (the mesh, say) would fail the same way again.
+ */
+export const RIG_CHECKS = [
+  "rig-template",
+  "skeleton",
+  "budget-bones",
+  /^(clip|loop|ends|contact|joint-limits|skinning|compare|reference)-/,
+] as const;
+
+const isRigCheck = (check: string): boolean =>
+  RIG_CHECKS.some((c) => (typeof c === "string" ? c === check : c.test(check)));
+
+/**
+ * Refuses (InputError) a model that the run record beside it keeps as a rejected candidate whose
+ * reasons fail a check outside the rig and clip checks, naming each. Anything else (no run record,
+ * a staged candidate, a model the run does not list) passes.
+ */
+export async function rejectedSource(model: { bytes: Uint8Array; path: string }): Promise<void> {
+  const dir = dirname(resolve(model.path));
+  let run: RunRecord;
+  try {
+    run = await readRun(dir);
+  } catch {
+    return;
+  }
+  const digest = sha256(model.bytes);
+  if ((run.candidates ?? []).some((c) => c?.sha256 === digest)) return;
+  for (const kept of run.rejections ?? []) {
+    if (kept.sha256 !== digest) continue;
+    const failed = (kept.reasons ?? []).filter(
+      (reason) => !reason.passed && reason.shadow !== true && !isRigCheck(reason.check),
+    );
+    if (failed.length === 0) return;
+    throw new InputError(
+      `refused: candidate ${kept.id ?? `c${kept.candidate}`} of ${dir} failed ` +
+        `${failed.map((f) => `${f.check} (${f.reason})`).join(", ")}, which a new rig cannot change; ` +
+        "only a candidate rejected by rig or clip checks alone can be re-rigged",
+    );
+  }
+}
+
+/**
  * Reads the provenance file named with a `.glb` and checks it is that model's record
- * (src/provenance-binding.ts): exit 2 `provenance_mismatch` naming both files when it is not.
+ * (src/provenance-binding.ts): exit 2 `provenance_mismatch` naming both files when it is not. A
+ * rejected candidate's model is accepted by its record in the run (`rejectedSource` then refuses
+ * one a re-rig cannot fix).
  */
 export async function readProvenance(
   path: string,
   model: { bytes: Uint8Array; path: string },
 ): Promise<Provenance> {
-  return readNamedProvenance(path, { ...model, mediaType: GLB_MEDIA_TYPE });
+  const provenance = await readNamedProvenance(
+    path,
+    { ...model, mediaType: GLB_MEDIA_TYPE },
+    { rejected: true },
+  );
+  await rejectedSource(model);
+  return provenance;
 }
