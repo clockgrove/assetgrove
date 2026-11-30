@@ -106,10 +106,12 @@ flowchart LR
 | Remote Control: a local Claude Code session viewed on a phone | Measured 2026-11 (issue #647): the form is not shown. The call ends after the form wait with exit 8 `confirmation_required` and the request pending, and the person confirms with `assetgrove confirm <id>` in a terminal |
 | Claude Code on the web | Unverified |
 | No person present: CI and other unattended runs | Headless mode, set by the operator outside the repository. Picks and spend are recorded as unattended |
+| A person who tells the agent to answer for them (for example from a phone) | Delegation, set by the developer outside the repository, per scope: `pick`, `spend`, `command`. The agent's own call answers and the record says `delegated`, by whom, and that it is self-reported |
 
 - A spend approval names the planned jobs, the candidate count, the forecast and the cap, and carries the server's own digest of the plan, so the plan can't change after it is approved.
 - Whenever a harness doesn't show the form, in any harness, the call waits at most 5 minutes, then ends with exit 8 `confirmation_required` and the request pending. It never hangs, and nothing is recorded as accepted or declined.
 - A developer can set their harness to answer these prompts automatically. Assetgrove can't prevent that. `init` says so, and the record of each pick says how it was confirmed.
+- Delegation moves the answer to the agent for the scopes the developer lists. `pick` lets the agent choose the candidate (it must name it); approval, `library adopt` and `card accept` stay with a person. `spend` leaves every cap in force. `command` runs the agent's chosen command for one run: an agent that can change a validator or a script gets it run unseen. Nothing is delegated by default.
 - Contact sheets carry no text from shared files.
 
 ## What the controls stop, and what they don't
@@ -119,7 +121,7 @@ Assetgrove's controls are built to stop an over-eager or drifting agent, and tex
 | Promise | How far it holds | How |
 | --- | --- | --- |
 | Spend can't pass the developer's limit | Holds, at the provider | A dedicated key with prepaid credit or a per-key budget. `init` checks for the limit where the provider exposes it, and an unlimited key needs the developer's explicit say-so |
-| A pick or a paid run started through Assetgrove goes to a person | Holds in every supported harness, unless the developer sets theirs to answer automatically | The harness's own form, and in Claude Code a tool marked to require the person |
+| A pick or a paid run started through Assetgrove goes to a person | Holds in every supported harness, unless the developer sets theirs to answer automatically or delegates a scope (`delegation`) | The harness's own form, and in Claude Code a tool marked to require the person |
 | The agent's shell can't reach the key or the provider | Depends on the harness | A recipe per harness from `init`: the key in the server's settings, not the shell's, and the sandbox blocking provider sites from the shell |
 | Local caps count every paid call made through Assetgrove | Best-effort | Caps are read from the developer's own settings outside the repository, and only a person raises them. Whether a call costs money is a property of the provider's adapter, never of its name |
 | Spending outside Assetgrove is noticed | Best-effort | After each run the ledger is compared with the provider's own usage figures, where the provider reports them. A gap stops further runs |
