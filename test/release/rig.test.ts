@@ -10,7 +10,8 @@ import { bakeMesh, fitSkeleton, skinWeights, soleEnds, soles } from "../../src/m
 import type { BakedMesh, Skeleton } from "../../src/model3d/rig/fit.ts";
 import { footPhase, generateGait } from "../../src/model3d/rig/gait.ts";
 import type { GeneratedClip } from "../../src/model3d/rig/gait.ts";
-import { quatMul, rotX } from "../../src/model3d/rig/math.ts";
+import { eulerXyzDeg, quatMul, rotX } from "../../src/model3d/rig/math.ts";
+import { generateMotion } from "../../src/model3d/rig/motion.ts";
 import {
   contactCheck,
   jointLimitCheck,
@@ -171,6 +172,48 @@ test("a curled tail does not move the midline, and a splayed foot is found on th
   assert.ok(Math.abs(at("ankle_l") - 0.15) < 0.015, `ankle_l x ${at("ankle_l")}`);
   assert.ok(Math.abs(at("ankle_r") + 0.08) < 0.01, `ankle_r x ${at("ankle_r")}`);
   assert.ok(Math.abs(at("hip_l") - 0.08) < 0.01, `hip_l x ${at("hip_l")}`);
+});
+
+test("a symmetric template fit to a symmetric mesh gives mirrored rest rotations within limits", () => {
+  // Six-sided tubes put no torso vertex on the midline, and a plantigrade template on a
+  // digitigrade mesh lays each foot flat at rest, so a fit off the midline turns the sides apart.
+  const template = quadrupedTemplate();
+  for (const joint of template.joints) {
+    if (joint.stanceLimits) joint.stanceLimits = { ...joint.stanceLimits, x: [-55, 45] };
+  }
+  const mesh = bakeMesh(model({ digitigrade: true, segments: 6 }), 0);
+  const skeleton = fitSkeleton(template, mesh);
+  const skin = skinWeights(skeleton, mesh);
+  const neutral = { loop: true, durationS: 1, keys: [{ at: 0, pose: {} }] };
+  const clip = generateMotion(
+    "idle",
+    neutral,
+    {},
+    skeleton,
+    mesh,
+    soles(skeleton, mesh, skin),
+    skin,
+  );
+  const rest = (name: string) => eulerXyzDeg(clip.rotations[0]![skeleton.names.indexOf(name)]!);
+  for (const joint of template.joints.filter((j) => j.name.endsWith("_l"))) {
+    const left = rest(joint.name);
+    const right = rest(joint.name.replace(/_l$/, "_r"));
+    // Mirrored across the midline: the same flex (x), opposite yaw (y) and roll (z).
+    const mirror = [left[0] - right[0], left[1] + right[1], left[2] + right[2]];
+    assert.ok(
+      mirror.every((d) => Math.abs(d) < 0.5),
+      `${joint.name} ${left.map((a) => a.toFixed(1))} vs ${right.map((a) => a.toFixed(1))}`,
+    );
+    const ranges = [joint.limits, joint.stanceLimits];
+    for (const [i, axis] of (["x", "y", "z"] as const).entries()) {
+      for (const range of ranges) {
+        const [lo, hi] = range?.[axis] ?? [-Infinity, Infinity];
+        for (const a of [left[i]!, right[i]!]) {
+          assert.ok(a >= lo - 0.5 && a <= hi + 0.5, `${joint.name} ${axis} ${a.toFixed(1)}`);
+        }
+      }
+    }
+  }
 });
 
 test("on a model with a splayed foot and a curled tail, every foot is planted", () => {

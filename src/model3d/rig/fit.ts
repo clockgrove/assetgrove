@@ -124,7 +124,15 @@ export function bodyFrame(mesh: BakedMesh): { bodyLength: number; origin: V3 } {
     torso.push(mesh.facing[v * 3]!);
   }
   torso.sort((a, b) => a - b);
-  const midX = torso.length > 0 ? torso[torso.length >> 1]! : (minX + maxX) / 2;
+  // The true median: with an even count, the mean of the two middle values, so a symmetric torso
+  // with no vertex on its midline is not fitted one side over.
+  const half = torso.length >> 1;
+  const midX =
+    torso.length === 0
+      ? (minX + maxX) / 2
+      : torso.length % 2 === 1
+        ? torso[half]!
+        : (torso[half - 1]! + torso[half]!) / 2;
   return { bodyLength, origin: [midX, 0, midZ] };
 }
 
@@ -132,8 +140,12 @@ export function bodyFrame(mesh: BakedMesh): { bodyLength: number; origin: V3 } {
 const TORSO_BODY_LENGTHS = 0.2;
 /** Ground-contact vertices: at most this high above the lowest vertex, in body lengths. */
 const GROUND_BODY_LENGTHS = 0.03;
-/** How far a foot's ground contact is searched for, and moved, from the template's, in body lengths. */
-const FOOT_SEARCH_BODY_LENGTHS = 0.15;
+/**
+ * How far a foot's ground contact is searched for, and moved, from the template's, in body lengths:
+ * far enough that a foot the template misplaces by a leg's spread is still found, so a mesh foot
+ * near the edge is never found on one side and missed on its mirror.
+ */
+const FOOT_SEARCH_BODY_LENGTHS = 0.3;
 const MIN_FOOT_VERTICES = 3;
 /** How far along the foot its ground contact may be from the template's before the foot moves. */
 const FOOT_DEAD_ZONE_BODY_LENGTHS = 0.02;
@@ -141,7 +153,8 @@ const FOOT_DEAD_ZONE_BODY_LENGTHS = 0.02;
 /**
  * Where each foot's ground contact is on the mesh, as an x-z shift from the template's: the
  * centroid of the ground-contact vertices nearest that foot (the sole between ankle and toe for a
- * plantigrade foot, the toe for a digitigrade one). A foot with too few vertices does not move.
+ * plantigrade foot, the toe for a digitigrade one), on its own side of the midline. A foot with too
+ * few vertices does not move.
  */
 function footShifts(
   template: SkeletonTemplate,
@@ -149,6 +162,7 @@ function footShifts(
   index: Map<string, number>,
   mesh: BakedMesh,
   L: number,
+  midX: number,
 ): Array<[number, number]> {
   const contacts = template.feet.map((foot) => {
     const ankle = initial[index.get(foot.joints[2])!]!;
@@ -159,6 +173,10 @@ function footShifts(
   });
   let minY = Infinity;
   for (let v = 0; v < mesh.count; v++) minY = Math.min(minY, mesh.facing[v * 3 + 1]!);
+  const sides = template.feet.map((foot) => {
+    const x = template.joints[index.get(foot.joints[3])!]!.rest[0];
+    return Math.abs(x) > MIDLINE_BODY_LENGTHS ? Math.sign(x) : 0;
+  });
   const sums = contacts.map(() => [0, 0, 0]);
   const search = FOOT_SEARCH_BODY_LENGTHS * L;
   for (let v = 0; v < mesh.count; v++) {
@@ -168,6 +186,7 @@ function footShifts(
     let best = -1;
     let bestD = search;
     contacts.forEach(([cx, cz], f) => {
+      if (sides[f] !== 0 && Math.sign(x - midX) !== sides[f]) return;
       const d = Math.hypot(x - cx, z - cz);
       if (d < bestD) [best, bestD] = [f, d];
     });
@@ -289,7 +308,7 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
   // the knee (or elbow) by half, the hip (or shoulder) not at all.
   let groundY = Infinity;
   for (let v = 0; v < mesh.count; v++) groundY = Math.min(groundY, mesh.facing[v * 3 + 1]!);
-  footShifts(template, initial, index, mesh, L).forEach(([dx, shiftZ], f) => {
+  footShifts(template, initial, index, mesh, L, origin[0]).forEach(([dx, shiftZ], f) => {
     const foot = template.feet[f]!;
     const [, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
     for (const j of [lower!, ankle!, toe!]) initial[j]![0] += dx * (j === lower ? 0.5 : 1);

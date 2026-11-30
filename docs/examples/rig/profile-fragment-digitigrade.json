@@ -1,0 +1,27 @@
+{
+  "format": "assetgrove-target-profile/1",
+  "model3d": {
+    "rig": {
+      "template": "quadruped-digitigrade-template.json",
+      "kind": "quadruped"
+    },
+    "gaits": {
+      "walk": {
+        "footfall": ["hind_l", "fore_l", "hind_r", "fore_r"],
+        "dutyFactor": 0.62,
+        "strideBodyLengths": 0.36,
+        "stepHeightBodyLengths": 0.04,
+        "backArchDeg": 2,
+        "hipHeightRatio": 1,
+        "headPitchDeg": 6,
+        "tailPitchDeg": 40,
+        "tailSwayDeg": 6,
+        "speedBodyLengthsPerSecond": 0.45,
+        "swingCurlDeg": {
+          "fore": 30,
+          "hind": 15
+        }
+      }
+    }
+  }
+}
