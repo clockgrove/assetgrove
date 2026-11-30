@@ -103,10 +103,12 @@ flowchart LR
 | Harness | How a pick or spend is confirmed |
 | --- | --- |
 | Local: Claude Code, Cursor, VS Code | A form the harness shows the person (MCP elicitation). In Claude Code the pick and spend tools are also marked to require the person in every permission mode, so auto mode never answers for them |
-| Remote sessions: Claude Code on the web or a phone | The same form, shown as a card |
+| Remote Control: a local Claude Code session viewed on a phone | Measured 2026-11 (issue #647): the form is not shown. The call ends after the form wait with exit 8 `confirmation_required` and the request pending, and the person confirms with `assetgrove confirm <id>` in a terminal |
+| Claude Code on the web | Unverified |
 | No person present: CI and other unattended runs | Headless mode, set by the operator outside the repository. Picks and spend are recorded as unattended |
 
 - A spend approval names the planned jobs, the candidate count, the forecast and the cap, and carries the server's own digest of the plan, so the plan can't change after it is approved.
+- Whenever a harness doesn't show the form, in any harness, the call waits at most 5 minutes, then ends with exit 8 `confirmation_required` and the request pending. It never hangs, and nothing is recorded as accepted or declined.
 - A developer can set their harness to answer these prompts automatically. Assetgrove can't prevent that. `init` says so, and the record of each pick says how it was confirmed.
 - Contact sheets carry no text from shared files.
 

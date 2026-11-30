@@ -1,6 +1,6 @@
 Must fail: test/mcp-library.test.ts
 --- a/src/mcp.ts
 +++ b/src/mcp.ts
-@@ -473 +473 @@
+@@ -547 +547 @@
 -      readOnly &&
 +      false &&

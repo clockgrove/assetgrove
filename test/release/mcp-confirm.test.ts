@@ -4,17 +4,17 @@
  * candidate and an unapproved validator; accept writes the configDir record (method `elicitation`,
  * the client's name and protocol version), decline exits 8 `confirmation_declined`, a request that
  * changed while the form was open exits 2 `plan_changed`, and a client without form elicitation
- * gets exit 8 `confirmation_required`. A 2025-era client answering `elicitation/create` is served
- * by the SDK's shim.
+ * gets exit 8 `confirmation_required`. A 2025-era client is sent `elicitation/create`: answering it
+ * completes a stage, and never answering ends the call as exit 8 once the form wait passes.
  */
 import "../fixtures/env.ts";
 import { approvalsDir, approve, confirmationsDir, stateDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { appendFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { after, mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
@@ -22,6 +22,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
+import { FORM_WAIT_MS } from "../../src/mcp.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -442,4 +444,68 @@ test("library adopt over MCP: the pick form names the run and its profile, and a
   assert.equal(doc["version"], 2);
   const saved = await record(doc["confirmation"].digest);
   assert.equal(saved["client"], CLIENT);
+});
+
+test("stage over MCP: a 2025-era client that fails the form request gets that failure as the call's error, with nothing pending or recorded", async () => {
+  useAttended();
+  const { args } = await stageWorld();
+  const pending = join(stateDir, "pending");
+  const before = existsSync(pending) ? (await readdir(pending)).length : 0;
+  const { client } = await connect(
+    await paidScript(),
+    () => {
+      throw new Error("form refused by the client");
+    },
+    "legacy",
+  );
+  const result = await client.callTool({ name: "stage", arguments: args });
+  assert.equal(result.isError, true);
+  assert.match(JSON.stringify(result.content), /form refused by the client/);
+  assert.equal(existsSync(pending) ? (await readdir(pending)).length : 0, before);
+});
+
+test("pick over MCP: a 2025-era client that declares form elicitation and never answers gets exit 8 confirmation_required once the form wait passes, with the request pending", async () => {
+  const { runDir, world } = await stagedRun();
+  useAttended();
+  const client = new Client(
+    { name: CLIENT, version: "0.0.0" },
+    { capabilities: { elicitation: { form: {} } } },
+  );
+  let shown!: () => void;
+  const formShown = new Promise<void>((done) => {
+    shown = done;
+  });
+  client.setRequestHandler("elicitation/create", () => {
+    shown();
+    return new Promise<ElicitResult>(() => {});
+  });
+  await connectMcp(client, { providerScript: freeScript });
+  clients.push(client);
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    let settled = false;
+    const called = client
+      .callTool(
+        { name: "pick", arguments: { run: runDir, target: world.targetDir } },
+        { timeout: 2 * FORM_WAIT_MS },
+      )
+      .finally(() => {
+        settled = true;
+      });
+    await formShown;
+    mock.timers.tick(FORM_WAIT_MS - 1);
+    for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done));
+    assert.equal(settled, false);
+    mock.timers.tick(1);
+    const doc = (await called).structuredContent as Doc;
+    assert.equal(doc["exitCode"], 8);
+    assert.equal(doc["error"].code, "confirmation_required");
+    const { id, kind, confirmCommand: command } = doc["error"].confirmation;
+    assert.equal(kind, "pick");
+    assert.equal(command, `assetgrove confirm ${id}`);
+    assert.ok(existsSync(join(stateDir, "pending", `${id}.json`)));
+    assert.ok(!existsSync(join(confirmationsDir, `${id}.json`)));
+  } finally {
+    mock.timers.reset();
+  }
 });
