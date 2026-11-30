@@ -380,6 +380,16 @@ The provenance records:
 
 A grant the target cannot accept is refused with exit 7 before anything is written (see [target-profile.md](target-profile.md)). Tripo on paid credits is relabelled to the target's licence. A free-plan grant such as Meshy's CC BY 4.0 ships only when the profile lists it in `acceptedLicenses`, and its credit line is then `{{provenance.outputGrant.attribution}}`.
 
+### The profile at pick
+
+A run hands off with the profile snapshot taken when it was staged, unless the target's profile has changed since. `pick` and `pick --batch` read the target's current profile: `--profile` (a batch entry's `profile`), else `<target>/.assetgrove/profile.json` when it exists. They compare it with the run's snapshot field by field, exactly (canonical JSON, after the developer settings' `audio.loudness` is merged as `stage` merged it):
+
+- **Only hand-off fields differ** (the `manifest` and `layout` templates, a kind's `kinds.<kind>.layout` override and the `validator`): `pick` hands off with the current profile, so a target that fixes its templates picks what it already staged, without staging again. The QA verdict stays the staged one; the validator runs at pick as always. The current profile's path and sha256 enter the pick's confirmation digest, and the pick's provenance records `currentProfile: { path, sha256, fields }`, the hand-off fields taken from it.
+- **Anything else differs** (budgets, bounds, rig, `qa`, routes or anything else QA read): exit 2 `plan_changed` before any write, naming every differing field by its dotted path in `fields`. Stage again, or restore those fields.
+- **Nothing differs, or there is no current profile:** the snapshot, as before.
+
+A template value that is undefined and not marked optional, in the manifest or a layout path, exits 2 `invalid_input` before any write, naming the template, the field and its optional form: a prop has no `output.clips` or `output.rig`, so a profile shared by props and characters writes `"{{output.clips?}}"` and `"{{output.rig?}}"`, which leave the key out when the value is undefined. A value inside a longer string (a layout path) cannot be optional.
+
 ### Hand-off shape
 
 A target's validator may take fewer clip fields than Assetgrove produces, or only a self-contained `.glb`. The profile declares the shape it takes:

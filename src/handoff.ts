@@ -55,6 +55,8 @@ import {
 import { sha256 } from "./request.ts";
 import { isInside } from "./settings.ts";
 import { renderString, setPath } from "./template.ts";
+import { pickProfile } from "./handoff/current-profile.ts";
+import type { CurrentProfile } from "./handoff/current-profile.ts";
 import { acquireLibraryLock } from "./runs/lock.ts";
 import {
   assetgroveVersion,
@@ -101,6 +103,11 @@ export interface PickOptions {
   replaces?: string | null;
   /** Refuse, before writing, media Git does not send to LFS (TargetWrite.requireLfs). */
   requireLfs?: boolean;
+  /**
+   * The target's profile as it is now (src/handoff/current-profile.ts): used for the hand-off when
+   * it differs from the run's snapshot only in hand-off fields, refused (plan_changed) otherwise.
+   */
+  currentProfile?: CurrentProfile;
 }
 
 export interface PickResult {
@@ -542,7 +549,7 @@ function ownProvenanceRel(
   mediaRel: string,
 ): string | undefined {
   return profile.layout.provenance !== undefined
-    ? renderString(profile.layout.provenance, context)
+    ? renderString(profile.layout.provenance, context, "layout.provenance")
     : embedsProvenance(profile.manifest)
       ? undefined
       : `${mediaRel}.provenance.json`;
@@ -558,7 +565,7 @@ export function provenanceLayout(write: TargetWrite, mediaRel: string): string |
     const context = layoutContext(write, write.provenance, write.output);
     return (
       ownProvenanceRel(write.profile, context, mediaRel) ??
-      renderString(layoutFor(write.profile, write.spec.kind).manifest, context)
+      renderString(layoutFor(write.profile, write.spec.kind).manifest, context, "layout.manifest")
     );
   } catch {
     return undefined;
@@ -834,7 +841,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   checkKindLayoutPaths(
     profile,
     spec.kind,
-    (template) => renderString(template, context),
+    (template) => renderString(template, context, `kinds.${spec.kind}.layout`),
     targetDir,
   );
   const signed: string[] = [];
@@ -843,13 +850,13 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   if (sign && canCarryCredentials(output.mediaType)) {
     contentSha256 = sha256(output.bytes);
     // The path is rendered first to find the file already there, then again with the signed bytes.
-    const rel = renderString(layout.media, context);
+    const rel = renderString(layout.media, context, "layout.media");
     output.bytes = await sign(rel, output.bytes, output.mediaType, write.adopt?.original);
     (context["output"] as Record<string, unknown>)["sha256"] = sha256(output.bytes);
   }
-  const mediaRel = renderString(layout.media, context);
+  const mediaRel = renderString(layout.media, context, "layout.media");
   if (sign && canCarryCredentials(output.mediaType)) signed.push(mediaRel);
-  const manifestRel = renderString(layout.manifest, context);
+  const manifestRel = renderString(layout.manifest, context, "layout.manifest");
   const provenanceRel = ownProvenanceRel(profile, context, mediaRel);
   (context["output"] as Record<string, unknown>)["path"] = mediaRel;
   const sidecarRels: string[] = [];
@@ -1346,7 +1353,7 @@ async function runValidator(prepared: PreparedTargetWrite): Promise<ValidatorRes
         ? prepared.validatorStep
         : await requireApproval(identity, prepared.gate);
     const vars = { manifest: prepared.manifestRel, media: prepared.mediaRel };
-    const command = profile.validator.command.map((part) => renderString(part, vars));
+    const command = profile.validator.command.map((part) => renderString(part, vars, "validator"));
     const [file, ...args] = command;
     if (!file) throw new InputError("the profile's validator command is empty");
     const program = resolveProgram(file, targetDir);
@@ -1417,6 +1424,9 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       `"${options.candidateId}" is not a QA-passing candidate of run ${record.runId} (passing: ${ids})`,
     );
   }
+  // The snapshot, or the target's current profile where only its hand-off fields changed (#659).
+  const chosen = pickProfile(record.profile, options.currentProfile, record.runId);
+  const profile = chosen.profile;
   const bytes = new Uint8Array(
     await readFile(join(options.runDir, readRecordPath(candidate.file, "staged file"))),
   );
@@ -1445,7 +1455,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
   const audio =
     candidate.mediaType === "audio/wav"
       ? await shapeAudioHandoff({
-          profile: record.profile,
+          profile,
           spec: record.spec,
           targetDir,
           gate: options.gate ?? defaultGate(),
@@ -1455,14 +1465,17 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
         })
       : undefined;
   const shaped =
-    candidate.mediaType === GLB_MEDIA_TYPE && record.profile.model3d !== undefined
-      ? shapeModelHandoff(record.profile, { bytes, fields: candidate.fields, sidecars })
+    candidate.mediaType === GLB_MEDIA_TYPE && profile.model3d !== undefined
+      ? shapeModelHandoff(profile, { bytes, fields: candidate.fields, sidecars })
       : audio !== undefined
         ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
         : { bytes, fields: candidate.fields, sidecars };
   const now = options.now ?? (() => new Date());
+  const provenance = options.confirmation
+    ? { ...candidate.provenance, confirmation: options.confirmation }
+    : candidate.provenance;
   const prepared = await prepareTargetWrite({
-    profile: record.profile,
+    profile,
     spec: record.spec,
     bibleVersion: record.bibleVersion,
     output: {
@@ -1472,9 +1485,8 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       fields: shaped.fields,
       ...(shaped.sidecars.length > 0 && { sidecars: shaped.sidecars }),
     },
-    provenance: options.confirmation
-      ? { ...candidate.provenance, confirmation: options.confirmation }
-      : candidate.provenance,
+    provenance:
+      chosen.record === undefined ? provenance : { ...provenance, currentProfile: chosen.record },
     run: { runId: record.runId, candidateId: candidate.id, pickedAt: now().toISOString() },
     targetDir,
     ...(options.gate && { gate: options.gate }),
