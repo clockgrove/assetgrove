@@ -1,0 +1,351 @@
+{
+  "kind": "quadruped",
+  "joints": [
+    {
+      "name": "pelvis",
+      "parent": null,
+      "rest": [0, 0.47, -0.2],
+      "role": "pelvis",
+      "limits": {
+        "x": [-25, 25],
+        "y": [-25, 25],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "spine_1",
+      "parent": "pelvis",
+      "rest": [0, 0.48, -0.1],
+      "role": "spine",
+      "limits": {
+        "x": [-25, 35],
+        "y": [-20, 20],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "spine_2",
+      "parent": "spine_1",
+      "rest": [0, 0.475, 0],
+      "role": "spine",
+      "limits": {
+        "x": [-25, 35],
+        "y": [-20, 20],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "chest",
+      "parent": "spine_2",
+      "rest": [0, 0.47, 0.1],
+      "role": "spine",
+      "limits": {
+        "x": [-25, 35],
+        "y": [-20, 20],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "neck",
+      "parent": "chest",
+      "rest": [0, 0.53, 0.22],
+      "role": "neck",
+      "limits": {
+        "x": [-40, 50],
+        "y": [-45, 45],
+        "z": [-25, 25]
+      }
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "rest": [0, 0.69, 0.33],
+      "role": "head",
+      "limits": {
+        "x": [-40, 50],
+        "y": [-45, 45],
+        "z": [-25, 25]
+      }
+    },
+    {
+      "name": "nose",
+      "parent": "head",
+      "rest": [0, 0.65, 0.47]
+    },
+    {
+      "name": "tail_1",
+      "parent": "pelvis",
+      "rest": [0, 0.48, -0.28],
+      "role": "tail",
+      "limits": {
+        "x": [-40, 50],
+        "y": [-35, 35],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "tail_2",
+      "parent": "tail_1",
+      "rest": [0, 0.42, -0.35],
+      "role": "tail",
+      "limits": {
+        "x": [-40, 50],
+        "y": [-35, 35],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "tail_3",
+      "parent": "tail_2",
+      "rest": [0, 0.35, -0.41],
+      "role": "tail",
+      "limits": {
+        "x": [-40, 50],
+        "y": [-35, 35],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "tail_4",
+      "parent": "tail_3",
+      "rest": [0, 0.28, -0.46],
+      "role": "tail",
+      "limits": {
+        "x": [-40, 50],
+        "y": [-35, 35],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "tail_tip",
+      "parent": "tail_4",
+      "rest": [0, 0.23, -0.5]
+    },
+    {
+      "name": "hip_l",
+      "parent": "pelvis",
+      "rest": [0.06, 0.44, -0.2],
+      "limits": {
+        "x": [-50, 50],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "knee_l",
+      "parent": "hip_l",
+      "rest": [0.075, 0.3, -0.16],
+      "limits": {
+        "x": [-120, 120],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "ankle_l",
+      "parent": "knee_l",
+      "rest": [0.085, 0.15, -0.265],
+      "limits": {
+        "x": [-45, 60],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      },
+      "stanceLimits": {
+        "x": [-30, 30],
+        "y": [-15, 15],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "toe_l",
+      "parent": "ankle_l",
+      "rest": [0.09, 0.015, -0.215],
+      "limits": {
+        "x": [-30, 40],
+        "y": [-10, 10],
+        "z": [-10, 10]
+      }
+    },
+    {
+      "name": "shoulder_l",
+      "parent": "chest",
+      "rest": [0.06, 0.43, 0.17],
+      "limits": {
+        "x": [-65, 65],
+        "y": [-25, 25],
+        "z": [-25, 25]
+      }
+    },
+    {
+      "name": "elbow_l",
+      "parent": "shoulder_l",
+      "rest": [0.07, 0.31, 0.13],
+      "limits": {
+        "x": [-120, 120],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "wrist_l",
+      "parent": "elbow_l",
+      "rest": [0.075, 0.06, 0.19],
+      "limits": {
+        "x": [-60, 80],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      },
+      "stanceLimits": {
+        "x": [-30, 30],
+        "y": [-15, 15],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "paw_l",
+      "parent": "wrist_l",
+      "rest": [0.075, 0.015, 0.23],
+      "limits": {
+        "x": [-30, 40],
+        "y": [-10, 10],
+        "z": [-10, 10]
+      }
+    },
+    {
+      "name": "hip_r",
+      "parent": "pelvis",
+      "rest": [-0.06, 0.44, -0.2],
+      "limits": {
+        "x": [-50, 50],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "knee_r",
+      "parent": "hip_r",
+      "rest": [-0.075, 0.3, -0.16],
+      "limits": {
+        "x": [-120, 120],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "ankle_r",
+      "parent": "knee_r",
+      "rest": [-0.085, 0.15, -0.265],
+      "limits": {
+        "x": [-45, 60],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      },
+      "stanceLimits": {
+        "x": [-30, 30],
+        "y": [-15, 15],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "toe_r",
+      "parent": "ankle_r",
+      "rest": [-0.09, 0.015, -0.215],
+      "limits": {
+        "x": [-30, 40],
+        "y": [-10, 10],
+        "z": [-10, 10]
+      }
+    },
+    {
+      "name": "shoulder_r",
+      "parent": "chest",
+      "rest": [-0.06, 0.43, 0.17],
+      "limits": {
+        "x": [-65, 65],
+        "y": [-25, 25],
+        "z": [-25, 25]
+      }
+    },
+    {
+      "name": "elbow_r",
+      "parent": "shoulder_r",
+      "rest": [-0.07, 0.31, 0.13],
+      "limits": {
+        "x": [-120, 120],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      }
+    },
+    {
+      "name": "wrist_r",
+      "parent": "elbow_r",
+      "rest": [-0.075, 0.06, 0.19],
+      "limits": {
+        "x": [-60, 80],
+        "y": [-20, 20],
+        "z": [-20, 20]
+      },
+      "stanceLimits": {
+        "x": [-30, 30],
+        "y": [-15, 15],
+        "z": [-15, 15]
+      }
+    },
+    {
+      "name": "paw_r",
+      "parent": "wrist_r",
+      "rest": [-0.075, 0.015, 0.23],
+      "limits": {
+        "x": [-30, 40],
+        "y": [-10, 10],
+        "z": [-10, 10]
+      }
+    },
+    {
+      "name": "ear_l",
+      "parent": "head",
+      "rest": [0.04, 0.8, 0.31],
+      "limits": {
+        "x": [-5, 5],
+        "y": [-5, 5],
+        "z": [-5, 5]
+      }
+    },
+    {
+      "name": "ear_r",
+      "parent": "head",
+      "rest": [-0.04, 0.8, 0.31],
+      "limits": {
+        "x": [-5, 5],
+        "y": [-5, 5],
+        "z": [-5, 5]
+      }
+    }
+  ],
+  "feet": [
+    {
+      "name": "fore_l",
+      "joints": ["shoulder_l", "elbow_l", "wrist_l", "paw_l"],
+      "plantigrade": false,
+      "pair": "fore"
+    },
+    {
+      "name": "hind_l",
+      "joints": ["hip_l", "knee_l", "ankle_l", "toe_l"],
+      "plantigrade": false,
+      "pair": "hind"
+    },
+    {
+      "name": "fore_r",
+      "joints": ["shoulder_r", "elbow_r", "wrist_r", "paw_r"],
+      "plantigrade": false,
+      "pair": "fore"
+    },
+    {
+      "name": "hind_r",
+      "joints": ["hip_r", "knee_r", "ankle_r", "toe_r"],
+      "plantigrade": false,
+      "pair": "hind"
+    }
+  ]
+}

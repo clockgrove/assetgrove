@@ -202,12 +202,28 @@ test("every fixture under test/fixtures, every preset and every file in docs/exa
   // shared kinds and load through their own validators.
   const examples = join(ROOT, "docs/examples/rig");
   const files = (await readdir(examples)).filter((name) => name.endsWith(".json")).sort();
-  assert.deepEqual(files, ["profile-fragment.json", "quadruped-template.json", "walk.json"]);
-  await loadProfile(join(examples, "profile-fragment.json"));
-  const template = parseTemplate(
-    JSON.parse(await readFile(join(examples, "quadruped-template.json"), "utf8")),
-  );
-  parseGait(JSON.parse(await readFile(join(examples, "walk.json"), "utf8")), template, "walk.json");
+  assert.deepEqual(files, [
+    "profile-fragment-digitigrade.json",
+    "profile-fragment.json",
+    "quadruped-digitigrade-template.json",
+    "quadruped-template.json",
+    "walk-digitigrade.json",
+    "walk.json",
+  ]);
+  for (const [profile, templateFile, walk] of [
+    ["profile-fragment.json", "quadruped-template.json", "walk.json"],
+    [
+      "profile-fragment-digitigrade.json",
+      "quadruped-digitigrade-template.json",
+      "walk-digitigrade.json",
+    ],
+  ] as const) {
+    await loadProfile(join(examples, profile));
+    const template = parseTemplate(
+      JSON.parse(await readFile(join(examples, templateFile), "utf8")),
+    );
+    parseGait(JSON.parse(await readFile(join(examples, walk), "utf8")), template, walk);
+  }
 });
 
 test("a profile with an unknown top-level field exits 2 invalid_input", async (t) => {

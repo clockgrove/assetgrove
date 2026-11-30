@@ -124,7 +124,15 @@ export function bodyFrame(mesh: BakedMesh): { bodyLength: number; origin: V3 } {
     torso.push(mesh.facing[v * 3]!);
   }
   torso.sort((a, b) => a - b);
-  const midX = torso.length > 0 ? torso[torso.length >> 1]! : (minX + maxX) / 2;
+  // The true median: with an even count, the mean of the two middle values, so a symmetric torso
+  // with no vertex on its midline is not fitted one side over.
+  const half = torso.length >> 1;
+  const midX =
+    torso.length === 0
+      ? (minX + maxX) / 2
+      : torso.length % 2 === 1
+        ? torso[half]!
+        : (torso[half - 1]! + torso[half]!) / 2;
   return { bodyLength, origin: [midX, 0, midZ] };
 }
 
@@ -132,8 +140,12 @@ export function bodyFrame(mesh: BakedMesh): { bodyLength: number; origin: V3 } {
 const TORSO_BODY_LENGTHS = 0.2;
 /** Ground-contact vertices: at most this high above the lowest vertex, in body lengths. */
 const GROUND_BODY_LENGTHS = 0.03;
-/** How far a foot's ground contact is searched for, and moved, from the template's, in body lengths. */
-const FOOT_SEARCH_BODY_LENGTHS = 0.15;
+/**
+ * How far a foot's ground contact is searched for, and moved, from the template's, in body lengths:
+ * far enough that a foot the template misplaces by a leg's spread is still found, so a mesh foot
+ * near the edge is never found on one side and missed on its mirror.
+ */
+const FOOT_SEARCH_BODY_LENGTHS = 0.3;
 const MIN_FOOT_VERTICES = 3;
 /** How far along the foot its ground contact may be from the template's before the foot moves. */
 const FOOT_DEAD_ZONE_BODY_LENGTHS = 0.02;
