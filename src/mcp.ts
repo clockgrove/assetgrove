@@ -8,6 +8,7 @@ import {
 } from "@modelcontextprotocol/server";
 import type {
   CallToolResult,
+  ElicitRequestFormParams,
   RequestStateCodec,
   ServerContext,
   ToolAnnotations,
@@ -293,6 +294,17 @@ async function contactImage(
  */
 export const FORM_TTL_SECONDS = 24 * 60 * 60;
 
+/**
+ * How long a call waits for a person to answer a confirmation form: long enough to read a contact
+ * sheet and choose, short enough that a client that never shows the form loses minutes, not a
+ * session. On expiry the call ends as for a client without forms: the request is saved pending and
+ * the call exits 8 `confirmation_required`, with nothing recorded as accepted or declined.
+ */
+export const FORM_WAIT_MS = 5 * 60 * 1000;
+
+/** The forms one 2025-era call may send before it ends as for a client without forms. */
+const LEGACY_FORM_ROUNDS = 8;
+
 /** The codec that seals each confirmation form's state for `FORM_TTL_SECONDS`, under `key`. */
 export function formStateCodec(
   key: Uint8Array = randomBytes(32),
@@ -363,11 +375,31 @@ function formAnswer(request: ServerContext): FormAnswer | undefined {
 }
 
 /**
- * Runs one tool call. A client that declares form elicitation gets a port answering the request
- * its sealed state names (src/confirm/mcp.ts); when the command reaches a request no answer covers,
- * the call returns inputRequired with that request's form and a sealed state naming it, and the
- * client calls again with the person's response. A call whose arguments differ from the ones its
- * state sealed exits 2 `plan_changed`.
+ * What one run of a call is given: the sealed state and answer it resumes from, and whether a form
+ * may be asked (a client that declares none is never asked).
+ */
+interface Turn {
+  sealed?: SealedRequest;
+  answer?: FormAnswer;
+  form: boolean;
+}
+
+/** A request no answer covered: the form to show and the state sealing it. */
+interface Asked {
+  sealed: SealedRequest;
+  form: ElicitRequestFormParams;
+}
+
+function isAsked(result: Outcome | Asked): result is Asked {
+  return "form" in result && "sealed" in result;
+}
+
+/**
+ * Runs one tool call for one turn. With `turn.form` the command gets a port answering the request
+ * `turn.sealed` names (src/confirm/mcp.ts) from `turn.answer`; when it reaches a request no answer
+ * covers, the result is the form to ask and the state sealing it. Without `turn.form` no form
+ * can be asked: the command saves the request pending and exits 8 `confirmation_required`. A call
+ * whose arguments differ from the ones its state sealed exits 2 `plan_changed`.
  */
 async function callTool(
   spec: CommandSpec,
@@ -375,14 +407,14 @@ async function callTool(
   ctx: RunContext,
   request: ServerContext,
   server: McpServer,
-  codec: RequestStateCodec<SealedRequest>,
+  turn: Turn,
   marked: boolean,
   tree: TreeServer,
   progress: () => void = () => {},
-): Promise<Outcome | ReturnType<typeof inputRequired>> {
+): Promise<Outcome | Asked> {
   const tool = spec.tool!;
   const argsDigest = digestOf(args);
-  const sealed = request.mcpReq.requestState<SealedRequest>();
+  const { sealed, answer } = turn;
   if (sealed !== undefined && (sealed.tool !== tool || sealed.args !== argsDigest)) {
     return errorOutcome(
       new PlanChangedError(`the ${tool} call changed since its confirmation form was sent`),
@@ -393,18 +425,20 @@ async function callTool(
     name: server.server.getClientVersion()?.name,
     protocolVersion: server.server.getNegotiatedProtocolVersion(),
   });
-  const answer = formAnswer(request);
-  const port = client.form
-    ? elicitationPort({
-        ...(sealed && { sealed }),
-        ...(answer && { answer }),
-        fields: {
-          ...(client.name !== undefined && { client: client.name }),
-          ...(client.protocolVersion !== undefined && { protocolVersion: client.protocolVersion }),
-          toolMarkedRequiresUser: marked,
-        },
-      })
-    : undefined;
+  const port =
+    turn.form && client.form
+      ? elicitationPort({
+          ...(sealed && { sealed }),
+          ...(answer && { answer }),
+          fields: {
+            ...(client.name !== undefined && { client: client.name }),
+            ...(client.protocolVersion !== undefined && {
+              protocolVersion: client.protocolVersion,
+            }),
+            toolMarkedRequiresUser: marked,
+          },
+        })
+      : undefined;
   const full = commandArgs(spec, args, ctx);
   let fresh: RunContext;
   try {
@@ -432,10 +466,47 @@ async function callTool(
     links.length === 0
       ? asked
       : { ...asked, details: { ...asked.details, candidateResources: links } };
-  return inputRequired({
-    inputRequests: { [FORM_KEY]: inputRequired.elicit(confirmForm(shown)) },
-    requestState: await codec.mint({ tool, args: argsDigest, kind: asked.kind, id: asked.id }),
-  });
+  return {
+    form: confirmForm(shown),
+    sealed: { tool, args: argsDigest, kind: asked.kind, id: asked.id },
+  };
+}
+
+/**
+ * Runs a tool call on a 2025-era connection: each form is sent as `elicitation/create` and waited
+ * for at most `FORM_WAIT_MS`. A form the client does not answer in time (or fails), or more forms
+ * than `LEGACY_FORM_ROUNDS`, end the call as for a client without forms: one more run with no form
+ * saves the request pending and exits 8 `confirmation_required`. A call its client cancelled throws.
+ */
+async function callLegacy(
+  run: (turn: Turn) => Promise<Outcome | Asked>,
+  request: ServerContext,
+  server: McpServer,
+): Promise<Outcome> {
+  let turn: Turn = { form: true };
+  for (let round = 0; round < LEGACY_FORM_ROUNDS; round++) {
+    const result = await run(turn);
+    if (!isAsked(result)) return result;
+    let answer: FormAnswer;
+    try {
+      const reply = await server.server.request(
+        { method: "elicitation/create", params: result.form },
+        {
+          timeout: FORM_WAIT_MS,
+          relatedRequestId: request.mcpReq.id,
+          signal: request.mcpReq.signal,
+        },
+      );
+      answer = { action: reply.action, ...(reply.content && { content: reply.content }) };
+    } catch (error) {
+      if (request.mcpReq.signal.aborted) throw error;
+      break;
+    }
+    turn = { form: true, sealed: result.sealed, answer };
+  }
+  const ended = await run({ form: false });
+  if (isAsked(ended)) throw new Error("a call without forms asked a form");
+  return ended;
 }
 
 /**
@@ -463,8 +534,6 @@ function createServer(
         resources: { subscribe: true, listChanged: true },
       },
       requestState: { verify: codec.verify },
-      // A 2025-era client's form waits as long as a sealed state stays answerable.
-      inputRequired: { roundTimeoutMs: FORM_TTL_SECONDS * 1000 },
     },
   );
   // A search-only command is listed only when a loaded extension fills the search slot.
@@ -504,18 +573,33 @@ function createServer(
             )
           : await tree.around(
               spec.tool!,
-              (progress) =>
-                callTool(
-                  spec,
-                  browseArgs(spec, args ?? {}, tree),
-                  ctx,
-                  request,
-                  server,
-                  codec,
-                  marked,
-                  tree,
-                  progress,
-                ),
+              async (progress) => {
+                const run = (turn: Turn) =>
+                  callTool(
+                    spec,
+                    browseArgs(spec, args ?? {}, tree),
+                    ctx,
+                    request,
+                    server,
+                    turn,
+                    marked,
+                    tree,
+                    progress,
+                  );
+                if (era === "legacy") return callLegacy(run, request, server);
+                const sealed = request.mcpReq.requestState<SealedRequest>();
+                const answer = formAnswer(request);
+                const result = await run({
+                  form: true,
+                  ...(sealed && { sealed }),
+                  ...(answer && { answer }),
+                });
+                if (!isAsked(result)) return result;
+                return inputRequired({
+                  inputRequests: { [FORM_KEY]: inputRequired.elicit(result.form) },
+                  requestState: await codec.mint(result.sealed),
+                });
+              },
               (result) => !isInputRequiredResult(result) && result.exitCode === 0,
             );
         if (isInputRequiredResult(outcome)) return outcome;
