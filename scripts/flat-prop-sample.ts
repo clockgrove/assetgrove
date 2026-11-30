@@ -41,7 +41,7 @@ import { defaultRoutes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { turnaroundCells } from "../src/turnaround.ts";
 import type { TurnaroundView } from "../src/turnaround.ts";
-import { realBudget } from "../test/real/budget.ts";
+import { legOf, realBudget, SHARES } from "../test/real/budget.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TRIANGLES = 20000;
@@ -187,12 +187,13 @@ async function run(name: string, variant: string, count: number, out: string): P
   for (const v of sent)
     await writeFile(join(out, `${name}-${variant}-input-${v.view}.png`), v.bytes);
   const baseURL = process.env["AI_GATEWAY_BASE_URL"];
+  // The leg's own share of the real checks' budget (docs/decisions.md), never an override.
+  const share = SHARES[legOf()];
   const rb = realBudget({
-    shareUsd: 14,
     providers: {
       ...(baseURL !== undefined &&
         baseURL !== "" && {
-          "vercel-ai-gateway": { limit: { kind: "key-budget", usd: 14 }, baseURL },
+          "vercel-ai-gateway": { limit: { kind: "key-budget", usd: share }, baseURL },
         }),
     },
   });

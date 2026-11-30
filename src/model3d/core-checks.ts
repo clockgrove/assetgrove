@@ -147,6 +147,8 @@ const deterministic = (check: string, passed: boolean, reason: string): Reason =
 
 const metres = (v: number) => `${Number(v.toFixed(6))} m`;
 const percent = (v: number) => `${Number((v * 100).toFixed(1))}%`;
+/** A share rounded down to 0.1%, so a share under the floor never prints as the floor. */
+const percentDown = (v: number) => `${Math.floor(v * 1000 + 1e-4) / 10}%`;
 
 /** Every core check of one model, in order: container, budgets, bounds, rig, clips. */
 export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> {
@@ -340,7 +342,7 @@ function boxReason(
           .join("; "),
     );
   }
-  const thin = sides.filter((s) => s.size < MIN_BOUNDS_SHARE * s.bound - 1e-9);
+  const thin = sides.filter((s) => s.size / s.bound < MIN_BOUNDS_SHARE - 1e-6);
   if (thin.length > 0) {
     return deterministic(
       "bounds",
@@ -349,7 +351,7 @@ function boxReason(
         thin
           .map(
             (s) =>
-              `${s.name} ${metres(s.size)} is ${percent(s.size / s.bound)} of its bound ` +
+              `${s.name} ${metres(s.size)} is ${percentDown(s.size / s.bound)} of its bound ` +
               `${metres(s.bound)}, under the shape floor of ${percent(MIN_BOUNDS_SHARE)}`,
           )
           .join("; "),
