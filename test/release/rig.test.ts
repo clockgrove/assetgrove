@@ -177,10 +177,21 @@ test("a curled tail does not move the midline, and a splayed foot is found on th
 test("a symmetric template fit to a symmetric mesh gives mirrored rest rotations within limits", () => {
   // Six-sided tubes put no torso vertex on the midline, and a plantigrade template on a
   // digitigrade mesh lays each foot flat at rest, so a fit off the midline turns the sides apart.
-  const template = quadrupedTemplate();
-  for (const joint of template.joints) {
-    if (joint.stanceLimits) joint.stanceLimits = { ...joint.stanceLimits, x: [-55, 45] };
+  // The second template puts each foot about 0.22 body lengths from the mesh's, hind feet back and
+  // fore feet forward, as a template scaled to a longer-legged animal does: a foot search too
+  // short to reach them leaves the legs turned over at rest.
+  for (const misplaced of [0, 0.22]) {
+    const template = quadrupedTemplate();
+    for (const joint of template.joints) {
+      if (joint.stanceLimits) joint.stanceLimits = { ...joint.stanceLimits, x: [-55, 45] };
+      if (/^(ankle|toe)_/.test(joint.name)) joint.rest[2] -= misplaced;
+      if (/^(wrist|ftoe)_/.test(joint.name)) joint.rest[2] += misplaced;
+    }
+    restMirrored(template, `feet ${misplaced} off`);
   }
+});
+
+function restMirrored(template: SkeletonTemplate, label: string): void {
   const mesh = bakeMesh(model({ digitigrade: true, segments: 6 }), 0);
   const skeleton = fitSkeleton(template, mesh);
   const skin = skinWeights(skeleton, mesh);
@@ -202,19 +213,22 @@ test("a symmetric template fit to a symmetric mesh gives mirrored rest rotations
     const mirror = [left[0] - right[0], left[1] + right[1], left[2] + right[2]];
     assert.ok(
       mirror.every((d) => Math.abs(d) < 0.5),
-      `${joint.name} ${left.map((a) => a.toFixed(1))} vs ${right.map((a) => a.toFixed(1))}`,
+      `${label}: ${joint.name} ${left.map((a) => a.toFixed(1))} vs ${right.map((a) => a.toFixed(1))}`,
     );
     const ranges = [joint.limits, joint.stanceLimits];
     for (const [i, axis] of (["x", "y", "z"] as const).entries()) {
       for (const range of ranges) {
         const [lo, hi] = range?.[axis] ?? [-Infinity, Infinity];
         for (const a of [left[i]!, right[i]!]) {
-          assert.ok(a >= lo - 0.5 && a <= hi + 0.5, `${joint.name} ${axis} ${a.toFixed(1)}`);
+          assert.ok(
+            a >= lo - 0.5 && a <= hi + 0.5,
+            `${label}: ${joint.name} ${axis} ${a.toFixed(1)}`,
+          );
         }
       }
     }
   }
-});
+}
 
 test("on a model with a splayed foot and a curled tail, every foot is planted", () => {
   const r = pipeline({ curledTail: true, splayedHindL: 0.07 }, quadrupedTemplate(), walkGait());

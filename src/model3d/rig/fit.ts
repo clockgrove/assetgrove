@@ -153,8 +153,7 @@ const FOOT_DEAD_ZONE_BODY_LENGTHS = 0.02;
 /**
  * Where each foot's ground contact is on the mesh, as an x-z shift from the template's: the
  * centroid of the ground-contact vertices nearest that foot (the sole between ankle and toe for a
- * plantigrade foot, the toe for a digitigrade one), on its own side of the midline. A foot with too
- * few vertices does not move.
+ * plantigrade foot, the toe for a digitigrade one). A foot with too few vertices does not move.
  */
 function footShifts(
   template: SkeletonTemplate,
@@ -162,7 +161,6 @@ function footShifts(
   index: Map<string, number>,
   mesh: BakedMesh,
   L: number,
-  midX: number,
 ): Array<[number, number]> {
   const contacts = template.feet.map((foot) => {
     const ankle = initial[index.get(foot.joints[2])!]!;
@@ -173,10 +171,6 @@ function footShifts(
   });
   let minY = Infinity;
   for (let v = 0; v < mesh.count; v++) minY = Math.min(minY, mesh.facing[v * 3 + 1]!);
-  const sides = template.feet.map((foot) => {
-    const x = template.joints[index.get(foot.joints[3])!]!.rest[0];
-    return Math.abs(x) > MIDLINE_BODY_LENGTHS ? Math.sign(x) : 0;
-  });
   const sums = contacts.map(() => [0, 0, 0]);
   const search = FOOT_SEARCH_BODY_LENGTHS * L;
   for (let v = 0; v < mesh.count; v++) {
@@ -186,7 +180,6 @@ function footShifts(
     let best = -1;
     let bestD = search;
     contacts.forEach(([cx, cz], f) => {
-      if (sides[f] !== 0 && Math.sign(x - midX) !== sides[f]) return;
       const d = Math.hypot(x - cx, z - cz);
       if (d < bestD) [best, bestD] = [f, d];
     });
@@ -308,7 +301,7 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
   // the knee (or elbow) by half, the hip (or shoulder) not at all.
   let groundY = Infinity;
   for (let v = 0; v < mesh.count; v++) groundY = Math.min(groundY, mesh.facing[v * 3 + 1]!);
-  footShifts(template, initial, index, mesh, L, origin[0]).forEach(([dx, shiftZ], f) => {
+  footShifts(template, initial, index, mesh, L).forEach(([dx, shiftZ], f) => {
     const foot = template.feet[f]!;
     const [, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
     for (const j of [lower!, ankle!, toe!]) initial[j]![0] += dx * (j === lower ? 0.5 : 1);
