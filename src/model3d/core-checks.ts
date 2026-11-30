@@ -12,7 +12,13 @@ import { InputError } from "../errors.ts";
 import type { AssetSpec, Reason, TargetProfile } from "../types.ts";
 import type { GltfDocument } from "./glb.ts";
 import { tierBudget } from "./lod/settings.ts";
-import { BUDGET_KEYS, PROP_3D_KIND, model3dSettings, tierClassOf } from "./profile.ts";
+import {
+  BUDGET_KEYS,
+  PROP_3D_KIND,
+  model3dSettings,
+  profileBudgets,
+  tierClassOf,
+} from "./profile.ts";
 import type { BudgetKey } from "./profile.ts";
 import type { SkeletonTemplate } from "./rig/template.ts";
 import { clips, imageSize, measure } from "./scene.ts";
@@ -36,6 +42,8 @@ export interface CoreModelSettings {
   /** The spec's tier, when it names one; its declared limits replace the profile's budgets. */
   tier?: string;
   tierClass?: string;
+  /** The class the budgets were read under, when `model3d.budgets` nest by class. */
+  budgetClass?: string;
   /** How far the height may differ from the spec's `heightM`, as a fraction of it. */
   boundsTolerance: number;
   /** The profile's forward axis: a `bounds` box's depth runs along it and its width across it. */
@@ -48,7 +56,7 @@ export interface CoreModelSettings {
  */
 export function coreModelSettings(profile: TargetProfile, spec: AssetSpec): CoreModelSettings {
   const model3d = model3dSettings(profile);
-  const budgets = { ...model3d.budgets };
+  const { budgets, budgetClass } = profileBudgets(profile, spec);
   const { tier } = spec;
   const tierClass = tierClassOf(spec);
   if (tier !== undefined && (typeof tier !== "string" || tier === "")) {
@@ -75,6 +83,7 @@ export function coreModelSettings(profile: TargetProfile, spec: AssetSpec): Core
   }
   return {
     budgets,
+    ...(budgetClass !== undefined && { budgetClass }),
     ...(tier !== undefined && { tier }),
     ...(tier !== undefined && tierClass !== undefined && { tierClass }),
     boundsTolerance,
@@ -245,7 +254,9 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
 function budgetReasons(measures: ReturnType<typeof measure>, settings: CoreModelSettings) {
   const of =
     settings.tier === undefined
-      ? ""
+      ? settings.budgetClass === undefined
+        ? ""
+        : ` (class ${settings.budgetClass})`
       : ` (tier ${settings.tier}${settings.tierClass === undefined ? "" : `, class ${settings.tierClass}`})`;
   return BUDGET_KEYS.map((key) => {
     const measured = measures[key];

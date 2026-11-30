@@ -48,7 +48,7 @@ import type {
 } from "../../types.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
-import { CHARACTER_3D_KIND, characterSpec, model3dSettings } from "../profile.ts";
+import { CHARACTER_3D_KIND, characterSpec, model3dSettings, profileBudgets } from "../profile.ts";
 import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { qaPassed, validatorCheck } from "../qa.ts";
 import {
@@ -1178,7 +1178,7 @@ export async function lookDev(
   const forward = AXIS_VECTORS[settings.forward]!;
   const textureSize = Math.min(
     Math.max(sourceTexture.width, sourceTexture.height),
-    settings.budgets.textureMaxPx,
+    profileBudgets(profile, spec).budgets.textureMaxPx,
   );
   const groomSize = look.sizePx ?? textureSize;
 

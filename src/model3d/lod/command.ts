@@ -15,7 +15,7 @@ import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
-import { PROP_3D_KIND, model3dSettings, tierClassOf } from "../profile.ts";
+import { PROP_3D_KIND, model3dSettings, profileBudgets, tierClassOf } from "../profile.ts";
 import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "../qa.ts";
 import { declaresRig, loadRig } from "../rig/template.ts";
@@ -273,7 +273,7 @@ export async function lodChain(
     // A chain made before (a re-run on a chained candidate) is made again, not carried.
     sides: source.sides.filter((s) => !/^(levels|tiers)\./.test(s.field)),
     settings: lods,
-    budgets: settings.budgets,
+    budgets: profileBudgets(profile, spec).budgets,
     assetId: spec.assetId,
     sizePx: settings.turntablePx,
     forwardYawDeg: (yawBetween("+z", settings.forward) * 180) / Math.PI,

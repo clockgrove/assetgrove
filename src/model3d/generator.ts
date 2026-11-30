@@ -264,7 +264,7 @@ export const character3dGenerator: Generator = {
       text,
       references,
       context.seed,
-      settings.budgets.triangles,
+      coreModelSettings(profile, spec).budgets.triangles,
     );
     let source: Glb;
     try {

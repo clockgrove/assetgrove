@@ -55,9 +55,9 @@ export interface AssetSpec {
    * profile's forward axis, height up, depth along it. A spec gives this or `heightM`.
    */
   bounds?: { widthM: number; heightM: number; depthM: number };
-  /** `character-3d`, `prop-3d`: the quality tier (`model3d.tiers.<tier>`) whose budgets the model is checked against; unset uses `model3d.budgets`. */
+  /** `character-3d`, `prop-3d`: the quality tier (`model3d.tiers.<tier>`) whose budgets the model is checked against; unset uses `model3d.budgets`, under the spec's class when they nest by class. */
   tier?: string;
-  /** `character-3d`, `prop-3d`: the class (`character`, `prop`) a class-nested tier's budgets are read under; `prop` by default for `prop-3d`. */
+  /** `character-3d`, `prop-3d`: the class (`character`, `prop`) a class-nested tier's budgets (and class-nested `model3d.budgets`) are read under; `prop` by default for `prop-3d`, `character` for `character-3d`. */
   tierClass?: string;
 }
 

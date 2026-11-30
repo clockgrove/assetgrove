@@ -1,5 +1,6 @@
 import { ConfirmationError } from "./approvals.ts";
 import { CHARACTER_3D_KIND } from "./model3d/profile.ts";
+import type { BudgetKey } from "./model3d/profile.ts";
 import { ReferenceViewCache } from "./model3d/views.ts";
 import { ClipMapCache } from "./model3d/clip-map.ts";
 import type { PromptPolicyRecord } from "./policy/text.ts";
@@ -108,6 +109,8 @@ export interface StagePlan {
   estimateUsd: number;
   /** Whether the estimate fits the cap; a forecast over the cap is reported, not thrown. */
   withinCap: boolean;
+  /** The budget a 3D candidate is generated and checked against. */
+  budget?: { limits: Record<BudgetKey, number>; tier?: string; tierClass?: string };
 }
 
 export function planStage(options: {

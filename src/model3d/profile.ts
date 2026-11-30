@@ -21,6 +21,11 @@ export const PROP_TIER_CLASS = "prop";
 export function tierClassOf(spec: AssetSpec): unknown {
   return spec.tierClass ?? (spec.kind === PROP_3D_KIND ? PROP_TIER_CLASS : undefined);
 }
+
+/** The class a spec's class-nested `model3d.budgets` are read under: its tier class, else `character` for a character. */
+export function budgetClassOf(spec: AssetSpec): unknown {
+  return tierClassOf(spec) ?? (spec.kind === CHARACTER_3D_KIND ? "character" : undefined);
+}
 export const GAITS = ["quadruped", "biped"] as const;
 export type Gait = (typeof GAITS)[number];
 
@@ -74,7 +79,6 @@ export interface Model3dProfile {
 }
 
 export interface ResolvedModel3d {
-  budgets: Record<BudgetKey, number>;
   forward: Axis;
   turntablePx: number;
   loopTolerance: { rotationDeg: number; translationFraction: number };
@@ -82,6 +86,65 @@ export interface ResolvedModel3d {
 
 const positive = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function limitsOf(raw: Record<string, unknown>, at: string): Record<BudgetKey, number> {
+  for (const key of BUDGET_KEYS) {
+    const value = raw[key];
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+      throw new InputError(`${at}.${key} must be a whole number of at least 0`);
+    }
+  }
+  return Object.fromEntries(BUDGET_KEYS.map((k) => [k, raw[k] as number])) as Record<
+    BudgetKey,
+    number
+  >;
+}
+
+/** `model3d.budgets`, flat or nested by class as a tier is. */
+function budgetsOf(
+  raw: unknown,
+): { flat: Record<BudgetKey, number> } | { byClass: Record<string, Record<BudgetKey, number>> } {
+  if (!isObject(raw)) throw new InputError("model3d.budgets is missing");
+  if (BUDGET_KEYS.some((k) => k in raw)) return { flat: limitsOf(raw, "model3d.budgets") };
+  const entries = Object.entries(raw);
+  if (entries.length === 0) throw new InputError("model3d.budgets declares no class");
+  const byClass: Record<string, Record<BudgetKey, number>> = {};
+  for (const [name, entry] of entries) {
+    const at = `model3d.budgets.${name}`;
+    if (!isObject(entry)) throw new InputError(`${at} must be an object`);
+    byClass[name] = limitsOf(entry, at);
+  }
+  return { byClass };
+}
+
+/**
+ * The budgets a spec is held to before any tier: the flat `model3d.budgets`, or the entry of the
+ * spec's class when they nest by class. Throws an InputError when that class is not declared.
+ */
+export function profileBudgets(
+  profile: TargetProfile,
+  spec: AssetSpec,
+): { budgets: Record<BudgetKey, number>; budgetClass?: string } {
+  model3dSettings(profile);
+  const found = budgetsOf(profile.model3d?.budgets);
+  if ("flat" in found) return { budgets: { ...found.flat } };
+  const classes = Object.keys(found.byClass);
+  const budgetClass = budgetClassOf(spec);
+  if (budgetClass !== undefined && typeof budgetClass !== "string") {
+    throw new InputError("the spec's tierClass must be a string");
+  }
+  const declared = `model3d.budgets declares its limits per class (${classes.join(", ")}); `;
+  if (budgetClass === undefined) {
+    throw new InputError(`${declared}the spec must set tierClass to one of them`);
+  }
+  if (!Object.hasOwn(found.byClass, budgetClass)) {
+    throw new InputError(`${declared}the spec's class "${budgetClass}" is not declared`);
+  }
+  return { budgets: { ...found.byClass[budgetClass]! }, budgetClass };
+}
 
 /** The profile's `model3d` section with defaults; throws an InputError naming what is wrong. */
 export function model3dSettings(profile: TargetProfile): ResolvedModel3d {
@@ -93,14 +156,7 @@ export function model3dSettings(profile: TargetProfile): ResolvedModel3d {
   }
   if (section.format !== "glb") throw new InputError(`model3d.format must be "glb"`);
   if (section.units !== "m") throw new InputError(`model3d.units must be "m"`);
-  const budgets = section.budgets as Record<string, unknown> | undefined;
-  if (!budgets || typeof budgets !== "object") throw new InputError("model3d.budgets is missing");
-  for (const key of BUDGET_KEYS) {
-    const value = budgets[key];
-    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-      throw new InputError(`model3d.budgets.${key} must be a whole number of at least 0`);
-    }
-  }
+  budgetsOf(section.budgets);
   handoffSettings(profile);
   const forward = section.forward ?? "+z";
   if (!AXES.includes(forward)) {
@@ -117,10 +173,6 @@ export function model3dSettings(profile: TargetProfile): ResolvedModel3d {
     throw new InputError("model3d.loopTolerance values must be positive numbers");
   }
   return {
-    budgets: Object.fromEntries(BUDGET_KEYS.map((k) => [k, budgets[k] as number])) as Record<
-      BudgetKey,
-      number
-    >,
     forward,
     turntablePx: sizePx,
     loopTolerance: { rotationDeg, translationFraction },

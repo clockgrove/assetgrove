@@ -35,8 +35,8 @@ Targets read the field names below. Fields may be added, but not renamed. The wo
 
   A spec with neither or both is refused (exit 2).
 
-- `tier` (optional) names a tier of the profile's `model3d.tiers`. Without it, `model3d.budgets` apply.
-- `tierClass` (optional, default `prop`) is the class a class-nested tier's budgets are read under. Tiers nest by class, for example `"tiers": { "phone": { "character": { ... }, "prop": { "triangles": 8000, "textureMaxPx": 1024 } } }`. A tier or class the profile does not declare is refused before any spend (exit 2).
+- `tier` (optional) names a tier of the profile's `model3d.tiers`. Without it, the spec reads `model3d.budgets` under its class (`tierClass`, else `prop`). With it, the tier replaces the keys it declares ([budgets by class](characters-3d.md#contract)).
+- `tierClass` (optional, default `prop`) is the class a class-nested tier and class-nested `model3d.budgets` are read under. Tiers nest by class, for example `"tiers": { "phone": { "character": { ... }, "prop": { "triangles": 8000, "textureMaxPx": 1024 } } }`. A tier or class the profile does not declare is refused before any spend (exit 2).
 - `gait` and `clips` are refused (exit 2): a prop is static. `stage --note` is refused, as for `character-3d`.
 - `fields` reaches the templates as `spec.fields.*`.
 
@@ -62,7 +62,7 @@ There is no `output.rig`, `output.clips`, `output.gait` or `output.missingClips`
 
 Per candidate, three calls are made:
 
-1. **Generate** (`model3d` route: image-to-3D, Tripo by default). The checked triangle budget goes with the call as `maxTriangles`.
+1. **Generate** (`model3d` route: image-to-3D, Tripo by default). The checked triangle budget goes with the call as `maxTriangles`: the tier's, else the class's `model3d.budgets`.
 2. **Facing**: one `model3d-facing` decision ($0.001), asked a prop question. The raw model is rendered at four yaws (0°, 90°, 180° and 270°), and the decision is shown those renders beside the subject's approved front reference (the first reference whose view is `front`). It asks which render shows the side the front reference shows. The answer is `unclear` when none clearly does, or when the prop looks the same from every side (a bowl, a round planter). The character question (which render shows the head and face) is not asked of a prop.
 
    The facing never fails a prop. What it does depends on whether the `prop-facing` check qualifies to filter on the run's `model3d-facing` model: a stability entry in `src/qa/stability.json` that meets the bars in [decisions.md](decisions.md#model-backed-checks-advisory-at-01).
@@ -82,7 +82,7 @@ Per candidate, three calls are made:
    The four `facing-yaw-<deg>.png` renders are written beside the candidate.
 3. **Identity** (`identity` route), in shadow mode: it never filters.
 
-No `rig3d`, `clips3d` or `clip-map` call is planned or made. The forecast (`--dry-run`, `perCandidate`) lists only `model3d`, `model3d-facing` and `identity`, plus, per request, one `reference-view` call for each reference without a declared view.
+No `rig3d`, `clips3d` or `clip-map` call is planned or made. The forecast (`--dry-run`, `perCandidate`) lists only `model3d`, `model3d-facing` and `identity`, plus, per request, one `reference-view` call for each reference without a declared view. `plan.budget` (and the plan's `budget:` line) reports the `limits` in force, with `tier` and `tierClass` when they apply.
 
 **Normalise.** The scene gets a single root node that turns the model from its facing (the route's `forward`, or the qualified facing answer) to the profile's `forward`, scales it (to `heightM`, or to fit `bounds`), stands it on y = 0 and centres it on x and z. Any animation the provider returned is dropped.
 
@@ -91,7 +91,7 @@ No `rig3d`, `clips3d` or `clip-map` call is planned or made. The forecast (`--dr
 - `gltf-validator` and `mesh-hierarchy`, as for characters.
 - Core's model checks ([Core's model checks](characters-3d.md#cores-model-checks)):
   - `glb-container`.
-  - `budget-<name>`, against the tier's limits under the class, else `model3d.budgets`. For example `triangles 9000 over the budget of 8000 (tier phone, class prop)`.
+  - `budget-<name>`, against the tier's limits under the class, else `model3d.budgets` (under the class when nested). For example `triangles 9000 over the budget of 8000 (tier phone, class prop)`, or without a tier, from nested budgets, `triangles 31000 over the budget of 30000 (class prop)`.
   - `bounds`. With `heightM`, as for characters. With `bounds`, the check has three conditions:
     - every extent is within its bound plus `model3d.boundsTolerance` of it;
     - every extent is at least 20% of its bound, the shape floor ([measurement](decisions.md#a-props-fitted-extents-must-each-reach-a-fifth-of-their-bound-654));

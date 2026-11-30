@@ -8,8 +8,8 @@ import { normalize } from "../../src/model3d/scene.ts";
 import type { Reason, TargetProfile } from "../../src/types.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 
+const BUDGETS = { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 };
 const SETTINGS: ResolvedModel3d = {
-  budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
   forward: "+z",
   turntablePx: 64,
   loopTolerance: { rotationDeg: 2, translationFraction: 0.1 },
@@ -68,7 +68,7 @@ test("loop translation error is compared in metres, after the root's scale", () 
 test("an image whose size cannot be read fails the texture budget instead of passing as 0", async () => {
   const profile = {
     name: "t",
-    model3d: { format: "glb", units: "m", budgets: SETTINGS.budgets },
+    model3d: { format: "glb", units: "m", budgets: BUDGETS },
   } as unknown as TargetProfile;
   const spec = { kind: "character-3d", assetId: "a", gait: "quadruped" };
   const textureCheck = async (glb: ReturnType<typeof parseGlb>) =>
