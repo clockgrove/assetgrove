@@ -92,7 +92,12 @@ No `rig3d`, `clips3d` or `clip-map` call is planned or made. The forecast (`--dr
 - Core's model checks ([Core's model checks](characters-3d.md#cores-model-checks)):
   - `glb-container`.
   - `budget-<name>`, against the tier's limits under the class, else `model3d.budgets`. For example `triangles 9000 over the budget of 8000 (tier phone, class prop)`.
-  - `bounds`. With `heightM`, as for characters. With `bounds`, every extent is within its bound plus `model3d.boundsTolerance` of it, and at least one meets its bound within that tolerance. For example `size 1.2 × 0.4 × 0.3 m (width × height × depth) fits bounds 1.2 × 0.8 × 0.5 m, width within 0.012 m (1%) of 1.2 m`.
+  - `bounds`. With `heightM`, as for characters. With `bounds`, the check has three conditions:
+    - every extent is within its bound plus `model3d.boundsTolerance` of it;
+    - every extent is at least 20% of its bound, the shape floor ([measurement](decisions.md#a-props-fitted-extents-must-each-reach-a-fifth-of-their-bound-654));
+    - at least one extent meets its bound within the tolerance.
+
+    For example, `size 1.2 × 0.4 × 0.3 m (width × height × depth) fits bounds 1.2 × 0.8 × 0.5 m, width within 0.012 m (1%) of 1.2 m`. A model the wrong shape for its box fails, even though one side fits. For example, a box fitted to a panel's 0.1 m depth fails with `size 0.06 × 0.2 × 0.1 m (width × height × depth) is not the shape of bounds 2.4 × 1.8 × 0.1 m: width 0.06 m is 2.5% of its bound 2.4 m, under the shape floor of 20%; height 0.2 m is 11.1% of its bound 1.8 m, under the shape floor of 20%`.
 - `turntable`: renders in `<run>/c<n>-prop-3d/`, from a fixed camera 15° above the horizon with one directional light plus ambient:
   - `front.png`, `three-quarter.png`, `side.png` and `back.png`;
   - `turntable-preview.webp`, an animated, looping WebP of one full turn from the three-quarter elevation, 24 frames at 10 fps.

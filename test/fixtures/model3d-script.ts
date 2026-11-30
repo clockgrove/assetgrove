@@ -2,7 +2,7 @@
  * A scripted 3D provider for tests and offline runs: every model, rig and clip call answers with a
  * synthetic rigged character (test/fixtures/glb.ts). `SCRIPT_3D_TRIANGLES` makes every candidate
  * that many triangles (to exceed a budget); `SCRIPT_3D_OPEN_LOOP=1` leaves the clip unclosed by the
- * provider (Assetgrove closes it). The facing decision answers from `SCRIPT_3D_FACING` (default
+ * provider (Assetgrove closes it); `SCRIPT_3D_EXTENTS="x y z"` sizes every model's box. The facing decision answers from `SCRIPT_3D_FACING` (default
  * "90", the +x the default route faces). The clip-map decision answers from `SCRIPT_3D_CLIP_MAP`, a
  * JSON object of requested family to `{ choice, probability }`; a family it does not list is none.
  */
@@ -11,6 +11,9 @@ import { syntheticCharacter } from "./glb.ts";
 import { facing, referenceView } from "./scripted-views.ts";
 
 const triangles = Number(process.env["SCRIPT_3D_TRIANGLES"] ?? 300);
+const extents = process.env["SCRIPT_3D_EXTENTS"]?.split(" ").map(Number) as
+  | [number, number, number]
+  | undefined;
 
 const script: Script = {
   referenceView,
@@ -48,7 +51,7 @@ const script: Script = {
   model(request, index) {
     return {
       handle: `model-${index}`,
-      glb: syntheticCharacter({ triangles }),
+      glb: syntheticCharacter({ triangles, ...(extents && { extents }) }),
       costUsd: 0.3,
       ...(request.seed !== undefined && { seed: request.seed }),
     };
