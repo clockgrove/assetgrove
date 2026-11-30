@@ -11,12 +11,6 @@
       "reason": "The labelled set acceptance 3 requires; data the measurement script reads, not test code, so its size follows the set, not the testing a change adds.",
       "lines": 536,
       "paths": ["test/fixtures/turnaround-subject/"]
-    },
-    {
-      "decision": "2026-11-29, issue #649",
-      "reason": "The labelled set the Measurement acceptance requires; data the measurement script reads, not test code, so its size follows the set, not the testing a change adds.",
-      "lines": 168,
-      "paths": ["test/fixtures/prop-facing/"]
     }
   ]
 }

@@ -4,7 +4,7 @@
  *
  * - `node scripts/prop-facing-set.ts build` is free and offline: it builds every prop's GLB in code
  *   (nothing binary is committed for the meshes; they are rebuilt the same each run), checks each
- *   renders, and writes `test/fixtures/prop-facing/set.json`, keeping the sha256 of references
+ *   renders, and writes `bench/prop-facing/set.json`, keeping the sha256 of references
  *   already generated.
  * - `node scripts/prop-facing-set.ts generate` asks the gateway's image model to repaint each
  *   prop's front render (the prop as built, facing +z, at yaw 0) as a painted 2D front reference view
@@ -46,7 +46,7 @@ import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SET_DIR = join(ROOT, "test/fixtures/prop-facing");
+const SET_DIR = join(ROOT, "bench/prop-facing");
 const MANIFEST = join(SET_DIR, "set.json");
 const SIDE = 512;
 const JUDGE_SIDE = 256;
