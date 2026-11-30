@@ -67,6 +67,8 @@ export interface RunContext {
   workItem?: string;
   /** A channel to ask a person (the CLI's inline TTY prompt); absent when no one can be asked. */
   prompt?: ConfirmPort;
+  /** The MCP client's name on a tool call, which a delegated confirmation names; absent on the CLI. */
+  client?: string;
   /**
    * The run of a paid command's real run: its directory `<runs>/r-<16 hex>/`, where the runner has
    * written `request.json`, and the WorkPlan its plan step returned. `promptPolicy` is the record

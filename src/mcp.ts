@@ -164,7 +164,8 @@ function toolConfirm(spec: CommandSpec, ctx?: RunContext): string | undefined {
 /**
  * Whether a tool is marked as requiring the person (`anthropic/requiresUserInteraction`): every
  * tool with a confirmation under the server's settings, except spend, pick and write tools when
- * the settings are headless.
+ * the settings are headless, and the spend tools and the pick and pick_batch tools whose scope the
+ * settings' `delegation` names (approve, library adopt and card accept stay marked).
  */
 export function requiresUserInteraction(
   spec: CommandSpec,
@@ -173,7 +174,11 @@ export function requiresUserInteraction(
 ): boolean {
   const confirm = toolConfirm(spec, ctx);
   if (confirm === undefined) return false;
-  return !(headless && HEADLESS_ANSWERS.has(confirm));
+  if (headless && HEADLESS_ANSWERS.has(confirm)) return false;
+  const scopes = ctx?.settings.delegation?.scopes ?? [];
+  if (confirm === "spend" && scopes.includes("spend")) return false;
+  const picks = spec.tool === "pick" || spec.tool === "pick_batch";
+  return !(confirm === "pick" && picks && scopes.includes("pick"));
 }
 
 /**
@@ -452,6 +457,7 @@ async function callTool(
   const callCtx: RunContext = withTreeProgress(withProgress(fresh, request), progress);
   delete callCtx.prompt;
   if (port) callCtx.prompt = port;
+  if (client.name !== undefined) callCtx.client = client.name;
   const outcome = await runCommand(spec, full, callCtx);
   const asked = port?.asked();
   if (asked === undefined || outcome.error?.code !== "confirmation_required") return outcome;

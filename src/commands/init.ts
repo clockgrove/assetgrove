@@ -3,6 +3,7 @@ import { InitConflictError, InitRefusedError, initProject, PROFILE_PRESETS } fro
 import { BIBLE_PRESETS } from "../bible.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
+import { delegationLine } from "../confirm/delegation.ts";
 
 interface InitArgs {
   directory: string;
@@ -98,6 +99,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
           ...(ctx.extensions && { extensions: ctx.extensions }),
         },
       );
+      const delegation = ctx.settings.delegation;
       const human = [
         ...result.steps.map((step) => `[${step.status}] ${step.id}: ${step.detail}`),
         "",
@@ -123,8 +125,13 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
         ...result.packSettings.map(
           (p) => `- pack settings ${p.package} (${p.extension}): ${JSON.stringify(p.settings)}`,
         ),
+        ...(delegation ? ["", delegationLine(delegation)] : []),
       ].join("\n");
-      return { exitCode: 0, fields: { ...result }, human };
+      return {
+        exitCode: 0,
+        fields: { ...result, ...(delegation && { delegation }) },
+        human,
+      };
     } catch (error) {
       if (error instanceof InitRefusedError)
         return refusal(

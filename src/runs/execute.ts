@@ -36,7 +36,7 @@ import { checkPromptModel } from "../policy/model.ts";
 import type { PromptPart, PromptPolicyRecord } from "../policy/text.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { SpendHoldError, ledgerFor } from "../spend.ts";
-import { bindConfirmation, digestOf, requireConfirmation } from "../confirm/index.ts";
+import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
@@ -219,11 +219,9 @@ async function clearBorderline(
   command: string,
   record: PromptPolicyRecord,
 ): Promise<PromptPolicyRecord> {
-  const cleared = await requireConfirmation(
-    policyRequest(command, plan, record),
-    { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
-    { person: true },
-  );
+  const cleared = await requireConfirmation(policyRequest(command, plan, record), gateOf(ctx), {
+    person: true,
+  });
   return { ...record, clearedBy: { id: cleared.digest, method: cleared.method } };
 }
 
@@ -331,7 +329,7 @@ export async function executeRun(options: {
       try {
         confirmation = await requireConfirmation(
           spendRequest(command, options.round ?? DEFAULT_ROUND, plan),
-          { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+          gateOf(ctx),
           { ...(options.prior && { prior: options.prior }), runDir: plan.runDir },
         );
       } catch (error) {

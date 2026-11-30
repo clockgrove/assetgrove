@@ -107,6 +107,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         stateDir: s.stateDir,
         mode: s.mode,
         ...(s.headless && { headless: s.headless }),
+        ...(s.delegation && { delegation: s.delegation }),
         caps: s.caps,
         providers: Object.fromEntries(providers(ctx).map((p) => [p.id, shown(p)])),
         roles: s.roles,

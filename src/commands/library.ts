@@ -67,6 +67,7 @@ import type { LoadedReference } from "../types.ts";
 
 import { browseRelationships, relationshipGraph } from "../library/relations.ts";
 import type { FileReference, VersionReference } from "../library/relations.ts";
+import { gateOf } from "../confirm/index.ts";
 
 interface LibraryArgs {
   target?: string;
@@ -687,7 +688,7 @@ one path segment, a missing run or a run without the version's candidate exits 2
       );
     }
     const confirmation = await personConfirms(request, ctx);
-    const gate = { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) };
+    const gate = gateOf(ctx);
     const result = await adoptHandEdit({
       asset: before,
       targetDir,

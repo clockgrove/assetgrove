@@ -34,6 +34,18 @@ const usd = z.number().finite().nonnegative();
 const hex = z.string().regex(/^[0-9a-f]+$/i, "must be hexadecimal");
 const name = z.string().min(1);
 
+/** What a person may delegate: picks, spend confirmations and gated commands (docs/settings.md). */
+export const DELEGATION_SCOPES = ["pick", "spend", "command"] as const;
+export type DelegationScope = (typeof DELEGATION_SCOPES)[number];
+
+/** The developer settings' `delegation` block. */
+export interface Delegation {
+  /** The person who delegated. */
+  by: string;
+  scopes: DelegationScope[];
+  note?: string;
+}
+
 export const LIMIT_KINDS = [
   "key-budget",
   "team-budget",
@@ -150,6 +162,14 @@ const settingsSchema = z.strictObject({
   format: z.string(),
   stateDir: z.string().refine(isAbsolute, "must be an absolute path").optional(),
   headless: z.strictObject({ operator: name }).optional(),
+  /** Confirmations a present person delegated to the agents acting for them (src/confirm/delegation.ts). */
+  delegation: z
+    .strictObject({
+      by: name,
+      scopes: z.array(z.enum(DELEGATION_SCOPES)).default([]),
+      note: z.string().optional(),
+    })
+    .optional(),
   caps: z
     .strictObject({ runUsd: usd.optional(), dailyUsd: usd.optional(), workItemUsd: usd.optional() })
     .optional(),
@@ -242,6 +262,11 @@ export interface Settings {
   stateDir: string;
   mode: "attended" | "headless";
   headless?: { operator: string };
+  /**
+   * Confirmations delegated by `by`, set only by a person editing the file outside the repository:
+   * within `scopes`, a confirmation that would ask a person is answered and recorded `delegated`.
+   */
+  delegation?: Delegation;
   caps: { runUsd: number; dailyUsd: number; workItemUsd: number };
   providers: Record<string, ProviderSettings>;
   roles: NonNullable<SettingsFile["roles"]>;
@@ -520,6 +545,7 @@ function complete(
     stateDir: file.stateDir ?? defaultStateDir,
     mode: file.headless ? "headless" : "attended",
     ...(file.headless && { headless: file.headless }),
+    ...(file.delegation && { delegation: file.delegation }),
     caps: { ...DEFAULT_CAPS, ...file.caps },
     providers: file.providers ?? {},
     roles: file.roles ?? {},

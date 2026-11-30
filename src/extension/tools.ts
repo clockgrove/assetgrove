@@ -36,6 +36,12 @@ export interface ToolStep {
   /** The approval's hash: of the tool id, argv, the scratch cwd and every hashed file. */
   hash: string;
   method: ApprovalMethod;
+  /** For method `delegated`: the command run, who delegated it, the scope and the client. */
+  argv?: string[];
+  delegatedBy?: string;
+  scope?: "command";
+  client?: string;
+  selfReported?: true;
 }
 
 /** What a pack passes one run. */
@@ -325,12 +331,8 @@ export async function runTool(
       projectDir: project,
     });
     const approval = await requireApproval(identity, scope.gate);
-    const step: ToolStep = {
-      kind: "tool",
-      tool: tool.id,
-      hash: approval.hash,
-      method: approval.method,
-    };
+    const { kind: _kind, tool: _tool, ...approved } = approval;
+    const step: ToolStep = { kind: "tool", tool: tool.id, ...approved };
     scope.onStep?.(step);
     const ran = await execute(
       executable,

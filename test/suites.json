@@ -192,6 +192,7 @@
   { "file": "test/release/loop.test.ts", "suite": "release" },
   { "file": "test/release/marking-formats.test.ts", "suite": "release" },
   { "file": "test/release/material-approvals.test.ts", "suite": "release" },
+  { "file": "test/release/delegation.test.ts", "suite": "release" },
   { "file": "test/release/material-cli.test.ts", "suite": "release" },
   { "file": "test/release/material-core.test.ts", "suite": "release" },
   { "file": "test/release/material-pipeline.test.ts", "suite": "release" },

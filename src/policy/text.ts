@@ -13,6 +13,7 @@ import { parse as parseYaml } from "yaml";
 import { doDontSection } from "../bible.ts";
 import { packageBlocklist, refusesFree } from "./blocklist.ts";
 import type { BlockKind, Blocklist } from "./blocklist.ts";
+import type { ConfirmationMethod } from "../types.ts";
 
 /** The blocklist term a prompt matched. */
 export interface PolicyMatch {
@@ -112,7 +113,7 @@ export interface PromptPolicyRecord {
    */
   borderline?: true;
   /** The confirmation (`policy` kind) that cleared a borderline request: its id and method. */
-  clearedBy?: { id: string; method: "headless" | "tty" | "terminal" | "elicitation" };
+  clearedBy?: { id: string; method: ConfirmationMethod };
 }
 
 /** What an ambiguous name in a request refers to, as the reading call answers. */

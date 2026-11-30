@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { formatReport } from "../animation/run.ts";
-import { digestOf, requireConfirmation } from "../confirm/index.ts";
+import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { readJson } from "../inputs.ts";
 import {
@@ -127,14 +127,14 @@ undecided") until \`animation-qa --import\` decides the template and runs them.`
     const jitterBoundPx = args.jitterBound ?? DEFAULT_JITTER_BOUND_PX;
     const confirmation = await requireConfirmation(
       await writeRequest({ importDir, grouping, targetDir: args.target, jitterBoundPx }),
-      { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+      gateOf(ctx),
     );
     const result = await writeFamilies({
       importDir,
       grouping,
       targetDir: args.target,
       jitterBoundPx,
-      gate: { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+      gate: gateOf(ctx),
       ...(ctx.extensions && { registry: ctx.extensions }),
       confirmation,
     });

@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { digestOf, requireConfirmation } from "../confirm/index.ts";
+import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { readMedia } from "../library/lfs.ts";
 import { exactMatches } from "../library/exact.ts";
@@ -347,11 +347,7 @@ A human runs pick; agents never do.`,
       const request = await pickRequest(args);
       // The pick approves the identity lock, and approval is a person's: headless settings
       // never answer it (AGENTS.md), so it needs a record, a form, the TTY or `confirm`.
-      const confirmation = await requireConfirmation(
-        request,
-        { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
-        { person: true },
-      );
+      const confirmation = await requireConfirmation(request, gateOf(ctx), { person: true });
       const recheck = await pickRequest(args).then(
         (rebuilt) => rebuilt.id,
         () => undefined,
@@ -391,14 +387,9 @@ A human runs pick; agents never do.`,
         fields: { outcome: "exit", duplicates },
         human: "exited without changing the library",
       };
-    const confirmation = await requireConfirmation(
-      request,
-      {
-        settings: ctx.settings,
-        ...(ctx.prompt && { prompt: ctx.prompt }),
-      },
-      { person: duplicates !== undefined },
-    );
+    const confirmation = await requireConfirmation(request, gateOf(ctx), {
+      person: duplicates !== undefined,
+    });
     const recheck = await pickRequest(args).then(
       (rebuilt) => rebuilt.id,
       () => undefined,
@@ -425,7 +416,7 @@ A human runs pick; agents never do.`,
       runDir: args.run,
       candidateId: confirmation.choice ?? args.candidate ?? "",
       targetDir: args.target as string,
-      gate: { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+      gate: gateOf(ctx),
       ...(ctx.extensions && { registry: ctx.extensions }),
       confirmation,
       requireLfs: true,

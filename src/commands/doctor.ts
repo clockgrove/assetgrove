@@ -8,6 +8,7 @@ import { redact } from "../redact.ts";
 import type { Settings } from "../settings.ts";
 import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
+import { delegationLine } from "../confirm/delegation.ts";
 
 interface DoctorArgs {
   profile: string;
@@ -63,8 +64,17 @@ the vendor's free subscription endpoint.`,
         `${f.path}${f.line !== undefined ? `:${f.line}` : ""}  ${f.code}\n  problem: ${f.problem}\n  correction: ${f.correction}`,
     );
     const lines = report.errors.map((e) => `${e.preset}: doctor unknown: ${e.error}`);
+    const delegation = ctx.settings.delegation;
     const human = [...blocks, ...lines].join("\n") || "no findings";
-    return { exitCode: 0, fields: { findings: report.findings, errors: report.errors }, human };
+    return {
+      exitCode: 0,
+      fields: {
+        findings: report.findings,
+        errors: report.errors,
+        ...(delegation && { delegation }),
+      },
+      human: delegation ? `${human}\n${delegationLine(delegation)}` : human,
+    };
   },
 });
 

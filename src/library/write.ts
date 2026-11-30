@@ -816,6 +816,9 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
       ...(input.confirmation.operator !== undefined && {
         operator: input.confirmation.operator,
       }),
+      ...(input.confirmation.delegatedBy !== undefined && {
+        delegatedBy: input.confirmation.delegatedBy,
+      }),
     };
     const editing = new Set(
       record.annotations.filter((a) => a.motivation === "editing").map((a) => a.id),
