@@ -26,7 +26,10 @@ export interface CurrentProfile {
   path: string;
   targetPath?: string;
   sha256: string;
+  /** The file's value as loaded, never merged with the developer settings. */
   value: TargetProfile;
+  /** The developer settings' loudness, merged at comparison only where the snapshot carries it. */
+  loudness?: AudioLoudness;
 }
 
 /**
@@ -55,8 +58,8 @@ export class ProfileChangedError extends InputError {
 
 /**
  * The target's current profile: `profile` when named (it must load), else the target's
- * `.assetgrove/profile.json` when it exists, else undefined (pick uses the snapshot alone). The
- * developer settings' loudness is merged as stage merged it into the snapshot.
+ * `.assetgrove/profile.json` when it exists, else undefined (pick uses the snapshot alone). Its
+ * value is the file's as loaded; the developer settings' loudness rides beside it, for pickProfile.
  */
 export async function readCurrentProfile(
   profile: string | undefined,
@@ -78,7 +81,8 @@ export async function readCurrentProfile(
     path,
     ...(inside && { targetPath: rel }),
     sha256: sha256(bytes),
-    value: withSettingsLoudness(value, loudness),
+    value,
+    ...(loudness !== undefined && { loudness }),
   };
 }
 
@@ -116,6 +120,20 @@ export function profileDifferences(a: unknown, b: unknown, at = ""): string[] {
 const canonical = (v: unknown): string => (v === undefined ? "" : canonicalJson(v));
 
 /**
+ * The current profile as the run's stage would have read it. Stage, request-change and adopt merge
+ * the developer settings' loudness into the snapshot; other commands (stage_source among them) keep
+ * the file's value. So the settings' loudness is merged only when the file has none and the
+ * snapshot carries exactly that block: an unchanged file never shows a difference either way.
+ */
+function asStaged(snapshot: TargetProfile, current: CurrentProfile): TargetProfile {
+  const { value, loudness } = current;
+  if (loudness === undefined || value.audio?.loudness !== undefined) return value;
+  const staged = snapshot.audio?.loudness;
+  if (staged === undefined || canonical(staged) !== canonical(loudness)) return value;
+  return withSettingsLoudness(value, loudness);
+}
+
+/**
  * The profile a pick hands off with: the snapshot when there is no current profile or it is the
  * same; the current one, with the record of the hand-off fields it changed, when it differs only
  * in those; else a ProfileChangedError naming every other differing field.
@@ -126,12 +144,13 @@ export function pickProfile(
   runId: string,
 ): { profile: TargetProfile; record?: CurrentProfileRecord } {
   if (current === undefined) return { profile: snapshot };
-  const differences = profileDifferences(snapshot, current.value);
+  const value = asStaged(snapshot, current);
+  const differences = profileDifferences(snapshot, value);
   const other = differences.filter((path) => handoffField(path) === undefined);
   if (other.length > 0) throw new ProfileChangedError(current.path, runId, other);
   if (differences.length === 0) return { profile: snapshot };
   return {
-    profile: current.value,
+    profile: value,
     record: {
       ...(current.targetPath !== undefined && { path: current.targetPath }),
       sha256: current.sha256,

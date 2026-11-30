@@ -14,7 +14,14 @@ import { join } from "node:path";
 import { before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
-import { profileDifferences } from "../../src/handoff/current-profile.ts";
+import { withSettingsLoudness } from "../../src/audio/profile.ts";
+import {
+  pickProfile,
+  profileDifferences,
+  readCurrentProfile,
+} from "../../src/handoff/current-profile.ts";
+import { loadProfile } from "../../src/inputs.ts";
+import type { TargetProfile } from "../../src/types.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -170,4 +177,19 @@ test("a kind's layout override added where the snapshot has none is named as tha
     profileDifferences(other, { layout, kinds: { ...other.kinds, ...added.kinds } }),
     ["kinds.prop-3d.layout"],
   );
+});
+
+test("the settings' loudness is merged only where the snapshot carries it, so an unchanged file is the same", async () => {
+  const loudness = { target: -16, tolerance: 1, truePeakCeiling: -1, encoderHeadroom: 0.5 };
+  const target = await mkdtemp(join(dir, "loudness-"));
+  await mkdir(join(target, ".assetgrove"));
+  await writeFile(join(target, ".assetgrove", "profile.json"), JSON.stringify(profile()));
+  const current = await readCurrentProfile(undefined, target, loudness);
+  assert.ok(current !== undefined);
+  // A run staged without the merge (stage_source) and one staged with it both pick unchanged.
+  const snapshot: TargetProfile = (await loadProfile(join(target, ".assetgrove", "profile.json")))
+    .value;
+  assert.deepEqual(pickProfile(snapshot, current, "r1"), { profile: snapshot });
+  const merged = withSettingsLoudness(snapshot, loudness);
+  assert.deepEqual(pickProfile(merged, current, "r2"), { profile: merged });
 });
