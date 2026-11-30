@@ -8,6 +8,12 @@ import type { ExactMatch } from "../library/exact.ts";
 import { readRecordPath } from "../paths.ts";
 import { InputError } from "../errors.ts";
 import { pick } from "../handoff.ts";
+import {
+  ProfileChangedError,
+  pickProfile,
+  readCurrentProfile,
+} from "../handoff/current-profile.ts";
+import type { AudioLoudness } from "../audio/profile.ts";
 import type { PickResult } from "../handoff.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { replacementUsage } from "../handoff/usage.ts";
@@ -30,6 +36,8 @@ interface PickArgs {
   run: string;
   candidate?: string;
   target?: string;
+  /** The target's current profile; `<target>/.assetgrove/profile.json` when absent and present. */
+  profile?: string;
   duplicate?: "existing-version" | "keep-separate" | "exit";
   existingVersion?: string;
 }
@@ -41,8 +49,16 @@ interface PickArgs {
  * sha256 in the body, so in the digest (design section 3.2), and warns when the working file
  * differs from the card's `lock.sha256`, since replacing it discards an outside change. It also
  * lists each preset's known usage of the replaced asset (`details.usage`), outside the digest.
+ * When the target's current profile differs from the run's snapshot only in hand-off fields, the
+ * request uses it and its path and hash enter the digest; any other difference throws a
+ * ProfileChangedError (exit 2 `plan_changed`, issue #659). `loudness` is the developer settings'
+ * `audio.loudness`, merged into the current profile only where the run's snapshot carries it.
  */
-export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Promise<KindRequest> {
+export async function pickRequest(
+  args: PickArgs,
+  usageInput?: UsageInput,
+  loudness?: AudioLoudness,
+): Promise<KindRequest> {
   if (
     args.duplicate !== undefined &&
     !["existing-version", "keep-separate", "exit"].includes(args.duplicate)
@@ -59,7 +75,10 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
     throw new InputError(
       `"${args.candidate}" is not a QA-passing candidate of run ${run.runId} (passing: ${ids.join(", ") || "none"})`,
     );
-  const current = await currentVersion(run.profile, run.spec, resolve(target));
+  const currentProfile = await readCurrentProfile(args.profile, resolve(target), loudness);
+  const chosen = pickProfile(run.profile, currentProfile, run.runId);
+  const profile = chosen.profile;
+  const current = await currentVersion(profile, run.spec, resolve(target));
   const change = run.changeRequest;
   // Re-running an interrupted pick completes it: when the current version is this run's own
   // candidate (the one named, or any when none is), the pick already appended it.
@@ -94,7 +113,7 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
       sha256: c.sha256,
     }));
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
-  const matches = (await exactMatches(run.profile, resolve(target), hashes)).filter(
+  const matches = (await exactMatches(profile, resolve(target), hashes)).filter(
     (m) => m.assetId !== current.assetId || m.sha256 !== current.sha256,
   );
   const duplicates = candidates.flatMap((c) =>
@@ -136,6 +155,11 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
+    // The profile named or used, so confirm rebuilds the same request from the body.
+    ...(currentProfile !== undefined &&
+      (chosen.record !== undefined || args.profile !== undefined) && {
+        profile: { path: currentProfile.path, sha256: currentProfile.sha256 },
+      }),
   };
   const id = digestOf(body);
   const usage =
@@ -143,7 +167,7 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
     current.media !== undefined &&
     usageInput?.registry !== undefined
       ? await replacementUsage({
-          profile: run.profile,
+          profile,
           assetId: current.assetId,
           media: current.media,
           targetDir: resolve(target),
@@ -206,6 +230,7 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
         outcomes: ["existing-version", "keep-separate", "exit"],
       }),
       ...(selected !== undefined && { existingVersion: selected }),
+      ...(chosen.record !== undefined && { currentProfile: chosen.record }),
       digest: id,
     },
     body,
@@ -217,6 +242,8 @@ export async function pickRequest(args: PickArgs, usageInput?: UsageInput): Prom
 async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<KindRequest> {
   if (args.duplicate !== undefined || args.existingVersion !== undefined)
     throw new InputError("--duplicate and --existing-version do not apply to a turnaround run");
+  if (args.profile !== undefined)
+    throw new InputError("--profile does not apply to a turnaround run: it has no target profile");
   const record = await readTurnaround(runDir);
   const passing = record.candidates.filter((c) => c.passed);
   const ids = passing.map((c) => c.id);
@@ -312,6 +339,15 @@ pick asks in an MCP client's form or on a TTY, or exits 8 confirmation_required 
 approves it. A turnaround run needs no --target: pick writes the candidate's views beside the bible
 and sets the subject's identity lock (docs/turnaround.md); a rejected candidate cannot be picked.
 Its pick approves that lock, so it needs a person even in headless mode.
+The run hands off with the profile snapshot taken at stage time, unless the target's current
+profile (--profile, else <target>/.assetgrove/profile.json when it exists) differs from it: when it
+differs only in hand-off fields (the manifest and layout templates, a kind's layout override and the
+validator), pick uses the current profile, whose path and sha256 enter the digest; the pick's
+provenance records currentProfile: the fields taken, the sha256 and the path relative to the target
+when it is inside it. Any other difference exits 2 plan_changed naming every differing field
+(fields). The QA verdict stays the staged one. A template value that is undefined and not marked
+optional exits 2 invalid_input before any write, naming the template, the field and its
+"{{field?}}" form (error.template).
 A human runs pick; agents never do.`,
   input: {
     type: "object",
@@ -335,6 +371,12 @@ A human runs pick; agents never do.`,
         type: "string",
         description: "the directory to write into",
         placeholder: "<target directory>",
+      },
+      profile: {
+        type: "string",
+        description:
+          "the target's current profile (default <target>/.assetgrove/profile.json); used for hand-off fields that changed since staging",
+        placeholder: "<profile.json>",
       },
     },
     required: ["run"],
@@ -362,11 +404,23 @@ A human runs pick; agents never do.`,
       const { fields, lines } = turnaroundPicked(result, confirmation);
       return { exitCode: 0, fields, human: lines.join("\n") };
     }
-    const request = await pickRequest(args, {
-      ...(ctx.extensions && { registry: ctx.extensions }),
-      stateDir: ctx.settings.stateDir,
-      configDir: ctx.settings.configDir,
-    });
+    const loudness = ctx.settings.audio?.loudness;
+    let request: KindRequest;
+    try {
+      request = await pickRequest(
+        args,
+        {
+          ...(ctx.extensions && { registry: ctx.extensions }),
+          stateDir: ctx.settings.stateDir,
+          configDir: ctx.settings.configDir,
+        },
+        loudness,
+      );
+    } catch (error) {
+      if (error instanceof ProfileChangedError)
+        return refusal("plan_changed", error.message, { fields: error.fields }, "");
+      throw error;
+    }
     const duplicates = request.details["duplicates"] as
       | (ExactMatch & { candidate: string })[]
       | undefined;
@@ -390,14 +444,14 @@ A human runs pick; agents never do.`,
     const confirmation = await requireConfirmation(request, gateOf(ctx), {
       person: duplicates !== undefined,
     });
-    const recheck = await pickRequest(args).then(
+    const recheck = await pickRequest(args, undefined, loudness).then(
       (rebuilt) => rebuilt.id,
       () => undefined,
     );
     if (recheck !== request.id)
       return refusal(
         "plan_changed",
-        "the candidate or matching library versions changed; pick again",
+        "the candidate, the target profile or matching library versions changed; pick again",
         {},
         "",
       );
@@ -416,6 +470,11 @@ A human runs pick; agents never do.`,
       runDir: args.run,
       candidateId: confirmation.choice ?? args.candidate ?? "",
       targetDir: args.target as string,
+      currentProfile: await readCurrentProfile(
+        args.profile,
+        resolve(args.target as string),
+        loudness,
+      ),
       gate: gateOf(ctx),
       ...(ctx.extensions && { registry: ctx.extensions }),
       confirmation,

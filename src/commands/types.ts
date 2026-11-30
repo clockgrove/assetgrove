@@ -93,6 +93,11 @@ export interface Failure {
   confirmation?: Confirmation;
   /** For `handoff_check_failed` (preset, problem) and `library_check_failed` (file, code): each problem a hand-off preset's check found (design section 14). */
   problems?: Array<{ preset?: string; problem?: string; file?: string; code?: string }>;
+  /**
+   * For `invalid_input` from a template value that is undefined and not optional: the template
+   * (for example `manifest` or `layout.media`), the field and, for a whole value, its `?` form.
+   */
+  template?: { name: string; field: string; optional?: string };
   /** For `prompt_refused`: the policy check that refused the prompt. */
   policy?: PromptPolicyRecord;
   limit?: {

@@ -443,6 +443,11 @@ export interface Provenance {
   commands?: import("./approvals.ts").CommandStep[];
   /** The person's confirmation of the pick that wrote this output (design section 7). */
   confirmation?: ConfirmationRecord;
+  /**
+   * The target's current profile the pick handed off with, when it differed from the run's
+   * snapshot only in hand-off fields: its path, its file's sha256 and the fields taken from it.
+   */
+  currentProfile?: import("./handoff/current-profile.ts").CurrentProfileRecord;
   /** Which certificate signed the C2PA content credentials of the images hand-off wrote. */
   contentCredentials?: import("./credentials.ts").SignerRecord;
   /**

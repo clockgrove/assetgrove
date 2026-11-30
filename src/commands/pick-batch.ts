@@ -6,6 +6,7 @@ import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { checkTrackedKeys } from "../guard.ts";
 import { checkBatchWrites, preparePick } from "../handoff.ts";
+import { ProfileChangedError, readCurrentProfile } from "../handoff/current-profile.ts";
 import type { PickResult, PreparedPick } from "../handoff.ts";
 import { readRun } from "../loop.ts";
 import { readRecordPath } from "../paths.ts";
@@ -14,6 +15,7 @@ import { PlanChangedError } from "../planning.ts";
 import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turnaround.ts";
 import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
+import type { AudioLoudness } from "../audio/profile.ts";
 import { pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
 import type { UsageInput } from "./pick.ts";
 import { classify, refusal } from "./result.ts";
@@ -25,6 +27,8 @@ export interface BatchEntry {
   run: string;
   candidate?: string;
   target?: string;
+  /** The target's current profile, as `pick --profile`. */
+  profile?: string;
 }
 
 interface PickBatchArgs {
@@ -34,21 +38,23 @@ interface PickBatchArgs {
   entries?: unknown;
 }
 
-const ENTRY_KEYS = new Set(["run", "candidate", "target"]);
+const ENTRY_KEYS = new Set(["run", "candidate", "target", "profile"]);
 
 /** The batch's entries, checked: each `{run, candidate?, target?}`, each run once. */
 export function batchEntries(value: unknown): BatchEntry[] {
   if (!Array.isArray(value) || value.length === 0)
-    throw new InputError("a batch is a non-empty list of {run, candidate?, target?} entries");
+    throw new InputError(
+      "a batch is a non-empty list of {run, candidate?, target?, profile?} entries",
+    );
   const seen = new Map<string, number>();
   return value.map((entry: unknown, i) => {
     const at = `entry ${i + 1}`;
     if (entry === null || typeof entry !== "object" || Array.isArray(entry))
-      throw new InputError(`${at} is not an object {run, candidate?, target?}`);
+      throw new InputError(`${at} is not an object {run, candidate?, target?, profile?}`);
     const fields = entry as Record<string, unknown>;
     for (const key of Object.keys(fields))
       if (!ENTRY_KEYS.has(key))
-        throw new InputError(`${at} has "${key}", not run, candidate or target`);
+        throw new InputError(`${at} has "${key}", not run, candidate, target or profile`);
     for (const key of ENTRY_KEYS)
       if (fields[key] !== undefined && (typeof fields[key] !== "string" || fields[key] === ""))
         throw new InputError(`${at}: ${key} must be a non-empty string`);
@@ -91,15 +97,20 @@ async function forEntry<T>(i: number, entry: BatchEntry, step: () => Promise<T>)
 function entryRefusal(error: EntryError, written: unknown[] = []): Outcome {
   const failure = classify(error.error);
   const { index, entry } = error;
-  return refusal(
+  const outcome = refusal(
     failure.code,
     `entry ${index + 1} (${entry.run}): ${failure.message}`,
     {
       entry: { entry: index + 1, ...entry },
+      ...(error.error instanceof ProfileChangedError && { fields: error.error.fields }),
       ...(written.length > 0 && { entries: written }),
     },
     written.length > 0 ? `wrote ${written.length} entries before entry ${index + 1} failed` : "",
   );
+  // A template value missing at pick names the template and the field (#659).
+  if (failure.template !== undefined && outcome.error !== undefined)
+    outcome.error = { ...outcome.error, template: failure.template };
+  return outcome;
 }
 
 /** An entry's line in the form: subject, run, candidate and whether it approves an identity lock. */
@@ -162,12 +173,13 @@ async function stagedBytes(entry: BatchEntry): Promise<string> {
 export async function pickBatchRequest(
   entries: readonly BatchEntry[],
   usage?: UsageInput,
+  loudness?: AudioLoudness,
 ): Promise<{ request: KindRequest; picks: KindRequest[] }> {
   const picks: KindRequest[] = [];
   const lines: Record<string, string> = {};
   for (const [i, entry] of entries.entries()) {
     const pick = await forEntry(i, entry, async () => {
-      const planned = await pickRequest(entry, usage);
+      const planned = await pickRequest(entry, usage, loudness);
       if (planned.details["duplicates"] !== undefined)
         throw new InputError(
           "exact bytes already tracked: pick this run alone to choose --duplicate existing-version, keep-separate or exit",
@@ -215,12 +227,13 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     configDir: ctx.settings.configDir,
   };
   const turnaround = entries.map((e) => isTurnaroundRun(resolve(e.run)));
+  const loudness = ctx.settings.audio?.loudness;
   let planned: Awaited<ReturnType<typeof pickBatchRequest>>;
   try {
     for (const [i, entry] of entries.entries())
       if (entry.target !== undefined)
         await forEntry(i, entry, async () => checkTrackedKeys(entry.target as string, guard));
-    planned = await pickBatchRequest(entries, usage);
+    planned = await pickBatchRequest(entries, usage, loudness);
   } catch (error) {
     if (error instanceof EntryError) return entryRefusal(error);
     throw error;
@@ -231,7 +244,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const confirmation = await requireConfirmation(request, gate, {
     person: turnaround.includes(true),
   });
-  const recheck = await pickBatchRequest(entries).then(
+  const recheck = await pickBatchRequest(entries, undefined, loudness).then(
     (rebuilt) => rebuilt.request.id,
     () => undefined,
   );
@@ -266,6 +279,11 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
             runDir: entry.run,
             candidateId: own(i).choice!,
             targetDir: entry.target as string,
+            currentProfile: await readCurrentProfile(
+              entry.profile,
+              resolve(entry.target as string),
+              loudness,
+            ),
             gate,
             ...(ctx.extensions && { registry: ctx.extensions }),
             confirmation: own(i),
@@ -340,8 +358,8 @@ export const pickBatchCommand = defineCommand<PickBatchArgs>({
   summary: "pick a batch of candidates across runs with one confirmation",
   details: `Picks one candidate of each run in the batch, the way pick picks each, with one
 confirmation for the whole batch. The CLI reads the batch from a JSON file; the tool takes it as
-entries. Each entry is {run, candidate?, target?}, one per run, under pick's rules (a turnaround run
-takes no target). Before anything is written every entry is planned and checked as pick checks it;
+entries. Each entry is {run, candidate?, target?, profile?}, one per run, under pick's rules (a
+turnaround run takes no target or profile; profile is pick's --profile, the target's current profile). Before anything is written every entry is planned and checked as pick checks it;
 then one request, whose digest covers every entry's run, candidate and candidate bytes, lists each
 entry on its own line: the subject, the run, the candidate and whether it approves an identity lock.
 Accepting confirms exactly that list: a candidate's bytes or the list changed afterwards exits 2
@@ -358,20 +376,22 @@ an entry exits 6 validator_rejected once every entry is written.`,
     properties: {
       file: {
         type: "string",
-        description: "the batch: a JSON file holding a list of {run, candidate?, target?}",
+        description:
+          "the batch: a JSON file holding a list of {run, candidate?, target?, profile?}",
         placeholder: "<file.json>",
         cliOnly: true,
       },
       entries: {
         type: "array",
         description:
-          "the batch, one entry per run: {run, candidate?, target?}, each as pick's arguments",
+          "the batch, one entry per run: {run, candidate?, target?, profile?}, each as pick's arguments",
         items: {
           type: "object",
           properties: {
             run: { type: "string", description: "the run directory" },
             candidate: { type: "string", description: "the candidate to pick" },
             target: { type: "string", description: "the directory to write into" },
+            profile: { type: "string", description: "the target's current profile" },
           },
           required: ["run"],
           additionalProperties: false,

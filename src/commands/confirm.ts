@@ -21,6 +21,7 @@ import { defineCommand } from "./types.ts";
 import { writeRequest } from "./write-families.ts";
 import { rebuildAcceptRequest } from "../library/suggestions.ts";
 import { rebuildAdoptRequest } from "../library/adopt.ts";
+import type { AudioLoudness } from "../audio/profile.ts";
 
 /**
  * A pending spend, pick or write request as a person is shown it, rebuilt from what its id hashes
@@ -33,10 +34,16 @@ import { rebuildAdoptRequest } from "../library/adopt.ts";
 async function shownRequest(
   request: ConfirmRequest,
   usage: UsageInput,
+  loudness: AudioLoudness | undefined,
 ): Promise<KindRequest | undefined> {
   if (!verifiedRequest(request)) return undefined;
   const { body } = request;
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  // The target profile a pick named or used, as its body records it (#659).
+  const profileOf = (value: unknown) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? text((value as Record<string, unknown>)["path"])
+      : undefined;
   try {
     if (request.kind === "spend") {
       const command = text(body["command"]);
@@ -97,13 +104,15 @@ async function shownRequest(
         const run = text(entry["run"]) ?? "";
         const candidate = text(entry["candidate"]);
         const target = text(entry["target"]);
+        const profile = profileOf(entry["profile"]);
         return {
           run,
           ...(candidate !== undefined && { candidate }),
           ...(target !== undefined && { target }),
+          ...(profile !== undefined && { profile }),
         };
       });
-      rebuilt = (await pickBatchRequest(batchEntries(entries), usage)).request;
+      rebuilt = (await pickBatchRequest(batchEntries(entries), usage, loudness)).request;
     } else if (request.kind === "pick") {
       const run = text(body["run"]);
       const target = text(body["target"]);
@@ -117,6 +126,7 @@ async function shownRequest(
       )
         return undefined;
       const existingVersion = text(body["existingVersion"]);
+      const profile = profileOf(body["profile"]);
       if (run === undefined) return undefined;
       // A turnaround pick names its bible and has no target.
       if (target === undefined && text(body["bible"]) === undefined) return undefined;
@@ -127,8 +137,10 @@ async function shownRequest(
           ...(candidate !== undefined && { candidate }),
           ...(duplicate !== undefined && { duplicate }),
           ...(existingVersion !== undefined && { existingVersion }),
+          ...(profile !== undefined && { profile }),
         },
         usage,
+        loudness,
       );
     } else {
       const importDir = text(body["import"]);
@@ -234,11 +246,15 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
       };
     }
     if (pending.kind !== "command") {
-      const request = await shownRequest(pending, {
-        ...(ctx.extensions && { registry: ctx.extensions }),
-        stateDir,
-        configDir,
-      });
+      const request = await shownRequest(
+        pending,
+        {
+          ...(ctx.extensions && { registry: ctx.extensions }),
+          stateDir,
+          configDir,
+        },
+        ctx.settings.audio?.loudness,
+      );
       if (request === undefined) {
         return refusal(
           "invalid_input",

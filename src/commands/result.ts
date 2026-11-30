@@ -4,6 +4,7 @@ import { EXIT, InputError, ProviderError } from "../errors.ts";
 import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
 import { redact } from "../redact.ts";
+import { TemplateValueError } from "../template.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
 import type { SpendLedger, SpendStatus } from "../spend.ts";
@@ -55,6 +56,14 @@ export function classify(error: unknown): Failure {
       ...(code === "format_unsupported" && typeof reason === "string" && { reason }),
       ...(confirmation !== undefined && { confirmation }),
       ...(code === "handoff_check_failed" && Array.isArray(problems) && { problems }),
+    };
+  }
+  if (error instanceof TemplateValueError) {
+    const { template: name, field, optional } = error;
+    return {
+      code: "invalid_input",
+      message,
+      template: { name, field, ...(optional !== undefined && { optional }) },
     };
   }
   if (error instanceof InputError) return { code: "invalid_input", message };

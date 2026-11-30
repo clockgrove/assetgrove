@@ -12,7 +12,7 @@ export const manifestPreset: HandoffPreset<Record<string, never>> = {
   name: "manifest",
   optionsSchema: z.strictObject({}),
   async write({ profile, context, manifestRel }) {
-    const manifest = render(profile.manifest, context);
+    const manifest = render(profile.manifest, context, "manifest");
     if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
       throw new InputError("the profile's manifest template must render to a JSON object");
     }
