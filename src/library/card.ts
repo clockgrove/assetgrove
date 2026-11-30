@@ -243,7 +243,8 @@ export interface MachineInput {
 
 /**
  * The card's `verified` entries for the record's current version: Assetgrove's QA at `qaAt`, the
- * pick (a person with its confirmation method, or the headless operator), and each approval.
+ * pick (a person with its confirmation method, the headless operator, or the person who delegated
+ * it), and each approval.
  */
 export function verifiedOf(
   review: ReviewRecord,
@@ -260,6 +261,16 @@ export function verifiedOf(
         throw new InputError(`${source}: a headless pick names its operator.`);
       }
       verified.push({ by: `process:headless:${confirmation.operator}`, at: current.at });
+    } else if (confirmation.method === "delegated") {
+      // An agent confirmed under the person's delegation: never shown as the person's own answer.
+      if (!confirmation.delegatedBy) {
+        throw new InputError(`${source}: a delegated pick names who delegated it.`);
+      }
+      verified.push({
+        by: `process:delegated:${confirmation.delegatedBy}`,
+        at: current.at,
+        method: "delegated",
+      });
     } else {
       verified.push({ by: "human:developer", at: current.at, method: confirmation.method });
     }

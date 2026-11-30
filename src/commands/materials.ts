@@ -13,6 +13,7 @@ import type { AssetSpec } from "../types.ts";
 import { dryRunOutcome, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
+import { gateOf } from "../confirm/index.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -238,7 +239,7 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
       profileDir: profile.dir,
       outDir: resolve(args.out),
       call,
-      gate: { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) },
+      gate: gateOf(ctx),
     });
     const fields = { ...result };
     const human = `materials ${result.passed ? "passed QA" : "failed QA"}: ${result.reportPath}`;

@@ -2,7 +2,8 @@
  * Commands a developer writes (design section 8): the profile's validator, the profile style's
  * material compression and preview commands, and the CLI's --provider-script module. Each runs only
  * with an approval tied to its exact `commandHash`: listed in `settings.commands.approved`, or a
- * record at `<configDir>/approvals/<hex>.json`. Otherwise a person is asked (kind `command`) and the
+ * record at `<configDir>/approvals/<hex>.json`, or, for one run, the developer settings' `delegation`
+ * with the `command` scope (method `delegated`). Otherwise a person is asked (kind `command`) and the
  * accept is recorded; with no channel the command exits 8 `confirmation_required` carrying it, and
  * `assetgrove confirm <hex>` approves it. Commands never run through a shell; on Windows a `.cmd`
  * or `.bat` shim is refused (exit 2 `command_refused`).
@@ -16,6 +17,7 @@ import { windowsSearchPath, type Env } from "./env.ts";
 import { savePending } from "./confirm/pending.ts";
 import type { ConfirmPort, ConfirmRequest } from "./confirm/prompt.ts";
 import type { RequestConfirmation } from "./confirm/index.ts";
+import { delegatedFields, delegationFor } from "./confirm/delegation.ts";
 import { loadSettings } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
@@ -50,7 +52,7 @@ export interface CommandIdentity {
 }
 
 /** How a command came to be approved. */
-export type ApprovalMethod = "settings" | "tty" | "terminal" | "elicitation";
+export type ApprovalMethod = "settings" | "tty" | "terminal" | "elicitation" | "delegated";
 
 /** A command step as provenance records it. */
 export interface CommandStep {
@@ -59,15 +61,25 @@ export interface CommandStep {
   tool?: string;
   hash: string;
   method: ApprovalMethod;
+  /** For method `delegated`: the command run, who delegated it, the scope and the client. */
+  argv?: string[];
+  delegatedBy?: string;
+  scope?: "command";
+  client?: string;
+  selfReported?: true;
 }
 
-/** What deciding an approval reads: the settings, and a channel to ask a person when there is one. */
+/**
+ * What deciding an approval reads: the settings, a channel to ask a person when there is one, and
+ * the client's name a delegated step names.
+ */
 export interface ApprovalGate {
   settings: Pick<
     Settings,
-    "configDir" | "stateDir" | "mode" | "commands" | "contentCredentials" | "audio"
+    "configDir" | "stateDir" | "mode" | "commands" | "contentCredentials" | "audio" | "delegation"
   >;
   prompt?: ConfirmPort;
+  client?: string;
 }
 
 /** An approval record as written to `<configDir>/approvals/<hex>.json`. */
@@ -367,9 +379,10 @@ export async function readApproval(
 
 /**
  * Returns how a command is approved, asking a person when no approval exists and a channel can.
- * Sources, in order: `settings.commands.approved` (in any project); under headless settings
- * nothing else counts; the record at `<configDir>/approvals/<hex>.json` when it lists the
- * command's project; the prompt, whose accept writes that record.
+ * Sources, in order: `settings.commands.approved` (in any project); attended, the record at
+ * `<configDir>/approvals/<hex>.json` when it lists the command's project; the settings'
+ * `delegation` with the `command` scope, for this run only (no record is written); under headless
+ * settings nothing else counts; the prompt, whose accept writes that record.
  * Otherwise the request is saved to `<stateDir>/pending/<hex>.json` and exit 8 carries the command.
  */
 export async function requireApproval(
@@ -386,6 +399,17 @@ export async function requireApproval(
   if (settings.commands.approved.some((entry) => entry.hash.toLowerCase() === identity.hash))
     return step("settings");
   const asked = confirmation(identity);
+  const record =
+    settings.mode === "headless" ? undefined : await readApproval(settings.configDir, identity);
+  if (record !== undefined) return step(record.method);
+  const delegation = delegationFor(settings, "command");
+  if (delegation !== undefined)
+    return {
+      ...step("delegated"),
+      argv: identity.argv,
+      ...delegatedFields(delegation, "command", gate.client),
+      scope: "command",
+    };
   if (settings.mode === "headless") {
     throw new ConfirmationError(
       "confirmation_required",
@@ -393,8 +417,6 @@ export async function requireApproval(
       asked,
     );
   }
-  const record = await readApproval(settings.configDir, identity);
-  if (record !== undefined) return step(record.method);
   const request = commandRequest(identity);
   if (gate.prompt) {
     if (!(await gate.prompt.confirm(request))) {

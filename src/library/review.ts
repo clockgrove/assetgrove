@@ -147,6 +147,7 @@ const confirmationSchema = z.looseObject({
   method: z.string().min(1),
   digest: z.string().optional(),
   operator: z.string().optional(),
+  delegatedBy: z.string().optional(),
 });
 
 const annotationSchema = z.looseObject({

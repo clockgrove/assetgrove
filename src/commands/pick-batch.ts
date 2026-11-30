@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { ConfirmationError } from "../approvals.ts";
-import { digestOf, requireConfirmation } from "../confirm/index.ts";
+import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { checkTrackedKeys } from "../guard.ts";
@@ -208,7 +208,7 @@ type Prepared =
 /** The whole batch: plan, one confirmation, every entry checked, then every write in order. */
 async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome> {
   const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
-  const gate = { settings: ctx.settings, ...(ctx.prompt && { prompt: ctx.prompt }) };
+  const gate = gateOf(ctx);
   const usage: UsageInput = {
     ...(ctx.extensions && { registry: ctx.extensions }),
     stateDir: ctx.settings.stateDir,

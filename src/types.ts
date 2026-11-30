@@ -482,7 +482,7 @@ export interface ProvenanceBinding {
 }
 
 /** How a confirmation was given (design section 7). */
-export type ConfirmationMethod = "headless" | "tty" | "terminal" | "elicitation";
+export type ConfirmationMethod = "headless" | "tty" | "terminal" | "elicitation" | "delegated";
 
 /**
  * A person's confirmation of a spend, pick or write, as written to
@@ -511,6 +511,9 @@ export interface ConfirmationRecord {
   toolMarkedRequiresUser: boolean;
   /** The headless operator, for method `headless`. */
   operator?: string;
+  /** For method `delegated`: the person whose settings delegated it, and the scope that did. */
+  delegatedBy?: string;
+  scope?: "pick" | "spend";
   /** The method is what the channel reported; Assetgrove cannot prove a person answered. */
   selfReported: true;
   /** A spend's command, from the confirmed request. */
