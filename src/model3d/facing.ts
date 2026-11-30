@@ -4,6 +4,9 @@
  * Four free local renders of the raw mesh, at yaw 0, 90, 180 and 270, are shown to one typed choice
  * decision: which one shows the front. Its answer is the model's facing; a candidate whose
  * facing differs from the route's, or is unclear, fails with a reason instead of a rig.
+ *
+ * A prop (#649) is asked a prop question instead: which render shows the side its approved front
+ * reference shows. Its answer turns the model rather than rejecting it (src/model3d/prop.ts).
  */
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
@@ -75,6 +78,76 @@ const PROMPT = [
   "Which render shows the model's front, with its head and face toward the viewer? Judge by the face, not by the pose or the lighting.",
   "Answer unclear when no single render clearly shows the front.",
 ].join("\n");
+
+function propOptions(): Record<string, string> {
+  const out: Record<string, string> = {};
+  Object.keys(FACING_YAWS).forEach((name, i) => {
+    out[name] =
+      `image ${i + 2}, rendered at yaw ${name}°, shows the side of the prop that the front reference shows`;
+  });
+  out[FACING_UNCLEAR] =
+    "no render clearly shows the side the front reference shows, or the prop looks the same from every side";
+  return out;
+}
+
+const PROP_PROMPT = [
+  "Image 1 is the approved front reference view of a static prop: the side of the prop that is its front.",
+  "Images 2 to 5 are renders of a 3D model of the same prop, turned about its vertical axis: image 2 at yaw 0°, image 3 at yaw 90°, image 4 at yaw 180° and image 5 at yaw 270°. The renders may be plainer than the reference.",
+  "Which render shows the side of the prop that the front reference shows? Judge by the prop's shape and the parts on that side (a door, a seat, an opening, a face, a sign), not by the lighting.",
+  "Answer unclear when no render clearly shows that side, or when the prop looks the same from every side, as a round bowl or planter does.",
+].join("\n");
+
+/** The prop question's answer: the facing the front reference picks out, when one render shows it. */
+export interface PropFacingAnswer {
+  /** The model's facing: the axis whose render shows the reference's side; absent when unclear. */
+  facing?: Axis;
+  choice: string;
+  probability?: number;
+  renders: FacingRender[];
+}
+
+/**
+ * The prop question (#649): one decision shown the subject's approved front reference and the four
+ * renders of the raw mesh, asking which render shows the side the reference shows, or unclear.
+ * It never fails a candidate: the caller turns the model by the answer once the question qualifies.
+ */
+export async function judgePropFacing(
+  call: Caller,
+  glb: Glb,
+  front: LoadedReference,
+  sizePx: number,
+): Promise<PropFacingAnswer> {
+  const renders = renderFacingViews(glb, sizePx);
+  const reference: LoadedReference = {
+    role: "approved front reference",
+    path: front.path,
+    mediaType: front.mediaType,
+    bytes: front.bytes,
+    sha256: front.sha256,
+  };
+  const { result, record } = await call.decide(
+    MODEL3D_FACING_OPERATION,
+    PROP_PROMPT,
+    [reference, ...renders],
+    {
+      type: "choice",
+      instructions:
+        "Choose the render that shows the side of the prop the front reference shows, or unclear.",
+      options: propOptions(),
+    },
+  );
+  const choice = result.answer.type === "choice" ? result.answer.choice : undefined;
+  if (choice === undefined || (!Object.hasOwn(FACING_YAWS, choice) && choice !== FACING_UNCLEAR)) {
+    throw new ProviderError(`the ${MODEL3D_FACING_OPERATION} decision gave no facing`);
+  }
+  const probability = record.decision?.value;
+  return {
+    ...(Object.hasOwn(FACING_YAWS, choice) && { facing: FACING_YAWS[choice] }),
+    choice,
+    ...(probability !== undefined && { probability }),
+    renders,
+  };
+}
 
 /** One decision on the four renders; passes only when the answer is the route's facing. */
 export async function judgeFacing(

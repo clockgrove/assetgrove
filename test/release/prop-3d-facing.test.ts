@@ -1,0 +1,160 @@
+/**
+ * A prop's facing (#649) on the scripted 3D provider: the decision is shown the subject's front
+ * reference beside the four renders, its answer turns the model once the question qualifies, and
+ * a prop is never rejected for facing.
+ */
+import "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import type { Script } from "../../src/gateway/scripted.ts";
+import { encodePng } from "../../src/image/raster.ts";
+import { stage } from "../../src/loop.ts";
+import { parseGlb } from "../../src/model3d/glb.ts";
+import { prop3dGenerator } from "../../src/model3d/prop.ts";
+import { PROP_FACING_CHECK } from "../../src/qa/stability.ts";
+import type { StabilityEntry } from "../../src/qa/stability.ts";
+import { MODEL3D_FACING_OPERATION, defaultRoutes } from "../../src/routes.ts";
+import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
+import script3d from "../fixtures/model3d-script.ts";
+import { PALETTE, drawSubject } from "../fixtures/synthetic.ts";
+
+const profile = {
+  name: "synthetic-grove-props",
+  license: "MIT",
+  frames: { width: 32, height: 32 },
+  model3d: {
+    format: "glb",
+    budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+    forward: "+z",
+    units: "m",
+    turntable: { sizePx: 64 },
+  },
+  layout: {
+    media: "props/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+    manifest: "props/{{spec.assetId}}/manifest.json",
+  },
+  manifest: { assetId: "{{spec.assetId}}" },
+} as unknown as TargetProfile;
+
+const spec = { kind: "prop-3d", assetId: "bench", subject: "bench", heightM: 1 } as AssetSpec;
+
+/** The route returns models facing the profile's +z, so a model kept as returned has no turn. */
+const routes = {
+  ...defaultRoutes,
+  model3d: { ...defaultRoutes["model3d"]!, forward: "+z" as const },
+};
+
+const QUALIFIED: StabilityEntry = {
+  checkId: PROP_FACING_CHECK.id,
+  version: PROP_FACING_CHECK.version,
+  model: defaultRoutes[MODEL3D_FACING_OPERATION]!.model,
+  cases: 32,
+  passCases: 16,
+  failCases: 16,
+  falsePasses: 0,
+  falseFails: 0,
+  repeats: 3,
+  agreement: 1,
+  measuredAt: "2026-11-29T00:00:00.000Z",
+  measuredBy: "test",
+  labelledSetSha256: "0".repeat(64),
+};
+
+async function world() {
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-prop-facing-")));
+  await mkdir(join(dir, "refs"));
+  await writeFile(join(dir, "refs", "front.png"), encodePng(drawSubject(64, 0)));
+  const bible: StyleBible = {
+    version: "2026-11-15",
+    palette: PALETTE,
+    references: [{ path: "refs/front.png", role: "front", subject: "bench", view: "front" }],
+    perspective: "refs/perspective.png",
+    subjects: { bench: { description: "a slatted wooden bench" } },
+  };
+  return { dir, bible };
+}
+
+async function stageProp(choice: string, stability: StabilityEntry[]) {
+  const w = await world();
+  const script: Script = {
+    ...script3d,
+    facing: () => ({
+      answer: { type: "choice", choice, probabilities: { [choice]: 0.9 } },
+      costUsd: 0.00003,
+    }),
+  };
+  const p = new ScriptedProvider(script);
+  const { run } = await stage({
+    spec,
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.dir,
+    profile,
+    routes,
+    provider: p,
+    generators: [prop3dGenerator],
+    runsDir: join(w.dir, "runs"),
+    candidates: 1,
+    capUsd: 5,
+    stateDir: join(w.dir, "state"),
+    stability,
+  });
+  assert.equal(run.errors.length, 0, run.errors.join("\n"));
+  return { run, p, runDir: join(w.dir, "runs", run.runId) };
+}
+
+async function rootRotation(runDir: string, file: string) {
+  const glb = parseGlb(new Uint8Array(await readFile(join(runDir, file))));
+  const root = glb.json.scenes?.[0]?.nodes?.[0] as number;
+  return glb.json.nodes?.[root]?.rotation;
+}
+
+test("an unclear answer stages the prop as the provider returned it, asked beside the front reference", async () => {
+  const { run, p, runDir } = await stageProp("unclear", [QUALIFIED]);
+  const asked = p.calls.find(
+    (c) => c.kind === "decide" && c.request.operation === MODEL3D_FACING_OPERATION,
+  );
+  assert.ok(asked?.kind === "decide");
+  assert.equal(asked.request.images.length, 5, "the front reference and four renders");
+  assert.equal(run.candidates.length, 1);
+  const [c1] = run.candidates;
+  assert.equal(await rootRotation(runDir, c1!.file), undefined, "no turn");
+  assert.deepEqual(c1!.provenance.parameters["facing"], {
+    answer: "unclear",
+    probability: 0.9,
+    routeForward: "+z",
+    qualified: true,
+    sourceForward: "+z",
+    rotationDeg: 0,
+  });
+});
+
+test("a qualified 90° answer stages the prop turned so that side faces forward", async () => {
+  const { run, runDir } = await stageProp("90", [QUALIFIED]);
+  assert.equal(run.candidates.length, 1);
+  const [c1] = run.candidates;
+  const rotation = (await rootRotation(runDir, c1!.file)) as number[];
+  const expected = [0, Math.sin(-Math.PI / 4), 0, Math.cos(-Math.PI / 4)];
+  rotation.forEach((v, i) => assert.ok(Math.abs(v - expected[i]!) < 1e-6, `${rotation}`));
+  const facing = c1!.provenance.parameters["facing"] as Record<string, unknown>;
+  assert.equal(facing["sourceForward"], "+x");
+  assert.equal(facing["rotationDeg"], -90);
+  assert.equal(c1!.reasons.find((r) => r.check === "facing")?.passed, true);
+});
+
+test("a prop is never rejected for facing: an answer the route disagrees with stages it unturned until the question qualifies", async () => {
+  const { run, runDir } = await stageProp("270", []);
+  assert.equal(run.candidates.length, 1, "staged, not rejected");
+  const [c1] = run.candidates;
+  assert.equal(c1!.reasons.find((r) => r.check === "facing")?.passed, true);
+  assert.equal(await rootRotation(runDir, c1!.file), undefined, "the route's facing holds");
+  const facing = c1!.provenance.parameters["facing"] as Record<string, unknown>;
+  assert.equal(facing["answer"], "-x");
+  assert.equal(facing["qualified"], false);
+  assert.equal(facing["rotationDeg"], 0);
+});

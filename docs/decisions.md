@@ -163,6 +163,7 @@ These model-backed checks are advisory at 0.1, with no qualifying entry on the c
   "holes",
   "cutout",
   "turnaround:not-subject",
+  "prop-facing",
   "lookdev-markings",
   "style-score",
   "flat-albedo",

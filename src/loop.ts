@@ -442,6 +442,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         ...(options.profileDir !== undefined && { profileDir: options.profileDir }),
         referenceViews,
         clipMaps,
+        stability: registry.entries,
       });
       if (generator.checks !== undefined && generator.checks.length > 0) {
         const extra = await runKindChecks(
