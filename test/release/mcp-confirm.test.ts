@@ -11,7 +11,7 @@ import "../fixtures/env.ts";
 import { approvalsDir, approve, confirmationsDir, stateDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { appendFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, mock, test } from "node:test";
@@ -446,6 +446,24 @@ test("library adopt over MCP: the pick form names the run and its profile, and a
   assert.equal(saved["client"], CLIENT);
 });
 
+test("stage over MCP: a 2025-era client that fails the form request gets that failure as the call's error, with nothing pending or recorded", async () => {
+  useAttended();
+  const { args } = await stageWorld();
+  const pending = join(stateDir, "pending");
+  const before = existsSync(pending) ? (await readdir(pending)).length : 0;
+  const { client } = await connect(
+    await paidScript(),
+    () => {
+      throw new Error("form refused by the client");
+    },
+    "legacy",
+  );
+  const result = await client.callTool({ name: "stage", arguments: args });
+  assert.equal(result.isError, true);
+  assert.match(JSON.stringify(result.content), /form refused by the client/);
+  assert.equal(existsSync(pending) ? (await readdir(pending)).length : 0, before);
+});
+
 test("pick over MCP: a 2025-era client that declares form elicitation and never answers gets exit 8 confirmation_required once the form wait passes, with the request pending", async () => {
   const { runDir, world } = await stagedRun();
   useAttended();
@@ -484,7 +502,7 @@ test("pick over MCP: a 2025-era client that declares form elicitation and never 
     assert.equal(doc["error"].code, "confirmation_required");
     const { id, kind, confirmCommand: command } = doc["error"].confirmation;
     assert.equal(kind, "pick");
-    assert.ok(command);
+    assert.equal(command, `assetgrove confirm ${id}`);
     assert.ok(existsSync(join(stateDir, "pending", `${id}.json`)));
     assert.ok(!existsSync(join(confirmationsDir, `${id}.json`)));
   } finally {

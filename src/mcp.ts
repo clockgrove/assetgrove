@@ -1,5 +1,7 @@
 import {
   McpServer,
+  SdkError,
+  SdkErrorCode,
   createRequestStateCodec,
   fromJsonSchema,
   inputRequired,
@@ -474,9 +476,10 @@ async function callTool(
 
 /**
  * Runs a tool call on a 2025-era connection: each form is sent as `elicitation/create` and waited
- * for at most `FORM_WAIT_MS`. A form the client does not answer in time (or fails), or more forms
- * than `LEGACY_FORM_ROUNDS`, end the call as for a client without forms: one more run with no form
- * saves the request pending and exits 8 `confirmation_required`. A call its client cancelled throws.
+ * for at most `FORM_WAIT_MS`. A form the client does not answer in time, or more forms than
+ * `LEGACY_FORM_ROUNDS`, end the call as for a client without forms: one more run with no form
+ * saves the request pending and exits 8 `confirmation_required`. A form request the client fails,
+ * or a call its client cancelled, throws.
  */
 async function callLegacy(
   run: (turn: Turn) => Promise<Outcome | Asked>,
@@ -499,7 +502,8 @@ async function callLegacy(
       );
       answer = { action: reply.action, ...(reply.content && { content: reply.content }) };
     } catch (error) {
-      if (request.mcpReq.signal.aborted) throw error;
+      // Only an unanswered form becomes pending; a client's error reply stays the call's error.
+      if (!(error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout)) throw error;
       break;
     }
     turn = { form: true, sealed: result.sealed, answer };

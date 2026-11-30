@@ -2,6 +2,6 @@ Must fail: test/disclosure.test.ts
 Must fail: test/release/mcp.test.ts
 --- a/src/mcp.ts
 +++ b/src/mcp.ts
-@@ -625 +625 @@
+@@ -629 +629 @@
 -          structuredContent: document,
 +          structuredContent: { ...document, command: null },
