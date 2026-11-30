@@ -55,7 +55,7 @@ and nothing is spent (docs/characters-3d.md).`,
     const profile = await loadProfile(args.profile);
     const { run, runDir, passed } = await rerig({
       model,
-      provenance: await readProvenance(args.provenance, model),
+      provenance: await readProvenance(args.provenance, model, { rejected: true }),
       spec: spec.value,
       specDir: spec.dir,
       profile: profile.value,

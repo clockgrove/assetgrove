@@ -586,6 +586,14 @@ test("a candidate rejected only on a clip check is re-rigged with another profil
   delete other.model3d.rig.qa;
   const otherPath = join(w.dir, "profile-other.json");
   await writeFile(otherPath, JSON.stringify(other));
+  // Only `rig` takes a rejected candidate: `lod` refuses its record.
+  const lod = await cli([
+    "lod",
+    ...["--model", join(staged["runDir"], rejected.file), "--provenance", provenancePath],
+    ...["--spec", w.files.spec, "--profile", otherPath, "--runs", w.runs, "--json"],
+  ]);
+  assert.equal(lod.code, 2, lod.stdout + lod.stderr);
+  assert.match(lod.stdout, /provenance_mismatch/);
   const r = await cli([
     "rig",
     ...["--model", join(staged["runDir"], rejected.file), "--provenance", provenancePath],

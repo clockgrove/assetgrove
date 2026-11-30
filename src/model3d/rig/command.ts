@@ -251,14 +251,17 @@ export async function rejectedSource(model: { bytes: Uint8Array; path: string })
 
 /**
  * Reads the provenance file named with a `.glb` and checks it is that model's record
- * (src/provenance-binding.ts): exit 2 `provenance_mismatch` naming both files when it is not. A
- * rejected candidate's model is accepted by its record in the run (`rejectedSource` then refuses
- * one a re-rig cannot fix).
+ * (src/provenance-binding.ts): exit 2 `provenance_mismatch` naming both files when it is not. With
+ * `rejected` (only `rig` passes it), a rejected candidate's model is also accepted by its record in
+ * the run, and `rejectedSource` then refuses one a re-rig cannot fix; `lod` and `look-dev` take
+ * staged candidates only.
  */
 export async function readProvenance(
   path: string,
   model: { bytes: Uint8Array; path: string },
+  options: { rejected?: boolean } = {},
 ): Promise<Provenance> {
+  if (!options.rejected) return readNamedProvenance(path, { ...model, mediaType: GLB_MEDIA_TYPE });
   const provenance = await readNamedProvenance(
     path,
     { ...model, mediaType: GLB_MEDIA_TYPE },
