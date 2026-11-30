@@ -52,7 +52,7 @@ interface PickArgs {
  * When the target's current profile differs from the run's snapshot only in hand-off fields, the
  * request uses it and its path and hash enter the digest; any other difference throws a
  * ProfileChangedError (exit 2 `plan_changed`, issue #659). `loudness` is the developer settings'
- * `audio.loudness`, merged into the current profile as stage merged it into the snapshot.
+ * `audio.loudness`, merged into the current profile only where the run's snapshot carries it.
  */
 export async function pickRequest(
   args: PickArgs,
