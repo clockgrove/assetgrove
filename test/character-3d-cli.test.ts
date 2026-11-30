@@ -598,6 +598,27 @@ test("a profile without model3d, or a spec without a gait, is refused before any
   assert.match(doc(t)["error"].message, /tier "phone" is not declared in model3d\.tiers/);
 });
 
+test("a character-3d spec that names a tier sends the profile's triangle budget, not the tier's (#662)", async () => {
+  const model3d = profile3d().model3d;
+  const w = await world(
+    { tier: "desktop" },
+    { model3d: { ...model3d, tiers: { desktop: { triangles: 50000 } } } },
+  );
+  const r = await cli([
+    "stage",
+    ...w.base,
+    "--runs",
+    w.runs,
+    "--provider-script",
+    SCRIPT,
+    "--candidates",
+    "1",
+    "--json",
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(doc(r)["candidates"][0].provenance.calls[0].parameters.maxTriangles, 40000);
+});
+
 test("a model3d route that sets forward +z hands off a model facing +z; with no setting the default +x is handed off", async () => {
   const w = await world();
   const run = async (facing: string) => {

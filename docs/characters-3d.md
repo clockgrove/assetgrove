@@ -32,7 +32,7 @@ Targets read the field names below. Fields may be added, but not renamed.
 - `clips` lists the animation families to retarget, named as they will be in the model.
 - `fields` reaches the templates as `spec.fields.*`.
 - `heightM` (optional) scales the model to that standing height in metres. Without it, the provider's units are kept as metres. It is also the size the `bounds` check holds the model to ([Core's model checks](#cores-model-checks)).
-- `tier` (optional) names a tier of the profile's `model3d.tiers` whose budgets the model is checked against, and `tierClass` (`character` or `prop`) the class a tier that declares its budgets per class is read under ([Detail levels and tiers](#detail-levels-and-tiers)). Without `tier`, `model3d.budgets` apply. A tier or class the profile does not declare is refused before any spend (exit 2).
+- `tier` (optional) names a tier of the profile's `model3d.tiers` whose budgets the model is checked against, and `tierClass` (`character` or `prop`) the class a tier that declares its budgets per class is read under ([Detail levels and tiers](#detail-levels-and-tiers)). Without `tier`, the spec reads `model3d.budgets` under its class: its `tierClass`, else `character` (`prop` for a `prop-3d` spec). With `tier`, the tier replaces the keys it declares. (A class-nested tier still needs `tierClass` on a `character-3d` spec.) A tier or class the profile does not declare is refused before any spend (exit 2).
 
 **Target profile**
 
@@ -46,6 +46,8 @@ Targets read the field names below. Fields may be added, but not renamed.
   "loopTolerance": { "rotationDeg": 2, "translationFraction": 0.01 }
 }
 ```
+
+`budgets` may also nest by class, as a tier does: `"budgets": { "character": { "triangles": 60000, "textureMaxPx": 2048, "materials": 4, "bones": 80, "lods": 1 }, "prop": { "triangles": 30000, ... } }`. It is nested when no budget key sits at the top, and each class holds every budget key. Nested budgets without the spec's class are refused before any spend (exit 2 `invalid_input`, naming the class and the classes present).
 
 - `forward` is `+z` (default), `-z`, `+x` or `-x`.
 - `turntable.sizePx` defaults to 512.
@@ -89,7 +91,7 @@ Also available:
 
    Generation sends the references front first, each with its view. `left` and `right` stay distinct. With a front view and at least one of left, back or right, Tripo builds from all of them (`multiview_to_model`); otherwise it builds from the front reference.
 
-   The profile's triangle budget goes with the call (`maxTriangles`, Tripo's `face_limit`), because Tripo otherwise returns about 400K triangles.
+   The profile's triangle budget (`model3d.budgets`, under the spec's class when nested; a `tier` changes only what QA checks) goes with the call (`maxTriangles`, Tripo's `face_limit`), because Tripo otherwise returns about 400K triangles.
 
    **Facing.** The route's `forward` is a setting, not an answer: a provider can return a model facing another way. So each candidate's raw model is rendered by the local renderer at yaw 0°, 90°, 180° and 270° (free; yaw 0° sees a `+z`-facing model from its front, 90° a `+x`-facing one, 180° `-z`, 270° `-x`), and one `model3d-facing` call (decisions role, `perplexity/pplx-decider-v1.2`, $0.001 estimate, one per candidate) is shown the four renders and chooses which one shows the model's front, or `unclear`. The answer is the model's facing, recorded in the call's provenance (`decision.question: "choice"`, the chosen yaw as `label`, its probability when the model reports one) and in the candidate's `parameters.facing`. The `facing` check passes only when the answer is the route's `forward` (`+z` when unset). When the answer is another axis, or `unclear`, the candidate gets a failing `facing` reason instead of a rig: no rig or clip call is made, no shared rig is fitted, and the candidate keeps the provider's unrigged model with the four renders (`facing-yaw-<deg>.png`) so a person sees why. A model fitted facing the wrong way would put the head joints at the tail; a quadruped is roughly symmetric front to back, so contact, joint-limit and skinning QA could pass while the walk runs backwards.
 
@@ -122,7 +124,7 @@ Core checks every `.glb` it writes as a candidate against the target profile and
 The checks read the model through glTF-Transform (`@gltf-transform/core`) and measure it as the rest of QA and the detail levels do. They make no model call, and the same bytes give the same reasons. Each check is its own exact reason, and a failing one names the field, the measured value and the limit:
 
 - `glb-container`: the file is a binary glTF 2.0. The header's magic and length, the JSON and binary chunks and `asset.version` are read. A file that fails gets only this reason. The Khronos validator's verdict stays its own reason, `gltf-validator`.
-- `budget-<name>`, one per budget: `triangles`, `textureMaxPx`, `materials`, `bones` and `lods` are each within the budget, for example `triangles 52000 over the budget of 40000`. The budget is the profile's `model3d.budgets`, or, when the spec names a `tier`, that tier's limits for each key it declares, read under the spec's `tierClass` when the tier declares them per class. The reason then names both: `triangles 52000 over the budget of 20000 (tier phone, class character)`.
+- `budget-<name>`, one per budget: `triangles`, `textureMaxPx`, `materials`, `bones` and `lods` are each within the budget, for example `triangles 52000 over the budget of 40000`. The budget is the profile's `model3d.budgets` (under the spec's class when nested), or, when the spec names a `tier`, that tier's limits for each key it declares, read under the spec's `tierClass` when the tier declares them per class. The reason then names both: `triangles 52000 over the budget of 20000 (tier phone, class character)`. Nested budgets with no tier name the class alone: `triangles 31000 over the budget of 30000 (class prop)`. `stage --dry-run` reports the budget in `plan.budget` (`limits`, and `tier`/`tierClass` when they apply) and a `budget:` line.
   - Triangles are counted over the scene's mesh nodes.
   - Texture size is the largest edge of any image, embedded or given beside the model. An image whose size cannot be read fails the budget, naming the image.
   - Materials are the file's materials.

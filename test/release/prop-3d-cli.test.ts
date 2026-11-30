@@ -464,6 +464,42 @@ test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped mod
   assert.match(passed.reason, /^size 2\.4 × 1\.8 × 0\.1 m/);
 });
 
+const LIMITS = { textureMaxPx: 2048, materials: 4, bones: 80, lods: 3 };
+
+test("a prop-3d spec with no tier reads the budgets of its class when they nest by class (#662)", async () => {
+  const nested = {
+    character: { triangles: 60000, ...LIMITS },
+    prop: { triangles: 30000, ...LIMITS },
+  };
+  const w = await world({ tier: undefined }, { budgets: nested });
+  const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
+  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+  assert.equal(doc(dry)["plan"].budget.limits.triangles, 30000);
+  assert.equal(doc(dry)["plan"].budget.tierClass, "prop");
+  const staged = await cli(stageArgs(w, 1));
+  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+  const [c] = doc(staged)["candidates"];
+  assert.equal(c.provenance.calls[0].parameters.maxTriangles, 30000);
+  assert.match(reasonsOf(c)["budget-triangles"]!.reason, /within 30000 \(class prop\)$/);
+});
+
+test("class-nested model3d.budgets without the spec's class exit 2 invalid_input, naming both (#662)", async () => {
+  const character = { triangles: 60000, ...LIMITS };
+  const missing = await world({ tier: undefined }, { budgets: { character } });
+  const r = await cli(["stage", ...missing.base, "--dry-run", "--json"]);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "invalid_input");
+  assert.match(doc(r)["error"].message, /character.*"prop"/);
+});
+
+test("a flat model3d.budgets still applies to a spec with no tier, with no class named (#662)", async () => {
+  const staged = await cli(stageArgs(await world({ tier: undefined }), 1));
+  assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+  const [c] = doc(staged)["candidates"];
+  assert.equal(c.provenance.calls[0].parameters.maxTriangles, 40000);
+  assert.match(reasonsOf(c)["budget-triangles"]!.reason, /within 40000$/);
+});
+
 test("lod makes a prop's detail levels and tier renditions from the profile's tiers under its class", async () => {
   // The phone tier's prop class asks for smaller textures than the main file's 8 px.
   const w = await world(

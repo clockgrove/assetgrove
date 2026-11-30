@@ -191,6 +191,18 @@ export function formatPlan(plan: StagePlan): string {
   for (const c of plan.perRequest) {
     lines.push(`  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)} once per request`);
   }
+  if (plan.budget) {
+    const { limits, tier, tierClass } = plan.budget;
+    const of = [
+      ...(tier !== undefined ? [`tier ${tier}`] : []),
+      ...(tierClass !== undefined ? [`class ${tierClass}`] : []),
+    ];
+    lines.push(
+      `budget: ${Object.entries(limits)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(", ")}` + (of.length > 0 ? ` (${of.join(", ")})` : ""),
+    );
+  }
   lines.push(
     `per candidate: ${plan.perCandidate.length} call(s)` +
       (plan.perRequest.length > 0 ? `; per request: ${plan.perRequest.length} call(s)` : ""),

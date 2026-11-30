@@ -12,7 +12,9 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
 import { CHARACTER_3D_KIND, PROP_3D_KIND } from "../model3d/profile.ts";
-import type { AssetSpec, StyleBible } from "../types.ts";
+import { coreModelSettings } from "../model3d/core-checks.ts";
+import type { StagePlan } from "../loop.ts";
+import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
 import { dryRunOutcome, formatPlan, formatRun, refusal } from "./result.ts";
@@ -44,6 +46,16 @@ interface StageArgs {
   note?: string;
 }
 
+function budgetOf(profile: TargetProfile, spec: AssetSpec): NonNullable<StagePlan["budget"]> {
+  const core = coreModelSettings(profile, spec);
+  const tierClass = core.tierClass ?? core.budgetClass;
+  return {
+    limits: core.budgets,
+    ...(core.tier !== undefined && { tier: core.tier }),
+    ...(tierClass !== undefined && { tierClass }),
+  };
+}
+
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
 async function prepare(args: StageArgs, ctx: RunContext) {
   const candidates = args.candidates ?? DEFAULT_CANDIDATES;
@@ -64,7 +76,7 @@ async function prepare(args: StageArgs, ctx: RunContext) {
   const stageGenerators = [...registry.kinds];
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const plan = planStage({
+  const planned = planStage({
     spec: spec.value,
     profile: profile.value,
     routes,
@@ -73,6 +85,9 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     capUsd,
     bible: bible.value,
   });
+  const plan = [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind)
+    ? { ...planned, budget: budgetOf(profile.value, spec.value) }
+    : planned;
   const jobs = mergeJobs([
     ...jobsOf(plan.perCandidate, routes, candidates),
     ...jobsOf(plan.perRequest, routes),
