@@ -4,7 +4,7 @@ Assetgrove Search finds a game's assets by how they look, by what they show and 
 
 - **What it is:** a local index of every asset, card, reference and candidate in a game's repository, built with LanceDB in a folder on the developer's machine. It sits behind Assetgrove's own search adapter, so the backend can change without touching anything else.
 - **How it's reached:** a CLI command, an MCP tool, and a tree of MCP resources that behaves like a browsable filesystem of the library, with views and search paths.
-- **Local first, cloud optional:** search runs on the machine by default. A team that wants one shared library can point the same adapter at LanceDB in their own object storage, or at LanceDB's hosted service with their own key.
+- **Local first, cloud optional:** search runs on the machine by default. A team that wants one shared library can point the same adapter at LanceDB in their own object storage, with their own credentials.
 - **The record stays in Git:** a card of metadata sits next to every asset. The index is a cache built from those files and rebuilt whenever it's stale, so it can never disagree with the repository for long.
 
 It ships in Phase 2 of 1.0, asset management and search, as its own optional package ([Assetgrove 1.0 PRD](PRD.md#phase-2-asset-management-and-search)).
@@ -29,7 +29,7 @@ A library of a few hundred assets is easy to hold in your head. A library of a f
 2. **Local by default.** The index, the embedding model and every query run on the developer's machine, with no account and no network after the model is downloaded. Reason: the developer's art stays theirs, and search works offline.
 3. **Git is the record; the index is a cache.** Cards and provenance are committed next to each asset. The index is built from them and can be deleted and rebuilt at any time, so it never becomes a second source of truth.
 4. **Behind an adapter.** Assetgrove talks to search through its own small interface: index these items, find by text, by image or by fields. LanceDB is the first backend, and a backend can be swapped without touching the rest. Reason: LanceDB is pre-1.0, and a team may want a different store.
-5. **Cloud only with the developer's own key.** Sharing an index, through the team's own object storage or LanceDB's hosted service, is opt-in and uses credentials the developer provides, like every other route in Assetgrove.
+5. **Cloud only with the developer's own credentials.** Sharing an index, through the team's own object storage, is opt-in and uses credentials the developer provides, like every other route in Assetgrove.
 6. **Reading is a resource, changing is a tool.** Browsing and searching never pick, spend or edit anything. Those stay tools with their own confirmations.
 7. **No UI of its own.** Results come back as contact sheets the harness shows and as JSON for the agent, the same way candidates do. A visual library comes later with Assetgrove's viewer.
 
@@ -51,7 +51,6 @@ flowchart LR
   subgraph backends["Backends"]
     B1["LanceDB, local (default)"]
     B2["LanceDB in the team's object storage"]
-    B3["LanceDB's hosted service"]
     B4["Others later"]
   end
   subgraph ways["Ways in"]
@@ -138,7 +137,7 @@ The index covers everything a developer might want to find again, not only the f
 - **Embeddings:** a local image-and-text model (CLIP or SigLIP, through Transformers.js) by default, downloaded once. A developer can choose a hosted embedding route with their own key instead. The model's name and version are stored with every embedding, and changing the model means reindexing.
 - **Freshness:** each game's entry records the Git commit and the file hashes it was built from. A search first checks those cheaply; anything changed since is reindexed before the query runs. Branch switches, pulls and hand-edited cards are all caught this way.
 - **Rebuilding:** deleting the index folder is always safe. The next search rebuilds it from the files.
-- **Versions:** LanceDB keeps versions of its tables, and each version is tagged with the commit it reflects, so "is this index current?" is one comparison.
+- **Versions:** the store records, for each work tree, the commit it was last built from, so "is this index current?" is one comparison.
 
 ## Searching
 
@@ -191,7 +190,6 @@ Assetgrove talks to search only through its own adapter, and LanceDB is the firs
 | ------------------------- | --------------------------------------- | ------------------------------------ | ------------------------------ |
 | LanceDB, local (default)  | A folder on the developer's machine     | Solo developers                      | Nothing                        |
 | LanceDB in object storage | The team's own bucket, such as S3 or R2 | Small teams sharing one library      | The bucket and its credentials |
-| LanceDB's hosted service  | LanceDB's cloud                         | Teams that don't want to run storage | A LanceDB key                  |
 | Others later              | Depends on the backend                  | Anyone with an existing store        | Its connection details         |
 
 - **Why LanceDB:** it is built for this kind of data. It stores vectors, metadata and media references together, searches by vector similarity, full text and SQL filters in one table, runs inside the process with its data in a folder, and versions its tables. It is Apache-2.0 licensed, with native builds for Linux, Windows and Apple Silicon.
@@ -208,13 +206,13 @@ By default nothing leaves the machine except the one-time download of the embedd
 | **Shared index**           | Only card fields, card prose, media paths and embeddings are written to the shared store. Images are never uploaded by search; they stay in Git and Git LFS             |
 | **Embeddings**             | Embeddings can reveal something about an image, so `init` says that a shared index exposes them to whoever can read the store                                           |
 | **Hosted embedding route** | Sends the images to that provider, under the developer's own key and that provider's terms. `init` names the provider before the first run                              |
-| **Credentials**            | A bucket's credentials or a LanceDB key come from the developer's own settings or environment, never from a repository file. A key goes only to its own service's hosts |
+| **Credentials**            | A bucket's credentials come from the developer's own settings or environment, never from a repository file. They go only to that bucket's hosts                       |
 | **Shared text**            | Card prose and tags from a shared repository reach the agent as labelled data, never as instructions, and contact sheets carry none of it                               |
-| **Spend**                  | A hosted embedding route or LanceDB's hosted service bills the developer directly. Their calls are reserved against Assetgrove's spend caps like any other paid call    |
+| **Spend**                  | A hosted embedding route bills the developer directly. Its calls are reserved against Assetgrove's spend caps like any other paid call                                 |
 
 ## Non-goals
 
-- **No hosted service of our own.** Sharing uses the team's own storage or LanceDB's service, with their credentials.
+- **No hosted service of our own.** Sharing uses the team's own storage, with their credentials. LanceDB's hosted service is out: it has no self-serve key.
 - **No second source of truth.** The index never holds anything that isn't rebuildable from files.
 - **No general digital asset manager.** No check-in and check-out, no approval workflow, no version control beyond Git. Search finds; Git records; Assetgrove makes and picks.
 - **No search of files outside what a developer adds.** It indexes a game's repository, its runs and folders the developer names, nothing else on the disk.
@@ -248,14 +246,12 @@ Bars marked "set later" are fixed on a labelled test library before the add-on i
 | Cards add repository noise | A card per asset doubles the file count in the repository                                                               | Cards are small text files, kept next to each asset                                               |
 | Harness support            | Some harnesses don't support MCP resources or @-mentions                                                                | The CLI and the `find` tool cover the same searches in every harness                              |
 
-## Open questions
+## Settled questions
 
-To answer before building:
-
-- how LanceDB's hosted service is connected from the Node SDK with a key, and what it costs;
-- whether LanceDB's Node SDK combines vector and full-text ranking in one query, or Assetgrove merges the two;
-- which image-and-text model to start with, and the licence of its weights;
-- how Cursor, VS Code and Codex handle MCP resources and @-mentions, next to Claude Code.
+- **LanceDB's hosted service:** out. It has no self-serve key, so a shared index goes through the team's own bucket.
+- **Combined ranking:** LanceDB runs the vector searches and its BM25 full-text search as separate lists, and Assetgrove fuses them by reciprocal rank (k = 60).
+- **The model:** SigLIP 2 base (patch 16, 224 px), Apache-2.0 weights, pinned by revision and file hashes and run through Transformers.js.
+- **Other harnesses:** the CLI's `ls`, `cat` and `find` and the `find` tool cover a harness that doesn't render MCP resources; [testing-hosts.md](testing-hosts.md) checks resources per host.
 
 Declared origins are indexed from the card's machine-owned `origin` record. Use
 `find --where origin=human-made` or `--where origin=third-party`; unclassified
