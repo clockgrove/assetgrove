@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { z } from "zod";
 import { ConfirmationError, type ApprovalGate } from "../../src/approvals.ts";
@@ -200,7 +200,8 @@ test("a delegated tool run records method delegated, its argv, who delegated it 
     tool: "tooler:node",
     hash: result.step.hash,
     method: "delegated",
-    argv: [process.execPath, script],
+    // The record keeps the executable's path with forward slashes, as on every system.
+    argv: [process.execPath.split(sep).join("/"), script],
     delegatedBy: "dev:example",
     scope: "command",
     client: "cli",

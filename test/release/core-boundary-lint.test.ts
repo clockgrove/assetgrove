@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,8 +15,8 @@ function lint(code: string): string[] {
   const dir = mkdtempSync(join(tmpdir(), "core-boundary-"));
   try {
     copyFileSync("biome.json", join(dir, "biome.json"));
-    mkdirSync(join(dir, "biome"));
-    copyFileSync("biome/core-boundary.grit", join(dir, "biome", "core-boundary.grit"));
+    // biome.json names every plugin in biome/; one missing and Biome loads no configuration and reports nothing.
+    cpSync("biome", join(dir, "biome"), { recursive: true });
     for (const folder of ["src", "test"]) {
       mkdirSync(join(dir, folder));
       writeFileSync(join(dir, folder, "probe.ts"), `${code}\n`);
