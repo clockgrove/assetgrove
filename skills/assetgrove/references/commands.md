@@ -572,6 +572,16 @@ Proposes a change that only a person's confirmation writes: the caps (`caps.runU
 
 MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
 
+### `atlas check`
+
+```text
+atlas check [--target <dir>] [--profile <profile.json>] [--json]
+```
+
+Re-reads every `atlas-pack` atlas the profile's `handoff` lists (default profile `<target>/.assetgrove/profile.json`) as the target holds it: each page file, PNG and KTX2, must hash to the sha256 the index's `checksums` records for it; each KTX2 page must decode within the error of its PNG page; each frame must lie inside its page and hash to its `sha256`; and every picked sprite (a library card of a kind with frames whose media is a PNG or JPEG) must be in the index, its frames' pixels equal to its media's. A Git LFS pointer reads as its local object. `sprites` lists the picked sprites checked. Exit 6 `handoff_check_failed` with `error.problems` `[{preset, file, code, reference, problem}]`, naming the page (`file`) or frame (`reference`): `page_checksum_mismatch`, `page_checksum_missing`, `page_missing`, `page_invalid`, `ktx2_missing`, `ktx2_invalid`, `frame_outside_page`, `frame_hash_mismatch`, `frame_source_mismatch`, `sprite_missing`, `source_unreadable`, `index_missing`, `index_invalid`. A profile with no `atlas-pack` preset is exit 2. Read-only and offline: no network, no provider or signing keys, so a game's CI can run it on every pull request.
+
+MCP tool: `atlas_check`, arguments `target`, `profile`.
+
 ### `doctor`
 
 ```text

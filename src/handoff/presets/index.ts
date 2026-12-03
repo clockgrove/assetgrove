@@ -109,6 +109,13 @@ interface PresetShape<Options, Context> {
    */
   check(ctx: Context, options: Options, files: PresetFile[], read: TargetRead): Promise<string[]>;
   /**
+   * The preset's files as core writes them: core calls it with `write`'s files once it has signed
+   * them, so a file that records another's checksum (an atlas index naming its pages' sha256) is
+   * written from the signed bytes. Returns the files with the same paths, in the same order.
+   * Optional: without it the signed files are written as they are.
+   */
+  seal?(files: PresetFile[], options: Options): PresetFile[];
+  /**
    * Advisory lines about the target that never fail the hand-off, such as an engine project
    * setting the hand-off's assets need changed: core calls it once per hand-off beside `check`,
    * `read` reading the target as written, and lists what it returns under the preset's

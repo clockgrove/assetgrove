@@ -708,7 +708,7 @@ async function runFamilyPresets(prepared: readonly PreparedTargetWrite[]): Promi
       const steps = last.toolSteps[i]?.slice(ran) ?? [];
       if (steps.length > 0) await recordFamilyToolSteps(last, steps);
       // An image a preset writes is signed like the media.
-      files = await last.signPresetFiles(files);
+      files = sealed(last.presets[i]!, await last.signPresetFiles(files));
       const at = 1 + last.presetFiles.slice(0, i).flat().length;
       last.presetFiles[i] = files;
       last.familyContexts[i] = ctx;
@@ -751,6 +751,18 @@ function addRestrictedFiles(
   storage.field.files = recorded;
 }
 
+/**
+ * A preset's files once signed, as its `seal` gives them back (an index that records its pages'
+ * checksums); a seal that changes the paths or their order is a fault in the preset.
+ */
+function sealed({ preset, options }: ResolvedPreset, files: PresetFile[]): PresetFile[] {
+  if (preset.seal === undefined) return files;
+  const out = (preset.seal as (f: PresetFile[], o: unknown) => PresetFile[])(files, options);
+  if (JSON.stringify(out.map((f) => f.path)) !== JSON.stringify(files.map((f) => f.path)))
+    throw new Error(`the preset "${preset.name}" sealed other files than it wrote`);
+  return out;
+}
+
 /** A provenance record as its own file holds it. */
 const provenanceText = (provenance: Provenance) => `${JSON.stringify(provenance, null, 2)}\n`;
 
@@ -781,8 +793,11 @@ async function recordFamilyToolSteps(p: PreparedTargetWrite, steps: ToolStep[]):
   const read = targetRead(p.guard);
   for (const [i, { preset, options }] of p.presets.entries()) {
     if (preset.scope === "families" || (p.toolSteps[i]?.length ?? 0) > 0) continue;
-    const files = await p.signPresetFiles(
-      await preset.write({ ...p.presetContext, run: p.runnerOf(i) }, options, read),
+    const files = sealed(
+      p.presets[i]!,
+      await p.signPresetFiles(
+        await preset.write({ ...p.presetContext, run: p.runnerOf(i) }, options, read),
+      ),
     );
     const before = (p.presetFiles[i] ?? []).map((file) => file.path);
     if (JSON.stringify(files.map((file) => file.path)) !== JSON.stringify(before)) {
@@ -1103,7 +1118,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     }
     return out;
   };
-  for (const [i, files] of presetFiles.entries()) presetFiles[i] = await signPresetFiles(files);
+  for (const [i, files] of presetFiles.entries())
+    presetFiles[i] = sealed(presets[i]!, await signPresetFiles(files));
 
   // Before anything is written: no two writes name one file or differ only by case, and Windows
   // can hold every segment.
