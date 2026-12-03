@@ -1,6 +1,6 @@
 # @clockgrove/assetgrove-tiles
 
-The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams, and a bought or hand-drawn sheet imported by cell with its origin on record.
+The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams, and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record.
 
 ## Extension API
 
@@ -16,7 +16,7 @@ Install it beside core and list it in the developer settings:
 
 ## The `tiles:terrain` kind
 
-A set is one atlas asset: an image whose `output.fields` are `{ layout, grid, terrains }`, with `layout` `corner-16`. The spec names the two terrains as `fields.terrains`, `lower` and `upper`:
+A set is one atlas asset: an image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table (see [Autotile layouts](#autotile-layouts)). The spec names the two terrains as `fields.terrains`, `lower` and `upper`:
 
 ```json
 {
@@ -53,8 +53,9 @@ A sheet someone bought or drew is imported, not generated: `assetgrove import --
   "kind": "tiles:sheet",
   "assetId": "meadow",
   "fields": {
-    "layout": "none",
-    "grid": { "cellWidth": 16, "cellHeight": 16, "margin": 1, "spacing": 2 }
+    "layout": "blob-47",
+    "grid": { "cellWidth": 16, "cellHeight": 16, "margin": 1, "spacing": 2 },
+    "terrains": { "lower": "dirt", "upper": "grass" }
   }
 }
 ```
@@ -64,11 +65,12 @@ assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.
   --origin origin.json --tool "the shop's download" --digital-source-type digitalCreation --asset meadow
 ```
 
-- `fields.layout`: a name from the layouts list, `none` by default.
-- `fields.grid`: the cell size, and the `margin` and `spacing` (default 0), in whole pixels, as the developer states them. Columns and rows are as many whole cells as fit the image. Without `fields.grid`, the grid is read from the sheet's gutters (rows and columns that are wholly transparent or wholly the top-left pixel's colour, one margin all round, one spacing, equal cells); nothing is staged, and the import exits 2 `invalid_input` with what it read in `fields.read`, for the developer to confirm by stating it in the spec. A sheet with no gutters to read must be stated. Which named layout a sheet is is not guessed.
+- `fields.layout`: a name from the layouts list. Declared, it is used as stated, and `none` is a layout like the others. Left out, the import works out the grid and, when its columns × rows fit one or more terrain layouts (`layoutsFitting`), stages nothing and exits 2 `invalid_input` with `fields.read.layouts` (the fitting names, plus `grid` when the grid was read), for the developer to confirm by stating `fields.layout` (or `none`) in the spec. A grid that fits no terrain layout imports as `none`.
+- `fields.terrains`: optional `{ lower, upper }`, non-empty strings, recorded in `output.fields` as given.
+- `fields.grid`: the cell size, and the `margin` and `spacing` (default 0), in whole pixels, as the developer states them. Columns and rows are as many whole cells as fit the image. Without `fields.grid`, the grid is read from the sheet's gutters (rows and columns that are wholly transparent or wholly the top-left pixel's colour, one margin all round, one spacing, equal cells); nothing is staged, and the import exits 2 `invalid_input` with what it read in `fields.read`, for the developer to confirm by stating it in the spec. A sheet with no gutters to read must be stated.
 - `--origin` is required and third-party: the supplier as `source`, the evidence of purchase as `evidence`, and the licence `terms` (see core's [declared origins](../../docs/sheet-import.md#declared-origins)). Pick, adopt and deliver enforce the terms.
-- The kind's exact check, `tiles:grid`, runs on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and under a layout that draws every cell (`corner-16`) an empty cell fails the check.
-- `output.fields` are `{ layout, grid, emptyCells }`. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
+- The kind's exact check, `tiles:grid`, runs on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and an empty cell the layout's autotile table needs fails the check.
+- `output.fields` are `{ layout, grid, emptyCells }`, with `terrains` when given and `autotile` when the layout has one. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
 - `stage` of a `tiles:sheet` spec is refused at plan (exit 2 `invalid_input`).
 
 ## The sheet
@@ -76,10 +78,22 @@ assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.
 A sheet is one image cut into a grid of cells, with a layout that gives the cells their meaning. `output.fields` carries `layout` and `grid`:
 
 - `grid`: `{ cellWidth, cellHeight, columns, rows, margin, spacing }`, all whole pixels. `margin` applies on every side of the sheet and `spacing` between every pair of neighbouring cells. Cell `(column, row)` starts at `x = margin + column * (cellWidth + spacing)`, `y = margin + row * (cellHeight + spacing)`. The sheet is `2 * margin + columns * cellWidth + (columns - 1) * spacing` wide, and likewise tall.
-- `layout`: a name in the pack's layouts list. `corner-16` fixes a 4 × 4 grid, gives its 16 cells corner labels and draws every cell (`everyCellDrawn`). `none` fixes nothing: a plain grid of unrelated tiles, any of which may be empty.
+- `layout`: a name in the pack's layouts list. The layouts are `corner-16` (4 × 4), `blob-47` (12 × 4), `side-16` (4 × 4), `corner-16-2x2` (4 × 4) and `none`. The first four fix a grid shape and carry an autotile table. `none` fixes nothing: a plain grid of unrelated tiles, any of which may be empty.
 - cell address: `r<row>c<column>`, zero-based from the top left, so `r1c1` is row 1, column 1. Review notes, labels and exports point at a cell by it.
 
-The pack exports `LAYOUTS`, `layoutNamed`, `cellAddress`, `parseCellAddress`, `cellBox`, `sheetSize`, `sheetCells`, `gridProblems`, `emptyCells`, `gridFor` and `readGrid`.
+The pack exports `LAYOUTS`, `layoutNamed`, `autotileOf`, `layoutsFitting`, `AUTOTILE_NEIGHBOURS`, `cellAddress`, `parseCellAddress`, `cellBox`, `sheetSize`, `sheetCells`, `gridProblems`, `emptyCells`, `gridFor` and `readGrid`.
+
+## Autotile layouts
+
+A layout with an `autotile` table says what each cell draws. The table has one string per grid row, one space-separated token per cell: `<centre>/<bits>`, where the centre and each bit are `0` (the lower terrain) or `1` (the upper), and a leading `?` marks a cell the layout may leave blank: `tiles:grid` does not need it. The bits follow the table's mode (`AUTOTILE_NEIGHBOURS`):
+
+| Mode                | Bits, in order      |
+| ------------------- | ------------------- |
+| `corners`           | nw ne sw se         |
+| `sides`             | n e s w             |
+| `corners-and-sides` | n ne e se s sw w nw |
+
+`blob-47`, `side-16` and `corner-16-2x2` are Godot 3's autotile templates ("3x3 minimal", "3x3 16 tiles", "2x2"), the arrangements published Godot packs are drawn to; their per-cell data is from [TileBitTools](https://github.com/dandeliondino/tile_bit_tools)' templates (MIT), with the drawn terrain as the upper. `autotileOf(layout)` gives the table as `{ mode, tiles }`, `tiles` in row-major order, each `{ cell, terrain, peering, optional? }` with `cell` an address (`r0c1`) and `peering` a record of neighbour name to 0 or 1 and `optional` `true` on a cell the layout may leave blank (the all-lower spare of `blob-47` and `corner-16-2x2`, which Godot 3's templates leave empty); it is undefined for `none`. `tiles:terrain` and `tiles:sheet` record it as `output.fields.autotile`.
 
 ## The corner-16 cell table
 
@@ -124,18 +138,18 @@ One `tiles:atlas` call (role `image`) with a template reference: the table above
 
 | Check                    | Mode  | Judges                                                             |
 | ------------------------ | ----- | ------------------------------------------------------------------ |
-| `tiles:grid`             | exact | The sheet is its grid's size, no cell empty that the layout draws. |
+| `tiles:grid`             | exact | The sheet is its grid's size, no cell empty that the layout needs. |
 | `tiles:class-uniformity` | exact | Tiles sharing a side's corner labels share that edge.              |
 | `tiles:seam-quality`     | model | The seams look continuous and the pure tiles wrap.                 |
 
 ### `tiles:grid`
 
-Exact, free, and it filters. One check for both kinds: a `tiles:terrain` sheet is held to 4 × 4 cells of `tileSize`, a `tiles:sheet` to the grid its `output.fields` record. The sheet must be exactly its grid's size, and under a layout that draws every cell (`corner-16`) no cell may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
+Exact, free, and it filters. One check for both kinds: a `tiles:terrain` sheet is held to 4 × 4 cells of `tileSize`, a `tiles:sheet` to the grid its `output.fields` record. The sheet must be exactly its grid's size, and no cell its layout's autotile table needs may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
 
 - a wrong size: `the sheet is 60 × 60, not 64 × 64 (4 × 4 cells of 16 × 16 px)`;
-- an empty cell, one reason each: `cell r1c1 (tile 5) is empty: no pixel at alpha 1 or above`;
+- an empty cell, one reason each: `cell r1c1 is empty: no pixel at alpha 1 or above`;
 - passing: `the sheet is 4 × 4 cells of 16 × 16 px (64 × 64), no cell empty`;
-- passing, under `none`, with the empty cells kept: `the sheet is 3 × 2 cells of 8 × 8 px (30 × 20); cells r1c2 are empty and kept as empty`.
+- passing, when the empty cells are not needed (for example under `none`), with the empty cells kept: `the sheet is 3 × 2 cells of 8 × 8 px (30 × 20); cells r1c2 are empty and kept as empty`.
 
 ### `tiles:class-uniformity`
 
@@ -167,7 +181,7 @@ Settings `routes["tiles:atlas"]` and `routes["tiles:seams"]` choose the route. W
 
 ## Limits
 
-This pack makes the corner-16 layout only; the `none` layout and any margin or spacing are recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
+This pack generates the corner-16 layout only; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
 
 ## Development
 

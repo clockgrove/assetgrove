@@ -1,6 +1,6 @@
 ---
 name: assetgrove-tiles
-description: Load when an Assetgrove project makes a corner-16 terrain tile set, one atlas between two terrains that must tile seamlessly, or imports a bought or hand-drawn tile sheet by cell. Needs the optional @clockgrove/assetgrove-tiles package listed in the developer settings; covers the tiles:terrain and tiles:sheet kinds, importing a sheet with its origin, the terrain profile block, the corner-16 cell table, the tiles:grid, tiles:class-uniformity and tiles:seam-quality checks, changing one tile and its limits.
+description: Load when an Assetgrove project makes a corner-16 terrain tile set, one atlas between two terrains that must tile seamlessly, or imports a bought or hand-drawn tile sheet (corner-16, blob-47, side-16, corner-16-2x2 or no layout) by cell. Needs the optional @clockgrove/assetgrove-tiles package listed in the developer settings; covers the tiles:terrain and tiles:sheet kinds, importing a sheet with its origin, the terrain profile block, the layouts and their autotile tables, the corner-16 cell table, the tiles:grid, tiles:class-uniformity and tiles:seam-quality checks, changing one tile and its limits.
 ---
 
 # Assetgrove for tiles
@@ -30,20 +30,22 @@ Name the two terrains in the spec, `lower` and `upper`:
 }
 ```
 
-Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. The output is one image whose `output.fields` are `{ layout, grid, terrains }`, with `layout` `corner-16`. The pack generates with one `tiles:atlas` call (role `image`) given a template reference: the cell table drawn in dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. It scales the image to fit `4 * tileSize` square, centred, and applies the profile's alpha and colour rule. Routes: settings `routes["tiles:atlas"]` and `routes["tiles:seams"]`, else roles `image` and `decisions`.
+Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. The output is one image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table. The pack generates with one `tiles:atlas` call (role `image`) given a template reference: the cell table drawn in dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. It scales the image to fit `4 * tileSize` square, centred, and applies the profile's alpha and colour rule. Routes: settings `routes["tiles:atlas"]` and `routes["tiles:seams"]`, else roles `image` and `decisions`.
 
 ## Import a bought or hand-drawn sheet
 
 A sheet a person bought or drew is the kind `tiles:sheet`, imported with `assetgrove import --spec <spec.json> --sheet <file> --profile <profile.json> --origin <origin.json> --tool <name> --asset <id>`. It takes the file in by cell with its bytes as given and stages it as candidate `c1` of a run; a person picks it. No model call, no spend.
 
 ```json
-{ "kind": "tiles:sheet", "assetId": "meadow", "fields": { "layout": "none", "grid": { "cellWidth": 16, "cellHeight": 16, "margin": 1, "spacing": 2 } } }
+{ "kind": "tiles:sheet", "assetId": "meadow", "fields": { "layout": "blob-47", "grid": { "cellWidth": 16, "cellHeight": 16, "margin": 1, "spacing": 2 }, "terrains": { "lower": "dirt", "upper": "grass" } } }
 ```
 
 - State the grid as the person gives it: `cellWidth`, `cellHeight`, and `margin` and `spacing` (default 0), whole pixels. Columns and rows follow from the image.
 - If the person does not know it, leave `fields.grid` out: the import reads it from the gutters, stages nothing, and exits 2 `invalid_input` with `fields.read.grid`. Show it to the person; once they confirm it, write it into the spec and import again. A sheet without gutters cannot be read: ask for the cell size.
+- Declare the layout as `fields.layout` (`corner-16`, `blob-47`, `side-16`, `corner-16-2x2` or `none`); a declared layout is used as stated. If it is left out and the grid's columns × rows fit terrain layouts, the import stages nothing and exits 2 `invalid_input` with `fields.read.layouts`, the fitting names. Show them to the person; once they say which one the sheet is (or `none`), write it as `fields.layout` and import again. Never pick one for them. A grid that fits none imports as `none`.
+- `fields.terrains` `{ lower, upper }` is optional and recorded as given.
 - `--origin` must be third-party: `source` the supplier, `evidence` the evidence of purchase, `terms` the licence terms as the person read them (core's sheet-import docs, Declared origins). Never invent them.
-- `tiles:grid` runs on the import; a failure refuses it (exit 2), naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`; only `corner-16` refuses one.
+- `tiles:grid` runs on the import; a failure refuses it (exit 2), naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`; one the layout's autotile table needs is refused; a cell the table marks optional (`?`, the blank spare of `blob-47` and `corner-16-2x2`) may be empty.
 - Never `stage` a `tiles:sheet` spec: it is refused.
 
 ## The sheet
@@ -51,8 +53,12 @@ A sheet a person bought or drew is the kind `tiles:sheet`, imported with `assetg
 A sheet is one image cut into a grid of cells, with a layout that gives the cells their meaning. `output.fields` carries `layout` and `grid`:
 
 - `grid`: `{ cellWidth, cellHeight, columns, rows, margin, spacing }`, all whole pixels. `margin` applies on every side of the sheet and `spacing` between every pair of neighbouring cells. Cell `(column, row)` starts at `x = margin + column * (cellWidth + spacing)`, `y = margin + row * (cellHeight + spacing)`. The sheet is `2 * margin + columns * cellWidth + (columns - 1) * spacing` wide, and likewise tall.
-- `layout`: a name in the pack's layouts list. `corner-16` fixes a 4 × 4 grid and gives its 16 cells corner labels. `none` fixes nothing: a plain grid of unrelated tiles.
+- `layout`: a name in the pack's layouts list. `corner-16` (4 × 4), `blob-47` (12 × 4), `side-16` (4 × 4) and `corner-16-2x2` (4 × 4) fix a grid and carry an autotile table; `none` fixes nothing: a plain grid of unrelated tiles.
 - cell address: `r<row>c<column>`, zero-based from the top left, so `r1c1` is row 1, column 1. Review notes, labels and exports point at a cell by it.
+
+## Autotile layouts
+
+A layout's `autotile` table, recorded as `output.fields.autotile`, is `{ mode, tiles }`: `tiles` in row-major order, each `{ cell, terrain, peering }` with `cell` an address (`r0c1`), `terrain` the centre and `peering` a record of neighbour to terrain, all 0 (lower) or 1 (upper). Modes: `corners` (nw ne sw se), `sides` (n e s w), `corners-and-sides` (n ne e se s sw w nw). `blob-47`, `side-16` and `corner-16-2x2` are Godot 3's autotile templates ("3x3 minimal", "3x3 16 tiles", "2x2"), which published Godot packs are drawn to.
 
 ## The corner-16 cell table
 
@@ -89,7 +95,7 @@ row 3  12 LL/UU  13 UL/UU  14 LU/UU  15 UU/UU
 
 ## Read the checks
 
-- `tiles:grid` is exact, free and filters, on a generated and an imported sheet alike. The sheet must be exactly its grid's size (`4 * tileSize` square for `tiles:terrain`), and under `corner-16` no cell may be empty (no pixel at or above the profile's alpha threshold); under `none` empty cells pass and are listed as kept. It gives one reason per empty cell, naming it (`cell r1c1 (tile 5) is empty: ...`), or one for a wrong size. Do not retry the same image.
+- `tiles:grid` is exact, free and filters, on a generated and an imported sheet alike. The sheet must be exactly its grid's size (`4 * tileSize` square for `tiles:terrain`), and no cell its layout's autotile table needs may be empty (no pixel at or above the profile's alpha threshold); other empty cells, such as any under `none`, pass and are listed as kept. It gives one reason per empty cell, naming it (`cell r1c1 is empty: ...`), or one for a wrong size. Do not retry the same image.
 - `tiles:class-uniformity` is exact, free and filters. A class is a side and the corner-label pair along it, read along the side: north NW NE, south SW SE, west NW SW, east NE SE. The outermost 1-px strip of each tile is compared byte-exact as RGBA within its class; the strip most of the class shares wins, ties to the lowest index. A failing reason names the cell, the tile and the side. It applies only when the profile's resolved colour rule is `palette`; otherwise it passes with a reason starting `skipped:` that says why. On a sheet of the wrong size it is skipped too, as `tiles:grid` reports it. Whether it filters well on real routes is for a later pixel-art spike to decide.
 - `tiles:seam-quality` asks a model one boolean question (operation `tiles:seams`, role `decisions`) over the atlas and a wrap preview of the two pure tiles (0 and 15) repeated 2 × 2. It is advisory (`shadow`) and never filters, as the pack ships no stability entry. Treat its reasons as a prompt for a person.
 
@@ -105,4 +111,4 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 ## Limits
 
-The pack makes the corner-16 layout only; `none` and any margin or spacing are recorded and addressed but not generated. Two terrains per set. Square tiles.
+The pack generates the corner-16 layout only; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles.

@@ -88,9 +88,10 @@ test("an empty cell fails the grid check naming the cell", async () => {
     for (let px = x; px < x + TILE; px++) atlas.data[(py * atlas.width + px) * 4 + 3] = 0;
   const reasons = await checkReasons(GRID, atlasOutput(atlas, TILE), palette);
   assert.deepEqual(
-    reasons.map((r) => [r.passed, r.reason]),
-    [[false, "cell r2c1 (tile 9) is empty: no pixel at alpha 128 or above"]],
+    reasons.map((r) => r.passed),
+    [false],
   );
+  assert.match(reasons[0]?.reason ?? "", /r2c1/);
 });
 
 test("a painted profile skips class-uniformity with its reason, even on a wrong strip", async () => {
