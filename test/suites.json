@@ -84,6 +84,7 @@
   { "file": "test/release/animation-template-choice.test.ts", "suite": "release" },
   { "file": "test/release/animation-templates.test.ts", "suite": "release" },
   { "file": "test/release/aseprite.test.ts", "suite": "release" },
+  { "file": "test/release/atlas-pack.test.ts", "suite": "release" },
   { "file": "test/release/atlas-presets.test.ts", "suite": "release" },
   { "file": "test/release/audio-aac.test.ts", "suite": "release" },
   { "file": "test/release/audio-adopt.test.ts", "suite": "release" },

@@ -14,6 +14,7 @@ import type { TargetProfile } from "../../types.ts";
 import type { ToolRunner } from "../../extension/tools.ts";
 import { asepriteJsonPreset } from "./aseprite-json.ts";
 import { atlasJsonPreset } from "./atlas-json.ts";
+import { atlasPackPreset } from "./atlas-pack.ts";
 import { manifestPreset } from "./manifest.ts";
 
 /** What a preset reads: the template context and the rendered paths of the hand-off. */
@@ -230,10 +231,9 @@ export type HandoffPreset<Options = unknown> = AssetPreset<Options> | FamiliesPr
 
 /** Core's presets by name; the registry (src/extensions/registry.ts) adds the extensions'. */
 export const PRESETS: ReadonlyMap<string, HandoffPreset> = new Map<string, HandoffPreset>(
-  ([manifestPreset, atlasJsonPreset, asepriteJsonPreset] as HandoffPreset[]).map((preset) => [
-    preset.name,
-    preset,
-  ]),
+  ([manifestPreset, atlasJsonPreset, asepriteJsonPreset, atlasPackPreset] as HandoffPreset[]).map(
+    (preset) => [preset.name, preset],
+  ),
 );
 
 /** The hand-off a profile declares when it names none. */

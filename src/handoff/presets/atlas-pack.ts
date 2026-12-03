@@ -1,0 +1,353 @@
+/**
+ * The `atlas-pack` preset (design section 14): every sprite strip and still the target has handed
+ * off through it, packed onto shared PNG atlas pages no larger than the profile's `maxSize`, with
+ * one index in TexturePacker's JSON multi-pack format (what Phaser's `multiatlas` loader reads).
+ * Frames are named `<id>_<nnn>`, a still `<id>`; the packing is maxrects-packer's, the pixels are
+ * copied unchanged (no trim, rotation or resampling) and the JSON writer is hand-written
+ * (docs/decisions.md, atlas writers). A hand-off recovers the earlier sprites from the index and
+ * pages already in the target, replaces its own, and repacks them all. The check reads the index
+ * and the pages back.
+ */
+import { posix } from "node:path";
+import { MaxRectsPacker } from "maxrects-packer";
+import type { Rectangle } from "maxrects-packer";
+import { z } from "zod";
+import { InputError } from "../../errors.ts";
+import { decodeImage, decodePng, createRaster, encodePng } from "../../image/raster.ts";
+import type { Raster } from "../../image/raster.ts";
+import { embedDigitalSourceType } from "../../metadata.ts";
+import { callsSha256 } from "../../provenance-binding.ts";
+import { lookup } from "../../template.ts";
+import type { Provenance } from "../../types.ts";
+import type { HandoffPreset, PresetContext, PresetFile, TargetRead } from "./index.ts";
+
+const options = z.strictObject({
+  index: z
+    .string()
+    .default("atlas/sprites.json")
+    .refine(
+      (p) =>
+        p.endsWith(".json") &&
+        !p.startsWith("/") &&
+        !p.includes("\\") &&
+        !p.split("/").includes(".."),
+      { message: 'must be a relative path with "/" that ends in .json and has no ".." segment' },
+    ),
+  maxSize: z.number().int().positive().default(2048),
+  padding: z.number().int().nonnegative().default(2),
+});
+type Options = z.infer<typeof options>;
+
+interface Frame {
+  name: string;
+  pixels: Raster;
+  duration?: number;
+}
+/** A strip (animated, listed in `animations`) or a still of one frame. */
+interface Sprite {
+  id: string;
+  strip: boolean;
+  frames: Frame[];
+}
+
+const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
+const frameName = (id: string, i: number) => `${id}_${String(i).padStart(3, "0")}`;
+const pageOf = (index: string, n: number) => `${index.slice(0, -".json".length)}-${n}.png`;
+
+function crop(src: Raster, x: number, y: number, w: number, h: number): Raster {
+  const out = createRaster(w, h);
+  for (let row = 0; row < h; row++) {
+    const from = ((y + row) * src.width + x) * 4;
+    out.data.set(src.data.subarray(from, from + w * 4), row * w * 4);
+  }
+  return out;
+}
+
+function paste(page: Raster, src: Raster, x: number, y: number): void {
+  for (let row = 0; row < src.height; row++) {
+    page.data.set(
+      src.data.subarray(row * src.width * 4, (row + 1) * src.width * 4),
+      ((y + row) * page.width + x) * 4,
+    );
+  }
+}
+
+/** The sprite this hand-off adds, from the context; anything that cannot be packed is invalid input. */
+function spriteOf(ctx: PresetContext): Sprite {
+  const spec = (lookup(ctx.context, "spec") ?? {}) as Record<string, unknown>;
+  const output = lookup(ctx.context, "output") as Record<string, unknown> | undefined;
+  const assetId = spec["assetId"];
+  const family = spec["animationFamily"];
+  if (typeof assetId !== "string" || assetId === "") {
+    throw new InputError('preset "atlas-pack" needs the spec\'s assetId');
+  }
+  if (output?.["mediaType"] !== "image/png" && output?.["mediaType"] !== "image/jpeg") {
+    throw new InputError('preset "atlas-pack" packs only PNG and JPEG media');
+  }
+  if (ctx.mediaBytes === undefined) throw new InputError('preset "atlas-pack" has no media bytes');
+  const id = typeof family === "string" && family !== "" ? `${assetId}-${family}` : assetId;
+  const image = decodeImage(ctx.mediaBytes);
+  if (ctx.frames !== "strip") {
+    return { id, strip: false, frames: [{ name: id, pixels: image }] };
+  }
+  const g = output["frames"] as Record<string, unknown> | undefined;
+  if (!g || !posInt(g["width"]) || !posInt(g["height"]) || !posInt(g["count"])) {
+    throw new InputError(
+      'preset "atlas-pack" needs a sprite strip with frame width, height and count',
+    );
+  }
+  const { width, height, count } = { width: g["width"], height: g["height"], count: g["count"] };
+  if (image.width < width * count || image.height < height) {
+    throw new InputError(
+      `preset "atlas-pack": the strip is smaller than its ${count} frames of ${width}x${height}`,
+    );
+  }
+  const wanted = g["durationMs"] ?? ctx.profile.frames.durationMs;
+  const duration = posInt(wanted) ? wanted : 100;
+  return {
+    id,
+    strip: true,
+    frames: Array.from({ length: count }, (_, i) => ({
+      name: frameName(id, i),
+      pixels: crop(image, i * width, 0, width, height),
+      duration,
+    })),
+  };
+}
+
+const rect = z.object({
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  w: z.number().int().positive(),
+  h: z.number().int().positive(),
+});
+const indexDoc = z.object({
+  textures: z.array(
+    z.object({
+      image: z.string(),
+      size: z.object({ w: z.number().int(), h: z.number().int() }),
+      frames: z.array(
+        z.object({ filename: z.string(), frame: rect, duration: z.number().optional() }),
+      ),
+    }),
+  ),
+  animations: z.record(z.string(), z.array(z.string())).default({}),
+});
+type IndexDoc = z.infer<typeof indexDoc>;
+
+async function readIndex(index: string, read: TargetRead): Promise<IndexDoc | undefined> {
+  const bytes = await read(index);
+  if (bytes === undefined) return undefined;
+  const parsed = indexDoc.safeParse(safeJson(bytes));
+  if (!parsed.success)
+    throw new InputError(`the atlas-pack index ${index} cannot be read as an atlas index`);
+  return parsed.data;
+}
+
+function safeJson(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The pixels of every frame of the index, by frame name, read from its pages. */
+async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<Sprite[]> {
+  const byName = new Map<string, Frame>();
+  for (const texture of doc.textures) {
+    const path = posix.join(posix.dirname(index), texture.image);
+    const bytes = await read(path);
+    let page: Raster;
+    try {
+      if (bytes === undefined) throw new Error("missing");
+      page = decodePng(bytes);
+    } catch {
+      throw new InputError(
+        `the atlas-pack index ${index} names the page ${path}, which cannot be read as a PNG`,
+      );
+    }
+    for (const f of texture.frames) {
+      const { x, y, w, h } = f.frame;
+      if (x + w > page.width || y + h > page.height) {
+        throw new InputError(
+          `the atlas-pack index ${index} has the frame ${f.filename} outside its page ${path}`,
+        );
+      }
+      byName.set(f.filename, {
+        name: f.filename,
+        pixels: crop(page, x, y, w, h),
+        ...(f.duration !== undefined && { duration: f.duration }),
+      });
+    }
+  }
+  const sprites: Sprite[] = [];
+  const inAnimation = new Set<string>();
+  for (const [id, names] of Object.entries(doc.animations)) {
+    const frames = names.map((n) => {
+      const frame = byName.get(n);
+      if (!frame)
+        throw new InputError(
+          `the atlas-pack index ${index} lists ${n} in ${id} but has no such frame`,
+        );
+      inAnimation.add(n);
+      return frame;
+    });
+    sprites.push({ id, strip: true, frames });
+  }
+  for (const [name, frame] of byName) {
+    if (!inAnimation.has(name)) sprites.push({ id: name, strip: false, frames: [frame] });
+  }
+  return sprites;
+}
+
+export const atlasPackPreset: HandoffPreset<Options> = {
+  name: "atlas-pack",
+  optionsSchema: options,
+  async write(ctx, opts, read) {
+    const mine = spriteOf(ctx);
+    const doc = await readIndex(opts.index, read);
+    const earlier = doc ? await recover(opts.index, doc, read) : [];
+    const sprites = [...earlier.filter((s) => s.id !== mine.id), mine].sort((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    );
+    for (const s of sprites) {
+      for (const f of s.frames) {
+        if (f.pixels.width > opts.maxSize || f.pixels.height > opts.maxSize) {
+          throw new InputError(
+            `the frame ${f.name} is ${f.pixels.width}x${f.pixels.height}, larger than the atlas-pack page limit ${opts.maxSize}`,
+          );
+        }
+      }
+    }
+    const packer = new MaxRectsPacker<Rectangle>(opts.maxSize, opts.maxSize, opts.padding, {
+      smart: true,
+      pot: false,
+      square: false,
+      allowRotation: false,
+      border: 0,
+    });
+    for (const sprite of sprites) {
+      for (const frame of sprite.frames)
+        packer.add(frame.pixels.width, frame.pixels.height, { sprite, frame });
+    }
+    const provenance = lookup(ctx.context, "provenance") as Provenance | undefined;
+    const files: PresetFile[] = [];
+    const textures = packer.bins.map((bin, n) => {
+      const page = createRaster(bin.width, bin.height);
+      for (const r of bin.rects) paste(page, r.data.frame.pixels, r.x, r.y);
+      let png = encodePng(page);
+      if (provenance?.digitalSourceType !== undefined) {
+        png = embedDigitalSourceType(png, "image/png", provenance.digitalSourceType, {
+          models: provenance.models,
+          callsSha256: callsSha256(provenance),
+        });
+      }
+      files.push({ path: pageOf(opts.index, n), content: png });
+      const order = (r: (typeof bin.rects)[number]) =>
+        sprites.indexOf(r.data.sprite) * 1e6 + r.data.sprite.frames.indexOf(r.data.frame);
+      return {
+        image: posix.basename(pageOf(opts.index, n)),
+        format: "RGBA8888",
+        size: { w: bin.width, h: bin.height },
+        scale: 1,
+        frames: [...bin.rects]
+          .sort((a, b) => order(a) - order(b))
+          .map((r) => {
+            const { width: w, height: h } = r.data.frame.pixels;
+            return {
+              filename: r.data.frame.name,
+              frame: { x: r.x, y: r.y, w, h },
+              rotated: false,
+              trimmed: false,
+              spriteSourceSize: { x: 0, y: 0, w, h },
+              sourceSize: { w, h },
+              ...(r.data.frame.duration !== undefined && { duration: r.data.frame.duration }),
+            };
+          }),
+      };
+    });
+    const out = {
+      textures,
+      animations: Object.fromEntries(
+        sprites.filter((s) => s.strip).map((s) => [s.id, s.frames.map((f) => f.name)]),
+      ),
+      meta: { app: "assetgrove", version: "1.0", maxSize: opts.maxSize, padding: opts.padding },
+    };
+    return [...files, { path: opts.index, content: `${JSON.stringify(out, null, 2)}\n` }];
+  },
+  async check(ctx, opts, _files, read) {
+    const file = opts.index;
+    const bytes = await read(file);
+    if (bytes === undefined) return [`${file} is missing`];
+    const parsed = indexDoc.safeParse(safeJson(bytes));
+    if (!parsed.success) return [`${file} is not an atlas-pack index`];
+    const doc = parsed.data;
+    const mine = spriteOf(ctx);
+    const problems: string[] = [];
+    const found = new Map<string, { frame: Frame; texture: number }>();
+    for (const [n, texture] of doc.textures.entries()) {
+      const path = posix.join(posix.dirname(file), texture.image);
+      const png = await read(path);
+      let page: Raster;
+      try {
+        if (png === undefined) throw new Error("missing");
+        page = decodePng(png);
+      } catch {
+        problems.push(`${file} names the page ${path}, which is missing or not a PNG`);
+        continue;
+      }
+      if (page.width !== texture.size.w || page.height !== texture.size.h) {
+        problems.push(
+          `${path} is ${page.width}x${page.height}, not the ${texture.size.w}x${texture.size.h} the index says`,
+        );
+      }
+      if (page.width > opts.maxSize || page.height > opts.maxSize) {
+        problems.push(
+          `${path} is ${page.width}x${page.height}, larger than the page limit ${opts.maxSize}`,
+        );
+      }
+      for (const f of texture.frames) {
+        const { x, y, w, h } = f.frame;
+        if (x + w > page.width || y + h > page.height) {
+          problems.push(`${file} has the frame ${f.filename} outside its page ${path}`);
+          continue;
+        }
+        found.set(f.filename, {
+          texture: n,
+          frame: {
+            name: f.filename,
+            pixels: crop(page, x, y, w, h),
+            ...(f.duration !== undefined && { duration: f.duration }),
+          },
+        });
+      }
+    }
+    if (mine.strip) {
+      const listed = doc.animations[mine.id];
+      if (
+        !listed ||
+        listed.length !== mine.frames.length ||
+        listed.some((n, i) => n !== mine.frames[i]!.name)
+      ) {
+        problems.push(`${file} animations does not list ${mine.id} frame by frame in order`);
+      }
+    }
+    for (const want of mine.frames) {
+      const got = found.get(want.name)?.frame;
+      if (!got) problems.push(`${file} has no frame ${want.name}`);
+      else {
+        if (got.duration !== want.duration)
+          problems.push(`${file} frame ${want.name} has the wrong duration`);
+        if (
+          Buffer.compare(got.pixels.data, want.pixels.data) !== 0 ||
+          got.pixels.width !== want.pixels.width ||
+          got.pixels.height !== want.pixels.height
+        ) {
+          problems.push(`${file} frame ${want.name} differs from the media's pixels`);
+        }
+      }
+    }
+    return problems;
+  },
+};

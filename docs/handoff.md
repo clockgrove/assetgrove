@@ -1,6 +1,6 @@
 # Generic hand-off presets
 
-Besides `manifest`, core has two presets that write sprite-atlas JSON beside a sprite strip, for engines and tools that read a standard atlas rather than a game's own manifest. List them in the target profile's `handoff` ([target-profile.md](target-profile.md#hand-off-presets)):
+Besides `manifest`, core has two presets that write sprite-atlas JSON beside a sprite strip, for engines and tools that read a standard atlas rather than a game's own manifest, and one, `atlas-pack`, that packs the target's sprites onto shared pages ([below](#packed-atlas-pages)). List them in the target profile's `handoff` ([target-profile.md](target-profile.md#hand-off-presets)):
 
 ```json
 "handoff": [{ "preset": "atlas-json", "options": { "shape": "array" } }]
@@ -23,9 +23,29 @@ Each preset reads the JSON and the PNG back. A problem exits 6 `handoff_check_fa
 
 Phaser reads both: `load.atlas` takes `atlas-json` in either shape, and `load.aseprite` takes `aseprite-json` (`array` shape, with its `frameTags`). PixiJS's `Spritesheet` reads `atlas-json` with the `hash` shape and its `animations`.
 
+## Packed atlas pages
+
+A browser or mobile game loads a few texture pages, not one image per asset. The `atlas-pack` preset packs every sprite strip and still handed off into the target through it onto shared PNG pages, and writes one index that says where every frame is:
+
+```json
+"handoff": [{ "preset": "atlas-pack", "options": { "index": "atlas/sprites.json", "maxSize": 2048, "padding": 2 } }]
+```
+
+| Option    | Default              | Meaning                                                                                                         |
+| --------- | -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `index`   | `atlas/sprites.json` | the index, relative to the target; the pages are written beside it as `<index without .json>-<n>.png`, n from 0 |
+| `maxSize` | `2048`               | the largest page width and height, in pixels (2048 is the size every WebGL 2 device supports)                   |
+| `padding` | `2`                  | transparent pixels between frames, so filtered textures do not bleed into each other                            |
+
+Each hand-off repacks the target's sprites: the ones already in the index, their pixels read back from the pages, and this hand-off's sprite in place of any earlier version of the same library id. A sprite is named by its library id: `<assetId>-<animationFamily>`, or `<assetId>` when the spec names no family. A strip's frames are `<id>_<nnn>`, and a still is one frame named `<id>`. Frames are copied unchanged, with no resampling, trimming or rotation. Packing uses [maxrects-packer](https://github.com/soimy/maxrects-packer), with the sprites sorted by id. A strip that does not fit the rest of a page continues on the next one, and each page is cropped to the area it uses. The same picks and profile give byte-identical pages and index as the preset writes them. Core then signs each page's content credentials. A page whose pixels and claim are unchanged keeps the bytes already in the target, but two fresh targets get two different signatures. A frame wider or taller than `maxSize` is refused before anything is written (exit 2 `invalid_input`), naming the frame.
+
+The index is TexturePacker's JSON multi-pack format. `textures` lists one array-format sheet per page, each with `image` (the page's file name beside the index), `format` (`RGBA8888`), `size`, `scale` and `frames`. Each frame has `filename`, `frame`, `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize` and, in a strip, its `duration` in milliseconds. `animations` maps each strip's id to its frame names in order, and `meta` holds `app`, `version`, `maxSize` and `padding`. Phaser reads it with `load.multiatlas`, and each page's entry is the per-page JSON PixiJS's spritesheet loader reads.
+
+The check reads the index and every page back. Each page must decode at its `size`, within `maxSize`, and each frame's rectangle must lie inside its page. This hand-off's frames must be listed in order, with their durations, and their pixels must equal the media's. Every page carries the AI mark and content credentials of the hand-off that wrote it last; each asset's provenance stays the record of its own source. A page left over after a repack needs fewer pages is not deleted, and the index no longer names it. Only one hand-off at a time writes the index: a `write-families` batch of several families into a target that lists `atlas-pack` is refused before writing, as two writes to one file.
+
 ## Presets and the target
 
-Every preset's `write` is async and gets `read`, which reads a file of the target, such as an engine's `.import` file, under the rule every hand-off write follows: a path outside the target, in `.git`, or in the settings or state is refused (exit 2). A preset returns its files and core writes them: it checks each path, writes them with the media, reads them back through the preset's check and lists them under `handoff` in the result. A preset may add advisory warnings about the target there (`handoff[i].warnings`), which never fail the hand-off. A preset may also declare `usage`, which the replacement preview of `pick` calls to list where the target refers to the asset being replaced (see [library.md](library.md)). A preset may declare `doctor`, which `assetgrove doctor` calls to report the target's hygiene problems read-only, each with its path and a safe correction (see [extensions.md](extensions.md#engine-presets)). A preset may declare `scope: "families"`: it then writes once for every animation family handed off for the asset so far, read from the library, not only the families of this run, so rewriting one family keeps the others in its output. `manifest`, `atlas-json` and `aseprite-json` write for one hand-off. See [extensions.md](extensions.md#engine-presets).
+Every preset's `write` is async and gets `read`, which reads a file of the target, such as an engine's `.import` file, under the rule every hand-off write follows: a path outside the target, in `.git`, or in the settings or state is refused (exit 2). A preset returns its files and core writes them: it checks each path, writes them with the media, reads them back through the preset's check and lists them under `handoff` in the result. A preset may add advisory warnings about the target there (`handoff[i].warnings`), which never fail the hand-off. A preset may also declare `usage`, which the replacement preview of `pick` calls to list where the target refers to the asset being replaced (see [library.md](library.md)). A preset may declare `doctor`, which `assetgrove doctor` calls to report the target's hygiene problems read-only, each with its path and a safe correction (see [extensions.md](extensions.md#engine-presets)). A preset may declare `scope: "families"`: it then writes once for every animation family handed off for the asset so far, read from the library, not only the families of this run, so rewriting one family keeps the others in its output. `manifest`, `atlas-json`, `aseprite-json` and `atlas-pack` write for one hand-off. See [extensions.md](extensions.md#engine-presets).
 
 ## Godot
 
