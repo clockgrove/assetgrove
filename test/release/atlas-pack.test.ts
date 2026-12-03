@@ -266,6 +266,18 @@ test("an index whose meta.sources no longer match its pages' marks is refused, n
   );
 });
 
+test("an index whose meta.sprites entry does not name its sprite is refused, not repacked", async () => {
+  const target = await dir();
+  await writeToTarget(handoff(target, "trash", 10, 8, {}, 2));
+  const doc = await readIndex(target);
+  doc.meta.sprites["trash-can-lid-open"] = { assetId: "trash", animationFamily: "can-lid" };
+  await writeFile(join(target, "atlas/sprites.json"), JSON.stringify(doc));
+  await assert.rejects(
+    writeToTarget(handoff(target, "rock", 60, 8, {})),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("meta.sprites"),
+  );
+});
+
 test("core refuses a preset's mark that discloses less than its hand-off's own", async () => {
   const real = PRESETS.get("atlas-pack") as AssetPreset;
   const hiding: AssetPreset = {

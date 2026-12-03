@@ -284,7 +284,16 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
   };
   const namesOf = (id: string): { names?: SpriteNames } => {
     const known = doc.meta.sprites[id];
-    return known ? { names: known } : {};
+    if (!known) return {};
+    const joined =
+      known.animationFamily === undefined
+        ? known.assetId
+        : `${known.assetId}-${known.animationFamily}`;
+    if (joined !== id)
+      throw new InputError(
+        `the atlas-pack index ${index} has a meta.sprites entry for ${id} that names ${joined}; hand off the page and index together, or remove both and hand off every sprite again`,
+      );
+    return { names: known };
   };
   const sprites: Sprite[] = [];
   const inAnimation = new Set<string>();
