@@ -1,16 +1,21 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { failureOutcome } from "../../src/commands/result.ts";
+import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type { AssetPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
-import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  readDigitalSourceType,
+  readMarkedModels,
+} from "../../src/metadata.ts";
 import type { AssetSpec, Provenance } from "../../src/types.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 
@@ -54,6 +59,7 @@ function handoff(
   w: number,
   options: Record<string, unknown>,
   count = 4,
+  made: Provenance = provenance,
 ): TargetWrite & { source: ReturnType<typeof strip> } {
   const still = which === "rock";
   const source = strip(seed, still ? 1 : count, w, 8);
@@ -69,9 +75,11 @@ function handoff(
       extension: "png",
       fields: still ? {} : { frames: { width: w, height: 8, count, durationMs: 90 } },
     },
-    provenance,
+    provenance: made,
     run: { runId: "r1", candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
     targetDir,
+    // The preset resolves as the commands resolve it: through core's extension registry.
+    registry: CORE_REGISTRY,
     source,
   };
 }
@@ -91,17 +99,23 @@ test("the index places every frame on a page within the limit with its source pi
     ["idle", 60],
     ["rock", 110],
   ] as const) {
-    const write = handoff(target, which, seed, 16, options);
+    // Five 16x8 frames per strip and a page of eight: fern-walk continues on a second page.
+    const write = handoff(target, which, seed, 16, options, 5);
     sources.set(which === "rock" ? "rock-pose" : `fern-${which}`, write.source);
     await writeToTarget(write);
   }
   const doc = await readIndex(target);
-  assert.ok(doc.textures.length > 1);
-  assert.deepEqual(
-    doc.animations["fern-walk"],
-    [0, 1, 2, 3].map((i) => `fern-walk_00${i}`),
-  );
+  for (const id of ["fern-idle", "fern-walk"])
+    assert.deepEqual(
+      doc.animations[id],
+      [0, 1, 2, 3, 4].map((i) => `${id}_00${i}`),
+    );
   assert.deepEqual(Object.keys(doc.animations), ["fern-idle", "fern-walk"]);
+  const pagesOf = (id: string) =>
+    doc.textures.flatMap((t: Doc, n: number) =>
+      t.frames.some((f: Doc) => f.filename.startsWith(`${id}_`)) ? [n] : [],
+    );
+  assert.deepEqual(pagesOf("fern-walk"), [0, 1]);
   const names: string[] = [];
   for (const t of doc.textures) {
     const page = decodePng(await readFile(join(target, "atlas", t.image)));
@@ -121,8 +135,8 @@ test("the index places every frame on a page within the limit with its source pi
         }
     }
   }
-  assert.equal(names.length, 9);
-  assert.equal(new Set(names).size, 9);
+  assert.equal(names.length, 11);
+  assert.equal(new Set(names).size, 11);
 });
 
 test("a frame exactly the page limit wide is packed; one pixel wider is refused with exit 2", async () => {
@@ -193,4 +207,27 @@ test("frames on a page are at least the padding apart", async () => {
         }
     }
   }
+});
+
+test("a page shared with a person's sprite marks the combined source type and every model", async () => {
+  const target = await dir();
+  const human = { ...provenance, digitalSourceType: DIGITAL_SOURCE_TYPES.human, models: [] };
+  await writeToTarget(handoff(target, "walk", 10, 16, { maxSize: 64 }));
+  await writeToTarget(handoff(target, "rock", 110, 16, { maxSize: 64 }, 1, human));
+  const page = await readFile(join(target, "atlas/sprites-0.png"));
+  assert.equal(readDigitalSourceType(page, "image/png"), DIGITAL_SOURCE_TYPES.composite);
+  assert.equal(readMarkedModels(page, "image/png"), "scripted");
+});
+
+test("a page whose pixels no longer match the index is refused, not repacked", async () => {
+  const target = await dir();
+  await writeToTarget(handoff(target, "walk", 10, 16, { maxSize: 64 }));
+  await writeFile(
+    join(target, "atlas/sprites-0.png"),
+    handoff(target, "idle", 60, 16, {}).source.bytes,
+  );
+  await assert.rejects(
+    writeToTarget(handoff(target, "rock", 110, 16, { maxSize: 64 })),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("fern-walk_000"),
+  );
 });

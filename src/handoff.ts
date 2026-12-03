@@ -975,7 +975,11 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         const content = await sidecarCredentialed(
           file.content,
           type,
-          { digitalSourceType, models: provenance.models, title: posix.basename(rel) },
+          {
+            digitalSourceType: file.mark?.digitalSourceType ?? digitalSourceType,
+            models: file.mark?.models ?? provenance.models,
+            title: posix.basename(rel),
+          },
           own,
           assetgroveVersion(),
           existing,
@@ -983,7 +987,12 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         if (!signed.includes(sidecarRel)) signed.push(sidecarRel);
         out.push(file, { path: sidecarRel, content });
       } else if (sign && canCarryCredentials(type)) {
-        const content = await sign(rel, file.content, type);
+        // A shared image is signed with the mark the preset gave it (PresetFile.mark).
+        const signFile =
+          file.mark === undefined || signer === undefined
+            ? sign
+            : credentialSigner(signer, guard, file.mark.digitalSourceType, file.mark.models);
+        const content = await signFile(rel, file.content, type);
         if (!signed.includes(rel)) signed.push(rel);
         out.push({ ...file, content });
       } else out.push(file);
@@ -1267,9 +1276,11 @@ async function commitWritten(
     const marked: Array<[string, string]> = [];
     if (canCarryMark(write.output.mediaType))
       marked.push([prepared.mediaRel, write.output.mediaType]);
+    const shared = new Map<string, NonNullable<PresetFile["mark"]>>();
     for (const file of presetFiles[i] ?? []) {
       const type = markableMediaType(file.path);
       if (type !== undefined) marked.push([file.path, type]);
+      if (file.mark !== undefined) shared.set(file.path, file.mark);
     }
     for (const [path, type] of marked) {
       const adopted = write.adopt !== undefined && path === prepared.mediaRel;
@@ -1278,7 +1289,7 @@ async function commitWritten(
           path,
           await read(path),
           type,
-          { ...expected, adopted },
+          { ...expected, ...shared.get(path), adopted },
           preset.name,
         )),
       );

@@ -5,8 +5,10 @@
  * Frames are named `<id>_<nnn>`, a still `<id>`; the packing is maxrects-packer's, the pixels are
  * copied unchanged (no trim, rotation or resampling) and the JSON writer is hand-written
  * (docs/decisions.md, atlas writers). A hand-off recovers the earlier sprites from the index and
- * pages already in the target, replaces its own, and repacks them all. The check reads the index
- * and the pages back.
+ * pages already in the target, each frame verified against the pixel hash the index keeps,
+ * replaces its own, and repacks them all. A page holding other hand-offs' sprites carries their
+ * source types combined and their models (`PresetFile.mark`), from the index's `meta.sources`.
+ * The check reads the index and the pages back.
  */
 import { posix } from "node:path";
 import { MaxRectsPacker } from "maxrects-packer";
@@ -15,9 +17,11 @@ import { z } from "zod";
 import { InputError } from "../../errors.ts";
 import { decodeImage, decodePng, createRaster, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
-import { embedDigitalSourceType } from "../../metadata.ts";
+import { combineDigitalSourceTypes, embedDigitalSourceType } from "../../metadata.ts";
+import type { DigitalSourceType } from "../../metadata.ts";
 import { callsSha256 } from "../../provenance-binding.ts";
 import { lookup } from "../../template.ts";
+import { pixelHash } from "../../transform/run.ts";
 import type { Provenance } from "../../types.ts";
 import type { HandoffPreset, PresetContext, PresetFile, TargetRead } from "./index.ts";
 
@@ -43,11 +47,17 @@ interface Frame {
   pixels: Raster;
   duration?: number;
 }
+/** The mark of the hand-off a sprite came from. */
+interface Source {
+  digitalSourceType: DigitalSourceType;
+  models: string[];
+}
 /** A strip (animated, listed in `animations`) or a still of one frame. */
 interface Sprite {
   id: string;
   strip: boolean;
   frames: Frame[];
+  source: Source;
 }
 
 const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
@@ -86,9 +96,14 @@ function spriteOf(ctx: PresetContext): Sprite {
   }
   if (ctx.mediaBytes === undefined) throw new InputError('preset "atlas-pack" has no media bytes');
   const id = typeof family === "string" && family !== "" ? `${assetId}-${family}` : assetId;
+  const provenance = lookup(ctx.context, "provenance") as Provenance | undefined;
+  const source: Source = {
+    digitalSourceType: provenance?.digitalSourceType ?? "undeclared",
+    models: [...(provenance?.models ?? [])],
+  };
   const image = decodeImage(ctx.mediaBytes);
   if (ctx.frames !== "strip") {
-    return { id, strip: false, frames: [{ name: id, pixels: image }] };
+    return { id, strip: false, frames: [{ name: id, pixels: image }], source };
   }
   const g = output["frames"] as Record<string, unknown> | undefined;
   if (!g || !posInt(g["width"]) || !posInt(g["height"]) || !posInt(g["count"])) {
@@ -107,6 +122,7 @@ function spriteOf(ctx: PresetContext): Sprite {
   return {
     id,
     strip: true,
+    source,
     frames: Array.from({ length: count }, (_, i) => ({
       name: frameName(id, i),
       pixels: crop(image, i * width, 0, width, height),
@@ -127,11 +143,26 @@ const indexDoc = z.object({
       image: z.string(),
       size: z.object({ w: z.number().int(), h: z.number().int() }),
       frames: z.array(
-        z.object({ filename: z.string(), frame: rect, duration: z.number().optional() }),
+        z.object({
+          filename: z.string(),
+          frame: rect,
+          duration: z.number().optional(),
+          sha256: z.string().optional(),
+        }),
       ),
     }),
   ),
   animations: z.record(z.string(), z.array(z.string())).default({}),
+  meta: z
+    .object({
+      sources: z
+        .record(
+          z.string(),
+          z.object({ digitalSourceType: z.string(), models: z.array(z.string()) }),
+        )
+        .default({}),
+    })
+    .default({ sources: {} }),
 });
 type IndexDoc = z.infer<typeof indexDoc>;
 
@@ -152,7 +183,11 @@ function safeJson(bytes: Uint8Array): unknown {
   }
 }
 
-/** The pixels of every frame of the index, by frame name, read from its pages. */
+/**
+ * The pixels of every frame of the index, by frame name, read from its pages. A frame whose pixels
+ * no longer hash to what the index recorded (a page replaced or edited without its index) is refused
+ * rather than repacked as the earlier sprite.
+ */
 async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<Sprite[]> {
   const byName = new Map<string, Frame>();
   for (const texture of doc.textures) {
@@ -174,13 +209,28 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
           `the atlas-pack index ${index} has the frame ${f.filename} outside its page ${path}`,
         );
       }
+      const pixels = crop(page, x, y, w, h);
+      if (f.sha256 !== pixelHash(pixels)) {
+        throw new InputError(
+          `the atlas-pack index ${index} records other pixels for the frame ${f.filename} than its page ${path} holds; hand off the page and index together, or remove both and hand off every sprite again`,
+        );
+      }
       byName.set(f.filename, {
         name: f.filename,
-        pixels: crop(page, x, y, w, h),
+        pixels,
         ...(f.duration !== undefined && { duration: f.duration }),
       });
     }
   }
+  const sourceOf = (id: string): Source => {
+    const known = doc.meta.sources[id];
+    if (!known)
+      throw new InputError(`the atlas-pack index ${index} has no meta.sources entry for ${id}`);
+    return {
+      digitalSourceType: known.digitalSourceType as DigitalSourceType,
+      models: known.models,
+    };
+  };
   const sprites: Sprite[] = [];
   const inAnimation = new Set<string>();
   for (const [id, names] of Object.entries(doc.animations)) {
@@ -193,10 +243,11 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
       inAnimation.add(n);
       return frame;
     });
-    sprites.push({ id, strip: true, frames });
+    sprites.push({ id, strip: true, frames, source: sourceOf(id) });
   }
   for (const [name, frame] of byName) {
-    if (!inAnimation.has(name)) sprites.push({ id: name, strip: false, frames: [frame] });
+    if (!inAnimation.has(name))
+      sprites.push({ id: name, strip: false, frames: [frame], source: sourceOf(name) });
   }
   return sprites;
 }
@@ -236,14 +287,36 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     const textures = packer.bins.map((bin, n) => {
       const page = createRaster(bin.width, bin.height);
       for (const r of bin.rects) paste(page, r.data.frame.pixels, r.x, r.y);
-      let png = encodePng(page);
-      if (provenance?.digitalSourceType !== undefined) {
-        png = embedDigitalSourceType(png, "image/png", provenance.digitalSourceType, {
-          models: provenance.models,
-          callsSha256: callsSha256(provenance),
+      // A page of this hand-off's sprite alone carries its mark; a shared page carries every
+      // sprite's source type combined and their models.
+      const on = [...new Set(bin.rects.map((r) => r.data.sprite))];
+      const path = pageOf(opts.index, n);
+      if (on.length === 1 && on[0] === mine) {
+        files.push({
+          path,
+          content: embedDigitalSourceType(
+            encodePng(page),
+            "image/png",
+            mine.source.digitalSourceType,
+            {
+              models: mine.source.models,
+              ...(provenance && { callsSha256: callsSha256(provenance) }),
+            },
+          ),
+        });
+      } else {
+        const mark = {
+          digitalSourceType: combineDigitalSourceTypes(on.map((s) => s.source.digitalSourceType)),
+          models: [...new Set(on.flatMap((s) => s.source.models))].sort(),
+        };
+        files.push({
+          path,
+          content: embedDigitalSourceType(encodePng(page), "image/png", mark.digitalSourceType, {
+            models: mark.models,
+          }),
+          mark,
         });
       }
-      files.push({ path: pageOf(opts.index, n), content: png });
       const order = (r: (typeof bin.rects)[number]) =>
         sprites.indexOf(r.data.sprite) * 1e6 + r.data.sprite.frames.indexOf(r.data.frame);
       return {
@@ -263,6 +336,7 @@ export const atlasPackPreset: HandoffPreset<Options> = {
               spriteSourceSize: { x: 0, y: 0, w, h },
               sourceSize: { w, h },
               ...(r.data.frame.duration !== undefined && { duration: r.data.frame.duration }),
+              sha256: pixelHash(r.data.frame.pixels),
             };
           }),
       };
@@ -272,7 +346,13 @@ export const atlasPackPreset: HandoffPreset<Options> = {
       animations: Object.fromEntries(
         sprites.filter((s) => s.strip).map((s) => [s.id, s.frames.map((f) => f.name)]),
       ),
-      meta: { app: "assetgrove", version: "1.0", maxSize: opts.maxSize, padding: opts.padding },
+      meta: {
+        app: "assetgrove",
+        version: "1.0",
+        maxSize: opts.maxSize,
+        padding: opts.padding,
+        sources: Object.fromEntries(sprites.map((s) => [s.id, s.source])),
+      },
     };
     return [...files, { path: opts.index, content: `${JSON.stringify(out, null, 2)}\n` }];
   },
@@ -313,11 +393,14 @@ export const atlasPackPreset: HandoffPreset<Options> = {
           problems.push(`${file} has the frame ${f.filename} outside its page ${path}`);
           continue;
         }
+        const pixels = crop(page, x, y, w, h);
+        if (f.sha256 !== pixelHash(pixels))
+          problems.push(`${file} records other pixels for ${f.filename} than ${path} holds`);
         found.set(f.filename, {
           texture: n,
           frame: {
             name: f.filename,
-            pixels: crop(page, x, y, w, h),
+            pixels,
             ...(f.duration !== undefined && { duration: f.duration }),
           },
         });

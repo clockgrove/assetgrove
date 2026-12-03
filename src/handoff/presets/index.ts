@@ -10,6 +10,7 @@ import { InputError } from "../../errors.ts";
 import { extensionOf, unavailableId } from "../../extensions/errors.ts";
 import type { RegisteredTool } from "../../extensions/registry.ts";
 import type { FramesTrait, KindTraits } from "../../frames.ts";
+import type { DigitalSourceType } from "../../metadata.ts";
 import type { TargetProfile } from "../../types.ts";
 import type { ToolRunner } from "../../extension/tools.ts";
 import { asepriteJsonPreset } from "./aseprite-json.ts";
@@ -43,6 +44,13 @@ export interface PresetContext {
 export interface PresetFile {
   path: string;
   content: Uint8Array | string;
+  /**
+   * The AI mark of an image that holds other hand-offs' pixels too (a shared atlas page): their
+   * source types combined and their models. The preset embeds it; core signs the file's content
+   * credentials with it and reads it back instead of this hand-off's. Absent, the file is this
+   * hand-off's alone and carries its mark.
+   */
+  mark?: { digitalSourceType: DigitalSourceType; models: readonly string[] };
 }
 
 /**
