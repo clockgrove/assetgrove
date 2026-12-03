@@ -311,11 +311,23 @@ const PickRecord = z.strictObject({
   method: z.enum(["headless", "tty", "terminal", "elicitation"]),
 });
 
-/** One evidence record: commit shas, run ids, exit codes, measures and picks' methods, no more. */
+export const SAMPLE_ITEMS = [
+  "static-prop",
+  "character",
+  "sprite-strip",
+  "tile-set",
+  "sound",
+] as const;
+export const SAMPLE_ENGINES = ["godot", "threejs"] as const;
+const LoadResult = z.enum(["loaded", "failed"]);
+
+/** One evidence record: commit shas, run ids, sample load results, measures and picks' methods, no more. */
 export const EvidenceRecord = z.strictObject({
   commits: z.array(Sha).min(1),
   runs: z.array(z.string().min(1)).optional(),
-  exitCodes: z.array(z.number().int()).optional(),
+  samples: z
+    .partialRecord(z.enum(SAMPLE_ITEMS), z.partialRecord(z.enum(SAMPLE_ENGINES), LoadResult))
+    .optional(),
   measures: z.array(z.strictObject({ bar: z.string().min(1), value: z.number() })).optional(),
   confirmations: z
     .strictObject({ local: PickRecord.optional(), remote: PickRecord.optional() })
@@ -368,13 +380,20 @@ function meets(bar: string, bound: number, value: number): boolean {
 type EvidenceCheck = (record: EvidenceRecord, ctx: Ctx) => Outcome;
 
 const EVIDENCE_CHECKS: Record<string, EvidenceCheck> = {
-  "games-first": (record) => {
-    const codes = record.exitCodes ?? [];
-    if (codes.length === 0) return { status: "fail", detail: "the record has no exit code" };
-    const bad = codes.filter((code) => code !== 0);
-    return bad.length === 0
-      ? { status: "pass", detail: `${codes.length} checks exited 0` }
-      : { status: "fail", detail: `the game's checks exited ${bad.join(", ")}` };
+  "sample-set": (record) => {
+    const faults = record.runs?.length ? [] : ["the record has no run ids"];
+    for (const item of SAMPLE_ITEMS)
+      for (const engine of SAMPLE_ENGINES) {
+        const result = record.samples?.[item]?.[engine];
+        if (!result) faults.push(`no ${engine} load result for ${item}`);
+        else if (result === "failed") faults.push(`${item} failed to load in ${engine}`);
+      }
+    return faults.length === 0
+      ? {
+          status: "pass",
+          detail: `${SAMPLE_ITEMS.length} items loaded in ${SAMPLE_ENGINES.join(" and ")} from ${record.runs?.length} runs`,
+        }
+      : { status: "fail", detail: faults.join("; ") };
   },
   measures: (record, ctx) => {
     const bars = dataBars(ctx.root);

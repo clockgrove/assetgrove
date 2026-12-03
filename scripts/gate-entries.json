@@ -84,16 +84,16 @@
       "evidence": "The latest release.yml run on this commit succeeded: core and every pack whose 1.0.0 is not yet on the registry each packed once at 1.0.0, its sha256 recorded, attested, installed and tested on Linux, macOS and Windows, and uploaded with its hash and attestation."
     },
     {
-      "id": "games-first",
+      "id": "sample-set",
       "kind": "evidence",
-      "title": "The Phase 4 gate: our game's next art made on the release candidate, unaided, passing the game's own checks",
-      "evidence": "The evidence file's games-first record: the game's commit and this commit, the run ids of its art runs, and its own checks' exit codes, every one 0."
+      "title": "The Phase 4 gate: a neutral sample set made on the release candidate loads in Godot and in a Three.js load test",
+      "evidence": "The evidence file's sample-set record: this commit, the run ids that made the set, and for each of its five items (static prop, rigged and animated character, sprite strip, tile set, sound) its load result in Godot and in Three.js, every one loaded."
     },
     {
       "id": "measures",
       "kind": "evidence",
-      "title": "The 1.0 measures, read from run records, meet their bars in docs/decisions.md",
-      "evidence": "The evidence file's measures record: the run ids read and each data bar's measured value, every bar of docs/decisions.md's dataBars block recorded and met."
+      "title": "The 1.0 measures, read from the sample set's run records on the release candidate, meet their bars in docs/decisions.md",
+      "evidence": "The evidence file's measures record: the run ids read, those of the sample set's runs on this commit, and each data bar's measured value, every bar of docs/decisions.md's dataBars block recorded and met."
     },
     {
       "id": "confirmations",

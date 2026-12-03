@@ -95,17 +95,17 @@ The gate wants core and every pack at `1.0.0`, each pack's peer range on core `^
 
 - **Automated**, checked on the working tree, which must be clean: `check`, `test` (the change suite), `skill-install` (the gate installs `assetgrove` and every pack's skill with `npx skills add` from the repository into a temporary folder and checks every file arrived), `core-without-search` (the packed core, installed alone, passes `test/package.test.ts` and its `find` exits 2 `extension_unavailable`), and `package` (every `package.json` at `1.0.0`, shipping what [Packs](#packs) says). `ci-main` reads GitHub instead: the `ci.yml` merge-queue run on the commit, which ran the Linux legs a change runs (`check`, the four test shards, each pack's Linux leg and `ci`); a push to `main` runs no tests.
 - **Dispatch**, each read with one `gh api` call from its workflow's latest run on the commit, which must have succeeded: `release-suite` (`release-suite.yml`, every leg on Linux, macOS and Windows), `quick-start` (`quick-start.yml`, which fails when its timing is over 10 minutes), `real-checks` (`real-checks.yml`, whose prompt-policy check fails when the red-team set misses its bars, and which fails rather than skips on the workflow's CI leg when `AI_GATEWAY_API_KEY` is unset), `search-bars` (`search-bench.yml`, a bench-step run, named `Search bench: bench`, whose bench fails the run on a missed bar) and `release-verify` (`release.yml`, for the 1.0.0 tarballs). Dispatch each with `gh workflow run <workflow> --ref main` once the commit is on `main` (`search-bench.yml` with its default step, `bench`).
-- **Evidence**, read from [the evidence file](#the-evidence-file): `games-first` (the Phase 4 gate), `measures` (the 1.0 measures read from run records) and `confirmations` (picks confirmed in Claude Code locally and from a remote session). A missing file or record is `owed`.
+- **Evidence**, read from [the evidence file](#the-evidence-file): `sample-set` (the [Phase 4 gate](PRD.md#phase-4-proven-on-a-sample-set): a neutral sample set made on the release candidate loads in Godot and in a Three.js load test), `measures` (the 1.0 measures read from the sample set's run records) and `confirmations` (picks confirmed in Claude Code locally and from a remote session). A missing file or record is `owed`.
 - **Manual-owner:** `publish` only, the [first publish](#first-publish-100-by-the-owner).
 
 ### The evidence file
 
-The owner's agent records the evidence entries in a JSON file outside the repository, so the public repository names no game, and points `ASSETGROVE_GATE_EVIDENCE` at it. The gate validates its shape (with zod) before reading it: a file that does not match fails every evidence entry, naming the fault. A record holds only commit shas, run ids, exit codes, each measure's value and each pick's confirmation method:
+The owner's agent records the evidence entries in a JSON file outside the repository and points `ASSETGROVE_GATE_EVIDENCE` at it. The gate validates its shape (with zod) before reading it: a file that does not match fails every evidence entry, naming the fault. A record holds only commit shas, run ids, each sample's load results, each measure's value and each pick's confirmation method:
 
 - `format`: `"assetgrove-gate-evidence/1"`.
-- `entries`: an object of records, keyed by entry id. Every record has `commits` (one or more 40-character commit shas: the game's and Assetgrove's) and may have `runs` (run ids).
-- `games-first`: `exitCodes`, the game's own checks' exit codes on the art made on the release candidate. It passes when there is one or more and every one is 0.
-- `measures`: `measures`, one `{ "bar", "value" }` per bar of the `dataBars` block in [decisions.md](decisions.md#the-data-dependent-10-bars), named by its dotted path. A `min…` bar is met at or above its value, a `max…` bar at or below it. It fails on a missed bar, an unknown bar or a bar with no measure.
+- `entries`: an object of records, keyed by entry id. Every record has `commits` (one or more 40-character commit shas: the release candidate's) and may have `runs` (run ids).
+- `sample-set`: `runs`, the run ids that made the set on the release candidate, and `samples`, one result per item and engine: `samples.<item>.<engine>` is `"loaded"` or `"failed"`, for each item `static-prop` (a static prop), `character` (a rigged and animated character), `sprite-strip`, `tile-set` and `sound`, in each engine `godot` (the pinned headless Godot) and `threejs` (a Three.js load test). It passes when `runs` is not empty and every item loaded in both engines, and fails naming each missing run list, missing result and failed load.
+- `measures`: `runs`, the sample set's runs, whose run records it is read from, and `measures`, one `{ "bar", "value" }` per bar of the `dataBars` block in [decisions.md](decisions.md#the-data-dependent-10-bars), named by its dotted path. A `min…` bar is met at or above its value, a `max…` bar at or below it. It fails on a missed bar, an unknown bar or a bar with no measure.
 - `confirmations`: `confirmations.local` and `confirmations.remote`, each `{ "run", "method" }`, the run id of a pick and the method its confirmation record names (`elicitation`, `tty`, `terminal` or `headless`). It passes when both are recorded and neither is `headless`.
 
 A synthetic example, with every bar met:
@@ -114,13 +114,16 @@ A synthetic example, with every bar met:
 {
   "format": "assetgrove-gate-evidence/1",
   "entries": {
-    "games-first": {
-      "commits": [
-        "1111111111111111111111111111111111111111",
-        "2222222222222222222222222222222222222222"
-      ],
+    "sample-set": {
+      "commits": ["2222222222222222222222222222222222222222"],
       "runs": ["run-0001", "run-0002"],
-      "exitCodes": [0, 0, 0]
+      "samples": {
+        "static-prop": { "godot": "loaded", "threejs": "loaded" },
+        "character": { "godot": "loaded", "threejs": "loaded" },
+        "sprite-strip": { "godot": "loaded", "threejs": "loaded" },
+        "tile-set": { "godot": "loaded", "threejs": "loaded" },
+        "sound": { "godot": "loaded", "threejs": "loaded" }
+      }
     },
     "measures": {
       "commits": ["2222222222222222222222222222222222222222"],
