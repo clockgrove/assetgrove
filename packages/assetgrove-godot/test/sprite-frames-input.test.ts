@@ -269,3 +269,29 @@ test("an animation is named action_facing when its family has both, else by the 
     ["walk_east", "idle"],
   );
 });
+
+test("two families that make one animation name are refused before Godot runs", async () => {
+  const seen: ToolRunOptions[] = [];
+  const base = context(scripted(seen, { ok: true, errors: [] }));
+  const [idle] = base.families;
+  const faced = (name: string) => ({
+    ...idle!,
+    name,
+    id: `fern-${name}`,
+    media: `game/characters/fern-${name}.png`,
+    action: "walk",
+    facing: "east",
+  });
+  await assert.rejects(
+    write({ ...base, families: [faced("walk-right"), faced("stroll")] }, options, targetReader({})),
+    (error: unknown) => {
+      assert.equal((error as { code?: string }).code, "invalid_input");
+      assert.match(
+        (error as Error).message,
+        /walk-right and stroll both make the animation walk_east/,
+      );
+      return true;
+    },
+  );
+  assert.equal(seen.length, 0);
+});

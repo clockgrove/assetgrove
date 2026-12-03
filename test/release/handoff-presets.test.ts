@@ -300,6 +300,18 @@ test("existing fixtures produce byte-identical manifests through the manifest pr
   }
 });
 
+test("a spec with an action but no facing is refused before anything is written", async () => {
+  const dir = await target();
+  const write = cases()["embedded provenance"]!();
+  await assert.rejects(
+    writeToTarget({ ...write, spec: { ...write.spec, action: "walk" }, targetDir: dir }),
+    (error: unknown) =>
+      failureOutcome(error).exitCode === 2 &&
+      /the spec: facing must be one of/.test((error as Error).message),
+  );
+  assert.deepEqual(await readdir(dir), []);
+});
+
 interface Result {
   code: number;
   stdout: string;

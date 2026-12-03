@@ -203,3 +203,11 @@ test("checkConfirmed refuses a wrong-side mirror and a facing without an action"
   const bare = { name: "c", facing: "east", frames: [2], reason: "r" };
   assert.throws(() => checkConfirmed({ ...base, families: [bare] }, ids), InputError);
 });
+
+test("checkConfirmed gives a mirror without a facing its source's action and the opposite side", () => {
+  const east = { name: "a", action: "walk", facing: "east", frames: [1], reason: "r" };
+  const mirror = { name: "b", mirrorOf: "a", reason: "r" };
+  const confirmed = { status: "confirmed", unassigned: [], families: [east, mirror] };
+  const [, west] = checkConfirmed(confirmed, ids).families;
+  assert.deepEqual([west?.action, west?.facing], ["walk", "west"]);
+});

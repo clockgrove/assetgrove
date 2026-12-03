@@ -661,7 +661,7 @@ test("library check reports a character that lacks a facing its profile requires
   assert.equal(bad.code, 6, bad.stdout + bad.stderr);
   const problems = doc(bad)["error"].problems;
   assert.deepEqual(
-    problems.map((p: Doc) => [p.file, p.code]),
-    [["walk-e.md", "facing_missing"]],
+    problems.map((p: Doc) => [p.file, p.code, p.message]),
+    [["walk-e.md", "facing_missing", 'fern has no "walk" facing west']],
   );
 });

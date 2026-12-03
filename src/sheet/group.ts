@@ -110,13 +110,7 @@ export function parseGrouping(text: string, frameIds: number[]): Grouping {
     }
   }
 
-  for (const family of families) {
-    const source = families.find((g) => g.name === family.mirrorOf);
-    if (family.facing === undefined && source?.action && source.facing) {
-      family.action = source.action;
-      family.facing = mirrorFacing(source.facing);
-    }
-  }
+  fillMirrorFacings(families);
 
   const used = new Set(families.flatMap((f) => f.frames ?? []));
   const unassigned = frameIds.filter((id) => !used.has(id));
@@ -203,7 +197,19 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
       }
     }
   }
+  fillMirrorFacings(g.families as FamilyGroup[]);
   return g as Grouping;
+}
+
+/** Gives each mirror with no facing of its own its source's action and the mirrored facing. */
+function fillMirrorFacings(families: FamilyGroup[]): void {
+  for (const family of families) {
+    const source = families.find((g) => g.name === family.mirrorOf);
+    if (family.facing === undefined && source?.action && source.facing) {
+      family.action = source.action;
+      family.facing = mirrorFacing(source.facing);
+    }
+  }
 }
 
 export function familyFrames(
