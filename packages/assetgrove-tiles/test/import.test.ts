@@ -1,0 +1,98 @@
+/**
+ * A bought or hand-drawn sheet through core's real path: `import --spec` with the pack registered,
+ * on the synthetic bought-style sheet (`boughtSheet`), then `pick` into the project.
+ */
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, test } from "node:test";
+import { sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
+import type { TempProject } from "@clockgrove/assetgrove/testing";
+import entry from "../src/extension.ts";
+import { BOUGHT_GRID, boughtSheet } from "./helpers/tiles.ts";
+
+const ORIGIN = {
+  kind: "third-party",
+  evidence: "Order 1001 from the synthetic test shop, paid 2026-12-01.",
+  source: "https://shop.example.test/packs/meadow",
+  license: "Shop licence 2.0",
+  terms: {
+    commercial: "yes",
+    modification: "yes",
+    redistribution: "no",
+    reference: "no",
+    wording: "Use in your own games, commercial ones included. Do not resell the files.",
+  },
+};
+const options = { extensions: [entry], confirm: () => true };
+
+let project: TempProject;
+beforeEach(() => {
+  project = tempProject();
+  writeFileSync(join(project.dir, ".gitattributes"), "*.png filter=lfs diff=lfs merge=lfs -text\n");
+});
+afterEach(() => project.close());
+
+function write(name: string, content: string | Uint8Array): string {
+  const path = join(project.dir, name);
+  writeFileSync(path, content);
+  return path;
+}
+
+/** `import --spec` of the bought sheet; `fields` is the spec's fields. */
+function importSheet(fields: Record<string, unknown>, sheet = boughtSheet()) {
+  return project.run(
+    "import",
+    {
+      sheet: write("meadow.png", sheet),
+      spec: write("spec.json", JSON.stringify({ kind: "tiles:sheet", assetId: "meadow", fields })),
+      profile: write("profile.json", JSON.stringify(sampleProfile())),
+      origin: write("origin.json", JSON.stringify(ORIGIN)),
+      tool: "a pixel editor",
+      digitalSourceType: "digitalCreation",
+      asset: "meadow",
+      runs: join(project.dir, "runs"),
+    },
+    options,
+  );
+}
+
+test("a bought sheet imports by its stated grid with its bytes as given, its empty cell kept and its origin on record, and pick takes it", async () => {
+  const outcome = await importSheet({ grid: BOUGHT_GRID });
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const runDir = outcome.fields["runDir"] as string;
+  const run = JSON.parse(readFileSync(join(runDir, "run.json"), "utf8"));
+  const [candidate] = run.candidates;
+  assert.deepEqual(readFileSync(join(runDir, candidate.file)), Buffer.from(boughtSheet()));
+  assert.deepEqual(candidate.fields, {
+    layout: "none",
+    grid: { ...BOUGHT_GRID, columns: 3, rows: 2 },
+    emptyCells: ["r1c2"],
+  });
+  assert.deepEqual(
+    candidate.reasons.map((r: { check: string; passed: boolean }) => [r.check, r.passed]),
+    [["tiles:grid", true]],
+  );
+  assert.deepEqual(candidate.provenance.origin, ORIGIN);
+  assert.deepEqual(candidate.provenance.calls, []);
+
+  const picked = await project.run(
+    "pick",
+    { run: runDir, candidate: "c1", target: project.dir },
+    options,
+  );
+  assert.equal(picked.exitCode, 0, picked.human);
+});
+
+test("without a stated grid the grid read from the sheet is handed back to confirm, and nothing is staged", async () => {
+  const outcome = await importSheet({});
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+  assert.deepEqual(outcome.fields["read"], { grid: BOUGHT_GRID });
+  assert.equal(outcome.fields["candidate"], undefined);
+});
+
+test("a corner-16 import with an empty cell is refused by tiles:grid, as a generated set is", async () => {
+  const outcome = await importSheet({ layout: "corner-16", grid: BOUGHT_GRID }, boughtSheet(4, 4));
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+  assert.ok(outcome.error?.message.includes("tiles:grid: cell r3c3"), outcome.human);
+});

@@ -8,10 +8,11 @@ import {
   gridProblems,
   layoutNamed,
   parseCellAddress,
+  readGrid,
   sheetCells,
   sheetSize,
 } from "../src/sheet.ts";
-import type { SheetGrid } from "../src/sheet.ts";
+import type { Pixels, SheetGrid } from "../src/sheet.ts";
 
 const grid: SheetGrid = { cellWidth: 8, cellHeight: 6, columns: 3, rows: 2, margin: 2, spacing: 1 };
 
@@ -49,4 +50,19 @@ test("the layouts list names corner-16 and none; a grid is checked against its l
     gridProblems({ layout: "none", grid: { ...grid, cellWidth: 0, margin: -1 } }).length,
     2,
   );
+});
+
+test("readGrid reads margin, spacing and cell size from a sheet's gutters, and nothing from a sheet without gutters", () => {
+  const sheet = (margin: number, spacing: number): Pixels => {
+    const { width, height } = sheetSize({ ...grid, columns: 3, rows: 2, margin, spacing });
+    const data = new Uint8Array(width * height * 4);
+    for (const cell of sheetCells({ ...grid, margin, spacing })) {
+      const { x, y, width: w, height: h } = cellBox({ ...grid, margin, spacing }, cell);
+      for (let py = y; py < y + h; py++)
+        for (let px = x; px < x + w; px++) data.set([200, 40, 40, 255], (py * width + px) * 4);
+    }
+    return { width, height, data };
+  };
+  assert.deepEqual(readGrid(sheet(1, 2)), { cellWidth: 8, cellHeight: 6, margin: 1, spacing: 2 });
+  assert.equal(readGrid(sheet(0, 0)), undefined);
 });

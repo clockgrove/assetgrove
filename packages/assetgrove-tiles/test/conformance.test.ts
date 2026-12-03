@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assertConformance, sampleProfile, sampleScript } from "@clockgrove/assetgrove/testing";
 import entry from "../src/extension.ts";
+import { BOUGHT_GRID, boughtSheet } from "./helpers/tiles.ts";
 
 test("the entry passes the conformance suite", async () => {
   const report = await assertConformance(entry, {
@@ -21,6 +22,10 @@ test("the entry passes the conformance suite", async () => {
           ...sampleScript(),
           decide: () => ({ answer: { type: "boolean", probability: 0.9 } }),
         },
+      },
+      "tiles:sheet": {
+        spec: { kind: "tiles:sheet", assetId: "bought", fields: { grid: BOUGHT_GRID } },
+        output: { mediaType: "image/png", extension: "png", bytes: boughtSheet(), fields: {} },
       },
     },
   });

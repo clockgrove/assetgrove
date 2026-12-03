@@ -1,0 +1,155 @@
+/**
+ * `import --spec`: a file made elsewhere (a bought or hand-drawn tile sheet) taken in by the kind
+ * the spec names, its bytes as given, and staged as a run's one candidate with its origin on
+ * record, so `pick` takes it as it takes any staged candidate. Makes no model call.
+ */
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
+import { RefusingCaller } from "../calls.ts";
+import { InputError } from "../errors.ts";
+import type { ExtensionRegistry } from "../extensions/registry.ts";
+import { runKindChecks } from "../generators/generator.ts";
+import { validateKindProfile, validateKindSpec } from "../kind-schemas.ts";
+import { licenseFields } from "../license.ts";
+import { writeRun } from "../loop.ts";
+import type { RunRecord, StagedCandidate } from "../loop.ts";
+import { DIGITAL_SOURCE_TYPES, readDigitalSourceType, sourceDeclaration } from "../metadata.ts";
+import type { DigitalSourceType } from "../metadata.ts";
+import type { OriginRecord } from "../origin.ts";
+import { sha256, sniffMediaType } from "../request.ts";
+import type { AssetSpec, Provenance, StyleBible, TargetProfile } from "../types.ts";
+
+export interface MediaImportOptions {
+  spec: AssetSpec;
+  specDir: string;
+  profile: TargetProfile;
+  sheet: Uint8Array;
+  sheetPath: string;
+  tool: string;
+  origin: OriginRecord | undefined;
+  digitalSourceType?: DigitalSourceType;
+  registry: ExtensionRegistry;
+  /** The run directory the runner opened for the request, `<runs>/r-<16 hex>/`. */
+  runDir: string;
+  now?: () => Date;
+}
+
+/** Staged: the run and its one candidate. */
+export interface MediaImportStaged {
+  run: RunRecord;
+  runDir: string;
+  candidate: StagedCandidate;
+}
+
+/** Not staged: what the kind read from the file, for a person to confirm in the spec. */
+export interface MediaImportRead {
+  read: Record<string, unknown>;
+  reason: string;
+}
+
+/** An import reads no style bible: its checks see none, so no palette. */
+const NO_BIBLE: StyleBible = { version: "none", palette: [], references: [] };
+
+export async function importMedia(
+  options: MediaImportOptions,
+): Promise<MediaImportStaged | MediaImportRead> {
+  const { spec, profile, registry } = options;
+  registry.requireKind(spec.kind);
+  const kind = registry.kinds.find((k) => k.kind === spec.kind);
+  if (kind?.importMedia === undefined)
+    throw new InputError(
+      `kind ${spec.kind} is generated, not imported; import --spec takes a kind that imports a file (such as tiles:sheet)`,
+    );
+  validateKindSpec(kind, spec);
+  validateKindProfile(kind, profile);
+  const origin = options.origin;
+  if (origin?.kind !== "third-party" || origin.terms === undefined)
+    throw new InputError(
+      `import --spec records the file's origin as third-party: give --origin <origin.json> with "kind": "third-party", the supplier as "source", the evidence of purchase as "evidence" and the licence "terms"`,
+    );
+  const bytes = options.sheet;
+  const mediaType = sniffMediaType(bytes);
+  const extension =
+    extname(options.sheetPath).slice(1).toLowerCase() || mediaType.split("/")[1] || "bin";
+  const taken = kind.importMedia({ spec, profile, bytes, mediaType, extension });
+  if ("read" in taken) return taken;
+  const output = { ...taken.output, bytes, mediaType, extension };
+
+  // The kind's exact checks, as stage runs them on a generated candidate; they make no call.
+  const refusing = () =>
+    new RefusingCaller(`an exact check of ${kind.kind} makes no provider call`);
+  const reasons = await runKindChecks(
+    (kind.checks ?? []).filter((c) => c.mode === "exact"),
+    { spec, profile, bible: NO_BIBLE, output },
+    refusing(),
+    refusing,
+  );
+  const failed = reasons.filter((r) => !r.passed);
+  if (failed.length > 0)
+    throw new InputError(
+      `${options.sheetPath} does not fit the spec: ${failed.map((r) => `${r.check}: ${r.reason}`).join("; ")}`,
+    );
+
+  const sheetSha = sha256(bytes);
+  const declaration =
+    options.digitalSourceType === undefined
+      ? undefined
+      : sourceDeclaration(options.digitalSourceType);
+  const digitalSourceType =
+    readDigitalSourceType(bytes, mediaType) ??
+    declaration?.value ??
+    DIGITAL_SOURCE_TYPES.undeclared;
+  const runDir = resolve(options.runDir);
+  const runId = basename(runDir);
+  await mkdir(runDir, { recursive: true });
+  const at = (options.now ?? (() => new Date()))().toISOString();
+  const provenance: Provenance = {
+    origin,
+    digitalSourceType,
+    ...(declaration && { sourceDeclaration: declaration }),
+    generator: "import",
+    route: `import:${kind.kind}`,
+    models: [],
+    prompt: `Imported from ${basename(options.sheetPath)} (${options.tool}) with its bytes as given; no model call.`,
+    parameters: taken.parameters,
+    requestIds: [],
+    referenceHashes: [],
+    bibleVersion: "none",
+    ...licenseFields(profile, []),
+    providerTerms: [],
+    startedAt: at,
+    finishedAt: at,
+    costUsd: 0,
+    calls: [],
+    sheet: { path: options.sheetPath, sha256: sheetSha, mediaType, tool: options.tool },
+  };
+  const candidate: StagedCandidate = {
+    id: "c1",
+    file: `c1.${extension}`,
+    mediaType,
+    extension,
+    sha256: sheetSha,
+    reasons,
+    fields: output.fields,
+    provenance,
+  };
+  const run: RunRecord = {
+    runId,
+    runDir,
+    createdAt: at,
+    spec,
+    specDir: options.specDir,
+    profile,
+    bibleVersion: "none",
+    capUsd: 0,
+    estimateUsd: 0,
+    spentUsd: 0,
+    requested: 1,
+    candidates: [candidate],
+    filtered: 0,
+    errors: [],
+  };
+  await writeFile(join(runDir, candidate.file), bytes);
+  await writeRun(runDir, run);
+  return { run, runDir, candidate };
+}
