@@ -10,6 +10,7 @@
  * source types combined and their models (`PresetFile.mark`), from the index's `meta.sources`.
  * The check reads the index and the pages back.
  */
+import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { MaxRectsPacker } from "maxrects-packer";
 import type { Rectangle } from "maxrects-packer";
@@ -19,9 +20,8 @@ import { decodeImage, decodePng, createRaster, encodePng } from "../../image/ras
 import type { Raster } from "../../image/raster.ts";
 import { combineDigitalSourceTypes, embedDigitalSourceType } from "../../metadata.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
-import { callsSha256 } from "../../provenance-binding.ts";
+import { callsSha256 } from "../../library/canonical.ts";
 import { lookup } from "../../template.ts";
-import { pixelHash } from "../../transform/run.ts";
 import type { Provenance } from "../../types.ts";
 import type { HandoffPreset, PresetContext, PresetFile, TargetRead } from "./index.ts";
 
@@ -60,6 +60,9 @@ interface Sprite {
   source: Source;
 }
 
+/** The sha256 of a frame's pixels, as core's pixel hash (src/transform/run.ts) takes it. */
+const pixelHash = (r: Raster) =>
+  createHash("sha256").update(`rgba8 ${r.width}x${r.height}\n`).update(r.data).digest("hex");
 const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 const frameName = (id: string, i: number) => `${id}_${String(i).padStart(3, "0")}`;
 const pageOf = (index: string, n: number) => `${index.slice(0, -".json".length)}-${n}.png`;
