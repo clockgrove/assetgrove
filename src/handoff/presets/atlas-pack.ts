@@ -418,6 +418,23 @@ export async function readAtlas(
     const path = pageOf(file, n);
     const png = await read(path);
     if (png !== undefined) checksum(n, path, png);
+    // Each KTX2 page is named, present and the file the index records whether or not its PNG page
+    // reads; it is decoded against the PNG page only when that page decodes.
+    const ktxPages: Array<{ path: string; bytes: Uint8Array }> = [];
+    for (const ktxPath of ktx2Pages(opts, n)) {
+      if (texture.ktx2 !== posix.basename(ktxPath))
+        add(
+          file,
+          "index_invalid",
+          `${file} does not name ${posix.basename(ktxPath)} as page ${n}'s ktx2`,
+        );
+      const ktx = await read(ktxPath);
+      if (ktx === undefined) add(ktxPath, "ktx2_missing", `${ktxPath} is missing`);
+      else {
+        checksum(n, ktxPath, ktx);
+        ktxPages.push({ path: ktxPath, bytes: ktx });
+      }
+    }
     let page: Raster;
     try {
       if (png === undefined) throw new Error("missing");
@@ -439,23 +456,12 @@ export async function readAtlas(
         "index_invalid",
         `${file} gives page ${n} the repackSource ${texture.repackSource}, not ${wantSource}`,
       );
-    for (const ktxPath of ktx2Pages(opts, n)) {
-      if (texture.ktx2 !== posix.basename(ktxPath))
-        add(
-          file,
-          "index_invalid",
-          `${file} does not name ${posix.basename(ktxPath)} as page ${n}'s ktx2`,
-        );
-      const ktx = await read(ktxPath);
-      if (ktx === undefined) add(ktxPath, "ktx2_missing", `${ktxPath} is missing`);
-      else {
-        checksum(n, ktxPath, ktx);
-        const problem = await ktx2Problem(ktxPath, ktx, page, ktx2).catch(
-          (e: unknown) =>
-            `${ktxPath} does not decode: ${e instanceof Error ? e.message : String(e)}`,
-        );
-        if (problem !== undefined) add(ktxPath, "ktx2_invalid", problem);
-      }
+    for (const ktx of ktxPages) {
+      const problem = await ktx2Problem(ktx.path, ktx.bytes, page, ktx2).catch(
+        (e: unknown) =>
+          `${ktx.path} does not decode: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      if (problem !== undefined) add(ktx.path, "ktx2_invalid", problem);
     }
     if (page.width !== texture.size.w || page.height !== texture.size.h)
       add(

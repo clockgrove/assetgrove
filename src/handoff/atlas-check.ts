@@ -82,17 +82,17 @@ export async function atlasCheck(input: AtlasCheckInput): Promise<AtlasCheckRepo
       framesOf(card.kind, traits) !== undefined,
   );
   picked.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const realRoot = realOf(root);
-  const relOf = (path: string) => relative(realRoot, realOf(path)).split(sep).join("/");
-  // Each picked sprite's media, decoded once.
+  // Each picked sprite's media, decoded once, read through the same guard as the pages: a card's
+  // `resource` that leaves the target or reaches the settings or state is refused, not read.
   const sources = new Map<string, { file: string; image?: Raster; problem?: string }>();
   for (const card of picked) {
-    const path = join(card.dir, card.resource!);
-    const file = relOf(path);
+    const file = relative(root, resolve(card.dir, card.resource!)).split(sep).join("/");
     try {
-      const media = await readMedia(path);
-      if (media.kind === "lfs-pointer") throw new Error("a Git LFS pointer without its object");
-      sources.set(card.id, { file, image: decodeImage(media.bytes) });
+      const bytes = await read(file);
+      if (bytes === undefined) throw new Error("missing");
+      if (parseLfsPointer(bytes) !== undefined)
+        throw new Error("a Git LFS pointer without its object");
+      sources.set(card.id, { file, image: decodeImage(bytes) });
     } catch (error) {
       sources.set(card.id, {
         file,
@@ -114,6 +114,8 @@ export async function atlasCheck(input: AtlasCheckInput): Promise<AtlasCheckRepo
       const source = sources.get(card.id)!;
       const add = (code: AtlasCheckProblem["code"], problem: string, reference = card.id) =>
         problems.push({ preset: "atlas-pack", file: opts.index, code, reference, problem });
+      // A still on a page that is missing or does not decode is listed: its page is the problem.
+      if (doc.animations[card.id] === undefined && back.unread.has(card.id)) continue;
       const names = doc.animations[card.id] ?? (back.frames.has(card.id) ? [card.id] : undefined);
       if (names === undefined || names.length === 0) {
         add("sprite_missing", `${opts.index} has no sprite ${card.id}, picked at ${source.file}`);
@@ -146,6 +148,17 @@ export async function atlasCheck(input: AtlasCheckInput): Promise<AtlasCheckRepo
             "frame_source_mismatch",
             `${opts.index} frame ${name} differs from its picked source ${source.file}`,
             name,
+          );
+      }
+      // A strip whose index lists fewer frames than its media holds at the frame width.
+      const width = names.map((name) => back.frames.get(name)?.pixels.width).find((w) => w);
+      if (strip && width !== undefined) {
+        const held = Math.floor(source.image.width / width);
+        for (let i = names.length; i < held; i++)
+          add(
+            "sprite_missing",
+            `${opts.index} lists ${names.length} frames of ${card.id}, whose picked source ${source.file} holds ${held}: frame ${i} is missing`,
+            `${card.id}_${String(i).padStart(3, "0")}`,
           );
       }
     }

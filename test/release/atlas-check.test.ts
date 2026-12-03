@@ -7,7 +7,9 @@ import { test } from "node:test";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
+import { encodeKtx2, texturesOf } from "../../src/image/ktx2.ts";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import { sha256Hex } from "../../src/library/canonical.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, Provenance } from "../../src/types.ts";
@@ -84,7 +86,7 @@ async function packedTarget() {
     const doc: any = JSON.parse(result.stdout);
     return { exitCode: result.code, doc };
   };
-  return { target, check };
+  return { target, profile, check };
 }
 
 const codes = (doc: { problems?: Array<{ code: string; file: string; reference?: string }> }) =>
@@ -119,18 +121,98 @@ test("atlas check names a frame whose pixels differ from its picked source", asy
   );
 });
 
-test("atlas check names a KTX2 page that is missing or does not decode", async () => {
+test("atlas check names a KTX2 page that is missing", async () => {
   const { target, check } = await packedTarget();
-  const ktx2 = join(target, "atlas/sprites-0.ktx2");
-  await rm(ktx2);
-  assert.deepEqual(codes((await check()).doc), [
-    ["ktx2_missing", "atlas/sprites-0.ktx2", undefined],
+  await rm(join(target, "atlas/sprites-0.ktx2"));
+  const { exitCode, doc } = await check();
+  assert.equal(exitCode, 6);
+  assert.deepEqual(codes(doc), [["ktx2_missing", "atlas/sprites-0.ktx2", undefined]]);
+});
+
+test("atlas check names a KTX2 page that does not decode", async () => {
+  const { target, check } = await packedTarget();
+  await writeFile(join(target, "atlas/sprites-0.ktx2"), "not a texture");
+  const { exitCode, doc } = await check();
+  assert.equal(exitCode, 6);
+  assert.deepEqual(codes(doc), [
+    ["page_checksum_mismatch", "atlas/sprites-0.ktx2", undefined],
+    ["ktx2_invalid", "atlas/sprites-0.ktx2", undefined],
   ]);
-  await writeFile(ktx2, "not a texture");
-  assert.deepEqual(
-    codes((await check()).doc).map(([code]) => code),
-    ["page_checksum_mismatch", "ktx2_invalid"],
+});
+
+test("atlas check names a KTX2 page that decodes outside the error of its PNG page", async () => {
+  const { target, profile, check } = await packedTarget();
+  const page = decodePng(await readFile(join(target, "atlas/sprites-0.png")));
+  const other = createRaster(page.width, page.height);
+  for (let i = 0; i < other.data.length; i++) other.data[i] = 255 - page.data[i]!;
+  const ktx2 = await encodeKtx2(other, texturesOf(profile as { textures?: unknown }).ktx2);
+  await writeFile(join(target, "atlas/sprites-0.ktx2"), ktx2);
+  // The index records the new file, so only the decoded pixels differ.
+  const index = join(target, "atlas/sprites.json");
+  const doc = JSON.parse(await readFile(index, "utf8"));
+  doc.textures[0].checksums["sprites-0.ktx2"] = sha256Hex(ktx2);
+  await writeFile(index, JSON.stringify(doc));
+  const { exitCode, doc: out } = await check();
+  assert.equal(exitCode, 6);
+  assert.deepEqual(codes(out), [["ktx2_invalid", "atlas/sprites-0.ktx2", undefined]]);
+});
+
+test("atlas check names the KTX2 page as well when the PNG page is missing", async () => {
+  const { target, check } = await packedTarget();
+  await rm(join(target, "atlas/sprites-0.png"));
+  await writeFile(join(target, "atlas/sprites-0.ktx2"), "not the signed texture");
+  const { exitCode, doc } = await check();
+  assert.equal(exitCode, 6);
+  assert.deepEqual(codes(doc), [
+    ["page_checksum_mismatch", "atlas/sprites-0.ktx2", undefined],
+    ["page_missing", "atlas/sprites-0.png", undefined],
+  ]);
+});
+
+test("atlas check does not call a still on a missing page a missing sprite", async () => {
+  const { target, check } = await packedTarget();
+  // fern-idle listed as a still of one frame, on the page that is then removed.
+  const index = join(target, "atlas/sprites.json");
+  const doc = JSON.parse(await readFile(index, "utf8"));
+  delete doc.animations["fern-idle"];
+  for (const t of doc.textures) {
+    t.frames = t.frames.filter((f: { filename: string }) => !/^fern-idle_00[12]$/.test(f.filename));
+    for (const f of t.frames) if (f.filename === "fern-idle_000") f.filename = "fern-idle";
+  }
+  await writeFile(index, JSON.stringify(doc));
+  await rm(join(target, "atlas/sprites-0.png"));
+  const { exitCode, doc: out } = await check();
+  assert.equal(exitCode, 6);
+  assert.deepEqual(codes(out), [["page_missing", "atlas/sprites-0.png", undefined]]);
+});
+
+test("atlas check names a strip frame dropped from the index", async () => {
+  const { target, check } = await packedTarget();
+  const index = join(target, "atlas/sprites.json");
+  const doc = JSON.parse(await readFile(index, "utf8"));
+  doc.animations["fern-idle"] = doc.animations["fern-idle"].filter(
+    (n: string) => n !== "fern-idle_002",
   );
+  for (const t of doc.textures)
+    t.frames = t.frames.filter((f: { filename: string }) => f.filename !== "fern-idle_002");
+  await writeFile(index, JSON.stringify(doc));
+  const { exitCode, doc: out } = await check();
+  assert.equal(exitCode, 6);
+  assert.deepEqual(codes(out), [["sprite_missing", "atlas/sprites.json", "fern-idle_002"]]);
+});
+
+test("atlas check refuses a card's media outside the target", async () => {
+  const { target, check } = await packedTarget();
+  const path = join(target, "assets/source/fern/fern-walk.md");
+  const text = await readFile(path, "utf8");
+  assert.match(text, /^resource: .*$/m);
+  await writeFile(path, text.replace(/^resource: .*$/m, "resource: ../../../../outside.png"));
+  const { exitCode, doc } = await check();
+  assert.equal(exitCode, 6);
+  const [problem] = doc.problems;
+  assert.equal(doc.problems.length, 1);
+  assert.equal(problem.code, "source_unreadable");
+  assert.match(problem.problem, /leaves the target directory/);
 });
 
 test("atlas check names a picked sprite missing from the index", async () => {
