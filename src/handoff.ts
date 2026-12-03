@@ -916,8 +916,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     const name = `${basename(mediaRel).replace(/\.[^.]*$/, "")}.ktx2`;
     const ktx2Rel = posix.join(posix.dirname(mediaRel.replaceAll("\\", "/")), name);
     const settings = textures.ktx2;
-    const source = decodeImage(output.bytes);
-    const made = await ktx2Texture(ktx2Rel, source, settings);
+    const made = await ktx2Texture(ktx2Rel, decodeImage(output.bytes), settings);
     sidecars.push({
       name,
       bytes: embedDigitalSourceType(made.bytes, "image/ktx2", digitalSourceType, {
@@ -936,8 +935,6 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         rmse: made.rmse,
         maxRmse: made.maxRmse,
         encoder: `${KTX2_ENCODER.name} ${KTX2_ENCODER.version}`,
-        // The art's extent at the texture's top-left; the texture is padded to multiples of 4.
-        sourceSize: { w: source.width, h: source.height },
       },
     });
     if (!textures.formats.includes("png"))

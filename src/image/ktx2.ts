@@ -132,9 +132,11 @@ const ETC1S_QUALITY = 150;
 export const KTX2_BLOCK = 4;
 
 /**
- * `pixels` padded with transparent pixels at the right and bottom to a width and height that are
- * multiples of {@link KTX2_BLOCK}, which WebGPU requires of a block-compressed texture; every pixel
- * keeps its coordinates. A raster already aligned is returned as it is.
+ * `pixels` padded at the right and bottom to a width and height that are multiples of
+ * {@link KTX2_BLOCK}, which WebGPU requires of a block-compressed texture; every pixel keeps its
+ * coordinates. Each padding pixel is transparent (alpha 0) with the colour of the nearest edge
+ * pixel, so a block the padding shares with the art keeps the art's colours rather than being
+ * pulled toward black. A raster already aligned is returned as it is.
  */
 export function blockAligned(pixels: Raster): Raster {
   const align = (n: number) => Math.ceil(n / KTX2_BLOCK) * KTX2_BLOCK;
@@ -142,9 +144,16 @@ export function blockAligned(pixels: Raster): Raster {
   const height = align(pixels.height);
   if (width === pixels.width && height === pixels.height) return pixels;
   const out = createRaster(width, height);
-  const row = pixels.width * 4;
-  for (let y = 0; y < pixels.height; y++)
-    out.data.set(pixels.data.subarray(y * row, (y + 1) * row), y * width * 4);
+  for (let y = 0; y < height; y++) {
+    const sy = Math.min(y, pixels.height - 1);
+    for (let x = 0; x < width; x++) {
+      const sx = Math.min(x, pixels.width - 1);
+      const from = (sy * pixels.width + sx) * 4;
+      const to = (y * width + x) * 4;
+      out.data.set(pixels.data.subarray(from, from + 3), to);
+      out.data[to + 3] = x === sx && y === sy ? (pixels.data[from + 3] as number) : 0;
+    }
+  }
   return out;
 }
 
