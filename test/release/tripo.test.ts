@@ -361,7 +361,16 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
   const requests = [
     ["model", modelRequest, "image_to_model"],
     ["rig", { model: "tripo", source: "task-0", rigType: "biped" }, "animate_rig"],
-    ["animate", { model: "tripo", source: "task-0", clips: ["preset:walk"] }, "animate_retarget"],
+    [
+      "animate",
+      {
+        model: "tripo",
+        source: "task-0",
+        clips: ["preset:walk"],
+        providerOptions: { tripo: { modelVersion: "v2.5-20260210" } },
+      },
+      "animate_retarget",
+    ],
   ] as const;
   for (const [kind, request, type] of requests) {
     const f = fake({});
@@ -371,8 +380,9 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
     assert.equal(await job.submit(request, { key: "k" }), "task-1");
     const posts = f.calls.filter((c) => c.url.endsWith("/task") && c.method === "POST");
     assert.equal(posts.length, 1);
-    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
-    assert.equal((posts[0]?.body as { type: string }).type, type);
+    const body = (posts[0]?.body ?? {}) as { type?: string; model_version?: string };
+    assert.equal(body.type, type);
+    assert.equal(body.model_version, kind === "animate" ? "v2.5-20260210" : undefined);
     assert.equal(
       f.calls.filter((c) => c.url.includes("/task/task-1")).length,
       0,

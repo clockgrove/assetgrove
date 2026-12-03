@@ -87,11 +87,11 @@ A `sprite-strip` needs an `edit` route; with none, it exits 2 `route_unavailable
 
 3D characters (`character-3d`, [characters-3d.md](characters-3d.md)) call Tripo's API directly with the key in the variable the tripo provider entry's `keyEnv` names (`TRIPO_API_KEY` by default). Their identity call still goes through the gateway. The account is on paid credits, so Tripo's output is owned: the routes' `outputGrant` is `LicenseRef-tripo-paid`, plan `paid`, commercial, `relabel: true`. Each call's cost is the task's reported `consumed_credit` × the `usdPerCredit` of the tripo provider entry in the developer settings ([settings.md](settings.md)); without it, the route estimate.
 
-| Operation | Model                             | What it calls                                                                                        | Estimate per call |
-| --------- | --------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| `model3d` | `tripo/v2.5-20250123`             | `multiview_to_model` with texture and PBR (`image_to_model` when there is only one view): 30 credits | $0.50             |
-| `rig3d`   | `tripo/animate-rig-v2.0-20250506` | `animate_rig` with `rig_type` from the gait: 25 credits. The v1 rigger refuses quadrupeds.           | $0.30             |
-| `clips3d` | `tripo/animate-retarget`          | `animate_retarget` with one library clip the spec needs, one call per clip                           | $0.20             |
+| Operation | Model                                  | What it calls                                                                                                                 | Estimate per call |
+| --------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `model3d` | `tripo/v2.5-20250123`                  | `multiview_to_model` with texture and PBR (`image_to_model` when there is only one view): 30 credits                          | $0.50             |
+| `rig3d`   | `tripo/animate-rig-v2.5-20260210`      | `animate_rig` with `rig_type` from the gait: 25 credits. The v1 rigger refuses quadrupeds.                                    | $0.30             |
+| `clips3d` | `tripo/animate-retarget-v2.5-20260210` | `animate_retarget` with one library clip the spec needs, one call per clip; sends `model_version`, which must match the rig's | $0.20             |
 
 One candidate is one `model3d`, one `model3d-facing`, one `rig3d`, one `clips3d` per library clip the spec needs (a family that is not exactly a library key counts too, since a `clip-map` decision may map it; none when the gait's library is empty) and one `identity` call. The `clip-map` decisions ($0.001 each) are reserved once per request, per non-exact family. With one exact clip that is $1.002 reserved per candidate, or $4.008 for 4 candidates against the $5 cap; each further clip adds $0.20 per candidate.
 

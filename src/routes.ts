@@ -689,25 +689,27 @@ export const defaultRoutes: Routes = {
       tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: true },
     },
   },
-  // Tripo's auto-rig, 25 credits (#72's probe). Quadruped rigs need the v2 rigger; v1 refuses them.
+  // Tripo's auto-rig, 25 credits (#72's probe), moved to Tripo's current rigger (#769); the retarget
+  // must use the same version. Quadruped rigs need the v2 rigger or later; v1 refuses them.
   rig3d: {
-    model: "tripo/animate-rig-v2.0-20250506",
+    model: "tripo/animate-rig-v2.5-20260210",
     estimatedCostUsd: 0.3,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
     rigTypes: { quadruped: "quadruped", biped: "biped" },
     providerOptions: {
-      tripo: { spec: "tripo", modelVersion: "v2.0-20250506" },
+      tripo: { spec: "tripo", modelVersion: "v2.5-20260210" },
     },
   },
   // Tripo's animation library retargeted onto the rig.
   clips3d: {
-    model: "tripo/animate-retarget",
+    model: "tripo/animate-retarget-v2.5-20260210",
     estimatedCostUsd: 0.2,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
+    providerOptions: { tripo: { modelVersion: "v2.5-20260210" } },
     library: {
       biped: {
         idle: { clip: "preset:idle", loop: true },

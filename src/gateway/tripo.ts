@@ -223,6 +223,7 @@ export class TripoProvider implements GenerationProvider {
   }
 
   #animateBody(request: AnimateRequest): Json {
+    const opts = tripoOptions(request.providerOptions);
     return {
       type: "animate_retarget",
       original_model_task_id: request.source,
@@ -230,6 +231,7 @@ export class TripoProvider implements GenerationProvider {
       animations: request.clips,
       bake_animation: true,
       export_with_geometry: true,
+      ...(opts["modelVersion"] !== undefined && { model_version: opts["modelVersion"] }),
     };
   }
 
