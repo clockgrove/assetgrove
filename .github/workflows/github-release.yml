@@ -3,11 +3,9 @@ name: GitHub release
 # Makes a GitHub Release from a successful release.yml run on main, attaching that run's verified
 # tarballs, their sha256 files and their attestations, so the files on the Release are the ones the
 # run built, attested and tested on three systems (and, for a final release, the ones on npm).
-# Dispatched by hand. docs/release.md is the guide.
-#   prerelease: tags v<version>-rc.<n> (the next n) at the run's commit; refused once v<version> exists.
-#   final: tags v<version> at the run's commit and marks it latest; refused unless every attached
-#   tarball's name@version is on npm.
-# <version> is core's: a run must include core's tarball.
+# Dispatched by hand. docs/release.md is the guide. It tags v<version> (core's version: a run must
+# include core's tarball) at the run's commit and marks the Release latest. Before 1.0.0 the Release is
+# how a version ships; from 1.0.0 on it is refused unless every attached name@version is on npm.
 on:
   workflow_dispatch:
     inputs:
@@ -15,12 +13,6 @@ on:
         description: The release.yml run whose verified tarballs to attach (its id from the run's URL)
         required: true
         type: string
-      kind:
-        description: A release candidate, or the final release once its tarballs are on npm
-        required: true
-        type: choice
-        options: [prerelease, final]
-        default: prerelease
 
 concurrency:
   group: github-release
@@ -41,7 +33,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       RUN_ID: ${{ inputs.run_id }}
-      KIND: ${{ inputs.kind }}
     steps:
       - name: Check the release run
         id: run
@@ -75,8 +66,8 @@ jobs:
             ver=$(tar -xzOf "$tgz" package/package.json | jq -r .version)
             echo "$name@$ver $(basename "$tgz")"
             [ "$name" = @clockgrove/assetgrove ] && version=$ver
-            if [ "$KIND" = final ] && [ "$(npm view "$name@$ver" version 2>/dev/null)" != "$ver" ]; then
-              echo "$name@$ver is not on npm; publish it before the final release"; exit 1
+            if [ "${ver%%.*}" -ge 1 ] && [ "$(npm view "$name@$ver" version 2>/dev/null)" != "$ver" ]; then
+              echo "$name@$ver is not on npm; from 1.0.0 on, publish it before its Release"; exit 1
             fi
           done
           [ -n "$version" ] || { echo "run $RUN_ID has no core tarball; a GitHub Release is named for core's version"; exit 1; }
@@ -89,27 +80,19 @@ jobs:
           SERVER: ${{ github.server_url }}
         run: |
           set -euo pipefail
-          final_tag="v$VERSION"
-          final_ref=$(gh api "repos/$REPO/git/matching-refs/tags/$final_tag" --jq ".[] | select(.ref == \"refs/tags/$final_tag\") | .object.sha")
-          run_url="$SERVER/$REPO/actions/runs/$RUN_ID"
-          if [ "$KIND" = prerelease ]; then
-            [ -z "$final_ref" ] || { echo "$final_tag already exists: $VERSION is released"; exit 1; }
-            n=$(gh api "repos/$REPO/git/matching-refs/tags/$final_tag-rc." --jq '.[].ref' \
-              | sed -nE "s#^refs/tags/$final_tag-rc\.([0-9]+)\$#\1#p" | sort -n | tail -1)
-            n=$(( ${n:-0} + 1 ))
-            tag="$final_tag-rc.$n"
-            title="Assetgrove $VERSION release candidate $n"
-            notes="Release candidate $n for Assetgrove $VERSION, at $SHA. It is not on npm. The attached tarballs are the ones [release run $RUN_ID]($run_url) built, attested and tested on Linux, macOS and Windows. Check one with \`gh attestation verify <tarball> --repo $REPO\`, and install it with \`npm install ./<tarball>\`."
-            flags=(--prerelease)
-          else
-            if [ -n "$final_ref" ] && [ "$final_ref" != "$SHA" ]; then
-              echo "$final_tag points at $final_ref, not the run's commit $SHA"; exit 1
-            fi
-            tag="$final_tag"
-            title="Assetgrove $VERSION"
-            notes="Assetgrove $VERSION on npm: \`npm install @clockgrove/assetgrove@$VERSION\`. The attached tarballs are the files published to npm, built, attested and tested on Linux, macOS and Windows by [release run $RUN_ID]($run_url). Check one with \`gh attestation verify <tarball> --repo $REPO\`."
-            flags=(--latest)
+          tag="v$VERSION"
+          ref=$(gh api "repos/$REPO/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
+          if [ -n "$ref" ] && [ "$ref" != "$SHA" ]; then
+            echo "$tag points at $ref, not the run's commit $SHA"; exit 1
           fi
+          run_url="$SERVER/$REPO/actions/runs/$RUN_ID"
+          if [ "${VERSION%%.*}" -ge 1 ]; then
+            install="On npm: \`npm install @clockgrove/assetgrove@$VERSION\`."
+          else
+            install="Not on npm: install a tarball with \`npm install ./<tarball>\`."
+          fi
+          title="Assetgrove $VERSION"
+          notes="Assetgrove $VERSION, at $SHA. $install The attached tarballs were built, attested and tested on Linux, macOS and Windows by [release run $RUN_ID]($run_url). Check one with \`gh attestation verify <tarball> --repo $REPO\`."
           gh release create "$tag" -R "$REPO" --target "$SHA" --title "$title" --notes "$notes" \
-            --generate-notes "${flags[@]}" assets/*
+            --generate-notes --latest assets/*
           echo "created $tag"

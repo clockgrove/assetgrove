@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { VERSION } from "../scripts/gate.ts";
 import {
   defaultRunner,
   listPacks,
@@ -309,8 +310,8 @@ test("every pack in this repository has its own test/package.test.ts and its tar
       `${pack.dir} has no test/package.test.ts for release's verify job`,
     );
     assert.ok(
-      publish.evidence.includes(`${pack.name}@${pack.version}`),
-      `the publish entry does not name ${pack.name}@${pack.version}`,
+      publish.evidence.includes(`${pack.name}@${VERSION}`),
+      `the publish entry does not name ${pack.name}@${VERSION}`,
     );
   }
 });

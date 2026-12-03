@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-tiles",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "description": "Terrain tile sets for Assetgrove: corner-16 sets between two terrains as one sheet, with exact grid and seam-class checks.",
   "keywords": [
     "assetgrove",
@@ -49,7 +49,7 @@
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^1.0.0"
+    "@clockgrove/assetgrove": "^0.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
