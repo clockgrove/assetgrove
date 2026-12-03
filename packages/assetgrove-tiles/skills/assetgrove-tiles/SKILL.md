@@ -30,7 +30,7 @@ Name the two terrains in the spec, `lower` and `upper`:
 }
 ```
 
-Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. The output is one image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table. The pack generates with one `tiles:atlas` call (role `image`) given a template reference: the cell table drawn in dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. It scales the image to fit `4 * tileSize` square, centred, and applies the profile's alpha and colour rule. Routes: settings `routes["tiles:atlas"]` and `routes["tiles:seams"]`, else roles `image` and `decisions`.
+Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. The output is one image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table. The pack generates with one `tiles:atlas` call (role `image`) given a template reference: the cell table drawn in dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. It scales the image to fit `4 * tileSize` square, centred, and applies the profile's alpha and colour rule. Routes: settings `routes["tiles:atlas"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]`, else roles `image`, `decisions` and `vision`.
 
 ## Make object tiles
 
@@ -40,7 +40,7 @@ Nine unrelated objects for a top-down or isometric game, one per cell, as one sh
 { "kind": "tiles:objects", "assetId": "garden-things", "fields": { "objects": ["a wooden crate", "a clay pot", "a round bush", "a grey rock", "a tree stump", "a signpost", "a log", "a flower bed", "a lantern"] } }
 ```
 
-Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`. One `tiles:objects` call (role `image`) draws them on a flat `#ff00ff` background; the background is made transparent, the sheet fitted to 3 × 3 cells of `tileSize` (layout `none`, so the Godot tile-set export takes it) and the profile's alpha and colour rule applied. `tiles:grid` (every cell drawn), `tiles:palette` and `tiles:in-cell` filter it. For pixel art, put the look in the bible's style notes and use a palette profile. Route: settings `routes["tiles:objects"]`, else role `image`.
+Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`. One `tiles:objects` call (role `image`) draws them on a flat `#ff00ff` background; the background is made transparent, the sheet fitted to 3 × 3 cells of `tileSize` (layout `none`, so the Godot tile-set export takes it) and the profile's alpha and colour rule applied. `tiles:grid` (every cell drawn), `tiles:palette` and `tiles:in-cell` filter it. For pixel art, put the look in the bible's style notes and use a palette profile. Routes: settings `routes["tiles:objects"]` and `routes["tiles:labels"]`, else roles `image` and `vision`.
 
 - Nine objects, no other count: another is refused at plan (exit 2 `invalid_input`). For more, make more sheets.
 - This shape is the one qualified on real routes: `openai/gpt-image-2` (the `image` default) and `bfl/flux-2-pro`, at 16 px cells. On another model or cell size it is unmeasured; the checks still filter what misses the grid.
