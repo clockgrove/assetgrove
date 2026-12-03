@@ -1083,7 +1083,7 @@ test("a generated sheet's labels reach Godot only as a person corrected and conf
       // Headless settings do not confirm labels: the pick waits for a person.
       const asked = await project.cli([...args, "--json"]);
       assert.equal(asked.code, 8, asked.stderr + asked.stdout);
-      const { id } = (asked.json?.["error"] as { confirmation: { id: string } }).confirmation;
+      const { id } = (asked.json!["error"] as { confirmation: { id: string } }).confirmation;
       const confirmed = await project.run(
         "confirm",
         { id },
