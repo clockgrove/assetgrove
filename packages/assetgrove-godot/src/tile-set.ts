@@ -121,12 +121,18 @@ export function terrainAtlas(ctx: PresetContext): TerrainAtlas {
       `the preset ${TILE_SET_PRESET} hands off a ${TILES_KIND} asset whose output.fields.layout is ${CORNER16_LAYOUT}, not a ${String(spec["kind"])} asset with layout ${String(output["layout"])}`,
     );
   const block = record(ctx.profile.kinds?.[TILES_KIND]);
-  const tileSize = output["grid"] === undefined ? block["tileSize"] : gridTileSize(output["grid"]);
+  // A record without a grid carries its own tileSize; the profile's is the last resort.
+  const tileSize =
+    output["grid"] !== undefined
+      ? gridTileSize(output["grid"])
+      : posInt(output["tileSize"])
+        ? output["tileSize"]
+        : block["tileSize"];
   const terrains = record(spec["terrains"] ?? output["terrains"]);
   const { assetId, path } = { assetId: spec["assetId"], path: output["path"] };
   if (!posInt(tileSize))
     throw new GodotInputError(
-      `the ${TILES_KIND} asset declares no tile size (output.fields.grid or kinds["${TILES_KIND}"].tileSize)`,
+      `the ${TILES_KIND} asset declares no tile size (output.fields.grid, output.fields.tileSize or kinds["${TILES_KIND}"].tileSize)`,
     );
   if (!named(terrains["lower"]) || !named(terrains["upper"]))
     throw new GodotInputError(
