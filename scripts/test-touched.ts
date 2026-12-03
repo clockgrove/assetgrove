@@ -1,11 +1,12 @@
-// Pendulum's local validation: `pnpm test:touched` runs only the test files this branch changed;
+// Pendulum's local validation: `pnpm test:touched` runs only the core test files this branch changed;
 // `pnpm test:touched <file>...` runs the files named, so a reviewer reply settles a finding by
-// naming one. The whole suite runs in CI on Linux, never here (owner decision 2026-11-28: per-change
+// naming one. A named pack test (`packages/<dir>/test/...`) runs in its pack's directory, as the
+// pack's own `pnpm test` runs it, since its imports resolve only there. The whole suite runs in CI on Linux, never here (owner decision 2026-11-28: per-change
 // checks stay light). The branch's base is PENDULUM_BASE_SHA when it is an ancestor of HEAD, else
 // the merge-base with origin/main; uncommitted changes count too.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The core test files among changed paths, either suite: `.test.ts` files under test/ that still exist. */
@@ -16,6 +17,29 @@ export function touchedTests(
   return [...new Set(paths)]
     .filter((path) => /^test\/.+\.test\.ts$/u.test(path) && exists(path))
     .sort();
+}
+
+/** One test run: core's files through `scripts/test.ts` at the root, or one pack's files in its directory. */
+export interface TestRun {
+  /** The pack's directory, `packages/<dir>`; absent for core. */
+  pack?: string;
+  /** Paths relative to where the run starts. */
+  files: string[];
+}
+
+/** Named test files grouped into runs: core's first, then each pack's, in name order. */
+export function testRuns(files: readonly string[]): TestRun[] {
+  const core: string[] = [];
+  const packs = new Map<string, string[]>();
+  for (const file of [...new Set(files)].sort()) {
+    const match = /^(packages\/[^/]+)\/(.+)$/u.exec(file.split("\\").join("/"));
+    if (match === null) core.push(file);
+    else packs.set(match[1]!, [...(packs.get(match[1]!) ?? []), match[2]!]);
+  }
+  return [
+    ...(core.length > 0 ? [{ files: core }] : []),
+    ...[...packs].map(([pack, packFiles]) => ({ pack, files: packFiles })),
+  ];
 }
 
 function git(args: string[]): string | undefined {
@@ -48,6 +72,28 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     process.exit(0);
   }
   console.log(`test:touched: ${files.join(" ")}`);
-  const run = spawnSync(process.execPath, ["scripts/test.ts", ...files], { stdio: "inherit" });
-  process.exit(run.status ?? 1);
+  let failed = false;
+  for (const run of testRuns(files)) {
+    if (run.pack === undefined) {
+      failed ||=
+        spawnSync(process.execPath, ["scripts/test.ts", ...run.files], { stdio: "inherit" })
+          .status !== 0;
+      continue;
+    }
+    // A pack installs its own locked dependencies (its own lockfile), as CI's pack legs do.
+    if (!existsSync(join(run.pack, "node_modules"))) {
+      const install = spawnSync("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], {
+        cwd: run.pack,
+        stdio: "inherit",
+        shell: process.platform === "win32",
+      });
+      if (install.status !== 0) {
+        failed = true;
+        continue;
+      }
+    }
+    const args = ["--conditions=assetgrove-source", "--test", ...run.files];
+    failed ||= spawnSync(process.execPath, args, { cwd: run.pack, stdio: "inherit" }).status !== 0;
+  }
+  process.exit(failed ? 1 : 0);
 }
