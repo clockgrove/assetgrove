@@ -30,7 +30,8 @@ import {
 } from "../../metadata.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
 import { ktx2Problem, ktx2Texture, texturesOf } from "../../image/ktx2.ts";
-import { callsSha256 } from "../../library/canonical.ts";
+import type { Ktx2Settings } from "../../image/ktx2.ts";
+import { callsSha256, sha256Hex } from "../../library/canonical.ts";
 import { lookup } from "../../template.ts";
 import type { Provenance } from "../../types.ts";
 import type { HandoffPreset, PresetContext, PresetFile, TargetRead } from "./index.ts";
@@ -55,9 +56,10 @@ const options = z.strictObject({
     .refine((f) => new Set(f).size === f.length, { message: "must not repeat a format" })
     .default(["png"]),
 });
-type Options = z.infer<typeof options>;
+export type AtlasPackOptions = z.infer<typeof options>;
+type Options = AtlasPackOptions;
 
-interface Frame {
+export interface Frame {
   name: string;
   pixels: Raster;
   duration?: number;
@@ -175,6 +177,8 @@ const indexDoc = z.object({
       image: z.string(),
       ktx2: z.string().optional(),
       repackSource: z.string().optional(),
+      // The sha256 of each page file as written (signed), by file name; absent before #731.
+      checksums: z.record(z.string(), z.string()).optional(),
       size: z.object({ w: z.number().int(), h: z.number().int() }),
       frames: z.array(
         z.object({
@@ -214,7 +218,7 @@ const indexDoc = z.object({
     })
     .default({ sources: {}, sprites: {} }),
 });
-type IndexDoc = z.infer<typeof indexDoc>;
+export type IndexDoc = z.infer<typeof indexDoc>;
 
 async function readIndex(index: string, read: TargetRead): Promise<IndexDoc | undefined> {
   const bytes = await read(index);
@@ -338,6 +342,168 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
   return sprites;
 }
 
+/** The KTX2 page of page `n`, when `formats` delivers KTX2. */
+const ktx2Pages = (opts: Options, n: number) =>
+  opts.formats.includes("ktx2") ? [ktx2PageOf(opts.index, n)] : [];
+
+/** A problem found reading an atlas back: the file it is in, a code, and the frame it names. */
+export interface AtlasProblem {
+  /** The file, relative to the target, with `/`. */
+  file: string;
+  code:
+    | "index_missing"
+    | "index_invalid"
+    | "page_missing"
+    | "page_invalid"
+    | "page_checksum_missing"
+    | "page_checksum_mismatch"
+    | "ktx2_missing"
+    | "ktx2_invalid"
+    | "frame_outside_page"
+    | "frame_hash_mismatch";
+  /** The frame the problem is about, when it is about one. */
+  reference?: string;
+  problem: string;
+}
+
+/** An atlas-pack index read back with its pages. */
+export interface AtlasRead {
+  /** The index; undefined when it is missing or not an atlas-pack index. */
+  doc?: IndexDoc;
+  /** Each frame's pixels and duration as its page holds them, by frame name. */
+  frames: Map<string, Frame>;
+  problems: AtlasProblem[];
+}
+
+/**
+ * Reads an atlas-pack index and every page it names back (the preset's check and `atlas check`):
+ * each page file hashes to the index's `checksums`, the PNG page decodes at its `size` within
+ * `maxSize`, `image`, `ktx2` and `repackSource` name the pages `formats` says, each KTX2 page
+ * decodes within the error of its PNG page, and each frame lies inside its page and hashes to its
+ * `sha256`. Offline: no keys, no network.
+ */
+export async function readAtlas(
+  opts: Options,
+  ktx2: Ktx2Settings,
+  read: TargetRead,
+): Promise<AtlasRead> {
+  const file = opts.index;
+  const frames = new Map<string, Frame>();
+  const problems: AtlasProblem[] = [];
+  const add = (at: string, code: AtlasProblem["code"], problem: string, reference?: string) =>
+    problems.push({ file: at, code, problem, ...(reference !== undefined && { reference }) });
+  const bytes = await read(file);
+  if (bytes === undefined) {
+    add(file, "index_missing", `${file} is missing`);
+    return { frames, problems };
+  }
+  const parsed = indexDoc.safeParse(safeJson(bytes));
+  if (!parsed.success) {
+    add(file, "index_invalid", `${file} is not an atlas-pack index`);
+    return { frames, problems };
+  }
+  const doc = parsed.data;
+  const checksum = (n: number, path: string, content: Uint8Array) => {
+    const name = posix.basename(path);
+    const want = doc.textures[n]?.checksums?.[name];
+    if (want === undefined)
+      add(path, "page_checksum_missing", `${file} records no checksum for ${name}`);
+    else if (want !== sha256Hex(content))
+      add(path, "page_checksum_mismatch", `${path} is not the file ${file} records`);
+  };
+  for (const [n, texture] of doc.textures.entries()) {
+    const path = pageOf(file, n);
+    const png = await read(path);
+    let page: Raster;
+    try {
+      if (png === undefined) throw new Error("missing");
+      page = decodePng(png);
+    } catch {
+      if (png === undefined)
+        add(path, "page_missing", `${file} names the page ${path}, which is missing`);
+      else add(path, "page_invalid", `${file} names the page ${path}, which is not a PNG`);
+      continue;
+    }
+    checksum(n, path, png);
+    const wantImage = imageOf(file, n, opts.formats);
+    if (texture.image !== wantImage)
+      add(file, "index_invalid", `${file} names ${texture.image} as page ${n}, not ${wantImage}`);
+    const wantSource = opts.formats.includes("png") ? undefined : posix.basename(path);
+    if (texture.repackSource !== wantSource)
+      add(
+        file,
+        "index_invalid",
+        `${file} gives page ${n} the repackSource ${texture.repackSource}, not ${wantSource}`,
+      );
+    for (const ktxPath of ktx2Pages(opts, n)) {
+      if (texture.ktx2 !== posix.basename(ktxPath))
+        add(
+          file,
+          "index_invalid",
+          `${file} does not name ${posix.basename(ktxPath)} as page ${n}'s ktx2`,
+        );
+      const ktx = await read(ktxPath);
+      if (ktx === undefined) add(ktxPath, "ktx2_missing", `${ktxPath} is missing`);
+      else {
+        checksum(n, ktxPath, ktx);
+        const problem = await ktx2Problem(ktxPath, ktx, page, ktx2).catch(
+          (e: unknown) =>
+            `${ktxPath} does not decode: ${e instanceof Error ? e.message : String(e)}`,
+        );
+        if (problem !== undefined) add(ktxPath, "ktx2_invalid", problem);
+      }
+    }
+    if (page.width !== texture.size.w || page.height !== texture.size.h)
+      add(
+        path,
+        "page_invalid",
+        `${path} is ${page.width}x${page.height}, not the ${texture.size.w}x${texture.size.h} the index says`,
+      );
+    if (page.width > opts.maxSize || page.height > opts.maxSize)
+      add(
+        path,
+        "page_invalid",
+        `${path} is ${page.width}x${page.height}, larger than the page limit ${opts.maxSize}`,
+      );
+    for (const f of texture.frames) {
+      const { x, y, w, h } = f.frame;
+      if (x + w > page.width || y + h > page.height) {
+        add(
+          path,
+          "frame_outside_page",
+          `${file} has the frame ${f.filename} outside its page ${path}`,
+          f.filename,
+        );
+        continue;
+      }
+      const pixels = crop(page, x, y, w, h);
+      if (f.sha256 !== pixelHash(pixels))
+        add(
+          path,
+          "frame_hash_mismatch",
+          `${file} records other pixels for ${f.filename} than ${path} holds`,
+          f.filename,
+        );
+      frames.set(f.filename, {
+        name: f.filename,
+        pixels,
+        ...(f.duration !== undefined && { duration: f.duration }),
+      });
+    }
+  }
+  return { doc, frames, problems };
+}
+
+/** The atlas-pack options of a profile's `handoff` entry, validated (exit 2 when they are not). */
+export function atlasPackOptions(entry: unknown): Options {
+  const parsed = options.safeParse(entry ?? {});
+  if (!parsed.success)
+    throw new InputError(
+      `the atlas-pack options are invalid: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+    );
+  return parsed.data;
+}
+
 export const atlasPackPreset: HandoffPreset<Options> = {
   name: "atlas-pack",
   optionsSchema: options,
@@ -452,80 +618,36 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     };
     return [...files, { path: opts.index, content: `${JSON.stringify(out, null, 2)}\n` }];
   },
+  seal(files, opts) {
+    const sums = new Map(
+      files.flatMap((f) =>
+        typeof f.content === "string" ? [] : [[f.path, sha256Hex(f.content)] as const],
+      ),
+    );
+    return files.map((f) => {
+      if (f.path !== opts.index || typeof f.content !== "string") return f;
+      const doc = JSON.parse(f.content) as { textures: Array<Record<string, unknown>> };
+      for (const [n, texture] of doc.textures.entries()) {
+        const paths = [pageOf(opts.index, n), ...ktx2Pages(opts, n)];
+        texture["checksums"] = Object.fromEntries(
+          paths.map((path) => [posix.basename(path), sums.get(path)]),
+        );
+      }
+      return { ...f, content: `${JSON.stringify(doc, null, 2)}\n` };
+    });
+  },
   async check(ctx, opts, _files, read) {
     const file = opts.index;
-    const bytes = await read(file);
-    if (bytes === undefined) return [`${file} is missing`];
-    const parsed = indexDoc.safeParse(safeJson(bytes));
-    if (!parsed.success) return [`${file} is not an atlas-pack index`];
-    const doc = parsed.data;
+    const back = await readAtlas(
+      opts,
+      texturesOf(ctx.profile as { textures?: unknown }).ktx2,
+      read,
+    );
+    const problems = back.problems.map((p) => p.problem);
+    if (back.doc === undefined) return problems;
+    const doc = back.doc;
     const mine = spriteOf(ctx);
-    const problems: string[] = [];
-    const found = new Map<string, { frame: Frame; texture: number }>();
-    for (const [n, texture] of doc.textures.entries()) {
-      const path = pageOf(file, n);
-      const png = await read(path);
-      let page: Raster;
-      try {
-        if (png === undefined) throw new Error("missing");
-        page = decodePng(png);
-      } catch {
-        problems.push(`${file} names the page ${path}, which is missing or not a PNG`);
-        continue;
-      }
-      const wantImage = imageOf(file, n, opts.formats);
-      if (texture.image !== wantImage)
-        problems.push(`${file} names ${texture.image} as page ${n}, not ${wantImage}`);
-      const wantSource = opts.formats.includes("png") ? undefined : posix.basename(path);
-      if (texture.repackSource !== wantSource)
-        problems.push(
-          `${file} gives page ${n} the repackSource ${texture.repackSource}, not ${wantSource}`,
-        );
-      if (opts.formats.includes("ktx2")) {
-        const ktxPath = ktx2PageOf(file, n);
-        if (texture.ktx2 !== posix.basename(ktxPath))
-          problems.push(`${file} does not name ${posix.basename(ktxPath)} as page ${n}'s ktx2`);
-        const ktx = await read(ktxPath);
-        if (ktx === undefined) problems.push(`${ktxPath} is missing`);
-        else {
-          const problem = await ktx2Problem(
-            ktxPath,
-            ktx,
-            page,
-            texturesOf(ctx.profile as { textures?: unknown }).ktx2,
-          );
-          if (problem !== undefined) problems.push(problem);
-        }
-      }
-      if (page.width !== texture.size.w || page.height !== texture.size.h) {
-        problems.push(
-          `${path} is ${page.width}x${page.height}, not the ${texture.size.w}x${texture.size.h} the index says`,
-        );
-      }
-      if (page.width > opts.maxSize || page.height > opts.maxSize) {
-        problems.push(
-          `${path} is ${page.width}x${page.height}, larger than the page limit ${opts.maxSize}`,
-        );
-      }
-      for (const f of texture.frames) {
-        const { x, y, w, h } = f.frame;
-        if (x + w > page.width || y + h > page.height) {
-          problems.push(`${file} has the frame ${f.filename} outside its page ${path}`);
-          continue;
-        }
-        const pixels = crop(page, x, y, w, h);
-        if (f.sha256 !== pixelHash(pixels))
-          problems.push(`${file} records other pixels for ${f.filename} than ${path} holds`);
-        found.set(f.filename, {
-          texture: n,
-          frame: {
-            name: f.filename,
-            pixels,
-            ...(f.duration !== undefined && { duration: f.duration }),
-          },
-        });
-      }
-    }
+    const found = back.frames;
     if (mine.strip) {
       const listed = doc.animations[mine.id];
       if (
@@ -537,7 +659,7 @@ export const atlasPackPreset: HandoffPreset<Options> = {
       }
     }
     for (const want of mine.frames) {
-      const got = found.get(want.name)?.frame;
+      const got = found.get(want.name);
       if (!got) problems.push(`${file} has no frame ${want.name}`);
       else {
         if (got.duration !== want.duration)

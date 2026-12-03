@@ -1,5 +1,6 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -343,4 +344,21 @@ test("a KTX2 page whose used area is not a multiple of 4 is padded and decodes w
   for (let y = 0; y < 8; y++)
     for (let x = 0; x < 13; x++) setPixel(art, x, y, getPixel(texture, x, y));
   assert.ok(rmse(art, png) <= 4);
+});
+
+test("the index records the sha256 of each PNG and KTX2 page as written, after signing", async () => {
+  const target = await dir();
+  const result = await writeToTarget(
+    handoff(target, "walk", 10, 16, { maxSize: 64, formats: ["png", "ktx2"] }),
+  );
+  assert.ok(result.contentCredentials?.files.includes("atlas/sprites-0.png"));
+  const [t] = (await readIndex(target)).textures;
+  const sha = async (name: string) =>
+    createHash("sha256")
+      .update(await readFile(join(target, "atlas", name)))
+      .digest("hex");
+  assert.deepEqual(t.checksums, {
+    "sprites-0.png": await sha("sprites-0.png"),
+    "sprites-0.ktx2": await sha("sprites-0.ktx2"),
+  });
 });
