@@ -145,7 +145,10 @@ test("pick --labels is a new request whenever the person changes the labels", as
   assert.equal(corrected.error?.code, "confirmation_required");
   assert.notEqual(corrected.error?.confirmation?.id, asked.error?.confirmation?.id);
   // headless settings and a pick delegation answer for no person: the labels still wait for one
-  project.writeSettings({ roles: { image: route }, delegation: { by: "dev:example", scopes: ["pick"] } });
+  project.writeSettings({
+    roles: { image: route },
+    delegation: { by: "dev:example", scopes: ["pick"] },
+  });
   const delegated = await pick();
   assert.equal(delegated.error?.code, "confirmation_required");
 });
