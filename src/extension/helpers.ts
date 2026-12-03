@@ -22,6 +22,10 @@ import {
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { isCutOut, sideBySide } from "../postprocess.ts";
 import { combineQa, deterministicChecks } from "../qa.ts";
+import { loopSeam } from "../animation/qa.ts";
+import { thresholdsFor } from "../animation/templates.ts";
+import type { Raster } from "../image/raster.ts";
+import type { TargetProfile } from "../types.ts";
 import {
   buildFramePrompt,
   buildStillPrompt,
@@ -75,6 +79,12 @@ export const qa = Object.freeze({
   isCutOut,
   /** The verdict of a candidate's reasons. */
   combine: combineQa,
+  /**
+   * Whether frames loop without a visible jump, measured as a character strip's `loop-seam` check:
+   * the last → first frame distance against the profile's `animation.thresholds`.
+   */
+  loopSeam: (frames: Raster[], threshold: number, profile?: Pick<TargetProfile, "animation">) =>
+    loopSeam(frames, threshold, thresholdsFor(profile)),
 });
 
 /** The bible-to-prompt compiler: the prompts core's own kinds send. */
