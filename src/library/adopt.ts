@@ -17,6 +17,7 @@ import type { ApprovalGate } from "../approvals.ts";
 import { digestOf } from "../confirm/records.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
+import { libraryOriginSchema, shownTerms, shownTermsText } from "../origin.ts";
 import {
   commitTargetWrite,
   prepareTargetWrite,
@@ -138,7 +139,8 @@ export interface AdoptRequestFiles {
  * sha256, the version it replaces, the original, the review record's head (design section 3.3) and,
  * as pick's does, the run that made the asset and the sha256 of the profile that drives the
  * hand-off, so a stored confirmation stops applying once the record gains a line or the run record
- * changes.
+ * changes. A third-party asset's request shows its origin's terms and its digest covers them, so
+ * the person who confirms the adopt confirms the terms (issue #683).
  */
 export function adoptRequest(
   asset: LoadedAsset,
@@ -149,6 +151,7 @@ export function adoptRequest(
 ): KindRequest {
   const current = currentVersion(asset.record)!;
   const head = recordHead(asset.record);
+  const terms = shownTerms(libraryOriginSchema.safeParse(asset.card.data["origin"]).data);
   const body = {
     command: "library adopt",
     asset: asset.assetId,
@@ -164,6 +167,7 @@ export function adoptRequest(
     profile: source.profile.name,
     profileSha256: source.profileSha256,
     head,
+    ...(terms !== undefined && { terms }),
   };
   const id = digestOf(body);
   const number = asset.record.versions.length;
@@ -172,7 +176,8 @@ export function adoptRequest(
     id,
     summary:
       `adopt the hand-edited ${asset.resource} as version ${number + 1} of ${asset.assetId} (sha256 ${edited.sha256}), replacing version ${number} (sha256 ${current.sha256}); ` +
-      `handed off by the profile ${source.profile.name} (sha256 ${source.profileSha256}) of the ${source.kind} ${source.run} (${source.record})`,
+      `handed off by the profile ${source.profile.name} (sha256 ${source.profileSha256}) of the ${source.kind} ${source.run} (${source.record})` +
+      (terms === undefined ? "" : `; ${shownTermsText(terms)}`),
     details: {
       asset: asset.assetId,
       card: body.card,
@@ -185,6 +190,7 @@ export function adoptRequest(
       profile: source.profile.name,
       profileSha256: source.profileSha256,
       lastAnnotation: head.last,
+      ...(terms !== undefined && { terms }),
       digest: id,
     },
     body,

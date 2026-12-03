@@ -19,6 +19,8 @@ import type { DigitalSourceType } from "../metadata.ts";
 import { AUDIO_ENGINE } from "../audio/engine.ts";
 import { AUDIO_IMPLEMENTATIONS } from "../audio/operations.ts";
 import { InputError } from "../errors.ts";
+import { parseOrigin } from "../origin.ts";
+import type { OriginRecord } from "../origin.ts";
 import { formatLine, readFormat } from "../formats.ts";
 import type { Raster } from "../image/raster.ts";
 import { sha256, sniffMediaType } from "../request.ts";
@@ -267,6 +269,11 @@ export interface OutputFile {
 export interface TransformRecord {
   generator: "transform";
   sourceDeclaration?: import("../metadata.ts").SourceDeclaration;
+  /**
+   * The third-party origin a source's own provenance (`<source>.provenance.json`) records, so its
+   * supplier's terms still apply to what is made from the outputs (issue #683).
+   */
+  origin?: OriginRecord;
   recipe?: { name?: string; description?: string };
   style: ResolvedStyle;
   sources: SourceFile[];
@@ -306,7 +313,16 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
   const sources: SourceFile[] = [];
   const items: ImageItem[] = [];
   const seen = new Set<string>();
+  let origin: OriginRecord | undefined;
   for (const path of options.inputs) {
+    const sourceOrigin = await thirdPartyOrigin(path);
+    if (sourceOrigin !== undefined) {
+      if (origin !== undefined && JSON.stringify(origin) !== JSON.stringify(sourceOrigin))
+        throw new InputError(
+          `refused: the sources come from different third parties (${origin.source} and ${sourceOrigin.source}); a transform record keeps one origin, so transform them apart`,
+        );
+      origin = sourceOrigin;
+    }
     let bytes: Uint8Array;
     try {
       bytes = new Uint8Array(await readFile(path));
@@ -415,6 +431,7 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
   }
   const record: TransformRecord = {
     generator: "transform",
+    ...(origin !== undefined && { origin }),
     ...(options.digitalSourceType !== undefined && {
       sourceDeclaration: sourceDeclaration(options.digitalSourceType),
     }),
@@ -433,6 +450,32 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
   };
   if (!options.dryRun) await writeFile(provenancePath, `${JSON.stringify(record, null, 2)}\n`);
   return { record, provenancePath, plannedFiles };
+}
+
+/**
+ * The third-party origin the provenance beside `path` records, if any. A provenance there that
+ * cannot be read as JSON, or whose origin does not parse, is refused: it may name a third party
+ * whose terms would otherwise be lost.
+ */
+async function thirdPartyOrigin(path: string): Promise<OriginRecord | undefined> {
+  const sidecar = `${path}.provenance.json`;
+  let text: string;
+  try {
+    text = await readFile(sidecar, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw new InputError(`cannot read ${sidecar}: ${(error as Error).message}`, { cause: error });
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new InputError(`cannot read ${sidecar}: ${(error as Error).message}`, { cause: error });
+  }
+  const origin = (value as { origin?: unknown } | null)?.origin;
+  if (origin === undefined) return undefined;
+  const parsed = parseOrigin(origin, `origin in ${sidecar}`);
+  return parsed.kind === "third-party" ? parsed : undefined;
 }
 
 function jsonMeta(meta: Record<string, unknown>): Record<string, unknown> | undefined {

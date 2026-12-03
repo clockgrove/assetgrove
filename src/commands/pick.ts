@@ -7,6 +7,7 @@ import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
 import { readRecordPath } from "../paths.ts";
 import { InputError } from "../errors.ts";
+import { shownTerms, shownTermsText } from "../origin.ts";
 import { pick } from "../handoff.ts";
 import {
   ProfileChangedError,
@@ -53,6 +54,8 @@ interface PickArgs {
  * request uses it and its path and hash enter the digest; any other difference throws a
  * ProfileChangedError (exit 2 `plan_changed`, issue #659). `loudness` is the developer settings'
  * `audio.loudness`, merged into the current profile only where the run's snapshot carries it.
+ * A candidate from third-party media shows its origin's terms, and the digest covers them, so the
+ * person who confirms the pick confirms the terms (issue #683).
  */
 export async function pickRequest(
   args: PickArgs,
@@ -145,6 +148,12 @@ export async function pickRequest(
       : undefined;
   if (args.duplicate === "existing-version" && selected === undefined)
     throw new InputError("choose a reported match with --existing-version <assetId>@<version>");
+  const terms = run.candidates
+    .filter((c) => args.candidate === undefined || c.id === args.candidate)
+    .flatMap((c) => {
+      const shown = shownTerms(c.provenance?.origin);
+      return shown === undefined ? [] : [{ candidate: c.id, ...shown }];
+    });
   const body = {
     command: "pick",
     run: runDir,
@@ -152,6 +161,7 @@ export async function pickRequest(
     inputs: { candidates: digestOf(run.candidates.map((c) => ({ id: c.id, sha256: c.sha256 }))) },
     target: resolve(target),
     candidate: args.candidate ?? null,
+    ...(terms.length > 0 && { terms }),
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
@@ -208,6 +218,7 @@ export async function pickRequest(
       (duplicates.length === 0
         ? ""
         : `; exact matches: ${duplicates.map((m) => `${m.candidate}: ${m.assetId} version ${m.version}`).join(", ")}; outcome ${args.duplicate ?? "decision-required"}`) +
+      terms.map((t) => `; candidate ${t.candidate}: ${shownTermsText(t)}`).join("") +
       (warning === undefined ? "" : `. Warning: ${warning}`),
     details: {
       run: runDir,
@@ -222,6 +233,7 @@ export async function pickRequest(
       ...(usage.length > 0 && { usage }),
       ...(outsideChange !== undefined && { outsideChange: true }),
       ...(unchecked.length > 0 && { licenceGrantUnchecked: unchecked }),
+      ...(terms.length > 0 && { terms }),
       ...(warning !== undefined && { warning }),
       ...(change !== undefined && { answers: change.answers }),
       ...(duplicates.length > 0 && {
