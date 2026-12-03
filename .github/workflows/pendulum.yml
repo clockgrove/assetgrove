@@ -42,6 +42,8 @@ env:
   PENDULUM_TIMEOUT_MINUTES: 240 # under 360 on hosted runners; mirrored in timeout-minutes below
   PENDULUM_AUTO_MERGE: "true"
   PENDULUM_REVIEW_POLICY: safety-only # one review round; only security, data-safety and state-safety findings hold a merge, the rest go to a follow-up issue (Pendulum owner, 2026-12-02)
+  PENDULUM_ALLOWED_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com # the Godot pack downloads its pinned Godot; every stage, on Actions and the cloud sandbox
+  PENDULUM_LOCAL_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com # the same hosts for local serve, read when serve starts
   PENDULUM_PUBLISH_TRANSCRIPTS: "false" # true: on a public repository the usage artifacts carry the agent's event stream and sessions readable by anyone signed in to GitHub; false seals them (docs/PRIVACY.md)
   PENDULUM_NOTIFY: kirkmarple-clockgrove#318831919 # login#id: the id pins the account (setup writes it)
   PENDULUM_SETUP: corepack enable
