@@ -708,8 +708,32 @@ async function runFamilyPresets(prepared: readonly PreparedTargetWrite[]): Promi
         ]),
       );
       sameFile([...last.writes.map(([path]) => path), ...libraryFiles(last.library)]);
+      if (last.storage !== undefined) addRestrictedFiles(last, last.storage, files);
     }
   }
+}
+
+/** A restricted asset's storage takes the binary files a families preset adds, as its own. */
+function addRestrictedFiles(
+  p: PreparedTargetWrite,
+  storage: NonNullable<PreparedTargetWrite["storage"]>,
+  files: ReadonlyArray<{ path: string; content: Uint8Array | string }>,
+): void {
+  const binary = files.filter((file) => typeof file.content !== "string");
+  const paths = binary.map((file) => targetPath(p.guard, file.path));
+  requireNotPublic(p.targetDir, p.gate.settings.storage ?? { repositories: {} }, paths);
+  const cardDir = dirname(p.library.cardPath);
+  const recorded = storage.field.files ?? [];
+  binary.forEach((file, i) => {
+    const path = storageRel(cardDir, paths[i]!);
+    const entry = { path, sha256: sha256(file.content as Uint8Array) };
+    const at = recorded.findIndex((f) => f.path === path);
+    if (at === -1) recorded.push(entry);
+    else recorded[at] = entry;
+    const rel = storageRel(p.targetDir, paths[i]!);
+    if (!storage.rels.includes(rel)) storage.rels.push(rel);
+  });
+  storage.field.files = recorded;
 }
 
 /** A provenance record as its own file holds it. */
@@ -1112,8 +1136,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
 /**
  * The asset's storage (src/storage.ts): the stricter of its origin's default and the level its card
  * already records. A restricted asset's files are every binary file the hand-off writes, each with
- * its sha256; before anything is written, one Git tracks in a repository the settings call public
- * is refused (exit 2 `restricted_media_public`). Undefined for a public asset.
+ * its sha256 (a families preset's are added when it runs); before anything is written, restricted
+ * media bound for a repository the settings call public is refused (exit 2
+ * `restricted_media_public`). Undefined for a public asset.
  */
 async function decideStorage(
   provenance: Provenance,

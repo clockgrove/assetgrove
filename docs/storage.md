@@ -16,7 +16,7 @@ A level only gets stricter. The card's recorded level counts only when it is str
 
 ## What is where
 
-A card records `storage: {level, files: [{path, sha256}]}` only for a restricted (`private` or `local`) asset; a card without it is public. The files are the asset's binary files: media, binary sidecars, binary preset files and C2PA sidecars. They stay at their library paths, so search, review and export read them unchanged on a machine that has them. Text files (the card, the provenance, the manifest) stay in Git, and the card's `storage.files` holds the checksums.
+A card records `storage: {level, files: [{path, sha256}]}` only for a restricted (`private` or `local`) asset; a card without it is public. The files are the asset's binary files: media, binary sidecars, binary preset files and C2PA sidecars. They stay at their library paths, so search, review and export read them unchanged on a machine that has them. A card that records no files yet (one handed off before it recorded `storage`, or one `storage set` restricts) takes its media and each binary file beside the card named after it or after the media (`<card name>.*`, `<resource>.*`). Each path is relative to the card and must stay inside the library: a `..`, `.` or empty segment, a backslash, a drive or an absolute path exits 2 `storage_path_unsafe`. Text files (the card, the provenance, the manifest) stay in Git, and the card's `storage.files` holds the checksums.
 
 Git ignores the binary files through a managed block in `<target>/.gitignore`:
 
@@ -45,12 +45,14 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 
 ## Commands
 
-- `storage set <asset> --level <level>` makes the asset's level stricter, lists its files in the card and adds them to the ignore block.
-- `storage push` checks each private asset's files against the card's sha256 and copies the new ones to the store. A file missing here exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, both before the store is touched. Private media to push with no `storage.store` exits 2 `storage_unset`; with none, nothing is pushed; a failed git step exits 2 `storage_failed`.
-- `storage fetch` writes the files that are missing here or differ from the card, after checking the store's copy against the card's sha256. A bad or absent copy exits 6 `storage_checksum` or `storage_missing` and writes nothing. Local assets are listed under `local` and not fetched.
+- `storage set <asset> --level <level>` makes the asset's level stricter, lists its files in the card and adds them to the ignore block. Setting `public` on a public asset changes nothing.
+- `storage push` checks each private asset's files against the card's sha256 and copies the new ones to the store. A file missing here exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, both before the store is touched. Private media to push with no `storage.store` exits 2 `storage_unset`; with none, nothing is pushed; a failed git step exits 2 `storage_failed`. A store that `repositories` calls public, or that is one of the target repository's remotes, exits 2 `restricted_media_public` before anything is copied.
+- `storage fetch` writes the files that are missing here or differ from the card, after checking the store's copy against the card's sha256. A bad or absent copy exits 6 `storage_checksum` or `storage_missing` and writes nothing, and so does a target repository the settings call public (exit 2 `restricted_media_public`). Local assets are listed under `local` and not fetched.
 
 A build with access runs `storage fetch` first, then reads the media as usual.
 
 ## Public repositories
 
-When the settings call the repository public and Git already tracks a restricted asset's file, hand-off refuses with exit 2 `restricted_media_public`, before any write. `doctor` reports the same files as `restricted-media-tracked`; the correction is `git rm --cached` and a commit, removing the file from published history too, and keeping it in the store with `storage push`.
+When the settings call the repository public, Assetgrove refuses to write restricted media into it: a hand-off of a private or local asset, and `storage fetch`, exit 2 `restricted_media_public` before any write. Hand such an asset off into a private repository instead.
+
+`doctor` reports restricted media that Git already tracks in a repository the settings call public as `restricted-media-tracked`. It derives the level as hand-off does, so a card that has not recorded `storage` yet is checked from its origin's terms. The correction is `git rm --cached` and a commit, removing the file from published history too, and keeping it in the store with `storage push`.

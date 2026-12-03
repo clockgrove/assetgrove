@@ -45,6 +45,7 @@ export const EXIT = {
   storage_level_looser: 2,
   storage_unset: 2,
   storage_failed: 2,
+  storage_path_unsafe: 2,
   cap_refused: 3,
   provider_limit_undeclared: 3,
   provider_limit_mismatch: 3,

@@ -8,8 +8,8 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, relative, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { gitReadOnlyEnv } from "./env.ts";
 import { InputError } from "./errors.ts";
@@ -69,7 +69,8 @@ export class StorageError extends InputError {
     | "storage_unset"
     | "storage_failed"
     | "storage_checksum"
-    | "storage_missing";
+    | "storage_missing"
+    | "storage_path_unsafe";
   readonly paths: string[];
   constructor(code: StorageError["code"], message: string, paths: string[] = []) {
     super(message);
@@ -106,16 +107,64 @@ export function readStorageField(value: unknown): StorageField | undefined {
 
 /**
  * The card's `storage` field: the stricter of the origin's default and the recorded level. A
- * restricted asset lists its files: the recorded ones, else its media alone.
+ * restricted asset lists its files: the recorded ones, else `files()` (its media and the binary
+ * files beside it, `assetFiles`).
  */
 export function storageField(
   origin: Pick<LibraryOrigin, "declaredKind" | "kind" | "terms"> | undefined,
   recorded: StorageField | undefined,
-  media: StoredFile,
+  files: () => StoredFile[],
 ): StorageField {
   const level = stricter(defaultLevel(origin), recorded?.level ?? "public");
   if (!isRestricted(level)) return { level };
-  return { level, files: recorded?.files?.length ? recorded.files : [media] };
+  return { level, files: recorded?.files?.length ? recorded.files : files() };
+}
+
+/** Whether bytes are text a hand-off writes as a string: UTF-8 with no NUL. */
+function isText(bytes: Uint8Array): boolean {
+  if (bytes.includes(0)) return false;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An asset's binary files, for a card that records none: its media (`resource`, with the card's
+ * locked sha256 when it is not here), then each binary file beside the card named after the card
+ * or the media (`<card name>.*`, `<resource>.*`: sidecars, renditions, preset images, `.c2pa`
+ * manifests). Text files (the card, provenance, review, manifests, `.import`) stay in Git.
+ */
+export function assetFiles(cardPath: string, resource: string, lockedSha256: string): StoredFile[] {
+  const dir = dirname(cardPath);
+  const stem = basename(cardPath).replace(/\.md$/, "");
+  const media = join(dir, ...resource.split("/"));
+  const files: StoredFile[] = [
+    {
+      path: resource,
+      sha256: existsSync(media) ? sha256(readFileSync(media)) : lockedSha256,
+    },
+  ];
+  let names: string[];
+  try {
+    names = readdirSync(dir).sort();
+  } catch {
+    names = [];
+  }
+  for (const name of names) {
+    if (name === resource || name.endsWith(".md") || name.endsWith(".json")) continue;
+    if (!name.startsWith(`${stem}.`) && !name.startsWith(`${resource}.`)) continue;
+    let bytes: Uint8Array;
+    try {
+      bytes = readFileSync(join(dir, name));
+    } catch {
+      continue;
+    }
+    if (!isText(bytes)) files.push({ path: name, sha256: sha256(bytes) });
+  }
+  return files;
 }
 
 /**
@@ -190,17 +239,48 @@ export function trackedOf(dir: string, paths: readonly string[]): string[] {
 }
 
 /**
- * Refuses (exit 2 `restricted_media_public`), before anything is written, restricted media Git
- * already tracks in a repository the settings call public: an ignore rule cannot take it out.
+ * Refuses (exit 2 `restricted_media_public`), before anything is written, to write restricted
+ * media into a repository the settings call public.
  */
 export function requireNotPublic(dir: string, settings: StorageSettings, paths: string[]): void {
   if (paths.length === 0 || !isPublicRepository(dir, settings)) return;
-  const tracked = trackedOf(dir, paths);
-  if (tracked.length > 0) {
+  throw new StorageError(
+    "restricted_media_public",
+    `refused: the settings call this repository public, and restricted media may not be written into it: ${paths.join(", ")}`,
+    paths,
+  );
+}
+
+/**
+ * Refuses (exit 2 `restricted_media_public`) a store the settings call public, or one that is a
+ * remote of the repository holding `dir`: private media would land where it is published.
+ */
+export function requirePrivateStore(store: string, dir: string, settings: StorageSettings): void {
+  const key = remoteKey(store);
+  const same = (url: string) => {
+    const other = remoteKey(url);
+    if (key !== undefined || other !== undefined) return key === other;
+    const local = (address: string) => resolve(dir, address.replace(/^file:\/\//i, ""));
+    return local(url) === local(store);
+  };
+  if (key !== undefined && visibilities(settings).get(key) === "public") {
     throw new StorageError(
       "restricted_media_public",
-      `refused: the settings call this repository public, and Git tracks restricted media ${tracked.join(", ")}; run git rm --cached on it, commit, and hand off again`,
-      tracked,
+      `refused: the settings call the store ${store} public; name a private repository in storage.store`,
+    );
+  }
+  const result = git(dir, ["config", "--get-regexp", "^remote\\..*\\.(url|pushurl)$"]);
+  const remotes =
+    result.status === 0
+      ? result.stdout
+          .split(/\r?\n/)
+          .filter((line) => line !== "")
+          .map((line) => line.slice(line.indexOf(" ") + 1))
+      : [];
+  if (remotes.some(same)) {
+    throw new StorageError(
+      "restricted_media_public",
+      `refused: the store ${store} is a remote of this repository; name a separate private repository in storage.store`,
     );
   }
 }
@@ -251,12 +331,33 @@ export interface ResolvedFile {
   sha256: string;
 }
 
-/** Each file of a card's `storage` field, resolved from the card's directory. */
-export function cardFiles(cardPath: string, field: StorageField): ResolvedFile[] {
-  return (field.files ?? []).map((file) => ({
-    abs: resolve(dirname(cardPath), ...file.path.split("/")),
-    sha256: file.sha256,
-  }));
+/**
+ * Each file of a card's `storage` field, resolved from the card's directory. A path with a `..`,
+ * `.` or empty segment, a backslash, a drive or an absolute start, or one that resolves outside `root`
+ * (the library root) exits 2 `storage_path_unsafe`: a card cannot point a fetch or push elsewhere.
+ */
+export function cardFiles(cardPath: string, field: StorageField, root: string): ResolvedFile[] {
+  return (field.files ?? []).map((file) => {
+    const segments = file.path.split("/");
+    const abs = resolve(dirname(cardPath), ...segments);
+    const inside = relative(resolve(root), abs);
+    if (
+      file.path.includes("\\") ||
+      file.path.includes(":") ||
+      file.path.includes("\0") ||
+      segments.some((s) => s === "" || s === "." || s === "..") ||
+      inside === "" ||
+      inside.startsWith("..") ||
+      isAbsolute(inside)
+    ) {
+      throw new StorageError(
+        "storage_path_unsafe",
+        `refused: ${cardPath} lists the storage file "${file.path}", which is not a path inside the library`,
+        [file.path],
+      );
+    }
+    return { abs, sha256: file.sha256 };
+  });
 }
 
 const STORE_BRANCH = "main";
@@ -361,19 +462,21 @@ export interface FetchResult {
 
 /**
  * Writes each file missing here, or here with other bytes, from the store, verified against its
- * sha256 first. A store object that does not match exits 6 `storage_checksum`, one the store lacks
+ * sha256 first; `beforeWrite` may refuse the paths before the store is touched. A store object that does not match exits 6 `storage_checksum`, one the store lacks
  * exits 6 `storage_missing`; either writes nothing.
  */
 export function fetchFromStore(
   store: () => string,
   stateDir: string,
   files: ResolvedFile[],
+  beforeWrite: (paths: string[]) => void = () => {},
 ): FetchResult {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
   );
   const needed = files.filter((f) => !present.includes(f));
   if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
+  beforeWrite(needed.map((f) => f.abs));
   const cache = syncStore(store(), stateDir);
   const absent = needed.filter((f) => !existsSync(objectPath(cache, f.sha256)));
   if (absent.length > 0) {

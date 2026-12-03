@@ -35,6 +35,7 @@ const DESIGN: Record<number, string[]> = {
     "storage_level_looser",
     "storage_unset",
     "storage_failed",
+    "storage_path_unsafe",
   ],
   3: ["cap_refused", "provider_limit_undeclared", "provider_limit_mismatch", "spend_hold"],
   4: ["provider_error"],

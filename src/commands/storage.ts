@@ -16,6 +16,7 @@ import { acquireLibraryLock } from "../runs/lock.ts";
 import {
   STORAGE_LEVELS,
   StorageError,
+  assetFiles,
   cardFiles,
   defaultLevel,
   fetchFromStore,
@@ -24,6 +25,8 @@ import {
   pushToStore,
   readStorageField,
   relPosix,
+  requireNotPublic,
+  requirePrivateStore,
   requireStore,
   stricter,
   trackedOf,
@@ -76,12 +79,18 @@ function restricted(state: LibraryState): Array<{
     const field = readStorageField(asset.card?.parsed.data["storage"]);
     return field === undefined || !isRestricted(field.level)
       ? []
-      : [{ id: asset.id, level: field.level, files: cardFiles(asset.cardPath, field) }];
+      : [
+          {
+            id: asset.id,
+            level: field.level,
+            files: cardFiles(asset.cardPath, field, state.config.root),
+          },
+        ];
   });
 }
 
-function storeOf(ctx: RunContext): string {
-  return requireStore(ctx.settings.storage ?? { repositories: {} });
+function storageSettings(ctx: RunContext) {
+  return ctx.settings.storage ?? { repositories: {} };
 }
 
 export const storageSetCommand = defineCommand<SetArgs>({
@@ -141,15 +150,16 @@ call, no spend.`,
         );
       }
       let tracked: string[] = [];
-      if (wanted !== current || recorded?.level !== wanted) {
+      // A public asset records no storage field: setting public on one changes nothing.
+      if (isRestricted(wanted) && recorded?.level !== wanted) {
         const lock = card.data["lock"] as { sha256?: string } | undefined;
         const field: StorageField = {
           level: wanted,
           files: recorded?.files?.length
             ? recorded.files
-            : [{ path: String(card.data["resource"]), sha256: String(lock?.sha256 ?? "") }],
+            : assetFiles(asset.cardPath, String(card.data["resource"]), String(lock?.sha256 ?? "")),
         };
-        const files = cardFiles(asset.cardPath, field);
+        const files = cardFiles(asset.cardPath, field, state.config.root);
         ignoreRestricted(
           targetDir,
           files.map((f) => relPosix(targetDir, f.abs)),
@@ -189,14 +199,20 @@ export const storagePushCommand = defineCommand<StorageArgs>({
 storage.files lists against its sha256 and copies it to the store (settings storage.store, a Git
 repository's address) as sha256/<hex> on the store's main branch, then commits and pushes; a clone
 is kept under <stateDir>/storage. Local assets are never copied. With private media and no store
-named it exits 2 storage_unset; a file missing here exits 6 storage_missing, one whose bytes differ from the card
+named it exits 2 storage_unset; a store the settings' storage.repositories call public, or one that
+is a remote of the target's repository, exits 2 restricted_media_public; a file missing here exits 6 storage_missing, one whose bytes differ from the card
 exits 6 storage_checksum, both before the store is touched; a git step that fails exits 2
 storage_failed. Returns pushed (the sha256 of each new object) and assets. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const store = () => storeOf(ctx);
     const { targetDir, profile } = await open(args);
+    const settings = storageSettings(ctx);
+    const store = () => {
+      const address = requireStore(settings);
+      requirePrivateStore(address, targetDir, settings);
+      return address;
+    };
     const assets = restricted(await readLibrary(profile, targetDir)).filter(
       (a) => a.level === "private",
     );
@@ -222,18 +238,20 @@ storage.files lists that is missing here, or here with other bytes, from the sto
 storage.store), after checking the store's copy against the card's sha256. A copy that does not
 match exits 6 storage_checksum, a file the store lacks exits 6 storage_missing, and either writes
 nothing. Local assets are listed under local and not fetched: only the machine that made them has
-them. Media to fetch with no store named exits 2 storage_unset. Returns fetched and present (paths relative to the
+them. Media to fetch with no store named exits 2 storage_unset, and into a repository the settings
+call public exits 2 restricted_media_public, before anything is written. Returns fetched and present (paths relative to the
 target), and local. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "target" },
   async run(args, ctx) {
-    const store = () => storeOf(ctx);
     const { targetDir, profile } = await open(args);
+    const settings = storageSettings(ctx);
     const assets = restricted(await readLibrary(profile, targetDir));
     const result = fetchFromStore(
-      store,
+      () => requireStore(settings),
       ctx.settings.stateDir,
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
+      (paths) => requireNotPublic(targetDir, settings, paths),
     );
     const rel = (abs: string) => relPosix(targetDir, abs);
     const local = assets.filter((a) => a.level === "local").map((a) => a.id);

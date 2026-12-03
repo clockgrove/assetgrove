@@ -1,6 +1,6 @@
-import { readStorageField } from "../storage.ts";
+import { assetFiles, isRestricted, readStorageField, storageField } from "../storage.ts";
 import type { StorageField } from "../storage.ts";
-import { libraryOriginSchema, originSchema, originSourceType } from "../origin.ts";
+import { libraryOriginSchema, originOf, originSchema, originSourceType } from "../origin.ts";
 import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../project-rules.ts";
 /**
  * Library maintenance (design sections 1.2, 1.4 and 4): `library check` compares the records
@@ -286,7 +286,9 @@ async function expectedFields(
     ...(data["kind"] === "music" && typeof data["form"] === "string" && { form: data["form"] }),
     ...(data["kind"] === "music" && typeof data["tempo"] === "number" && { tempo: data["tempo"] }),
     assetgrove: byMatch?.[1] ?? assetgroveVersion(),
-    ...storageInput(data["storage"]),
+    ...storageInput(data["storage"], originOf(provenance), () =>
+      assetFiles(asset.cardPath, resourceName, currentVersion(review.record)!.sha256),
+    ),
   });
   // A manifest outside the library root is not readable here; its card is the only projection.
   if (current.fields === undefined) {
@@ -299,10 +301,17 @@ async function expectedFields(
   return fields;
 }
 
-/** The card's recorded storage, kept when stricter than its origin's default (src/storage.ts). */
-function storageInput(value: unknown): { storage?: StorageField } {
-  const storage = readStorageField(value);
-  return storage === undefined ? {} : { storage };
+/**
+ * The card's storage: its recorded level, kept when stricter than its origin's default, and for a
+ * restricted asset its recorded files, else its media and the binary files beside it (src/storage.ts).
+ */
+function storageInput(
+  value: unknown,
+  origin: ReturnType<typeof originOf>,
+  files: () => ReturnType<typeof assetFiles>,
+): { storage?: StorageField } {
+  const storage = storageField(origin, readStorageField(value), files);
+  return isRestricted(storage.level) ? { storage } : {};
 }
 
 /** Reads every card and review record under the library root, with what is wrong with each. */

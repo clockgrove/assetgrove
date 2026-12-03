@@ -9,12 +9,15 @@ import { promisify } from "node:util";
 import { gitReadOnlyEnv } from "../env.ts";
 import { LFS_EXTENSIONS } from "../gitlfs.ts";
 import { readLibrary } from "../library/maintain.ts";
+import { libraryOriginSchema } from "../origin.ts";
 import {
+  assetFiles,
   cardFiles,
   isPublicRepository,
   isRestricted,
   readStorageField,
   relPosix,
+  storageField,
   trackedOf,
 } from "../storage.ts";
 import type { StorageSettings } from "../storage.ts";
@@ -110,8 +113,11 @@ export function sortFindings<T extends DoctorFinding>(findings: T[]): T[] {
 }
 
 /**
- * Restricted media Git tracks in a repository the settings call public (issue #684): each file a
- * private or local card's `storage.files` lists that `git ls-files` names.
+ * Restricted media Git tracks in a repository the settings call public (issue #684): each file of a
+ * private or local asset that `git ls-files` names. The level is derived as hand-off derives it:
+ * the stricter of the origin's default and the card's recorded level, so a card handed off before
+ * it recorded `storage` is checked too; its files are the recorded ones, else its media and the
+ * binary files beside it.
  */
 async function restrictedMediaFindings(
   profile: TargetProfile,
@@ -128,9 +134,31 @@ async function restrictedMediaFindings(
   }
   const findings: DoctorFinding[] = [];
   for (const asset of state.assets) {
-    const field = readStorageField(asset.card?.parsed.data["storage"]);
-    if (field === undefined || !isRestricted(field.level)) continue;
-    const files = cardFiles(asset.cardPath, field).map((file) => file.abs);
+    const data = asset.card?.parsed.data;
+    if (data === undefined || typeof data["resource"] !== "string") continue;
+    const origin = libraryOriginSchema.safeParse(data["origin"]);
+    const lock = data["lock"] as { sha256?: unknown } | undefined;
+    const beside = () =>
+      assetFiles(asset.cardPath, data["resource"] as string, String(lock?.sha256 ?? ""));
+    const field = storageField(
+      origin.success ? origin.data : undefined,
+      readStorageField(data["storage"]),
+      beside,
+    );
+    if (!isRestricted(field.level)) continue;
+    let files: string[];
+    try {
+      files = cardFiles(asset.cardPath, field, state.config.root).map((file) => file.abs);
+    } catch {
+      // A recorded path outside the library is not followed; the media beside the card still is.
+      try {
+        files = cardFiles(asset.cardPath, { ...field, files: beside() }, state.config.root).map(
+          (file) => file.abs,
+        );
+      } catch {
+        continue;
+      }
+    }
     for (const abs of trackedOf(root, files)) {
       const rel = relPosix(root, abs);
       findings.push({

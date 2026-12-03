@@ -343,10 +343,9 @@ export function machineFields(input: MachineInput): Record<string, unknown> {
     license: provenance.license,
     origin: originOf(provenance),
     ...storageEntry(
-      storageField(originOf(provenance), input.storage, {
-        path: input.resource,
-        sha256: current.sha256,
-      }),
+      storageField(originOf(provenance), input.storage, () => [
+        { path: input.resource, sha256: current.sha256 },
+      ]),
     ),
     lock: { sha256: current.sha256, bible: provenance.bibleVersion },
     ...(input.media !== undefined && { media: input.media }),
