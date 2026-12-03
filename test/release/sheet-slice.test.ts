@@ -134,6 +134,7 @@ test("a sheet with a transparent background slices too", () => {
   const raster: Raster = createRaster(sheet.raster.width, sheet.raster.height);
   raster.data.set(sheet.raster.data);
   const width = raster.width;
+  const ink = new Uint8Array(width * raster.height);
   for (const figure of sheet.figures) {
     const l = figure.labelBox;
     for (let y = l.y; y < l.y + l.height; y++) {
@@ -144,14 +145,13 @@ test("a sheet with a transparent background slices too", () => {
           (raster.data[i + 1] as number) - sheet.background[1],
           (raster.data[i + 2] as number) - sheet.background[2],
         );
-        if (d > 40) raster.data[i + 3] = 255;
-        else raster.data[i + 3] = sheet.alpha[y * width + x] ?? 0;
+        if (d > 40) ink[y * width + x] = 1;
       }
     }
   }
+  // Labels stay opaque; everything else takes the figures' coverage, so the background is clear.
   for (let p = 0; p < width * raster.height; p++) {
-    const inLabel = raster.data[p * 4 + 3] === 255 && sheet.alpha[p] === 0;
-    if (!inLabel) raster.data[p * 4 + 3] = sheet.alpha[p] ?? 0;
+    if (!ink[p]) raster.data[p * 4 + 3] = sheet.alpha[p] ?? 0;
   }
   const result = sliceSheet(raster);
   assert.equal(result.mode, "grid");
