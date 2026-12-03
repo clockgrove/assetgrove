@@ -155,8 +155,62 @@ export interface ViewCamera {
   /** Focal length in pixels. */
   focal: number;
   near: number;
+  /**
+   * True for a parallel projection: `focal` is then pixels per world unit, depth is the signed
+   * distance along `forward` from `eye`, and every view ray is `forward`.
+   */
+  parallel?: boolean;
   /** A world point's pixel position (x right, y down) and its depth along the view axis. */
   project(x: number, y: number, z: number): Vec;
+}
+
+/**
+ * A parallel (orthographic) camera: `pixelsPerUnit` pixels per world unit, looking along the turntable
+ * direction at `yawDeg` and `elevationDeg`, with the world point `pin` landing at pixel `at`.
+ */
+export function parallelCamera(options: {
+  sizePx: number;
+  yawDeg: number;
+  /** 0 side-on to 90 straight down. */
+  elevationDeg: number;
+  pixelsPerUnit: number;
+  pin: Vec;
+  /** Where `pin` lands: x right, y down, in pixels, continuous (pixel centres are at +0.5). */
+  at: [number, number];
+}): ViewCamera {
+  const elevation = (options.elevationDeg * Math.PI) / 180;
+  const yaw = (options.yawDeg * Math.PI) / 180;
+  const toEye: Vec = [
+    Math.sin(yaw) * Math.cos(elevation),
+    Math.sin(elevation),
+    Math.cos(yaw) * Math.cos(elevation),
+  ];
+  const forward: Vec = [-toEye[0], -toEye[1], -toEye[2]];
+  const right: Vec = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const up = cross(right, forward);
+  const eye: Vec = [options.pin[0], options.pin[1], options.pin[2]];
+  const focal = options.pixelsPerUnit;
+  const [atX, atY] = options.at;
+  return {
+    sizePx: options.sizePx,
+    eye,
+    forward,
+    right,
+    up,
+    focal,
+    near: Number.NEGATIVE_INFINITY,
+    parallel: true,
+    project(x, y, z) {
+      const dx = x - eye[0];
+      const dy = y - eye[1];
+      const dz = z - eye[2];
+      return [
+        atX + focal * (dx * right[0] + dy * right[1] + dz * right[2]),
+        atY - focal * (dx * up[0] + dy * up[1] + dz * up[2]),
+        dx * forward[0] + dy * forward[1] + dz * forward[2],
+      ];
+    },
+  };
 }
 
 /**
@@ -394,6 +448,35 @@ function shaderFor(options: RenderOptions, camera: ViewCamera): Shade {
   };
 }
 
+/** Projects one world point through the camera into slot `v` of the screen-space arrays. */
+function projectVertex(
+  camera: ViewCamera,
+  x: number,
+  y: number,
+  z: number,
+  v: number,
+  sx: Float64Array,
+  sy: Float64Array,
+  sz: Float64Array,
+): void {
+  if (camera.parallel) {
+    const q = camera.project(x, y, z);
+    sx[v] = q[0];
+    sy[v] = q[1];
+    sz[v] = q[2];
+    return;
+  }
+  const { eye, forward, right, up, focal } = camera;
+  const size = camera.sizePx;
+  const dx = x - eye[0];
+  const dy = y - eye[1];
+  const dz = z - eye[2];
+  const depth = dx * forward[0] + dy * forward[1] + dz * forward[2];
+  sz[v] = depth;
+  sx[v] = size / 2 + (focal * (dx * right[0] + dy * right[1] + dz * right[2])) / depth;
+  sy[v] = size / 2 - (focal * (dx * up[0] + dy * up[1] + dz * up[2])) / depth;
+}
+
 /** Renders one view of the model into an opaque RGBA raster. */
 export function renderView(glb: Glb, options: RenderOptions): Raster {
   return renderViewWithDepth(glb, options).raster;
@@ -418,6 +501,7 @@ export function renderViewWithDepth(
   const camera = options.camera ?? viewCamera(options);
   const unlit = options.unlit === true;
   const { eye, forward, right, up, focal, near } = camera;
+  const parallel = camera.parallel === true;
   const shade = shaderFor(options, camera);
   const tone = toneFor(options);
 
@@ -431,13 +515,16 @@ export function renderViewWithDepth(
     const sy = new Float64Array(count);
     const sz = new Float64Array(count);
     for (let v = 0; v < count; v++) {
-      const dx = prim.positions[v * 3]! - eye[0];
-      const dy = prim.positions[v * 3 + 1]! - eye[1];
-      const dz = prim.positions[v * 3 + 2]! - eye[2];
-      const z = dx * forward[0] + dy * forward[1] + dz * forward[2];
-      sz[v] = z;
-      sx[v] = size / 2 + (focal * (dx * right[0] + dy * right[1] + dz * right[2])) / z;
-      sy[v] = size / 2 - (focal * (dx * up[0] + dy * up[1] + dz * up[2])) / z;
+      projectVertex(
+        camera,
+        prim.positions[v * 3]!,
+        prim.positions[v * 3 + 1]!,
+        prim.positions[v * 3 + 2]!,
+        v,
+        sx,
+        sy,
+        sz,
+      );
     }
     const material = prim.material === undefined ? undefined : glb.json.materials?.[prim.material];
     const factor = material?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
@@ -490,13 +577,15 @@ export function renderViewWithDepth(
         p[i2 * 3 + 2]! - p[i0 * 3 + 2]!,
       ];
       const face = normalise(cross(e1, e2));
-      const toViewer: Vec = [eye[0] - p[i0 * 3]!, eye[1] - p[i0 * 3 + 1]!, eye[2] - p[i0 * 3 + 2]!];
+      const toViewer: Vec = parallel
+        ? [-forward[0], -forward[1], -forward[2]]
+        : [eye[0] - p[i0 * 3]!, eye[1] - p[i0 * 3 + 1]!, eye[2] - p[i0 * 3 + 2]!];
       const facing =
         face[0] * toViewer[0] + face[1] * toViewer[1] + face[2] * toViewer[2] >= 0 ? 1 : -1;
 
-      const iz0 = 1 / z0;
-      const iz1 = 1 / z1;
-      const iz2 = 1 / z2;
+      const iz0 = parallel ? 1 : 1 / z0;
+      const iz1 = parallel ? 1 : 1 / z1;
+      const iz2 = parallel ? 1 : 1 / z2;
       const invArea = 1 / area;
       const flat = !normals;
       let flatLight = 0;
@@ -511,7 +600,7 @@ export function renderViewWithDepth(
           const w2 = 1 - w0 - w1;
           if (w0 < 0 || w1 < 0 || w2 < 0) continue;
           const invZ = w0 * iz0 + w1 * iz1 + w2 * iz2;
-          const depth = 1 / invZ;
+          const depth = parallel ? w0 * z0 + w1 * z1 + w2 * z2 : 1 / invZ;
           const at = y * size + x;
           if (depth >= depthBuffer[at]!) continue;
           depthBuffer[at] = depth;
@@ -562,8 +651,8 @@ export function renderViewWithDepth(
             nx /= nl;
             ny /= nl;
             nz /= nl;
-            const kx = (px - size / 2) / focal;
-            const ky = -(py - size / 2) / focal;
+            const kx = parallel ? 0 : (px - size / 2) / focal;
+            const ky = parallel ? 0 : -(py - size / 2) / focal;
             const rx = forward[0] + right[0] * kx + up[0] * ky;
             const ry = forward[1] + right[1] * kx + up[1] * ky;
             const rz = forward[2] + right[2] * kx + up[2] * ky;
@@ -650,7 +739,8 @@ function drawFur(
 ): void {
   const fur = options.fur!;
   const size = options.sizePx;
-  const { eye, forward, right, up, focal, near } = camera;
+  const { eye, forward, near } = camera;
+  const parallel = camera.parallel === true;
   const shells = Math.max(1, Math.round(fur.shells ?? 16));
   const strandsPerUv = fur.strandsPerUv ?? 192;
   // Clumps span about six strands: soft, low-frequency variation in length, never per pixel.
@@ -716,13 +806,7 @@ function drawFur(
         const px = p[v * 3]! + (normals[v * 3]! * (1 - BEND) + comb[v * 3]! * BEND) * h;
         const py = p[v * 3 + 1]! + (normals[v * 3 + 1]! * (1 - BEND) + comb[v * 3 + 1]! * BEND) * h;
         const pz = p[v * 3 + 2]! + (normals[v * 3 + 2]! * (1 - BEND) + comb[v * 3 + 2]! * BEND) * h;
-        const dx = px - eye[0];
-        const dy = py - eye[1];
-        const dz = pz - eye[2];
-        const z = dx * forward[0] + dy * forward[1] + dz * forward[2];
-        sz[v] = z;
-        sx[v] = size / 2 + (focal * (dx * right[0] + dy * right[1] + dz * right[2])) / z;
-        sy[v] = size / 2 - (focal * (dx * up[0] + dy * up[1] + dz * up[2])) / z;
+        projectVertex(camera, px, py, pz, v, sx, sy, sz);
       }
 
       for (let tri = 0; tri + 2 < prim.indices.length; tri += 3) {
@@ -753,16 +837,14 @@ function drawFur(
         const gx = normals[i0 * 3]! + normals[i1 * 3]! + normals[i2 * 3]!;
         const gy = normals[i0 * 3 + 1]! + normals[i1 * 3 + 1]! + normals[i2 * 3 + 1]!;
         const gz = normals[i0 * 3 + 2]! + normals[i1 * 3 + 2]! + normals[i2 * 3 + 2]!;
-        const toViewer: Vec = [
-          eye[0] - p[i0 * 3]!,
-          eye[1] - p[i0 * 3 + 1]!,
-          eye[2] - p[i0 * 3 + 2]!,
-        ];
+        const toViewer: Vec = parallel
+          ? [-forward[0], -forward[1], -forward[2]]
+          : [eye[0] - p[i0 * 3]!, eye[1] - p[i0 * 3 + 1]!, eye[2] - p[i0 * 3 + 2]!];
         const facing = gx * toViewer[0] + gy * toViewer[1] + gz * toViewer[2] >= 0 ? 1 : -1;
 
-        const iz0 = 1 / z0;
-        const iz1 = 1 / z1;
-        const iz2 = 1 / z2;
+        const iz0 = parallel ? 1 : 1 / z0;
+        const iz1 = parallel ? 1 : 1 / z1;
+        const iz2 = parallel ? 1 : 1 / z2;
         const invArea = 1 / area;
         for (let y = minY; y <= maxY; y++) {
           const py = y + 0.5;
@@ -773,7 +855,7 @@ function drawFur(
             const w2 = 1 - w0 - w1;
             if (w0 < 0 || w1 < 0 || w2 < 0) continue;
             const invZ = w0 * iz0 + w1 * iz1 + w2 * iz2;
-            const depth = 1 / invZ;
+            const depth = parallel ? w0 * z0 + w1 * z1 + w2 * z2 : 1 / invZ;
             const at = y * size + x;
             if (depth >= depthBuffer[at]! || depth > furDepth[at]! + reach) continue;
             const b0 = (w0 * iz0) / invZ;

@@ -42,7 +42,7 @@ export interface StagedSource {
 }
 
 /** The union box of pixels with any alpha, over a strip of `count` frames of `width` x `height`. */
-function visibleUnion(strip: Raster, count: number, width: number, height: number) {
+export function visibleUnion(strip: Raster, count: number, width: number, height: number) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -1;

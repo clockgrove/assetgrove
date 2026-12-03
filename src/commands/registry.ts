@@ -51,6 +51,7 @@ import { spendCommand, spendReconcileCommand } from "./spend.ts";
 import { findCommand, searchIndexCommand, searchStatusCommand } from "./search.ts";
 import { requestChangeCommand } from "./request-change.ts";
 import { stageCommand } from "./stage.ts";
+import { renderSpriteCommand } from "./render-sprite.ts";
 import { stageSourceCommand } from "./stage-source.ts";
 import type { CommandSpec } from "./types.ts";
 import { varyCommand } from "./vary.ts";
@@ -66,6 +67,7 @@ export const commands: readonly CommandSpec[] = [
   materialsCommand,
   stageCommand,
   stageSourceCommand,
+  renderSpriteCommand,
   pickCommand,
   pickBatchCommand,
   intakeCommand,

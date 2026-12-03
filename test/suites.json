@@ -270,6 +270,7 @@
   { "file": "test/release/spend-regions.test.ts", "suite": "release" },
   { "file": "test/release/stability-adapter.test.ts", "suite": "release" },
   { "file": "test/release/stage-cutout.test.ts", "suite": "release" },
+  { "file": "test/release/render-sprite.test.ts", "suite": "release" },
   { "file": "test/release/stage-source.test.ts", "suite": "release" },
   { "file": "test/release/stage-style.test.ts", "suite": "release" },
   { "file": "test/release/startup-imports.test.ts", "suite": "release" },

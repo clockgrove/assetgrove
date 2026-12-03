@@ -95,6 +95,16 @@ Renders an editable Aseprite file as a staged strip, with no model call: the fra
 
 MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`.
 
+### `render-sprite`
+
+```text
+render-sprite --model <model.glb> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--json]
+```
+
+Renders a `.glb` with Assetgrove's own renderer at the camera the target profile's `camera` declares (parallel projection, `yawDeg`, `elevationDeg`, `pixelsPerUnit`, a fixed `light`), with no model call: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily` (a model without it exits 2 naming its clips), `frames.count` frames sampled evenly over the clip (else the clip's length over `frames.durationMs`). The profile's `style` applies (palette, crisp edges, binary alpha). The result is candidate `c1` of a run directory under `--runs`. A profile without a camera, or a model that does not fit the frame at the profile's scale, exits 2; the scale is never changed. The model's ground point (the centre of the base of its rest-pose bounds) falls at the spec's `anchor`, else where the model is centred in the frame, and is recorded as `fields.groundPoint` and `fields.anchor`. The provenance records `editableSource` (the model's path, sha256 and clip) and `pick` keeps that lineage. The source type is `--digital-source-type`, else the one the `.glb` embeds, else undeclared. The run is named from the model's bytes, spec, profile and source type. Spends nothing. See docs/rendered-sprites.md.
+
+MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digitalSourceType`.
+
 ### `pick`
 
 ```text
