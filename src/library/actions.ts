@@ -37,6 +37,7 @@ import {
   readText,
   scanLibrary,
   writeAtomic,
+  writeCredits,
   writeIfChanged,
   writeIndexes,
   writeLogs,
@@ -183,7 +184,7 @@ export interface AssetWrite {
 
 /**
  * Writes the review record (the commit point), then the card with its machine fields refreshed from
- * the record, each `index.md` from the library root down, and the folder's `log.md` when the folder
+ * the record, each `index.md` from the library root down, the credits report, and the folder's `log.md` when the folder
  * keeps one. `card` is the card to refresh (a card edit passes its edited card).
  */
 export async function writeAsset(
@@ -199,6 +200,8 @@ export async function writeAsset(
   if (await writeIfChanged(asset.cardPath, writeCard(card))) files.push(asset.cardPath);
   const { cards, unreadable } = scanLibrary(asset.config.root);
   files.push(...(await writeIndexes(asset.config, cards, unreadable)));
+  // The credits report lists the review status and reviewers, which every review action changes.
+  files.push(...(await writeCredits(asset.config, cards)));
   if (asset.config.log) {
     files.push(
       ...(await writeLogs(

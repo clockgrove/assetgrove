@@ -15,13 +15,16 @@ import type { TermsAnswer } from "../origin.ts";
 import { readStorageField } from "../storage.ts";
 import type { StorageLevel } from "../storage.ts";
 import { parseCard } from "./card.ts";
+import { isSummaryEntry } from "./summary.ts";
 import { escapeText } from "./folder.ts";
 import { libraryPath } from "./paths.ts";
 import type { FoundCard, LibraryConfig } from "./write.ts";
 
 export const CREDITS_JSON = "credits.report.json";
 export const CREDITS_MD = "credits.report.md";
-export const CREDITS_FORMAT = "assetgrove-credits/1";
+export const CREDITS_FORMAT = "assetgrove-credits/2";
+/** The format v0.3.1 wrote (#701): a committed one is rewritten, not reported (`library check`). */
+export const CREDITS_FORMAT_V1 = "assetgrove-credits/1";
 
 /** What a provider grants for the output of one or more of an asset's calls. */
 export interface CreditsGrant {
@@ -38,6 +41,31 @@ export interface CreditsSupplierTerms {
   modification: TermsAnswer;
   redistribution: TermsAnswer;
   reference: TermsAnswer;
+}
+
+/** Who or what made an asset: the provider and models of a generated one, else the person or supplier. */
+export type CreditsCreator =
+  | { type: "model"; provider: string | null; models: string[] }
+  | { type: "person"; name: string | null };
+
+/** The Assetgrove version and route that wrote the asset, each null when not recorded. */
+export interface CreditsTool {
+  assetgrove: string | null;
+  route: string | null;
+}
+
+/** One confirmation or approval of the current version, as the card's `verified` entry records it. */
+export interface CreditsReviewer {
+  /** `human:developer`, `process:headless:<operator>` or `process:delegated:<person>`. */
+  by: string;
+  method: string | null;
+  /** True when an agent confirmed under the person's delegation. */
+  delegated: boolean;
+}
+
+export interface CreditsReview {
+  status: "approved" | "rejected" | "changes-requested" | "pending" | null;
+  reviewers: CreditsReviewer[];
 }
 
 export interface CreditsAsset {
@@ -59,6 +87,19 @@ export interface CreditsAsset {
   /** The credit lines it requires, each once; empty when none is required. */
   attribution: string[];
   storage: StorageLevel;
+  /** Who or what made it; null when its origin is unknown. */
+  creator: CreditsCreator | null;
+  tool: CreditsTool;
+  review: CreditsReview;
+  /** The sha256 of the adopted version (the card's `lock`); null for a restricted asset or when none is recorded. */
+  sha256: string | null;
+  animationFamily: string | null;
+}
+
+export interface CreditsLicenseCount {
+  /** The licence a card declares; `""` when it declares none. */
+  license: string;
+  assets: number;
 }
 
 export interface CreditsReport {
@@ -66,6 +107,8 @@ export interface CreditsReport {
   game: string;
   /** Every credit line any asset requires, sorted, each once. */
   credits: string[];
+  /** The number of assets under each licence, sorted by licence. */
+  licenses: CreditsLicenseCount[];
   assets: CreditsAsset[];
 }
 
@@ -129,11 +172,10 @@ export function creditsAsset(
   const generated = origin?.kind === "ai-generated";
   const declared = origin?.declaredKind ?? origin?.kind;
   const kind = generated ? "ai-generated" : declared;
-  const route =
-    text(provenance?.["route"]) ??
-    /^assetgrove\/\S+ via (.*)$/.exec(
-      String((data["generated"] as { by?: unknown } | undefined)?.by ?? ""),
-    )?.[1];
+  const by = /^assetgrove\/(\S+) via (.*)$/.exec(
+    String((data["generated"] as { by?: unknown } | undefined)?.by ?? ""),
+  );
+  const route = text(provenance?.["route"]) ?? text(by?.[2]);
   const calls = Array.isArray(provenance?.["calls"]) ? (provenance["calls"] as unknown[]) : [];
   const callGrants = calls
     .map((c) => (c as { outputGrant?: unknown } | null)?.outputGrant)
@@ -152,6 +194,11 @@ export function creditsAsset(
   const models = Array.isArray(provenance?.["models"])
     ? (provenance["models"] as unknown[]).filter((m): m is string => typeof m === "string")
     : [];
+  const unknown = !generated && kind !== "human-made" && kind !== "third-party";
+  const provider = (generated || unknown ? route?.split(":")[0] : text(origin?.source)) ?? null;
+  const storage = readStorageField(data["storage"])?.level ?? "public";
+  const lock = data["lock"] as { sha256?: unknown } | undefined;
+  const state = data["state"];
   return {
     asset: id,
     card: relative(root, cardPath).split(sep).join("/"),
@@ -160,10 +207,7 @@ export function creditsAsset(
       : kind === "human-made" || kind === "third-party"
         ? kind
         : "unknown",
-    provider:
-      (generated || kind === "unknown" || kind === undefined
-        ? route?.split(":")[0]
-        : text(origin?.source)) ?? null,
+    provider,
     models: generated ? distinct(models).sort(compare) : [],
     license: String(data["license"] ?? ""),
     grants: [...grants.values()].sort((a, b) => compare(JSON.stringify(a), JSON.stringify(b))),
@@ -181,8 +225,45 @@ export function creditsAsset(
         (a): a is string => a !== undefined,
       ),
     ).sort(compare),
-    storage: readStorageField(data["storage"])?.level ?? "public",
+    storage,
+    creator: generated
+      ? { type: "model", provider, models: distinct(models).sort(compare) }
+      : unknown
+        ? null
+        : { type: "person", name: text(origin?.source) ?? null },
+    tool: { assetgrove: text(by?.[1]) ?? null, route: route ?? null },
+    review: {
+      status:
+        state === "approved" ||
+        state === "rejected" ||
+        state === "changes-requested" ||
+        state === "pending"
+          ? state
+          : null,
+      reviewers: reviewersOf(data["verified"]),
+    },
+    sha256: storage === "public" ? (text(lock?.sha256) ?? null) : null,
+    animationFamily: text(data["animationFamily"]) ?? null,
   };
+}
+
+/**
+ * The people and processes that confirmed or approved the current version, from the card's
+ * `verified` entries: Assetgrove's own QA and a model-written summary's entry are not reviews.
+ */
+function reviewersOf(verified: unknown): CreditsReviewer[] {
+  const reviewers = new Map<string, CreditsReviewer>();
+  for (const entry of Array.isArray(verified) ? verified : []) {
+    const by = text((entry as { by?: unknown } | null)?.by);
+    if (by === undefined || by === "process:assetgrove-qa" || isSummaryEntry(entry)) continue;
+    const reviewer: CreditsReviewer = {
+      by,
+      method: text((entry as { method?: unknown }).method) ?? null,
+      delegated: by.startsWith("process:delegated:"),
+    };
+    reviewers.set(JSON.stringify(reviewer), reviewer);
+  }
+  return [...reviewers.values()];
 }
 
 /** The report of these entries: sorted by card, with every credit line once. */
@@ -192,8 +273,17 @@ export function creditsReport(game: string, assets: CreditsAsset[]): CreditsRepo
     format: CREDITS_FORMAT,
     game,
     credits: distinct(sorted.flatMap((a) => a.attribution)).sort(compare),
+    licenses: licenseCounts(sorted),
     assets: sorted,
   };
+}
+
+function licenseCounts(assets: CreditsAsset[]): CreditsLicenseCount[] {
+  const counts = new Map<string, number>();
+  for (const a of assets) counts.set(a.license, (counts.get(a.license) ?? 0) + 1);
+  return [...counts]
+    .sort(([a], [b]) => compare(a, b))
+    .map(([license, n]) => ({ license, assets: n }));
 }
 
 export function renderCreditsJson(report: CreditsReport): string {
@@ -216,7 +306,34 @@ function termsText(asset: CreditsAsset): string {
   return parts.join("; ");
 }
 
-/** The report as Markdown: the credit lines, then one table row per asset. Card text is escaped. */
+function creatorText(asset: CreditsAsset): string {
+  const c = asset.creator;
+  if (c === null) return "";
+  if (c.type === "person") return `person: ${c.name ?? "not recorded"}`;
+  return `model: ${[c.provider ?? "provider not recorded", ...c.models].join(", ")}`;
+}
+
+function toolText(asset: CreditsAsset): string {
+  const { assetgrove, route } = asset.tool;
+  if (assetgrove === null && route === null) return "";
+  return `Assetgrove ${assetgrove ?? "version not recorded"} via ${route ?? "route not recorded"}`;
+}
+
+const DELEGATED = "process:delegated:";
+
+function reviewText(asset: CreditsAsset): string {
+  const { status, reviewers } = asset.review;
+  const by = reviewers.map((r) =>
+    r.delegated
+      ? `confirmation delegated by ${r.by.slice(DELEGATED.length)}`
+      : r.method === null
+        ? r.by
+        : `${r.by} (${r.method})`,
+  );
+  return [status ?? "", ...by].filter((v) => v !== "").join("; ");
+}
+
+/** The report as Markdown: the credit lines, the assets per licence, then one table row per asset. Card text is escaped. */
 export function renderCreditsMarkdown(report: CreditsReport): string {
   const lines = [
     `# Credits and licences: ${escapeText(report.game)}`,
@@ -229,10 +346,18 @@ export function renderCreditsMarkdown(report: CreditsReport): string {
       ? report.credits.map((line) => `- ${escapeText(line)}`)
       : ["No asset requires a credit."]),
     "",
+    "## Licences",
+    "",
+    ...(report.licenses.length > 0
+      ? report.licenses.map(
+          (l) => `- ${cell(l.license)}: ${l.assets} ${l.assets === 1 ? "asset" : "assets"}`,
+        )
+      : ["No assets."]),
+    "",
     "## Assets",
     "",
-    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage | Creator | Tool | Review | Family | SHA-256 |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...report.assets.map((a) =>
       [
         "",
@@ -243,6 +368,11 @@ export function renderCreditsMarkdown(report: CreditsReport): string {
         cell(termsText(a)),
         cell(a.attribution.join("; ")),
         a.storage,
+        cell(creatorText(a)),
+        cell(toolText(a)),
+        cell(reviewText(a)),
+        cell(a.animationFamily ?? ""),
+        cell(a.sha256 ?? ""),
         "",
       ]
         .join(" | ")
@@ -293,6 +423,48 @@ export function staleCreditsAssets(committed: string, current: CreditsReport): s
     if (!now.has(card)) ids.add(String((asset as Partial<CreditsAsset>)?.asset ?? card));
   }
   return [...ids].sort(compare);
+}
+
+/**
+ * Whether a committed report is one an earlier Assetgrove wrote: an `assetgrove-credits/1` JSON, or a
+ * Markdown whose Assets table has v0.3.1's columns. `library check` lists it to be rewritten.
+ */
+export function olderCreditsReport(committed: string, json: boolean): boolean {
+  if (!json) return committed.replace(/\r\n/g, "\n").split("\n").includes(V1_HEADER);
+  try {
+    return (JSON.parse(committed) as { format?: unknown })?.format === CREDITS_FORMAT_V1;
+  } catch {
+    return false;
+  }
+}
+
+const V1_HEADER =
+  "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage |";
+
+/**
+ * Whether a committed report differs from the current one only in its counts per licence, which
+ * two branches that each add an asset leave one short: the entries are compared field by field.
+ */
+export function onlyLicenseCountsDiffer(
+  committed: string,
+  current: CreditsReport,
+  json: boolean,
+): boolean {
+  if (json) {
+    try {
+      const parsed = JSON.parse(committed) as Record<string, unknown>;
+      return isDeepStrictEqual({ ...parsed, licenses: current.licenses }, current);
+    } catch {
+      return false;
+    }
+  }
+  const withoutCounts = (markdown: string) => {
+    const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+    const start = lines.indexOf("## Licences");
+    const end = lines.indexOf("## Assets");
+    return start < 0 || end < start ? lines : [...lines.slice(0, start), ...lines.slice(end)];
+  };
+  return isDeepStrictEqual(withoutCounts(committed), withoutCounts(renderCreditsMarkdown(current)));
 }
 
 /** The asset ids of the table rows that differ between a committed `credits.report.md` and the current one. */
