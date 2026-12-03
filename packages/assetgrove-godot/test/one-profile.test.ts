@@ -52,14 +52,20 @@ test("a sound picked through the whole-game profile runs godot:audio and no othe
   const project = tempProject();
   try {
     project.writeSettings({ providers: {} }, { attended: true });
-    writeFileSync(join(project.dir, ".gitattributes"), "*.wav filter=lfs diff=lfs merge=lfs -text\n");
+    writeFileSync(
+      join(project.dir, ".gitattributes"),
+      "*.wav filter=lfs diff=lfs merge=lfs -text\n",
+    );
     const file = (name: string, content: string | Uint8Array) => {
       writeFileSync(join(project.dir, name), content);
       return join(project.dir, name);
     };
     const staged = await project.run("stage-source", {
       source: file("blip.wav", sampleWav({ frames: 22050 })),
-      spec: file("blip.json", JSON.stringify({ kind: "sfx", assetId: "blip", brief: "a blip", maxDurationS: 2 })),
+      spec: file(
+        "blip.json",
+        JSON.stringify({ kind: "sfx", assetId: "blip", brief: "a blip", maxDurationS: 2 }),
+      ),
       profile: file("profile.json", JSON.stringify(profile)),
       runs: join(project.dir, "runs"),
     });
