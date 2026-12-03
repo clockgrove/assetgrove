@@ -78,6 +78,7 @@
     "@contentauth/c2pa-wasm": "0.15.1",
     "@elevenlabs/elevenlabs-js": "2.80.0",
     "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
     "@modelcontextprotocol/server": "2.4.0",
     "ai": "7.0.179",
     "ajv": "8.20.0",
@@ -103,7 +104,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@gltf-transform/extensions": "4.5.1",
     "@modelcontextprotocol/client": "2.4.0",
     "@types/node": "24.19.2",
     "@types/pngjs": "6.0.5",

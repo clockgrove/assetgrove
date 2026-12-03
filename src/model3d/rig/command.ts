@@ -20,6 +20,7 @@ import type { RunRecord, StagedCandidate } from "../../loop.ts";
 import { readNamedProvenance } from "../../provenance-binding.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
+import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { CHARACTER_3D_KIND, characterSpec, model3dSettings } from "../profile.ts";
@@ -61,7 +62,8 @@ export async function rerig(
   }
   const rig = await loadRig(profile, options.profileDir);
   const sourceSha256 = sha256(options.model.bytes);
-  const source = parseGlb(options.model.bytes);
+  // A handed-off model may be meshopt-compressed: it is re-rigged from its decoded geometry.
+  const source = parseGlb(await uncompressedGlb(options.model.bytes));
   const resources = await externalImages(source, dirname(resolve(options.model.path)));
   const candidate = await riggedCandidate({
     source,

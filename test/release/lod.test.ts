@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { pick } from "../../src/handoff.ts";
 import { InputError } from "../../src/errors.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
+import { compressGlb } from "../../src/model3d/compress.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { lodChain } from "../../src/model3d/lod/command.ts";
 import type { LodOptions } from "../../src/model3d/lod/command.ts";
@@ -528,6 +529,25 @@ test("a profile without model3d.lods, and class-nested tiers without a tierClass
   assert.ok(ok.run.candidates[0]!.sidecars!.some((s) => s.name === "kit.phone.glb"));
   const unknown = { ...spec, tierClass: "vehicle" } as AssetSpec;
   await assert.rejects(chain({}, nested, { spec: unknown }), /tierClass/);
+});
+
+test("lod --model makes its chain from a meshopt-compressed hand-off as from the model itself", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-lod-meshopt-"));
+  const plain = lodModel();
+  const { bytes } = await compressGlb("model.glb", plain, { meshopt: true });
+  const path = join(dir, "model.glb");
+  await writeFile(path, bytes);
+  const result = await lodChain({
+    model: { bytes, path },
+    provenance,
+    spec,
+    specDir: dir,
+    profile: profile(),
+    runsDir: join(dir, "runs"),
+  });
+  assert.equal(result.passed, true, JSON.stringify(result.run.rejections));
+  const levels = (candidate(result.run).fields["chain"] as Doc)["levels"] as Doc[];
+  assert.equal(levels[0]!.triangles, measure(parseGlb(plain)).triangles);
 });
 
 test("the CLI refuses a profile without model3d.lods with exit 2", async () => {

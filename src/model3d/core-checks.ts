@@ -4,13 +4,15 @@
  * spec's size, the bones against the rig template, and each declared clip. Each check is one reason
  * naming the field, the measured value and the limit. The model is read through glTF-Transform and
  * measured with the measures QA and the detail levels already use (`measure`, `imageSize`,
- * `clips`); no model is called, and the same bytes give the same reasons.
+ * `clips`); no model is called, and the same bytes give the same reasons. A compressed model
+ * (meshopt geometry, KTX2 textures; #732) is measured as it decodes.
  */
-import { Logger, PlatformIO } from "@gltf-transform/core";
 import type { JSONDocument } from "@gltf-transform/core";
 import { InputError } from "../errors.ts";
 import type { AssetSpec, Reason, TargetProfile } from "../types.ts";
+import { uncompressedGlb } from "./compress.ts";
 import type { GltfDocument } from "./glb.ts";
+import { MemoryIO } from "./gltf-io.ts";
 import { tierBudget } from "./lod/settings.ts";
 import {
   BUDGET_KEYS,
@@ -111,42 +113,6 @@ export interface CoreModelInput {
 
 const MODEL = "\u0000model.glb";
 
-/** glTF-Transform's reader over bytes in memory: the model, and its external resources by uri. */
-class MemoryIO extends PlatformIO {
-  readonly #files: Map<string, Uint8Array>;
-
-  constructor(files: Map<string, Uint8Array>) {
-    super();
-    this.#files = files;
-    this.setLogger(new Logger(Logger.Verbosity.SILENT));
-    // An image that was not given is left unmeasured (and fails the texture budget), not unread.
-    this.setStrictResources(false);
-  }
-
-  protected readURI(uri: string, type: "view"): Promise<Uint8Array<ArrayBuffer>>;
-  protected readURI(uri: string, type: "text"): Promise<string>;
-  protected readURI(uri: string, type: "view" | "text"): Promise<Uint8Array | string> {
-    const bytes = this.#files.get(uri);
-    if (bytes === undefined) return Promise.reject(new Error(`${uri} was not provided`));
-    // A fresh, aligned copy: the reader views the GLB header as 32-bit words.
-    const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength));
-    copy.set(bytes);
-    return Promise.resolve(type === "text" ? Buffer.from(copy).toString("utf8") : copy);
-  }
-
-  protected resolve(_base: string, path: string): string {
-    try {
-      return decodeURIComponent(path);
-    } catch {
-      return path;
-    }
-  }
-
-  protected dirname(): string {
-    return "";
-  }
-}
-
 const deterministic = (check: string, passed: boolean, reason: string): Reason => ({
   check,
   passed,
@@ -163,7 +129,6 @@ const percentDown = (v: number) => `${Math.floor(v * 1000 + 1e-4) / 10}%`;
 export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> {
   const settings = coreModelSettings(input.profile, input.spec);
   const files = new Map(Object.entries(input.resources ?? {}));
-  files.set(MODEL, input.bytes);
   let read: JSONDocument;
   try {
     const header = new DataView(input.bytes.buffer, input.bytes.byteOffset, input.bytes.byteLength);
@@ -175,6 +140,8 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
         `the header gives a length of ${header.getUint32(8, true)} bytes, the file has ${input.bytes.byteLength}`,
       );
     }
+    // A compressed model (meshopt, #732) is measured as it decodes.
+    files.set(MODEL, await uncompressedGlb(input.bytes));
     // glTF-Transform reads the chunks, the JSON and the resources it names.
     read = await new MemoryIO(files).readAsJSON(MODEL);
     const version = (read.json.asset as { version?: unknown } | undefined)?.version;
