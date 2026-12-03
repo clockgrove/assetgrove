@@ -51,6 +51,7 @@ const SPECS: Record<string, AssetSpec> = {
   walk: { ...shelterSpec, animationFamily: "walk" },
   idle: { ...shelterSpec, animationFamily: "idle" },
   rock: { kind: "still", assetId: "rock", animationFamily: "pose" } as AssetSpec,
+  trash: { ...shelterSpec, assetId: "trash-can", animationFamily: "lid-open" },
 };
 
 function handoff(
@@ -138,6 +139,26 @@ test("the index places every frame on a page within the limit with its source pi
   }
   assert.equal(names.length, 11);
   assert.equal(new Set(names).size, 11);
+});
+
+test("meta.sprites gives a hyphenated asset id and family back after a later hand-off repacks it", async () => {
+  const target = await dir();
+  await writeToTarget(handoff(target, "trash", 10, 8, {}, 2));
+  await writeToTarget(handoff(target, "rock", 60, 8, {}));
+  const doc = await readIndex(target);
+  assert.deepEqual(doc.meta.sprites, {
+    "rock-pose": { assetId: "rock", animationFamily: "pose" },
+    "trash-can-lid-open": { assetId: "trash-can", animationFamily: "lid-open" },
+  });
+  // What Phaser's multiatlas and PixiJS read keeps its names.
+  assert.deepEqual(doc.animations, {
+    "trash-can-lid-open": ["trash-can-lid-open_000", "trash-can-lid-open_001"],
+  });
+  assert.deepEqual(doc.textures.flatMap((t: Doc) => t.frames.map((f: Doc) => f.filename)).sort(), [
+    "rock-pose",
+    "trash-can-lid-open_000",
+    "trash-can-lid-open_001",
+  ]);
 });
 
 test("a frame exactly the page limit wide is packed; one pixel wider is refused with exit 2", async () => {
@@ -242,6 +263,18 @@ test("an index whose meta.sources no longer match its pages' marks is refused, n
   await assert.rejects(
     writeToTarget(handoff(target, "rock", 110, 16, { maxSize: 64 })),
     (e) => failureOutcome(e).exitCode === 2 && String(e).includes("meta.sources"),
+  );
+});
+
+test("an index whose meta.sprites entry does not name its sprite is refused, not repacked", async () => {
+  const target = await dir();
+  await writeToTarget(handoff(target, "trash", 10, 8, {}, 2));
+  const doc = await readIndex(target);
+  doc.meta.sprites["trash-can-lid-open"] = { assetId: "trash", animationFamily: "can-lid" };
+  await writeFile(join(target, "atlas/sprites.json"), JSON.stringify(doc));
+  await assert.rejects(
+    writeToTarget(handoff(target, "rock", 60, 8, {})),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("meta.sprites"),
   );
 });
 
