@@ -14,6 +14,18 @@ import {
 } from "./credentials.ts";
 import type { ContentSigner, SignerRecord } from "./credentials.ts";
 import { requireLfsMedia } from "./gitlfs.ts";
+import {
+  defaultLevel,
+  ignoreRestricted,
+  isRestricted,
+  readStorageField,
+  relPosix as storageRel,
+  requireNotPublic,
+  stricter,
+} from "./storage.ts";
+import type { StorageField } from "./storage.ts";
+import { parseCard } from "./library/card.ts";
+import { originOf } from "./origin.ts";
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -493,6 +505,11 @@ export interface PreparedTargetWrite {
   credentials?: { signer: SignerRecord; rels: string[] };
   /** The sha256 of the media before its credentials were signed in, when they were. */
   contentSha256?: string;
+  /**
+   * A restricted asset's storage: the card's `storage` field, and its files relative to the target,
+   * which Git is told to ignore before they are written. Absent for a public asset.
+   */
+  storage?: { field: StorageField; rels: string[] };
 }
 
 /**
@@ -1056,6 +1073,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       }),
   });
   sameFile([...writes.map(([path]) => path), ...libraryFiles(library)]);
+  const storage = await decideStorage(provenance, library.cardPath, targetDir, writes, gate);
   const prepared: PreparedTargetWrite = {
     rels,
     write,
@@ -1085,9 +1103,50 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     // A families preset run later may sign more images into the same list.
     ...(credentials && { credentials }),
     ...(contentSha256 !== undefined && { contentSha256 }),
+    ...(storage !== undefined && { storage }),
   };
   later.target = prepared;
   return prepared;
+}
+
+/**
+ * The asset's storage (src/storage.ts): the stricter of its origin's default and the level its card
+ * already records. A restricted asset's files are every binary file the hand-off writes, each with
+ * its sha256; before anything is written, one Git tracks in a repository the settings call public
+ * is refused (exit 2 `restricted_media_public`). Undefined for a public asset.
+ */
+async function decideStorage(
+  provenance: Provenance,
+  cardPath: string,
+  targetDir: string,
+  writes: Array<[string, Uint8Array | string]>,
+  gate: ApprovalGate,
+): Promise<PreparedTargetWrite["storage"]> {
+  const text = await readFile(cardPath, "utf8").catch(() => undefined);
+  let recorded: StorageField | undefined;
+  if (text !== undefined) {
+    try {
+      recorded = readStorageField(parseCard(text, cardPath).data["storage"]);
+    } catch {
+      recorded = undefined;
+    }
+  }
+  const level = stricter(defaultLevel(originOf(provenance)), recorded?.level ?? "public");
+  if (!isRestricted(level)) return undefined;
+  const binary = writes.filter(([, content]) => typeof content !== "string");
+  const paths = binary.map(([path]) => path);
+  requireNotPublic(targetDir, gate.settings.storage ?? { repositories: {} }, paths);
+  const cardDir = dirname(cardPath);
+  return {
+    field: {
+      level,
+      files: binary.map(([path, content]) => ({
+        path: storageRel(cardDir, path),
+        sha256: sha256(content as Uint8Array),
+      })),
+    },
+    rels: paths.map((path) => storageRel(targetDir, path)),
+  };
 }
 
 /**
@@ -1161,6 +1220,7 @@ function libraryVersionInput(prepared: PreparedTargetWrite): LibraryVersionInput
     }),
     now: (write.now ?? (() => new Date()))(),
     assetgrove: assetgroveVersion(),
+    ...(prepared.storage !== undefined && { storage: prepared.storage.field }),
   });
 }
 
@@ -1169,6 +1229,8 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   // Another writer may have committed since this was prepared: check again before any write.
   await recheckLibraryWrite(prepared.library);
   await prepared.write.adopt?.underLock?.();
+  // Restricted media is ignored by Git before it is written, so it is never left trackable.
+  if (prepared.storage !== undefined) ignoreRestricted(prepared.targetDir, prepared.storage.rels);
   prepared.ruleFindings = await checkLibraryRules(
     prepared.library,
     libraryVersionInput(prepared),

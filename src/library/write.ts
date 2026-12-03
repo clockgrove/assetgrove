@@ -1,3 +1,4 @@
+import type { StorageField } from "../storage.ts";
 import {
   evaluateProjectRules,
   enforceProjectRules,
@@ -773,6 +774,8 @@ export interface LibraryVersionInput {
   summary?: CandidateSummary;
   /** The Assetgrove version, e.g. "0.2.0". */
   assetgrove: string;
+  /** The asset's storage as this hand-off decided it (src/storage.ts). */
+  storage?: StorageField;
 }
 
 export interface LibraryWriteResult {
@@ -868,6 +871,7 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     }),
     ...musicFields(input.spec),
     assetgrove: input.assetgrove,
+    ...(input.storage !== undefined && { storage: input.storage }),
   });
   const existing = await readOwnCard(plan.cardPath, config.root, dir);
   const extra = input.spec.fields ?? {};

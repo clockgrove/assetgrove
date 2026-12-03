@@ -1,0 +1,246 @@
+/**
+ * `storage set`, `storage push` and `storage fetch` (issue #684, docs/storage.md): an asset's storage
+ * level made stricter, and a private asset's media copied to and from the store the developer
+ * settings name.
+ */
+import { join, resolve } from "node:path";
+import { InputError } from "../errors.ts";
+import { PROFILE_PATH } from "../init.ts";
+import { loadProfile } from "../inputs.ts";
+import { machineFieldsOf, rewriteMachineFields, writeCard } from "../library/card.ts";
+import { readLibrary } from "../library/maintain.ts";
+import type { LibraryState } from "../library/maintain.ts";
+import { libraryConfig, writeAtomic } from "../library/write.ts";
+import { libraryOriginSchema } from "../origin.ts";
+import { acquireLibraryLock } from "../runs/lock.ts";
+import {
+  STORAGE_LEVELS,
+  StorageError,
+  cardFiles,
+  defaultLevel,
+  fetchFromStore,
+  ignoreRestricted,
+  isRestricted,
+  pushToStore,
+  readStorageField,
+  relPosix,
+  requireStore,
+  stricter,
+  trackedOf,
+} from "../storage.ts";
+import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
+import { defineCommand } from "./types.ts";
+import type { JsonSchemaObject, RunContext } from "./types.ts";
+
+interface StorageArgs {
+  target?: string;
+  profile?: string;
+}
+
+interface SetArgs extends StorageArgs {
+  asset?: string;
+  level?: string;
+}
+
+const TARGET = {
+  type: "string",
+  description: "the target directory holding the library",
+  default: ".",
+} as const;
+const PROFILE = {
+  type: "string",
+  description: "the target profile (default <target>/.assetgrove/profile.json)",
+  placeholder: "<profile.json>",
+} as const;
+
+const LIBRARY_INPUT: JsonSchemaObject = {
+  type: "object",
+  properties: { target: TARGET, profile: PROFILE },
+  additionalProperties: false,
+};
+
+async function open(args: StorageArgs) {
+  const targetDir = resolve(args.target ?? ".");
+  const profilePath = resolve(args.profile ?? join(targetDir, PROFILE_PATH));
+  const profile = (await loadProfile(profilePath)).value;
+  return { targetDir, profile };
+}
+
+/** The recorded storage of each card, with the files of the restricted ones resolved. */
+function restricted(state: LibraryState): Array<{
+  id: string;
+  level: StorageLevel;
+  files: ResolvedFile[];
+}> {
+  return state.assets.flatMap((asset) => {
+    const field = readStorageField(asset.card?.parsed.data["storage"]);
+    return field === undefined || !isRestricted(field.level)
+      ? []
+      : [{ id: asset.id, level: field.level, files: cardFiles(asset.cardPath, field) }];
+  });
+}
+
+function storeOf(ctx: RunContext): string {
+  return requireStore(ctx.settings.storage ?? { repositories: {} });
+}
+
+export const storageSetCommand = defineCommand<SetArgs>({
+  name: "storage set",
+  tool: "storage_set",
+  summary: "make an asset's storage level stricter: public, private or local",
+  details: `Sets the storage level of the picked asset <asset> (its id) in the library of --target's
+profile (docs/storage.md). The levels run public < private < local, and an asset's level is never
+looser than its origin's terms allow (private when a third-party origin does not give
+redistribution). A looser level than the card's exits 2 storage_level_looser and writes nothing. A
+restricted (private or local) level lists the asset's media in the card's storage.files with its
+sha256 and adds it to the managed block of <target>/.gitignore, so Git leaves it out. Media Git
+already tracks stays tracked: it is listed under tracked, and git rm --cached takes it out. No model
+call, no spend.`,
+  input: {
+    type: "object",
+    properties: {
+      asset: { type: "string", description: "the asset id", placeholder: "<id>" },
+      level: {
+        type: "string",
+        description: "the new level: public, private or local",
+        placeholder: "<level>",
+      },
+      target: TARGET,
+      profile: PROFILE,
+    },
+    required: ["asset", "level"],
+    additionalProperties: false,
+  },
+  positionals: [{ name: "asset" }],
+  effect: { readOnly: false, spends: "never", writes: "target" },
+  async run(args, ctx) {
+    if (args.asset === undefined) throw new InputError("missing the asset id");
+    const wanted = args.level as StorageLevel | undefined;
+    if (wanted === undefined || !STORAGE_LEVELS.includes(wanted)) {
+      throw new InputError(`--level must be one of ${STORAGE_LEVELS.join(", ")}`);
+    }
+    const { targetDir, profile } = await open(args);
+    const lock = acquireLibraryLock(libraryConfig(profile, targetDir).root, ctx.settings.stateDir);
+    try {
+      const state = await readLibrary(profile, targetDir);
+      const asset = state.assets.find((a) => a.id === args.asset);
+      const card = asset?.card?.parsed;
+      if (asset === undefined || card === undefined) {
+        throw new InputError(`no picked asset "${args.asset}" in the library`);
+      }
+      const recorded = readStorageField(card.data["storage"]);
+      const origin = libraryOriginSchema.safeParse(card.data["origin"]);
+      const current = stricter(
+        defaultLevel(origin.success ? origin.data : undefined),
+        recorded?.level ?? "public",
+      );
+      if (stricter(current, wanted) !== wanted) {
+        throw new StorageError(
+          "storage_level_looser",
+          `refused: ${args.asset} is ${current}, and a level only gets stricter (public < private < local)`,
+        );
+      }
+      let tracked: string[] = [];
+      if (wanted !== current || recorded?.level !== wanted) {
+        const lock = card.data["lock"] as { sha256?: string } | undefined;
+        const field: StorageField = {
+          level: wanted,
+          files: recorded?.files?.length
+            ? recorded.files
+            : [{ path: String(card.data["resource"]), sha256: String(lock?.sha256 ?? "") }],
+        };
+        const files = cardFiles(asset.cardPath, field);
+        ignoreRestricted(
+          targetDir,
+          files.map((f) => relPosix(targetDir, f.abs)),
+        );
+        tracked = trackedOf(
+          targetDir,
+          files.map((f) => f.abs),
+        ).map((abs) => relPosix(targetDir, abs));
+        const fields: Record<string, unknown> = {};
+        for (const key of machineFieldsOf(card.data["kind"]))
+          if (key in card.data) fields[key] = card.data[key];
+        fields["storage"] = field;
+        await writeAtomic(
+          asset.cardPath,
+          writeCard(rewriteMachineFields(card, fields, asset.cardPath)),
+        );
+      }
+      return {
+        exitCode: 0,
+        fields: { asset: args.asset, level: wanted, previous: current, tracked },
+        human: [
+          `${args.asset}: ${current} -> ${wanted}`,
+          ...tracked.map((rel) => `  still tracked by Git: ${rel} (git rm --cached it)`),
+        ].join("\n"),
+      };
+    } finally {
+      lock.release();
+    }
+  },
+});
+
+export const storagePushCommand = defineCommand<StorageArgs>({
+  name: "storage push",
+  tool: "storage_push",
+  summary: "copy every private asset's media to the store the developer settings name",
+  details: `For each private asset of the library of --target's profile, checks each file its card's
+storage.files lists against its sha256 and copies it to the store (settings storage.store, a Git
+repository's address) as sha256/<hex> on the store's main branch, then commits and pushes; a clone
+is kept under <stateDir>/storage. Local assets are never copied. No store named exits 2
+storage_unset; a file missing here exits 6 storage_missing, one whose bytes differ from the card
+exits 6 storage_checksum, both before the store is touched; a git step that fails exits 2
+storage_failed. Returns pushed (the sha256 of each new object) and assets. No model call, no spend.`,
+  input: LIBRARY_INPUT,
+  effect: { readOnly: false, spends: "never", writes: "state" },
+  async run(args, ctx) {
+    const store = storeOf(ctx);
+    const { targetDir, profile } = await open(args);
+    const assets = restricted(await readLibrary(profile, targetDir)).filter(
+      (a) => a.level === "private",
+    );
+    const pushed = pushToStore(
+      store,
+      ctx.settings.stateDir,
+      assets.flatMap((a) => a.files),
+    );
+    return {
+      exitCode: 0,
+      fields: { pushed, assets: assets.map((a) => a.id) },
+      human: `pushed ${pushed.length} file(s) of ${assets.length} private asset(s)`,
+    };
+  },
+});
+
+export const storageFetchCommand = defineCommand<StorageArgs>({
+  name: "storage fetch",
+  tool: "storage_fetch",
+  summary: "fetch and verify every private asset's media from the store",
+  details: `For each private asset of the library of --target's profile, writes each file its card's
+storage.files lists that is missing here, or here with other bytes, from the store (settings
+storage.store), after checking the store's copy against the card's sha256. A copy that does not
+match exits 6 storage_checksum, a file the store lacks exits 6 storage_missing, and either writes
+nothing. Local assets are listed under local and not fetched: only the machine that made them has
+them. No store named exits 2 storage_unset. Returns fetched and present (paths relative to the
+target), and local. No model call, no spend.`,
+  input: LIBRARY_INPUT,
+  effect: { readOnly: false, spends: "never", writes: "target" },
+  async run(args, ctx) {
+    const store = storeOf(ctx);
+    const { targetDir, profile } = await open(args);
+    const assets = restricted(await readLibrary(profile, targetDir));
+    const result = fetchFromStore(
+      store,
+      ctx.settings.stateDir,
+      assets.filter((a) => a.level === "private").flatMap((a) => a.files),
+    );
+    const rel = (abs: string) => relPosix(targetDir, abs);
+    const local = assets.filter((a) => a.level === "local").map((a) => a.id);
+    return {
+      exitCode: 0,
+      fields: { fetched: result.fetched.map(rel), present: result.present.map(rel), local },
+      human: `fetched ${result.fetched.length} file(s), ${result.present.length} already here`,
+    };
+  },
+});

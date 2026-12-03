@@ -76,7 +76,14 @@ export interface CommandStep {
 export interface ApprovalGate {
   settings: Pick<
     Settings,
-    "configDir" | "stateDir" | "mode" | "commands" | "contentCredentials" | "audio" | "delegation"
+    | "configDir"
+    | "stateDir"
+    | "mode"
+    | "commands"
+    | "contentCredentials"
+    | "audio"
+    | "delegation"
+    | "storage"
   >;
   prompt?: ConfirmPort;
   client?: string;

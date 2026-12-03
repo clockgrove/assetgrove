@@ -1,3 +1,5 @@
+import { readStorageField } from "../storage.ts";
+import type { StorageField } from "../storage.ts";
 import { libraryOriginSchema, originSchema, originSourceType } from "../origin.ts";
 import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../project-rules.ts";
 /**
@@ -284,6 +286,7 @@ async function expectedFields(
     ...(data["kind"] === "music" && typeof data["form"] === "string" && { form: data["form"] }),
     ...(data["kind"] === "music" && typeof data["tempo"] === "number" && { tempo: data["tempo"] }),
     assetgrove: byMatch?.[1] ?? assetgroveVersion(),
+    ...storageInput(data["storage"]),
   });
   // A manifest outside the library root is not readable here; its card is the only projection.
   if (current.fields === undefined) {
@@ -294,6 +297,12 @@ async function expectedFields(
   for (const key of ["kind", "subject", "animationFamily"])
     if (typeof data[key] !== "string") delete fields[key];
   return fields;
+}
+
+/** The card's recorded storage, kept when stricter than its origin's default (src/storage.ts). */
+function storageInput(value: unknown): { storage?: StorageField } {
+  const storage = readStorageField(value);
+  return storage === undefined ? {} : { storage };
 }
 
 /** Reads every card and review record under the library root, with what is wrong with each. */

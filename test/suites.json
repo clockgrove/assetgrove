@@ -274,6 +274,7 @@
   { "file": "test/release/stage-source.test.ts", "suite": "release" },
   { "file": "test/release/stage-style.test.ts", "suite": "release" },
   { "file": "test/release/startup-imports.test.ts", "suite": "release" },
+  { "file": "test/release/storage.test.ts", "suite": "release" },
   { "file": "test/release/style-outliers.test.ts", "suite": "release" },
   { "file": "test/release/test-lint.test.ts", "suite": "release" },
   { "file": "test/release/testing-kit.test.ts", "suite": "release" },

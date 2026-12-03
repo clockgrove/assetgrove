@@ -23,6 +23,9 @@ export const doctorCommand = defineCommand<DoctorArgs>({
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
 (init's) to LFS, .wav and .ogg included, and names the types it does not (lfs-rules-outdated).
+When the developer settings call the target's repository public (storage.repositories, matched
+against its remotes' addresses), each private or local asset's media Git tracks there is a
+restricted-media-tracked finding.
 Each configured provider whose adapter reads its account's plan (ElevenLabs' tier) is read, and a
 plan it refuses, or a reading that fails, is a provider-account finding.
 Read-only: it never writes the target, the settings or Git, and reads nothing in .git or the
@@ -56,6 +59,7 @@ the vendor's free subscription endpoint.`,
       registry: ctx.extensions ?? { presets: PRESETS },
       stateDir: ctx.settings.stateDir,
       configDir: ctx.settings.configDir,
+      ...(ctx.settings.storage !== undefined && { storage: ctx.settings.storage }),
     });
     report.findings.push(...(await accountFindings(ctx)));
     sortFindings(report.findings);

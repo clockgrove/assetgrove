@@ -18,6 +18,8 @@ import { barProblem } from "./policy/cuts.ts";
 import { routeOptionsFieldsSchema } from "./routes.ts";
 
 export { SettingsError } from "./env.ts";
+import { storageSettingsSchema } from "./storage.ts";
+import type { StorageSettings } from "./storage.ts";
 
 export const DEFAULT_CAPS = { runUsd: 5, dailyUsd: 10, workItemUsd: 5 } as const;
 
@@ -218,6 +220,8 @@ const settingsSchema = z.strictObject({
     .record(name, z.strictObject({ method: name, at: name, client: z.string().optional() }))
     .optional(),
   search: searchSchema.optional(),
+  /** Storage levels: the store restricted media goes to, and which repositories are public (docs/storage.md). */
+  storage: storageSettingsSchema.optional(),
   /**
    * A headless setup's `audio.loudness`, used where the target profile has none; and `audio.ffmpeg`,
    * the absolute path of the FFmpeg executable an `aac` rendition runs.
@@ -293,6 +297,8 @@ export interface Settings {
   confirmedBy: NonNullable<SettingsFile["confirmedBy"]>;
   /** The search block (design section 7.2), its defaults filled; absent when the file has none. */
   search?: SearchSettings;
+  /** The `storage` block (docs/storage.md): the store's address and each repository's visibility. */
+  storage?: StorageSettings;
   /**
    * The `audio.loudness` block a headless setup sets (docs/PRD-audio.md, "Loudness"): audio kinds
    * use it where the target profile has no `audio.loudness`; a profile's own block wins.
@@ -562,6 +568,12 @@ function complete(
     confirmedBy: file.confirmedBy ?? {},
     ...(file.search && { search: completeSearch(file.search) }),
     ...(file.audio && { audio: file.audio }),
+    ...(file.storage && {
+      storage: {
+        ...(file.storage.store !== undefined && { store: file.storage.store }),
+        repositories: file.storage.repositories ?? {},
+      },
+    }),
   };
 }
 
