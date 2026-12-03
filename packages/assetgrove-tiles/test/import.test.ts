@@ -9,7 +9,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import entry from "../src/extension.ts";
-import { BOUGHT_GRID, boughtSheet } from "./helpers/tiles.ts";
+import { BOUGHT_GRID, boughtSheet, greySheet } from "./helpers/tiles.ts";
 
 const ORIGIN = {
   kind: "third-party",
@@ -150,6 +150,55 @@ test("a blob-47 sheet whose optional spare cell r1c10 is blank, as Godot 3's tem
     readFileSync(join(outcome.fields["runDir"] as string, "run.json"), "utf8"),
   );
   assert.deepEqual(run.candidates[0].fields.emptyCells, ["r1c10"]);
+});
+
+const FRAMES = ["r0c0", "r0c1", "r0c2", "r0c3"];
+
+test("a sheet declaring a group of cells as one animated tile imports with its frames and frame time on record, and tiles:animation passes", async () => {
+  const animations = [{ frames: FRAMES, durationMs: 150 }];
+  const outcome = await importSheet(
+    { grid: BOUGHT_GRID, animations },
+    greySheet([100, 110, 120, 110]),
+  );
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const run = JSON.parse(
+    readFileSync(join(outcome.fields["runDir"] as string, "run.json"), "utf8"),
+  );
+  const [candidate] = run.candidates;
+  assert.deepEqual(candidate.fields.animations, animations);
+  assert.deepEqual(
+    candidate.reasons.map((r: { check: string; passed: boolean }) => [r.check, r.passed]),
+    [
+      ["tiles:grid", true],
+      ["tiles:animation", true],
+    ],
+  );
+});
+
+test("an animated tile whose last frame jumps back to the first is refused by tiles:animation", async () => {
+  const outcome = await importSheet(
+    { grid: BOUGHT_GRID, animations: [{ frames: FRAMES, durationMs: 150 }] },
+    greySheet([20, 80, 140, 200]),
+  );
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+  const failed = outcome.fields["failed"] as { check: string; passed: boolean }[];
+  assert.deepEqual(
+    failed.map((r) => [r.check, r.passed]),
+    [["tiles:animation", false]],
+  );
+});
+
+test("frames outside the grid are refused by tiles:animation", async () => {
+  const outcome = await importSheet(
+    { grid: BOUGHT_GRID, animations: [{ frames: ["r0c0", "r5c0"], durationMs: 150 }] },
+    greySheet([100, 110, 120, 110]),
+  );
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+  const failed = outcome.fields["failed"] as { check: string; passed: boolean }[];
+  assert.deepEqual(
+    failed.map((r) => [r.check, r.passed]),
+    [["tiles:animation", false]],
+  );
 });
 
 test("a misnamed sheet is staged under the type its bytes carry", async () => {

@@ -4,7 +4,7 @@ The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile s
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the one check `tiles:grid`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the checks `tiles:grid` and `tiles:animation`.
 
 ## Install
 
@@ -70,7 +70,9 @@ assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.
 - `fields.grid`: the cell size, and the `margin` and `spacing` (default 0), in whole pixels, as the developer states them. Columns and rows are as many whole cells as fit the image. Without `fields.grid`, the grid is read from the sheet's gutters (rows and columns that are wholly transparent or wholly the top-left pixel's colour, one margin all round, one spacing, equal cells); nothing is staged, and the import exits 2 `invalid_input` with what it read in `fields.read`, for the developer to confirm by stating it in the spec. A sheet with no gutters to read must be stated.
 - `--origin` is required and third-party: the supplier as `source`, the evidence of purchase as `evidence`, and the licence `terms` (see core's [declared origins](../../docs/sheet-import.md#declared-origins)). Pick, adopt and deliver enforce the terms.
 - The kind's exact check, `tiles:grid`, runs on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and an empty cell the layout's autotile table needs fails the check. `tiles:palette` does not run on an import: the sheet's colours are its supplier's, kept as given.
-- `output.fields` are `{ layout, grid, emptyCells }`, with `terrains` when given and `autotile` when the layout has one. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
+- `fields.animations` (optional): animated tiles, each `{ frames, durationMs }`. `frames` are cell addresses (`r<row>c<column>`), the base tile first, at least two; `durationMs` is the time of each frame in milliseconds, above 0. One tile with frames, not a tile per frame: `{ "frames": ["r0c0", "r0c1", "r0c2"], "durationMs": 150 }`.
+- The exact check `tiles:animation` gives one reason per declared animation, and refuses the import (exit 2) when it fails: a frame that is malformed or off the grid, a cell used as a frame twice, a layout with an autotile table (every cell its own tile), or a loop that jumps, the last frame's distance to the first beyond core's loop-seam bound (`qa.loopSeam`). Frames share a size because every cell does. A sheet without animations gives no reason.
+- `output.fields` are `{ layout, grid, emptyCells }`, with `terrains` when given, `autotile` when the layout has one, and `animations` as declared when given. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
 - `stage` of a `tiles:sheet` spec is refused at plan (exit 2 `invalid_input`).
 
 ## The `tiles:objects` kind: generated object tiles

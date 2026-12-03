@@ -86,3 +86,22 @@ export function boughtSheet(
   }
   return context.raster.encodePng(image);
 }
+
+/**
+ * A 4 × 1 sheet of the bought grid whose cells are flat greys of `levels`, so a group of cells
+ * animates as a gradual shift of grey.
+ */
+export function greySheet(levels: number[]): Uint8Array {
+  const { cellWidth, margin, spacing } = BOUGHT_GRID;
+  const image = context.raster.create(
+    2 * margin + levels.length * cellWidth + (levels.length - 1) * spacing,
+    2 * margin + cellWidth,
+  );
+  levels.forEach((level, i) => {
+    const x0 = margin + i * (cellWidth + spacing);
+    for (let y = margin; y < margin + cellWidth; y++)
+      for (let x = x0; x < x0 + cellWidth; x++)
+        context.raster.setPixel(image, x, y, [level, level, level, 255] as never);
+  });
+  return context.raster.encodePng(image);
+}
