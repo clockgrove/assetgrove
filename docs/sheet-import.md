@@ -114,10 +114,31 @@ The sheet prompt states the family's motion template: its description and beats,
   "kind": "third-party",
   "evidence": "The original artist supplied this licence with the download.",
   "source": "https://example.test/art/fern",
-  "license": "CC-BY-4.0"
+  "license": "CC-BY-4.0",
+  "terms": {
+    "commercial": "yes",
+    "modification": "yes",
+    "redistribution": "not-stated",
+    "reference": "no",
+    "wording": "You may use and edit these sprites in commercial games. Credit the artist.",
+    "confirmedBy": "A. Developer"
+  }
 }
 ```
 
-Use `"kind": "human-made"` with the person's declaration in `evidence` for explicitly declared human-made media. Evidence and licence text are kept verbatim in the import, family provenance and library card; the origin file's bytes enter the request digest. A third-party record requires `source`, and does not assert human authorship: declare the applicable IPTC source type separately with `--digital-source-type` before exporting an otherwise unclassified sheet. Missing facts stay unknown. Supplied licence text records evidence; it does not infer ownership, commercial permission or permission to relabel, and does not replace the existing output-grant checks.
+Use `"kind": "human-made"` with the person's declaration in `evidence` for explicitly declared human-made media. Evidence and licence text are kept verbatim in the import, family provenance and library card; the origin file's bytes enter the request digest. A third-party record requires `source`, and does not assert human authorship: declare the applicable IPTC source type separately with `--digital-source-type` before exporting an otherwise unclassified sheet. Missing facts stay unknown. Licence text records evidence; Assetgrove does not read it to decide anything.
 
 An embedded AI source type wins over a conflicting human-made declaration. Both the original declaration evidence and AI lineage remain in provenance, while the card classifies the media as `ai-generated`.
+
+### Supplier terms
+
+A third-party origin's `terms` record what the supplier's licence allows, as a person read it: `commercial` (commercial use), `modification`, `redistribution` (of the files) and `reference` (use as a reference for generation), each `"yes"`, `"no"` or `"not-stated"`. `wording` keeps the supplier's own wording verbatim beside them, and `confirmedBy` names the person who read it and recorded the answers. Only a third-party origin has terms. A third-party origin without `terms` states nothing.
+
+The terms are enforced as a provider's output grant is:
+
+| Action                                    | Needs `yes` for                                                           | Refusal                         |
+| ----------------------------------------- | ------------------------------------------------------------------------- | ------------------------------- |
+| `write-families`, `pick`, `library adopt` | `commercial`, `modification`; `reference` when a model made media from it | exit 7 `license_refused`        |
+| release `deliver`                         | `commercial`, `modification`, `redistribution`                            | `origin_terms`, nothing written |
+
+Every hand-off into a game is commercial use of a modified copy (slicing, matting and scaling modify it; an adopt is a hand edit). Reference use is a call whose operation makes media (`fix-frame` editing an imported strip, for one) in the provenance of third-party media; reading calls (vision, decisions) are not. Not stated is no for `redistribution` and `reference`. For `commercial` and `modification` it is a question for the developer: the refusal asks them to read the supplier's wording and record `yes` or `no`, then import again with the edited origin file. The output-grant checks still apply to every call.
