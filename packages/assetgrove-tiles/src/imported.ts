@@ -3,6 +3,7 @@
  * bytes are kept as given; the kind records the layout and the grid and checks them exactly.
  */
 import type { AssetKind, ExtensionContext } from "@clockgrove/assetgrove/extension";
+import { animationCheck } from "./animation.ts";
 import { sheetGridCheck } from "./kind.ts";
 import {
   LAYOUTS,
@@ -42,6 +43,14 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
             spacing: z.number().int().min(0).default(0),
           })
           .optional(),
+        animations: z
+          .array(
+            z.strictObject({
+              frames: z.array(z.string()).min(2),
+              durationMs: z.number().positive(),
+            }),
+          )
+          .optional(),
       })
       .optional(),
   });
@@ -51,12 +60,17 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
     ({ output }) => output.fields as unknown as Sheet,
   );
 
+  const animationCheckOfOutput = animationCheck(
+    context,
+    ({ output }) => output.fields as unknown as Sheet,
+  );
+
   return {
     kind: SHEET_KIND,
     operations: {},
     profileSchema: z.strictObject({}),
     specSchema,
-    checks: [sheetGridCheckOfOutput],
+    checks: [sheetGridCheckOfOutput, animationCheckOfOutput],
     planCandidate() {
       throw invalidInput(NOT_GENERATED);
     },
@@ -108,6 +122,8 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
       const { terrains } = parsed.data.fields ?? {};
       const autotile = autotileOf(layout);
       const { threshold } = raster.resolveStyle(profile.style, []).alpha;
+      const { animations } = parsed.data.fields ?? {};
+      const animated = animations === undefined ? {} : { animations };
       return {
         output: {
           mediaType,
@@ -119,9 +135,10 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
             emptyCells: emptyCells(image, grid, threshold),
             ...(terrains !== undefined && { terrains }),
             ...(autotile !== undefined && { autotile }),
+            ...animated,
           },
         },
-        parameters: { layout, grid },
+        parameters: { layout, grid, ...animated },
       };
     },
   };

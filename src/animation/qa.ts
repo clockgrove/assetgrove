@@ -140,6 +140,29 @@ export function frameDistance(a: Raster, b: Raster, threshold: number): number {
   return (silhouetteChange(a, b, threshold) + colour) / 2;
 }
 
+/** A looping strip's seam: the last → first frame distance and the bound it is held to. */
+export interface LoopSeam {
+  seam: number;
+  /** `loopSeamRatio` × the largest consecutive step, never below `loopSeamRatio` × `loopSeamFloor`. */
+  bound: number;
+  /** Whether the loop closes without a visible jump: the seam is within the bound. */
+  closes: boolean;
+}
+
+/** The loop seam of two or more frames, as the `loop-seam` check measures it. */
+export function loopSeam(
+  frames: Raster[],
+  threshold: number,
+  thresholds: Pick<AnimationThresholds, "loopSeamRatio" | "loopSeamFloor">,
+): LoopSeam {
+  const steps: number[] = [];
+  for (let i = 0; i + 1 < frames.length; i++)
+    steps.push(frameDistance(frames[i] as Raster, frames[i + 1] as Raster, threshold));
+  const seam = frameDistance(frames[frames.length - 1] as Raster, frames[0] as Raster, threshold);
+  const bound = thresholds.loopSeamRatio * Math.max(thresholds.loopSeamFloor, ...steps);
+  return { seam, bound, closes: seam <= bound };
+}
+
 const DEFAULT_SILHOUETTE = { min: 0, max: 0.5 };
 const fix = (n: number) => Number(n.toFixed(2));
 
@@ -423,10 +446,6 @@ export function checkAnimation(
   for (let i = 0; i + 1 < count; i++) {
     changes.push(silhouetteChange(frames[i] as Raster, frames[i + 1] as Raster, threshold));
   }
-  const dists: number[] = [];
-  for (let i = 0; i + 1 < count; i++) {
-    dists.push(frameDistance(frames[i] as Raster, frames[i + 1] as Raster, threshold));
-  }
   let seamChange: number | undefined;
   if (count > 1 && loop) {
     seamChange = silhouetteChange(frames[count - 1] as Raster, frames[0] as Raster, threshold);
@@ -458,9 +477,7 @@ export function checkAnimation(
     } else if (!loop) {
       add("loop-seam", true, `the ${template.name} template does not loop; no seam to check`);
     } else {
-      const seam = frameDistance(frames[count - 1] as Raster, frames[0] as Raster, threshold);
-      const bound = thresholds.loopSeamRatio * Math.max(thresholds.loopSeamFloor, ...dists);
-      const ok = seam <= bound;
+      const { seam, bound, closes: ok } = loopSeam(frames, threshold, thresholds);
       add(
         "loop-seam",
         ok,

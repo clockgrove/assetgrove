@@ -127,9 +127,16 @@ export const CORNER16_2X2_LAYOUT = CORNER16_2X2.name;
 export const layoutNamed = (name: string): TileLayout | undefined =>
   LAYOUTS.find((layout) => layout.name === name);
 
+/** One tile with frames: the cells that are its frames, base tile first, and each one's time. */
+export interface TileAnimation {
+  frames: string[];
+  durationMs: number;
+}
+
 export interface Sheet {
   layout: string;
   grid: SheetGrid;
+  animations?: TileAnimation[];
 }
 
 export interface CellPosition {
@@ -244,6 +251,28 @@ export function gridProblems({ layout, grid }: Sheet): string[] {
       problems.push(`layout ${layout} has ${named.rows} rows, not ${grid.rows}`);
   }
   return problems;
+}
+
+/**
+ * What is wrong with each declared animation's frames, in declaration order: an address that is
+ * malformed or off the grid, a cell used twice (within or across animations), or a layout whose
+ * autotile table gives every cell its own tile.
+ */
+export function animationProblems({ layout, grid, animations }: Sheet): string[][] {
+  const owned = layoutNamed(layout)?.autotile !== undefined;
+  const seen = new Set<string>();
+  return (animations ?? []).map(({ frames }) => {
+    const problems: string[] = [];
+    if (owned)
+      problems.push(`layout ${layout} gives every cell its own tile, so it cannot hold frames`);
+    for (const address of frames) {
+      if (parseCellAddress(address, grid) === undefined)
+        problems.push(`frame ${address} is not a cell of the ${grid.columns} × ${grid.rows} grid`);
+      else if (seen.has(address)) problems.push(`cell ${address} is used as a frame twice`);
+      seen.add(address);
+    }
+    return problems;
+  });
 }
 
 /** The addresses of cells with no pixel whose alpha is at least `threshold`. */

@@ -123,6 +123,12 @@ export interface TileInput {
   terrain?: 0 | 1;
   /** The terrain at each neighbour the layout's mode names (corners, sides or both). Only in a terrain layout. */
   peering?: Partial<Record<"n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", 0 | 1>>;
+  /**
+   * An animated tile, on its first frame: the frames lie left to right from this cell, wrapping
+   * onto the next row after `columns` frames (0: one row), so Godot gets one tile with `frames`
+   * frames of `duration` seconds each. The other frames' cells have no tile of their own.
+   */
+  animation?: { frames: number; columns: number; duration: number };
 }
 
 /** What the build script reads to build a TileSet (`godot:tile-set`). */
@@ -158,7 +164,7 @@ export interface TileSetInput {
   terrains?: { lower: string; upper: string };
   /** With `terrains`, Godot's `TileSet.TerrainMode` of the terrain set: 0 corners and sides, 1 corners, 2 sides. */
   terrainMode?: 0 | 1 | 2;
-  /** One tile per cell of the sheet. */
+  /** One tile per cell of the sheet, except the cells of an animated tile's later frames. */
   tiles: TileInput[];
 }
 

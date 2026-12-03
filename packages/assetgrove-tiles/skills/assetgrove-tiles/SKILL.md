@@ -60,6 +60,7 @@ A sheet a person bought or drew is the kind `tiles:sheet`, imported with `assetg
 - `fields.terrains` `{ lower, upper }` is optional and recorded as given.
 - `--origin` must be third-party: `source` the supplier, `evidence` the evidence of purchase, `terms` the licence terms as the person read them (core's sheet-import docs, Declared origins). Never invent them.
 - `tiles:grid` runs on the import; a failure refuses it (exit 2), naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`; one the layout's autotile table needs is refused; a cell the table marks optional (`?`, the blank spare of `blob-47` and `corner-16-2x2`) may be empty. `tiles:palette` does not run on an import: a bought sheet keeps its supplier's colours.
+- An animated tile (water, fire) is one tile with frames: add `fields.animations`, `[{ "frames": ["r0c0", "r0c1", "r0c2"], "durationMs": 150 }]`, cell addresses base tile first (at least two) and the time of each frame in ms. Ask the person which cells are the frames. `tiles:animation` refuses the import when a frame is off the grid or used twice, the layout has an autotile table (`corner-16`, `blob-47`, `side-16`, `corner-16-2x2`), or the last frame jumps back to the first; fix the declaration or the art, do not retry as is.
 - Never `stage` a `tiles:sheet` spec: it is refused.
 
 ## The sheet

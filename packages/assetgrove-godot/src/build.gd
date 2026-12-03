@@ -419,11 +419,32 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		source = TileSetAtlasSource.new()
 	else:
 		source = tile_set.get_source(source_id) as TileSetAtlasSource
-		# The preset never removes a tile, so one outside the new grid refuses the hand-off.
+		# The preset never removes a tile, so one outside the new grid refuses the hand-off, and it
+		# changes the animation only of a tile the sheet declares animated.
 		var conflicts := []
 		for index in source.get_tiles_count():
 			var coords := source.get_tile_id(index)
-			if not wanted.has(coords):
+			if wanted.has(coords):
+				if (
+					not wanted[coords].has("animation")
+					and source.get_tile_animation_frames_count(coords) > 1
+				):
+					conflicts.append(
+						(
+							"tile %d,%d of %s is animated, and the sheet declares it a plain tile"
+							% [coords.x, coords.y, path]
+						)
+					)
+				continue
+			var owner := _frame_owner(wanted, coords)
+			if owner != Vector2i(-1, -1):
+				conflicts.append(
+					(
+						"tile %d,%d of %s is a frame of the animated tile at %d,%d"
+						% [coords.x, coords.y, path, owner.x, owner.y]
+					)
+				)
+			else:
 				conflicts.append(
 					(
 						"tile %d,%d of %s lies outside the sheet's %d x %d cells"
@@ -439,6 +460,22 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 	source.texture_region_size = cell
 	if source_id == -1:
 		source_id = tile_set.add_source(source)
+	# An animated tile's frames count 1 first, so a cell its earlier animation held is free.
+	for coords in wanted:
+		if wanted[coords].has("animation") and source.has_tile(coords):
+			source.set_tile_animation_frames_count(coords, 1)
+	for coords in wanted:
+		if not wanted[coords].has("animation"):
+			continue
+		var animation: Dictionary = wanted[coords]["animation"]
+		if not source.has_tile(coords):
+			source.create_tile(coords)
+		source.set_tile_animation_columns(coords, int(animation["columns"]))
+		source.set_tile_animation_separation(coords, Vector2i.ZERO)
+		source.set_tile_animation_speed(coords, 1.0)
+		source.set_tile_animation_frames_count(coords, int(animation["frames"]))
+		for i in int(animation["frames"]):
+			source.set_tile_animation_frame_duration(coords, i, float(animation["duration"]))
 	for coords in wanted:
 		var tile = wanted[coords]
 		if not source.has_tile(coords):
@@ -461,6 +498,27 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		return {}
 	var mode := int(input.get("terrainMode", -1))
 	return _reload_tile_set(path, texture_path, grid, wanted, terrain_set, mode)
+
+
+## The coords of the wanted animated tile whose later frame lies on `coords`, else (-1, -1).
+func _frame_owner(wanted: Dictionary, coords: Vector2i) -> Vector2i:
+	for base in wanted:
+		var animation = wanted[base].get("animation")
+		if animation == null:
+			continue
+		var width: int = int(animation["columns"])
+		if width == 0:
+			width = int(animation["frames"])
+		var offset := Vector2i(coords.x - base.x, coords.y - base.y)
+		var frame: int = offset.y * width + offset.x
+		if (
+			offset.x >= 0
+			and offset.x < width
+			and frame > 0
+			and frame < int(animation["frames"])
+		):
+			return base
+	return Vector2i(-1, -1)
 
 
 ## The terrain set the preset's tiles use, terrain 0 the lower and 1 the upper: the set in `mode`
@@ -538,9 +596,9 @@ func _keep_uid(path: String, uid) -> bool:
 
 
 ## The hand-off check: reloads the saved TileSet from disk and reads back the atlas source's region
-## size, margins and separation and that every input tile exists. The terrain data of each input tile
-## that has some (its terrain set, centre terrain and every listed peering bit) is also read back
-## against the input, as is the terrain set's mode.
+## size, margins and separation and that every input tile exists with its frames and frame time.
+## The terrain data of each input tile that has some (its terrain set, centre terrain and every
+## listed peering bit) is also read back against the input, as is the terrain set's mode.
 func _reload_tile_set(
 	path: String,
 	texture_path: String,
@@ -580,6 +638,19 @@ func _reload_tile_set(
 			_fail("%s loaded back without the tile at %s" % [path, coords])
 			continue
 		tiles += 1
+		var animation: Dictionary = wanted[coords].get("animation", {"frames": 1})
+		var count := source.get_tile_animation_frames_count(coords)
+		if count != int(animation["frames"]):
+			_fail("%s loaded back the tile at %s with %d frames, not %d" % [path, coords, count, int(animation["frames"])])
+			continue
+		if not animation.has("duration"):
+			continue
+		if source.get_tile_animation_columns(coords) != int(animation["columns"]):
+			_fail("%s loaded back the tile at %s with %d animation columns, not %d" % [path, coords, source.get_tile_animation_columns(coords), int(animation["columns"])])
+		for i in count:
+			var duration := source.get_tile_animation_frame_duration(coords, i)
+			if not is_equal_approx(duration, float(animation["duration"])):
+				_fail("%s loaded back frame %d of the tile at %s with duration %s, not %s" % [path, i, coords, duration, animation["duration"]])
 	if terrain_set != -1:
 		if not _terrain_set_of(loaded, terrain_set, mode):
 			_fail(

@@ -104,6 +104,88 @@ const record = (value: unknown): Record<string, unknown> =>
 const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 const named = (v: unknown): v is string => typeof v === "string" && v !== "";
 
+/** An animated tile of the sheet: cell addresses `r<row>c<column>`, base first, and the time per frame. */
+export interface SheetAnimation {
+  frames: string[];
+  durationMs: number;
+}
+
+/** `[row, column]` of the tiles pack's cell address (no leading zeros, so one cell has one name). */
+const cellOf = (address: string): [number, number] | undefined => {
+  const cell = /^r(0|[1-9]\d*)c(0|[1-9]\d*)$/.exec(address);
+  return cell ? [Number(cell[1]), Number(cell[2])] : undefined;
+};
+
+/**
+ * Godot's animation columns for frames laid as Godot lays them: left to right from the first,
+ * wrapping onto the next row after `columns` frames (0: one row), else undefined.
+ */
+export function frameColumns(frames: string[]): number | undefined {
+  const cells = frames.map(cellOf);
+  if (cells.some((c) => c === undefined)) return undefined;
+  const [row, column] = cells[0]!;
+  const wrap = cells.findIndex((c) => c![0] !== row);
+  const columns = wrap === -1 ? 0 : wrap;
+  const width = columns || frames.length;
+  const laid = cells.every(
+    (c, i) => c![0] === row + Math.floor(i / width) && c![1] === column + (i % width),
+  );
+  return laid ? columns : undefined;
+}
+
+/** The tiles with each animated tile on its first frame; its other frames' cells have none. */
+export function animatedTiles(tiles: TileInput[], animations: SheetAnimation[]): TileInput[] {
+  const at = (address: string) => {
+    const [row, column] = cellOf(address)!;
+    return `${column},${row}`;
+  };
+  const base = new Map(animations.map((a) => [at(a.frames[0]!), a]));
+  const later = new Set(animations.flatMap((a) => a.frames.slice(1).map(at)));
+  return tiles.flatMap((tile): TileInput[] => {
+    const key = tile.coords.join(",");
+    if (later.has(key)) return [];
+    const animation = base.get(key);
+    if (animation === undefined) return [tile];
+    return [
+      {
+        ...tile,
+        animation: {
+          frames: animation.frames.length,
+          columns: frameColumns(animation.frames)!,
+          duration: animation.durationMs / 1000,
+        },
+      },
+    ];
+  });
+}
+
+/** The sheet's `output.fields.animations`; a group Godot cannot lay out from its first cell is refused. */
+function sheetAnimations(grid: SheetGridInput, value: unknown): SheetAnimation[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new GodotInputError(`output.fields.animations is not a list`);
+  const used = new Set<string>();
+  return value.map((entry, index) => {
+    const { frames, durationMs } = record(entry);
+    const name = `animation ${index} of output.fields.animations`;
+    if (!Array.isArray(frames) || frames.length < 2 || !frames.every(named))
+      throw new GodotInputError(`${name} needs at least two frame cells`);
+    if (typeof durationMs !== "number" || !(durationMs > 0) || !Number.isFinite(durationMs))
+      throw new GodotInputError(`${name} needs a positive durationMs`);
+    if (frameColumns(frames) === undefined)
+      throw new GodotInputError(
+        `${name} (${frames.join(", ")}) is not cells left to right from its first, along its row or wrapped onto the rows below at one width`,
+      );
+    for (const f of frames) {
+      const [row, column] = cellOf(f)!;
+      if (row >= grid.rows || column >= grid.columns)
+        throw new GodotInputError(`${name} has the cell ${f} outside the sheet's grid`);
+      if (used.has(f)) throw new GodotInputError(`${name} reuses the cell ${f}`);
+      used.add(f);
+    }
+    return { frames: frames as string[], durationMs };
+  });
+}
+
 /** The hand-off's sheet: what the preset needs of a tile sheet. */
 export interface TileSheet {
   assetId: string;
@@ -115,7 +197,10 @@ export interface TileSheet {
   terrains?: { lower: string; upper: string };
   /** Godot's terrain mode; with terrain data. */
   terrainMode?: 0 | 1 | 2;
-  /** One tile per cell of the grid; the cells with terrain data carry it. */
+  /**
+   * One tile per cell of the grid, except the cells of an animated tile's later frames; the cells
+   * with terrain data carry it.
+   */
   tiles: TileInput[];
 }
 
@@ -158,7 +243,7 @@ const autotileProblem = (what: string) =>
   new GodotInputError(`the tile sheet's output.fields.autotile ${what}`);
 
 /** One tile per cell of the grid, row by row; `data` gives a cell its terrain data. */
-const gridTiles = (
+export const gridTiles = (
   grid: SheetGridInput,
   data: ReadonlyMap<string, TileInput> = new Map(),
 ): TileInput[] =>
@@ -217,9 +302,20 @@ export function tileSheet(ctx: PresetContext): TileSheet {
   if (!named(assetId) || !named(path))
     throw new GodotInputError(`the hand-off names no asset id or media path`);
   const media = relativePath(path, "the atlas");
+  const animations = sheetAnimations(grid, output["animations"]);
   const staged = output["autotile"] === undefined && layout === CORNER16_LAYOUT;
   if (output["autotile"] === undefined && !staged)
-    return { assetId, media, layout, grid, tiles: gridTiles(grid) };
+    return {
+      assetId,
+      media,
+      layout,
+      grid,
+      tiles: animatedTiles(gridTiles(grid), animations),
+    };
+  if (animations.length > 0)
+    throw new GodotInputError(
+      `a ${layout} sheet gives every cell its own terrain tile, so it has no animated tiles (output.fields.animations)`,
+    );
   if (staged && (grid.columns !== 4 || grid.rows !== 4))
     throw gridProblem(`must be 4 columns and 4 rows for layout ${CORNER16_LAYOUT}`);
   const [tiles, mode] = staged
