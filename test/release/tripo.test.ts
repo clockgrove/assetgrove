@@ -151,7 +151,13 @@ test("rig and retarget bodies", async () => {
     model: "tripo",
     source: "task-0",
     rigType: "biped",
-    providerOptions: { tripo: { spec: "tripo", modelVersion: "v2.5-20250123" } },
+    providerOptions: {
+      tripo: {
+        spec: "tripo",
+        modelVersion: "v2.5-20250123",
+        rigVersions: { biped: "v1.0-20240301" },
+      },
+    },
   });
   assert.deepEqual(rig.calls[0]?.body, {
     type: "animate_rig",
@@ -159,7 +165,7 @@ test("rig and retarget bodies", async () => {
     out_format: "glb",
     rig_type: "biped",
     spec: "tripo",
-    model_version: "v2.5-20250123",
+    model_version: "v1.0-20240301",
   });
   const anim = fake({ output: { base_model: "https://cdn.example/a.glb" } });
   await provider(anim).animateModel({

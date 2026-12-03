@@ -67,7 +67,7 @@ test("every settable field of a core route is accepted in a settings route and k
     },
     rig3d: {
       provider: "tripo",
-      model: "tripo/animate-rig-v2.5-20260210",
+      model: "tripo/animate-rig",
       rigTypes: { biped: "x" },
     },
     clips3d: {

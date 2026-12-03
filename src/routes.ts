@@ -689,17 +689,22 @@ export const defaultRoutes: Routes = {
       tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: true },
     },
   },
-  // Tripo's auto-rig, 25 credits (#72's probe), moved to Tripo's current rigger (#769); the retarget
-  // must use the same version. Quadruped rigs need the v2 rigger or later; v1 refuses them.
+  // Tripo's auto-rig, 25 credits (#72's probe). The rigger's version is chosen by rig type (#769,
+  // measured 2026-12-03): Tripo's preset clips retarget only onto a `v1.0-20240301` biped rig and
+  // fail (error_code 1004, no credits) on a `v2.5-20260210` one, while quadruped rigs need the v2
+  // rigger or later (v1 refuses them), and `v2.0-20250506` now runs as `v2.5-20260210`.
   rig3d: {
-    model: "tripo/animate-rig-v2.5-20260210",
+    model: "tripo/animate-rig",
     estimatedCostUsd: 0.3,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
     rigTypes: { quadruped: "quadruped", biped: "biped" },
     providerOptions: {
-      tripo: { spec: "tripo", modelVersion: "v2.5-20260210" },
+      tripo: {
+        spec: "tripo",
+        rigVersions: { biped: "v1.0-20240301", quadruped: "v2.5-20260210" },
+      },
     },
   },
   // Tripo's animation library retargeted onto the rig.

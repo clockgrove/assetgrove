@@ -212,15 +212,18 @@ export class TripoProvider implements GenerationProvider {
     return { type: "image_to_model", file: await this.#file(image), ...common };
   }
 
+  /** `rigVersions` (rig type → rigger version) chooses the version by rig type; else `modelVersion`. */
   #rigBody(request: RigRequest): Json {
     const opts = tripoOptions(request.providerOptions);
+    const byType = isRecord(opts["rigVersions"]) ? opts["rigVersions"][request.rigType] : undefined;
+    const version = byType ?? opts["modelVersion"];
     return {
       type: "animate_rig",
       original_model_task_id: request.source,
       out_format: "glb",
       rig_type: request.rigType,
       ...(opts["spec"] !== undefined && { spec: opts["spec"] }),
-      ...(opts["modelVersion"] !== undefined && { model_version: opts["modelVersion"] }),
+      ...(version !== undefined && { model_version: version }),
     };
   }
 
