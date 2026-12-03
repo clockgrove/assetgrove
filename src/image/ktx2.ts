@@ -8,7 +8,10 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import type { Raster } from "./raster.ts";
 
-/** The encoder every KTX2 is made with; its version moves only with the pinned dependency. */
+/**
+ * The encoder every KTX2 is made with; its version moves only with the pinned dependency, which a
+ * test holds against the installed package.
+ */
 export const KTX2_ENCODER = {
   name: "ktx2-encoder",
   version: "0.6.0",
@@ -32,9 +35,15 @@ export const texturesSchema = z.strictObject({
   formats: z
     .array(z.enum(["png", "ktx2"]))
     .min(1)
-    .refine((f) => new Set(f).size === f.length, { message: "lists a format twice" })
+    .refine((f) => new Set(f).size === f.length, {
+      message: "lists a format twice",
+    })
     .default(["png"]),
-  ktx2: ktx2SettingsSchema.default({ mode: "uastc", mipmaps: false, colorSpace: "srgb" }),
+  ktx2: ktx2SettingsSchema.default({
+    mode: "uastc",
+    mipmaps: false,
+    colorSpace: "srgb",
+  }),
 });
 export type Textures = z.output<typeof texturesSchema>;
 
@@ -168,15 +177,24 @@ export async function decodeKtx2(bytes: Uint8Array): Promise<Raster> {
   }
 }
 
-/** The root-mean-square difference of two equal-size rasters over every channel, in 8-bit levels. */
+/**
+ * The root-mean-square difference of two equal-size rasters over every channel, in 8-bit levels,
+ * taken over the pixels where either side has alpha above 0: transparent margins around a sprite
+ * or on a sparse atlas page would otherwise dilute the error of its art.
+ */
 export function rmse(a: Raster, b: Raster): number {
   if (a.width !== b.width || a.height !== b.height) return Number.POSITIVE_INFINITY;
   let sum = 0;
-  for (let i = 0; i < a.data.length; i++) {
-    const d = (a.data[i] as number) - (b.data[i] as number);
-    sum += d * d;
+  let count = 0;
+  for (let p = 0; p < a.data.length; p += 4) {
+    if (a.data[p + 3] === 0 && b.data[p + 3] === 0) continue;
+    for (let i = p; i < p + 4; i++) {
+      const d = (a.data[i] as number) - (b.data[i] as number);
+      sum += d * d;
+    }
+    count += 4;
   }
-  return a.data.length === 0 ? 0 : Math.sqrt(sum / a.data.length);
+  return count === 0 ? 0 : Math.sqrt(sum / count);
 }
 
 /** The largest error a texture made with these settings may have. */
@@ -222,9 +240,17 @@ export async function ktx2Texture(
   source: Raster,
   settings: Ktx2Settings,
 ): Promise<{ bytes: Uint8Array; rmse: number; maxRmse: number }> {
-  const bytes = await encodeKtx2(source, settings);
+  const bytes = await encodeKtx2(source, settings).catch((e: unknown) => {
+    throw new InputError(
+      `refused: ${name}: the KTX2 encoder could not encode the ${source.width}x${source.height} image (${e instanceof Error ? e.message : String(e)}); the pinned Basis Universal build takes at most 16384 px a side, and fails at 4096x4096 while 4096x2048 encodes`,
+    );
+  });
   const error = await measure(bytes, source);
   const problem = problemOf(name, error, settings);
   if (problem !== undefined || error === undefined) throw new InputError(`refused: ${problem}`);
-  return { bytes, rmse: Math.round(error * 1000) / 1000, maxRmse: maxRmseOf(settings) };
+  return {
+    bytes,
+    rmse: Math.round(error * 1000) / 1000,
+    maxRmse: maxRmseOf(settings),
+  };
 }

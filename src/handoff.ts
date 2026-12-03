@@ -1121,7 +1121,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   if (write.requireLfs) {
     requireLfsMedia([
       mediaPath,
-      ...(write.output.sidecars ?? [])
+      // The list the writes walk, so a KTX2 made here is asked about too.
+      ...sidecars
         .map((sidecar, i) => [sidecar, sidecarRels[i] as string] as const)
         .filter(
           ([sidecar]) =>

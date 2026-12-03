@@ -278,6 +278,7 @@ test("atlas pages can be delivered as KTX2 instead of PNG", async () => {
   for (const [n, t] of doc.textures.entries()) {
     assert.ok(t.image.endsWith(".ktx2"));
     assert.equal(t.image, t.ktx2);
+    assert.equal(t.repackSource, t.image.replace(/\.ktx2$/, ".png"));
     const bytes = await readFile(join(target, "atlas", t.image));
     const texture = await decodeKtx2(bytes);
     assert.deepEqual([texture.width, texture.height], [t.size.w, t.size.h]);

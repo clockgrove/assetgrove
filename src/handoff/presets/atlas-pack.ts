@@ -162,6 +162,7 @@ const indexDoc = z.object({
     z.object({
       image: z.string(),
       ktx2: z.string().optional(),
+      repackSource: z.string().optional(),
       size: z.object({ w: z.number().int(), h: z.number().int() }),
       frames: z.array(
         z.object({
@@ -371,6 +372,10 @@ export const atlasPackPreset: HandoffPreset<Options> = {
         ...(opts.formats.includes("ktx2") && {
           ktx2: posix.basename(ktx2PageOf(opts.index, n)),
         }),
+        // Without `png` in `formats` the PNG page is kept only to repack from; a build ships `image`.
+        ...(!opts.formats.includes("png") && {
+          repackSource: posix.basename(pageOf(opts.index, n)),
+        }),
         format: "RGBA8888",
         size: { w: bin.width, h: bin.height },
         scale: 1,
@@ -430,6 +435,11 @@ export const atlasPackPreset: HandoffPreset<Options> = {
       const wantImage = imageOf(file, n, opts.formats);
       if (texture.image !== wantImage)
         problems.push(`${file} names ${texture.image} as page ${n}, not ${wantImage}`);
+      const wantSource = opts.formats.includes("png") ? undefined : posix.basename(path);
+      if (texture.repackSource !== wantSource)
+        problems.push(
+          `${file} gives page ${n} the repackSource ${texture.repackSource}, not ${wantSource}`,
+        );
       if (opts.formats.includes("ktx2")) {
         const ktxPath = ktx2PageOf(file, n);
         if (texture.ktx2 !== posix.basename(ktxPath))
