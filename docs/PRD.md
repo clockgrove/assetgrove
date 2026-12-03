@@ -214,6 +214,20 @@ Before anyone outside uses it, a game that already uses Assetgrove makes its nex
 - **Audio any engine can read:** a picked sound's loop points, tempo, loudness and variant set are documented hand-off fields, as 3D's are, and the target gets the renditions it asks for. Godot's preset stays one reader of them.
 - **Gate:** on the release candidate, the game makes a set of static props and structures one rigged, animated character from photo-referenced turnarounds, and a simple soundtrack with its characters' sounds. Each passes the game's own checks and loads or plays in its engine, its art tools carry no workaround for anything above, and the measures below hold on those runs.
 
+### 2D tile games
+
+Added to 1.0 by the owner on 2026-12-02, knowingly widening its scope. Top-down and isometric 2D tile games get their art from three sources, and all three go through one path. That path is a tile-sheet model, licence terms that are enforced, a storage level per asset, and a Godot tile-set export. This work runs alongside Phase 4.
+
+- **Tile sheets as first-class assets:** a grid with cell size, margin and spacing, a layout named from a list the tiles pack owns ("no layout" among them), and a stable address per cell.
+- **Bought and hand-drawn sheets:** imported by cell with their pixels untouched and their origin recorded as third-party.
+- **Licence terms:** commercial use, modification, redistribution and use as a generation reference, each recorded as yes, no or not stated. A person confirms them beside the supplier's own wording, and pick, adopt and deliver refuse what they forbid. Not stated is no for redistribution and reference use.
+- **A storage level per asset:** public, private only or local only. A restricted asset's card and checksum sit in the game's repository, and its media sits in a store the developer names. Assetgrove refuses to write restricted media into a public repository.
+- **Godot tile sets from any sheet,** with terrains for known autotile layouts, per-tile labels (kind, walkable, draw order), animated tiles, and the autotile layouts published packs use.
+- **Sprites rendered from 3D models** at a parallel camera the profile declares, with a fixed light, the profile's style rules and a recorded ground point.
+- **Facing on character animations,** so a game can ask for any action in any direction.
+- **Generated tile sheets** beyond the two-terrain blend, held to a grid and a palette, on a route chosen by a qualification run that includes the pixel-art spike. If no route qualifies, the result is recorded and generated sheets move to after 1.0.
+- **Gate:** every item above is in. On the release candidate, a synthetic bought-style sheet goes from import to a Godot tile set, and sprites rendered from a synthetic model go through the existing hand-off into the same Godot test project. The pinned headless Godot loads both. Restricted media never lands in a public repository.
+
 ### Phase 5: first public release
 
 - **Positioning and launch:** say plainly what it is and who it's for, and list it where developers look for agent tools: skills and MCP directories.
@@ -230,13 +244,13 @@ These are real, but not needed for the north star:
 - synchronized music stems and adaptive scoring;
 - effects and flipbooks, portraits and expressions;
 - character turnarounds from a description alone, with no photos;
-- pixel art as an asset kind, with grid-alignment and palette checks, proven first by a spike on a specialist route such as Retro Diffusion;
+- for 2D tile games: variants of one asset that share size and ground point, a rendered set packed into one sheet, Tiled and LDtk export, and matching a bought pack's palette and cell size;
 - route packs: ComfyUI, whose graphs are treated as code; image-to-3D through fal beside Tripo; a free local pre-check for vision QA;
 - confirmation proven in more harnesses: Codex, GitHub Copilot CLI and Cursor;
 - walkthrough videos;
 - a trademark search on the name, and what the EU AI Act's Article 50 asks of Assetgrove itself;
 - winged and legless rig presets;
-- presets for Unreal, GameMaker, Tiled and LDtk;
+- presets for Unreal and GameMaker;
 - style training through a vendor's route;
 - a viewer, built after developers have used 1.0 and said what they need, rendering from `asset://` addresses alone: see the [Assetgrove Viewer PRD](PRD-viewer.md);
 - OS keychains, and a C2PA signing certificate from a recognised authority (C2PA signing itself is in Phase 2, owner decision 2026-11-14).
@@ -332,7 +346,9 @@ flowchart LR
   G1 --> P2["Phase 2: asset management and search"] --> G2{{"Gate: cards, reviews and change requests<br/>round-trip on a labelled test library;<br/>search meets its bars"}}
   G2 --> P3["Phase 3: extensions"] --> G3{{"Gate: the packs pass their checks;<br/>audio meets its acceptance"}}
   G3 --> P4["Phase 4: our games first"] --> G4{{"Gate: our game's next art made<br/>on the release candidate, unaided"}}
-  G4 --> P5["Phase 5: first public release"] --> G5{{"Exit: the measures hold;<br/>1.0.0 on npm"}}
+  G3 --> PT["2D tile games"] --> GT{{"Gate: a bought-style sheet and rendered sprites<br/>load in Godot; restricted media stays private"}}
+  G4 --> P5
+  GT --> P5["Phase 5: first public release"] --> G5{{"Exit: the measures hold;<br/>1.0.0 on npm"}}
 ```
 
 The phases follow the risks:
@@ -341,6 +357,7 @@ The phases follow the risks:
 2. **Asset management and search** turns what Assetgrove makes into a library: cards, the asset tree, review and change requests, and search.
 3. **Extensions** add the Godot engine pack, tile and icon kinds as separate packages, and audio in core.
 4. **Our games first** proves it on real work before anyone else depends on it.
+   **2D tile games,** added on 2026-12-02 and run alongside it, bring bought, generated and rendered tile sheets, with enforced licence terms and private storage.
 5. **First public release** makes it ready for a stranger, and 1.0 is the first npm release.
 
 ## Risks

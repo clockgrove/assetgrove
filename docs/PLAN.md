@@ -1,6 +1,6 @@
 # Assetgrove plan
 
-This plan delivers [the 1.0 PRD](PRD.md) in five phases, taken from its [Scope of 1.0](PRD.md#scope-of-10). Each phase ends at a gate that checks everything in it, and the next phase builds on what the gate proved. Every phase ships its skills with its code: a feature isn't done until the skill that teaches an agent to use it is. Each work area states what, not how; the PRD section linked holds the detail.
+This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, which run alongside Phase 4. All are taken from its [Scope of 1.0](PRD.md#scope-of-10). Each phase ends at a gate that checks everything in it, and the next phase builds on what the gate proved. Every phase ships its skills with its code: a feature isn't done until the skill that teaches an agent to use it is. Each work area states what, not how; the PRD section linked holds the detail.
 
 1.0 is the first release on npm. Before it, Assetgrove proves itself on our own games, which run it from a pinned commit. Nothing in the plan waits on developers outside the team.
 
@@ -68,6 +68,23 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, taken from its [Scope o
 - An audio hand-off any engine can read: loop points, tempo, loudness and variant sets as documented hand-off fields, with the renditions the target asks for.
 
 **Gate:** on the release candidate, the game makes a set of static props and structures, one rigged, animated character from photo-referenced turnarounds, and a simple soundtrack with its characters' sounds; each passes the game's own checks and loads or plays in its engine; its art tools carry no workaround for anything listed above; and the [1.0 measures](PRD.md#success-measures-and-the-10-exit) hold on those runs.
+
+## 2D tile games
+
+**Outcome:** top-down and isometric 2D tile games get their art from bought, generated and rendered tile sheets through one path, with licence terms enforced and restricted media kept private. The owner added this work to 1.0 on 2026-12-02, and it runs alongside Phase 4. See [2D tile games](PRD.md#2d-tile-games).
+
+**Work areas:**
+
+- A tile sheet as a first-class asset with a declared layout and stable cell addresses.
+- Import of a bought or hand-drawn sheet by cell, with its origin on record.
+- Licence terms recorded and enforced by pick, adopt and deliver.
+- A storage level per asset, with restricted media in a store the developer names.
+- A Godot tile-set export from any sheet, then labels per tile, animated tiles and more autotile layouts.
+- A 3D model rendered to a sprite at a fixed camera the profile declares.
+- A facing on character animations.
+- Generated tile sheets on a route chosen by a qualification run, including the pixel-art spike.
+
+**Gate:** every item has merged. The generated-sheet item counts once its qualification is recorded, whether or not a route qualifies. On the release candidate, a synthetic bought-style sheet goes from import to a Godot tile set, and sprites rendered from a synthetic model go through the existing hand-off into the same Godot test project. The pinned headless Godot loads both. Restricted media never lands in a public repository.
 
 ## Phase 5: first public release
 
