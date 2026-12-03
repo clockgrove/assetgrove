@@ -351,7 +351,7 @@ func _reload(path: String, expected: Dictionary, families: Array, textures: Dict
 
 ## Builds the TileSet: the existing one loaded, or a new one. Only the atlas source whose texture
 ## is the input's atlas changes: its texture, the grid's region size, margins and separation, and
-## one tile per cell of the grid (tiles outside it are removed). When the input has `terrains`,
+## one tile per cell of the grid; a tile outside the grid is a conflict, and nothing is saved. When the input has `terrains`,
 ## the tiles also get terrain data on the terrain set `_preset_terrain_set` picks (terrain 0 the
 ## lower, 1 the upper); without them terrain sets and terrain data are left alone. Every other
 ## source, terrain set, layer and alternative tile stays as it was.
@@ -383,7 +383,17 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 	for tile in input["tiles"]:
 		wanted[Vector2i(int(tile["coords"][0]), int(tile["coords"][1]))] = tile
 	var tile_set: TileSet
+	var previous: ImageTexture
 	if bool(input.get("existing", false)):
+		# Loaded against the atlas it was saved with, Godot keeps every tile, even one the new
+		# atlas has no room for; the new atlas takes its path back once the owned source is found.
+		if input.has("previous"):
+			var image := Image.load_from_file(String(input["previous"]))
+			if image == null:
+				_fail("%s did not load as an image" % input["previous"])
+				return {}
+			previous = ImageTexture.create_from_image(image)
+			previous.take_over_path(texture_path)
 		var existing = ResourceLoader.load(path, "TileSet")
 		if not (existing is TileSet):
 			_fail("ResourceLoader could not load the existing %s as a TileSet" % path)
@@ -393,6 +403,11 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		tile_set = TileSet.new()
 		tile_set.tile_size = cell
 	var source_id := _owned_source(tile_set, texture_path)
+	texture.take_over_path(texture_path)
+	for i in tile_set.get_source_count():
+		var other = tile_set.get_source(tile_set.get_source_id(i))
+		if other is TileSetAtlasSource and previous != null and other.texture == previous:
+			other.texture = texture
 	var terrain_set := -1
 	if input.has("terrains"):
 		terrain_set = _preset_terrain_set(tile_set, source_id, input["terrains"])
@@ -401,11 +416,20 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		source = TileSetAtlasSource.new()
 	else:
 		source = tile_set.get_source(source_id) as TileSetAtlasSource
-		# Tiles outside the new grid go first: Godot rejects a tile outside the texture.
-		for index in range(source.get_tiles_count() - 1, -1, -1):
+		# The preset never removes a tile, so one outside the new grid refuses the hand-off.
+		var conflicts := []
+		for index in source.get_tiles_count():
 			var coords := source.get_tile_id(index)
 			if not wanted.has(coords):
-				source.remove_tile(coords)
+				conflicts.append(
+					(
+						"tile %d,%d of %s lies outside the sheet's %d x %d cells"
+						% [coords.x, coords.y, path, columns, rows]
+					)
+				)
+		if not conflicts.is_empty():
+			_errors.append_array(conflicts)
+			return {"conflicts": conflicts}
 	source.texture = texture
 	source.margins = margin
 	source.separation = spacing

@@ -138,6 +138,12 @@ export interface TileSetInput {
   uid?: string;
   /** The atlas, `res://...`: the texture of the atlas source the preset owns. */
   texture: string;
+  /**
+   * The atlas the target holds now, `res://...` in scratch, when it differs from the one handed
+   * off and the TileSet exists: the TileSet loads against it, so Godot keeps every tile it has and
+   * a tile outside the new grid is reported as a conflict instead of dropped.
+   */
+  previous?: string;
   /** The atlas as `[texture]` when the target has no `.import` for it, else none. */
   fresh: string[];
   /** Godot texture import options by their `.import` key, applied to the `fresh` atlas. */

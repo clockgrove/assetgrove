@@ -19,12 +19,19 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { bibleMarkdown, sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
+import type { PresetContext, ToolResult, ToolRunOptions } from "@clockgrove/assetgrove/extension";
+import {
+  bibleMarkdown,
+  extensionContext,
+  sampleProfile,
+  tempProject,
+} from "@clockgrove/assetgrove/testing";
 import type { CliResult } from "@clockgrove/assetgrove/testing";
 import { GODOT_ARGS, INPUT_PATH, RESULT_PATH, projectFiles } from "../src/scratch.ts";
 import type { TileSetInput } from "../src/scratch.ts";
 import { GODOT_RELEASE } from "../src/setup.ts";
-import { corner16Tiles, layoutTiles } from "../src/tile-set.ts";
+import { GodotConflictError } from "../src/run.ts";
+import { corner16Tiles, layoutTiles, tileSetPreset } from "../src/tile-set.ts";
 import { cornerAtlas, flatPng, gridAtlas } from "./helpers/atlas.ts";
 import { findGodot } from "./helpers/godot.ts";
 import { buildPack, packNodeModules, tilesRoot } from "./helpers/pack.ts";
@@ -597,4 +604,60 @@ func _initialize():
       out,
     );
   }
+});
+
+test("a re-hand-off whose smaller grid leaves owned tiles outside it is a conflict", async (t) => {
+  if (!usable) return t.skip(SKIP!);
+  // The target: built.tres with the 4 x 4 corner tiles over atlas.png, as an earlier hand-off left it.
+  const { scratch: target, result: first } = buildInScratch("shrunk", {});
+  assert.equal(first.ok, true);
+  const grid = { cellWidth: TILE, cellHeight: TILE, columns: 4, rows: 3, margin: 0, spacing: 0 };
+  /** Runs Godot as core's runner does, in a scratch of its own, and returns its result. */
+  const run = async (tool: string, options: ToolRunOptions): Promise<ToolResult> => {
+    const scratch = mkdtempSync(join(stage, "run-"));
+    for (const [path, content] of Object.entries(options.files ?? {})) {
+      mkdirSync(dirname(join(scratch, path)), { recursive: true });
+      writeFileSync(join(scratch, path), content);
+    }
+    const ran = spawnSync(GODOT!, options.args, { cwd: scratch, encoding: "utf8" });
+    const content = new Uint8Array(readFileSync(join(scratch, RESULT_PATH)));
+    const step = { kind: "tool", tool, hash: "0".repeat(64), method: "settings" } as const;
+    return {
+      exitCode: ran.status ?? 1,
+      stdout: ran.stdout,
+      stderr: ran.stderr,
+      files: [{ path: RESULT_PATH, content }],
+      step,
+    };
+  };
+  const ctx: PresetContext = {
+    profile: sampleProfile(),
+    context: {
+      spec: { kind: "tiles:sheet", assetId: "built" },
+      output: { layout: "none", grid, path: "atlas.png" },
+      provenance: {},
+    },
+    manifestRel: "built.json",
+    mediaBytes: gridAtlas(grid),
+    run,
+  };
+  const read = async (path: string) => new Uint8Array(readFileSync(join(target, path)));
+  const preset = tileSetPreset(extensionContext("godot"));
+  await assert.rejects(
+    (preset.write as (c: PresetContext, o: object, r: typeof read) => Promise<unknown>)(
+      ctx,
+      preset.optionsSchema.parse({}),
+      read,
+    ),
+    (error: Error) => {
+      assert.ok(error instanceof GodotConflictError, error.message);
+      assert.deepEqual(
+        error.problems.map((p) => p.problem),
+        [0, 1, 2, 3].map(
+          (c) => `conflict: tile ${c},3 of res://built.tres lies outside the sheet's 4 x 3 cells`,
+        ),
+      );
+      return true;
+    },
+  );
 });

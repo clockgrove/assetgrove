@@ -20,6 +20,7 @@ import type {
   PresetFile,
   TargetRead,
 } from "@clockgrove/assetgrove/extension";
+import { posix } from "node:path";
 import { resourceHeader } from "./godot-text.ts";
 import { dependencies } from "./references.ts";
 import {
@@ -191,8 +192,14 @@ async function write(
   const resourceAt = inProject(project, resource, "the resource");
   const before = await read(resource);
   const uid = before === undefined ? undefined : resourceHeader(before)?.uid;
+  let previous: string | undefined;
   if (before !== undefined) {
     files[resourceAt] = before;
+    const held = await read(atlas.media);
+    if (held !== undefined && !Buffer.from(held).equals(Buffer.from(content))) {
+      previous = `.assetgrove-godot/previous${posix.extname(at)}`;
+      files[previous] = held;
+    }
     imports.push(
       ...(await dependencies(project, resourceAt, before, read, files, new Set([at, resourceAt]))),
     );
@@ -204,6 +211,7 @@ async function write(
     existing: before !== undefined,
     ...(uid !== undefined && { uid }),
     texture: `res://${at}`,
+    ...(previous !== undefined && { previous: `res://${previous}` }),
     fresh: existingImport === undefined ? [`res://${at}`] : [],
     options: options.import,
     imports,
