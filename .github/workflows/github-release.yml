@@ -62,9 +62,12 @@ jobs:
           set -euo pipefail
           gh run download "$RUN_ID" -R "$REPO" -D artifacts
           mkdir assets
-          for dir in artifacts/*/; do
-            (cd "$dir" && for f in *.tgz; do sha256sum -c "$f.sha256"; done)
-            cp "$dir"* assets/
+          # The run keeps other artifacts too (test reports, the bench cache); only the tarballs' go on.
+          shopt -s nullglob
+          for tgz in artifacts/*/*.tgz; do
+            dir=$(dirname "$tgz")
+            (cd "$dir" && sha256sum -c "$(basename "$tgz").sha256")
+            cp "$tgz" "$tgz.sha256" "$tgz.attestation.jsonl" assets/
           done
           version=""
           for tgz in assets/*.tgz; do
