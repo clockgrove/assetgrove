@@ -118,7 +118,7 @@ The run hands off with the profile snapshot taken at stage time unless the targe
 
 On a `turnaround` run `--target` is not needed (every other run exits 2 without it): a person confirms the candidate, and pick writes its views to `turnarounds/<subject>/<view>.png` beside the bible, each with a `<view>.provenance.json`, then rewrites the bible with one positive anchor per view and the subject's approved identity lock. A rejected candidate cannot be picked. YAML comments in the front matter are not kept.
 
-MCP tool: `pick`, arguments `run`, `candidate`, `target`, `profile`, `duplicate`, `existingVersion`.
+MCP tool: `pick`, arguments `run`, `candidate`, `target`, `profile`, `duplicate`, `existingVersion`, `labels`.
 
 ### `pick --batch`
 
