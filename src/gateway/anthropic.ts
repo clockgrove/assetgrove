@@ -11,7 +11,7 @@ import type {
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
-import { decideStructured, requestIdOf, userMessage } from "./structured.ts";
+import { decideStructured, jsonText, requestIdOf, userMessage } from "./structured.ts";
 
 /** Anthropic's API, at the SDK's own path; settings may not change it. */
 export const ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1";
@@ -67,10 +67,11 @@ export class AnthropicProvider implements GenerationProvider {
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
     const model = await this.#model("vision", req.model);
-    const { generateText } = await import("ai");
+    const { generateText, Output } = await import("ai");
     const result = await this.#guard("vision", () =>
       generateText({
         model,
+        ...(req.json && { output: jsonText(Output) }),
         messages: userMessage(req.prompt, req.images),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,

@@ -88,6 +88,8 @@ export class OpenAICompatibleProvider implements GenerationProvider {
       ai.generateText({
         model: client.chatModel(req.model),
         maxRetries: 0,
+        // `req.json` is not sent: a chat server need only take a JSON-schema response format
+        // (docs/models.md), and one that refuses `json_object` would fail a call that worked.
         messages: userMessage(req.prompt, req.images),
         ...(req.providerOptions !== undefined && {
           providerOptions: req.providerOptions as Record<string, never>,

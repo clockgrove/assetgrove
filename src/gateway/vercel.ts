@@ -1,6 +1,7 @@
 import type * as Ai from "ai";
 import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
+import { jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
 import type {
   Billing,
@@ -206,6 +207,7 @@ export class VercelGateway implements GenerationProvider {
       ai.generateText({
         model: gateway.languageModel(req.model),
         maxRetries: 0,
+        ...(req.json && { output: jsonText(ai.Output) }),
         messages: [
           {
             role: "user",

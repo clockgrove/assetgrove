@@ -22,6 +22,20 @@ export function requestIdOf(...candidates: unknown[]): {
   };
 }
 
+/**
+ * Output that asks the provider for its JSON response format but leaves the answer as text.
+ * `Output.json()` parses the text itself and throws when it does not parse (a Markdown-fenced
+ * answer, say); the caller parses and decides, so only the response format is kept.
+ */
+export function jsonText(Output: typeof import("ai").Output) {
+  return {
+    ...Output.json(),
+    async parseCompleteOutput({ text }: { text: string }) {
+      return text;
+    },
+  } as unknown as ReturnType<typeof Output.json>;
+}
+
 /** One user message: the prompt, then the images in order. */
 export function userMessage(prompt: string, images: VisionRequest["images"]) {
   return [
