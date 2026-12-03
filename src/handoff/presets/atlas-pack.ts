@@ -8,6 +8,8 @@
  * pages already in the target, each frame verified against the pixel hash the index keeps,
  * replaces its own, and repacks them all. A page holding other hand-offs' sprites carries their
  * source types combined and their models (`PresetFile.mark`), from the index's `meta.sources`.
+ * `meta.sprites` gives each sprite's asset id and animation family, so a consumer never splits
+ * the name (Phaser and PixiJS ignore it); an index written without it recovers sprites without.
  * The check reads the index and the pages back.
  */
 import { createHash } from "node:crypto";
@@ -65,12 +67,17 @@ interface Source {
   digitalSourceType: DigitalSourceType;
   models: string[];
 }
+interface SpriteNames {
+  assetId: string;
+  animationFamily?: string;
+}
 /** A strip (animated, listed in `animations`) or a still of one frame. */
 interface Sprite {
   id: string;
   strip: boolean;
   frames: Frame[];
   source: Source;
+  names?: SpriteNames;
 }
 
 /** The sha256 of a frame's pixels, as core's pixel hash (src/transform/run.ts) takes it. */
@@ -117,13 +124,17 @@ function spriteOf(ctx: PresetContext): Sprite {
   if (ctx.mediaBytes === undefined) throw new InputError('preset "atlas-pack" has no media bytes');
   const id = typeof family === "string" && family !== "" ? `${assetId}-${family}` : assetId;
   const provenance = lookup(ctx.context, "provenance") as Provenance | undefined;
+  const names: SpriteNames = {
+    assetId,
+    ...(typeof family === "string" && family !== "" && { animationFamily: family }),
+  };
   const source: Source = {
     digitalSourceType: provenance?.digitalSourceType ?? "undeclared",
     models: [...(provenance?.models ?? [])],
   };
   const image = decodeImage(ctx.mediaBytes);
   if (ctx.frames !== "strip") {
-    return { id, strip: false, frames: [{ name: id, pixels: image }], source };
+    return { id, strip: false, frames: [{ name: id, pixels: image }], source, names };
   }
   const g = output["frames"] as Record<string, unknown> | undefined;
   if (!g || !posInt(g["width"]) || !posInt(g["height"]) || !posInt(g["count"])) {
@@ -143,6 +154,7 @@ function spriteOf(ctx: PresetContext): Sprite {
     id,
     strip: true,
     source,
+    names,
     frames: Array.from({ length: count }, (_, i) => ({
       name: frameName(id, i),
       pixels: crop(image, i * width, 0, width, height),
@@ -190,8 +202,17 @@ const indexDoc = z.object({
           }),
         )
         .default({}),
+      sprites: z
+        .record(
+          z.string(),
+          z.object({
+            assetId: z.string().min(1),
+            animationFamily: z.string().min(1).optional(),
+          }),
+        )
+        .default({}),
     })
-    .default({ sources: {} }),
+    .default({ sources: {}, sprites: {} }),
 });
 type IndexDoc = z.infer<typeof indexDoc>;
 
@@ -261,6 +282,10 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
       throw new InputError(`the atlas-pack index ${index} has no meta.sources entry for ${id}`);
     return { digitalSourceType: known.digitalSourceType, models: known.models };
   };
+  const namesOf = (id: string): { names?: SpriteNames } => {
+    const known = doc.meta.sprites[id];
+    return known ? { names: known } : {};
+  };
   const sprites: Sprite[] = [];
   const inAnimation = new Set<string>();
   for (const [id, names] of Object.entries(doc.animations)) {
@@ -273,11 +298,17 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
       inAnimation.add(n);
       return frame;
     });
-    sprites.push({ id, strip: true, frames, source: sourceOf(id) });
+    sprites.push({ id, strip: true, frames, source: sourceOf(id), ...namesOf(id) });
   }
   for (const [name, frame] of byName) {
     if (!inAnimation.has(name))
-      sprites.push({ id: name, strip: false, frames: [frame], source: sourceOf(name) });
+      sprites.push({
+        id: name,
+        strip: false,
+        frames: [frame],
+        source: sourceOf(name),
+        ...namesOf(name),
+      });
   }
   const spriteOfFrame = new Map(sprites.flatMap((s) => s.frames.map((f) => [f.name, s] as const)));
   for (const page of pages) {
@@ -407,6 +438,7 @@ export const atlasPackPreset: HandoffPreset<Options> = {
         maxSize: opts.maxSize,
         padding: opts.padding,
         sources: Object.fromEntries(sprites.map((s) => [s.id, s.source])),
+        sprites: Object.fromEntries(sprites.filter((s) => s.names).map((s) => [s.id, s.names])),
       },
     };
     return [...files, { path: opts.index, content: `${JSON.stringify(out, null, 2)}\n` }];
@@ -510,6 +542,14 @@ export const atlasPackPreset: HandoffPreset<Options> = {
         }
       }
     }
+    const named = doc.meta.sprites[mine.id];
+    if (
+      named?.assetId !== mine.names!.assetId ||
+      named?.animationFamily !== mine.names!.animationFamily
+    )
+      problems.push(
+        `${file} meta.sprites does not name ${mine.id}'s asset id and animation family`,
+      );
     return problems;
   },
 };
