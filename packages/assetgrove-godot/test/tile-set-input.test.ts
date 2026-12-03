@@ -186,6 +186,31 @@ test("an animated tile whose frames Godot cannot lay out from its first cell, or
     );
 });
 
+test("an animated tile reusing another's cell, or on a sheet with terrain data, is refused as invalid input", async () => {
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 4, margin: 0, spacing: 0 };
+  for (const [spec, layout, animations, message] of [
+    [
+      { kind: "tiles:sheet", assetId: "water" },
+      "none",
+      [
+        { frames: ["r0c0", "r0c1"], durationMs: 150 },
+        { frames: ["r0c1", "r0c2"], durationMs: 150 },
+      ],
+      /reuses the cell r0c1/,
+    ],
+    [
+      { kind: "tiles:terrain", assetId: "grass-dirt", terrains },
+      "corner-16",
+      [{ frames: ["r0c0", "r0c1"], durationMs: 150 }],
+      /gives every cell its own terrain tile/,
+    ],
+  ] as const)
+    await assert.rejects(handed(spec, { layout, grid, path: "tiles/water.png", animations }), {
+      code: "invalid_input",
+      message,
+    });
+});
+
 test("every layout of the tiles pack with a fixed grid hands Godot its terrain mode and the record's peering", async () => {
   for (const { name, columns, rows } of LAYOUTS) {
     if (columns === undefined || rows === undefined) continue;

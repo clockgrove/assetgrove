@@ -201,6 +201,40 @@ test("frames outside the grid are refused by tiles:animation", async () => {
   );
 });
 
+test("a cell used as a frame twice, or frames on a layout with an autotile table, are refused by tiles:animation", async () => {
+  for (const [fields, sheet, reason] of [
+    [
+      {
+        grid: BOUGHT_GRID,
+        animations: [
+          { frames: ["r0c0", "r0c1"], durationMs: 150 },
+          { frames: ["r0c1", "r0c2"], durationMs: 150 },
+        ],
+      },
+      greySheet([100, 110, 120, 110]),
+      /cell r0c1 is used as a frame twice/,
+    ],
+    [
+      {
+        layout: "blob-47",
+        grid: BOUGHT_GRID,
+        animations: [{ frames: ["r0c0", "r0c1"], durationMs: 150 }],
+      },
+      boughtSheet(12, 4, true),
+      /layout blob-47 gives every cell its own tile/,
+    ],
+  ] as const) {
+    const outcome = await importSheet(fields, sheet);
+    assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+    const failed = outcome.fields["failed"] as { check: string; reason: string }[];
+    assert.deepEqual(
+      failed.map((r) => r.check),
+      ["tiles:animation"],
+    );
+    assert.match(failed[0]?.reason ?? "", reason);
+  }
+});
+
 test("a misnamed sheet is staged under the type its bytes carry", async () => {
   const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { name: "meadow.txt" });
   assert.equal(outcome.exitCode, 0, outcome.human);
