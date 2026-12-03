@@ -4,7 +4,7 @@ The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile s
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the checks `tiles:grid` and `tiles:palette`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the one check `tiles:grid`.
 
 ## Install
 
@@ -69,7 +69,7 @@ assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.
 - `fields.terrains`: optional `{ lower, upper }`, non-empty strings, recorded in `output.fields` as given.
 - `fields.grid`: the cell size, and the `margin` and `spacing` (default 0), in whole pixels, as the developer states them. Columns and rows are as many whole cells as fit the image. Without `fields.grid`, the grid is read from the sheet's gutters (rows and columns that are wholly transparent or wholly the top-left pixel's colour, one margin all round, one spacing, equal cells); nothing is staged, and the import exits 2 `invalid_input` with what it read in `fields.read`, for the developer to confirm by stating it in the spec. A sheet with no gutters to read must be stated.
 - `--origin` is required and third-party: the supplier as `source`, the evidence of purchase as `evidence`, and the licence `terms` (see core's [declared origins](../../docs/sheet-import.md#declared-origins)). Pick, adopt and deliver enforce the terms.
-- The kind's exact checks, `tiles:grid` and `tiles:palette`, run on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and an empty cell the layout's autotile table needs fails the check. Under a palette colour rule, a pixel off the profile's `style.color.palette` fails `tiles:palette`.
+- The kind's exact check, `tiles:grid`, runs on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and an empty cell the layout's autotile table needs fails the check. `tiles:palette` does not run on an import: the sheet's colours are its supplier's, kept as given.
 - `output.fields` are `{ layout, grid, emptyCells }`, with `terrains` when given and `autotile` when the layout has one. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
 - `stage` of a `tiles:sheet` spec is refused at plan (exit 2 `invalid_input`).
 
@@ -202,7 +202,7 @@ The pixel-art spike ([decisions](../../docs/decisions.md#generated-tile-sheets-o
 
 ### `tiles:palette`
 
-Exact, free, and it filters, on `tiles:objects` and `tiles:sheet`. Under a palette colour rule, every pixel at or above the profile's alpha threshold must be one of the palette's colours: the profile's `style.color.palette`, else the bible's (an import has no bible). A failing reason counts the pixels and colours off it: `12 px in 3 colours are off the palette, for example #ff0000, ...`. Under the full colour rule, or with no palette, it passes with a reason starting `skipped:`. A generated sheet is snapped to the palette, so it fails only when the profile's palette and the one it was snapped to differ.
+Exact, free, and it filters, on generated kinds (`tiles:objects`), not on `tiles:sheet` imports, whose colours are kept as the supplier made them. Under a palette colour rule, every pixel at or above the profile's alpha threshold must be one of the palette's colours: the profile's `style.color.palette`, else the bible's. A failing reason counts the pixels and colours off it: `12 px in 3 colours are off the palette, for example #ff0000, ...`. Under the full colour rule, or with no palette, it passes with a reason starting `skipped:`. A generated sheet is snapped to the palette, so it fails only when the profile's palette and the one it was snapped to differ.
 
 ### `tiles:in-cell`
 

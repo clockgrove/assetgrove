@@ -3,7 +3,7 @@
  * bytes are kept as given; the kind records the layout and the grid and checks them exactly.
  */
 import type { AssetKind, ExtensionContext } from "@clockgrove/assetgrove/extension";
-import { sheetGridCheck, sheetPaletteCheck } from "./kind.ts";
+import { sheetGridCheck } from "./kind.ts";
 import {
   LAYOUTS,
   NO_LAYOUT,
@@ -56,7 +56,7 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
     operations: {},
     profileSchema: z.strictObject({}),
     specSchema,
-    checks: [sheetGridCheckOfOutput, sheetPaletteCheck(raster)],
+    checks: [sheetGridCheckOfOutput],
     planCandidate() {
       throw invalidInput(NOT_GENERATED);
     },
