@@ -168,6 +168,22 @@ export interface StyleProfile {
   edges?: "antialiased" | "crisp";
 }
 
+/** A parallel camera and its light, declared by a target profile (docs/rendered-sprites.md). */
+export interface SpriteCamera {
+  projection: "parallel";
+  /** The turntable's convention: 0 looks from +z. */
+  yawDeg: number;
+  /** Degrees above the horizon: 0 side-on, 90 straight down. */
+  elevationDeg: number;
+  /** The scale: pixels per world unit. */
+  pixelsPerUnit: number;
+  /**
+   * The fixed light: `direction` points toward the light in camera space (x right, y up, z toward the
+   * camera) and `ambient` is 0..1. Default direction `[-1, 1, 1]`, ambient 0.35.
+   */
+  light?: { direction: [number, number, number]; ambient: number };
+}
+
 export interface TargetProfile {
   rules?: import("./project-rules.ts").ProjectRule[];
   /** What a release delivery must meet beyond selecting no placeholder (docs/target-profile.md). */
@@ -188,6 +204,8 @@ export interface TargetProfile {
   /** Free values for the manifest template, for example `{ "creator": "My Studio" }`. */
   values?: Record<string, unknown>;
   frames: { width: number; height: number; maxEdge?: number; durationMs?: number };
+  /** The fixed camera `render-sprite` draws a 3D model at; without it that command refuses. */
+  camera?: SpriteCamera;
   /**
    * Per-kind settings, keyed by kind id (`kinds["pixel:tile"]`). `values` is free; any other field
    * is checked against the kind's `profileSchema`, except the shared `layout` override.
@@ -391,10 +409,13 @@ export interface EditableSource {
   path: string;
   /** The sha256 of the file's bytes when it was staged. */
   sha256: string;
-  format: "aseprite";
-  /** The tag whose frames were read; absent when the file has no tags and every frame was. */
+  format: "aseprite" | "glb";
+  /**
+   * The tag whose frames were read, or a glb's clip; absent when the file has no tags and every
+   * frame was, or a glb was rendered at its rest pose.
+   */
   tag?: string;
-  /** The source frames read, 0-based, in strip order. */
+  /** The source frames read, 0-based, in strip order; for a glb, the sampled frame indices. */
   frames: number[];
   /** Each source frame's own duration in milliseconds, in strip order. */
   durationsMs: number[];

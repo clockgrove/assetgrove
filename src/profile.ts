@@ -14,6 +14,24 @@ import { releasePolicySchema } from "./release-policy.ts";
 
 const section = z.record(z.string(), z.unknown());
 
+const finite = z.number().finite();
+
+/** The camera `render-sprite` draws a 3D model at (docs/rendered-sprites.md). */
+const cameraSchema = z.strictObject({
+  projection: z.literal("parallel"),
+  yawDeg: finite,
+  elevationDeg: finite.min(0).max(90),
+  pixelsPerUnit: finite.positive(),
+  light: z
+    .strictObject({
+      direction: z
+        .tuple([finite, finite, finite])
+        .refine((d) => d.some((c) => c !== 0), "the light direction must not be all zero"),
+      ambient: finite.min(0).max(1),
+    })
+    .optional(),
+});
+
 const profileSchema = z.strictObject({
   format: z.string(),
   name: z.string().optional(),
@@ -24,6 +42,7 @@ const profileSchema = z.strictObject({
   style: section.optional(),
   values: section.optional(),
   frames: section.optional(),
+  camera: cameraSchema.optional(),
   layout: section.optional(),
   manifest: z.unknown().optional(),
   review: section.optional(),
