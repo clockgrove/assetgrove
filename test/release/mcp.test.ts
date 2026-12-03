@@ -27,6 +27,7 @@ import type { TargetProfile } from "../../src/types.ts";
 import { fernAseprite } from "../../src/testing/index.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
+import { syntheticCharacter } from "../fixtures/glb.ts";
 import { lodModel } from "../fixtures/lod.ts";
 import { quadrupedTemplate, syntheticQuadruped, walkGait } from "../fixtures/quadruped.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -768,6 +769,30 @@ const rows: Row[] = [
       );
       return {
         source: join(dir, "fern.aseprite"),
+        spec: join(dir, "spec.json"),
+        profile: join(dir, "profile.json"),
+        runs: join(dir, "runs"),
+        digitalSourceType: "digitalCreation",
+      };
+    },
+  },
+  {
+    tool: "render_sprite",
+    prepare: async () => {
+      const dir = join(work, "render");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "box.glb"), syntheticCharacter({ extents: [2, 3, 1] }));
+      await writeFile(join(dir, "spec.json"), JSON.stringify({ kind: "still", assetId: "box" }));
+      const camera = { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 };
+      await writeFile(
+        join(dir, "profile.json"),
+        JSON.stringify({
+          ...syntheticProfile({ frames: { width: 32, height: 40, maxEdge: 256 } }),
+          camera,
+        }),
+      );
+      return {
+        model: join(dir, "box.glb"),
         spec: join(dir, "spec.json"),
         profile: join(dir, "profile.json"),
         runs: join(dir, "runs"),
