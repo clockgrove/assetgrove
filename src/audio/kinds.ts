@@ -15,7 +15,7 @@ import { withNote } from "../request.ts";
 import { AUDIO_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { RecipeStep, TransformStep } from "../transform/types.ts";
-import type { AssetSpec, TargetProfile } from "../types.ts";
+import type { AssetSpec, MediaOutput, TargetProfile } from "../types.ts";
 import { AUDIO_CHECKS, loopFrames } from "./checks.ts";
 import { decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import type { AudioItem } from "./engine.ts";
@@ -269,70 +269,84 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         parameters: { durationS, seed: context.seed },
       });
       const source = decodeAudio(made.bytes, spec.assetId ?? kind);
-      source.bitDepth = settings.bitDepth;
-
-      let items = [source];
-      const steps: TransformStep[] = [];
-      let refused: string | undefined;
-      for (const step of recipeOf(spec, source, settings)) {
-        if (step.op === "gain" && kind === "sfx" && underMomentaryWindow(items[0]!)) continue;
-        try {
-          const ran = await runAudioOperation(items, step);
-          items = ran.items;
-          steps.push(ran.step);
-        } catch (error) {
-          if (!(error instanceof InputError)) throw error;
-          refused = error.message;
-          break;
-        }
-      }
-      const master = items[0]!;
-      const loop = loopFrames(spec, master.sampleRate);
-      const looped = loop !== undefined && steps.some((s) => s.op === "loop");
-      const bytes = encodeWav(
-        master,
-        looped ? { loop: { start: 0, end: frameCount(master) } } : {},
-      );
-      const decoded = decodeAudio(bytes);
-      const measure = measureLoudness(decoded.channels, decoded.sampleRate);
-      const frames = decoded.channels[0]?.length ?? 0;
-      const form = field<string>(spec, "form");
-      const loudness = {
-        integrated: finiteOrNull(measure.integrated),
-        momentaryMax: finiteOrNull(measure.momentaryMax),
-        truePeak: finiteOrNull(measure.truePeak),
-      };
+      const { output, parameters } = await masterOf(spec, profile, source);
       return {
-        output: {
-          mediaType: "audio/wav",
-          extension: "wav",
-          bytes,
-          fields: {
-            audio: {
-              kind,
-              ...(form !== undefined && { form }),
-              requested: requestedOf(spec),
-              steps,
-              sampleRate: decoded.sampleRate,
-              channels: decoded.channels.length,
-              bitDepth: decoded.bitDepth,
-              frames,
-              durationS: frames / decoded.sampleRate,
-              loudness,
-              ...(loop !== undefined && { loop: { frames: loop.frames, residual: loop.residual } }),
-              ...(refused !== undefined && { refused }),
-            },
-          },
-        },
+        output,
         qa: { passed: true, reasons: [] },
         prompt,
-        parameters: {
-          durationS,
-          recipe: steps.map((s) => s.op),
-          loudnessTarget: loudnessFor(settings.loudness, kind).target,
+        parameters: { durationS, ...parameters },
+      };
+    },
+  };
+}
+
+/**
+ * A decoded sound made a kind's master: the kind's default recipe on it, every step recorded, and
+ * the WAV with its loop points, measured as `fields.audio`. A generated candidate's provider output
+ * and a sound the developer already has (`stage-source`) both go through it.
+ */
+export async function masterOf(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  source: AudioItem,
+): Promise<{ output: MediaOutput; parameters: Record<string, unknown> }> {
+  const kind = spec.kind as AudioKind;
+  const settings = audioSettings(profile);
+  source.bitDepth = settings.bitDepth;
+  let items = [source];
+  const steps: TransformStep[] = [];
+  let refused: string | undefined;
+  for (const step of recipeOf(spec, source, settings)) {
+    if (step.op === "gain" && kind === "sfx" && underMomentaryWindow(items[0]!)) continue;
+    try {
+      const ran = await runAudioOperation(items, step);
+      items = ran.items;
+      steps.push(ran.step);
+    } catch (error) {
+      if (!(error instanceof InputError)) throw error;
+      refused = error.message;
+      break;
+    }
+  }
+  const master = items[0]!;
+  const loop = loopFrames(spec, master.sampleRate);
+  const looped = loop !== undefined && steps.some((s) => s.op === "loop");
+  const bytes = encodeWav(master, looped ? { loop: { start: 0, end: frameCount(master) } } : {});
+  const decoded = decodeAudio(bytes);
+  const measure = measureLoudness(decoded.channels, decoded.sampleRate);
+  const frames = decoded.channels[0]?.length ?? 0;
+  const form = field<string>(spec, "form");
+  const loudness = {
+    integrated: finiteOrNull(measure.integrated),
+    momentaryMax: finiteOrNull(measure.momentaryMax),
+    truePeak: finiteOrNull(measure.truePeak),
+  };
+  return {
+    output: {
+      mediaType: "audio/wav",
+      extension: "wav",
+      bytes,
+      fields: {
+        audio: {
+          kind,
+          ...(form !== undefined && { form }),
+          requested: requestedOf(spec),
+          steps,
+          sampleRate: decoded.sampleRate,
+          channels: decoded.channels.length,
+          bitDepth: decoded.bitDepth,
+          frames,
+          durationS: frames / decoded.sampleRate,
+          loudness,
+          ...(loop !== undefined && { loop: { frames: loop.frames, residual: loop.residual } }),
           ...(refused !== undefined && { refused }),
         },
-      };
+      },
+    },
+    parameters: {
+      recipe: steps.map((s) => s.op),
+      loudnessTarget: loudnessFor(settings.loudness, kind).target,
+      ...(refused !== undefined && { refused }),
     },
   };
 }

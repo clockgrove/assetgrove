@@ -763,6 +763,14 @@ The release suite proves that a hand-off loads in Three.js with Three.js's own l
 - **What counts as an item.** By file name: `.glb` and `.gltf`; a JSON whose `textures` is an array (TexturePacker's multi-pack index, `atlas-pack`), with every page its sheets name (`image`, `ktx2`, `repackSource`) and each frame's rectangle inside its page as loaded; a PNG or JPEG, with its strip's frames when an `atlas-json` or `aseprite-json` names it; any other `.ktx2`; and audio by its usual extensions. A GLB or glTF loads only when every texture it declares loads: `GLTFLoader` resolves a scene without a texture that failed and only logs it, so the test asks the parser for each declared texture and fails the item with the image loader's error. Any other media file (WebP, GIF, BMP, TGA, TIFF, AVIF, EXR, HDR, DDS, Basis, MP4, WebM, MOV, FBX, OBJ, DAE, USDZ, Blend) is an item no loader here loads, so it fails the test, named, rather than being skipped. Other files (manifests, provenance, credentials) are not items.
 - **Dispatch.** `release-suite.yml` takes a `three-handoff` input, a directory in the checkout, which the test loads too (`ASSETGROVE_THREE_HANDOFF`), so the 1.0 gate's sample set (#742) can be checked with it.
 
+## Sounds you already have: Ogg and M4A are decoded by the approved FFmpeg (#755)
+
+`stage-source` takes a sound the developer already has as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`) and, until now, decoded no Ogg or M4A.
+
+- **Not a JavaScript decoder.** The Vorbis decoders found (`@wasm-audio-decoders/ogg-vorbis`, `@audio/decode-vorbis`) depend on `codec-parser`, which is LGPL, the licence #522 kept out; the AAC decoders (`@audio/decode-aac`, FAAD2) are GPL-2.0 (the AAC section above). `@audio/decode`, a development dependency for the Three.js tests, pulls both in.
+- **FFmpeg as `audio:ffmpeg`.** The decode is the developer's FFmpeg named in `audio.ffmpeg`, run through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`), as the AAC encode is: the file in scratch named as `file:in`, seekable (an M4A's `moov` box often follows its audio) and outside the identity's hashed paths, so one approval holds for every sound, and a 32-bit float WAV in scratch that core's WAV decoder reads. FFmpeg is run as a separate program the developer installs, never linked or redistributed. A WAV needs no tool.
+- **Then as a generated sound.** The decoded sound goes through the kind's default recipe and exact checks (`masterOf`, `src/audio/kinds.ts`), so a staged master is held to what a generated one is.
+
 ## WebP stills are decoded by libwebp through `@jsquash/webp` (#755)
 
 `stage-source` takes a still the developer already has as a PNG, JPEG or WebP. PNG and JPEG are decoded by `pngjs` and `jpeg-js`, as before. Core had a WebP encoder (`src/image/webp.ts`) but no decoder.

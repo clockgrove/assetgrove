@@ -1,3 +1,4 @@
+import { gateOf } from "../confirm/index.ts";
 import { declarationOption, readJson } from "../inputs.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { parseOrigin } from "../origin.ts";
@@ -17,7 +18,7 @@ export const stageSourceCommand = defineCommand<StageSourceArgs>({
   name: "stage-source",
   tool: "stage_source",
   summary:
-    "stage a file you already have (an Aseprite source or a still image) as a candidate, with no model call",
+    "stage a file you already have (an Aseprite source, a still image or a sound) as a candidate, with no model call",
   details: `Stages a file the developer already has as one candidate, c1, in a run directory a \`pick\`
 can take. Calls no model, needs no key and spends nothing. The spec's kind decides what the file is:
 
@@ -28,10 +29,16 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
 - A single-frame kind (such as still): a PNG, JPEG or WebP, read by its bytes. Its pixels are staged
   as drawn, as a PNG: no resizing, background removal or model check. The provenance records the
   file's name, sha256 and media type as sourceFile.
+- An audio kind (sfx, ambience or music): a WAV, Ogg or M4A, read by its bytes. It is made the
+  kind's master by the kind's default recipe (resample, mono, trim, fade, loop, gain), as a
+  generated sound is, and must pass the kind's exact checks (loudness, true peak, loop points where
+  the spec declares a loop); a sound that fails one exits 2. An Ogg or M4A is decoded by the FFmpeg
+  named in the developer settings' audio.ffmpeg, a run the developer approves once. The provenance
+  records the file as sourceFile.
 
-The canvas must be the profile's frame size. Declare the source type with --digital-source-type
+An image's canvas must be the profile's frame size. Declare the source type with --digital-source-type
 (for example algorithmicMedia for a script-made image, digitalCreation for a hand-drawn one): an
-.aseprite file embeds none, and a still keeps the one it embeds. Undeclared, pick refuses it.
+.aseprite file embeds none, and a still or sound keeps the one it embeds. Undeclared, pick refuses it.
 --origin records who made it, as import takes it: human-made with its evidence, or third-party
 with its source and licence. Staging the same file again rewrites the same run; an edited file is
 a new run.`,
@@ -40,12 +47,14 @@ a new run.`,
     properties: {
       source: {
         type: "string",
-        description: "the file: an .aseprite source, or a PNG, JPEG or WebP still",
+        description:
+          "the file: an .aseprite source, a PNG, JPEG or WebP still, or a WAV, Ogg or M4A sound",
         placeholder: "<file>",
       },
       spec: {
         type: "string",
-        description: "the spec: a strip kind for Aseprite, a single-frame kind for a still",
+        description:
+          "the spec: a strip kind for Aseprite, a single-frame kind for a still, an audio kind for a sound",
         placeholder: "<spec.json>",
       },
       profile: { type: "string", description: "the target profile", placeholder: "<profile.json>" },
@@ -79,6 +88,7 @@ a new run.`,
       traits: ctx.extensions ?? CORE_REGISTRY,
       ...(declared !== undefined && { digitalSourceType: declared }),
       ...(origin !== undefined && { origin }),
+      run: { gate: gateOf(ctx), projectDir: process.cwd() },
     });
     const from =
       editableSource !== undefined

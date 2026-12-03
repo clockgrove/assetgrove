@@ -1,8 +1,9 @@
 /**
  * Stages a file the developer already has as a run's one candidate, with no model call: an editable
  * artwork file (Aseprite) rendered as a strip, with the source's path and hash recorded in
- * provenance so `pick` writes the lineage, or a still image taken as drawn (src/source/still.ts).
- * The spec's kind decides which: a strip kind reads Aseprite, a single-frame kind an image.
+ * provenance so `pick` writes the lineage, a still image taken as drawn (src/source/still.ts), or a
+ * sound made its kind's master (src/source/sound.ts). The spec's kind decides which: a strip kind
+ * reads Aseprite, a single-frame kind an image, an audio kind a sound.
  */
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
@@ -29,8 +30,10 @@ import { sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
 import type { OriginRecord } from "../origin.ts";
+import type { ApprovalGate } from "../approvals.ts";
 import type { AssetSpec, EditableSource, Point, Provenance, TargetProfile } from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
+import { isSoundKind, soundType, stageSound } from "./sound.ts";
 import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
@@ -41,8 +44,10 @@ export interface StageSourceOptions {
   digitalSourceType?: DigitalSourceType;
   /** The file's declared origin (`--origin`), recorded in provenance as `import` records it. */
   origin?: OriginRecord;
-  /** The loaded kinds; the spec's kind must be a strip or a single-frame kind. */
+  /** The loaded kinds; the spec's kind must be a strip, a single-frame or an audio kind. */
   traits: KindTraits;
+  /** The gate and project an Ogg or M4A sound's FFmpeg decode is approved through. */
+  run?: { gate: ApprovalGate; projectDir: string };
   now?: () => Date;
 }
 
@@ -74,12 +79,28 @@ export interface SourceInput {
   digitalSourceType: DigitalSourceType;
 }
 
+/** A still's or sound's own source type; a file too broken to read it from is bad input, named. */
+function embeddedSourceType(bytes: Uint8Array, path: string): DigitalSourceType | undefined {
+  try {
+    return readDigitalSourceType(bytes, soundType(bytes) ?? sniffMediaType(bytes));
+  } catch (error) {
+    if (error instanceof InputError) throw error;
+    throw new InputError(`${basename(path)} could not be read: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
+}
+
 export async function stageSource(options: StageSourceOptions): Promise<StagedSource> {
   const spec = await readJson<AssetSpec>(options.spec);
+  const sound = isSoundKind(spec.value.kind);
   const frames = framesOf(spec.value.kind, options.traits);
-  if (frames === undefined || (frames === "strip" && spec.value.animationFamily === undefined))
+  if (
+    !sound &&
+    (frames === undefined || (frames === "strip" && spec.value.animationFamily === undefined))
+  )
     throw new InputError(
-      "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, or of a single-frame kind (such as still)",
+      "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, of a single-frame kind (such as still), or of an audio kind (sfx, ambience or music)",
     );
   const { value: profile } = await loadProfile(options.profile);
   const bytes = await readBytes(options.source, "source");
@@ -87,9 +108,9 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType);
-  // A still that carries its own source type keeps it; an .aseprite file embeds none.
+  // A still or sound that carries its own source type keeps it; an .aseprite file embeds none.
   const digitalSourceType =
-    (frames === "single" ? readDigitalSourceType(bytes, sniffMediaType(bytes)) : undefined) ??
+    (frames === "single" || sound ? embeddedSourceType(bytes, options.source) : undefined) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const input: SourceInput = {
@@ -99,7 +120,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     profile,
     digitalSourceType,
   };
-  const media = frames === "strip" ? await renderAseprite(input) : await stageStill(input);
+  const media = sound
+    ? await stageSound(input, options.run)
+    : frames === "strip"
+      ? await renderAseprite(input)
+      : await stageStill(input);
 
   const runId = `r-${createHash("sha256")
     .update(
