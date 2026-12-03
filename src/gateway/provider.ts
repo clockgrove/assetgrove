@@ -63,6 +63,11 @@ export interface VisionRequest {
   images: ImageInput[];
   /** The route's provider options, passed to the provider as given. */
   providerOptions?: Record<string, Record<string, unknown>>;
+  /**
+   * Ask for a JSON answer through the provider's JSON response format, where the model supports
+   * it. The answer is still returned as text.
+   */
+  json?: true;
 }
 
 export interface VisionResult extends ProviderResult {

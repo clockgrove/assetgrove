@@ -125,6 +125,7 @@ export class Caller {
     request: (route: Route) => CallTypes[K][0],
     direct: (provider: GenerationProvider, request: CallTypes[K][0]) => Promise<CallTypes[K][1]>,
     keyedParameters?: KeyedCallParameters | AudioParameters,
+    accept?: (result: CallTypes[K][1]) => boolean,
   ): Promise<CallTypes[K][1]> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
@@ -161,7 +162,11 @@ export class Caller {
       ...(keyedParameters !== undefined && { parameters: keyedParameters }),
     });
     const journaled = callKey === undefined ? undefined : journal?.read(callKey);
-    if (journaled !== undefined) {
+    if (journaled !== undefined && accept !== undefined && !accept(journaled.result as Result)) {
+      // The ledger's per-key reconciliation subtracts the journal's recorded cost, so the refused
+      // answer's spend would otherwise go uncounted in this run.
+      this.budget.addPrior(journaled.record.costUsd, `the refused journaled ${operation} call`);
+    } else if (journaled !== undefined) {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
@@ -799,8 +804,17 @@ export class Caller {
     return result.vector;
   }
 
-  /** A vision-model analysis of images; returns the model's text. */
-  async vision(operation: string, prompt: string, images: LoadedReference[]): Promise<string> {
+  /**
+   * A vision-model analysis of images; returns the model's text. `options.json` asks the provider
+   * for a JSON answer. `options.accept` says whether a journaled answer may be replayed: one it
+   * refuses is not returned again, the call is made anew.
+   */
+  async vision(
+    operation: string,
+    prompt: string,
+    images: LoadedReference[],
+    options?: { json?: true; accept?: (text: string) => boolean },
+  ): Promise<string> {
     const route = this.route(operation);
     const parameters = {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
@@ -818,8 +832,11 @@ export class Caller {
         prompt,
         images: images.map((ref) => ({ mediaType: ref.mediaType, bytes: ref.bytes })),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
+        ...(options?.json && { json: true as const }),
       }),
       (provider, request) => provider.analyzeImages(request),
+      undefined,
+      options?.accept && ((answer) => options.accept!(answer.text)),
     );
     return result.text;
   }

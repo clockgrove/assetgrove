@@ -881,6 +881,25 @@ async function askQuestions(caller: Caller, p: Prepared): Promise<PlanAnswers> {
   };
 }
 
+/** One Markdown code fence around the whole answer, with or without a `json` tag. */
+const FENCED = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```$/i;
+
+/**
+ * The compiler's answer as JSON: the text itself, or the text inside one surrounding code fence
+ * (a model asked for JSON may still fence it). Anything else around the JSON is not read.
+ */
+export function compilerJson(text: string): { value: unknown } | undefined {
+  const fenced = FENCED.exec(text.trim());
+  for (const candidate of fenced ? [text, fenced[1]!] : [text]) {
+    try {
+      return { value: JSON.parse(candidate) };
+    } catch {
+      // Try the fence's content, else refuse.
+    }
+  }
+  return undefined;
+}
+
 export async function createPlan(options: CreatePlanOptions): Promise<CreatedPlan> {
   const first = await prepare(options);
   const frameCount = first.postprocess.frameCount;
@@ -956,7 +975,11 @@ export async function createPlan(options: CreatePlanOptions): Promise<CreatedPla
   if (caller && compiles) {
     let text: string | undefined;
     try {
-      text = await caller.vision("compiler", p.compilerRequest, p.references);
+      // A journaled answer that does not parse is not replayed: the retry asks the model again.
+      text = await caller.vision("compiler", p.compilerRequest, p.references, {
+        json: true,
+        accept: (answer) => compilerJson(answer) !== undefined,
+      });
     } catch (error) {
       if (!(error instanceof ProviderError)) throw error;
       fallbackReason = "LLM unavailable; deterministic repository template fallback used";
@@ -970,11 +993,10 @@ export async function createPlan(options: CreatePlanOptions): Promise<CreatedPla
         clamps?: unknown;
         framePrompts?: unknown;
       };
-      try {
-        parsed = JSON.parse(text);
-      } catch {
+      const json = compilerJson(text);
+      if (json === undefined)
         throw new InputError("LLM compiler returned invalid JSON; refusing unsafe output");
-      }
+      parsed = json.value as typeof parsed;
       if (
         !parsed ||
         typeof parsed !== "object" ||

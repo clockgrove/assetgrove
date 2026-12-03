@@ -38,6 +38,7 @@ import {
   opaqueBox,
   setPixel,
 } from "../../src/image/raster.ts";
+import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { animationQa } from "../../src/animation/qa.ts";
 import { splitStrip } from "../../src/animation/strip.ts";
 
@@ -80,6 +81,15 @@ after(async () => {
 
 const spec = { kind: "still", assetId: "den", animationFamily: "idle" };
 const runOptions = { candidates: 1 };
+/** The scripted compiler's default answer. */
+const COMPILED = JSON.stringify({
+  prompt: "a readable original woodland shelter",
+  negativePrompt: "no lettering",
+  violations: [],
+  clamps: [],
+  framePrompts: ["a resting pose", "a leaning pose"],
+});
+
 function scripted(
   options: {
     /** The style verdict's violation probability; 0 (no violation) when absent. */
@@ -90,7 +100,8 @@ function scripted(
     clampChoice?: string;
     /** The ui-asset probability; 0 (not UI) when absent. */
     ui?: number;
-    compiler?: string;
+    /** The compiler's answer, or one per call in order. */
+    compiler?: string | string[];
     failCompiler?: boolean;
     /** The brief-policy probability for a field and target; 0 when absent. */
     briefPolicy?: (field: BriefPolicyField, target: BriefPolicyTarget) => number;
@@ -99,6 +110,7 @@ function scripted(
   } = {},
 ) {
   let verdictIndex = 0;
+  let compilerIndex = 0;
   const image = options.image ?? createRaster(4, 4);
   if (!options.image) setPixel(image, 1, 1, [120, 90, 80, 255]);
   return new ScriptedProvider({
@@ -129,17 +141,8 @@ function scripted(
     vision: (request) => {
       if (request.prompt.includes('"violations":[]')) {
         if (options.failCompiler) throw new Error("offline");
-        return {
-          text:
-            options.compiler ??
-            JSON.stringify({
-              prompt: "a readable original woodland shelter",
-              negativePrompt: "no lettering",
-              violations: [],
-              clamps: [],
-              framePrompts: ["a resting pose", "a leaning pose"],
-            }),
-        };
+        const answer = options.compiler ?? COMPILED;
+        return { text: typeof answer === "string" ? answer : answer[compilerIndex++]! };
       }
       throw new Error("unexpected vision call");
     },
@@ -401,6 +404,40 @@ test("fallback is deterministic and marked, while malformed or unsafe compiler o
     ),
     /violation/,
   );
+});
+
+test("a compiler answer in one code fence parses, with or without a json tag", async () => {
+  const f = await fixture();
+  for (const fenced of [`\`\`\`json\n${COMPILED}\n\`\`\``, `\`\`\`\r\n${COMPILED}\r\n\`\`\`\n`]) {
+    const created = await create(f, {}, { provider: scripted({ compiler: fenced }) });
+    assert.equal(created.compiler.mode, "llm");
+    assert.equal(created.compiler.output.prompt, "a readable original woodland shelter");
+  }
+});
+
+test("a compiler answer with text around its JSON is still refused", async () => {
+  const f = await fixture();
+  for (const answer of [`Here it is:\n\`\`\`json\n${COMPILED}\n\`\`\``, `${COMPILED}\nDone.`]) {
+    await assert.rejects(create(f, {}, { provider: scripted({ compiler: answer }) }), (error) => {
+      assert.ok(error instanceof InputError);
+      return true;
+    });
+  }
+});
+
+test("a journaled compiler answer that does not parse is not replayed: the retry asks the model", async () => {
+  const f = await fixture();
+  const provider = scripted({ compiler: ["not json", COMPILED] });
+  const options = await planOptions(f, {}, { provider });
+  // Each attempt opens the run's journal afresh, as a retried run does.
+  const journal = () => new Journal(join(f.root, "run"), "r-0000000000000000");
+  await assert.rejects(
+    withRunScope({ journal: journal() }, () => createPlan(options)),
+    (error) => error instanceof InputError,
+  );
+  const created = await withRunScope({ journal: journal() }, () => createPlan(options));
+  assert.equal(created.compiler.mode, "llm");
+  assert.equal(provider.calls.filter((c) => c.kind === "vision").length, 2);
 });
 
 test("apply sends exact planned inputs and preserves provenance; a plan has no approved field", async () => {

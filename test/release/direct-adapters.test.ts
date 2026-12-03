@@ -246,6 +246,51 @@ test("openai-compatible is paid unless free on loopback, and its structured-outp
   }
 });
 
+test("a vision call that asks for JSON sends the JSON response format and returns a fenced answer as text", async () => {
+  const fenced = '```json\n{"prompt":"a shelter"}\n```';
+  const bodies: Record<string, unknown>[] = [];
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (chunk: Buffer) => (raw += chunk.toString()));
+    req.on("end", () => {
+      bodies.push(JSON.parse(raw) as Record<string, unknown>);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          id: "chatcmpl-3",
+          object: "chat.completion",
+          created: 0,
+          model: "local-chat",
+          choices: [
+            { index: 0, message: { role: "assistant", content: fenced }, finish_reason: "stop" },
+          ],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        }),
+      );
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  try {
+    const { provider } = createProvider(
+      "chat",
+      { adapter: "openai-compatible", baseURL, free: true },
+      { env: {} },
+    );
+    const result = await provider.analyzeImages({
+      model: "local-chat",
+      prompt: "answer in JSON",
+      images: [],
+      json: true,
+    });
+    assert.equal(result.text, fenced);
+    const format = bodies[0]?.["response_format"] as { type?: string } | undefined;
+    assert.equal(format?.type, "json_object");
+  } finally {
+    server.close();
+  }
+});
+
 test("a choice decision through structured output answers one option with its probability", async () => {
   const server = createServer((req, res) => {
     req.resume();
