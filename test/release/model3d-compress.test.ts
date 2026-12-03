@@ -120,6 +120,39 @@ test("the rewrite keeps a side image beside the .glb by uri and each node's MSFT
   assert.equal(out.sidecars[0]?.bytes, side);
 });
 
+test("the rewrite keeps an extension glTF-Transform does not read, on the root and a material", async () => {
+  const glb = parseGlb(lodModel());
+  const vendor = { VENDOR_thing: { level: 3 } };
+  glb.json.extensions = { ...glb.json.extensions, ...vendor };
+  glb.json.materials![0] = { ...glb.json.materials![0], extensions: vendor };
+  glb.json.extensionsUsed = [...(glb.json.extensionsUsed ?? []), "VENDOR_thing"];
+  const { bytes } = await compressGlb("orb.glb", writeGlb(glb), {
+    meshopt: true,
+    ktx2: {
+      mode: "uastc",
+      mipmaps: false,
+    },
+  });
+  const json = parseGlb(bytes).json;
+  const root = json.extensions as Record<string, unknown> | undefined;
+  assert.deepEqual(root?.["VENDOR_thing"], vendor.VENDOR_thing);
+  const material = json.materials?.[0]?.extensions as Record<string, unknown> | undefined;
+  assert.deepEqual(material?.["VENDOR_thing"], vendor.VENDOR_thing);
+  assert.ok(json.extensionsUsed?.includes("VENDOR_thing"));
+});
+
+test("with ktx2 on, a material texture that is neither PNG nor JPEG refuses the hand-off", async () => {
+  const glb = parseGlb(lodModel());
+  glb.json.images![0] = { ...glb.json.images![0], mimeType: "image/webp" };
+  await assert.rejects(
+    compressGlb("orb.glb", writeGlb(glb), {
+      meshopt: false,
+      ktx2: { mode: "uastc", mipmaps: false },
+    }),
+    (e) => e instanceof InputError && /image 0 is image\/webp/.test(e.message),
+  );
+});
+
 test("a KTX2 texture outside maxRmse refuses the hand-off", async () => {
   const input = { bytes: lodModel(), fields: {}, sidecars: [] };
   await assert.rejects(

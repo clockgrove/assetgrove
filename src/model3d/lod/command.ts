@@ -13,6 +13,7 @@ import { checkWrites } from "../../paths.ts";
 import type { RunRecord, StagedCandidate } from "../../loop.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
+import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { PROP_3D_KIND, model3dSettings, profileBudgets, tierClassOf } from "../profile.ts";
@@ -186,9 +187,11 @@ async function givenSource(options: LodOptions): Promise<Source> {
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
   }
-  const glb = parseGlb(model.bytes);
+  // A handed-off model may be meshopt-compressed: the chain is made from its decoded geometry.
+  const bytes = await uncompressedGlb(model.bytes);
+  const glb = parseGlb(bytes);
   return {
-    bytes: model.bytes,
+    bytes,
     sides: await sidesBeside(glb, dirname(resolve(model.path))),
     fields: fieldsOf(glb, provenance, spec),
     provenance,

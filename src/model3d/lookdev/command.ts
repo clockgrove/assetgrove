@@ -46,6 +46,7 @@ import type {
   StyleBible,
   TargetProfile,
 } from "../../types.ts";
+import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { CHARACTER_3D_KIND, characterSpec, model3dSettings, profileBudgets } from "../profile.ts";
@@ -1160,7 +1161,14 @@ export async function lookDev(
   const rig = declaresRig(profile) ? await loadRig(profile, options.profileDir) : undefined;
 
   const sourceSha256 = sha256(options.model.bytes);
-  const glb = parseGlb(options.model.bytes);
+  // A handed-off model may be meshopt-compressed: look-dev reads its decoded geometry.
+  const modelBytes = await uncompressedGlb(options.model.bytes);
+  const glb = parseGlb(modelBytes);
+  if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
+    throw new InputError(
+      "the model's textures are KTX2; look-dev reads the staged candidate or a model handed off without ktx2",
+    );
+  }
   const textured = baseColorImage(glb.json);
   if (!textured) throw new InputError("the model has no base-colour texture to look-dev");
   const sourceImage = glb.json.images?.[textured.image];
@@ -1342,7 +1350,7 @@ export async function lookDev(
     depths.push(depthMap(glb, camera));
     if (k < restyleViews.length - 1) {
       const sofar = projectViews(glb, texels, projected, depths);
-      painted = parseGlb(options.model.bytes);
+      painted = parseGlb(modelBytes);
       replaceImage(
         painted,
         textured.image,
@@ -1701,7 +1709,7 @@ export async function lookDev(
     source: "deterministic",
     shadow: true,
   });
-  const seamsBefore = seamError(parseGlb(options.model.bytes), source, textured.image);
+  const seamsBefore = seamError(parseGlb(modelBytes), source, textured.image);
   const seamsAfter = seamError(written, albedo, textured.image);
   reasons.push({
     check: "lookdev-seams",
