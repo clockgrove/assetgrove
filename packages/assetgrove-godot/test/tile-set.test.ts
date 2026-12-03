@@ -832,7 +832,7 @@ func _initialize():
   assert.equal([...withdrawn.matchAll(developer)].length, 2, withdrawn);
 });
 
-test("a labelled re-hand-off refuses, writing nothing, a polygon of the developer's on the preset's physics layer, a layer renumbered into its place, and a custom data layer of another type", (t) => {
+test("a labelled re-hand-off refuses, writing nothing, a polygon of the developer's on the preset's physics layer, a custom data layer of another type, and a developer's custom data layer of the preset's name", (t) => {
   if (!usable) return t.skip(SKIP!);
   const grid = { cellWidth: 16, cellHeight: 24, columns: 2, rows: 1, margin: 0, spacing: 0 };
   const tiles: TileInput[] = [
@@ -843,9 +843,12 @@ test("a labelled re-hand-off refuses, writing nothing, a polygon of the develope
   const files = { "atlas.png": gridAtlas(grid) };
   const first = buildInScratch("label-guard", input, files);
   assert.equal(first.result.ok, true, first.run.stdout + first.run.stderr);
-  const built = join(first.scratch, "built.tres");
-  /** Edits the built TileSet as a developer would, then hands off again and returns the conflicts. */
-  const after = (edit: string) => {
+  /**
+   * Edits the TileSet built in the scratch `name` as a developer would, then hands off again and
+   * returns the conflicts.
+   */
+  const after = (edit: string, name = "label-guard") => {
+    const built = join(stage, name, "built.tres");
     const script = join(stage, "label-guard-edit.gd");
     writeFileSync(
       script,
@@ -859,12 +862,12 @@ ${edit}
 \tquit()
 `,
     );
-    const ran = spawnSync(GODOT!, ["--headless", "--path", first.scratch, "--script", script], {
+    const ran = spawnSync(GODOT!, ["--headless", "--path", join(stage, name), "--script", script], {
       encoding: "utf8",
     });
     assert.doesNotMatch(ran.stdout + ran.stderr, /ERROR/, ran.stdout + ran.stderr);
     const edited = readFileSync(built, "utf8");
-    const { result } = buildInScratch("label-guard", { ...input, existing: true }, files);
+    const { result } = buildInScratch(name, { ...input, existing: true }, files);
     assert.equal(readFileSync(built, "utf8"), edited);
     return result.errors;
   };
@@ -884,14 +887,85 @@ ${edit}
 \tts.set_custom_data_layer_type(ts.get_custom_data_layer_by_name("kind"), TYPE_INT)`),
     '"kind"',
   );
-  // The preset's layer 0 removed: the developer's layer added after it becomes layer 0.
+  // A developer's own String layer "kind", added before any labelled hand-off, with a value on a tile.
+  const plain = buildInScratch("label-kind", { ...input, labels: undefined }, files);
+  assert.equal(plain.result.ok, true, plain.run.stdout + plain.run.stderr);
   one(
-    after(`\tts.set_custom_data_layer_type(ts.get_custom_data_layer_by_name("kind"), TYPE_STRING)
-\tts.add_physics_layer()
-\tts.remove_physics_layer(0)`),
-    "tile 0,0",
-    "physics layer 0",
+    after(
+      `\tts.add_custom_data_layer()
+\tts.set_custom_data_layer_name(0, "kind")
+\tts.set_custom_data_layer_type(0, TYPE_STRING)
+\tdata.set_custom_data("kind", "dirt")`,
+      "label-kind",
+    ),
+    '"kind"',
   );
+});
+
+test("a labelled re-hand-off finds the preset's physics layer by its stamp, never a developer's layer renumbered into its index", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 24, columns: 2, rows: 1, margin: 0, spacing: 0 };
+  const ground = { kind: "ground", walkable: true, draw: "below" } as const;
+  const wall = { kind: "wall", walkable: false, draw: "below" } as const;
+  const files = { "atlas.png": gridAtlas(grid) };
+  /** Hands `tiles` off into the one built.tres and returns its errors. */
+  const handOff = (tiles: TileInput[], existing: boolean) =>
+    buildInScratch(
+      "label-stamp",
+      { layout: "none", grid, terrains: undefined, tiles, labels: true, existing },
+      files,
+    ).result.errors;
+  /** Runs `body` on the built TileSet `ts` in Godot and returns what it printed. */
+  const run = (body: string) => {
+    const script = join(stage, "label-stamp.gd");
+    writeFileSync(
+      script,
+      `extends SceneTree
+func _initialize():
+\tvar ts = load("res://built.tres") as TileSet
+${body}
+\tquit()
+`,
+    );
+    const ran = spawnSync(
+      GODOT!,
+      ["--headless", "--path", join(stage, "label-stamp"), "--script", script],
+      {
+        encoding: "utf8",
+      },
+    );
+    assert.doesNotMatch(ran.stdout + ran.stderr, /ERROR/, ran.stdout + ran.stderr);
+    return ran.stdout;
+  };
+  // Nothing blocked, so the preset's layer 0 holds no polygon; the developer then inserts a layer
+  // before it, which takes index 0.
+  assert.deepEqual(
+    handOff(
+      [
+        { coords: [0, 0], label: ground },
+        { coords: [1, 0], label: ground },
+      ],
+      false,
+    ),
+    [],
+  );
+  run(`\tts.add_physics_layer(0)
+\tif ResourceSaver.save(ts, "res://built.tres") != OK:
+\t\tpush_error("could not save")`);
+  assert.deepEqual(
+    handOff(
+      [
+        { coords: [0, 0], label: wall },
+        { coords: [1, 0], label: ground },
+      ],
+      true,
+    ),
+    [],
+  );
+  const seen =
+    run(`\tvar data = (ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource).get_tile_data(Vector2i(0, 0), 0)
+\tprint("POLYGONS ", ts.get_physics_layers_count(), " ", data.get_collision_polygons_count(0), " ", data.get_collision_polygons_count(1))`);
+  assert.match(seen, /^POLYGONS 2 0 1$/m);
 });
 
 test("two labelled sheets handed into one TileSet keep their own blocked tiles, and each hands off again", (t) => {

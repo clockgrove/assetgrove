@@ -39,8 +39,9 @@ const NEIGHBOURS := {
 
 ## The custom data layers of a labelled sheet and their types, in the order they are added.
 const LABEL_LAYERS := {"kind": TYPE_STRING, "walkable": TYPE_BOOL, "draw": TYPE_STRING}
-## The TileSet metadata key that records the physics layer the preset owns for cell labels and, by
-## the texture path of each atlas source it owns, the tiles it blocked there.
+## The TileSet metadata key that records the custom data layers the preset added for cell labels
+## and, by the texture path of each atlas source it owns, the tiles it blocked there; the physics
+## material of the preset's own physics layer carries it too, as the layer's stamp.
 const LABEL_META := &"assetgrove_godot_labels"
 
 var _errors: PackedStringArray = []
@@ -427,7 +428,7 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		if not clashes.is_empty():
 			_errors.append_array(clashes)
 			return {"conflicts": Array(clashes)}
-		physics = int(tile_set.get_meta(LABEL_META)["physics_layer"])
+		physics = _preset_physics_layer(tile_set)
 	var terrain_set := -1
 	if input.has("terrains"):
 		terrain_set = _preset_terrain_set(
@@ -531,26 +532,25 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 
 
 ## Finds or adds the custom data layers `kind`, `walkable` and `draw`, and the preset's own physics
-## layer: the one recorded in the TileSet's metadata by an earlier hand-off, else one added after
-## every other (layer 0 of a TileSet with none), so a developer's physics layers are never written.
-## The metadata also records, by the texture path of each source handed off into the TileSet, the
-## tiles the earlier hand-offs blocked, and the recorded layer is used only while the source of
-## `texture_path` holds exactly what its last hand-off wrote: Godot renumbers physics layers when one
-## below is removed, so an index alone can name a developer's layer. Returns one conflict for each
-## of the layers a developer already has under that name with another type, for each tile of the
-## owned source whose polygons on the recorded layer are not what the preset wrote there, and for a
-## recorded layer gone while another layer still holds the preset's polygons on any recorded source,
-## which a hand-off would otherwise leave behind.
+## layer: the one whose physics material carries the `LABEL_META` stamp, else one added after every
+## other (layer 0 of a TileSet with none) and stamped, so it is found wherever Godot renumbers it and
+## a developer's physics layers are never written. The TileSet's metadata records the custom data
+## layers the preset added and, by the texture path of each source handed off into the TileSet, the
+## tiles the earlier hand-offs blocked. Returns one conflict for each tile of the owned source whose
+## polygons on the preset's layer are not what the preset wrote there, for a stamped layer gone
+## while another layer still holds the preset's polygons on any recorded source (which a hand-off
+## would otherwise leave behind), and for each of the three custom data layers a developer has under
+## that name, or the preset's own one given another type.
 func _label_layers(tile_set: TileSet, path: String, source_id: int, texture_path: String) -> PackedStringArray:
 	var conflicts := PackedStringArray()
-	var meta: Dictionary = tile_set.get_meta(LABEL_META, {})
-	var physics := int(meta.get("physics_layer", -1))
-	var recorded: Dictionary = meta.get("blocked", {})
-	var blocked: Array = recorded.get(texture_path, [])
-	var source: TileSetAtlasSource = null
-	if source_id != -1:
-		source = tile_set.get_source(source_id) as TileSetAtlasSource
-	if physics >= 0 and physics < tile_set.get_physics_layers_count():
+	var meta: Dictionary = tile_set.get_meta(LABEL_META, {"blocked": {}, "custom_data": []}).duplicate(true)
+	var recorded: Dictionary = meta["blocked"]
+	var physics := _preset_physics_layer(tile_set)
+	if physics != -1:
+		var blocked: Array = recorded.get(texture_path, [])
+		var source: TileSetAtlasSource = null
+		if source_id != -1:
+			source = tile_set.get_source(source_id) as TileSetAtlasSource
 		if source != null:
 			for index in source.get_tiles_count():
 				var coords := source.get_tile_id(index)
@@ -571,14 +571,15 @@ func _label_layers(tile_set: TileSet, path: String, source_id: int, texture_path
 			for layer in tile_set.get_physics_layers_count():
 				if _layer_holds_preset(other, layer, recorded[owned]):
 					conflicts.append(
-						(
-							"physics layer %d of %s holds the preset's polygons, recorded on physics layer %d"
-							% [layer, path, physics]
-						)
+						"physics layer %d of %s holds the preset's polygons, and its stamp is gone" % [layer, path]
 					)
 		physics = tile_set.get_physics_layers_count()
 		tile_set.add_physics_layer()
-		tile_set.set_meta(LABEL_META, {"physics_layer": physics, "blocked": {}})
+		var stamp := PhysicsMaterial.new()
+		stamp.set_meta(LABEL_META, true)
+		tile_set.set_physics_layer_physics_material(physics, stamp)
+		meta["blocked"] = {}
+	var added: Array = meta["custom_data"]
 	for name in LABEL_LAYERS:
 		var index := tile_set.get_custom_data_layer_by_name(name)
 		if index == -1:
@@ -586,6 +587,9 @@ func _label_layers(tile_set: TileSet, path: String, source_id: int, texture_path
 			tile_set.add_custom_data_layer()
 			tile_set.set_custom_data_layer_name(index, name)
 			tile_set.set_custom_data_layer_type(index, LABEL_LAYERS[name])
+			added.append(name)
+		elif not added.has(name):
+			conflicts.append('custom data layer "%s" of %s is not one the preset added' % [name, path])
 		elif tile_set.get_custom_data_layer_type(index) != LABEL_LAYERS[name]:
 			conflicts.append(
 				(
@@ -593,7 +597,17 @@ func _label_layers(tile_set: TileSet, path: String, source_id: int, texture_path
 					% [name, tile_set.get_custom_data_layer_type(index), path, LABEL_LAYERS[name]]
 				)
 			)
+	tile_set.set_meta(LABEL_META, meta)
 	return conflicts
+
+
+## The physics layer whose material carries the preset's stamp, else -1.
+func _preset_physics_layer(tile_set: TileSet) -> int:
+	for layer in tile_set.get_physics_layers_count():
+		var material := tile_set.get_physics_layer_physics_material(layer)
+		if material != null and material.has_meta(LABEL_META):
+			return layer
+	return -1
 
 
 ## The polygon that blocks a whole cell, around the tile's origin at the cell's centre.
