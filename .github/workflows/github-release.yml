@@ -4,8 +4,8 @@ name: GitHub release
 # tarballs, their sha256 files and their attestations, so the files on the Release are the ones the
 # run built, attested and tested on three systems (and, for a final release, the ones on npm).
 # Dispatched by hand. docs/release.md is the guide. It tags v<version> (core's version: a run must
-# include core's tarball) at the run's commit and marks the Release latest. Before 1.0.0 the Release is
-# how a version ships; from 1.0.0 on it is refused unless every attached name@version is on npm.
+# include core's tarball) at the run's commit and marks the Release latest. Its notes give the npm
+# install line when every attached name@version is on npm; from 1.0.0 on it is refused otherwise.
 on:
   workflow_dispatch:
     inputs:
@@ -61,22 +61,28 @@ jobs:
             cp "$tgz" "$tgz.sha256" "$tgz.attestation.jsonl" assets/
           done
           version=""
+          onNpm=true
           for tgz in assets/*.tgz; do
             name=$(tar -xzOf "$tgz" package/package.json | jq -r .name)
             ver=$(tar -xzOf "$tgz" package/package.json | jq -r .version)
             echo "$name@$ver $(basename "$tgz")"
             [ "$name" = @clockgrove/assetgrove ] && version=$ver
-            if [ "${ver%%.*}" -ge 1 ] && [ "$(npm view "$name@$ver" version 2>/dev/null)" != "$ver" ]; then
-              echo "$name@$ver is not on npm; from 1.0.0 on, publish it before its Release"; exit 1
+            if [ "$(npm view "$name@$ver" version 2>/dev/null)" != "$ver" ]; then
+              onNpm=false
+              if [ "${ver%%.*}" -ge 1 ]; then
+                echo "$name@$ver is not on npm; from 1.0.0 on, publish it before its Release"; exit 1
+              fi
             fi
           done
           [ -n "$version" ] || { echo "run $RUN_ID has no core tarball; a GitHub Release is named for core's version"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "on_npm=$onNpm" >> "$GITHUB_OUTPUT"
 
       - name: Create the Release
         env:
           SHA: ${{ steps.run.outputs.sha }}
           VERSION: ${{ steps.files.outputs.version }}
+          ON_NPM: ${{ steps.files.outputs.on_npm }}
           SERVER: ${{ github.server_url }}
         run: |
           set -euo pipefail
@@ -86,7 +92,7 @@ jobs:
             echo "$tag points at $ref, not the run's commit $SHA"; exit 1
           fi
           run_url="$SERVER/$REPO/actions/runs/$RUN_ID"
-          if [ "${VERSION%%.*}" -ge 1 ]; then
+          if [ "$ON_NPM" = true ]; then
             install="On npm: \`npm install @clockgrove/assetgrove@$VERSION\`."
           else
             install="Not on npm: install a tarball with \`npm install ./<tarball>\`."

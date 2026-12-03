@@ -7,8 +7,8 @@ name: Release
 # pack is listed; no pack is named here. pack packs each once, refuses a
 # version (and, for core, a tag) that already exists, and attests the tarball; verify installs and runs
 # each on Linux, macOS and Windows. publish runs only when asked, only for a package already on the
-# registry, and only after the owner approves it in the npm-release environment; a package's first
-# version is published by hand from the verified artifact. quick-start times docs/quick-start.md from
+# registry, and only after the owner approves it in the npm-release environment, through npm trusted
+# publishing (no npm token); a package's first version is published by hand from the verified artifact. quick-start times docs/quick-start.md from
 # core's and the Godot pack's tarballs on every run (quick-start.yml, docs/release.md).
 on:
   workflow_dispatch:
@@ -221,6 +221,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment: npm-release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing: the run's OIDC identity, no npm token
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -235,10 +238,13 @@ jobs:
           name: ${{ matrix.target.artifact }}
           path: out
 
+      # Trusted publishing: each package on npmjs.com trusts this repository's release.yml in the
+      # npm-release environment, so npm takes the run's OIDC token (npm 11.5.1 or later) and adds
+      # provenance. No npm token is stored.
       - name: Publish the verified tarball
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TARBALL: ${{ matrix.target.tarball }}
         run: |
           (cd out && sha256sum -c "$TARBALL.sha256")
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) { console.error(`npm ${process.argv[1]} is older than 11.5.1, which trusted publishing needs`); process.exit(1); }' "$(npm --version)"
           npm publish "./out/$TARBALL" --access public --tag latest
