@@ -108,12 +108,19 @@ async function write(
     // resource from before the record is compared with, so removed frames are a conflict.
     const previous = family.content === undefined ? undefined : await read(media);
     const width = previous === undefined ? undefined : pngWidth(previous);
+    const layout = family.frames;
     const previousFrames =
-      width === undefined ? undefined : Math.floor(width / ctx.profile.frames.width);
+      width === undefined
+        ? undefined
+        : Math.floor(width / (layout?.width ?? ctx.profile.frames.width));
     animations.push({
       name: animation,
       texture: `res://${at}`,
-      speed: speedOf(ctx.profile.frames.durationMs),
+      ...(layout !== undefined && {
+        frameWidth: layout.width,
+        frameHeight: layout.height,
+        speed: speedOf(layout.durationMs ?? ctx.profile.frames.durationMs),
+      }),
       loop: options.loop,
       ...(previousFrames !== undefined && previousFrames > 0 && { previousFrames }),
     });
@@ -142,6 +149,7 @@ async function write(
     ...(uid !== undefined && { uid }),
     frameWidth: ctx.profile.frames.width,
     frameHeight: ctx.profile.frames.height,
+    speed: speedOf(ctx.profile.frames.durationMs),
     animations,
   };
   files[INPUT_PATH] = JSON.stringify(input, null, 2);
