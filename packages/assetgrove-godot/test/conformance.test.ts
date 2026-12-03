@@ -180,7 +180,8 @@ test("the entry passes the conformance suite, its presets building through the t
         fresh: ["res://tiles/grass-dirt.png"],
         options: { "compress/mode": 0 },
         imports: ["res://tiles/grass-dirt.png"],
-        tileSize: 8,
+        layout: "corner-16",
+        grid: { cellWidth: 8, cellHeight: 8, columns: 4, rows: 4, margin: 0, spacing: 0 },
         terrains: { lower: "dirt", upper: "grass" },
         tiles: corner16Tiles(),
       });

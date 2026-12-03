@@ -247,10 +247,19 @@ test("the CI entry reads the merge-queue run on the commit and fails when a Linu
   assert.ok(paths.some((p) => p.includes(`head_sha=${COMMIT}`) && p.includes("event=merge_group")));
 });
 
-test("the package entry checks every manifest is at 1.0.0", () => {
+test("the package entry passes only when every manifest is at 1.0.0 with the peer ^1.0.0", () => {
   const pkg = readEntries().find((e) => e.check === "package")!;
-  const report = runGate({ entries: [pkg], run: passing, commit: COMMIT });
-  assert.equal(report.entries[0]!.status, "pass", report.entries[0]!.detail);
+  const tree = twoPackTree();
+  const at = runGate({ entries: [pkg], root: tree, run: passing, commit: COMMIT });
+  assert.equal(at.entries[0]!.status, "pass", at.entries[0]!.detail);
+  const manifest = join(tree, "packages", "fixture-tiles", "package.json");
+  writeFileSync(
+    manifest,
+    readFileSync(manifest, "utf8").replace('"version":"1.0.0"', '"version":"0.3.0"'),
+  );
+  const below = runGate({ entries: [pkg], root: tree, run: passing, commit: COMMIT });
+  assert.equal(below.entries[0]!.status, "fail");
+  assert.match(below.entries[0]!.detail, /fixture-tiles\/package\.json: version is 0\.3\.0/);
 });
 
 test("an uncommitted change fails every entry run against the working tree, not the commit's CI entry", () => {

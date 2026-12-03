@@ -2,7 +2,9 @@
 # project the pack lays out for one hand-off. Godot's headless editor imports the media; this
 # script first checks that it runs on the Godot release the input names (the pinned 4.7.2-stable),
 # then builds the resource the input asks for through Godot's API from the input the pack wrote as
-# data: a SpriteFrames (godot:sprite-frames), or a TileSet (godot:tile-set, `"build": "tile-set"`);
+# data: a SpriteFrames (godot:sprite-frames), or a TileSet of any tile sheet (godot:tile-set,
+# `"build": "tile-set"`: an atlas source of the sheet's grid, with a Match Corners terrain set for
+# a corner-16 sheet);
 # or, for a glTF scene (godot:gltf, `"build": "gltf"`), it applies a fresh source's import options,
 # reimports it and checks the imported scene against what the asset declares; or, for audio
 # (godot:audio, `"build": "audio"`), it reads the imported stream's loop points and tempo back
@@ -347,30 +349,51 @@ func _reload(path: String, expected: Dictionary, families: Array, textures: Dict
 	}
 
 
-## Builds the TileSet: the existing one loaded, or a new one with one Match Corners terrain set
-## (terrain 0 the lower, 1 the upper). Only the atlas source whose texture is the input's atlas
-## changes: its texture, region size, tiles and their terrain data, on the terrain set
-## `_preset_terrain_set` picks. Every other source, terrain set, layer and alternative tile stays
-## as it was.
+## Builds the TileSet: the existing one loaded, or a new one. Only the atlas source whose texture
+## is the input's atlas changes: its texture, the grid's region size, margins and separation, and
+## one tile per cell of the grid; a tile outside the grid is a conflict, and nothing is saved. When the input has `terrains`,
+## the tiles also get terrain data on the terrain set `_preset_terrain_set` picks (terrain 0 the
+## lower, 1 the upper); without them terrain sets and terrain data are left alone. Every other
+## source, terrain set, layer and alternative tile stays as it was.
 func _build_tile_set(input: Dictionary) -> Dictionary:
 	var path := String(input["resource"])
 	var texture_path := String(input["texture"])
-	var tile_size := int(input["tileSize"])
+	var layout := String(input["layout"])
+	var grid: Dictionary = input["grid"]
+	var cell := Vector2i(int(grid["cellWidth"]), int(grid["cellHeight"]))
+	var margin := Vector2i(int(grid["margin"]), int(grid["margin"]))
+	var spacing := Vector2i(int(grid["spacing"]), int(grid["spacing"]))
+	var columns := int(grid["columns"])
+	var rows := int(grid["rows"])
 	var texture = ResourceLoader.load(texture_path, "Texture2D")
 	if not (texture is Texture2D):
 		_fail("%s did not load as a texture" % texture_path)
 		return {}
 	var size: Vector2 = texture.get_size()
-	if int(size.x) != 4 * tile_size or int(size.y) != 4 * tile_size:
+	var sheet := 2 * margin + Vector2i(columns, rows) * cell + Vector2i(columns - 1, rows - 1) * spacing
+	if Vector2i(size) != sheet:
 		_fail(
 			(
-				"%s is %dx%d, not 4 x 4 tiles of %dpx"
-				% [texture_path, size.x, size.y, tile_size]
+				"%s is %dx%d, not the %dx%d its grid of %d x %d cells of %dx%d gives"
+				% [texture_path, size.x, size.y, sheet.x, sheet.y, columns, rows, cell.x, cell.y]
 			)
 		)
 		return {}
+	var wanted := {}
+	for tile in input["tiles"]:
+		wanted[Vector2i(int(tile["coords"][0]), int(tile["coords"][1]))] = tile
 	var tile_set: TileSet
+	var previous: ImageTexture
 	if bool(input.get("existing", false)):
+		# Loaded against the atlas it was saved with, Godot keeps every tile, even one the new
+		# atlas has no room for; the new atlas takes its path back once the owned source is found.
+		if input.has("previous"):
+			var image := Image.load_from_file(String(input["previous"]))
+			if image == null:
+				_fail("%s did not load as an image" % input["previous"])
+				return {}
+			previous = ImageTexture.create_from_image(image)
+			previous.take_over_path(texture_path)
 		var existing = ResourceLoader.load(path, "TileSet")
 		if not (existing is TileSet):
 			_fail("ResourceLoader could not load the existing %s as a TileSet" % path)
@@ -378,23 +401,47 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		tile_set = existing
 	else:
 		tile_set = TileSet.new()
-		tile_set.tile_size = Vector2i(tile_size, tile_size)
+		tile_set.tile_size = cell
 	var source_id := _owned_source(tile_set, texture_path)
-	var terrain_set := _preset_terrain_set(tile_set, source_id, input["terrains"])
+	texture.take_over_path(texture_path)
+	for i in tile_set.get_source_count():
+		var other = tile_set.get_source(tile_set.get_source_id(i))
+		if other is TileSetAtlasSource and previous != null and other.texture == previous:
+			other.texture = texture
+	var terrain_set := -1
+	if input.has("terrains"):
+		terrain_set = _preset_terrain_set(tile_set, source_id, input["terrains"])
 	var source: TileSetAtlasSource
 	if source_id == -1:
 		source = TileSetAtlasSource.new()
-		source.texture = texture
-		source.texture_region_size = Vector2i(tile_size, tile_size)
-		source_id = tile_set.add_source(source)
 	else:
 		source = tile_set.get_source(source_id) as TileSetAtlasSource
-		source.texture = texture
-		source.texture_region_size = Vector2i(tile_size, tile_size)
-	for tile in input["tiles"]:
-		var coords := Vector2i(int(tile["coords"][0]), int(tile["coords"][1]))
+		# The preset never removes a tile, so one outside the new grid refuses the hand-off.
+		var conflicts := []
+		for index in source.get_tiles_count():
+			var coords := source.get_tile_id(index)
+			if not wanted.has(coords):
+				conflicts.append(
+					(
+						"tile %d,%d of %s lies outside the sheet's %d x %d cells"
+						% [coords.x, coords.y, path, columns, rows]
+					)
+				)
+		if not conflicts.is_empty():
+			_errors.append_array(conflicts)
+			return {"conflicts": conflicts}
+	source.texture = texture
+	source.margins = margin
+	source.separation = spacing
+	source.texture_region_size = cell
+	if source_id == -1:
+		source_id = tile_set.add_source(source)
+	for coords in wanted:
+		var tile = wanted[coords]
 		if not source.has_tile(coords):
 			source.create_tile(coords)
+		if terrain_set == -1:
+			continue
 		var data: TileData = source.get_tile_data(coords, 0)
 		data.terrain_set = terrain_set
 		data.terrain = int(tile["terrain"])
@@ -409,7 +456,7 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		return {}
 	if not _keep_uid(path, input.get("uid")):
 		return {}
-	return _reload_tile_set(path, texture_path, tile_size, terrain_set)
+	return _reload_tile_set(path, texture_path, layout, grid, wanted.keys(), terrain_set)
 
 
 ## The terrain set the preset's tiles use, terrain 0 the lower and 1 the upper: the Match Corners
@@ -484,10 +531,16 @@ func _keep_uid(path: String, uid) -> bool:
 	return true
 
 
-## The hand-off check: reloads the saved TileSet from disk and reads every tile's terrain data
-## back against the corner-16 layout, which it computes from the tile's index, not the input.
+## The hand-off check: reloads the saved TileSet from disk and reads back the atlas source's region
+## size, margins and separation and that every input tile exists. A corner-16 sheet's terrain data
+## is also read back against the layout, which it computes from the tile's index, not the input.
 func _reload_tile_set(
-	path: String, texture_path: String, tile_size: int, terrain_set: int
+	path: String,
+	texture_path: String,
+	layout: String,
+	grid: Dictionary,
+	wanted: Array,
+	terrain_set: int
 ) -> Dictionary:
 	var loaded = ResourceLoader.load(path, "TileSet", ResourceLoader.CACHE_MODE_IGNORE)
 	if not (loaded is TileSet):
@@ -498,53 +551,68 @@ func _reload_tile_set(
 		_fail("%s loaded back with no atlas source of %s" % [path, texture_path])
 		return {}
 	var source := loaded.get_source(source_id) as TileSetAtlasSource
-	if source.texture_region_size != Vector2i(tile_size, tile_size):
+	var cell := Vector2i(int(grid["cellWidth"]), int(grid["cellHeight"]))
+	var margin := Vector2i(int(grid["margin"]), int(grid["margin"]))
+	var spacing := Vector2i(int(grid["spacing"]), int(grid["spacing"]))
+	if source.texture_region_size != cell:
 		_fail(
 			(
-				"%s's atlas source loaded back with region size %s, not %dpx"
-				% [path, source.texture_region_size, tile_size]
+				"%s's atlas source loaded back with region size %s, not %s"
+				% [path, source.texture_region_size, cell]
 			)
 		)
-	if not _corner_set(loaded, terrain_set):
+	if source.margins != margin:
+		_fail("%s's atlas source loaded back with margins %s, not %s" % [path, source.margins, margin])
+	if source.separation != spacing:
 		_fail(
-			(
-				"%s's terrain set %d loaded back not in Match Corners mode with two terrains"
-				% [path, terrain_set]
-			)
+			"%s's atlas source loaded back with separation %s, not %s" % [path, source.separation, spacing]
 		)
 	var tiles := 0
-	for index in 16:
-		var coords := Vector2i(index % 4, index / 4)
+	for coords in wanted:
 		if not source.has_tile(coords):
-			_fail("%s loaded back without tile %d at %s" % [path, index, coords])
+			_fail("%s loaded back without the tile at %s" % [path, coords])
 			continue
-		var data: TileData = source.get_tile_data(coords, 0)
-		var centre := 1 if index == 15 else 0
-		if data.terrain_set != terrain_set or data.terrain != centre:
+		tiles += 1
+	if layout == "corner-16":
+		if not _corner_set(loaded, terrain_set):
 			_fail(
 				(
-					"tile %d of %s loaded back with terrain set %d, terrain %d; the layout gives %d, %d"
-					% [index, path, data.terrain_set, data.terrain, terrain_set, centre]
+					"%s's terrain set %d loaded back not in Match Corners mode with two terrains"
+					% [path, terrain_set]
 				)
 			)
-		for corner in CORNERS:
-			var want := 1 if (index & int(CORNER_BITS[corner])) != 0 else 0
-			var got := data.get_terrain_peering_bit(CORNERS[corner])
-			if got != want:
+		for index in 16:
+			var coords := Vector2i(index % 4, index / 4)
+			if not source.has_tile(coords):
+				continue
+			var data: TileData = source.get_tile_data(coords, 0)
+			var centre := 1 if index == 15 else 0
+			if data.terrain_set != terrain_set or data.terrain != centre:
 				_fail(
 					(
-						"tile %d of %s loaded back with its %s peering bit %d; the layout gives %d"
-						% [index, path, corner, got, want]
+						"tile %d of %s loaded back with terrain set %d, terrain %d; the layout gives %d, %d"
+						% [index, path, data.terrain_set, data.terrain, terrain_set, centre]
 					)
 				)
-		tiles += 1
-	return {
+			for corner in CORNERS:
+				var want := 1 if (index & int(CORNER_BITS[corner])) != 0 else 0
+				var got := data.get_terrain_peering_bit(CORNERS[corner])
+				if got != want:
+					_fail(
+						(
+							"tile %d of %s loaded back with its %s peering bit %d; the layout gives %d"
+							% [index, path, corner, got, want]
+						)
+					)
+	var built := {
 		"resource": path,
 		"uid": ResourceUID.id_to_text(ResourceLoader.get_resource_uid(path)),
 		"source": source_id,
-		"terrainSet": terrain_set,
 		"tiles": tiles,
 	}
+	if terrain_set != -1:
+		built["terrainSet"] = terrain_set
+	return built
 
 
 ## Imports a glTF scene (godot:gltf): a fresh source's import options go into its `.import` and

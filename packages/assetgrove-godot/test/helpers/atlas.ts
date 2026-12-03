@@ -34,3 +34,30 @@ export function flatPng(size: number, rgba: readonly number[]): Uint8Array {
       raster.setPixel(image, x, y, [...rgba] as [number, number, number, number]);
   return raster.encodePng(image);
 }
+
+/** A sheet of `columns` × `rows` cells with `margin` and `spacing`, each cell its own colour on a transparent background. */
+export function gridAtlas(grid: {
+  cellWidth: number;
+  cellHeight: number;
+  columns: number;
+  rows: number;
+  margin: number;
+  spacing: number;
+}): Uint8Array {
+  const { cellWidth, cellHeight, columns, rows, margin, spacing } = grid;
+  const image = raster.create(
+    2 * margin + columns * cellWidth + (columns - 1) * spacing,
+    2 * margin + rows * cellHeight + (rows - 1) * spacing,
+  );
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++)
+      for (let y = 0; y < cellHeight; y++)
+        for (let x = 0; x < cellWidth; x++)
+          raster.setPixel(
+            image,
+            margin + column * (cellWidth + spacing) + x,
+            margin + row * (cellHeight + spacing) + y,
+            [40 * (column + 1), 40 * (row + 1), 200, 255],
+          );
+  return raster.encodePng(image);
+}

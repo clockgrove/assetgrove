@@ -8,7 +8,7 @@ It is for solo developers and small teams who have chosen AI-made art and want i
 
 Before you go further:
 
-- **It is not on npm yet.** The version is 1.0.0, the first release, which its owner has not yet published. Today you run it from a checkout of this repository ([Status](#status)).
+- **It is not on npm yet.** It is at 0.3.0. Until 1.0.0 is published to npm, each version is a [GitHub release](https://github.com/clockgrove/assetgrove/releases) with its packages attached ([Status](#status)).
 - **Generation costs money, billed by the provider to your own account.** Assetgrove has no hosted service, sells no credits and takes no payment. Its spend caps are local estimates that refuse a call before it is made; the hard limit is the one you set with the provider ([Cost and control](#cost-and-control)).
 - **Model-backed QA is advisory.** Deterministic checks filter candidates. A vision model's verdict is recorded and shown beside each candidate but filters nothing in this version ([why](docs/decisions.md#model-backed-checks-advisory-at-01)).
 
@@ -25,7 +25,7 @@ A poor fit when:
 
 - you want a hosted product with accounts, credits or an editor. There is none ([non-goals](docs/PRD.md#non-goals));
 - you want art accepted automatically because a check passed. Nothing is picked or approved without a person;
-- you need engine import files for an engine other than Godot. Hand-off writes a manifest from your own template, or sprite-atlas JSON ([docs/handoff.md](docs/handoff.md)); the optional Godot pack builds SpriteFrames with Godot itself, and its `godot:tile-set` export turns a terrain sheet into a Godot tile set;
+- you need engine import files for an engine other than Godot. Hand-off writes a manifest from your own template, or sprite-atlas JSON ([docs/handoff.md](docs/handoff.md)); the optional Godot pack builds SpriteFrames with Godot itself, and its `godot:tile-set` export turns any tile sheet into a Godot tile set;
 - you need video. It isn't generated;
 - you want to hide that art is AI-made. Hand-off marks each file as AI-made where its format allows, and stripping that is a [non-goal](docs/PRD.md#non-goals) ([docs/disclosure.md](docs/disclosure.md)).
 
@@ -256,7 +256,7 @@ Exit 1 is an unexpected internal error; please [report it](https://github.com/cl
 
 ## Status
 
-1.0.0 is the first release: core and its packs are at 1.0.0, and its owner has not yet published it to npm ([docs/release.md](docs/release.md)); `pnpm gate` checks the 1.0 gate it is published from. Once it is, a game pins it as a dev dependency (`pnpm add -D --save-exact @clockgrove/assetgrove@<version>`, then `pnpm exec assetgrove`) or runs it once with `npx @clockgrove/assetgrove@<version> --help`. Until then, use a checkout at a pinned commit, as the quick start does. It runs on Node 24, and its test suite runs on Linux, macOS and Windows. Until 1.0, pull requests from outside are not taken: report a bug or ask for a feature with the issue forms, and bring questions and feedback to [Discussions](https://github.com/clockgrove/assetgrove/discussions) ([Getting help](#getting-help)).
+Core and its packs are at 0.3.0. Each 0.x version is a [GitHub release](https://github.com/clockgrove/assetgrove/releases) whose tarballs a release run built, attested and tested on three systems ([docs/release.md](docs/release.md)). 1.0.0 is the first npm release, published from the 1.0 gate that `pnpm gate` checks. Once it is, a game pins it as a dev dependency (`pnpm add -D --save-exact @clockgrove/assetgrove@<version>`, then `pnpm exec assetgrove`) or runs it once with `npx @clockgrove/assetgrove@<version> --help`. Until then, install a release's tarballs, as the quick start does. It runs on Node 24, and its test suite runs on Linux, macOS and Windows. Until 1.0, pull requests from outside are not taken: report a bug or ask for a feature with the issue forms, and bring questions and feedback to [Discussions](https://github.com/clockgrove/assetgrove/discussions) ([Getting help](#getting-help)).
 
 ## Develop
 

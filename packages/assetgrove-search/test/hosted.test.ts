@@ -293,7 +293,7 @@ test("the tree's find, like and where paths over MCP with a hosted embedder make
       version: "1.0.0",
       type: "module",
       assetgrove: { api: 3, entry: "./index.js" },
-      peerDependencies: { "@clockgrove/assetgrove": "^1.0.0" },
+      peerDependencies: { "@clockgrove/assetgrove": ">=0.2.0" },
     }),
   );
   writeFileSync(

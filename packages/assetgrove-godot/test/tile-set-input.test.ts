@@ -1,6 +1,6 @@
 /**
- * What `godot:tile-set` hands Godot, without Godot: the corner-16 tiles' terrain data, the refusal
- * of an asset that is not a corner-16 set, and an existing TileSet reaching scratch with every
+ * What `godot:tile-set` hands Godot, without Godot: the tile sheet's grid, layout and tiles, the refusal
+ * of an asset that is not a tile sheet, and an existing TileSet reaching scratch with every
  * file it references. The scripted run answers as the build script does; the real Godot runs are
  * test/tile-set.test.ts.
  */
@@ -14,13 +14,9 @@ import type {
   ToolRunOptions,
 } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile } from "@clockgrove/assetgrove/testing";
+import { LAYOUTS } from "../../assetgrove-tiles/src/sheet.ts";
 import { INPUT_PATH, RESULT_PATH, type TileSetInput } from "../src/scratch.ts";
-import {
-  corner16Tiles,
-  terrainAtlas,
-  tileSetPreset,
-  type TileSetOptions,
-} from "../src/tile-set.ts";
+import { corner16Tiles, tileSheet, tileSetPreset, type TileSetOptions } from "../src/tile-set.ts";
 
 const preset = tileSetPreset(extensionContext("godot"));
 /** The preset's write, an asset-scope one's. */
@@ -77,31 +73,73 @@ const context = (spec: object, output: object, run: PresetContext["run"]): Prese
   ...(run !== undefined && { run }),
 });
 
-test("a hand-off that is not a corner-16 tiles:terrain asset is refused as invalid input", async () => {
+test("a hand-off that is not a tile sheet is refused as invalid input", async () => {
   const options = preset.optionsSchema.parse({});
   const still = context({ kind: "still", assetId: "fern" }, { path: "fern.png" }, scripted([]));
   await assert.rejects(
     write(still, options, async () => undefined),
-    {
-      code: "invalid_input",
-      message:
-        "the preset godot:tile-set hands off a tiles:terrain asset whose output.fields.layout is corner-16, not a still asset with layout undefined",
-    },
+    { code: "invalid_input" },
   );
 });
 
-test("a sheet whose grid has spacing between cells is refused as invalid input", async () => {
+const terrains = { lower: "dirt", upper: "grass" };
+
+/** What `write` hands Godot for a sheet, as the build script reads it. */
+async function handed(spec: object, output: object): Promise<TileSetInput> {
+  const seen: ToolRunOptions[] = [];
   const options = preset.optionsSchema.parse({});
-  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 4, margin: 0, spacing: 2 };
-  const spaced = context(
-    { kind: "tiles:terrain", assetId: "grass-dirt", terrains: { lower: "dirt", upper: "grass" } },
+  const imported = async (path: string) =>
+    path.endsWith(".import") ? encode("[remap]") : undefined;
+  await write(context(spec, output, scripted(seen)), options, imported);
+  return JSON.parse(String(seen[0]!.files![INPUT_PATH])) as TileSetInput;
+}
+
+test("a corner-16 sheet with margin and spacing hands Godot its grid, terrains and the 16 corner tiles", async () => {
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 4, margin: 1, spacing: 2 };
+  const input = await handed(
+    { kind: "tiles:terrain", assetId: "grass-dirt", terrains },
     { layout: "corner-16", grid, path: "tiles/grass-dirt.png" },
-    scripted([]),
   );
-  await assert.rejects(
-    write(spaced, options, async () => undefined),
-    { code: "invalid_input" },
+  assert.equal(input.layout, "corner-16");
+  assert.deepEqual(input.grid, grid);
+  assert.deepEqual(input.terrains, terrains);
+  assert.deepEqual(input.tiles, corner16Tiles());
+});
+
+test("a none sheet hands Godot its grid, no terrains and one tile per cell without terrain data", async () => {
+  const grid = { cellWidth: 16, cellHeight: 24, columns: 3, rows: 2, margin: 1, spacing: 2 };
+  const input = await handed(
+    { kind: "tiles:sheet", assetId: "props" },
+    { layout: "none", grid, path: "tiles/props.png" },
   );
+  assert.equal(input.layout, "none");
+  assert.deepEqual(input.grid, grid);
+  assert.equal("terrains" in input, false);
+  assert.deepEqual(input.tiles, [
+    { coords: [0, 0] },
+    { coords: [1, 0] },
+    { coords: [2, 0] },
+    { coords: [0, 1] },
+    { coords: [1, 1] },
+    { coords: [2, 1] },
+  ]);
+});
+
+test("every layout of the tiles pack is accepted", () => {
+  for (const { name, columns, rows } of LAYOUTS) {
+    const grid = {
+      cellWidth: 8,
+      cellHeight: 8,
+      columns: columns ?? 2,
+      rows: rows ?? 2,
+      margin: 0,
+      spacing: 0,
+    };
+    const sheet = tileSheet(
+      context({ assetId: "s", terrains }, { layout: name, grid, path: "s.png" }, undefined),
+    );
+    assert.equal(sheet.layout, name);
+  }
 });
 
 test("a record without a grid keeps its own tileSize over the profile's", () => {
@@ -111,7 +149,7 @@ test("a record without a grid keeps its own tileSize over the profile's", () => 
     undefined,
   );
   const profile = { ...ctx.profile, kinds: { "tiles:terrain": { tileSize: 16 } } };
-  assert.equal(terrainAtlas({ ...ctx, profile } as PresetContext).tileSize, 32);
+  assert.equal(tileSheet({ ...ctx, profile } as PresetContext).grid.cellWidth, 32);
 });
 
 test("an existing TileSet reaches scratch with every file it references and their .import files", async () => {
