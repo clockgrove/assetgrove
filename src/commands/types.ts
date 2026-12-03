@@ -5,6 +5,7 @@ import type { ConfirmPort } from "../confirm/prompt.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
 import type { Settings } from "../settings.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
+import type { TermsProblem } from "../origin.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 
 export type { PlanJob, WorkPlan } from "../runs/plan.ts";
@@ -98,6 +99,12 @@ export interface Failure {
    * (for example `manifest` or `layout.media`), the field and, for a whole value, its `?` form.
    */
   template?: { name: string; field: string; optional?: string };
+  /**
+   * For `license_refused` by a third-party origin's terms: each permission they do not give, its
+   * answer and its outcome (`forbidden`, `unstated-no`, or `question`: the developer must record
+   * yes or no).
+   */
+  terms?: Array<Omit<TermsProblem, "reason">>;
   /** For `prompt_refused`: the policy check that refused the prompt. */
   policy?: PromptPolicyRecord;
   limit?: {

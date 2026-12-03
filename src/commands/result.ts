@@ -83,7 +83,18 @@ export function classify(error: unknown): Failure {
   }
   if (error instanceof BudgetExceededError) return { code: "cap_refused", message };
   if (error instanceof ProviderError) return { code: "provider_error", message };
-  if (error instanceof LicenseError) return { code: "license_refused", message };
+  if (error instanceof LicenseError)
+    return {
+      code: "license_refused",
+      message,
+      ...(error.terms !== undefined && {
+        terms: error.terms.map(({ permission, answer, outcome }) => ({
+          permission,
+          answer,
+          outcome,
+        })),
+      }),
+    };
   return { code: "internal_error", message };
 }
 

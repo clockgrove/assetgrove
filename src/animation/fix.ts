@@ -19,6 +19,7 @@ import { pixelHash, runOperation, runRecipe } from "../transform/run.ts";
 import type { TransformRecord } from "../transform/run.ts";
 import type { ImageItem, TransformStep } from "../transform/types.ts";
 import { grantOf, grantProblems } from "../license.ts";
+import { parseOrigin } from "../origin.ts";
 import type {
   CallRecord,
   LoadedReference,
@@ -250,7 +251,7 @@ export function provenanceProblems(value: unknown): string[] {
 /**
  * The record a fix extends, from a provenance file Assetgrove wrote. A strip's own provenance is
  * kept as it is. A transform record (`recipe`, `op`) that lists this strip among its outputs
- * becomes a provenance carrying the record's sources, steps and output. Anything else is refused
+ * becomes a provenance carrying the record's sources, steps, output and third-party origin. Anything else is refused
  * with an InputError, so it is caught before any call is made.
  */
 export function fixBaseProvenance(
@@ -276,6 +277,10 @@ export function fixBaseProvenance(
         digitalSourceType: output.digitalSourceType,
       }),
       ...(record.sourceDeclaration && { sourceDeclaration: record.sourceDeclaration }),
+      // A hand-edited origin that does not parse is refused: it may name a third party.
+      ...(record.origin !== undefined && {
+        origin: parseOrigin(record.origin, `origin in ${input.source}`),
+      }),
       generator: "transform",
       route: "transform",
       models: [],

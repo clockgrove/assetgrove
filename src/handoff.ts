@@ -507,8 +507,8 @@ export interface PreparedTargetWrite {
  * The provenance records its hash and approval method. Every write is checked on its real path
  * before the first one: it stays in the target, outside the settings and state directories and
  * any `.git` directory. Assetgrove never writes any review value other than pending. Refuses with
- * a LicenseError, before writing, an output whose provider grant the target cannot declare
- * (src/license.ts); `{{profile.license}}` renders the licence the output is declared under.
+ * a LicenseError, before writing, an output whose provider grant the target cannot declare, or
+ * whose third-party origin's terms do not allow it (src/license.ts); `{{profile.license}}` renders the licence the output is declared under.
  */
 export async function writeToTarget(write: TargetWrite): Promise<TargetWriteResult> {
   return commitTargetWrite(await prepareTargetWrite(write));
