@@ -953,3 +953,45 @@ test("an imported strip's bounds are in frame coordinates at the profile's alpha
   const { fields } = familyHandoff(record, "walk", strip, 3, 0);
   assert.deepEqual(fields["bounds"], { x: 1, y: 2, width: 10, height: 10 });
 });
+
+test("a sheet with transparency takes it as its background, though its figures touch the border in another colour (#762)", async () => {
+  // Four 32×32 frames, binary alpha: a #202020 figure with a #808080 inside, running from the
+  // strip's top edge to its bottom, transparent elsewhere.
+  const sheet = createRaster(128, 32);
+  for (let f = 0; f < 4; f++)
+    for (let y = 0; y < 32; y++)
+      for (let x = 8 + f; x < 24 - f; x++) {
+        const inner = x > 10 + f && x < 21 - f && y > 2 && y < 29;
+        setPixel(sheet, f * 32 + x, y, inner ? [0x80, 0x80, 0x80, 255] : [0x20, 0x20, 0x20, 255]);
+      }
+  const { importsDir, targetDir } = await dirs();
+  const { record, importDir } = await importSheet({
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+    sheet: encodePng(sheet),
+    sheetPath: "strip.png",
+    tool: "script",
+    assetId: "fern",
+    profile: painterlyProfile(),
+    importsDir,
+    slice: { count: 4 },
+  });
+  assert.equal(record.frames.length, 4);
+  for (const frame of record.frames) {
+    assert.ok(
+      frame.checks.every((c) => c.passed),
+      JSON.stringify(frame.checks),
+    );
+    // Not matted: the cleaned frame is the source crop, pixel for pixel.
+    const cleaned = decodePng(await readFile(join(importDir, frame.file)));
+    const source = decodePng(await readFile(join(importDir, frame.source!)));
+    assert.deepEqual(cleaned.data, source.data);
+  }
+  const grouping: Grouping = {
+    status: "confirmed",
+    families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "author's grouping" }],
+    unassigned: [],
+  };
+  const written = await writeFamilies({ importDir, grouping, targetDir });
+  const family = written.families[0]!;
+  assert.equal(family.result.validator?.accepted, true, family.result.validator?.output);
+});
