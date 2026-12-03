@@ -47,7 +47,7 @@ const SPECS = {
     ...{ assetId: "theme", brief: "a test theme", form: "track" },
     loop: { bpm: 120, bars: 1, beatsPerBar: 2 },
   },
-  chime: { kind: "sfx", assetId: "chime", brief: "a test chime", maxDurationS: 2 },
+  chime: { kind: "sfx", assetId: "chime", brief: "a test chime", maxDurationS: 6 },
 } as const;
 
 async function setup(project: TempProject, settings: Record<string, unknown> = {}) {
@@ -153,12 +153,24 @@ test("a WAV sfx and ambience stage with no key, pass their exact checks, pick wi
   }
 });
 
-test("a silent sfx fails its exact checks and exits 2 with nothing staged", async () => {
+test("a silent sfx fails its exact checks, and a truncated WAV or M4A is refused, each exiting 2 with nothing staged", async () => {
   const project = tempProject();
   try {
     const stage = await setup(project);
     const r = await stage("blip", "blip.wav", encodeWav(tone(0.6, 0)));
     assert.equal(r.code, 2, r.stdout + r.stderr);
+    // RIFF/WAVE with no data chunk; an M4A whose second box runs past the end of the file.
+    const box = (size: number, type: string, body = "") =>
+      Buffer.concat([Buffer.from([0, 0, 0, size]), Buffer.from(type + body, "latin1")]);
+    const truncated = {
+      "blip.wav": Buffer.concat([Buffer.from("RIFF\x04\0\0\0WAVE", "latin1")]),
+      "blip.m4a": Buffer.concat([box(24, "ftyp", "M4A \0\0\0\0M4A mp42"), box(200, "moov")]),
+    };
+    for (const [file, bytes] of Object.entries(truncated)) {
+      const bad = await stage("blip", file, bytes);
+      assert.equal(bad.code, 2, file + bad.stdout + bad.stderr);
+      assert.equal((bad.json!["error"] as { code: string }).code, "invalid_input");
+    }
     assert.equal(existsSync(join(project.dir, "runs")), false);
   } finally {
     project.close();
@@ -177,12 +189,14 @@ test("an Ogg music loop and an M4A sfx decode through the approved FFmpeg, stage
     const stage = await setup(project, settings);
     const files = {
       theme: await encodeOgg(tone(1.5), 5, 1),
-      chime: (
-        await encodeAac(tone(0.6), {
-          gate: { settings: loadSettings() },
-          projectDir: project.dir,
-        })
-      ).bytes,
+      chime:
+        // Five seconds puts the M4A past FFmpeg's input buffer, its `moov` box after the audio.
+        (
+          await encodeAac(tone(5), {
+            gate: { settings: loadSettings() },
+            projectDir: project.dir,
+          })
+        ).bytes,
     };
     const runs: Record<string, string> = {};
     for (const [id, file, mediaType] of [

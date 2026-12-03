@@ -79,6 +79,18 @@ export interface SourceInput {
   digitalSourceType: DigitalSourceType;
 }
 
+/** A still's or sound's own source type; a file too broken to read it from is bad input, named. */
+function embeddedSourceType(bytes: Uint8Array, path: string): DigitalSourceType | undefined {
+  try {
+    return readDigitalSourceType(bytes, soundType(bytes) ?? sniffMediaType(bytes));
+  } catch (error) {
+    if (error instanceof InputError) throw error;
+    throw new InputError(`${basename(path)} could not be read: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
+}
+
 export async function stageSource(options: StageSourceOptions): Promise<StagedSource> {
   const spec = await readJson<AssetSpec>(options.spec);
   const sound = isSoundKind(spec.value.kind);
@@ -98,9 +110,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
       : sourceDeclaration(options.digitalSourceType);
   // A still or sound that carries its own source type keeps it; an .aseprite file embeds none.
   const digitalSourceType =
-    (frames === "single" || sound
-      ? readDigitalSourceType(bytes, soundType(bytes) ?? sniffMediaType(bytes))
-      : undefined) ??
+    (frames === "single" || sound ? embeddedSourceType(bytes, options.source) : undefined) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const input: SourceInput = {
