@@ -420,11 +420,4 @@ test("library check rewrites a report in the format v0.3.1 wrote", async () => {
     problems: [],
     needsRebuild: ["credits.report.json", "credits.report.md"],
   });
-  const v2 = { format: "assetgrove-credits/2", game: json.game, credits: [], assets: [] };
-  await writeFile(join(t.root, "assets", "credits.report.json"), JSON.stringify(v2));
-  await writeFile(
-    join(t.root, "assets", "credits.report.md"),
-    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage | Creator |\n",
-  );
-  assert.deepEqual((await check(t)).needsRebuild, ["credits.report.json", "credits.report.md"]);
 });

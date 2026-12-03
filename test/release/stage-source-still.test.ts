@@ -1,8 +1,8 @@
 /**
  * A still the developer already has (#755): a PNG, a JPEG and a WebP staged with `stage-source`
- * with no provider and no key, picked with one `pick --batch` confirmation, handed off through the
- * `manifest` and `atlas-pack` presets, passed by `atlas check` and credited with their declared
- * source type and origin.
+ * with no provider and no key, picked one at a time or with one `pick --batch` confirmation, handed
+ * off through the `manifest` and `atlas-pack` presets, passed by `atlas check` and credited with
+ * their declared source type and origin.
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -154,12 +154,13 @@ test("a still not at the profile's frame size, or with no visible pixel, exits 2
   }
 });
 
-test("several staged stills pick with one confirmation through pick --batch", async () => {
+test("several staged stills pick with one confirmation through pick --batch into an atlas-pack target, which packs every entry's sprite once", async () => {
   const project = tempProject();
   try {
-    const { stage } = await setup(project, [{ preset: "manifest" }]);
+    const { profilePath, stage } = await setup(project);
+    const ids = ["crate", "barrel", "lamp"] as const;
     const entries = [];
-    for (const id of ["crate", "lamp"] as const) {
+    for (const id of ids) {
       const r = await stage(id, ["--digital-source-type", "algorithmicMedia"]);
       assert.equal(r.code, 0, r.stdout + r.stderr);
       entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
@@ -168,6 +169,18 @@ test("several staged stills pick with one confirmation through pick --batch", as
     await writeFile(batch, JSON.stringify(entries));
     const picked = await project.cli(["pick", "--batch", batch, "--json"]);
     assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+    // The last entry writes the shared pages with every sprite; the others write none of them.
+    const written = (picked.json!["entries"] as Array<Record<string, unknown>>).map((e) => [
+      e["entry"],
+      (e["handoff"] as Array<{ preset: string; files: string[] }>).find(
+        (h) => h.preset === "atlas-pack",
+      )?.files.length,
+    ]);
+    assert.deepEqual(written, [
+      [1, 0],
+      [2, 0],
+      [3, 2],
+    ]);
     const confirmations = await Promise.all(
       ["crate", "lamp"].map(async (id) => {
         const file = join(project.dir, "assets", `${id}.png.provenance.json`);
@@ -176,6 +189,11 @@ test("several staged stills pick with one confirmation through pick --batch", as
     );
     assert.ok(confirmations[0]);
     assert.deepEqual(confirmations[1], confirmations[0]);
+    const check = await project.cli([
+      ...["atlas", "check", "--target", project.dir, "--profile", profilePath, "--json"],
+    ]);
+    assert.equal(check.code, 0, check.stdout + check.stderr);
+    assert.deepEqual(check.json?.["sprites"], ["barrel", "crate", "lamp"]);
   } finally {
     project.close();
   }
