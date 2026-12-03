@@ -105,14 +105,24 @@ export interface BuildInput {
   }>;
 }
 
-/** One tile of a corner-16 set as the build script writes it: its atlas cell and terrain data. */
+/** A tile sheet's grid in whole pixels: `margin` on every side, `spacing` between neighbouring cells. */
+export interface SheetGridInput {
+  cellWidth: number;
+  cellHeight: number;
+  columns: number;
+  rows: number;
+  margin: number;
+  spacing: number;
+}
+
+/** One tile as the build script writes it: its atlas cell and, in a terrain layout, its terrain data. */
 export interface TileInput {
   /** The tile's atlas coordinates, `[column, row]`. */
   coords: [number, number];
-  /** The tile's centre terrain: 0 the lower, 1 the upper. */
-  terrain: 0 | 1;
-  /** Each corner's terrain peering bit. */
-  peering: { nw: 0 | 1; ne: 0 | 1; sw: 0 | 1; se: 0 | 1 };
+  /** The tile's centre terrain: 0 the lower, 1 the upper. Only in a terrain layout. */
+  terrain?: 0 | 1;
+  /** Each corner's terrain peering bit. Only in a terrain layout. */
+  peering?: { nw: 0 | 1; ne: 0 | 1; sw: 0 | 1; se: 0 | 1 };
 }
 
 /** What the build script reads to build a TileSet (`godot:tile-set`). */
@@ -134,10 +144,13 @@ export interface TileSetInput {
   options: Record<string, ImportOption>;
   /** Every file, `res://...`, the editor must have imported before the build loads anything. */
   imports: string[];
-  /** The tile size in pixels; the atlas is 4 × 4 tiles of it. */
-  tileSize: number;
-  /** The names a new TileSet gives terrain 0 and terrain 1. */
-  terrains: { lower: string; upper: string };
+  /** The sheet's layout, `corner-16` or `none`: the read-back checks a corner-16 sheet's terrain data. */
+  layout: string;
+  /** The sheet's grid: the atlas source's region size, margins and separation. */
+  grid: SheetGridInput;
+  /** In a terrain layout, the names of terrain 0 and terrain 1 of the preset's terrain set. */
+  terrains?: { lower: string; upper: string };
+  /** One tile per cell of the sheet. */
   tiles: TileInput[];
 }
 

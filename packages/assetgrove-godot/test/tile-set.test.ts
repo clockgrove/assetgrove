@@ -24,8 +24,8 @@ import type { CliResult } from "@clockgrove/assetgrove/testing";
 import { GODOT_ARGS, INPUT_PATH, RESULT_PATH, projectFiles } from "../src/scratch.ts";
 import type { TileSetInput } from "../src/scratch.ts";
 import { GODOT_RELEASE } from "../src/setup.ts";
-import { corner16Tiles } from "../src/tile-set.ts";
-import { cornerAtlas, flatPng } from "./helpers/atlas.ts";
+import { corner16Tiles, layoutTiles } from "../src/tile-set.ts";
+import { cornerAtlas, flatPng, gridAtlas } from "./helpers/atlas.ts";
 import { findGodot } from "./helpers/godot.ts";
 import { buildPack, packNodeModules, tilesRoot } from "./helpers/pack.ts";
 import { legalPairs, paintMap, pairsIn } from "./helpers/paint.ts";
@@ -240,8 +240,8 @@ func _initialize():
 /** The layout's terrain data, as `describe` prints it: centre, then NW, NE, SW, SE. */
 const LAYOUT_BITS = corner16Tiles()
   .map(
-    (tile, index) =>
-      `${index}:${tile.terrain}${tile.peering.nw}${tile.peering.ne}${tile.peering.sw}${tile.peering.se}`,
+    ({ terrain, peering }, index) =>
+      `${index}:${terrain}${peering!.nw}${peering!.ne}${peering!.sw}${peering!.se}`,
   )
   .join(",");
 
@@ -469,7 +469,8 @@ function buildInScratch(
     fresh: [],
     options: {},
     imports: ["res://atlas.png"],
-    tileSize: TILE,
+    layout: "corner-16",
+    grid: { cellWidth: TILE, cellHeight: TILE, columns: 4, rows: 4, margin: 0, spacing: 0 },
     terrains: { lower: "dirt", upper: "grass" },
     tiles: corner16Tiles(),
     ...input,
@@ -497,7 +498,7 @@ test("a deliberately wrong peering bit fails the read-back", (t) => {
   if (!usable) return t.skip(SKIP!);
   const tiles = corner16Tiles();
   // Tile 5 is NW and SW upper: its NE bit is the lower terrain.
-  tiles[5]!.peering.ne = 1;
+  tiles[5]!.peering!.ne = 1;
   const { run, result } = buildInScratch("wrong-bit", { resource: "res://wrong.tres", tiles });
   assert.equal(result.ok, false);
   assert.deepEqual(result.errors, [
@@ -550,4 +551,50 @@ func _initialize():
     [...out.matchAll(/^SET (.*)$/gm)].map((m) => m[1]),
     ["0 2 water,sand", "1 1 stone,lava", "2 1 dirt,grass"],
   );
+});
+
+test("a none sheet with non-square cells, margin and spacing builds a plain atlas with each tile on its cell", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 24, columns: 3, rows: 2, margin: 2, spacing: 3 };
+  const tiles = layoutTiles("none", grid);
+  const { scratch, run, result } = buildInScratch(
+    "none-sheet",
+    { resource: "res://plain.tres", layout: "none", grid, terrains: undefined, tiles },
+    { "atlas.png": gridAtlas(grid) },
+  );
+  assert.equal(result.ok, true, run.stdout + run.stderr);
+  const script = join(stage, "none-sheet.gd");
+  writeFileSync(
+    script,
+    `extends SceneTree
+func _initialize():
+\tvar ts = load("res://plain.tres") as TileSet
+\tvar source = ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource
+\tprint("TERRAIN_SETS ", ts.get_terrain_sets_count())
+\tprint("TILES ", source.get_tiles_count())
+\tfor index in source.get_tiles_count():
+\t\tvar coords = source.get_tile_id(index)
+\t\tprint("REGION ", coords.x, ",", coords.y, " ", source.get_tile_texture_region(coords))
+\tquit()
+`,
+  );
+  const read = spawnSync(GODOT!, ["--headless", "--path", scratch, "--script", script], {
+    encoding: "utf8",
+  });
+  const out = read.stdout + read.stderr;
+  assert.doesNotMatch(out, /ERROR/, out);
+  assert.match(out, /^TERRAIN_SETS 0$/m);
+  assert.match(out, /^TILES 6$/m);
+  for (const {
+    coords: [c, r],
+  } of tiles) {
+    const x = grid.margin + c * (grid.cellWidth + grid.spacing);
+    const y = grid.margin + r * (grid.cellHeight + grid.spacing);
+    assert.ok(
+      out.includes(
+        `REGION ${c},${r} [P: (${x}, ${y}), S: (${grid.cellWidth}, ${grid.cellHeight})]`,
+      ),
+      out,
+    );
+  }
 });

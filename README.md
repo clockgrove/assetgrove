@@ -25,7 +25,7 @@ A poor fit when:
 
 - you want a hosted product with accounts, credits or an editor. There is none ([non-goals](docs/PRD.md#non-goals));
 - you want art accepted automatically because a check passed. Nothing is picked or approved without a person;
-- you need engine import files for an engine other than Godot. Hand-off writes a manifest from your own template, or sprite-atlas JSON ([docs/handoff.md](docs/handoff.md)); the optional Godot pack builds SpriteFrames with Godot itself, and its `godot:tile-set` export turns a terrain sheet into a Godot tile set;
+- you need engine import files for an engine other than Godot. Hand-off writes a manifest from your own template, or sprite-atlas JSON ([docs/handoff.md](docs/handoff.md)); the optional Godot pack builds SpriteFrames with Godot itself, and its `godot:tile-set` export turns any tile sheet into a Godot tile set;
 - you need video. It isn't generated;
 - you want to hide that art is AI-made. Hand-off marks each file as AI-made where its format allows, and stripping that is a [non-goal](docs/PRD.md#non-goals) ([docs/disclosure.md](docs/disclosure.md)).
 

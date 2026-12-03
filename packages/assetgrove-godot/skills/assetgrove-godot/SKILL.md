@@ -1,6 +1,6 @@
 ---
 name: assetgrove-godot
-description: Load when an Assetgrove target is a Godot project and its hand-off should give it Godot resources (a SpriteFrames of every animation family, a TileSet of a tiles:terrain set, the import of a character-3d .glb, sound effects, ambience loops and music as WAV or Ogg with their loop points and tempo). Needs the optional @clockgrove/assetgrove-godot package listed in the developer settings; covers the godot:sprite-frames, godot:tile-set, godot:gltf and godot:audio presets, their options, the Godot run's approval, setup and its exit codes.
+description: Load when an Assetgrove target is a Godot project and its hand-off should give it Godot resources (a SpriteFrames of every animation family, a TileSet of any tile sheet, imported or generated, the import of a character-3d .glb, sound effects, ambience loops and music as WAV or Ogg with their loop points and tempo). Needs the optional @clockgrove/assetgrove-godot package listed in the developer settings; covers the godot:sprite-frames, godot:tile-set, godot:gltf and godot:audio presets, their options, the Godot run's approval, setup and its exit codes.
 ---
 
 # Assetgrove for Godot
@@ -37,15 +37,15 @@ It writes one SpriteFrames per asset with every animation family handed off so f
 
 ## Hand off a tile set
 
-`godot:tile-set` hands off a `tiles:terrain` asset (the tiles pack's corner-16 atlas) as a Godot `TileSet`; any other asset exits 2. Its options are `project`, `resource` (default `{assetId}.tres`) and `import`, as above (`import` applies to a new atlas only).
+`godot:tile-set` hands off any tile sheet as a Godot `TileSet`: an asset whose record carries `output.fields.layout` and `output.fields.grid` (`cellWidth`, `cellHeight`, `columns`, `rows`, `margin`, `spacing`), the tiles pack's sheet model. It takes every layout in the tiles pack's list: `corner-16` gets a Match Corners terrain set between the spec's `fields.terrains`, `none` one plain tile per cell. An asset with no layout, an unknown layout or a grid that does not fit it exits 2. The atlas source's region size is the cell size (cells need not be square), its margins the grid's margin and its separation the spacing, so each tile is its cell in the editor; the atlas must be exactly the size the grid gives. Its options are `project`, `resource` (default `{assetId}.tres`) and `import`, as above (`import` applies to a new atlas only).
 
 ```json
 { "preset": "godot:tile-set", "options": { "resource": "tiles/{assetId}.tres" } }
 ```
 
-- A new `.tres` gets one terrain set in Match Corners mode, terrain 0 the lower and 1 the upper terrain, and one atlas source of the 16 tiles, each with its four corner peering bits; a tile's centre terrain is the upper only when all four corners are.
-- An existing `.tres` is loaded, and only the atlas source whose texture is the asset's atlas changes: its texture, region size, tiles and their terrain data. Every other source, terrain set, physics, navigation and custom-data layer, and every alternative tile a developer added, is kept. The owned tiles use the Match Corners terrain set the owned source's tiles already use (an earlier hand-off's), else a Match Corners set whose terrains 0 and 1 are named after the lower and upper terrains, else a new Match Corners set of the preset's own (terrain 0 lower, 1 upper), added after the developer's sets. A developer's terrain sets are never changed, and never reused for terrains they do not name.
-- Godot reloads what it saved and reads every tile's peering bits back against the layout; a wrong bit fails the hand-off with exit 6, naming the tile and the corner.
+- A new `.tres` gets one atlas source with a tile per cell. For `corner-16` it also gets one terrain set in Match Corners mode, terrain 0 the lower and 1 the upper terrain, each of the 16 tiles with its four corner peering bits; a tile's centre terrain is the upper only when all four corners are.
+- An existing `.tres` is loaded, and only the atlas source whose texture is the asset's atlas changes: its texture, region size, margins, separation, tiles (a tile outside the sheet's cells is removed) and, for `corner-16`, their terrain data. Every other source, terrain set, physics, navigation and custom-data layer, and every alternative tile a developer added, is kept. The owned tiles use the Match Corners terrain set the owned source's tiles already use (an earlier hand-off's), else a Match Corners set whose terrains 0 and 1 are named after the lower and upper terrains, else a new Match Corners set of the preset's own (terrain 0 lower, 1 upper), added after the developer's sets. A developer's terrain sets are never changed, and never reused for terrains they do not name.
+- Godot reloads what it saved and checks the region size, margins, separation and a tile at every cell, and for `corner-16` reads every tile's peering bits back against the layout; a failure exits 6, naming the tile and, for a wrong bit, the corner.
 
 ## Hand off a 3D character
 
