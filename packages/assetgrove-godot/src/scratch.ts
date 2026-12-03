@@ -129,6 +129,8 @@ export interface TileInput {
    * frames of `duration` seconds each. The other frames' cells have no tile of their own.
    */
   animation?: { frames: number; columns: number; duration: number };
+  /** The cell's confirmed label, when the sheet carries labels. */
+  label?: { kind: string; walkable: boolean; draw: "above" | "below" };
 }
 
 /** What the build script reads to build a TileSet (`godot:tile-set`). */
@@ -164,6 +166,13 @@ export interface TileSetInput {
   terrains?: { lower: string; upper: string };
   /** With `terrains`, Godot's `TileSet.TerrainMode` of the terrain set: 0 corners and sides, 1 corners, 2 sides. */
   terrainMode?: 0 | 1 | 2;
+  /**
+   * True when the sheet carries cell labels: the TileSet gets custom data layers `kind`, `walkable`
+   * and `draw` and a whole-cell polygon on a physics layer of the preset's own of each blocked
+   * tile, and every tile without a label gets empty data and no polygon. Absent on a TileSet an
+   * earlier hand-off labelled, the build clears those labels.
+   */
+  labels?: true;
   /** One tile per cell of the sheet, except the cells of an animated tile's later frames. */
   tiles: TileInput[];
 }

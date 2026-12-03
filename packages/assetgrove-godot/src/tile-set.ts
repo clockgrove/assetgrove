@@ -202,6 +202,48 @@ export interface TileSheet {
    * with terrain data carry it.
    */
   tiles: TileInput[];
+  /** True when the sheet carries cell labels; its tiles carry them. */
+  labels?: true;
+}
+
+type CellLabel = NonNullable<TileInput["label"]>;
+const labelKey = (column: number, row: number) => `${column},${row}`;
+
+/** The tiles with the labels of `output.cellLabels.cells`, each address `r<row>c<column>` inside the grid. */
+function labelled(
+  output: Record<string, unknown>,
+  grid: SheetGridInput,
+  tiles: TileInput[],
+): Pick<TileSheet, "tiles" | "labels"> {
+  const cells = record(record(output["cellLabels"])["cells"]);
+  const labels = new Map<string, CellLabel>();
+  for (const [address, value] of Object.entries(cells)) {
+    const at = /^r(\d+)c(\d+)$/.exec(address);
+    const row = at === null ? -1 : Number(at[1]);
+    const column = at === null ? -1 : Number(at[2]);
+    if (row < 0 || row >= grid.rows || column < 0 || column >= grid.columns)
+      throw new GodotInputError(`the cell label ${address} lies outside the sheet's grid`);
+    const { kind, walkable, draw } = record(value);
+    if (!named(kind) || typeof walkable !== "boolean" || (draw !== "above" && draw !== "below"))
+      throw new GodotInputError(
+        `the cell label ${address} needs a kind, a boolean walkable and draw above or below`,
+      );
+    labels.set(labelKey(column, row), { kind, walkable, draw });
+  }
+  if (labels.size === 0) return { tiles };
+  const held = new Set(tiles.map((tile) => labelKey(...tile.coords)));
+  const frame = [...labels.keys()].find((key) => !held.has(key));
+  if (frame !== undefined)
+    throw new GodotInputError(
+      `the cell label at ${frame} lies on a later frame of an animated tile, which has no tile of its own`,
+    );
+  return {
+    labels: true,
+    tiles: tiles.map((tile) => {
+      const label = labels.get(labelKey(...tile.coords));
+      return label === undefined ? tile : { ...tile, label };
+    }),
+  };
 }
 
 const gridProblem = (what: string) =>
@@ -310,7 +352,7 @@ export function tileSheet(ctx: PresetContext): TileSheet {
       media,
       layout,
       grid,
-      tiles: animatedTiles(gridTiles(grid), animations),
+      ...labelled(output, grid, animatedTiles(gridTiles(grid), animations)),
     };
   if (animations.length > 0)
     throw new GodotInputError(
@@ -333,7 +375,7 @@ export function tileSheet(ctx: PresetContext): TileSheet {
     grid,
     terrains: { lower: terrains["lower"], upper: terrains["upper"] },
     terrainMode: GODOT_TERRAIN_MODES[mode],
-    tiles,
+    ...labelled(output, grid, tiles),
   };
 }
 
@@ -385,6 +427,7 @@ async function write(
       terrains: atlas.terrains,
       terrainMode: atlas.terrainMode,
     }),
+    ...(atlas.labels && { labels: true as const }),
     tiles: atlas.tiles,
   };
   files[INPUT_PATH] = JSON.stringify(input, null, 2);

@@ -6,6 +6,15 @@ import type { AssetKind, ExtensionContext } from "@clockgrove/assetgrove/extensi
 import { animationCheck } from "./animation.ts";
 import { sheetGridCheck } from "./kind.ts";
 import {
+  LABELS_OPERATION,
+  drawnCells,
+  gridStatement,
+  labelsPrompt,
+  parseLabels,
+  sheetReference,
+} from "./labels.ts";
+import type { CellLabels } from "./labels.ts";
+import {
   LAYOUTS,
   NO_LAYOUT,
   autotileOf,
@@ -14,6 +23,7 @@ import {
   gridProblems,
   layoutNamed,
   layoutsFitting,
+  parseCellAddress,
   readGrid,
 } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
@@ -51,6 +61,24 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
             }),
           )
           .optional(),
+        cellLabels: z
+          .strictObject({
+            grid: z.strictObject({
+              cellWidth: z.number().int().min(1),
+              cellHeight: z.number().int().min(1),
+              margin: z.number().int().min(0),
+              spacing: z.number().int().min(0),
+            }),
+            cells: z.record(
+              z.string(),
+              z.strictObject({
+                kind: z.string(),
+                walkable: z.boolean(),
+                draw: z.enum(["above", "below"]),
+              }),
+            ),
+          })
+          .optional(),
       })
       .optional(),
   });
@@ -67,7 +95,7 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
 
   return {
     kind: SHEET_KIND,
-    operations: {},
+    operations: { [LABELS_OPERATION]: "vision" },
     profileSchema: z.strictObject({}),
     specSchema,
     checks: [sheetGridCheckOfOutput, animationCheckOfOutput],
@@ -77,7 +105,41 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
     async generate() {
       throw invalidInput(NOT_GENERATED);
     },
-    importMedia({ spec, profile, bytes, mediaType, extension }) {
+    planProposal(_spec, _profile, routes) {
+      const route = routes[LABELS_OPERATION];
+      if (route === undefined) throw invalidInput(`no route for the ${LABELS_OPERATION} operation`);
+      return [
+        {
+          operation: LABELS_OPERATION,
+          model: route.model,
+          estimatedCostUsd: route.estimatedCostUsd,
+        },
+      ];
+    },
+    async proposeImport({ output, tileKinds: projectKinds }, call) {
+      const tileKinds = projectKinds();
+      const {
+        grid,
+        emptyCells: empty,
+        animations,
+      } = output.fields as unknown as Sheet & {
+        emptyCells: string[];
+      };
+      // An animated tile's later frames are no tiles of their own, so only its first is labelled.
+      const later = (animations ?? []).flatMap((a) => a.frames.slice(1));
+      const drawn = drawnCells(grid, [...empty, ...later]);
+      const reply = await call.vision(LABELS_OPERATION, labelsPrompt(grid, drawn, tileKinds), [
+        sheetReference(output.bytes, output.mediaType, output.extension),
+      ]);
+      const cells = parseLabels(reply, drawn, tileKinds);
+      const proposed = Object.keys(cells).length;
+      const labels: CellLabels = { grid: gridStatement(grid), cells };
+      return {
+        read: { cellLabels: labels },
+        reason: `the model proposed labels for ${proposed} of ${drawn.length} drawn cells; confirm them by stating read.cellLabels as fields.cellLabels in the spec, then import again`,
+      };
+    },
+    importMedia({ spec, profile, bytes, mediaType, extension, tileKinds: projectKinds }) {
       const parsed = specSchema.safeParse(spec);
       if (!parsed.success)
         throw invalidInput(
@@ -121,6 +183,33 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
       if (problems.length > 0) throw invalidInput(`the grid is not sound: ${problems.join("; ")}`);
       const { terrains } = parsed.data.fields ?? {};
       const autotile = autotileOf(layout);
+      const labels = parsed.data.fields?.cellLabels;
+      if (labels !== undefined) {
+        const held = gridStatement(grid);
+        const moved = (Object.keys(held) as (keyof typeof held)[]).filter(
+          (field) => labels.grid[field] !== held[field],
+        );
+        if (moved.length > 0)
+          throw invalidInput(
+            `fields.cellLabels were confirmed on another grid (${moved.join(", ")} differ): the cells moved, so propose the labels again with --propose-labels`,
+          );
+        const tileKinds = projectKinds();
+        const later = (parsed.data.fields?.animations ?? []).flatMap((a) => a.frames.slice(1));
+        for (const [address, { kind }] of Object.entries(labels.cells)) {
+          if (parseCellAddress(address, grid) === undefined)
+            throw invalidInput(
+              `fields.cellLabels names ${address}, which is not a cell of the grid`,
+            );
+          if (later.includes(address))
+            throw invalidInput(
+              `fields.cellLabels names ${address}, a later frame of an animated tile: label its first frame`,
+            );
+          if (!tileKinds.includes(kind))
+            throw invalidInput(
+              `fields.cellLabels gives ${address} the kind "${kind}", which is not a tile kind of the project (${tileKinds.join(", ")})`,
+            );
+        }
+      }
       const { threshold } = raster.resolveStyle(profile.style, []).alpha;
       const { animations } = parsed.data.fields ?? {};
       const animated = animations === undefined ? {} : { animations };
@@ -136,6 +225,7 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
             ...(terrains !== undefined && { terrains }),
             ...(autotile !== undefined && { autotile }),
             ...animated,
+            ...(labels !== undefined && { cellLabels: labels }),
           },
         },
         parameters: { layout, grid, ...animated },

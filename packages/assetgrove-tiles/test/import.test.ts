@@ -3,13 +3,13 @@
  * on the synthetic bought-style sheet (`boughtSheet`), then `pick` into the project.
  */
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import entry from "../src/extension.ts";
-import { BOUGHT_GRID, boughtSheet, greySheet } from "./helpers/tiles.ts";
+import { BOUGHT_GRID, boughtSheet, context, greySheet, withPixel } from "./helpers/tiles.ts";
 
 const ORIGIN = {
   kind: "third-party",
@@ -247,4 +247,123 @@ test("a misnamed sheet is staged under the type its bytes carry", async () => {
 test("an --asset other than the spec's assetId is refused", async () => {
   const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { asset: "other" });
   assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+});
+
+const LABEL = { kind: "ground", walkable: true, draw: "below" };
+const labelsOn = (grid: object, cells: object) => ({ cellLabels: { grid, cells } });
+
+function stagedFields(outcome: Awaited<ReturnType<typeof importSheet>>) {
+  const run = JSON.parse(
+    readFileSync(join(outcome.fields["runDir"] as string, "run.json"), "utf8"),
+  );
+  return run.candidates[0].fields;
+}
+
+test("cell labels confirmed in the spec reach the staged candidate, and a kind outside the project's vocabulary or a label on an animated tile's later frame is refused", async () => {
+  mkdirSync(join(project.dir, ".assetgrove"));
+  write(
+    ".assetgrove/labels.json",
+    JSON.stringify({ format: "assetgrove-labels/1", labels: [], tileKinds: ["ground", "lava"] }),
+  );
+  const cells = { r0c0: LABEL, r1c1: { kind: "lava", walkable: false, draw: "below" } };
+  const outcome = await importSheet({ grid: BOUGHT_GRID, ...labelsOn(BOUGHT_GRID, cells) });
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  assert.deepEqual(stagedFields(outcome).cellLabels, { grid: BOUGHT_GRID, cells });
+
+  const water = await importSheet({
+    grid: BOUGHT_GRID,
+    ...labelsOn(BOUGHT_GRID, { r0c0: { ...LABEL, kind: "water" } }),
+  });
+  assert.equal(water.error?.code, "invalid_input", water.human);
+
+  const animations = [{ frames: FRAMES, durationMs: 150 }];
+  const frame = (address: string) =>
+    importSheet(
+      { grid: BOUGHT_GRID, animations, ...labelsOn(BOUGHT_GRID, { [address]: LABEL }) },
+      greySheet([100, 110, 120, 110]),
+    );
+  assert.equal((await frame("r0c0")).exitCode, 0);
+  assert.equal((await frame("r0c1")).error?.code, "invalid_input");
+});
+
+test("labels carry over a re-import of the same cells with changed pixels, and are refused once the cells moved", async () => {
+  const labels = labelsOn(BOUGHT_GRID, { r0c1: LABEL });
+  const redrawn = context.raster.encodePng(
+    withPixel(context.raster.decode(boughtSheet()), 1, 1, [1, 2, 3, 255]),
+  );
+  const again = await importSheet({ grid: BOUGHT_GRID, ...labels }, redrawn);
+  assert.equal(again.exitCode, 0, again.human);
+  assert.deepEqual(stagedFields(again).cellLabels, labels.cellLabels);
+
+  const moved = await importSheet({ grid: { ...BOUGHT_GRID, spacing: 0 }, ...labels });
+  assert.equal(moved.error?.code, "invalid_input", moved.human);
+});
+
+test("--propose-labels reads one vision call into labels for the drawn cells only and stages nothing, and a changed vocabulary is a new request", async () => {
+  const reply = JSON.stringify({
+    cells: {
+      r0c0: LABEL,
+      r0c1: { kind: "wall", walkable: false, draw: "above" },
+      r1c2: LABEL,
+      r1c0: { ...LABEL, kind: "lava" },
+    },
+  });
+  write("reply.txt", `Here you go: ${reply}`);
+  const providerScript = write(
+    "script-labels.mjs",
+    'import { readFileSync } from "node:fs";\nconst text = readFileSync(new URL("./reply.txt", import.meta.url), "utf8");\nexport default { image: () => ({ images: [] }), vision: () => ({ text }) };\n',
+  );
+  const route = { provider: "scripted", model: "scripted/tiles", estimatedCostUsd: 0.01 };
+  project.writeSettings({ roles: { vision: route } }, { attended: true });
+  const propose = () =>
+    project.run(
+      "import",
+      {
+        sheet: write("meadow.png", boughtSheet()),
+        spec: write(
+          "spec.json",
+          JSON.stringify({ kind: "tiles:sheet", assetId: "meadow", fields: { grid: BOUGHT_GRID } }),
+        ),
+        profile: write("profile.json", JSON.stringify(sampleProfile())),
+        origin: write("origin.json", JSON.stringify(ORIGIN)),
+        tool: "a pixel editor",
+        digitalSourceType: "digitalCreation",
+        asset: "meadow",
+        runs: join(project.dir, "runs"),
+        proposeLabels: true,
+        providerScript,
+      },
+      options,
+    );
+  const outcome = await propose();
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const cells = { r0c0: LABEL, r0c1: { kind: "wall", walkable: false, draw: "above" } };
+  assert.deepEqual(outcome.fields["read"], { cellLabels: { grid: BOUGHT_GRID, cells } });
+  assert.equal(outcome.fields["candidate"], undefined);
+
+  mkdirSync(join(project.dir, ".assetgrove"));
+  write(
+    ".assetgrove/labels.json",
+    JSON.stringify({
+      format: "assetgrove-labels/1",
+      labels: [],
+      tileKinds: ["ground", "wall", "lava"],
+    }),
+  );
+  const again = await propose();
+  assert.equal(again.exitCode, 0, again.human);
+  assert.deepEqual(again.fields["read"], {
+    cellLabels: { grid: BOUGHT_GRID, cells: { ...cells, r1c0: { ...LABEL, kind: "lava" } } },
+  });
+});
+
+test("a vocabulary whose asset labels collide does not refuse a spec's import that states no cell labels", async () => {
+  mkdirSync(join(project.dir, ".assetgrove"));
+  const label = { name: "grass", aliases: [] };
+  write(
+    ".assetgrove/labels.json",
+    JSON.stringify({ format: "assetgrove-labels/1", labels: [label, label] }),
+  );
+  const outcome = await importSheet({ grid: BOUGHT_GRID });
+  assert.equal(outcome.exitCode, 0, outcome.human);
 });

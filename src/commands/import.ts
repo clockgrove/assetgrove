@@ -4,7 +4,8 @@ import { InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { importMedia } from "../sheet/media-import.ts";
 import { readJson } from "../json.ts";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { loadVocabulary, tileKinds, vocabularyPath } from "../library/labels.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import {
@@ -30,7 +31,8 @@ import {
 } from "../routes.ts";
 import { decodeImage } from "../image/raster.ts";
 import { plannedBlobDecisions } from "../sheet/blobs.ts";
-import type { Route } from "../routes.ts";
+import type { Route, Routes } from "../routes.ts";
+import type { ProviderSet } from "../providers/set.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -92,8 +94,15 @@ async function importBySpec(
   ctx: RunContext,
   profile: TargetProfile,
   origin: OriginRecord | undefined,
+  capUsd: number,
+  providers: ProviderSet,
 ): Promise<Outcome> {
   const declared = declarationOption(args.digitalSourceType);
+  const ledger = spendLedger(ctx, args.workItem);
+  const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile));
+  const propose = args.proposeLabels
+    ? new Caller({ provider: providers, budget, routes: providers.routes, log: ctx.log })
+    : undefined;
   const result = await importMedia({
     spec: spec.value,
     specDir: spec.dir,
@@ -104,6 +113,8 @@ async function importBySpec(
     origin,
     ...(declared !== undefined && { digitalSourceType: declared }),
     registry: ctx.extensions ?? CORE_REGISTRY,
+    tileKinds: () => projectKinds(args.profile),
+    ...(propose !== undefined && { propose }),
     runDir: requestDir,
   });
   if ("failed" in result) {
@@ -113,6 +124,17 @@ async function importBySpec(
       fields: { failed: result.failed },
       human: message,
       error: { code: "invalid_input", message },
+    };
+  }
+  if ("read" in result && result.proposed === true) {
+    return {
+      exitCode: 0,
+      fields: { read: result.read, spentUsd: budget.spentUsd },
+      human: [
+        `${args.sheet}: ${result.reason}`,
+        `read: ${JSON.stringify(result.read)}`,
+        "nothing was staged; confirm it by stating it in the spec, then import again without --propose-labels",
+      ].join("\n"),
     };
   }
   if ("read" in result) {
@@ -168,6 +190,7 @@ interface ImportArgs {
   dryRun?: boolean;
   round?: number;
   runs?: string;
+  proposeLabels?: boolean;
 }
 
 /** The contact-sheet options a spec's import, which slices nothing and calls no model, refuses. */
@@ -184,8 +207,27 @@ const STRIP_ONLY = [
   "bible",
 ] as const satisfies ReadonlyArray<keyof ImportArgs>;
 
+/** The project's tile kinds, from the vocabulary that holds for the profile's directory. */
+function projectKinds(profilePath: string): string[] {
+  return tileKinds(loadVocabulary(dirname(resolve(profilePath))));
+}
+
+/** The calls the spec's kind makes to propose from the file, refused when it proposes nothing. */
+function proposalCalls(ctx: RunContext, spec: AssetSpec, profile: TargetProfile, routes: Routes) {
+  const registry = ctx.extensions ?? CORE_REGISTRY;
+  registry.requireKind(spec.kind);
+  const kind = registry.kinds.find((k) => k.kind === spec.kind);
+  if (kind?.planProposal === undefined || kind.proposeImport === undefined)
+    throw new InputError(`kind ${spec.kind} proposes nothing from an imported file`);
+  return kind.planProposal(spec, profile, routes);
+}
+
 /** Import's plan step: its inputs, the calls it can make and its WorkPlan, with no call. */
 async function prepare(args: ImportArgs, ctx: RunContext) {
+  if (args.proposeLabels && args.spec === undefined)
+    throw new InputError(
+      "--propose-labels applies to --spec: it proposes what the kind reads from the file",
+    );
   if (args.spec !== undefined) {
     const strip = STRIP_ONLY.filter((name) => args[name] !== undefined);
     if (strip.length > 0)
@@ -239,22 +281,33 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
       : []),
   ];
   // Always made: the prompt policy's model check runs on the bible's prompt text (makes no call).
-  const jobs =
-    operations.length > 0
-      ? jobsOf(
-          operations.map((operation) => ({
-            operation,
-            model: (providers.routes[operation] as Route).model,
-            estimatedCostUsd: (providers.routes[operation] as Route).estimatedCostUsd,
-          })),
-          providers.routes,
-        )
+  const proposal =
+    args.spec !== undefined && args.proposeLabels && spec !== undefined
+      ? proposalCalls(ctx, spec.value, profile.value, providers.routes)
       : [];
+  const jobs =
+    proposal.length > 0
+      ? jobsOf(proposal, providers.routes)
+      : operations.length > 0
+        ? jobsOf(
+            operations.map((operation) => ({
+              operation,
+              model: (providers.routes[operation] as Route).model,
+              estimatedCostUsd: (providers.routes[operation] as Route).estimatedCostUsd,
+            })),
+            providers.routes,
+          )
+        : [];
   const work = await buildWorkPlan(importCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
-    // The spec is in the digest but carries no prompt: a spec's import makes no model call.
-    ...(args.spec !== undefined && { hashes: await hashInputs({ spec: args.spec }) }),
+    // The spec and the label vocabulary its kind checks labels against are in the digest.
+    ...(args.spec !== undefined && {
+      hashes: await hashInputs({
+        spec: args.spec,
+        labels: vocabularyPath(dirname(resolve(args.profile))),
+      }),
+    }),
     reads: {
       ...(bible ? styleBibleReads("bible", bible) : {}),
       ...(lock && lockBible !== undefined
@@ -263,11 +316,16 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
       // The recorded threshold decides which candidates enforce mode drops.
       ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
     },
-    // The grouping proposal's prompt names the subject and carries the hints.
+    // The grouping proposal's prompt names the subject and carries the hints; a spec's label
+    // proposal carries the project's tile kinds; a spec's plain import makes no call.
     promptText:
-      args.noPropose || args.spec !== undefined
-        ? []
-        : [args.subject, args.hints].filter((t) => t !== undefined),
+      args.spec !== undefined
+        ? proposal.length > 0
+          ? projectKinds(args.profile)
+          : []
+        : args.noPropose
+          ? []
+          : [args.subject, args.hints].filter((t) => t !== undefined),
     jobs,
     capUsd,
     capSource,
@@ -323,7 +381,14 @@ assetId. The kind's exact checks run on it and a failing one refuses it (exit 2,
 in fields.failed); otherwise it is staged as candidate c1 of the request's
 run under --runs, which pick takes. When the spec leaves out what the kind can read from the file (a tile
 sheet's grid), nothing is staged: exit 2 with what was read in fields.read, for a person to confirm
-by stating it in the spec.`,
+by stating it in the spec.
+
+With --spec --propose-labels, once the file imports cleanly by the spec, the kind has a model
+propose what it reads from the file (a tile sheet's cell labels, from the project's tile kinds in
+.assetgrove/labels.json or the default set): the proposal is a model call, so it is planned and
+capped like one. Nothing is staged: exit 0 with the proposal in fields.read and the spend in
+fields.spentUsd, for a person to confirm by stating it in the spec; then import again without
+--propose-labels.`,
   input: {
     type: "object",
     properties: {
@@ -419,6 +484,11 @@ by stating it in the spec.`,
         description: "answer every model call from this module instead of a provider",
         placeholder: "<module>",
       },
+      proposeLabels: {
+        type: "boolean",
+        description:
+          "with --spec, have a model propose the labels the kind reads from the file (a tile sheet's cell labels) for a person to confirm in the spec; stages nothing",
+      },
       runs: RUNS_PROPERTY,
       round: ROUND_PROPERTY,
       dryRun: DRY_RUN_PROPERTY,
@@ -451,7 +521,16 @@ by stating it in the spec.`,
       return dryRunOutcome(work, human, ledger.forProfile(profile.value));
     }
     if (spec !== undefined)
-      return importBySpec(args, spec, ctx.run?.dir ?? work.runDir, ctx, profile.value, origin);
+      return importBySpec(
+        args,
+        spec,
+        ctx.run?.dir ?? work.runDir,
+        ctx,
+        profile.value,
+        origin,
+        capUsd,
+        providers,
+      );
     let shared: Caller | undefined;
     const caller = async (): Promise<Caller> => {
       if (!shared) {

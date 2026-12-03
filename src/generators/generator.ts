@@ -139,6 +139,23 @@ export interface KindImportInput {
   mediaType: string;
   /** The file name's extension, lower-case and without the dot. */
   extension: string;
+  /**
+   * The project's tile kinds, from the label vocabulary's `tileKinds`, else the default set. The
+   * vocabulary is read when this is called, so a kind calls it only when it needs the kinds.
+   */
+  tileKinds(): readonly string[];
+}
+
+/** What a kind proposes from an imported file, once it imports cleanly by the spec. */
+export interface KindProposeInput extends KindImportInput {
+  /** The output the file imported as. */
+  output: MediaOutput;
+}
+
+/** What a kind read from a file (spec fields), and why a person must confirm it. */
+export interface KindRead {
+  read: Record<string, unknown>;
+  reason: string;
 }
 
 /**
@@ -146,9 +163,7 @@ export interface KindImportInput {
  * kind's fields) and the parameters provenance records; or, when the spec leaves out what the kind
  * can read from the file, what it read (`read`, spec fields) and why a person must confirm it.
  */
-export type KindImport =
-  | { output: MediaOutput; parameters: Record<string, unknown> }
-  | { read: Record<string, unknown>; reason: string };
+export type KindImport = { output: MediaOutput; parameters: Record<string, unknown> } | KindRead;
 
 export interface Generator {
   /** The `kind` of asset spec this generator handles. */
@@ -190,6 +205,17 @@ export interface Generator {
    * Absent: the kind is generated only.
    */
   importMedia?(input: KindImportInput): KindImport;
+  /**
+   * The calls `proposeImport` makes, reserved before it runs. Absent: the kind proposes nothing
+   * from an imported file.
+   */
+  planProposal?(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[];
+  /**
+   * What a model proposes from an imported file (a tile sheet's cell labels), for a person to
+   * confirm by stating it in the spec. `import --spec --propose-labels` calls it once the file
+   * imports cleanly by the spec; it stages nothing.
+   */
+  proposeImport?(input: KindProposeInput, call: Caller): Promise<KindRead>;
   /**
    * The QA checks the kind declares: every check its reasons name. Core runs those with a `run` on
    * each candidate after `generate`. Absent: none, so every reason the kind returns is undeclared.

@@ -254,3 +254,11 @@ test("vocabulary-only renames invalidate a shared index and dirty vocabulary pre
     await rm(lib.dir, { recursive: true, force: true });
   }
 });
+
+test("a vocabulary's tileKinds list that is empty or names a kind twice is refused", () => {
+  const parse = (tileKinds: string[]) =>
+    parseVocabulary(JSON.stringify({ ...vocabulary, tileKinds }), "labels.json");
+  assert.deepEqual(parse(["ground", "lava"]).tileKinds, ["ground", "lava"]);
+  assert.throws(() => parse([]), /labels\.json: invalid label vocabulary/);
+  assert.throws(() => parse(["ground", "Ground "]), /labels\.json: tileKinds repeats "Ground"/);
+});
