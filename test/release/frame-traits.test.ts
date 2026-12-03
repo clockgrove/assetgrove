@@ -441,7 +441,8 @@ test("atlas-json: a strip kind's hand-off writes the atlas, a single kind's is r
     writeToTarget(atlasWrite("fx:single", scratch())),
     (e: unknown) =>
       e instanceof InputError &&
-      /preset "atlas-json" needs a sprite strip with frame width, height and count/.test(e.message),
+      // atlas-json supports strip kinds, so no entry of the profile applies to a single kind.
+      /applies to the kind "fx:single"/.test(e.message),
   );
 });
 
