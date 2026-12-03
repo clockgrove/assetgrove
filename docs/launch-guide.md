@@ -46,7 +46,7 @@ First install it in the game repository: core loads a listed pack only when its 
 
 ```sh
 (cd /path/to/assetgrove && pnpm --dir packages/assetgrove-godot pack --pack-destination "$OLDPWD/vendor")
-npm install --save-dev --legacy-peer-deps ./vendor/clockgrove-assetgrove-godot-0.3.2.tgz
+npm install --save-dev --legacy-peer-deps ./vendor/clockgrove-assetgrove-godot-0.3.3.tgz
 ```
 
 Commit `package.json`, `package-lock.json` and the tarball, and keep `node_modules/` out of Git.
