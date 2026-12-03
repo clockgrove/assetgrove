@@ -210,6 +210,10 @@ export interface FamilyGroup {
   action?: string;
   /** The side the subject faces throughout the family; set together with `action`. */
   facing?: Facing;
+  /** This family's frame size; its frames are placed at scale 1, unscaled. Unset: the import's. */
+  frame?: Size;
+  /** This family's frame time in ms, over the import's. */
+  durationMs?: number;
 }
 
 /**

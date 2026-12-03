@@ -66,7 +66,7 @@ import { splitStrip } from "../animation/strip.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import type { Facing } from "../animation/facing.ts";
 import type { AnimationReport } from "../animation/types.ts";
-import type { BlobKind, Grouping, MatteQuality, RegisterPin, SliceOptions } from "./types.ts";
+import type { BlobKind, Grouping, MatteQuality, SliceOptions } from "./types.ts";
 import type { ConfirmationRecord, LoadedReference } from "../types.ts";
 import { scoreIdentity } from "../identity.ts";
 import type {
@@ -219,6 +219,11 @@ export interface ImportRecord {
      * decides the template and runs them.
      */
     pending?: Record<string, string[]>;
+    /**
+     * By family whose frame size or frame time the grouping stated, the layout it was written at:
+     * its frame, its anchor and its frame time (the import's when the grouping stated none).
+     */
+    layouts?: Record<string, { frame: Size; anchor: Point; durationMs?: number }>;
   }>;
   /**
    * The common scale fitted on the first write, reused by every later write of this import so all
@@ -269,6 +274,8 @@ export interface ImportOptions {
   frame?: Size;
   /** Defaults to the bottom centre of the frame. */
   anchor?: Point;
+  /** The frame time in ms; defaults to the profile's. A family's own overrides it. */
+  durationMs?: number;
   /**
    * When given, each blob slicing cannot tell by area is judged by one `sheet-blob` decision
    * through this caller (src/sheet/blobs.ts) before the sheet is sliced; a clean sheet makes none.
@@ -527,7 +534,9 @@ export async function importSheet(
     style,
     frame,
     anchor,
-    ...(profile.frames.durationMs !== undefined && { durationMs: profile.frames.durationMs }),
+    ...((options.durationMs ?? profile.frames.durationMs) !== undefined && {
+      durationMs: options.durationMs ?? profile.frames.durationMs,
+    }),
     slice: {
       mode: slicing.mode,
       ...(slicing.grid !== undefined && { grid: slicing.grid }),
@@ -649,6 +658,20 @@ export async function readImport(importDir: string): Promise<ImportRecord> {
 }
 
 /**
+ * The frame, anchor and frame time a family was last written at: the layout its grouping stated
+ * (`written[].layouts`), else the import's.
+ */
+export function familyLayout(
+  record: ImportRecord,
+  family: string,
+): { frame: Size; anchor: Point; durationMs?: number } {
+  const layouts = (record.written ?? []).findLast((w) => w.families.includes(family))?.layouts;
+  return layouts !== undefined && Object.hasOwn(layouts, family)
+    ? (layouts[family] as { frame: Size; anchor: Point; durationMs?: number })
+    : record;
+}
+
+/**
  * The spec and output fields one family of an import hands off with, for its strip of `count`
  * frames: the frames and anchor, the union of the frames' visible boxes, the palette colours the
  * strip uses and the registration jitter. `writeFamilies` writes each family with them, and
@@ -661,8 +684,10 @@ export function familyHandoff(
   count: number,
   jitterPx: number,
   facing?: { action: string; facing: Facing },
+  layout: { frame: Size; anchor: Point; durationMs?: number } = record,
 ): { spec: AssetSpec; fields: Record<string, unknown> } {
-  const { frame, anchor, style } = record;
+  const { style } = record;
+  const { frame, anchor, durationMs } = layout;
   const usedColours = new Set<string>();
   for (let i = 0; i < count; i++) {
     for (let y = 0; y < frame.height; y++) {
@@ -697,7 +722,7 @@ export function familyHandoff(
       count,
       width: frame.width,
       height: frame.height,
-      ...(record.durationMs !== undefined && { durationMs: record.durationMs }),
+      ...(durationMs !== undefined && { durationMs }),
     },
     anchor,
   };
@@ -881,13 +906,8 @@ export async function writeFamilies(
   }
   for (const origin of frameOrigins.values()) requireDeclared(origin);
   const style = record.style;
-  const figures: ImageItem[] = [];
-  const families: string[] = [];
-  // Each family is pinned by the point its footprint rule keeps still: a planted family's feet, a
-  // moving family's centre of mass.
-  const pins: RegisterPin[] = [];
   const flipSteps = new Map<string, TransformStep>();
-  for (const p of plan) {
+  const prepared = plan.map((p) => {
     let items = p.frames.map(
       (id): ImageItem => ({
         name: `f${String(id).padStart(3, "0")}`,
@@ -903,37 +923,79 @@ export async function writeFamilies(
       flipSteps.set(p.family.name, flipped.step);
       items = flipped.items;
     }
-    figures.push(...items);
-    families.push(...items.map(() => p.family.name));
+    // Each family is pinned by the point its footprint rule keeps still: a planted family's feet, a
+    // moving family's centre of mass.
     const pin = registrationPin(choices.get(p.family.name)?.template, record.profile, record.gait);
-    pins.push(...items.map(() => pin));
-  }
-  const registration = runOperation(
-    figures,
-    {
-      op: "register",
-      params: {
-        frame: record.frame,
-        anchor: record.anchor,
-        families,
-        pins,
-        ...(record.scale !== undefined && { scale: record.scale }),
-      },
-    },
-    { style },
-  );
-  const commonScale = (registration.step.report as { scale: number }).scale;
+    return { ...p, items, pin };
+  });
+
+  // Families whose frame the grouping states are registered alone at scale 1; the rest share one
+  // registration, one anchor and one common scale.
+  const shared = prepared.filter((p) => p.family.frame === undefined);
+  const sharedRegistration =
+    shared.length === 0
+      ? undefined
+      : runOperation(
+          shared.flatMap((p) => p.items),
+          {
+            op: "register",
+            params: {
+              frame: record.frame,
+              anchor: record.anchor,
+              families: shared.flatMap((p) => p.items.map(() => p.family.name)),
+              pins: shared.flatMap((p) => p.items.map(() => p.pin)),
+              ...(record.scale !== undefined && { scale: record.scale }),
+            },
+          },
+          { style },
+        );
+  const commonScale =
+    sharedRegistration && (sharedRegistration.step.report as { scale: number }).scale;
+  const visiblePixels = (r: Raster) => {
+    let n = 0;
+    for (let i = 3; i < r.data.length; i += 4) if ((r.data[i] as number) > 0) n++;
+    return n;
+  };
 
   let cursor = 0;
-  const staged = plan.map((p) => {
-    const registered = registration.items.slice(cursor, cursor + p.frames.length).map((item) => ({
+  const staged = prepared.map((p) => {
+    const sized = p.family.frame;
+    const layout = {
+      frame: sized ?? record.frame,
+      anchor: sized ? defaultAnchor(sized) : record.anchor,
+      durationMs: p.family.durationMs ?? record.durationMs,
+    };
+    let result = sharedRegistration;
+    let offset = cursor;
+    if (sized) {
+      result = runOperation(
+        p.items,
+        {
+          op: "register",
+          params: { frame: sized, anchor: layout.anchor, pins: p.items.map(() => p.pin), scale: 1 },
+        },
+        { style },
+      );
+      offset = 0;
+      const lost =
+        p.items.reduce((n, i) => n + visiblePixels(i.raster), 0) >
+        result.items.reduce((n, i) => n + visiblePixels(i.raster), 0);
+      if (lost) {
+        throw new InputError(
+          `refused: family "${p.family.name}" does not fit its ${sized.width}x${sized.height} frame at scale 1`,
+        );
+      }
+    } else {
+      cursor += p.frames.length;
+    }
+    const registration = result as NonNullable<typeof result>;
+    const registered = registration.items.slice(offset, offset + p.frames.length).map((item) => ({
       item,
       transforms: item.meta["transforms"] as Transform[],
       jitterPx: item.meta["jitterPx"] as number,
     }));
-    cursor += p.frames.length;
     const jitterPx = Math.max(...registered.map((r) => r.jitterPx));
-    return { ...p, registered, jitterPx };
+    return { ...p, registered, jitterPx, layout, step: registration.step };
   });
   const jittery = staged.filter((s) => s.jitterPx > bound);
   if (jittery.length > 0) {
@@ -943,13 +1005,12 @@ export async function writeFamilies(
     );
   }
 
-  const { frame, anchor } = record;
   const generationCalls = record.generation?.calls ?? [];
   const calls = [...generationCalls, ...record.calls];
   const unique = <T>(values: T[]) => [...new Set(values)];
   const at = now().toISOString();
   const written: WrittenFamily[] = [];
-  const previews: Array<{ name: string; file: string; count: number; jitterPx: number }> = [];
+  const previews: Parameters<typeof previewHtml>[0] = [];
   await mkdir(join(options.importDir, "preview"), { recursive: true });
 
   const pending: Array<{
@@ -976,7 +1037,7 @@ export async function writeFamilies(
     );
     // This family's own flip only; register runs over every family's frames at once.
     const flip = flipSteps.get(s.family.name);
-    const familySteps = [...(flip ? [flip] : []), registration.step, styled.step, joined.step];
+    const familySteps = [...(flip ? [flip] : []), s.step, styled.step, joined.step];
     const strip = (joined.items[0] as ImageItem).raster;
     const frameProvenance: FrameProvenance[] = [];
     s.registered.forEach((r, i) => {
@@ -1012,7 +1073,9 @@ export async function writeFamilies(
       s.family.action && s.family.facing
         ? { action: s.family.action, facing: s.family.facing }
         : undefined,
+      s.layout,
     );
+    const { frame, anchor } = s.layout;
     const digitalSourceType =
       joined.items[0]?.digitalSourceType ??
       record.digitalSourceType ??
@@ -1042,7 +1105,7 @@ export async function writeFamilies(
         frames: s.frames,
         ...(s.family.mirrorOf !== undefined && { mirrorOf: s.family.mirrorOf }),
         familyReason: s.family.reason,
-        commonScale,
+        commonScale: s.family.frame ? 1 : commonScale,
         jitterPx: s.jitterPx,
         jitterBoundPx: bound,
         importId: record.importId,
@@ -1099,11 +1162,11 @@ export async function writeFamilies(
   const preparedWrites = await prepareTargetWrites(pending.map((p) => p.write));
 
   for (const [i, { s, count, bytes, strip, digitalSourceType, write }] of pending.entries()) {
-    const prepared = preparedWrites[i] as PreparedTargetWrite;
-    const result = await commitTargetWrite(prepared);
+    const result = await commitTargetWrite(preparedWrites[i] as PreparedTargetWrite);
     const previewFile = `preview/${s.family.name}.png`;
     await writeFile(join(options.importDir, previewFile), bytes);
-    const durationMs = record.durationMs ?? DEFAULT_DURATION_MS;
+    const { frame, anchor } = s.layout;
+    const durationMs = s.layout.durationMs ?? DEFAULT_DURATION_MS;
     const stripFrames = splitStrip(strip, frame);
     const animation = animationQa(
       {
@@ -1131,7 +1194,14 @@ export async function writeFamilies(
     const loopPreviewPath = join(options.importDir, "preview", `${s.family.name}.webp`);
     await writeFile(onionPath, rendered.onion);
     await writeFile(loopPreviewPath, rendered.preview);
-    previews.push({ name: s.family.name, file: previewFile, count, jitterPx: s.jitterPx });
+    previews.push({
+      name: s.family.name,
+      file: previewFile,
+      count,
+      jitterPx: s.jitterPx,
+      frame,
+      durationMs: s.layout.durationMs ?? 120,
+    });
     written.push({
       name: s.family.name,
       frames: s.frames,
@@ -1147,8 +1217,8 @@ export async function writeFamilies(
   }
 
   const previewPath = join(options.importDir, PREVIEW_FILE);
-  await writeFile(previewPath, previewHtml(previews, frame, record.durationMs ?? 120));
-  record.scale ??= commonScale;
+  await writeFile(previewPath, previewHtml(previews, record.frame, record.durationMs ?? 120));
+  if (commonScale !== undefined) record.scale ??= commonScale;
   record.written = [
     ...(record.written ?? []),
     {
@@ -1161,6 +1231,24 @@ export async function writeFamilies(
         templates: Object.fromEntries(
           grouping.families.flatMap((f) =>
             f.template !== undefined ? [[f.name, f.template] as const] : [],
+          ),
+        ),
+      }),
+      ...(staged.some((s) => s.family.frame || s.family.durationMs !== undefined) && {
+        layouts: Object.fromEntries(
+          staged.flatMap((s) =>
+            s.family.frame || s.family.durationMs !== undefined
+              ? [
+                  [
+                    s.family.name,
+                    {
+                      frame: s.layout.frame,
+                      anchor: s.layout.anchor,
+                      ...(s.layout.durationMs !== undefined && { durationMs: s.layout.durationMs }),
+                    },
+                  ] as const,
+                ]
+              : [],
           ),
         ),
       }),
@@ -1185,15 +1273,24 @@ function escapeHtml(text: string): string {
 
 /** A looping preview page: each strip animated with CSS steps at the frame duration. */
 export function previewHtml(
-  strips: Array<{ name: string; file: string; count: number; jitterPx: number }>,
-  frame: Size,
-  durationMs: number,
+  strips: Array<{
+    name: string;
+    file: string;
+    count: number;
+    jitterPx: number;
+    /** The family's own frame size and frame time, when they differ from the others'. */
+    frame?: Size;
+    durationMs?: number;
+  }>,
+  defaultFrame: Size,
+  defaultDurationMs: number,
 ): string {
-  const zoom = Math.max(1, Math.floor(192 / Math.max(frame.width, frame.height)));
-  const w = frame.width * zoom;
-  const h = frame.height * zoom;
   const rows = strips.map((s, i) => {
-    const total = s.count * durationMs;
+    const frame = s.frame ?? defaultFrame;
+    const zoom = Math.max(1, Math.floor(192 / Math.max(frame.width, frame.height)));
+    const w = frame.width * zoom;
+    const h = frame.height * zoom;
+    const total = s.count * (s.durationMs ?? defaultDurationMs);
     return [
       `<figure>`,
       `<div class="sprite" style="width:${w}px;height:${h}px;background-image:url('${escapeHtml(s.file)}');background-size:${w * s.count}px ${h}px;animation:play${i} ${total}ms steps(${s.count}) infinite"></div>`,

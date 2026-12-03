@@ -1010,3 +1010,55 @@ test("a transparent sheet's outline in the colour its transparent pixels store i
   await importStrip(0x20, 0x20); // alpha bleed: the outline's colour stored under transparency
   await importStrip(0, 0); // a black outline over transparent black
 });
+
+test("a family that states its frame size and frame time keeps its pixels and hands off at them", async () => {
+  const sheet = syntheticSheet({
+    cell: 16,
+    columns: 4,
+    drift: false,
+    families: [{ name: "idle", count: 4, facing: 1, walk: false }],
+  });
+  const { importsDir, targetDir } = await dirs();
+  const {
+    record: imported,
+    importDir,
+    grouping,
+  } = await importSheet({
+    sheet: sheet.png,
+    sheetPath: "sheets/small.png",
+    tool: "hand",
+    assetId: "mote",
+    profile: pixelArtProfile(),
+    importsDir,
+    importId: "imp-sized",
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  });
+  const frame = { width: 24, height: 12 };
+  const confirmed: Grouping = {
+    ...grouping,
+    status: "confirmed",
+    families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "idle", frame, durationMs: 150 }],
+  };
+  const { families } = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+  const manifest = JSON.parse(await readFile(families[0]!.result.manifestPath, "utf8"));
+  assert.deepEqual(manifest.frames, { count: 4, ...frame, durationMs: 150 });
+  const strip = decodePng(await readFile(families[0]!.result.mediaPath));
+  assert.deepEqual([strip.width, strip.height], [96, 12]);
+  const opaque = (r: ReturnType<typeof decodePng>) =>
+    Array.from({ length: r.width * r.height }, (_, i) => r.data[i * 4 + 3]! > 0).filter(Boolean)
+      .length;
+  const source = await Promise.all(
+    imported.frames.map(async (f) => opaque(decodePng(await readFile(join(importDir, f.file))))),
+  );
+  assert.equal(
+    opaque(strip),
+    source.reduce((a, b) => a + b, 0),
+  );
+  const record = JSON.parse(await readFile(join(importDir, "import.json"), "utf8")) as ImportRecord;
+  assert.equal(record.scale, undefined);
+  assert.deepEqual(record.written?.[0]?.layouts?.["idle"], {
+    frame,
+    anchor: { x: 12, y: 11 },
+    durationMs: 150,
+  });
+});

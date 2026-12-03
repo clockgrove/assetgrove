@@ -29,7 +29,7 @@ import { requireInsideProject } from "../bible.ts";
 import { loadReference, sniffMediaType } from "../request.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import { readImport } from "../sheet/import.ts";
+import { familyLayout, readImport } from "../sheet/import.ts";
 import { resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { CallRecord, Point, Provenance, Size, TargetProfile } from "../types.ts";
@@ -221,9 +221,11 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
         judgedTemplate: record.judgedTemplates[family],
       }),
     path: join(importDir, "preview", `${family}.png`),
-    frame: record.frame,
-    anchor: record.anchor,
-    ...(record.durationMs !== undefined && { durationMs: record.durationMs }),
+    ...((l) => ({
+      frame: l.frame,
+      anchor: l.anchor,
+      ...(l.durationMs !== undefined && { durationMs: l.durationMs }),
+    }))(familyLayout(record, family)),
     style: record.style,
     profile: record.profile,
     subject: record.subject ?? record.assetId,

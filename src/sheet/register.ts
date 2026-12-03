@@ -152,6 +152,9 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
     scale = best;
   }
 
+  // At a given scale of 1 with no normalisation the figures are placed on whole pixels, copied
+  // unchanged (a family whose frame the grouping states).
+  const whole = edges === "crisp" || (options.scale === 1 && !options.families);
   const frames: RegisteredFrame[] = figures.map((f, i) => {
     const m = measures[i] as FrameMeasure;
     const n = norms[i] as number;
@@ -159,7 +162,7 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
     const pin = pinOf(i);
     let x = anchor.x + 0.5 - pinX(m, pin) * t;
     let y = anchor.y + 1 - (m.baseline + 1) * t;
-    if (edges === "crisp") {
+    if (whole) {
       x = Math.round(x);
       y = Math.round(y);
     }
@@ -174,7 +177,7 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
     // can land off the anchor: nudge the placement toward it and keep the closest.
     for (let pass = 0; pin === "footprint" && pass < 4 && placed.m; pass++) {
       const gap = anchor.x + 0.5 - placed.m.footX;
-      const nx = edges === "crisp" ? cx + (Math.round(gap) || Math.sign(gap)) : cx + gap;
+      const nx = whole ? cx + (Math.round(gap) || Math.sign(gap)) : cx + gap;
       if (nx === cx) break;
       cx = nx;
       placed = place(cx);
