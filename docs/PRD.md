@@ -161,7 +161,7 @@ The rest of the core belongs here too, so later phases only add:
 - **Runs that hold up:** asking the same thing twice doesn't pay twice, a stopped run resumes, and checks filter only once they give the same answer on repeated runs.
 - **Shared files:** style bibles and presets travel as plain files. Each format carries a version: older files migrate forward and newer ones are refused. A bible carries a licence field for its references.
 - **`init` and the bible:** set up from the harness, with the style bible drafted with the developer, and an art-direction skill written where Claude Code, Codex and Copilot read skills.
-- **On npm at 1.0:** 1.0 is the first release on npm. Until then, our own games run Assetgrove from a pinned commit, and the release workflow builds, attests and verifies each candidate without publishing it.
+- **On npm at 1.0:** 1.0 is the first release on npm. Until then, the release workflow builds, attests and verifies each candidate without publishing it.
 - Skills: every package ships its skills in the Agent Skills format, installable with `npx skills add clockgrove/assetgrove`: a name matching its folder, a description of at most 1,024 characters, strict YAML, and a SKILL.md under 500 lines, with detail in linked reference files. A test fails when the core skill and the CLI disagree, so a command or option can't ship without the skill saying how to use it. Skills for working on Assetgrove itself, if any are needed, live in both .claude/skills/ and .agents/skills/.
 
 ### Phase 2: asset management and search
