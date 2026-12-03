@@ -1,12 +1,14 @@
 /**
- * Renders an editable artwork file (Aseprite) into a staged run: the frames of one tag as a strip,
- * with the source's path and hash recorded in provenance, so `pick` writes the lineage.
+ * Stages a file the developer already has as a run's one candidate, with no model call: an editable
+ * artwork file (Aseprite) rendered as a strip, with the source's path and hash recorded in
+ * provenance so `pick` writes the lineage, or a still image taken as drawn (src/source/still.ts).
+ * The spec's kind decides which: a strip kind reads Aseprite, a single-frame kind an image.
  */
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
-import { isStripKind } from "../frames.ts";
+import { framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
 import { alphaThreshold } from "../style.ts";
@@ -15,14 +17,21 @@ import { readBytes, readJson, loadProfile } from "../inputs.ts";
 import { licenseFields } from "../license.ts";
 import { writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
-import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType, metadataStep } from "../metadata.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
+  metadataStep,
+  readDigitalSourceType,
+  sourceDeclaration,
+} from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
-import { sourceDeclaration } from "../metadata.ts";
-import { sha256 } from "../request.ts";
+import { sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
-import type { AssetSpec, Box, EditableSource, Point, Provenance } from "../types.ts";
+import type { OriginRecord } from "../origin.ts";
+import type { AssetSpec, EditableSource, Point, Provenance, TargetProfile } from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
+import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
   source: string;
@@ -30,7 +39,9 @@ export interface StageSourceOptions {
   profile: string;
   runsDir: string;
   digitalSourceType?: DigitalSourceType;
-  /** The loaded kinds; the spec's kind must be a strip kind. */
+  /** The file's declared origin (`--origin`), recorded in provenance as `import` records it. */
+  origin?: OriginRecord;
+  /** The loaded kinds; the spec's kind must be a strip or a single-frame kind. */
   traits: KindTraits;
   now?: () => Date;
 }
@@ -39,21 +50,139 @@ export interface StagedSource {
   run: RunRecord;
   runDir: string;
   candidate: StagedCandidate;
-  editableSource: EditableSource;
+  /** The Aseprite file a strip was rendered from; absent for a still. */
+  editableSource?: EditableSource;
+}
+
+/** What a reader made of the file: the candidate's media, reasons, fields and provenance parts. */
+export interface StagedMedia {
+  bytes: Uint8Array;
+  mediaType: string;
+  extension: string;
+  reasons: StagedCandidate["reasons"];
+  fields: Record<string, unknown>;
+  provenance: Pick<Provenance, "generator" | "route" | "prompt" | "parameters" | "steps"> &
+    Partial<Pick<Provenance, "editableSource" | "sourceFile">>;
+}
+
+/** The input a reader gets: the file's bytes, the spec and profile, and the declared source type. */
+export interface SourceInput {
+  path: string;
+  bytes: Uint8Array;
+  spec: AssetSpec;
+  profile: TargetProfile;
+  digitalSourceType: DigitalSourceType;
 }
 
 export async function stageSource(options: StageSourceOptions): Promise<StagedSource> {
-  const now = (options.now ?? (() => new Date()))();
   const spec = await readJson<AssetSpec>(options.spec);
-  if (!isStripKind(spec.value.kind, options.traits) || spec.value.animationFamily === undefined)
+  const frames = framesOf(spec.value.kind, options.traits);
+  if (frames === undefined || (frames === "strip" && spec.value.animationFamily === undefined))
     throw new InputError(
-      "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily",
+      "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, or of a single-frame kind (such as still)",
     );
-  const family = spec.value.animationFamily;
-  const profile = await loadProfile(options.profile);
+  const { value: profile } = await loadProfile(options.profile);
   const bytes = await readBytes(options.source, "source");
+  const declaration =
+    options.digitalSourceType === undefined
+      ? undefined
+      : sourceDeclaration(options.digitalSourceType);
+  // A still that carries its own source type keeps it; an .aseprite file embeds none.
+  const digitalSourceType =
+    (frames === "single" ? readDigitalSourceType(bytes, sniffMediaType(bytes)) : undefined) ??
+    declaration?.value ??
+    DIGITAL_SOURCE_TYPES.undeclared;
+  const input: SourceInput = {
+    path: options.source,
+    bytes,
+    spec: spec.value,
+    profile,
+    digitalSourceType,
+  };
+  const media = frames === "strip" ? await renderAseprite(input) : await stageStill(input);
+
+  const runId = `r-${createHash("sha256")
+    .update(
+      canonicalJson({
+        source: sha256(bytes),
+        spec: spec.value,
+        profile,
+        digitalSourceType,
+        ...(options.origin !== undefined && { origin: options.origin }),
+      }),
+    )
+    .digest("hex")
+    .slice(0, 16)}`;
+  const runDir = resolve(options.runsDir, runId);
+  await mkdir(runDir, { recursive: true });
+  const at = (options.now ?? (() => new Date()))().toISOString();
+  const { generator, route, prompt, parameters, steps, ...recorded } = media.provenance;
+  const provenance: Provenance = {
+    ...(options.origin !== undefined && { origin: options.origin }),
+    digitalSourceType,
+    ...(declaration && { sourceDeclaration: declaration }),
+    generator,
+    route,
+    models: [],
+    prompt,
+    parameters,
+    requestIds: [],
+    referenceHashes: [],
+    bibleVersion: "none",
+    ...licenseFields(profile, []),
+    providerTerms: [],
+    startedAt: at,
+    finishedAt: at,
+    costUsd: 0,
+    calls: [],
+    ...recorded,
+    ...(steps !== undefined && { steps }),
+  };
+  const candidate: StagedCandidate = {
+    id: "c1",
+    file: `c1.${media.extension}`,
+    mediaType: media.mediaType,
+    extension: media.extension,
+    sha256: sha256(media.bytes),
+    reasons: media.reasons,
+    fields: media.fields,
+    provenance,
+  };
+  const run: RunRecord = {
+    runId,
+    runDir,
+    createdAt: at,
+    spec: spec.value,
+    specDir: spec.dir,
+    profile,
+    bibleVersion: "none",
+    capUsd: 0,
+    estimateUsd: 0,
+    spentUsd: 0,
+    requested: 1,
+    candidates: [candidate],
+    filtered: 0,
+    errors: [],
+  };
+  await writeFile(join(runDir, candidate.file), media.bytes);
+  await writeRun(runDir, run);
+  return {
+    run,
+    runDir,
+    candidate,
+    ...(media.provenance.editableSource !== undefined && {
+      editableSource: media.provenance.editableSource,
+    }),
+  };
+}
+
+/** The frames of the tag named the spec's animationFamily, side by side as a strip. */
+async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
+  const { bytes, spec, profile } = input;
+  const source = input.path;
+  const family = spec.animationFamily as string;
   const sourceSha = sha256(bytes);
-  const doc = readAseprite(bytes, options.source);
+  const doc = readAseprite(bytes, source);
 
   let tag: string | undefined;
   let frames: number[];
@@ -63,20 +192,20 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     const found = doc.tags.find((t) => t.name === family);
     if (!found)
       throw new InputError(
-        `${options.source} has no tag named "${family}" (the spec's animationFamily); its tags are ${doc.tags.map((t) => `"${t.name}"`).join(", ")}`,
+        `${source} has no tag named "${family}" (the spec's animationFamily); its tags are ${doc.tags.map((t) => `"${t.name}"`).join(", ")}`,
       );
     tag = found.name;
     frames = Array.from({ length: found.to - found.from + 1 }, (_, i) => found.from + i);
   }
-  const { width, height } = profile.value.frames;
+  const { width, height } = profile.frames;
   if (doc.width !== width || doc.height !== height)
     throw new InputError(
-      `${options.source} is ${doc.width}x${doc.height}; the profile's frames are ${width}x${height}`,
+      `${source} is ${doc.width}x${doc.height}; the profile's frames are ${width}x${height}`,
     );
 
   const strip = createRaster(width * frames.length, height);
-  frames.forEach((source, i) => {
-    const frame = doc.frames[source] as Raster;
+  frames.forEach((from, i) => {
+    const frame = doc.frames[from] as Raster;
     for (let y = 0; y < height; y++)
       strip.data.set(
         frame.data.subarray(y * width * 4, (y + 1) * width * 4),
@@ -87,33 +216,14 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     strip,
     { width, height },
     frames.length,
-    alphaThreshold(profile.value.style),
+    alphaThreshold(profile.style),
   );
-  if (!bounds) throw new InputError(`${options.source} has no visible pixel in ${family}`);
+  if (!bounds) throw new InputError(`${source} has no visible pixel in ${family}`);
 
-  const declaration =
-    options.digitalSourceType === undefined
-      ? undefined
-      : sourceDeclaration(options.digitalSourceType);
-  const digitalSourceType = declaration?.value ?? DIGITAL_SOURCE_TYPES.undeclared;
-  const png = embedDigitalSourceType(encodePng(strip), "image/png", digitalSourceType);
+  const png = embedDigitalSourceType(encodePng(strip), "image/png", input.digitalSourceType);
 
-  const runId = `r-${createHash("sha256")
-    .update(
-      canonicalJson({
-        source: sourceSha,
-        spec: spec.value,
-        profile: profile.value,
-        digitalSourceType,
-      }),
-    )
-    .digest("hex")
-    .slice(0, 16)}`;
-  const runDir = resolve(options.runsDir, runId);
-  await mkdir(runDir, { recursive: true });
-
-  const anchor: Point = spec.value.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = profile.value.frames.durationMs;
+  const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
+  const durationMs = profile.frames.durationMs;
   const fieldFrames = {
     count: frames.length,
     width,
@@ -121,74 +231,39 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     ...(durationMs !== undefined && { durationMs }),
   };
   const editableSource: EditableSource = {
-    path: await realpath(options.source),
+    path: await realpath(source),
     sha256: sourceSha,
     format: "aseprite",
     ...(tag !== undefined && { tag }),
     frames,
     durationsMs: frames.map((i) => doc.durationsMs[i] as number),
   };
-  const at = now.toISOString();
-  const provenance: Provenance = {
-    digitalSourceType,
-    ...(declaration && { sourceDeclaration: declaration }),
-    generator: "aseprite",
-    route: "source:aseprite",
-    models: [],
-    prompt: `Rendered from the editable source ${basename(options.source)}; no model call.`,
-    parameters: {
-      frame: { width, height },
-      frameCount: frames.length,
-      anchor,
-      ...(tag !== undefined && { tag }),
-      sourceFrames: frames,
-    },
-    requestIds: [],
-    referenceHashes: [],
-    bibleVersion: "none",
-    ...licenseFields(profile.value, []),
-    providerTerms: [],
-    startedAt: at,
-    finishedAt: at,
-    costUsd: 0,
-    calls: [],
-    editableSource,
-    steps: [metadataStep(digitalSourceType, [pixelHash(strip)])],
-  };
-  const candidate: StagedCandidate = {
-    id: "c1",
-    file: "c1.png",
+  return {
+    bytes: png,
     mediaType: "image/png",
     extension: "png",
-    sha256: sha256(png),
     reasons: [
       {
         check: "source-frames",
         passed: true,
-        reason: `the frames are read from the source as drawn (${frames.length} from ${basename(options.source)})`,
+        reason: `the frames are read from the source as drawn (${frames.length} from ${basename(source)})`,
         source: "deterministic",
       },
     ],
     fields: { frames: fieldFrames, anchor, bounds },
-    provenance,
+    provenance: {
+      generator: "aseprite",
+      route: "source:aseprite",
+      prompt: `Rendered from the editable source ${basename(source)}; no model call.`,
+      parameters: {
+        frame: { width, height },
+        frameCount: frames.length,
+        anchor,
+        ...(tag !== undefined && { tag }),
+        sourceFrames: frames,
+      },
+      editableSource,
+      steps: [metadataStep(input.digitalSourceType, [pixelHash(strip)])],
+    },
   };
-  const run: RunRecord = {
-    runId,
-    runDir,
-    createdAt: at,
-    spec: spec.value,
-    specDir: spec.dir,
-    profile: profile.value,
-    bibleVersion: "none",
-    capUsd: 0,
-    estimateUsd: 0,
-    spentUsd: 0,
-    requested: 1,
-    candidates: [candidate],
-    filtered: 0,
-    errors: [],
-  };
-  await writeFile(join(runDir, candidate.file), png);
-  await writeRun(runDir, run);
-  return { run, runDir, candidate, editableSource };
 }

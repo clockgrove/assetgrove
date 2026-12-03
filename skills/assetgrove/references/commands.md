@@ -88,12 +88,17 @@ MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `
 ### `stage-source`
 
 ```text
-stage-source --source <file.aseprite> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--json]
+stage-source --source <file> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--origin <origin.json>] [--json]
 ```
 
-Renders an editable Aseprite file as a staged strip, with no model call: the frames of the tag named the spec's `animationFamily` (every frame when the file has no tags; a file with other tags exits 2 naming them), layers composited with the normal blend, side by side as candidate `c1` of a run directory under `--runs`. The spec must be a `sprite-strip` with an `assetId` and `animationFamily`, and the file's canvas must be the profile's frame size (exit 2 otherwise). The candidate's provenance records `editableSource`: the file's path and sha256, the tag, the source frames and their durations; `pick` keeps that lineage. An `.aseprite` file embeds no source type, so declare it with `--digital-source-type` or it stays undeclared. The run is named from the file's bytes, spec, profile and source type: staging the same bytes again rewrites the same run, an edited source is a new run. Spends nothing. The existing `import` and Aseprite JSON hand-off are unchanged.
+Stages a file the developer already has as candidate `c1` of a run directory under `--runs`, with no model call, no key and no spend. The spec's kind decides what the file is, and the file must be the profile's frame size (exit 2 otherwise).
 
-MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`.
+- A strip kind (`sprite-strip`, with an `assetId` and `animationFamily`): an Aseprite file. The frames of the tag named the spec's `animationFamily` (every frame when the file has no tags; a file with other tags exits 2 naming them), layers composited with the normal blend, side by side. The candidate's provenance records `editableSource`: the file's path and sha256, the tag, the source frames and their durations; `pick` keeps that lineage. An `.aseprite` file embeds no source type.
+- A single-frame kind (`still`): a PNG, JPEG or WebP, read by its bytes. Its pixels are staged as drawn, as a PNG, with no resizing, matting or model check; the one reason is `source-pixels`. The provenance records `sourceFile`: the file's name, sha256 and media type. A file that embeds a source type keeps it.
+
+Declare the source type with `--digital-source-type` (`algorithmicMedia` for a script-made file, `digitalCreation` for a hand-made one), or it stays undeclared and `pick` refuses it. `--origin` records the declared origin as `import` takes it (`human-made` with `evidence`, or `third-party` with `source` and licence); the credits report lists it with the source type. The run is named from the file's bytes, spec, profile, source type and origin: staging the same bytes again rewrites the same run, an edited file is a new run. The existing `import` and Aseprite JSON hand-off are unchanged.
+
+MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`, `origin`.
 
 ### `render-sprite`
 

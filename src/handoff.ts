@@ -128,6 +128,8 @@ export interface PickOptions {
    * `pick --labels`), over the candidate's staged ones.
    */
   fields?: Record<string, unknown>;
+  /** What the presets read before the target (TargetWrite.overlay). */
+  overlay?: TargetOverlay;
 }
 
 export interface PickResult {
@@ -256,8 +258,10 @@ function targetPath(guard: TargetGuard, rel: string): string {
  * What a preset's `write` reads the target through: a path the target-path rule refuses is refused
  * (exit 2); a file that is missing or cannot be read is undefined.
  */
-function targetRead(guard: TargetGuard): TargetRead {
+function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
   return async (rel) => {
+    const planned = overlay?.get(rel.replaceAll("\\", "/"));
+    if (planned !== undefined) return planned;
     let path: string;
     try {
       path = targetPath(guard, rel);
@@ -270,6 +274,28 @@ function targetRead(guard: TargetGuard): TargetRead {
       () => undefined,
     );
   };
+}
+
+/**
+ * Files an earlier hand-off of the same batch is about to write, by path relative to the target with
+ * `/`: a preset reads them in place of the target's (`pick --batch` into a shared `atlas-pack`).
+ */
+export type TargetOverlay = ReadonlyMap<string, Uint8Array>;
+
+/**
+ * Takes the files of the preset at `presetIndex` out of a prepared hand-off, so another hand-off of
+ * the batch that packed them over this one's writes them instead. A restricted asset's storage
+ * already names them, so it keeps them: false, and the batch refuses the shared write.
+ */
+export function dropPresetFiles(p: PreparedTargetWrite, presetIndex: number): boolean {
+  if (p.storage !== undefined) return false;
+  const rels = new Set((p.presetFiles[presetIndex] ?? []).map((f) => f.path));
+  const paths = new Set([...rels].map((rel) => targetPath(p.guard, rel)));
+  p.presetFiles[presetIndex] = [];
+  p.rels = p.rels.filter((rel) => !rels.has(rel));
+  p.writes = p.writes.filter(([path]) => !paths.has(path));
+  if (p.credentials) p.credentials.rels = p.credentials.rels.filter((rel) => !rels.has(rel));
+  return true;
 }
 
 /** Refuses two writes that reach one file, through a link or a case-insensitive file system. */
@@ -366,6 +392,8 @@ export interface TargetWrite {
   /** Values the templates read as `{{run.*}}`. */
   run: Record<string, unknown>;
   targetDir: string;
+  /** What the presets read before the target (TargetOverlay). */
+  overlay?: TargetOverlay;
   /** How the profile's validator is approved; the developer settings with no prompt when absent. */
   gate?: ApprovalGate;
   /** The presets the profile's `handoff` list chooses among; core's when absent. */
@@ -790,7 +818,7 @@ async function recordFamilyToolSteps(p: PreparedTargetWrite, steps: ToolStep[]):
     p.provenanceBytes = provenanceText(p.provenance);
     replace(p.provenancePath, p.provenanceBytes);
   }
-  const read = targetRead(p.guard);
+  const read = targetRead(p.guard, p.write.overlay);
   for (const [i, { preset, options }] of p.presets.entries()) {
     if (preset.scope === "families" || (p.toolSteps[i]?.length ?? 0) > 0) continue;
     const files = sealed(
@@ -1025,7 +1053,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   };
   // A preset reads the target as it is before this hand-off writes, and runs only its own pack's
   // tools, in scratch, under the approval rules, with the game project as the approval's project.
-  const read = targetRead(guard);
+  const read = targetRead(guard, write.overlay);
   const toolSteps: ToolStep[][] = presets.map(() => []);
   const runnerOf = (i: number): ToolRunner =>
     presetToolRunner(presets[i]?.preset.name ?? "", {
@@ -1673,6 +1701,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     ...(options.confirmation && { confirmation: options.confirmation }),
     ...(options.replaces !== undefined && { replaces: options.replaces }),
     ...(options.requireLfs && { requireLfs: true }),
+    ...(options.overlay && { overlay: options.overlay }),
     ...(record.changeRequest && {
       answers: { version: record.changeRequest.version, answers: record.changeRequest.answers },
     }),

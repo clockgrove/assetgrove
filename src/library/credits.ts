@@ -74,6 +74,8 @@ export interface CreditsAsset {
   /** The card, relative to the library root with `/`. */
   card: string;
   origin: "generated" | "human-made" | "third-party" | "unknown";
+  /** The IPTC code the card declares as the digital source type (`algorithmicMedia`); null when none or "undeclared". */
+  sourceType: string | null;
   /** The provider of a generated asset's route, else the origin's source; null when none is recorded. */
   provider: string | null;
   /** The models a generated asset's provenance records. */
@@ -207,6 +209,7 @@ export function creditsAsset(
       : kind === "human-made" || kind === "third-party"
         ? kind
         : "unknown",
+    sourceType: sourceTypeCode(origin?.digitalSourceType),
     provider,
     models: generated ? distinct(models).sort(compare) : [],
     license: String(data["license"] ?? ""),
@@ -245,6 +248,11 @@ export function creditsAsset(
     sha256: storage === "public" ? (text(lock?.sha256) ?? null) : null,
     animationFamily: text(data["animationFamily"]) ?? null,
   };
+}
+
+function sourceTypeCode(value: string | undefined): string | null {
+  const code = value?.split("/").at(-1);
+  return code === undefined || code === "" || code === "undeclared" ? null : code;
 }
 
 /**
@@ -363,13 +371,14 @@ export function renderCreditsMarkdown(report: CreditsReport): string {
     "",
     "## Assets",
     "",
-    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage | Creator | Tool | Review | Family | SHA-256 |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Asset | Origin | Source type | Provider or supplier | Licence | Terms | Attribution | Storage | Creator | Tool | Review | Family | SHA-256 |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...report.assets.map((a) =>
       [
         "",
         cell(a.card.slice(0, -".md".length)),
         a.origin,
+        cell(a.sourceType ?? ""),
         cell([a.provider ?? "", ...a.models].filter((v) => v !== "").join(", ")),
         cell(a.license),
         cell(termsText(a)),

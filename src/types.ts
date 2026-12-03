@@ -495,6 +495,11 @@ export interface Provenance {
   /** For a strip rendered from an editable artwork file (`stage-source`): that file and what was read. */
   editableSource?: EditableSource;
   /**
+   * For a file the developer already had, staged as given by `stage-source` (a still image): its
+   * file name, the sha256 of its bytes and the media type they are.
+   */
+  sourceFile?: { name: string; sha256: string; mediaType: string };
+  /**
    * Set beside `madeOutsideAssetgrove` when the media's mark (another tool's) says a model made it:
    * that digital source type, and that Assetgrove checked no licence grant for it. It stays when a
    * later step (look-dev, fix-frame) adds a call: the grant of that call says nothing of the source.
