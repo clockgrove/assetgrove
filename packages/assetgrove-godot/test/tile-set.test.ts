@@ -31,7 +31,7 @@ import { GODOT_ARGS, INPUT_PATH, RESULT_PATH, projectFiles } from "../src/scratc
 import type { TileInput, TileSetInput } from "../src/scratch.ts";
 import { GODOT_RELEASE } from "../src/setup.ts";
 import { GodotConflictError } from "../src/run.ts";
-import { corner16Tiles, tileSetPreset } from "../src/tile-set.ts";
+import { animatedTiles, corner16Tiles, gridTiles, tileSetPreset } from "../src/tile-set.ts";
 import { autotileOf } from "../../assetgrove-tiles/src/sheet.ts";
 import { cornerAtlas, flatPng, gridAtlas } from "./helpers/atlas.ts";
 import { findGodot } from "./helpers/godot.ts";
@@ -199,6 +199,27 @@ function godotScript(name: string, source: string): string {
   assert.doesNotMatch(imports.stdout + imports.stderr, /ERROR/);
   const run = godot("--script", script);
   const out = run.stdout + run.stderr;
+  assert.doesNotMatch(out, /ERROR/, out);
+  return out;
+}
+
+/** Runs `body` in a separate script on the TileSet at `resource` (`ts`) and its first source (`source`). */
+function readTileSet(scratch: string, resource: string, body: string): string {
+  const script = join(stage, `read-${Math.random().toString(36).slice(2)}.gd`);
+  writeFileSync(
+    script,
+    `extends SceneTree
+func _initialize():
+\tvar ts = load("${resource}") as TileSet
+\tvar source = ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource
+${body}
+\tquit()
+`,
+  );
+  const read = spawnSync(GODOT!, ["--headless", "--path", scratch, "--script", script], {
+    encoding: "utf8",
+  });
+  const out = read.stdout + read.stderr;
   assert.doesNotMatch(out, /ERROR/, out);
   return out;
 }
@@ -590,13 +611,70 @@ func _initialize():
 test("an animated tile loads back from the TileSet with its frames and frame time", (t) => {
   if (!usable) return t.skip(SKIP!);
   const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
-  const tiles = layoutTiles("none", grid, [{ frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 }]);
-  const { run, result } = buildInScratch(
+  const tiles = animatedTiles(gridTiles(grid), [
+    { frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 },
+  ]);
+  const { scratch, run, result } = buildInScratch(
     "animated",
     { resource: "res://water.tres", layout: "none", grid, terrains: undefined, tiles },
     { "atlas.png": gridAtlas(grid) },
   );
   assert.equal(result.ok, true, run.stdout + run.stderr);
+  const out = readTileSet(
+    scratch,
+    "res://water.tres",
+    `\tprint("TILES ", source.get_tiles_count())
+\tprint("FRAMES ", source.get_tile_animation_frames_count(Vector2i(0, 0)))
+\tfor i in source.get_tile_animation_frames_count(Vector2i(0, 0)):
+\t\tprint("DURATION ", source.get_tile_animation_frame_duration(Vector2i(0, 0), i))`,
+  );
+  assert.match(out, /^TILES 2$/m);
+  assert.match(out, /^FRAMES 3$/m);
+  // Godot keeps a frame time as a 32-bit float.
+  assert.deepEqual(
+    [...out.matchAll(/^DURATION (.*)$/gm)].map((m) => Number(m[1]).toFixed(6)),
+    ["0.150000", "0.150000", "0.150000"],
+  );
+});
+
+test("a re-hand-off changes no animation the sheet does not declare: frame cells holding tiles, and an animation the sheet drops, are conflicts", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
+  const animated = animatedTiles(gridTiles(grid), [
+    { frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 },
+  ]);
+  const build = (tiles: TileSetInput["tiles"], existing: boolean) =>
+    buildInScratch(
+      "rehandoff",
+      { resource: "res://water.tres", layout: "none", grid, terrains: undefined, tiles, existing },
+      { "atlas.png": gridAtlas(grid) },
+    );
+  const tres = () => readFileSync(join(stage, "rehandoff", "water.tres"), "utf8");
+  // An earlier hand-off made a plain tile on every cell; the animation's later frames hold two.
+  assert.equal(build(gridTiles(grid), false).result.ok, true);
+  const plain = tres();
+  const added = build(animated, true).result;
+  assert.deepEqual(
+    added.errors,
+    [1, 2].map((c) => `tile ${c},0 of res://water.tres is a frame of the animated tile at 0,0`),
+  );
+  assert.equal(tres(), plain);
+  // The developer deletes those tiles in Godot, as the README says; the hand-off then animates.
+  readTileSet(
+    join(stage, "rehandoff"),
+    "res://water.tres",
+    `\tsource.remove_tile(Vector2i(1, 0))
+\tsource.remove_tile(Vector2i(2, 0))
+\tResourceSaver.save(ts, "res://water.tres")`,
+  );
+  const { run, result } = build(animated, true);
+  assert.equal(result.ok, true, run.stdout + run.stderr);
+  // A sheet that no longer declares the animation never erases it.
+  const kept = tres();
+  assert.deepEqual(build(gridTiles(grid), true).result.errors, [
+    "tile 0,0 of res://water.tres is animated, and the sheet declares it a plain tile",
+  ]);
+  assert.equal(tres(), kept);
 });
 
 test("a none sheet with non-square cells, margin and spacing builds a plain atlas with each tile on its cell", (t) => {

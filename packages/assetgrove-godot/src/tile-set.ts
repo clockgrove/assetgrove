@@ -218,7 +218,7 @@ const autotileProblem = (what: string) =>
   new GodotInputError(`the tile sheet's output.fields.autotile ${what}`);
 
 /** One tile per cell of the grid, row by row; `data` gives a cell its terrain data. */
-const gridTiles = (
+export const gridTiles = (
   grid: SheetGridInput,
   data: ReadonlyMap<string, TileInput> = new Map(),
 ): TileInput[] =>
