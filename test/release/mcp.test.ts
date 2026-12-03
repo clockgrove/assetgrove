@@ -1269,6 +1269,19 @@ export default {
       return { profile, target: join(work, "target") };
     },
   },
+  {
+    tool: "atlas_check",
+    // An empty target: its index is missing, a problem in both documents.
+    exitCode: 6,
+    prepare: async () => {
+      const profile = join(work, "atlas-profile.json");
+      await writeFile(
+        profile,
+        JSON.stringify(syntheticProfile({ handoff: [{ preset: "atlas-pack" }] })),
+      );
+      return { profile, target: join(work, "target") };
+    },
+  },
   ...["storage_set", "storage_push", "storage_fetch"].map((tool) => ({
     tool,
     prepare: async (): Promise<Args> => {

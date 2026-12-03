@@ -93,7 +93,7 @@ const ktx2PageOf = (index: string, n: number) => pageOf(index, n).replace(/\.png
 const imageOf = (index: string, n: number, formats: readonly string[]) =>
   posix.basename(formats.includes("png") ? pageOf(index, n) : ktx2PageOf(index, n));
 
-function crop(src: Raster, x: number, y: number, w: number, h: number): Raster {
+export function crop(src: Raster, x: number, y: number, w: number, h: number): Raster {
   const out = createRaster(w, h);
   for (let row = 0; row < h; row++) {
     const from = ((y + row) * src.width + x) * 4;
@@ -372,6 +372,8 @@ export interface AtlasRead {
   doc?: IndexDoc;
   /** Each frame's pixels and duration as its page holds them, by frame name. */
   frames: Map<string, Frame>;
+  /** The frames on a page that is missing or does not decode, already a problem of that page. */
+  unread: Set<string>;
   problems: AtlasProblem[];
 }
 
@@ -389,18 +391,19 @@ export async function readAtlas(
 ): Promise<AtlasRead> {
   const file = opts.index;
   const frames = new Map<string, Frame>();
+  const unread = new Set<string>();
   const problems: AtlasProblem[] = [];
   const add = (at: string, code: AtlasProblem["code"], problem: string, reference?: string) =>
     problems.push({ file: at, code, problem, ...(reference !== undefined && { reference }) });
   const bytes = await read(file);
   if (bytes === undefined) {
     add(file, "index_missing", `${file} is missing`);
-    return { frames, problems };
+    return { frames, unread, problems };
   }
   const parsed = indexDoc.safeParse(safeJson(bytes));
   if (!parsed.success) {
     add(file, "index_invalid", `${file} is not an atlas-pack index`);
-    return { frames, problems };
+    return { frames, unread, problems };
   }
   const doc = parsed.data;
   const checksum = (n: number, path: string, content: Uint8Array) => {
@@ -414,6 +417,7 @@ export async function readAtlas(
   for (const [n, texture] of doc.textures.entries()) {
     const path = pageOf(file, n);
     const png = await read(path);
+    if (png !== undefined) checksum(n, path, png);
     let page: Raster;
     try {
       if (png === undefined) throw new Error("missing");
@@ -422,9 +426,9 @@ export async function readAtlas(
       if (png === undefined)
         add(path, "page_missing", `${file} names the page ${path}, which is missing`);
       else add(path, "page_invalid", `${file} names the page ${path}, which is not a PNG`);
+      for (const f of texture.frames) unread.add(f.filename);
       continue;
     }
-    checksum(n, path, png);
     const wantImage = imageOf(file, n, opts.formats);
     if (texture.image !== wantImage)
       add(file, "index_invalid", `${file} names ${texture.image} as page ${n}, not ${wantImage}`);
@@ -491,7 +495,7 @@ export async function readAtlas(
       });
     }
   }
-  return { doc, frames, problems };
+  return { doc, frames, unread, problems };
 }
 
 /** The atlas-pack options of a profile's `handoff` entry, validated (exit 2 when they are not). */

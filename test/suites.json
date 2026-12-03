@@ -84,6 +84,7 @@
   { "file": "test/release/animation-template-choice.test.ts", "suite": "release" },
   { "file": "test/release/animation-templates.test.ts", "suite": "release" },
   { "file": "test/release/aseprite.test.ts", "suite": "release" },
+  { "file": "test/release/atlas-check.test.ts", "suite": "release" },
   { "file": "test/release/atlas-pack.test.ts", "suite": "release" },
   { "file": "test/release/ktx2-handoff.test.ts", "suite": "release" },
   { "file": "test/release/model3d-compress.test.ts", "suite": "release" },
