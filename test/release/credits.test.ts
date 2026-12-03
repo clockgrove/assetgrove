@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PROFILE_PATH } from "../../src/init.ts";
-import { creditsAsset } from "../../src/library/credits.ts";
+import { creditsAsset, creditsReport, renderCreditsMarkdown } from "../../src/library/credits.ts";
 import type { CreditsAsset, CreditsReport } from "../../src/library/credits.ts";
 import { assetgroveVersion } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
@@ -59,7 +59,11 @@ async function target(redistribution: "yes" | "no" = "yes") {
       grouping: {
         ...grouping,
         status: "confirmed",
-        families: names.map((name) => ({ name, frames: FAMILIES[name], reason: "synthetic" })),
+        families: names.map((name) => ({
+          name,
+          frames: FAMILIES[name],
+          reason: "synthetic",
+        })),
         unassigned: [],
       },
     });
@@ -73,7 +77,9 @@ async function target(redistribution: "yes" | "no" = "yes") {
     JSON.parse((await cli([...args, "--target", root, "--json"])).stdout) as Record<
       string,
       unknown
-    > & { error?: { code: string; problems?: unknown[] } };
+    > & {
+      error?: { code: string; problems?: unknown[] };
+    };
   return { root, handOff, read, run };
 }
 
@@ -81,6 +87,19 @@ const sha256Of = (bytes: Buffer) => createHash("sha256").update(bytes).digest("h
 
 const entry = (report: CreditsReport, asset: string) =>
   report.assets.find((a) => a.asset === asset);
+
+/** The credits report's problems and rewrites that `library check` names. */
+async function check(t: Awaited<ReturnType<typeof target>>) {
+  const out = await t.run(["library", "check"]);
+  return {
+    problems: ((out.error?.problems ?? []) as { file: string; reference?: string }[])
+      .filter((p) => p.file.startsWith("credits.report"))
+      .map((p) => [p.file, p.reference]),
+    needsRebuild: ((out["needsRebuild"] ?? []) as string[]).filter((f) =>
+      f.startsWith("credits.report"),
+    ),
+  };
+}
 
 test("the report lists each asset's origin, provider or supplier, licence, terms and attribution", async () => {
   // A generated asset: its provenance records the route, models and each call's grant.
@@ -119,7 +138,11 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
     supplierTerms: null,
     attribution: ["Model by Example Models"],
     storage: "public",
-    creator: { type: "model", provider: "gateway", models: ["example/still-1"] },
+    creator: {
+      type: "model",
+      provider: "gateway",
+      models: ["example/still-1"],
+    },
     tool: { assetgrove: "0.2.0", route: "gateway:image:example/still-1" },
     review: {
       status: "pending",
@@ -237,7 +260,11 @@ test("an AI source type outranks a human-made declaration: the asset is generate
   const asset = creditsAsset(root, root, "moss", {
     license: "MIT",
     generated: { by: "assetgrove/0.1.0 via gateway:image:example/still-1" },
-    origin: { kind: "ai-generated", declaredKind: "human-made", source: "Example Studio" },
+    origin: {
+      kind: "ai-generated",
+      declaredKind: "human-made",
+      source: "Example Studio",
+    },
   });
   assert.equal(asset.origin, "generated");
   assert.equal(asset.provider, "gateway");
@@ -275,70 +302,104 @@ test("library check ignores line endings, names a changed Markdown row and rejec
   );
 });
 
-test("a delegated confirmation is listed with who delegated it, apart from Assetgrove's QA", async () => {
+test("a delegated confirmation is listed with who delegated it, apart from Assetgrove's QA and an accepted suggestion", async () => {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
   const asset = creditsAsset(root, root, "moss", {
     license: "MIT",
     state: "approved",
     verified: [
       { by: "process:assetgrove-qa", at: "2099-01-01T00:00:00Z" },
-      { by: "process:delegated:Example Person", at: "2099-01-01T00:00:00Z", method: "delegated" },
+      {
+        by: "process:assetgrove-suggestion:describe:example/vision-1",
+        at: "2099-01-01T00:00:00Z",
+        field: "description",
+        value: "0".repeat(64),
+        sourceVersion: "",
+      },
+      {
+        by: "process:delegated:Example Person",
+        at: "2099-01-01T00:00:00Z",
+        method: "delegated",
+      },
       { by: "human:developer", at: "2099-01-02T00:00:00Z", method: "click" },
     ],
   });
   assert.deepEqual(asset.review, {
     status: "approved",
     reviewers: [
-      { by: "process:delegated:Example Person", method: "delegated", delegated: true },
+      {
+        by: "process:delegated:Example Person",
+        method: "delegated",
+        delegated: true,
+      },
       { by: "human:developer", method: "click", delegated: false },
     ],
   });
+  const row = renderCreditsMarkdown(creditsReport("synthetic", [asset]))
+    .split("\n")
+    .find((line) => line.startsWith("| moss |"));
+  assert.ok(
+    row?.includes(
+      "| approved; confirmation delegated by Example Person; human:developer (click) |",
+    ),
+    row,
+  );
 });
 
-test("the report counts assets per licence; check names a changed new field, and rewrites an older report or short counts", async () => {
+test("the report counts assets per licence, in JSON and Markdown", async () => {
   const t = await target();
   await t.handOff("idle", "walk-right");
   const { json, md } = await t.read();
   assert.deepEqual(json.licenses, [{ license: "MIT", assets: 2 }]);
   assert.ok(md.split("\n").includes("- MIT: 2 assets"));
-  const jsonPath = join(t.root, "assets", "credits.report.json");
-  const mdPath = join(t.root, "assets", "credits.report.md");
-  const check = async () => {
-    const out = await t.run(["library", "check"]);
-    return {
-      problems: ((out.error?.problems ?? []) as { file: string; reference?: string }[])
-        .filter((p) => p.file.startsWith("credits.report"))
-        .map((p) => [p.file, p.reference]),
-      needsRebuild: ((out["needsRebuild"] ?? []) as string[]).filter((f) =>
-        f.startsWith("credits.report"),
-      ),
-    };
-  };
+});
 
+test("library check names an asset whose new field changed in the JSON report", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const { json } = await t.read();
   const changed = structuredClone(json);
   changed.assets[0]!.animationFamily = "run";
-  await writeFile(jsonPath, JSON.stringify(changed, null, 2));
-  assert.deepEqual((await check()).problems, [["credits.report.json", "fern-idle"]]);
+  await writeFile(join(t.root, "assets", "credits.report.json"), JSON.stringify(changed, null, 2));
+  assert.deepEqual((await check(t)).problems, [["credits.report.json", "fern-idle"]]);
+});
 
-  // Counts a merge left short are rewritten, as is the format v0.3.1 wrote.
+test("library check rewrites per-licence counts a merge left short", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const { json, md } = await t.read();
   await writeFile(
-    jsonPath,
+    join(t.root, "assets", "credits.report.json"),
     JSON.stringify({ ...json, licenses: [{ license: "MIT", assets: 1 }] }, null, 2),
   );
-  await writeFile(mdPath, md.replace("- MIT: 2 assets", "- MIT: 1 asset"));
-  assert.deepEqual(await check(), {
+  await writeFile(
+    join(t.root, "assets", "credits.report.md"),
+    md.replace("- MIT: 2 assets", "- MIT: 1 asset"),
+  );
+  assert.deepEqual(await check(t), {
     problems: [],
     needsRebuild: ["credits.report.json", "credits.report.md"],
   });
+});
+
+test("library check rewrites a report in the format v0.3.1 wrote", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const { json } = await t.read();
   await writeFile(
-    jsonPath,
-    JSON.stringify({ format: "assetgrove-credits/1", game: json.game, credits: [], assets: [] }),
+    join(t.root, "assets", "credits.report.json"),
+    JSON.stringify({
+      format: "assetgrove-credits/1",
+      game: json.game,
+      credits: [],
+      assets: [],
+    }),
   );
   await writeFile(
-    mdPath,
+    join(t.root, "assets", "credits.report.md"),
     "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage |\n",
   );
-  assert.deepEqual(await check(), {
+  assert.deepEqual(await check(t), {
     problems: [],
     needsRebuild: ["credits.report.json", "credits.report.md"],
   });

@@ -14,7 +14,7 @@ import { libraryOriginSchema, TERMS } from "../origin.ts";
 import type { TermsAnswer } from "../origin.ts";
 import { readStorageField } from "../storage.ts";
 import type { StorageLevel } from "../storage.ts";
-import { parseCard } from "./card.ts";
+import { parseCard, SUGGESTION_BY } from "./card.ts";
 import { isSummaryEntry } from "./summary.ts";
 import { escapeText } from "./folder.ts";
 import { libraryPath } from "./paths.ts";
@@ -249,13 +249,20 @@ export function creditsAsset(
 
 /**
  * The people and processes that confirmed or approved the current version, from the card's
- * `verified` entries: Assetgrove's own QA and a model-written summary's entry are not reviews.
+ * `verified` entries: Assetgrove's own QA, a model-written summary's entry and an accepted
+ * metadata suggestion's entry are not reviews.
  */
 function reviewersOf(verified: unknown): CreditsReviewer[] {
   const reviewers = new Map<string, CreditsReviewer>();
   for (const entry of Array.isArray(verified) ? verified : []) {
     const by = text((entry as { by?: unknown } | null)?.by);
-    if (by === undefined || by === "process:assetgrove-qa" || isSummaryEntry(entry)) continue;
+    if (
+      by === undefined ||
+      by === "process:assetgrove-qa" ||
+      by.startsWith(SUGGESTION_BY) ||
+      isSummaryEntry(entry)
+    )
+      continue;
     const reviewer: CreditsReviewer = {
       by,
       method: text((entry as { method?: unknown }).method) ?? null,
