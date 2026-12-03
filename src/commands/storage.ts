@@ -188,14 +188,14 @@ export const storagePushCommand = defineCommand<StorageArgs>({
   details: `For each private asset of the library of --target's profile, checks each file its card's
 storage.files lists against its sha256 and copies it to the store (settings storage.store, a Git
 repository's address) as sha256/<hex> on the store's main branch, then commits and pushes; a clone
-is kept under <stateDir>/storage. Local assets are never copied. No store named exits 2
-storage_unset; a file missing here exits 6 storage_missing, one whose bytes differ from the card
+is kept under <stateDir>/storage. Local assets are never copied. With private media and no store
+named it exits 2 storage_unset; a file missing here exits 6 storage_missing, one whose bytes differ from the card
 exits 6 storage_checksum, both before the store is touched; a git step that fails exits 2
 storage_failed. Returns pushed (the sha256 of each new object) and assets. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const store = storeOf(ctx);
+    const store = () => storeOf(ctx);
     const { targetDir, profile } = await open(args);
     const assets = restricted(await readLibrary(profile, targetDir)).filter(
       (a) => a.level === "private",
@@ -222,12 +222,12 @@ storage.files lists that is missing here, or here with other bytes, from the sto
 storage.store), after checking the store's copy against the card's sha256. A copy that does not
 match exits 6 storage_checksum, a file the store lacks exits 6 storage_missing, and either writes
 nothing. Local assets are listed under local and not fetched: only the machine that made them has
-them. No store named exits 2 storage_unset. Returns fetched and present (paths relative to the
+them. Media to fetch with no store named exits 2 storage_unset. Returns fetched and present (paths relative to the
 target), and local. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "target" },
   async run(args, ctx) {
-    const store = storeOf(ctx);
+    const store = () => storeOf(ctx);
     const { targetDir, profile } = await open(args);
     const assets = restricted(await readLibrary(profile, targetDir));
     const result = fetchFromStore(

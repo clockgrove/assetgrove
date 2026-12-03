@@ -145,8 +145,13 @@ export function remoteKey(url: string): string | undefined {
   return `${host}/${path}`.toLowerCase();
 }
 
-function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = gitReadOnlyEnv()) {
-  return spawnSync("git", args, { cwd, encoding: "utf8", env, maxBuffer: 1 << 28 });
+function git(cwd: string, args: string[]) {
+  return spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    env: gitReadOnlyEnv(),
+    maxBuffer: 1 << 28,
+  });
 }
 
 /** Normalised keys of the settings' `repositories`, so either form of an address matches. */
@@ -265,7 +270,7 @@ const STORE_AUTHOR = [
 ];
 
 function step(cwd: string, args: string[]): string {
-  const result = git(cwd, args, process.env);
+  const result = git(cwd, args);
   if (result.error)
     throw new StorageError("storage_failed", `could not run git: ${result.error.message}`);
   if (result.status !== 0) {
@@ -309,11 +314,15 @@ function objectPath(cache: string, hex: string): string {
 }
 
 /**
- * Copies each file into the store, after checking it matches its recorded sha256 (exit 6
+ * Copies each file into the store (`store` is asked for its address only when there are files), after checking it matches its recorded sha256 (exit 6
  * `storage_checksum` naming the ones that do not), commits and pushes. Returns the sha256 of each
  * file the store did not hold before.
  */
-export function pushToStore(store: string, stateDir: string, files: ResolvedFile[]): string[] {
+export function pushToStore(
+  store: () => string,
+  stateDir: string,
+  files: ResolvedFile[],
+): string[] {
   const missing = files.filter((f) => !existsSync(f.abs)).map((f) => f.abs);
   if (missing.length > 0) {
     throw new StorageError("storage_missing", `media missing here: ${missing.join(", ")}`, missing);
@@ -326,7 +335,8 @@ export function pushToStore(store: string, stateDir: string, files: ResolvedFile
       wrong,
     );
   }
-  const cache = syncStore(store, stateDir);
+  if (files.length === 0) return [];
+  const cache = syncStore(store(), stateDir);
   const added: string[] = [];
   for (const file of files) {
     const target = objectPath(cache, file.sha256);
@@ -355,7 +365,7 @@ export interface FetchResult {
  * exits 6 `storage_missing`; either writes nothing.
  */
 export function fetchFromStore(
-  store: string,
+  store: () => string,
   stateDir: string,
   files: ResolvedFile[],
 ): FetchResult {
@@ -364,7 +374,7 @@ export function fetchFromStore(
   );
   const needed = files.filter((f) => !present.includes(f));
   if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
-  const cache = syncStore(store, stateDir);
+  const cache = syncStore(store(), stateDir);
   const absent = needed.filter((f) => !existsSync(objectPath(cache, f.sha256)));
   if (absent.length > 0) {
     throw new StorageError(

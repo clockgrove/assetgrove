@@ -46,7 +46,7 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 ## Commands
 
 - `storage set <asset> --level <level>` makes the asset's level stricter, lists its files in the card and adds them to the ignore block.
-- `storage push` checks each private asset's files against the card's sha256 and copies the new ones to the store. A file missing here exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, both before the store is touched. No `storage.store` exits 2 `storage_unset`; a failed git step exits 2 `storage_failed`.
+- `storage push` checks each private asset's files against the card's sha256 and copies the new ones to the store. A file missing here exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, both before the store is touched. Private media to push with no `storage.store` exits 2 `storage_unset`; with none, nothing is pushed; a failed git step exits 2 `storage_failed`.
 - `storage fetch` writes the files that are missing here or differ from the card, after checking the store's copy against the card's sha256. A bad or absent copy exits 6 `storage_checksum` or `storage_missing` and writes nothing. Local assets are listed under `local` and not fetched.
 
 A build with access runs `storage fetch` first, then reads the media as usual.

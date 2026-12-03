@@ -598,7 +598,7 @@ MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
 storage push [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Copies each private asset's media to the store the settings' `storage.store` name, as `sha256/<hex>` on its `main` branch, after checking each file against the card's sha256. Local assets are never copied. No store exits 2 `storage_unset`; a missing file exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, a failed git step exits 2 `storage_failed`. Returns `pushed` and `assets`. No model call, no spend.
+Copies each private asset's media to the store the settings' `storage.store` name, as `sha256/<hex>` on its `main` branch, after checking each file against the card's sha256. Local assets are never copied. Files to copy or fetch with no store named exit 2 `storage_unset`; a missing file exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, a failed git step exits 2 `storage_failed`. Returns `pushed` and `assets`. No model call, no spend.
 
 MCP tool: `storage_push`, arguments `target`, `profile`.
 
