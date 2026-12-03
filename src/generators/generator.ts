@@ -152,6 +152,24 @@ export interface KindProposeInput extends KindImportInput {
   output: MediaOutput;
 }
 
+/** Labels a model proposed for a staged candidate, for a person to confirm at pick. */
+export interface KindProposedLabels {
+  /** What `pick --labels` takes, written beside the candidate as `labels.json`. */
+  labels: unknown;
+  /** What the model proposed, in a sentence. */
+  reason: string;
+}
+
+/** Labels a person confirms at pick (`pick --labels <file>`), for the candidate they pick. */
+export interface KindConfirmLabelsInput {
+  /** The candidate's output fields, as staged. */
+  fields: Record<string, unknown>;
+  /** The file's JSON, as the person left it. */
+  labels: unknown;
+  /** The project's tile kinds, from the vocabulary that holds for the target; read when called. */
+  tileKinds(): readonly string[];
+}
+
 /** What a kind read from a file (spec fields), and why a person must confirm it. */
 export interface KindRead {
   read: Record<string, unknown>;
@@ -216,6 +234,20 @@ export interface Generator {
    * imports cleanly by the spec; it stages nothing.
    */
   proposeImport?(input: KindProposeInput, call: Caller): Promise<KindRead>;
+  /**
+   * What a model proposes from a generated candidate's output (a tile sheet's cell labels), for a
+   * person to confirm at pick. Stage calls it once per candidate that passes QA, through the
+   * candidate's `Caller`, so its calls belong in the kind's `planCandidate`, and writes `labels`
+   * beside the candidate as `c<n>-<kind>/labels.json`. Absent: stage proposes nothing.
+   */
+  proposeLabels?(input: KindProposeInput, call: Caller): Promise<KindProposedLabels>;
+  /**
+   * The output fields a person's labels become, confirmed at pick (`pick --labels <file>`): a
+   * generated tile sheet's cell labels, which its `generate` proposed beside the candidate. Checks
+   * them against the candidate's fields and throws `InputError` for labels it cannot take. Absent:
+   * the kind takes no labels at pick.
+   */
+  confirmLabels?(input: KindConfirmLabelsInput): Record<string, unknown>;
   /**
    * The QA checks the kind declares: every check its reasons name. Core runs those with a `run` on
    * each candidate after `generate`. Absent: none, so every reason the kind returns is undeclared.

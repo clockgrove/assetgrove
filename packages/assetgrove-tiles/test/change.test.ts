@@ -83,7 +83,7 @@ export default {
 /** Stages and picks the asset, then asks for a change to cell 5; returns the change's outcome. */
 async function change(name: string, edited: Uint8Array) {
   project.writeSettings(
-    { roles: { image: route, decisions: route, edit: route } },
+    { roles: { image: route, decisions: route, edit: route, vision: route } },
     { attended: true },
   );
   const write = (file: string, content: string) => {

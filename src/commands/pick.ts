@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
@@ -22,6 +23,9 @@ import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
 import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
 import { readRun } from "../loop.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
+import type { ExtensionRegistry } from "../extensions/registry.ts";
+import { loadVocabulary, tileKinds } from "../library/labels.ts";
 import { isTurnaroundRun, pickTurnaround, readTurnaround } from "../turnaround.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -41,6 +45,26 @@ interface PickArgs {
   profile?: string;
   duplicate?: "existing-version" | "keep-separate" | "exit";
   existingVersion?: string;
+  /** A JSON file of labels a person confirms for the named candidate (a generated tile sheet's). */
+  labels?: string;
+}
+
+/** The labels file a pick names, read as JSON. */
+async function readLabels(path: string): Promise<{ file: string; labels: unknown }> {
+  const file = resolve(path);
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    throw new InputError(
+      `--labels ${path} cannot be read: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  try {
+    return { file, labels: JSON.parse(text) as unknown };
+  } catch {
+    throw new InputError(`--labels ${path} is not JSON`);
+  }
 }
 
 /**
@@ -69,6 +93,9 @@ export async function pickRequest(
     throw new InputError("--duplicate must be existing-version, keep-separate or exit");
   const runDir = resolve(args.run);
   if (isTurnaroundRun(runDir)) return turnaroundPickRequest(args, runDir);
+  if (args.labels !== undefined && args.candidate === undefined)
+    throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
+  const labels = args.labels === undefined ? undefined : await readLabels(args.labels);
   if (args.target === undefined)
     throw new InputError("--target is required: the directory to write into");
   const target = args.target;
@@ -161,6 +188,8 @@ export async function pickRequest(
     inputs: { candidates: digestOf(run.candidates.map((c) => ({ id: c.id, sha256: c.sha256 }))) },
     target: resolve(target),
     candidate: args.candidate ?? null,
+    // The labels as the person confirms them, so changed labels are a new request.
+    ...(labels !== undefined && { labels }),
     ...(terms.length > 0 && { terms }),
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
@@ -215,6 +244,7 @@ export async function pickRequest(
         ? `pick a candidate of run ${run.runId} into ${body.target}`
         : `pick candidate ${args.candidate} of run ${run.runId} into ${body.target}`) +
       replacing +
+      (labels === undefined ? "" : `, with the labels in ${labels.file}`) +
       (duplicates.length === 0
         ? ""
         : `; exact matches: ${duplicates.map((m) => `${m.candidate}: ${m.assetId} version ${m.version}`).join(", ")}; outcome ${args.duplicate ?? "decision-required"}`) +
@@ -226,6 +256,7 @@ export async function pickRequest(
       candidates: ids,
       ...(previews.length > 0 && { previews }),
       ...(args.candidate !== undefined && { candidate: args.candidate }),
+      ...(labels !== undefined && { labels }),
       target: body.target,
       ...(current.sha256 !== undefined && {
         replaces: { assetId: current.assetId, version: current.version, sha256: current.sha256 },
@@ -256,6 +287,8 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
     throw new InputError("--duplicate and --existing-version do not apply to a turnaround run");
   if (args.profile !== undefined)
     throw new InputError("--profile does not apply to a turnaround run: it has no target profile");
+  if (args.labels !== undefined)
+    throw new InputError("--labels does not apply to a turnaround run");
   const record = await readTurnaround(runDir);
   const passing = record.candidates.filter((c) => c.passed);
   const ids = passing.map((c) => c.id);
@@ -335,6 +368,10 @@ mode, bound to the candidate, outcome and complete match set. Declining writes n
 Intake provides the same read-only check for an incoming file. Repeated picks of this run complete normally.
 A candidate marked as model-made by another tool, with a record of no calls, is named in the
 confirmation: Assetgrove checked no licence grant for it.
+--labels <file> confirms labels for the named candidate (a generated tile sheet's proposal,
+c<n>-<kind>/labels.json, as is or corrected): its kind checks them, the confirmation shows them and
+its digest covers them, they need a person even in headless mode, and the hand-off gets them as
+output fields. A pick without --labels carries none.
 Then writes the chosen candidate and its manifest into the target with review pending, and the
 library under one lock (docs/library.md): the version into <assetId>.review.json with the candidate's
 annotations, the card <assetId>.md, index.md from the library root down and a log.md line (unless
@@ -383,6 +420,12 @@ A human runs pick; agents never do.`,
         type: "string",
         description: "the directory to write into",
         placeholder: "<target directory>",
+      },
+      labels: {
+        type: "string",
+        description:
+          "a JSON file of labels to confirm for the candidate (a generated tile sheet's c<n>-<kind>/labels.json, corrected as needed); needs a person",
+        placeholder: "<labels.json>",
       },
       profile: {
         type: "string",
@@ -447,14 +490,18 @@ A human runs pick; agents never do.`,
         },
         request.summary,
       );
+    const labelled = await confirmedLabels(args, request, ctx.extensions ?? CORE_REGISTRY);
     if (args.duplicate === "exit")
       return {
         exitCode: 0,
         fields: { outcome: "exit", duplicates },
         human: "exited without changing the library",
       };
+    // Labels reach the hand-off only as a person confirmed them: neither headless settings nor
+    // a delegation does.
     const confirmation = await requireConfirmation(request, gateOf(ctx), {
-      person: duplicates !== undefined,
+      person: duplicates !== undefined || labelled !== undefined,
+      undelegated: labelled !== undefined,
     });
     const recheck = await pickRequest(args, undefined, loudness).then(
       (rebuilt) => rebuilt.id,
@@ -492,6 +539,7 @@ A human runs pick; agents never do.`,
       confirmation,
       requireLfs: true,
       replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
+      ...(labelled !== undefined && { fields: labelled }),
     });
     const picked = targetPicked(result, confirmation);
     const human = picked.lines.join("\n");
@@ -513,6 +561,34 @@ A human runs pick; agents never do.`,
     return { exitCode: 0, fields, human };
   },
 });
+
+/**
+ * The output fields the labels a pick request holds become, as the picked candidate's kind checks them
+ * (`confirmLabels`) against the candidate and the tile kinds that hold for the target; undefined
+ * when the pick names none.
+ */
+async function confirmedLabels(
+  args: PickArgs,
+  request: KindRequest,
+  registry: ExtensionRegistry,
+): Promise<Record<string, unknown> | undefined> {
+  const named = request.body["labels"] as { labels: unknown } | undefined;
+  if (named === undefined) return undefined;
+  const run = await readRun(resolve(args.run));
+  const candidate = run.candidates.find((c) => c.id === args.candidate);
+  const kind = registry.kinds.find((k) => k.kind === run.spec.kind);
+  if (candidate === undefined)
+    throw new InputError(`"${args.candidate}" is not a QA-passing candidate of run ${run.runId}`);
+  if (kind?.confirmLabels === undefined)
+    throw new InputError(`kind ${run.spec.kind} takes no labels at pick`);
+  // The labels as the request holds them, so the hand-off gets exactly what the person confirms.
+  const { labels } = named;
+  return kind.confirmLabels({
+    fields: candidate.fields ?? {},
+    labels,
+    tileKinds: () => tileKinds(loadVocabulary(resolve(args.target as string))),
+  });
+}
 
 /** A turnaround pick's result fields and summary lines, as `pick` returns them. */
 export function turnaroundPicked(

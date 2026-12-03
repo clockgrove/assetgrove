@@ -4,7 +4,7 @@ The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile s
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the checks `tiles:grid` and `tiles:animation`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its three checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
 
 ## Install
 
@@ -91,6 +91,7 @@ A cell can carry a kind, whether it is walkable, and whether it draws above or b
 - `cells`: by cell address, each `{ kind, walkable, draw }`. `kind` is one of the project's tile kinds (`tileKinds` in the nearest `.assetgrove/labels.json` at or above the `--profile` file's directory, else `ground`, `wall`, `object`, `water`), `walkable` a boolean (`false` is blocked) and `draw` `above` or `below`. Not every cell needs a label. An address outside the grid, a later frame of an animated tile (its first frame carries the tile's label), or a kind outside the project's, is refused `invalid_input`.
 - `grid`: the cell size, margin and spacing the labels were confirmed on. A re-import of the sheet carries the labels while these match `fields.grid`, even when the pixels changed; with another grid the cells moved, and the import is refused `invalid_input`: propose again.
 - `assetgrove import --spec <spec.json> --propose-labels` (with the other import options) makes one paid `tiles:labels` call (role `vision`) once the sheet imports cleanly by the spec. It proposes labels for the drawn cells only, stages nothing and exits 0 with `fields.read.cellLabels` for the person to confirm. A spec's import without labels and without `--propose-labels` reads no vocabulary.
+- A generated `tiles:terrain` or `tiles:objects` candidate gets labels proposed at stage: one planned `tiles:labels` call (role `vision`) per candidate that passes QA, in the forecast, written as `c<n>-tiles-terrain/labels.json` (`c<n>-tiles-objects/labels.json`) beside the candidate. A person confirms them, correcting the file first if needed, with `assetgrove pick --run <run> --candidate c<n> --target <dir> --labels <file>`, which needs a person's confirmation even under headless settings. Picked without `--labels`, the sheet carries no labels.
 - The labels ride in the candidate's `output.fields.cellLabels`, and the Godot pack's `godot:tile-set` writes them as custom data and whole-cell collision on each tile.
 
 ## The `tiles:objects` kind: generated object tiles
@@ -244,7 +245,7 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 ## Routing
 
-Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]` and `routes["tiles:seams"]` choose the route. Without them the roles `image` and `decisions` do. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
+Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]` choose the route. Without them the roles `image`, `decisions` and `vision` do; a generated sheet's stage is refused without a route for `tiles:labels`. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
 
 ## Limits
 

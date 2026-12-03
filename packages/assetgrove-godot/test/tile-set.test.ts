@@ -71,7 +71,7 @@ function settings() {
   project.writeSettings({
     extensions: [GODOT_PACK, TILES_PACK],
     extensionSettings: { [GODOT_PACK]: { godot: GODOT } },
-    roles: { image: route, decisions: route },
+    roles: { image: route, decisions: route, vision: route },
     commands: { approved },
   });
 }
@@ -108,8 +108,8 @@ async function approving(args: string[]): Promise<CliResult> {
 }
 
 let handoffs = 0;
-/** Stages `atlas` as the `grass-dirt` tile set and picks it into the project. */
-async function handOff(atlas: Uint8Array): Promise<CliResult> {
+/** Stages `atlas` by `spec`, the model labelling its cells by `labels`; returns the run directory. */
+async function stageAtlas(atlas: Uint8Array, spec = "spec.json", labels = "{}"): Promise<string> {
   const n = ++handoffs;
   const script = join(stage, `script-${n}.mjs`);
   writeFileSync(
@@ -117,18 +117,23 @@ async function handOff(atlas: Uint8Array): Promise<CliResult> {
     `const bytes = Buffer.from(${JSON.stringify(Buffer.from(atlas).toString("base64"))}, "base64");
 export default {
   image: () => ({ images: [{ mediaType: "image/png", bytes }] }),
-  vision: () => ({ text: "{}" }),
+  vision: () => ({ text: ${JSON.stringify(labels)} }),
   decide: () => ({ answer: { type: "boolean", probability: 0.9 } }),
 };
 `,
   );
   const staged = await approving([
-    ...["stage", "--spec", join(stage, "spec.json"), "--bible", join(stage, "BIBLE.md")],
+    ...["stage", "--spec", join(stage, spec), "--bible", join(stage, "BIBLE.md")],
     ...["--profile", join(stage, "profile.json"), "--runs", join(stage, `runs-${n}`)],
     ...["--candidates", "1", "--provider-script", script, "--json"],
   ]);
   assert.equal(staged.code, 0, staged.stderr + staged.stdout);
-  const runDir = String(staged.json?.["runDir"]);
+  return String(staged.json?.["runDir"]);
+}
+
+/** Stages `atlas` as the `grass-dirt` tile set and picks it into the project. */
+async function handOff(atlas: Uint8Array): Promise<CliResult> {
+  const runDir = await stageAtlas(atlas);
   return approving([
     "pick",
     "--run",
@@ -1058,4 +1063,71 @@ test("a re-hand-off whose smaller grid leaves owned tiles outside it is a confli
       return true;
     },
   );
+});
+
+test("a generated sheet's labels reach Godot only as a person corrected and confirmed them at pick", async (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const spec = { kind: "tiles:terrain", assetId: "meadow" };
+  writeFileSync(
+    join(stage, "meadow.json"),
+    JSON.stringify({ ...spec, fields: { terrains: { lower: "dirt", upper: "grass" } } }),
+  );
+  const ground = { kind: "ground", walkable: true, draw: "below" };
+  const proposal = JSON.stringify({ cells: { r0c0: ground, r0c1: ground } });
+  const shown: unknown[] = [];
+  /** Picks a staged meadow; a pick with labels is confirmed first by a person at a terminal. */
+  const pickMeadow = async (runDir: string, labels?: string) => {
+    const args = ["pick", "--run", runDir, "--candidate", "c1", "--target", project.dir];
+    if (labels !== undefined) {
+      args.push("--labels", labels);
+      // Headless settings do not confirm labels: the pick waits for a person.
+      const asked = await project.cli([...args, "--json"]);
+      assert.equal(asked.code, 8, asked.stderr + asked.stdout);
+      const { id } = (asked.json!["error"] as { confirmation: { id: string } }).confirmation;
+      const confirmed = await project.run(
+        "confirm",
+        { id },
+        { confirm: (request) => (shown.push(request.details["labels"]), true) },
+      );
+      assert.equal(confirmed.exitCode, 0, JSON.stringify(confirmed.error) + confirmed.human);
+    }
+    const picked = await approving([...args, "--json"]);
+    assert.equal(picked.code, 0, picked.stderr + picked.stdout);
+  };
+  let reads = 0;
+  const read = () =>
+    godotScript(
+      `meadow-${++reads}.gd`,
+      `extends SceneTree
+func _initialize():
+\tvar ts = load("res://tiles/meadow.tres") as TileSet
+\tvar source = ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource
+\tprint("LAYERS ", ts.get_custom_data_layers_count(), " ", ts.get_physics_layers_count())
+\tfor x in 2:
+\t\tvar data = source.get_tile_data(Vector2i(x, 0), 0)
+\t\tif ts.get_custom_data_layers_count() > 0:
+\t\t\tprint("TILE ", x, " ", data.get_custom_data("kind"), " ", data.get_custom_data("walkable"), " ", data.get_collision_polygons_count(0))
+\tquit()
+`,
+    );
+
+  // Picked without --labels, the proposal staged beside the candidate reaches nothing.
+  const unconfirmed = await stageAtlas(cornerAtlas(TILE, LOWER, UPPER), "meadow.json", proposal);
+  await pickMeadow(unconfirmed);
+  assert.match(read(), /^LAYERS 0 0$/m);
+
+  // The person corrects r0c1 in the staged proposal and confirms it with the pick.
+  const runDir = await stageAtlas(cornerAtlas(TILE, UPPER, LOWER), "meadow.json", proposal);
+  const file = join(runDir, "c1-tiles-terrain", "labels.json");
+  const labels = JSON.parse(readFileSync(file, "utf8"));
+  assert.deepEqual(labels.cells, { r0c0: ground, r0c1: ground });
+  labels.cells.r0c1 = { kind: "water", walkable: false, draw: "below" };
+  writeFileSync(file, JSON.stringify(labels));
+  await pickMeadow(runDir, file);
+  // The person's confirmation showed the labels as corrected.
+  assert.deepEqual(shown, [{ file, labels }]);
+  const labelled = read();
+  assert.match(labelled, /^LAYERS 3 1$/m);
+  assert.match(labelled, /^TILE 0 ground true 0$/m);
+  assert.match(labelled, /^TILE 1 water false 1$/m);
 });

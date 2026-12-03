@@ -384,6 +384,8 @@ export type {
   KindCheckInput,
   KindImport,
   KindImportInput,
+  KindConfirmLabelsInput,
+  KindProposedLabels,
   KindProposeInput,
   KindRead,
   PlannedCall,

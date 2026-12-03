@@ -30,7 +30,7 @@ Name the two terrains in the spec, `lower` and `upper`:
 }
 ```
 
-Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. The output is one image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table. The pack generates with one `tiles:atlas` call (role `image`) given a template reference: the cell table drawn in dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. It scales the image to fit `4 * tileSize` square, centred, and applies the profile's alpha and colour rule. Routes: settings `routes["tiles:atlas"]` and `routes["tiles:seams"]`, else roles `image` and `decisions`.
+Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. The output is one image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table. The pack generates with one `tiles:atlas` call (role `image`) given a template reference: the cell table drawn in dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. It scales the image to fit `4 * tileSize` square, centred, and applies the profile's alpha and colour rule. Routes: settings `routes["tiles:atlas"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]`, else roles `image`, `decisions` and `vision`.
 
 ## Make object tiles
 
@@ -40,7 +40,7 @@ Nine unrelated objects for a top-down or isometric game, one per cell, as one sh
 { "kind": "tiles:objects", "assetId": "garden-things", "fields": { "objects": ["a wooden crate", "a clay pot", "a round bush", "a grey rock", "a tree stump", "a signpost", "a log", "a flower bed", "a lantern"] } }
 ```
 
-Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`. One `tiles:objects` call (role `image`) draws them on a flat `#ff00ff` background; the background is made transparent, the sheet fitted to 3 × 3 cells of `tileSize` (layout `none`, so the Godot tile-set export takes it) and the profile's alpha and colour rule applied. `tiles:grid` (every cell drawn), `tiles:palette` and `tiles:in-cell` filter it. For pixel art, put the look in the bible's style notes and use a palette profile. Route: settings `routes["tiles:objects"]`, else role `image`.
+Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`. One `tiles:objects` call (role `image`) draws them on a flat `#ff00ff` background; the background is made transparent, the sheet fitted to 3 × 3 cells of `tileSize` (layout `none`, so the Godot tile-set export takes it) and the profile's alpha and colour rule applied. `tiles:grid` (every cell drawn), `tiles:palette` and `tiles:in-cell` filter it. For pixel art, put the look in the bible's style notes and use a palette profile. Routes: settings `routes["tiles:objects"]` and `routes["tiles:labels"]`, else roles `image` and `vision`.
 
 - Nine objects, no other count: another is refused at plan (exit 2 `invalid_input`). For more, make more sheets.
 - This shape is the one qualified on real routes: `openai/gpt-image-2` (the `image` default) and `bfl/flux-2-pro`, at 16 px cells. On another model or cell size it is unmeasured; the checks still filter what misses the grid.
@@ -73,6 +73,7 @@ A `tiles:sheet` cell can carry a kind, whether it is walkable, and whether it dr
 
 - `kind` is one of the project's tile kinds: `ground`, `wall`, `object`, `water` by default, or `tileKinds` in the nearest `.assetgrove/labels.json` at or above the `--profile` file's directory (keep the profile in the project). Any other kind is refused `invalid_input`, as is an address outside the grid or on an animated tile's later frame (label its first frame).
 - `assetgrove import --spec <spec.json> --sheet <file> --propose-labels` (with the other import options) asks a model once (`tiles:labels`, role `vision`, paid) to label the drawn cells from the image. It stages nothing and exits 0 with `fields.read.cellLabels`. Show the proposal to the person; once they confirm it, write it into the spec as `fields.cellLabels` and import again. Never confirm it yourself.
+- A generated `tiles:terrain` or `tiles:objects` candidate gets labels proposed at stage: one planned `tiles:labels` call (role `vision`) per candidate, in the forecast, written as `c<n>-tiles-terrain/labels.json` (`c<n>-tiles-objects/labels.json`) beside the candidate. Show them to the person; once they confirm them, correcting the file first if needed, pick with `assetgrove pick --run <run> --candidate c<n> --target <dir> --labels <file>`. That needs a person's confirmation even under headless settings; never confirm it yourself. Picked without `--labels`, the sheet carries no labels.
 - `cellLabels.grid` is the grid the labels were confirmed on. A re-import of the sheet carries the labels while the cell size, margin and spacing are unchanged, even if the pixels changed; with another grid it is refused `invalid_input`: propose again.
 - The Godot tile-set preset writes the labels into the tile set.
 

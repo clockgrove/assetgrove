@@ -16,6 +16,7 @@ import type {
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
 import { CORNER16_TABLE, classMismatches, corner16Grid, templateAtlas } from "./corner16.ts";
+import { LABELS_OPERATION, generatedSheetLabels } from "./labels.ts";
 import { CORNER16_LAYOUT, autotileOf, cellBox, emptyCells, sheetSize } from "./sheet.ts";
 import type { Pixels, Sheet } from "./sheet.ts";
 
@@ -331,7 +332,11 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
 
   return {
     kind: TILES_KIND,
-    operations: { [ATLAS_OPERATION]: "image", [SEAMS_OPERATION]: "decisions" },
+    operations: {
+      [ATLAS_OPERATION]: "image",
+      [SEAMS_OPERATION]: "decisions",
+      [LABELS_OPERATION]: "vision",
+    },
     profileSchema,
     specSchema,
     checks: [gridCheck, classUniformityCheck, seamQualityCheck],
@@ -343,8 +348,9 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
         if (route === undefined) throw invalidInput(`no route for the ${operation} operation`);
         return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
       };
-      return [plan(ATLAS_OPERATION), plan(SEAMS_OPERATION)];
+      return [plan(ATLAS_OPERATION), plan(SEAMS_OPERATION), plan(LABELS_OPERATION)];
     },
+    ...generatedSheetLabels(z),
     async generate(ctx) {
       const { tileSize } = tilesProfileOf(ctx.profile);
       const terrains = terrainsOf(ctx.spec);

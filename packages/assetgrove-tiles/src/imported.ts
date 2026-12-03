@@ -7,13 +7,11 @@ import { animationCheck } from "./animation.ts";
 import { sheetGridCheck } from "./kind.ts";
 import {
   LABELS_OPERATION,
+  cellLabelsSchema,
+  checkCellLabels,
   drawnCells,
-  gridStatement,
-  labelsPrompt,
-  parseLabels,
-  sheetReference,
+  proposeCellLabels,
 } from "./labels.ts";
-import type { CellLabels } from "./labels.ts";
 import {
   LAYOUTS,
   NO_LAYOUT,
@@ -23,7 +21,6 @@ import {
   gridProblems,
   layoutNamed,
   layoutsFitting,
-  parseCellAddress,
   readGrid,
 } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
@@ -61,24 +58,7 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
             }),
           )
           .optional(),
-        cellLabels: z
-          .strictObject({
-            grid: z.strictObject({
-              cellWidth: z.number().int().min(1),
-              cellHeight: z.number().int().min(1),
-              margin: z.number().int().min(0),
-              spacing: z.number().int().min(0),
-            }),
-            cells: z.record(
-              z.string(),
-              z.strictObject({
-                kind: z.string(),
-                walkable: z.boolean(),
-                draw: z.enum(["above", "below"]),
-              }),
-            ),
-          })
-          .optional(),
+        cellLabels: cellLabelsSchema(z).optional(),
       })
       .optional(),
   });
@@ -128,12 +108,8 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
       // An animated tile's later frames are no tiles of their own, so only its first is labelled.
       const later = (animations ?? []).flatMap((a) => a.frames.slice(1));
       const drawn = drawnCells(grid, [...empty, ...later]);
-      const reply = await call.vision(LABELS_OPERATION, labelsPrompt(grid, drawn, tileKinds), [
-        sheetReference(output.bytes, output.mediaType, output.extension),
-      ]);
-      const cells = parseLabels(reply, drawn, tileKinds);
-      const proposed = Object.keys(cells).length;
-      const labels: CellLabels = { grid: gridStatement(grid), cells };
+      const labels = await proposeCellLabels(call, output, grid, drawn, tileKinds);
+      const proposed = Object.keys(labels.cells).length;
       return {
         read: { cellLabels: labels },
         reason: `the model proposed labels for ${proposed} of ${drawn.length} drawn cells; confirm them by stating read.cellLabels as fields.cellLabels in the spec, then import again`,
@@ -185,30 +161,11 @@ export function tilesSheetKind(context: ExtensionContext): AssetKind {
       const autotile = autotileOf(layout);
       const labels = parsed.data.fields?.cellLabels;
       if (labels !== undefined) {
-        const held = gridStatement(grid);
-        const moved = (Object.keys(held) as (keyof typeof held)[]).filter(
-          (field) => labels.grid[field] !== held[field],
-        );
-        if (moved.length > 0)
-          throw invalidInput(
-            `fields.cellLabels were confirmed on another grid (${moved.join(", ")} differ): the cells moved, so propose the labels again with --propose-labels`,
-          );
-        const tileKinds = projectKinds();
         const later = (parsed.data.fields?.animations ?? []).flatMap((a) => a.frames.slice(1));
-        for (const [address, { kind }] of Object.entries(labels.cells)) {
-          if (parseCellAddress(address, grid) === undefined)
-            throw invalidInput(
-              `fields.cellLabels names ${address}, which is not a cell of the grid`,
-            );
-          if (later.includes(address))
-            throw invalidInput(
-              `fields.cellLabels names ${address}, a later frame of an animated tile: label its first frame`,
-            );
-          if (!tileKinds.includes(kind))
-            throw invalidInput(
-              `fields.cellLabels gives ${address} the kind "${kind}", which is not a tile kind of the project (${tileKinds.join(", ")})`,
-            );
-        }
+        checkCellLabels(labels, grid, later, projectKinds(), {
+          what: "fields.cellLabels",
+          again: "propose the labels again with --propose-labels",
+        });
       }
       const { threshold } = raster.resolveStyle(profile.style, []).alpha;
       const { animations } = parsed.data.fields ?? {};
