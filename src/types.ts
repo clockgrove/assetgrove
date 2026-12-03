@@ -185,6 +185,8 @@ export interface SpriteCamera {
 }
 
 export interface TargetProfile {
+  /** Which forms 2D outputs are delivered in, and the KTX2 settings (docs/handoff.md). */
+  textures?: import("zod").input<typeof import("./image/ktx2.ts").texturesSchema>;
   rules?: import("./project-rules.ts").ProjectRule[];
   /** What a release delivery must meet beyond selecting no placeholder (docs/target-profile.md). */
   release?: import("./release-policy.ts").ReleasePolicy;

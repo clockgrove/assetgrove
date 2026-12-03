@@ -27,6 +27,7 @@ import {
   readMarkedModels,
 } from "../../metadata.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
+import { ktx2Problem, ktx2Texture, texturesOf } from "../../image/ktx2.ts";
 import { callsSha256 } from "../../library/canonical.ts";
 import { lookup } from "../../template.ts";
 import type { Provenance } from "../../types.ts";
@@ -46,6 +47,11 @@ const options = z.strictObject({
     ),
   maxSize: z.number().int().positive().default(2048),
   padding: z.number().int().nonnegative().default(2),
+  formats: z
+    .array(z.enum(["png", "ktx2"]))
+    .min(1)
+    .refine((f) => new Set(f).size === f.length, { message: "must not repeat a format" })
+    .default(["png"]),
 });
 type Options = z.infer<typeof options>;
 
@@ -73,6 +79,10 @@ const pixelHash = (r: Raster) =>
 const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 const frameName = (id: string, i: number) => `${id}_${String(i).padStart(3, "0")}`;
 const pageOf = (index: string, n: number) => `${index.slice(0, -".json".length)}-${n}.png`;
+const ktx2PageOf = (index: string, n: number) => pageOf(index, n).replace(/\.png$/, ".ktx2");
+/** The page the index's `image` names: the PNG when delivered, else the KTX2. */
+const imageOf = (index: string, n: number, formats: readonly string[]) =>
+  posix.basename(formats.includes("png") ? pageOf(index, n) : ktx2PageOf(index, n));
 
 function crop(src: Raster, x: number, y: number, w: number, h: number): Raster {
   const out = createRaster(w, h);
@@ -151,6 +161,7 @@ const indexDoc = z.object({
   textures: z.array(
     z.object({
       image: z.string(),
+      ktx2: z.string().optional(),
       size: z.object({ w: z.number().int(), h: z.number().int() }),
       frames: z.array(
         z.object({
@@ -210,8 +221,8 @@ function safeJson(bytes: Uint8Array): unknown {
 async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<Sprite[]> {
   const byName = new Map<string, Frame>();
   const pages: Array<{ path: string; bytes: Uint8Array; names: string[] }> = [];
-  for (const texture of doc.textures) {
-    const path = posix.join(posix.dirname(index), texture.image);
+  for (const [n, texture] of doc.textures.entries()) {
+    const path = pageOf(index, n);
     const bytes = await read(path);
     let page: Raster;
     try {
@@ -318,43 +329,48 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     }
     const provenance = lookup(ctx.context, "provenance") as Provenance | undefined;
     const files: PresetFile[] = [];
-    const textures = packer.bins.map((bin, n) => {
+    const settings = texturesOf(ctx.profile as { textures?: unknown }).ktx2;
+    const pages: Array<{ bin: (typeof packer.bins)[number]; n: number }> = [];
+    for (const [n, bin] of packer.bins.entries()) {
       const page = createRaster(bin.width, bin.height);
       for (const r of bin.rects) paste(page, r.data.frame.pixels, r.x, r.y);
       // A page of this hand-off's sprite alone carries its mark; a shared page carries every
       // sprite's source type combined and their models.
       const on = [...new Set(bin.rects.map((r) => r.data.sprite))];
-      const path = pageOf(opts.index, n);
-      if (on.length === 1 && on[0] === mine) {
-        files.push({
-          path,
-          content: embedDigitalSourceType(
-            encodePng(page),
-            "image/png",
-            mine.source.digitalSourceType,
-            {
+      const alone = on.length === 1 && on[0] === mine;
+      const mark = {
+        digitalSourceType: combineDigitalSourceTypes(on.map((s) => s.source.digitalSourceType)),
+        models: [...new Set(on.flatMap((s) => s.source.models))].sort(),
+      };
+      const embed = (bytes: Uint8Array, mediaType: string) =>
+        alone
+          ? embedDigitalSourceType(bytes, mediaType, mine.source.digitalSourceType, {
               models: mine.source.models,
               ...(provenance && { callsSha256: callsSha256(provenance) }),
-            },
-          ),
-        });
-      } else {
-        const mark = {
-          digitalSourceType: combineDigitalSourceTypes(on.map((s) => s.source.digitalSourceType)),
-          models: [...new Set(on.flatMap((s) => s.source.models))].sort(),
-        };
-        files.push({
-          path,
-          content: embedDigitalSourceType(encodePng(page), "image/png", mark.digitalSourceType, {
-            models: mark.models,
-          }),
-          mark,
-        });
+            })
+          : embedDigitalSourceType(bytes, mediaType, mark.digitalSourceType, {
+              models: mark.models,
+            });
+      files.push({
+        path: pageOf(opts.index, n),
+        content: embed(encodePng(page), "image/png"),
+        ...(!alone && { mark }),
+      });
+      if (opts.formats.includes("ktx2")) {
+        const path = ktx2PageOf(opts.index, n);
+        const { bytes } = await ktx2Texture(path, page, settings);
+        files.push({ path, content: embed(bytes, "image/ktx2"), ...(!alone && { mark }) });
       }
+      pages.push({ bin, n });
+    }
+    const textures = pages.map(({ bin, n }) => {
       const order = (r: (typeof bin.rects)[number]) =>
         sprites.indexOf(r.data.sprite) * 1e6 + r.data.sprite.frames.indexOf(r.data.frame);
       return {
-        image: posix.basename(pageOf(opts.index, n)),
+        image: imageOf(opts.index, n, opts.formats),
+        ...(opts.formats.includes("ktx2") && {
+          ktx2: posix.basename(ktx2PageOf(opts.index, n)),
+        }),
         format: "RGBA8888",
         size: { w: bin.width, h: bin.height },
         scale: 1,
@@ -401,7 +417,7 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     const problems: string[] = [];
     const found = new Map<string, { frame: Frame; texture: number }>();
     for (const [n, texture] of doc.textures.entries()) {
-      const path = posix.join(posix.dirname(file), texture.image);
+      const path = pageOf(file, n);
       const png = await read(path);
       let page: Raster;
       try {
@@ -410,6 +426,25 @@ export const atlasPackPreset: HandoffPreset<Options> = {
       } catch {
         problems.push(`${file} names the page ${path}, which is missing or not a PNG`);
         continue;
+      }
+      const wantImage = imageOf(file, n, opts.formats);
+      if (texture.image !== wantImage)
+        problems.push(`${file} names ${texture.image} as page ${n}, not ${wantImage}`);
+      if (opts.formats.includes("ktx2")) {
+        const ktxPath = ktx2PageOf(file, n);
+        if (texture.ktx2 !== posix.basename(ktxPath))
+          problems.push(`${file} does not name ${posix.basename(ktxPath)} as page ${n}'s ktx2`);
+        const ktx = await read(ktxPath);
+        if (ktx === undefined) problems.push(`${ktxPath} is missing`);
+        else {
+          const problem = await ktx2Problem(
+            ktxPath,
+            ktx,
+            page,
+            texturesOf(ctx.profile as { textures?: unknown }).ktx2,
+          );
+          if (problem !== undefined) problems.push(problem);
+        }
       }
       if (page.width !== texture.size.w || page.height !== texture.size.h) {
         problems.push(

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { InputError } from "./errors.ts";
 import { checkKindLayoutPaths } from "./paths.ts";
 import { refuseSettingsBlocks } from "./shared-settings.ts";
+import { texturesSchema } from "./image/ktx2.ts";
 import type { TargetProfile } from "./types.ts";
 
 import { projectRulesSchema } from "./project-rules.ts";
@@ -54,6 +55,7 @@ const profileSchema = z.strictObject({
   // Checked by its own schema where an audio kind reads it (src/audio/profile.ts).
   audio: section.optional(),
   kinds: z.record(z.string(), section).optional(),
+  textures: texturesSchema.optional(),
   // Each preset's options are checked against its own schema at hand-off (src/handoff/presets).
   library: z
     .strictObject({
