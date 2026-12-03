@@ -65,7 +65,7 @@ export interface VisionRequest {
   providerOptions?: Record<string, Record<string, unknown>>;
   /**
    * Ask for a JSON answer through the provider's JSON response format, where the model supports
-   * it. The answer is still returned as text.
+   * it; the openai-compatible adapter ignores it. The answer is still returned as text.
    */
   json?: true;
 }

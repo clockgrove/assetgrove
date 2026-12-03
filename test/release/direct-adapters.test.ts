@@ -24,6 +24,8 @@ import {
 import type { Routes } from "../../src/routes.ts";
 import { DEFAULT_CAPS } from "../../src/settings.ts";
 import { SpendLedger } from "../../src/spend.ts";
+import type { VisionRequest } from "../../src/gateway/provider.ts";
+import { VercelGateway } from "../../src/gateway/vercel.ts";
 import { writeSettings } from "../fixtures/env.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -246,8 +248,8 @@ test("openai-compatible is paid unless free on loopback, and its structured-outp
   }
 });
 
-test("a vision call that asks for JSON sends the JSON response format and returns a fenced answer as text", async () => {
-  const fenced = '```json\n{"prompt":"a shelter"}\n```';
+/** A loopback server that answers every request with `answer` as JSON, keeping each body. */
+async function answering(answer: object) {
   const bodies: Record<string, unknown>[] = [];
   const server = createServer((req, res) => {
     let raw = "";
@@ -255,37 +257,48 @@ test("a vision call that asks for JSON sends the JSON response format and return
     req.on("end", () => {
       bodies.push(JSON.parse(raw) as Record<string, unknown>);
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          id: "chatcmpl-3",
-          object: "chat.completion",
-          created: 0,
-          model: "local-chat",
-          choices: [
-            { index: 0, message: { role: "assistant", content: fenced }, finish_reason: "stop" },
-          ],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      );
+      res.end(JSON.stringify(answer));
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, bodies, server };
+}
+const fenced = '```json\n{"prompt":"a shelter"}\n```';
+const jsonVision: VisionRequest = { model: "m", prompt: "answer in JSON", images: [], json: true };
+
+test("a gateway vision call that asks for JSON sends the JSON response format and returns a fenced answer as text", async () => {
+  const { url, bodies, server } = await answering({
+    content: [{ type: "text", text: fenced }],
+    finishReason: { unified: "stop", raw: "stop" },
+    usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+  });
   try {
+    const gateway = new VercelGateway({ apiKey: "gateway-test-key-0123", baseURL: `${url}/v4/ai` });
+    assert.equal((await gateway.analyzeImages(jsonVision)).text, fenced);
+    assert.deepEqual(bodies[0]?.["responseFormat"], { type: "json" });
+  } finally {
+    server.close();
+  }
+});
+
+test("an openai-compatible vision call that asks for JSON sends no response format a server could refuse", async () => {
+  const { url, bodies, server } = await answering({
+    id: "chatcmpl-3",
+    object: "chat.completion",
+    created: 0,
+    model: "m",
+    choices: [{ index: 0, message: { role: "assistant", content: fenced }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  });
+  try {
+    const baseURL = `${url}/v1`;
     const { provider } = createProvider(
       "chat",
       { adapter: "openai-compatible", baseURL, free: true },
       { env: {} },
     );
-    const result = await provider.analyzeImages({
-      model: "local-chat",
-      prompt: "answer in JSON",
-      images: [],
-      json: true,
-    });
-    assert.equal(result.text, fenced);
-    const format = bodies[0]?.["response_format"] as { type?: string } | undefined;
-    assert.equal(format?.type, "json_object");
+    assert.equal((await provider.analyzeImages(jsonVision)).text, fenced);
+    assert.equal(bodies[0]?.["response_format"], undefined);
   } finally {
     server.close();
   }

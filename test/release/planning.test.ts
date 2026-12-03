@@ -438,6 +438,11 @@ test("a journaled compiler answer that does not parse is not replayed: the retry
   const created = await withRunScope({ journal: journal() }, () => createPlan(options));
   assert.equal(created.compiler.mode, "llm");
   assert.equal(provider.calls.filter((c) => c.kind === "vision").length, 2);
+  // The refused answer's recorded cost counts against the run beside the new call's.
+  const once = (await create(f, {}, { provider: scripted() })).compiler;
+  const compilerUsd = once.calls.find((c) => c.operation === "compiler")?.costUsd ?? 0;
+  assert.ok(compilerUsd > 0, "a compiler call records a cost");
+  assert.ok(Math.abs(created.compiler.spentUsd - (once.spentUsd + compilerUsd)) < 1e-9);
 });
 
 test("apply sends exact planned inputs and preserves provenance; a plan has no approved field", async () => {
