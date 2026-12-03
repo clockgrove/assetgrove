@@ -4,12 +4,14 @@
  *
  * - `.glb` / `.gltf`: `GLTFLoader`, with `MeshoptDecoder` (EXT_meshopt_compression) and `KTX2Loader`
  *   (KHR_texture_basisu) from the pinned `three` package.
- * - An atlas index (TexturePacker's multi-pack JSON, `textures` an array): `FileLoader`, then every page
+ * - An atlas index (TexturePacker's multi-pack JSON, `textures` an array, one sheet each): `FileLoader`, then every page
  *   each sheet names (`image`, `ktx2`, `repackSource`) with `ImageBitmapLoader` or `KTX2Loader`; every
  *   frame's rectangle must lie inside its page as loaded.
  * - A sprite strip (a PNG beside its `.atlas.json` or `.aseprite.json`): `ImageBitmapLoader`; every frame
  *   inside the image. Any other image or `.ktx2` is loaded as a texture.
  * - Audio: `AudioLoader`, decoded.
+ * - Any other media file (`MEDIA`: WebP, GIF, video, other model formats) is an item no loader here
+ *   loads, so it fails, named.
  *
  * Node has no browser, so what Three.js asks of one is supplied here (docs/decisions.md): a Web `Worker`
  * on `worker_threads` for the Basis transcoder, `createImageBitmap` from core's image decoder (pngjs,
@@ -34,7 +36,13 @@ import { decodeImage } from "../src/image/raster.ts";
 export interface ItemResult {
   /** The item's path relative to the hand-off directory, with `/`. */
   item: string;
-  loader: "GLTFLoader" | "atlas index" | "ImageBitmapLoader" | "KTX2Loader" | "AudioLoader";
+  loader:
+    | "GLTFLoader"
+    | "atlas index"
+    | "ImageBitmapLoader"
+    | "KTX2Loader"
+    | "AudioLoader"
+    | "none";
   ok: boolean;
   /** The loader's error, or the frame or page that failed, when `ok` is false. */
   error?: string;
@@ -48,6 +56,22 @@ const TRANSCODER = pathToFileURL(
 const ITEM_TIMEOUT_MS = 120_000;
 const IMAGES = new Set([".png", ".jpg", ".jpeg"]);
 const AUDIO = new Set([".wav", ".ogg", ".oga", ".opus", ".mp3", ".flac", ".m4a", ".aac"]);
+/** Media no loader here handles: each such file is a failed item, not skipped. */
+const MEDIA = new Set(
+  [
+    ".webp",
+    ".gif",
+    ".bmp",
+    ".tga",
+    ".tif",
+    ".tiff",
+    ".avif",
+    ".exr",
+    ".hdr",
+    ".dds",
+    ".basis",
+  ].concat([".mp4", ".webm", ".mov", ".fbx", ".obj", ".dae", ".usdz", ".blend"]),
+);
 
 /** The Web Worker API on `worker_threads`, for KTX2Loader's transcoder pool (a `blob:` URL script). */
 class BlobWorker extends EventTarget {
@@ -257,7 +281,7 @@ export async function loadHandoff(dir: string): Promise<ItemResult[]> {
             }
             frames += sheet.frames?.length ?? 0;
           }
-          const detail = { pages: pages.length, frames };
+          const detail = { sheets: index.textures.length, pages: pages.length, frames };
           return outside.length > 0
             ? { ok: false, error: outside.join("; "), detail }
             : { ok: true, detail };
@@ -277,7 +301,24 @@ export async function loadHandoff(dir: string): Promise<ItemResult[]> {
         path,
         loader: "GLTFLoader",
         load: async () => {
-          const { scene, animations } = await gltf.loadAsync(url(path));
+          const { scene, animations, parser } = await gltf.loadAsync(url(path));
+          // GLTFLoader resolves a scene without a texture that failed (it only logs), so every texture
+          // the file declares must have loaded; the image loader's error is kept in its source cache.
+          const declared = (parser.json as { textures?: unknown[] }).textures?.length ?? 0;
+          const loaded = await Promise.all(
+            Array.from({ length: declared }, (_, i) => parser.getDependency("texture", i)),
+          );
+          const missing = loaded.flatMap((t, i) => (t ? [] : [i]));
+          if (missing.length > 0) {
+            const cache = (parser as unknown as { sourceCache: Record<string, Promise<unknown>> })
+              .sourceCache;
+            const errors = (await Promise.allSettled(Object.values(cache))).flatMap((r) =>
+              r.status === "rejected" ? [message(r.reason)] : [],
+            );
+            throw new Error(
+              `texture ${missing.join(", ")} did not load: ${errors.join("; ") || "no error given"}`,
+            );
+          }
           let meshes = 0;
           const textures = new Set<unknown>();
           scene.traverse((o) => {
@@ -329,6 +370,12 @@ export async function loadHandoff(dir: string): Promise<ItemResult[]> {
             },
           };
         },
+      });
+    } else if (MEDIA.has(ext)) {
+      items.push({
+        path,
+        loader: "none",
+        load: async () => ({ ok: false, error: `no Three.js loader here loads ${ext} files` }),
       });
     }
   }

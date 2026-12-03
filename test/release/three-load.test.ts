@@ -48,7 +48,7 @@ async function syntheticHandoff(): Promise<string> {
     textures: { formats: ["png", "ktx2"] },
     handoff: [
       { preset: "atlas-json", options: {} },
-      { preset: "atlas-pack", options: { maxSize: 64, formats: ["png", "ktx2"] } },
+      { preset: "atlas-pack", options: { maxSize: 32, formats: ["png", "ktx2"] } },
     ],
   } as never);
   delete profile.validator;
@@ -103,24 +103,30 @@ test("every item of a synthetic hand-off loads with Three.js's loaders", async (
       ["orb.glb", "GLTFLoader"],
     ],
   );
-  assert.deepEqual(results.find((r) => r.item === "orb.glb")?.detail, {
-    meshes: 1,
-    textures: 1,
-    animations: 0,
-  });
-  assert.deepEqual(results.find((r) => r.item === "atlas/sprites.json")?.detail, {
-    pages: 2,
-    frames: 4,
-  });
+  assert.deepEqual(
+    ["orb.glb", "atlas/sprites.json"].map((item) => results.find((r) => r.item === item)?.detail),
+    [
+      { meshes: 1, textures: 1, animations: 0 },
+      { sheets: 4, pages: 8, frames: 4 },
+    ], // 4 sheets: multi-pack
+  );
 });
 
 test("an item that does not load fails, named with the loader's error", async () => {
   const dir = await syntheticHandoff();
-  await writeFile(join(dir, "orb.glb"), "not a model");
-  const [result] = (await loadHandoff(dir)).filter((r) => !r.ok);
-  assert.equal(result?.item, "orb.glb");
-  assert.equal(result?.loader, "GLTFLoader");
-  assert.ok(result?.error);
+  await writeFile(join(dir, "old.glb"), Buffer.from("glTF\x01\0\0\0\0\0\0\0", "latin1"));
+  await writeFile(join(dir, "extra.webp"), "");
+  const glb = await readFile(join(dir, "orb.glb"));
+  const ktx2 = glb.indexOf("\xabKTX 20\xbb", 0, "latin1"); // the KTX2 texture's payload, not its header
+  await writeFile(join(dir, "orb.glb"), glb.fill(0, ktx2 + 80, ktx2 + 380));
+  assert.deepEqual(
+    (await loadHandoff(dir)).filter((r) => !r.ok).map((r) => [r.item, r.loader, r.error]),
+    [
+      ["extra.webp", "none", "no Three.js loader here loads .webp files"],
+      ["old.glb", "GLTFLoader", "THREE.GLTFLoader: Legacy binary file detected."],
+      ["orb.glb", "GLTFLoader", "texture 0 did not load: Invalid typed array length: -1"],
+    ],
+  );
 });
 
 test("an atlas frame outside its page fails the index", async () => {
