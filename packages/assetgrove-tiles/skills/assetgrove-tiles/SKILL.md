@@ -45,7 +45,7 @@ A sheet a person bought or drew is the kind `tiles:sheet`, imported with `assetg
 - Declare the layout as `fields.layout` (`corner-16`, `blob-47`, `side-16`, `corner-16-2x2` or `none`); a declared layout is used as stated. If it is left out and the grid's columns × rows fit terrain layouts, the import stages nothing and exits 2 `invalid_input` with `fields.read.layouts`, the fitting names. Show them to the person; once they say which one the sheet is (or `none`), write it as `fields.layout` and import again. Never pick one for them. A grid that fits none imports as `none`.
 - `fields.terrains` `{ lower, upper }` is optional and recorded as given.
 - `--origin` must be third-party: `source` the supplier, `evidence` the evidence of purchase, `terms` the licence terms as the person read them (core's sheet-import docs, Declared origins). Never invent them.
-- `tiles:grid` runs on the import; a failure refuses it (exit 2), naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`; one the layout's autotile table needs is refused.
+- `tiles:grid` runs on the import; a failure refuses it (exit 2), naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`; one the layout's autotile table needs is refused; a cell the table marks optional (`?`, the blank spare of `blob-47` and `corner-16-2x2`) may be empty.
 - Never `stage` a `tiles:sheet` spec: it is refused.
 
 ## The sheet

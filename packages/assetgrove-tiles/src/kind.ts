@@ -65,8 +65,8 @@ function reference(role: string, path: string, bytes: Uint8Array): LoadedReferen
 
 /**
  * The `tiles:grid` check: the sheet is the size its grid says, and no cell is empty where the
- * layout's autotile table needs (an empty cell elsewhere is kept, and said so). `sheetOf` gives the
- * sheet the output is held to.
+ * layout's autotile table needs one (an empty cell elsewhere, an optional one included, is kept, and
+ * said so). `sheetOf` gives the sheet the output is held to.
  */
 export function sheetGridCheck(
   raster: ExtensionContext["raster"],
@@ -101,7 +101,11 @@ export function sheetGridCheck(
             reason: `the sheet is ${shape} (${width} × ${height}), no cell empty`,
           },
         ];
-      const needed = new Set(autotileOf(layout)?.tiles.map((tile) => tile.cell));
+      const needed = new Set(
+        autotileOf(layout)
+          ?.tiles.filter((tile) => tile.optional !== true)
+          .map((tile) => tile.cell),
+      );
       const missing = empty.filter((address) => needed.has(address));
       if (missing.length === 0)
         return [

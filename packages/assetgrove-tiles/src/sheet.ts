@@ -36,7 +36,8 @@ export const AUTOTILE_NEIGHBOURS: Readonly<Record<AutotileMode, readonly string[
 /**
  * A layout fixes the grid shape it names; one without `columns` and `rows` fixes none. `autotile`
  * is its cell table: one string per grid row, one space-separated token per cell,
- * `<centre>/<bits>` (0 the lower terrain, 1 the upper; bits in the mode's neighbour order).
+ * `<centre>/<bits>` (0 the lower terrain, 1 the upper; bits in the mode's neighbour order). A
+ * leading `?` marks a cell the layout may leave blank, a spare the completeness check does not need.
  */
 export interface TileLayout {
   name: string;
@@ -74,7 +75,7 @@ const BLOB47: TileLayout = {
     mode: "corners-and-sides",
     rows: [
       "1/00001000 1/00101000 1/00101010 1/00001010 1/10101011 1/00111010 1/00101110 1/11101010 1/00111000 1/10111110 1/00111110 1/00001110",
-      "1/10001000 1/10101000 1/10101010 1/10001010 1/10111000 1/11111110 1/10111111 1/10001110 1/11111000 1/11101110 0/00000000 1/10101111",
+      "1/10001000 1/10101000 1/10101010 1/10001010 1/10111000 1/11111110 1/10111111 1/10001110 1/11111000 1/11101110 ?0/00000000 1/10101111",
       "1/10000000 1/10100000 1/10100010 1/10000010 1/11101000 1/11111011 1/11101111 1/10001011 1/11111010 1/11111111 1/10111011 1/10001111",
       "1/00000000 1/00100000 1/00100010 1/00000010 1/10101110 1/11100010 1/10100011 1/10111010 1/11100000 1/11100011 1/11101011 1/10000011",
     ],
@@ -106,7 +107,7 @@ const CORNER16_2X2: TileLayout = {
       "1/0010 1/0101 1/1011 1/0011",
       "1/1001 1/0111 1/1111 1/1110",
       "1/0100 1/1100 1/1101 1/1010",
-      "0/0000 1/0001 1/0110 1/1000",
+      "?0/0000 1/0001 1/0110 1/1000",
     ],
   },
 };
@@ -146,11 +147,15 @@ export interface Box {
 /** A cell's stable address, zero-based from the top left: `r1c1` is row 1, column 1. */
 export const cellAddress = ({ column, row }: CellPosition): string => `r${row}c${column}`;
 
-/** One autotile cell: its terrain at the centre and at each neighbour (0 lower, 1 upper). */
+/**
+ * One autotile cell: its terrain at the centre and at each neighbour (0 lower, 1 upper), and
+ * `optional` when the layout may leave it blank.
+ */
 export interface AutotileTile {
   cell: string;
   terrain: 0 | 1;
   peering: Record<string, 0 | 1>;
+  optional?: true;
 }
 
 /** The autotile table of a layout as records in row-major order; undefined without one. */
@@ -163,12 +168,14 @@ export function autotileOf(
   const tiles: AutotileTile[] = [];
   autotile.rows.forEach((line, row) =>
     line.split(" ").forEach((token, column) => {
-      const [centre = "", bits = ""] = token.split("/");
+      const optional = token.startsWith("?");
+      const [centre = "", bits = ""] = token.slice(optional ? 1 : 0).split("/");
       const bit = (c: string | undefined): 0 | 1 => (c === "1" ? 1 : 0);
       tiles.push({
         cell: cellAddress({ column, row }),
         terrain: bit(centre),
         peering: Object.fromEntries(names.map((name, i) => [name, bit(bits[i])])),
+        ...(optional && { optional }),
       });
     }),
   );

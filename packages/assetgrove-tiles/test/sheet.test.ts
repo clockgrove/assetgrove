@@ -79,7 +79,7 @@ test("every autotile table has its grid's cells and its mode's bits, and corner-
       const tokens = line.split(" ");
       assert.equal(tokens.length, layout.columns, layout.name);
       for (const token of tokens)
-        assert.match(token, new RegExp(`^[01]/[01]{${AUTOTILE_NEIGHBOURS[mode].length}}$`));
+        assert.match(token, new RegExp(`^\\??[01]/[01]{${AUTOTILE_NEIGHBOURS[mode].length}}$`));
     }
   }
   const tiles = autotileOf("corner-16")?.tiles ?? [];

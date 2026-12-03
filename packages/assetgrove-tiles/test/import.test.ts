@@ -142,6 +142,16 @@ test("a blob-47 import records its layout, autotile table and terrains, and an e
   assert.match(failed[0]?.reason ?? "", /r3c11/);
 });
 
+test("a blob-47 sheet whose optional spare cell r1c10 is blank, as Godot 3's template leaves it, is imported", async () => {
+  const fields = { layout: "blob-47", grid: BOUGHT_GRID };
+  const outcome = await importSheet(fields, boughtSheet(12, 4, true, ["r1c10"]));
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const run = JSON.parse(
+    readFileSync(join(outcome.fields["runDir"] as string, "run.json"), "utf8"),
+  );
+  assert.deepEqual(run.candidates[0].fields.emptyCells, ["r1c10"]);
+});
+
 test("a misnamed sheet is staged under the type its bytes carry", async () => {
   const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { name: "meadow.txt" });
   assert.equal(outcome.exitCode, 0, outcome.human);
