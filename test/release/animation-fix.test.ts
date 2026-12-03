@@ -20,6 +20,7 @@ import { registrationPin, templateFor, templatesFor } from "../../src/animation/
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
+import { LicenseError, requireOriginTerms } from "../../src/license.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
@@ -408,8 +409,22 @@ test("fixFrame itself refuses a provenance it cannot extend before the call", as
   ]);
 });
 
-test("a recipe's transform record for the strip is carried forward with the fix", async () => {
+test("a recipe's transform record for the strip, and its source's third-party origin, are carried forward with the fix", async () => {
   const { root, path } = await stripOnDisk();
+  // The strip's own record names a third party whose terms do not state reference use.
+  const origin = {
+    kind: "third-party",
+    evidence: "Synthetic download page.",
+    source: "https://example.test/art/walk",
+    terms: {
+      commercial: "yes",
+      modification: "yes",
+      redistribution: "yes",
+      reference: "not-stated",
+      wording: "Synthetic supplier wording.",
+    },
+  } as const;
+  await writeFile(`${path}.provenance.json`, JSON.stringify({ origin }));
   // `recipe` with one output writes `<out>.provenance.json`, the sidecar fix-frame reads.
   const recipeOut = join(root, "recipe", "walk.png");
   const made = await transformFiles({
@@ -438,6 +453,13 @@ test("a recipe's transform record for the strip is carried forward with the fix"
   assert.equal(p.calls.length, 2);
   assert.equal(p.fixes[0].frame, 3);
   assert.equal(p.license, "MIT");
+  assert.deepEqual(p.origin, origin);
+  assert.throws(
+    () => requireOriginTerms(p),
+    (error) =>
+      error instanceof LicenseError &&
+      error.terms?.map((t) => `${t.permission}:${t.outcome}`).join() === "reference:unstated-no",
+  );
 });
 
 /** A side-view sniff crop: the feet never move, the head drops and reaches forward. */

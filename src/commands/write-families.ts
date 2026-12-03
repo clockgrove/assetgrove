@@ -5,6 +5,7 @@ import { formatReport } from "../animation/run.ts";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { readJson } from "../inputs.ts";
+import { parseOrigin, shownTerms, shownTermsText } from "../origin.ts";
 import {
   DEFAULT_JITTER_BOUND_PX,
   GROUPING_FILE,
@@ -38,8 +39,9 @@ async function frameHashes(importDir: string, files: readonly string[]) {
 
 /**
  * The write request (design section 7): its digest covers the import, its frame files' bytes, the
- * grouping's digest, the target and the jitter bound, and it shows the families and the grouping
- * digest.
+ * grouping's digest, the target, the jitter bound and a third-party origin's terms, and it shows
+ * the families, the grouping digest and those terms, so the person who confirms the write confirms
+ * the terms (issue #683).
  */
 export async function writeRequest(options: {
   importDir: string;
@@ -50,6 +52,9 @@ export async function writeRequest(options: {
   const groupingDigest = digestOf(options.grouping);
   const record = await readImport(options.importDir);
   const files = Array.isArray(record.frames) ? record.frames.map((f) => f.file) : [];
+  const terms = shownTerms(
+    record.origin === undefined ? undefined : parseOrigin(record.origin, "import origin"),
+  );
   const body = {
     command: "write-families",
     import: resolve(options.importDir),
@@ -60,6 +65,7 @@ export async function writeRequest(options: {
     },
     target: resolve(options.targetDir),
     jitterBound: options.jitterBoundPx,
+    ...(terms !== undefined && { terms }),
   };
   const g = options.grouping as { families?: unknown } | null;
   const families = Array.isArray(g?.families)
@@ -71,8 +77,17 @@ export async function writeRequest(options: {
   return {
     kind: "write",
     id,
-    summary: `write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${body.target}`,
-    details: { families, groupingDigest, import: body.import, target: body.target, digest: id },
+    summary:
+      `write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${body.target}` +
+      (terms === undefined ? "" : `; ${shownTermsText(terms)}`),
+    details: {
+      families,
+      groupingDigest,
+      import: body.import,
+      target: body.target,
+      ...(terms !== undefined && { terms }),
+      digest: id,
+    },
     body,
     grouping: options.grouping,
   };
@@ -84,8 +99,8 @@ export const writeFamiliesCommand = defineCommand<WriteFamiliesArgs>({
   summary: "write the strips of a human-confirmed grouping into the target, review pending",
   details: `Writes one strip and manifest per family of a grouping (status "confirmed") into the
 target with review pending, registered within the jitter bound in pixels. The grouping's status
-grants nothing: a person confirms the write of these families and this grouping digest (design
-section 7) through headless settings, a record at <configDir>/confirmations/<hex>.json, an MCP client's form, the TTY,
+grants nothing: a person confirms the write of these families and this grouping digest, and a
+third-party origin's terms, which the request shows and its digest covers (design section 7) through headless settings, a record at <configDir>/confirmations/<hex>.json, an MCP client's form, the TTY,
 or exit 8 confirmation_required and \`assetgrove confirm <hex>\`. Agents never confirm a write.
 It spends nothing, so it asks no motion-template question: a family no grouping or spec declares a
 template for, that no template is named for and no recorded decision chose one for, is written as

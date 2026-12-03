@@ -120,8 +120,7 @@ The sheet prompt states the family's motion template: its description and beats,
     "modification": "yes",
     "redistribution": "not-stated",
     "reference": "no",
-    "wording": "You may use and edit these sprites in commercial games. Credit the artist.",
-    "confirmedBy": "A. Developer"
+    "wording": "You may use and edit these sprites in commercial games. Credit the artist."
   }
 }
 ```
@@ -132,7 +131,7 @@ An embedded AI source type wins over a conflicting human-made declaration. Both 
 
 ### Supplier terms
 
-A third-party origin's `terms` record what the supplier's licence allows, as a person read it: `commercial` (commercial use), `modification`, `redistribution` (of the files) and `reference` (use as a reference for generation), each `"yes"`, `"no"` or `"not-stated"`. `wording` keeps the supplier's own wording verbatim beside them, and `confirmedBy` names the person who read it and recorded the answers. Only a third-party origin has terms. A third-party origin without `terms` states nothing.
+A third-party origin's `terms` record what the supplier's licence allows, as a person read it: `commercial` (commercial use), `modification`, `redistribution` (of the files) and `reference` (use as a reference for generation), each `"yes"`, `"no"` or `"not-stated"`. `wording` keeps the supplier's own wording verbatim beside them. Only a third-party origin has terms. A third-party origin without `terms` states nothing. A person confirms the terms: the confirmation of `write-families`, `pick` and `library adopt` (headless settings, a record for its digest, an MCP form, the TTY or `assetgrove confirm <hex>`) shows them under `terms` in its summary and details, and its digest covers them, so changed terms need a new confirmation. `op` and `recipe` carry a third-party origin from a source's own provenance (`<source>.provenance.json`) into their transform record, and `fix-frame` from that record into the fix; sources from two different third parties are refused, as is a provenance there whose origin does not parse.
 
 The terms are enforced as a provider's output grant is:
 
@@ -141,4 +140,4 @@ The terms are enforced as a provider's output grant is:
 | `write-families`, `pick`, `library adopt` | `commercial`, `modification`; `reference` when a model made media from it | exit 7 `license_refused`        |
 | release `deliver`                         | `commercial`, `modification`, `redistribution`                            | `origin_terms`, nothing written |
 
-Every hand-off into a game is commercial use of a modified copy (slicing, matting and scaling modify it; an adopt is a hand edit). Reference use is a call whose operation makes media (`fix-frame` editing an imported strip, for one) in the provenance of third-party media; reading calls (vision, decisions) are not. Not stated is no for `redistribution` and `reference`. For `commercial` and `modification` it is a question for the developer: the refusal asks them to read the supplier's wording and record `yes` or `no`, then import again with the edited origin file. The output-grant checks still apply to every call.
+Every hand-off into a game is commercial use of a modified copy (slicing, matting and scaling modify it; an adopt is a hand edit). Reference use is a call whose operation makes media (`fix-frame` editing an imported strip, for one) in the provenance of third-party media; reading calls (vision, decisions) are not. Not stated is no for `redistribution` and `reference`. For `commercial` and `modification` it is a question for the developer: the refusal asks them to read the supplier's wording and record `yes` or `no`, then import again with the edited origin file. A hand-off refusal's `error.terms`, and the `origin-terms` evidence's `problems`, list each permission refused with its `answer` and `outcome`: `forbidden` (the answer is `no`), `unstated-no` (not stated, counted as no) or `question` (not stated; the developer must record `yes` or `no`). A card whose origin does not parse fails `origin-terms`. The output-grant checks still apply to every call.

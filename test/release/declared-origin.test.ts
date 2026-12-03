@@ -15,8 +15,8 @@ import { originOf, parseOrigin } from "../../src/origin.ts";
 import type { OriginRecord } from "../../src/origin.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
-import { LicenseError, requireOriginTerms } from "../../src/license.ts";
-import type { Provenance } from "../../src/types.ts";
+import { LicenseError } from "../../src/license.ts";
+import { writeRequest } from "../../src/commands/write-families.ts";
 
 const allowed = {
   commercial: "yes",
@@ -24,7 +24,6 @@ const allowed = {
   redistribution: "yes",
   reference: "yes",
   wording: "  Synthetic supplier wording: use in games, edits allowed.\n",
-  confirmedBy: "Synthetic Person",
 } as const;
 
 for (const kind of ["human-made", "third-party", "unknown", "ai-generated"] as const) {
@@ -182,7 +181,7 @@ test("import CLI reads origin evidence and binds the file bytes into its plan", 
   assert.deepEqual(imported.origin, { ...record, evidence: "Revised grant text." });
 });
 
-test("write-families refuses a third-party sheet whose terms do not state commercial use, writing nothing", async () => {
+test("write-families shows a third-party sheet's terms for confirmation, and refuses them when they do not state commercial use, writing nothing", async () => {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-terms-")));
   const { importDir, grouping } = await importSheet({
     sheet: syntheticSheet().png,
@@ -199,35 +198,29 @@ test("write-families refuses a third-party sheet whose terms do not state commer
     },
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
   });
+  const confirmed = {
+    ...grouping,
+    status: "confirmed",
+    families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
+    unassigned: [],
+  };
+  const request = await writeRequest({
+    importDir,
+    grouping: confirmed,
+    targetDir: root,
+    jitterBoundPx: 1,
+  });
+  // The person who confirms the write sees the terms, and the digest covers them.
+  assert.deepEqual(request.body["terms"], request.details?.["terms"]);
+  assert.deepEqual((request.body["terms"] as { terms: unknown }).terms, {
+    ...allowed,
+    commercial: "not-stated",
+  });
   await assert.rejects(
-    writeFamilies({
-      importDir,
-      targetDir: root,
-      grouping: {
-        ...grouping,
-        status: "confirmed",
-        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
-        unassigned: [],
-      },
-    }),
-    LicenseError,
+    writeFamilies({ importDir, targetDir: root, grouping: confirmed }),
+    (error) =>
+      error instanceof LicenseError &&
+      error.terms?.map((t) => `${t.permission}:${t.outcome}`).join() === "commercial:question",
   );
   assert.equal((await readLibrary(libraryProfile(), root)).assets.length, 0);
-});
-
-test("a hand-off that generated from third-party media needs its terms to allow reference use", () => {
-  const call = (operation: string) => ({ operation }) as Provenance["calls"][number];
-  const provenance = (reference: "yes" | "not-stated", operation: string) =>
-    ({
-      origin: {
-        kind: "third-party",
-        evidence: "Synthetic download page.",
-        source: "https://example.test/art/fern",
-        terms: { ...allowed, reference },
-      },
-      calls: [call(operation)],
-    }) as Provenance;
-  assert.throws(() => requireOriginTerms(provenance("not-stated", "fix")), LicenseError);
-  assert.doesNotThrow(() => requireOriginTerms(provenance("not-stated", "vision")));
-  assert.doesNotThrow(() => requireOriginTerms(provenance("yes", "fix")));
 });

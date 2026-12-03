@@ -334,7 +334,7 @@ test("when the project policy enables them, a release refuses an unapproved vers
   );
 });
 
-test("a third-party asset whose terms do not state redistribution fails a release delivery until they say yes", async () => {
+test("a third-party asset whose terms do not state redistribution, or whose origin does not parse, fails a release delivery until they say yes", async () => {
   const f = await setup();
   await lantern(f);
   const selection = await select(f, 2);
@@ -346,7 +346,7 @@ test("a third-party asset whose terms do not state redistribution fails a releas
       card,
       original.replace(
         "\n---\n",
-        `\norigin:\n  kind: third-party\n  source: https://example.test/art\n  terms: { commercial: yes, modification: yes, redistribution: ${redistribution}, reference: yes, wording: synthetic wording, confirmedBy: synthetic-person }\n---\n`,
+        `\norigin:\n  kind: third-party\n  source: https://example.test/art\n  terms: { commercial: yes, modification: yes, redistribution: ${redistribution}, reference: yes, wording: synthetic wording }\n---\n`,
       ),
     );
 
@@ -356,8 +356,20 @@ test("a third-party asset whose terms do not state redistribution fails a releas
     refused.problems.map((p) => p.code),
     ["origin_terms"],
   );
+  const evidence = refused.policy[1]!.evidence as { problems: Array<{ outcome: string }> };
+  assert.deepEqual(
+    evidence.problems.map((p) => p.outcome),
+    ["unstated-no"],
+  );
   assert.equal(refused.written, false);
   assert.deepEqual(await files(out), []);
+
+  await withTerms("maybe");
+  const malformed = await planDelivery({ selection, out, now: NOW });
+  assert.deepEqual(
+    malformed.policy.map((p) => `${p.check}:${p.status}`),
+    ["placeholder:passed", "origin-terms:failed"],
+  );
 
   await withTerms("yes");
   const passed = await planDelivery({ selection, out, now: NOW });

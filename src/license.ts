@@ -4,15 +4,20 @@
  */
 import { InputError } from "./errors.ts";
 import { termsProblems } from "./origin.ts";
-import type { TermsPermission } from "./origin.ts";
+import type { TermsPermission, TermsProblem } from "./origin.ts";
 import { roleOf, routeFields } from "./routes.ts";
 import type { CallRecord, OutputGrant, Provenance, TargetProfile } from "./types.ts";
 
-/** The target cannot declare an output under any licence its provider's terms allow. */
+/**
+ * The target cannot declare an output under any licence its provider's terms allow, or a
+ * third-party origin's terms do not allow its hand-off (`terms`: each permission they do not give).
+ */
 export class LicenseError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
+  readonly terms?: TermsProblem[];
+  constructor(message: string, options?: ErrorOptions & { terms?: TermsProblem[] }) {
     super(message, options);
     this.name = "LicenseError";
+    if (options?.terms !== undefined) this.terms = options.terms;
   }
 }
 
@@ -208,7 +213,8 @@ export function requireOriginTerms(
   const problems = termsProblems(provenance.origin, needed);
   if (problems.length > 0) {
     throw new LicenseError(
-      `refused hand-off: the media comes from ${provenance.origin?.source ?? "a third party"}, and ${problems.join("; ")}`,
+      `refused hand-off: the media comes from ${provenance.origin?.source ?? "a third party"}, and ${problems.map((p) => p.reason).join("; ")}`,
+      { terms: problems },
     );
   }
 }
