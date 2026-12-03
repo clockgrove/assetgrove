@@ -1,8 +1,8 @@
 /**
  * A still image the developer already has (PNG, JPEG or WebP), taken as drawn for a single-frame
  * kind: decoded by its own bytes, required at the spec's frame size (else the profile's), and
- * staged as PNG with its pixels unchanged and the declared source type embedded. Nothing is resized, matted or judged by a
- * model; provenance names the file by its name and hash.
+ * staged as PNG with its pixels unchanged and the declared source type embedded. Nothing is
+ * resized, matted or judged by a model; provenance names the file by its name and hash.
  */
 import { basename } from "node:path";
 import { InputError } from "../errors.ts";
