@@ -30,6 +30,13 @@ export interface AssetSpec {
   look?: string;
   animationFamily?: string;
   /**
+   * The action `animationFamily` shows, for example `walk`; set with `facing`, and the family's
+   * engine animation is `<action>_<facing>` (docs/animation.md#facing).
+   */
+  action?: string;
+  /** Which way `animationFamily` faces: `north`, `east`, `south`, `west` or a diagonal (src/animation/facing.ts). */
+  facing?: string;
+  /**
    * How the subject moves, for example `biped` or `quadruped`; animation QA uses the motion
    * template's rule for it (docs/animation.md). Overrides the profile's `animation.gait`.
    */
