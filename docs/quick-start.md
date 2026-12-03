@@ -8,7 +8,7 @@ Run every command below in the game repository. Each step's shell block is what 
 
 ## 1. Install
 
-Until 1.0.0 is on npm, install the tarballs of a [GitHub release](https://github.com/clockgrove/assetgrove/releases), which a release run built and verified ([release.md](release.md)): download `clockgrove-assetgrove-0.3.2.tgz` and `clockgrove-assetgrove-godot-0.3.2.tgz` with their `.sha256` files into a folder `assetgrove-release` beside the game repository (`gh release download v0.3.2 --repo clockgrove/assetgrove --pattern 'clockgrove-assetgrove-0.3.2.tgz*' --pattern 'clockgrove-assetgrove-godot-0.3.2.tgz*'` in that folder), and check each with `sha256sum -c`. Then install both, keep the packages out of Git, and keep Godot from importing them:
+Install the tarballs of a [GitHub release](https://github.com/clockgrove/assetgrove/releases), which a release run built and verified ([release.md](release.md)); they are the files npm serves as `@clockgrove/assetgrove@<version>` and `@clockgrove/assetgrove-godot@<version>`, and this page installs them as files so the timed run can time a release before it is published: download `clockgrove-assetgrove-0.3.2.tgz` and `clockgrove-assetgrove-godot-0.3.2.tgz` with their `.sha256` files into a folder `assetgrove-release` beside the game repository (`gh release download v0.3.2 --repo clockgrove/assetgrove --pattern 'clockgrove-assetgrove-0.3.2.tgz*' --pattern 'clockgrove-assetgrove-godot-0.3.2.tgz*'` in that folder), and check each with `sha256sum -c`. Then install both, keep the packages out of Git, and keep Godot from importing them:
 
 ```sh
 npm install --save-dev ../assetgrove-release/clockgrove-assetgrove-0.3.2.tgz ../assetgrove-release/clockgrove-assetgrove-godot-0.3.2.tgz
