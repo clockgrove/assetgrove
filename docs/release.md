@@ -24,14 +24,15 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 
 ## GitHub Releases
 
-`github-release.yml`, dispatched by hand on `main` with a `release.yml` run's id and a kind, makes a GitHub Release from that run. The run must have succeeded on `main` and include core's tarball. The workflow attaches the run's tarballs with their `.sha256` and attestation files, checking each hash first, so the files on the Release are the ones the run verified. Its notes link the run, and GitHub's generated list of merged pull requests follows. The version is core's.
+Every version gets a GitHub Release, tagged `v<version>`, as Pendulum's do. Before 1.0.0 that Release is how a version ships: core and the packs are at 0.x and not on npm.
 
-- **prerelease** tags `v<version>-rc.<n>` at the run's commit, the next `n` after the last candidate, and marks the Release as a pre-release. It is refused once `v<version>` exists. A game can pin a candidate by its tag, and the 1.0 gate names the candidate it was proven on.
-- **final** tags `v<version>` at the run's commit (or uses that tag if it already points there) and marks the Release latest. It is refused unless every attached tarball's `name@version` is on npm, so it runs after the publish.
+`github-release.yml`, dispatched by hand on `main` with a `release.yml` run's id, makes the Release from that run. The run must have succeeded on `main` and include core's tarball, and the version is core's. The workflow attaches the run's tarballs with their `.sha256` and attestation files, checking each hash first, so the files on the Release are the ones the run verified. Its notes link the run, and GitHub's generated list of merged pull requests follows. It tags the run's commit, or uses the tag if it already points there, and marks the Release latest. From 1.0.0 on it is refused unless every attached tarball's `name@version` is on npm, so it runs after the publish.
 
-```sh
-gh workflow run github-release.yml -f run_id=<release run id> -f kind=prerelease
-```
+### A 0.x release
+
+1. On `main`, raise `version` in every `package.json` (core's and each pack's) to the new version, and each pack's peer range on core to `^<version>`. Update the tarball names in [quick-start.md](quick-start.md) and [launch-guide.md](launch-guide.md) to match, since the timed quick start runs them as written.
+2. Dispatch `release.yml` without publish: `gh workflow run release.yml`.
+3. When it succeeds, dispatch the Release: `gh workflow run github-release.yml -f run_id=<its run id>`.
 
 A package does not exist on the registry before its first version (core and every pack before 1.0.0, a new pack after that before its first release), so for that version the workflow stops after **verify** and the owner publishes it by hand, once.
 
@@ -48,6 +49,8 @@ The release suite (`release-suite.yml`) runs everything else, by calling `ci.yml
 ## First publish (1.0.0), by the owner
 
 1.0.0 is the first version of core and of every pack on npm, so none of them is on the registry yet and **publish** does not run for them: the owner publishes each verified tarball by hand, once. These steps are the whole procedure.
+
+Before step 1, raise core and every pack to `1.0.0` on `main` as in [a 0.x release](#a-0x-release), step 1, with each pack's peer range on core `^1.0.0`. Then dispatch `release.yml` without publish.
 
 You need: an npm account that owns the `@clockgrove` scope with two-factor authentication on for writes, the GitHub CLI (`gh`) signed in to the repository, and Node 24.
 
@@ -78,17 +81,17 @@ You need: an npm account that owns the `@clockgrove` scope with two-factor authe
    ```
 
 6. Check the registry: `npm view <name>@1.0.0 version dist-tags` shows `1.0.0` and `latest: 1.0.0`. For core, `npx @clockgrove/assetgrove@1.0.0 --help --json` prints a document with `"ok": true`.
-7. Once all five are published, dispatch `github-release.yml` with the run's id and `kind=final` ([GitHub Releases](#github-releases)): `gh workflow run github-release.yml -f run_id=<run-id> -f kind=final`. It tags `v1.0.0` at the commit the run built, so the next **verify** refuses to rebuild this version, and creates the Release with the five tarballs you published.
+7. Once all five are published, dispatch `github-release.yml` with the run's id ([GitHub Releases](#github-releases)): `gh workflow run github-release.yml -f run_id=<run-id>`. It tags `v1.0.0` at the commit the run built, so the next **verify** refuses to rebuild this version, and creates the Release with the five tarballs you published.
 
 A version on npm cannot be published again. If a step after 5 shows a fault, fix it on `main`, raise the version and release again; `npm deprecate <name>@1.0.0 "<reason>"` marks the bad one.
 
 ## Later releases
 
-Raise `version` in `package.json` on `main` (core's, and each pack's that should be released), then dispatch `release.yml` with publish. **verify** runs as above; **publish** waits for the owner's approval in the `npm-release` environment and publishes the verified tarball. Then dispatch `github-release.yml` with that run's id and `kind=final`.
+Raise `version` in `package.json` on `main` (core's, and each pack's that should be released), then dispatch `release.yml` with publish. **verify** runs as above; **publish** waits for the owner's approval in the `npm-release` environment and publishes the verified tarball. Then dispatch `github-release.yml` with that run's id.
 
 ## The 1.0 gate
 
-Core and every pack are at `1.0.0`, each pack's peer range on core `^1.0.0`. `pnpm gate` checks the [1.0 exit](PRD.md#success-measures-and-the-10-exit) on the checked-out commit and `pnpm gate --json` prints the same report: each entry's kind, its status (`pass`, `fail`, `missing`, `pending` or `owed`) and, for each entry that is not automated, the evidence it needs. It exits 0 when every entry but `publish` passes. The entries are in `scripts/gate-entries.json`.
+The gate wants core and every pack at `1.0.0`, each pack's peer range on core `^1.0.0`. While they are at 0.x its `package` entry fails, as it should: they are raised for the 1.0 release ([First publish](#first-publish-100-by-the-owner)). `pnpm gate` checks the [1.0 exit](PRD.md#success-measures-and-the-10-exit) on the checked-out commit and `pnpm gate --json` prints the same report: each entry's kind, its status (`pass`, `fail`, `missing`, `pending` or `owed`) and, for each entry that is not automated, the evidence it needs. It exits 0 when every entry but `publish` passes. The entries are in `scripts/gate-entries.json`.
 
 - **Automated**, checked on the working tree, which must be clean: `check`, `test` (the change suite), `skill-install` (the gate installs `assetgrove` and every pack's skill with `npx skills add` from the repository into a temporary folder and checks every file arrived), `core-without-search` (the packed core, installed alone, passes `test/package.test.ts` and its `find` exits 2 `extension_unavailable`), and `package` (every `package.json` at `1.0.0`, shipping what [Packs](#packs) says). `ci-main` reads GitHub instead: the `ci.yml` merge-queue run on the commit, which ran the Linux legs a change runs (`check`, the four test shards, each pack's Linux leg and `ci`); a push to `main` runs no tests.
 - **Dispatch**, each read with one `gh api` call from its workflow's latest run on the commit, which must have succeeded: `release-suite` (`release-suite.yml`, every leg on Linux, macOS and Windows), `quick-start` (`quick-start.yml`, which fails when its timing is over 10 minutes), `real-checks` (`real-checks.yml`, whose prompt-policy check fails when the red-team set misses its bars, and which fails rather than skips on the workflow's CI leg when `AI_GATEWAY_API_KEY` is unset), `search-bars` (`search-bench.yml`, a bench-step run, named `Search bench: bench`, whose bench fails the run on a missed bar) and `release-verify` (`release.yml`, for the 1.0.0 tarballs). Dispatch each with `gh workflow run <workflow> --ref main` once the commit is on `main` (`search-bench.yml` with its default step, `bench`).

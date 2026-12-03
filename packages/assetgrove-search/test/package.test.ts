@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFileSync, existsSync, readdirSync, realpathSync, symlinkSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, realpathSync, symlinkSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -15,6 +15,11 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const pkgRoot = fileURLToPath(new URL("..", import.meta.url));
+/** The version the package and core are at; the tarball must carry both as they are on main. */
+const version = (dir: string) =>
+  (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { version: string }).version;
+const OWN_VERSION = version(pkgRoot);
+const CORE_PEER = `^${version(join(pkgRoot, "..", ".."))}`;
 const FIVE_MINUTES = 5 * 60 * 1000;
 /**
  * The tarball the release workflow packed and attested, which its verify job downloads into out/;
@@ -36,14 +41,14 @@ function npm(args: string[], cwd: string) {
 const SHIPPED_FILES = ["package.json", "README.md", "LICENSE"];
 const SHIPPED_DIRS = ["dist/", "skills/"];
 
-test("the tarball packs at 1.0.0 with dist/ and the skill, and its entry imports without type stripping", {
+test("the tarball packs at its own version with dist/ and the skill, and its entry imports without type stripping", {
   timeout: FIVE_MINUTES,
 }, async () => {
   const temp = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-search-pack-")));
   try {
     const packed =
       prebuilt === undefined ? await packFresh(temp) : await listPrebuilt(prebuilt, temp);
-    assert.equal(packed.version, "1.0.0");
+    assert.equal(packed.version, OWN_VERSION);
     const paths = packed.files;
     assert.deepEqual(
       paths.filter((p) => !SHIPPED_FILES.includes(p) && !SHIPPED_DIRS.some((d) => p.startsWith(d))),
@@ -76,9 +81,9 @@ test("the tarball packs at 1.0.0 with dist/ and the skill, and its entry imports
       assetgrove: { api: number; entry: string };
       peerDependencies: Record<string, string>;
     };
-    assert.equal(manifest.version, "1.0.0");
+    assert.equal(manifest.version, OWN_VERSION);
     assert.deepEqual(manifest.assetgrove, { api: 3, entry: "./dist/extension.js" });
-    assert.equal(manifest.peerDependencies["@clockgrove/assetgrove"], "^1.0.0");
+    assert.equal(manifest.peerDependencies["@clockgrove/assetgrove"], CORE_PEER);
     const probe = `const e = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.assetgrove.entry)).href)});
 const m = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.main)).href)});
 console.log(typeof e.default, typeof m.SearchIndex);`;
