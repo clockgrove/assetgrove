@@ -16,7 +16,7 @@ Install it beside core and list it in the developer settings:
 
 ## The `tiles:terrain` kind
 
-A set is one atlas asset: an image whose `output.fields` are `{ layout, tileSize, terrains }`, with `layout` `corner-16`. The spec names the two terrains as `fields.terrains`, `lower` and `upper`:
+A set is one atlas asset: an image whose `output.fields` are `{ layout, grid, terrains }`, with `layout` `corner-16`. The spec names the two terrains as `fields.terrains`, `lower` and `upper`:
 
 ```json
 {
@@ -39,33 +39,43 @@ The target profile carries a `kinds["tiles:terrain"]` block:
 }
 ```
 
-- `tileSize`: whole pixels, the side of one square tile. The atlas is `4 * tileSize` square.
+- `tileSize`: whole pixels, the side of one square tile. The grid is 4 × 4 cells of `tileSize` with no margin or spacing, so the sheet is `4 * tileSize` square.
 - `layout`: optional, as for any kind (`kinds.<kind>.layout`).
 
 A profile without the block, or a spec without both terrains, is refused at plan: exit 2 `invalid_input`.
 
+## The sheet
+
+A sheet is one image cut into a grid of cells, with a layout that gives the cells their meaning. `output.fields` carries `layout` and `grid`:
+
+- `grid`: `{ cellWidth, cellHeight, columns, rows, margin, spacing }`, all whole pixels. `margin` applies on every side of the sheet and `spacing` between every pair of neighbouring cells. Cell `(column, row)` starts at `x = margin + column * (cellWidth + spacing)`, `y = margin + row * (cellHeight + spacing)`. The sheet is `2 * margin + columns * cellWidth + (columns - 1) * spacing` wide, and likewise tall.
+- `layout`: a name in the pack's layouts list. `corner-16` fixes a 4 × 4 grid and gives its 16 cells corner labels. `none` fixes nothing: a plain grid of unrelated tiles.
+- cell address: `r<row>c<column>`, zero-based from the top left, so `r1c1` is row 1, column 1. Review notes, labels and exports point at a cell by it.
+
+The pack exports `LAYOUTS`, `layoutNamed`, `cellAddress`, `parseCellAddress`, `cellBox`, `sheetSize`, `sheetCells` and `gridProblems`.
+
 ## The corner-16 cell table
 
-A corner-16 set has 16 tiles on a fixed 4 × 4 grid. Each tile gives a label to each of its four corners: `L`, the lower terrain, or `U`, the upper. Tile `i` has corner bits NW = 1, NE = 2, SW = 4, SE = 8, set for `U`. It sits at column `i % 4` and row `floor(i / 4)`, origin top-left. So tile 5 is NW `U`, NE `L`, SW `U`, SE `L`, and tile 15 is `UUUU`.
+A corner-16 set has 16 tiles on a 4 × 4 grid. Each tile gives a label to each of its four corners: `L`, the lower terrain, or `U`, the upper. Tile `i` has corner bits NW = 1, NE = 2, SW = 4, SE = 8, set for `U`. It sits at column `i % 4` and row `floor(i / 4)`, origin top-left. So tile 5 is NW `U`, NE `L`, SW `U`, SE `L`, and tile 15 is `UUUU`.
 
-| Tile | Column | Row | NW  | NE  | SW  | SE  |
-| ---: | -----: | --: | --- | --- | --- | --- |
-|    0 |      0 |   0 | L   | L   | L   | L   |
-|    1 |      1 |   0 | U   | L   | L   | L   |
-|    2 |      2 |   0 | L   | U   | L   | L   |
-|    3 |      3 |   0 | U   | U   | L   | L   |
-|    4 |      0 |   1 | L   | L   | U   | L   |
-|    5 |      1 |   1 | U   | L   | U   | L   |
-|    6 |      2 |   1 | L   | U   | U   | L   |
-|    7 |      3 |   1 | U   | U   | U   | L   |
-|    8 |      0 |   2 | L   | L   | L   | U   |
-|    9 |      1 |   2 | U   | L   | L   | U   |
-|   10 |      2 |   2 | L   | U   | L   | U   |
-|   11 |      3 |   2 | U   | U   | L   | U   |
-|   12 |      0 |   3 | L   | L   | U   | U   |
-|   13 |      1 |   3 | U   | L   | U   | U   |
-|   14 |      2 |   3 | L   | U   | U   | U   |
-|   15 |      3 |   3 | U   | U   | U   | U   |
+| Tile | Column | Row | Address | NW  | NE  | SW  | SE  |
+| ---: | -----: | --: | ------- | --- | --- | --- | --- |
+|    0 |      0 |   0 | r0c0    | L   | L   | L   | L   |
+|    1 |      1 |   0 | r0c1    | U   | L   | L   | L   |
+|    2 |      2 |   0 | r0c2    | L   | U   | L   | L   |
+|    3 |      3 |   0 | r0c3    | U   | U   | L   | L   |
+|    4 |      0 |   1 | r1c0    | L   | L   | U   | L   |
+|    5 |      1 |   1 | r1c1    | U   | L   | U   | L   |
+|    6 |      2 |   1 | r1c2    | L   | U   | U   | L   |
+|    7 |      3 |   1 | r1c3    | U   | U   | U   | L   |
+|    8 |      0 |   2 | r2c0    | L   | L   | L   | U   |
+|    9 |      1 |   2 | r2c1    | U   | L   | L   | U   |
+|   10 |      2 |   2 | r2c2    | L   | U   | L   | U   |
+|   11 |      3 |   2 | r2c3    | U   | U   | L   | U   |
+|   12 |      0 |   3 | r3c0    | L   | L   | U   | U   |
+|   13 |      1 |   3 | r3c1    | U   | L   | U   | U   |
+|   14 |      2 |   3 | r3c2    | L   | U   | U   | U   |
+|   15 |      3 |   3 | r3c3    | U   | U   | U   | U   |
 
 The atlas, each cell as its index and its corners NW NE / SW SE:
 
@@ -77,7 +87,7 @@ row 2   8 LL/LU   9 UL/LU  10 LU/LU  11 UU/LU
 row 3  12 LL/UU  13 UL/UU  14 LU/UU  15 UU/UU
 ```
 
-The pack exports `cornersOf(index)`, `CORNER16_TABLE` and `cellBox(index, tileSize)`, which this table is computed from.
+The pack exports `cornersOf(index)`, `CORNER16_TABLE` and `corner16Grid(tileSize)`, which this table is computed from.
 
 ## Generation
 
@@ -87,25 +97,25 @@ One `tiles:atlas` call (role `image`) with a template reference: the table above
 
 | Check                    | Mode  | Judges                                                 |
 | ------------------------ | ----- | ------------------------------------------------------ |
-| `tiles:grid`             | exact | The atlas is 4 × 4 tiles of `tileSize`, no cell empty. |
+| `tiles:grid`             | exact | The sheet is 4 × 4 cells of `tileSize`, no cell empty. |
 | `tiles:class-uniformity` | exact | Tiles sharing a side's corner labels share that edge.  |
 | `tiles:seam-quality`     | model | The seams look continuous and the pure tiles wrap.     |
 
 ### `tiles:grid`
 
-Exact, free, and it filters. The atlas must be exactly `4 * tileSize` square, and no cell may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
+Exact, free, and it filters. The sheet must be exactly `4 * tileSize` square, and no cell may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
 
-- a wrong size: `the atlas is 60 × 60, not 64 × 64 (4 × 4 tiles of 16px)`;
-- an empty cell, one reason each: `tile 5 (column 1, row 1) is empty: no pixel at alpha 1 or above`;
-- passing: `the atlas is 4 × 4 tiles of 16px (64 × 64), no cell empty`.
+- a wrong size: `the sheet is 60 × 60, not 64 × 64 (4 × 4 cells of 16 × 16 px)`;
+- an empty cell, one reason each: `cell r1c1 (tile 5) is empty: no pixel at alpha 1 or above`;
+- passing: `the sheet is 4 × 4 cells of 16 × 16 px (64 × 64), no cell empty`.
 
 ### `tiles:class-uniformity`
 
 Exact, free, and it filters. Tiles that meet along the same kind of edge must have the same edge, or the set shows seams when placed. A class is a side and the corner-label pair along it, read along the side: north NW NE, south SW SE, west NW SW, east NE SE. Tiles 1, 5, 9 and 13 are the class (north, `UL`).
 
-The outermost 1-px strip of each tile on a side is compared byte-exact as RGBA with the others of its class. The strip most of the class shares wins; on a tie the strip held by the lowest index wins. Each tile off the winning strip fails, naming the tile, the side and the class: `tile 5 (column 1, row 1): its north strip differs from its class (north, UL) in 3 px`.
+The outermost 1-px strip of each tile on a side is compared byte-exact as RGBA with the others of its class. The strip most of the class shares wins; on a tie the strip held by the lowest index wins. Each tile off the winning strip fails, naming the cell, the tile, the side and the class: `cell r1c1 (tile 5): its north strip differs from its class (north, UL) in 3 px`.
 
-It applies only when the profile's resolved colour rule is `palette`, since only then are colours exact. Otherwise it passes with a reason starting `skipped:` that says why. On an atlas of the wrong size it also passes as `skipped:`, because `tiles:grid` reports that.
+It applies only when the profile's resolved colour rule is `palette`, since only then are colours exact. Otherwise it passes with a reason starting `skipped:` that says why. On a sheet of the wrong size it also passes as `skipped:`, because `tiles:grid` reports that.
 
 Whether this check filters well on real routes is for a later pixel-art spike to decide. Here it is proven on the scripted provider.
 
@@ -115,7 +125,7 @@ A model check, advisory. One boolean decision (operation `tiles:seams`, role `de
 
 ## Changing one tile
 
-Mark the tile's cell with `request-change` (`cellBox(index, tileSize)`: `x = column * tileSize`, `y = row * tileSize`, `w = h = tileSize`). Tile 5 at `tileSize` 16 is `16,16,16,16`:
+Mark the tile's cell with `request-change`, using `cellBox(grid, cell)` (`x = margin + column * (cellWidth + spacing)`, `y = margin + row * (cellHeight + spacing)`, `w = cellWidth`, `h = cellHeight`). Tile 5 is cell `r1c1`; at `tileSize` 16 its box is `16,16,16,16`:
 
 ```sh
 assetgrove request-change <address> --region "16,16,16,16 : the dirt looks too green at the corners"
@@ -129,7 +139,7 @@ Settings `routes["tiles:atlas"]` and `routes["tiles:seams"]` choose the route. W
 
 ## Limits
 
-The corner-16 layout only. Two terrains per set. Square tiles. Other layouts and sets of more than two terrains are not made by this pack.
+This pack makes the corner-16 layout only; the `none` layout and any margin or spacing are recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
 
 ## Development
 

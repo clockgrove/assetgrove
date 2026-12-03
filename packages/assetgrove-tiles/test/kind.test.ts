@@ -11,8 +11,9 @@ import { bibleMarkdown, tempProject } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import type { TargetProfile } from "@clockgrove/assetgrove/extension";
 import entry from "../src/extension.ts";
-import { cellBox } from "../src/corner16.ts";
-import type { Pixels } from "../src/corner16.ts";
+import { CORNER16_TABLE, corner16Grid } from "../src/corner16.ts";
+import { cellBox } from "../src/sheet.ts";
+import type { Pixels } from "../src/sheet.ts";
 import {
   PALETTE_STYLE,
   atlasOutput,
@@ -40,7 +41,7 @@ const PAINTED_SKIP =
 
 /** The template set with a middle pixel of tile 5's north edge changed: exactly one strip. */
 const oneWrongStrip = () => {
-  const { x, y } = cellBox(5, TILE);
+  const { x, y } = cellBox(corner16Grid(TILE), CORNER16_TABLE[5]!);
   return withPixel(templateSet(TILE), x + 3, y, [1, 2, 3, 255]);
 };
 
@@ -62,12 +63,7 @@ test("one wrong strip fails class-uniformity, naming the tile and the side", asy
   const reasons = await checkReasons(CLASSES, atlasOutput(oneWrongStrip(), TILE), palette);
   assert.deepEqual(
     reasons.map((r) => [r.passed, r.reason]),
-    [
-      [
-        false,
-        "tile 5 (column 1, row 1): its north strip differs from its class (north, UL) in 1 px",
-      ],
-    ],
+    [[false, "cell r1c1 (tile 5): its north strip differs from its class (north, UL) in 1 px"]],
   );
 });
 
@@ -75,25 +71,25 @@ test("a wrong size fails the grid check naming both sizes", async () => {
   const reasons = await checkReasons(GRID, atlasOutput(templateSet(4), 4), palette);
   assert.deepEqual(
     reasons.map((r) => [r.passed, r.reason]),
-    [[false, "the atlas is 16 × 16, not 32 × 32 (4 × 4 tiles of 8px)"]],
+    [[false, "the sheet is 16 × 16, not 32 × 32 (4 × 4 cells of 8 × 8 px)"]],
   );
   const skipped = await checkReasons(CLASSES, atlasOutput(templateSet(4), 4), palette);
   assert.equal(skipped[0]?.passed, true);
   assert.equal(
     skipped[0]?.reason,
-    "skipped: the atlas is not 4 × 4 tiles of 8px, which tiles:grid reports",
+    "skipped: the sheet is not 32 × 32 (4 × 4 cells of 8 × 8 px), which tiles:grid reports",
   );
 });
 
 test("an empty cell fails the grid check naming the cell", async () => {
   const atlas = templateSet(TILE);
-  const { x, y } = cellBox(9, TILE);
+  const { x, y } = cellBox(corner16Grid(TILE), CORNER16_TABLE[9]!);
   for (let py = y; py < y + TILE; py++)
     for (let px = x; px < x + TILE; px++) atlas.data[(py * atlas.width + px) * 4 + 3] = 0;
   const reasons = await checkReasons(GRID, atlasOutput(atlas, TILE), palette);
   assert.deepEqual(
     reasons.map((r) => [r.passed, r.reason]),
-    [[false, "tile 9 (column 1, row 2) is empty: no pixel at alpha 128 or above"]],
+    [[false, "cell r2c1 (tile 9) is empty: no pixel at alpha 128 or above"]],
   );
 });
 
@@ -170,7 +166,7 @@ test("a staged set keeps its candidate; seam-quality answering no stays advisory
     { check: "tiles:seam-quality", state: "advisory", cause: "no-entry" },
   ]);
   const [kept] = outcome.fields["candidates"] as Array<{
-    fields: { layout: string };
+    fields: { layout: string; grid: unknown };
     reasons: Array<{ check: string; passed: boolean; shadow?: true }>;
   }>;
   const seams = kept?.reasons.find((r) => r.check === "tiles:seam-quality");
@@ -179,6 +175,7 @@ test("a staged set keeps its candidate; seam-quality answering no stays advisory
   assert.ok(kept?.reasons.some((r) => r.check === GRID && r.passed));
   assert.ok(kept?.reasons.some((r) => r.check === CLASSES && r.passed));
   assert.equal(kept?.fields.layout, "corner-16");
+  assert.deepEqual(kept?.fields.grid, corner16Grid(tile));
 });
 
 test("a profile without the kind's block and a spec without terrains are refused at plan", async () => {

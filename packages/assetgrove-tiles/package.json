@@ -1,7 +1,7 @@
 {
   "name": "@clockgrove/assetgrove-tiles",
   "version": "1.0.0",
-  "description": "Terrain tile sets for Assetgrove: corner-16 sets between two terrains as one atlas, with exact grid and seam-class checks.",
+  "description": "Terrain tile sets for Assetgrove: corner-16 sets between two terrains as one sheet, with exact grid and seam-class checks.",
   "keywords": [
     "assetgrove",
     "tiles",
