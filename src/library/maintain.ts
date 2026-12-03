@@ -54,6 +54,7 @@ import { MediaMissingError, readMedia } from "./lfs.ts";
 import { measureMedia } from "./media-metadata.ts";
 import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
+import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
 import { relationshipGraph } from "./relations.ts";
 import {
@@ -294,6 +295,8 @@ async function expectedFields(
     ...(typeof data["animationFamily"] === "string" && {
       animationFamily: data["animationFamily"],
     }),
+    ...(typeof data["action"] === "string" && { action: data["action"] }),
+    ...(typeof data["facing"] === "string" && { facing: data["facing"] }),
     // A music card's form and requested tempo come from its spec, which only the card keeps.
     ...(data["kind"] === "music" && typeof data["form"] === "string" && { form: data["form"] }),
     ...(data["kind"] === "music" && typeof data["tempo"] === "number" && { tempo: data["tempo"] }),
@@ -307,8 +310,8 @@ async function expectedFields(
     const retained = libraryOriginSchema.safeParse(data["origin"]);
     if (retained.success) fields["origin"] = retained.data;
   }
-  // kind, subject and animationFamily have no record besides the card: they stay as it has them.
-  for (const key of ["kind", "subject", "animationFamily"])
+  // These have no record besides the card: they stay as it has them.
+  for (const key of ["kind", "subject", "animationFamily", "action", "facing"])
     if (typeof data[key] !== "string") delete fields[key];
   return fields;
 }
@@ -486,6 +489,29 @@ export async function readLibrary(
     for (const finding of ruleFindings.slice(findingStart))
       if (finding.status === "failed" && finding.severity === "error")
         problem(asset.cardPath, `project_rule:${finding.rule}`);
+  }
+
+  const requirement = facingRequirement(profile);
+  if (requirement) {
+    const families: { subject: string; action?: string; facing?: string }[] = [];
+    const firstCard = new Map<string, string>();
+    for (const asset of [...assets].sort((x, y) => (x.id < y.id ? -1 : 1))) {
+      const data = asset.card && cardData(asset.card.parsed);
+      if (!data || typeof data["animationFamily"] !== "string") continue;
+      const subject = typeof data["subject"] === "string" ? data["subject"] : asset.id;
+      if (!firstCard.has(subject)) firstCard.set(subject, asset.cardPath);
+      families.push({
+        subject,
+        ...(typeof data["action"] === "string" && { action: data["action"] }),
+        ...(typeof data["facing"] === "string" && { facing: data["facing"] }),
+      });
+    }
+    for (const { subject, action, facing } of missingFacings(families, requirement))
+      problems.push({
+        file: rel(config, firstCard.get(subject)!),
+        code: "facing_missing",
+        message: `${subject} has no "${action}" facing ${facing}`,
+      });
   }
 
   // Projections: every folder from the root to each card, from the cards found.

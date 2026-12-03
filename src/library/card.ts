@@ -39,6 +39,8 @@ export const MACHINE_FIELDS = [
   "kind",
   "subject",
   "animationFamily",
+  "action",
+  "facing",
   "form",
   "tempo",
   "state",
@@ -105,6 +107,8 @@ const cardSchema = z.looseObject({
   kind: z.string().optional(),
   subject: z.string().optional(),
   animationFamily: z.string().optional(),
+  action: z.string().optional(),
+  facing: z.string().optional(),
   state: z.enum(["approved", "rejected", "changes-requested", "pending"]).optional(),
   version: z.number().int().positive().optional(),
   bible: z.string().optional(),
@@ -236,6 +240,9 @@ export interface MachineInput {
   subject: string;
   /** The spec's animation family, for a strip of one; the card id is `<assetId>-<family>`. */
   animationFamily?: string;
+  /** The family's action and facing, from the spec. */
+  action?: string;
+  facing?: string;
   /** A `music` spec's form: `track` or `cue`. */
   form?: string;
   /** A `music` spec's requested tempo, in beats per minute. */
@@ -335,6 +342,8 @@ export function machineFields(input: MachineInput): Record<string, unknown> {
     kind: input.kind,
     subject: input.subject,
     ...(input.animationFamily !== undefined && { animationFamily: input.animationFamily }),
+    ...(input.action !== undefined && { action: input.action }),
+    ...(input.facing !== undefined && { facing: input.facing }),
     ...(input.form !== undefined && { form: input.form }),
     ...(input.tempo !== undefined && { tempo: input.tempo }),
     state: versionStatus(review, current.sha256),

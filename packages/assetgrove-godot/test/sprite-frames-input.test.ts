@@ -245,3 +245,27 @@ test("an existing SpriteFrames that carries or references a script is refused be
     assert.equal(seen.length, 0);
   }
 });
+
+test("an animation is named action_facing when its family has both, else by the family", async () => {
+  const seen: ToolRunOptions[] = [];
+  const base = context(scripted(seen, { ok: true, errors: [] }));
+  const [idle] = base.families;
+  const imports = {
+    "game/characters/fern-idle.png.import": "",
+    "game/characters/fern-walk-right.png.import": "",
+  };
+  const walk = {
+    ...idle!,
+    name: "walk-right",
+    id: "fern-walk-right",
+    media: "game/characters/fern-walk-right.png",
+    action: "walk",
+    facing: "east",
+  };
+  await write({ ...base, families: [walk, idle!] }, options, targetReader(imports));
+  const input = JSON.parse(String(seen[0]?.files?.[INPUT_PATH])) as BuildInput;
+  assert.deepEqual(
+    input.animations.map((animation) => animation.name),
+    ["walk_east", "idle"],
+  );
+});

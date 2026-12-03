@@ -82,7 +82,12 @@ export function facingRequirement(
   const raw = profile.animation?.facings as unknown;
   if (raw === undefined) return undefined;
   const r = raw as { set?: unknown; actions?: unknown } | null;
-  if (!r || typeof r !== "object" || typeof r.set !== "string" || !Object.hasOwn(FACING_SETS, r.set))
+  if (
+    !r ||
+    typeof r !== "object" ||
+    typeof r.set !== "string" ||
+    !Object.hasOwn(FACING_SETS, r.set)
+  )
     throw new InputError(
       `animation.facings.set must be one of ${Object.keys(FACING_SETS).join(", ")}`,
     );

@@ -44,6 +44,7 @@ import { KTX2_ENCODER, ktx2Texture, texturesOf } from "./image/ktx2.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { InputError } from "./errors.ts";
+import { checkFacing } from "./animation/facing.ts";
 import { commandIdentity, defaultGate, requireApproval, resolveProgram } from "./approvals.ts";
 import type { ApprovalGate, CommandStep } from "./approvals.ts";
 import { requireLicensable } from "./license.ts";
@@ -651,6 +652,8 @@ async function handedOffFamilies(
       id: card.id,
       media: relativeRecordPath(last.targetDir, file),
       sha256: card.sha256,
+      ...(card.action !== undefined &&
+        card.facing !== undefined && { action: card.action, facing: card.facing }),
       ...(content !== undefined && { content }),
     });
   }
@@ -661,6 +664,11 @@ async function handedOffFamilies(
       id: p.library.assetId,
       media: relativeRecordPath(p.targetDir, p.mediaPath),
       sha256: sha256(p.mediaBytes),
+      ...(p.write.spec.action !== undefined &&
+        p.write.spec.facing !== undefined && {
+          action: p.write.spec.action,
+          facing: p.write.spec.facing,
+        }),
       content: p.mediaBytes,
     });
   }
@@ -788,6 +796,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // First: every spec value the layout and manifest name is set (a run staged before stage
   // checked this reaches here with a spec that lacks one).
   checkSpecValues(profile, spec);
+  checkFacing("the spec", spec);
   // Then: the profile's hand-off presets and their options.
   const presets = resolveHandoff(profile, write.registry);
   // Before anything is written: the output must be declarable under a licence the target takes.

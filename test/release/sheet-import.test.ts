@@ -863,3 +863,56 @@ test("sheet generation in enforce mode stops before the sheet is paid for when t
   );
   assert.equal(provider.calls.filter((c) => c.kind === "image").length, 0, "no sheet was paid for");
 });
+
+test("an import proposes facings, a mirror takes the opposite side, and write-families puts them on the cards", async () => {
+  const { importsDir, targetDir } = await dirs();
+  const reply = {
+    families: [
+      {
+        name: "walk-right",
+        frames: [5, 6, 7, 8, 9, 10],
+        action: "walk",
+        facing: "east",
+        reason: "r",
+      },
+      { name: "walk-left", mirrorOf: "walk-right", reason: "the right walk flipped" },
+    ],
+  };
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [], costUsd: 0 }),
+    vision: () => ({ text: JSON.stringify(reply), costUsd: 0.01 }),
+  });
+  const call = new Caller({
+    provider,
+    providerName: "scripted",
+    budget: new Budget(5),
+    routes: defaultRoutes,
+  });
+  const { importDir, grouping } = await importSheet({
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    sheet: syntheticSheet().png,
+    sheetPath: "sheets/bram-like.png",
+    tool: "synthetic",
+    assetId: "fern",
+    profile: painterlyProfile(),
+    importsDir,
+    importId: "facing",
+    propose: { call },
+  });
+  const written = await writeFamilies({
+    importDir,
+    grouping: { ...grouping, status: "confirmed" },
+    targetDir,
+  });
+  const facings = await Promise.all(
+    written.families.map(async (f) => {
+      const card = f.result.library?.files.find((p) => p.endsWith(`fern-${f.name}.md`));
+      const text = await readFile(join(targetDir, card ?? ""), "utf8");
+      return [f.name, /^action: (.*)$/m.exec(text)?.[1], /^facing: (.*)$/m.exec(text)?.[1]];
+    }),
+  );
+  assert.deepEqual(facings, [
+    ["walk-right", "walk", "east"],
+    ["walk-left", "walk", "west"],
+  ]);
+});

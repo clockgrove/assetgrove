@@ -882,6 +882,8 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     ...(input.spec.animationFamily !== undefined && {
       animationFamily: input.spec.animationFamily,
     }),
+    ...(input.spec.action !== undefined && { action: input.spec.action }),
+    ...(input.spec.facing !== undefined && { facing: input.spec.facing }),
     ...musicFields(input.spec),
     assetgrove: input.assetgrove,
     ...(input.storage !== undefined && { storage: input.storage }),

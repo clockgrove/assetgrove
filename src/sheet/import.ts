@@ -63,6 +63,7 @@ import { choiceLoops, DEFAULT_DURATION_MS, renderPreviews } from "../animation/r
 import { templateWithoutCall, UNDECIDED } from "../animation/template-choice.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
+import type { Facing } from "../animation/facing.ts";
 import type { AnimationReport } from "../animation/types.ts";
 import type { BlobKind, Grouping, MatteQuality, RegisterPin, SliceOptions } from "./types.ts";
 import type { ConfirmationRecord, LoadedReference } from "../types.ts";
@@ -679,6 +680,7 @@ export function familyHandoff(
   strip: Raster,
   count: number,
   jitterPx: number,
+  facing?: { action: string; facing: Facing },
 ): { spec: AssetSpec; fields: Record<string, unknown> } {
   const { frame, anchor, style } = record;
   let union: Box | undefined;
@@ -712,6 +714,7 @@ export function familyHandoff(
     ...(record.subject !== undefined && { subject: record.subject }),
     ...(record.gait !== undefined && { gait: record.gait }),
     animationFamily: family,
+    ...(facing && { action: facing.action, facing: facing.facing }),
     // The requesting spec's target fields (atlas slot, labels, semantics) belong to the family it asked for.
     ...(record.spec !== undefined &&
       (record.spec.writtenAs ?? record.spec.animationFamily) === family && {
@@ -1025,7 +1028,16 @@ export async function writeFamilies(
         ],
       });
     });
-    const { spec, fields } = familyHandoff(record, s.family.name, strip, count, s.jitterPx);
+    const { spec, fields } = familyHandoff(
+      record,
+      s.family.name,
+      strip,
+      count,
+      s.jitterPx,
+      s.family.action && s.family.facing
+        ? { action: s.family.action, facing: s.family.facing }
+        : undefined,
+    );
     const digitalSourceType =
       joined.items[0]?.digitalSourceType ??
       record.digitalSourceType ??
