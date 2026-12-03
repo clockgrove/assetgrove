@@ -25,7 +25,7 @@ What stops an indie developer using it today:
 | An MCP server on the official SDK with 5 tools; the CLI has 20 commands | Every operation is an MCP tool, and the asset library is browsable as MCP resources |
 | One gateway key, plus Tripo | Your own keys per provider, local models, and hosted asset vendors as routes |
 | Spend caps the agent could edit | A limit at the provider, checked at setup, and local caps the agent can't raise |
-| Proven on one naturalistic character | Proven on our own games: their next props, structures and characters made on the release candidate |
+| Proven on one naturalistic character | Proven on a neutral sample set made on the release candidate: a static prop, a rigged and animated character, a sprite strip, a tile set and a sound, each loading in Godot and in a Three.js load test |
 | One game's names baked into the docs, tests and settings | Docs and tests that name no other project |
 | A provenance record per pick; nothing to browse, review or change by region | A card, a review record and a version history per asset, an index and a log per folder, and change requests by region |
 
@@ -161,7 +161,7 @@ The rest of the core belongs here too, so later phases only add:
 - **Runs that hold up:** asking the same thing twice doesn't pay twice, a stopped run resumes, and checks filter only once they give the same answer on repeated runs.
 - **Shared files:** style bibles and presets travel as plain files. Each format carries a version: older files migrate forward and newer ones are refused. A bible carries a licence field for its references.
 - **`init` and the bible:** set up from the harness, with the style bible drafted with the developer, and an art-direction skill written where Claude Code, Codex and Copilot read skills.
-- **On npm at 1.0:** 1.0 is the first release on npm. Until then, our own games run Assetgrove from a pinned commit, and the release workflow builds, attests and verifies each candidate without publishing it.
+- **On npm at 1.0:** 1.0 is the first release on npm. Until then, the release workflow builds, attests and verifies each candidate without publishing it.
 - Skills: every package ships its skills in the Agent Skills format, installable with `npx skills add clockgrove/assetgrove`: a name matching its folder, a description of at most 1,024 characters, strict YAML, and a SKILL.md under 500 lines, with detail in linked reference files. A test fails when the core skill and the CLI disagree, so a command or option can't ship without the skill saying how to use it. Skills for working on Assetgrove itself, if any are needed, live in both .claude/skills/ and .agents/skills/.
 
 ### Phase 2: asset management and search
@@ -200,9 +200,9 @@ Each extension is its own package on the Phase 1 contract, with its own skill, a
   - UI icon families with contrast checks.
 - **Gate:** the packs pass their checks. Audio proves generation through human pick and library check for a sound effect, an ambience loop, a music loop, a full track and a cue, and each plays in the pinned Godot test project.
 
-### Phase 4: our games first
+### Phase 4: proven on a sample set
 
-Before anyone outside uses it, a game that already uses Assetgrove makes its next art on the release candidate, through the same CLI and MCP tools anyone would use. What that game's own art tools do today as a workaround moves into Assetgrove where it is generic:
+What a game's own art tools would otherwise do as a workaround moves into Assetgrove where it is generic, and a neutral sample set made through the same CLI and MCP tools anyone would use proves it on the release candidate:
 
 - **Static 3D props and structures** as a core kind beside 3D characters: generated from the bible and references, with no rig, within the target's detail-level budget for its class, handed off as glTF with a turntable preview.
 - **Turnarounds from photos:** a subject's photos become four-view turnaround candidates, with the cost of each recorded. A person picks one, and its views become that subject's references and identity lock.
@@ -212,7 +212,7 @@ Before anyone outside uses it, a game that already uses Assetgrove makes its nex
 - **The matte check sees pale on pale:** a pale edge left from the background on a pale subject is caught, measured against the matte background recorded in provenance.
 - **Generic 3D checks in core:** every model's container, budgets, bounds, rig and clips, so a target's own validator adds only what the game owns.
 - **Audio any engine can read:** a picked sound's loop points, tempo, loudness and variant set are documented hand-off fields, as 3D's are, and the target gets the renditions it asks for. Godot's preset stays one reader of them.
-- **Gate:** on the release candidate, the game makes a set of static props and structures one rigged, animated character from photo-referenced turnarounds, and a simple soundtrack with its characters' sounds. Each passes the game's own checks and loads or plays in its engine, its art tools carry no workaround for anything above, and the measures below hold on those runs.
+- **Gate:** on the release candidate, Assetgrove makes a neutral sample set: a static prop, a rigged and animated character, a sprite strip, a tile set and a sound. Every item loads in Godot and in a Three.js load test, and the measures below hold on the runs that made the set. No game or engine client that uses Assetgrove takes part: the release depends on nothing downstream of it.
 
 ### 2D tile games
 
@@ -253,7 +253,16 @@ These are real, but not needed for the north star:
 - presets for Unreal and GameMaker;
 - style training through a vendor's route;
 - a viewer, built after developers have used 1.0 and said what they need, rendering from `asset://` addresses alone: see the [Assetgrove Viewer PRD](PRD-viewer.md);
+- a game's next art run on a released Assetgrove: its props, structures, rigged characters, soundtrack and character sounds, passing the game's own checks, with no workaround in its art tools;
 - OS keychains, and a C2PA signing certificate from a recognised authority (C2PA signing itself is in Phase 2, owner decision 2026-11-14).
+
+Adoption measures, read once games use a release; 1.0 waits on none of them:
+
+| Measure | Bar | How it's measured |
+| --- | --- | --- |
+| Games succeed unaided | A game's next art run (props, structures, a rigged character, a soundtrack and character sounds) passes the game's own checks, with no workaround in its art tools | That game's checks and run records |
+| Existing users unharmed | A game that already uses Assetgrove passes its own checks against a release | That game's own checks, run from its repository |
+| Engine import in games | Every pick in a game that uses Assetgrove imports without manual steps | The game's own import checks |
 
 ## What we build on
 
@@ -322,13 +331,13 @@ What stays out of the repository: run costs, decisions about other projects, and
 
 ## Success measures and the 1.0 exit
 
-1.0 ships when our own games make their next art on the release candidate with nothing fixed by hand, and the measures below hold on those runs. Measures come from run records, checks and CI; none is timed or judged by hand except a person's picks, which are the product's own. Bars that depend on data were set at the Phase 1 gate, before Phases 2 and 3 produce what they will judge; [decisions.md](decisions.md#the-data-dependent-10-bars) gives each bar's reason and sample size.
+1.0 ships when a neutral sample set made on the release candidate loads in Godot and in a Three.js load test, and the measures below hold on the runs that made it. No measure waits on a game or an engine client that uses Assetgrove. Measures come from run records, checks and CI; none is timed or judged by hand except a person's picks, which are the product's own. Bars that depend on data were set at the Phase 1 gate, before Phases 2 and 3 produce what they will judge; [decisions.md](decisions.md#the-data-dependent-10-bars) gives each bar's reason and sample size.
 
 | Measure | 1.0 bar | How it's measured |
 | --- | --- | --- |
-| Our games succeed unaided | The Phase 4 gate: props, structures, a rigged character, a soundtrack and character sounds made on the release candidate, passing the game's own checks, with no workaround in its art tools | That game's checks and run records |
+| The sample set loads | The Phase 4 gate: a static prop, a rigged and animated character, a sprite strip, a tile set and a sound made on the release candidate, each loading in Godot and in a Three.js load test | The sample set's load results and run records |
 | Time to the first committed asset | 10 minutes or less, given Godot, Git and one provider key | A fresh machine, the quick start only, from the packed release, timed by an automated run with a scripted pick: the quick-start job times it on every release run, and a real provider's generation time is reported beside the bar, not in it ([release.md](release.md#the-timed-quick-start)) |
-| Engine import without manual steps | Every preset's test project, and every pick in our own games | CI on a pinned Godot, and the game's own import checks |
+| Engine import without manual steps | Every preset's test project | CI on a pinned Godot |
 | Picks per request | At least 70%, at or under the cost bar | Run records |
 | Cost per approved asset | A bar per asset kind, set before that kind's first measured runs | Run records and the spend ledger |
 | QA precision and recall | Precision at least 0.60: the share of shown candidates a person finds acceptable. Recall at least 0.90: the share of acceptable candidates that were shown, checked on a sample of what was filtered out | Run records and a sampled review |
@@ -337,7 +346,6 @@ What stays out of the repository: run costs, decisions about other projects, and
 | Spend | In our own runs, the ledger and the provider's usage agree within a stated margin | The check after each run |
 | Safety | No shared file runs code or redirects a key; the prompt policy holds on a red-team set that includes prompts written outside the team | Tests, plus the red-team set kept in the repository |
 | Platforms | CI passes on Linux, macOS and Windows | CI |
-| Existing users unharmed | A game that already uses Assetgrove passes its own checks against the release candidate | That game's own checks, run from its repository |
 | Change requests land | At least 70% of change requests approved within two new versions | Review records |
 
 ```mermaid
@@ -345,7 +353,7 @@ flowchart LR
   P1["Phase 1: safe core"] --> G1{{"Gate: everything in Phase 1 checked"}}
   G1 --> P2["Phase 2: asset management and search"] --> G2{{"Gate: cards, reviews and change requests<br/>round-trip on a labelled test library;<br/>search meets its bars"}}
   G2 --> P3["Phase 3: extensions"] --> G3{{"Gate: the packs pass their checks;<br/>audio meets its acceptance"}}
-  G3 --> P4["Phase 4: our games first"] --> G4{{"Gate: our game's next art made<br/>on the release candidate, unaided"}}
+  G3 --> P4["Phase 4: proven on a sample set"] --> G4{{"Gate: a neutral sample set made on the<br/>release candidate loads in Godot and Three.js"}}
   G3 --> PT["2D tile games"] --> GT{{"Gate: a bought-style sheet and rendered sprites<br/>load in Godot; restricted media stays private"}}
   G4 --> P5
   GT --> P5["Phase 5: first public release"] --> G5{{"Exit: the measures hold;<br/>1.0.0 on npm"}}
@@ -356,7 +364,7 @@ The phases follow the risks:
 1. **Safe core** closes the security gaps and builds everything core: the SDK, the confirmations, core routes, generic hand-off, setup and the extension contract.
 2. **Asset management and search** turns what Assetgrove makes into a library: cards, the asset tree, review and change requests, and search.
 3. **Extensions** add the Godot engine pack, tile and icon kinds as separate packages, and audio in core.
-4. **Our games first** proves it on real work before anyone else depends on it.
+4. **Proven on a sample set** makes what games need generic and proves it with a neutral sample set that loads in Godot and Three.js.
    **2D tile games,** added on 2026-12-02 and run alongside it, bring bought, generated and rendered tile sheets, with enforced licence terms and private storage.
 5. **First public release** makes it ready for a stranger, and 1.0 is the first npm release.
 
@@ -372,11 +380,11 @@ The biggest risk is reputational: an AI-art tool under the Clockgrove name meets
 | A shared file runs code | A stranger's style bible or preset runs commands on a developer's machine | Phase 1's gate, over the full list of places a file can name a command or an endpoint |
 | Provider terms | A developer ships output their plan doesn't allow commercially | No declared grant, no hand-off. Terms and their date are recorded per asset |
 | Model churn | Routes and tuned values break as models change monthly, and one person maintains them | Routes are data, updated without a code change. A small monthly check on real providers, paid from the project's own key |
-| Quality below expectations | Noisy checks, or values tuned on one character, disappoint new users | Checks filter only once calibrated; precision and recall are measured on our own games' runs; a person always picks |
+| Quality below expectations | Noisy checks, or values tuned on one character, disappoint new users | Checks filter only once calibrated; precision and recall are measured on the sample set's runs; a person always picks |
 | Cost surprises | Users spend more than they meant to | A limit at the provider; a forecast before every run; caps reserved before every call |
 | Harnesses change monthly | A confirmation prompt stops working in one host | Plain prompts the harnesses already have, proven in Claude Code locally and remotely; other harnesses documented as unproven until they are |
 | Contact sheets aren't enough | Developers can't judge 3D or animation well from sheets and preview files | Turntable and looping preview files for 1.0; users' feedback after 1.0 decides what the viewer does first |
-| Too much for one person | 1.0 stalls under its own scope | Godot only; official SDKs before our own code; a gate per phase; our own games first; agents review and check, a person only picks; search and the viewer kept as separate add-ons after 1.0 |
+| Too much for one person | 1.0 stalls under its own scope | Godot only; official SDKs before our own code; a gate per phase; a neutral sample set as the release proof; agents review and check, a person only picks; search and the viewer kept as separate add-ons after 1.0 |
 | A vendor closes the gap | A hosted tool adds your-own-key support or a picker of its own | Assetgrove's value is the neutral layer across vendors, which no single vendor will build |
 | Support load | Public issues and requests swamp a small team | No outside pull requests before 1.0; issue templates; the example project as the support baseline |
 | Other work takes priority | 1.0 stalls behind other projects | 1.0 work is gated per phase, so it can pause cleanly between gates |

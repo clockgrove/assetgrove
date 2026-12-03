@@ -2,7 +2,7 @@
 
 This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, which run alongside Phase 4. All are taken from its [Scope of 1.0](PRD.md#scope-of-10). Each phase ends at a gate that checks everything in it, and the next phase builds on what the gate proved. Every phase ships its skills with its code: a feature isn't done until the skill that teaches an agent to use it is. Each work area states what, not how; the PRD section linked holds the detail.
 
-1.0 is the first release on npm. Before it, Assetgrove proves itself on our own games, which run it from a pinned commit. Nothing in the plan waits on developers outside the team.
+1.0 is the first release on npm. Before it, Assetgrove proves itself on a neutral sample set made on the release candidate, which loads in Godot and in a Three.js load test. Nothing in the plan waits on developers outside the team.
 
 **A person only where the product needs one.** Agents build, review, check and measure. A person is needed for three things: picking assets (Assetgrove never approves an asset), adding a paid provider key with its limit, and the first npm publish. Picks and confirmations come from a phone as readily as from a terminal, so batches of picks are the unit of a person's time.
 
@@ -52,9 +52,9 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, whi
 
 **Gate:** the packs pass their checks, and audio meets its [release acceptance](PRD-audio.md#release-acceptance).
 
-## Phase 4: our games first
+## Phase 4: proven on a sample set
 
-**Outcome:** a game that already uses Assetgrove makes its next art on the release candidate, through the same CLI and MCP tools anyone would use, with nothing fixed by hand. See [Phase 4](PRD.md#phase-4-our-games-first).
+**Outcome:** what a game's art tools would otherwise do as a workaround is generic in Assetgrove, and a neutral sample set made on the release candidate, through the same CLI and MCP tools anyone would use, loads in Godot and in a Three.js load test. No game or engine client that uses Assetgrove takes part. See [Phase 4](PRD.md#phase-4-proven-on-a-sample-set).
 
 **Work areas:**
 
@@ -67,7 +67,7 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, whi
 - Core checks every 3D model's container, budgets, bounds, rig and clips, so a target's own validator adds only what the game owns.
 - An audio hand-off any engine can read: loop points, tempo, loudness and variant sets as documented hand-off fields, with the renditions the target asks for.
 
-**Gate:** on the release candidate, the game makes a set of static props and structures, one rigged, animated character from photo-referenced turnarounds, and a simple soundtrack with its characters' sounds; each passes the game's own checks and loads or plays in its engine; its art tools carry no workaround for anything listed above; and the [1.0 measures](PRD.md#success-measures-and-the-10-exit) hold on those runs.
+**Gate:** on the release candidate, Assetgrove makes a neutral sample set: a static prop, a rigged and animated character, a sprite strip, a tile set and a sound. Every item loads in Godot and in a Three.js load test, and the [1.0 measures](PRD.md#success-measures-and-the-10-exit) hold on the runs that made the set. `pnpm gate` checks it from the `sample-set` evidence record ([release.md](release.md#the-evidence-file)).
 
 ## 2D tile games
 
@@ -99,4 +99,4 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, whi
 
 **Gate:** the [1.0 exit](PRD.md#success-measures-and-the-10-exit). 1.0.0 of core and every pack is published to npm and tagged.
 
-Work outside these phases is listed in [After 1.0](PRD.md#after-10).
+Work outside these phases, including a game's next art run on a released Assetgrove and the adoption measures, is listed in [After 1.0](PRD.md#after-10).

@@ -18,6 +18,7 @@ import {
   readEntries,
   requiredJobs,
   runGate,
+  SAMPLE_ITEMS,
   type GateEntry,
   type Runner,
 } from "../scripts/gate.ts";
@@ -81,7 +82,7 @@ test("the gate holds exactly the 1.0 entries, each with its kind", () => {
     "search-bars",
     "release-verify",
   ]);
-  assert.deepEqual(byKind("evidence"), ["games-first", "measures", "confirmations"]);
+  assert.deepEqual(byKind("evidence"), ["sample-set", "measures", "confirmations"]);
   assert.deepEqual(byKind("manual-owner"), ["publish"]);
   for (const entry of report.entries) assert.ok(KINDS.includes(entry.kind), entry.id);
   assert.ok(!/0\.2\.0|invitations|host-confirmations/.test(JSON.stringify(readEntries())));
@@ -108,6 +109,11 @@ test("each dispatch entry reads GitHub with one gh call, the workflow's latest r
   }
 });
 
+const sampleResults = () =>
+  Object.fromEntries(
+    SAMPLE_ITEMS.map((item) => [item, { godot: "loaded", threejs: "loaded" }]),
+  ) as Record<string, Record<string, string>>;
+
 test("one test runs the gate on a fixture evidence file: one entry met, one missed and one owed", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-gate-evidence-")));
   temporary.push(dir);
@@ -118,7 +124,7 @@ test("one test runs the gate on a fixture evidence file: one entry met, one miss
     JSON.stringify({
       format: "assetgrove-gate-evidence/1",
       entries: {
-        "games-first": { commits, runs: ["run-1"], exitCodes: [0, 0] },
+        "sample-set": { commits, runs: ["run-1"], samples: sampleResults() },
         measures: {
           commits,
           runs: ["run-2"],
@@ -135,7 +141,7 @@ test("one test runs the gate on a fixture evidence file: one entry met, one miss
   assert.deepEqual(
     report.entries.map((e) => [e.id, e.status]),
     [
-      ["games-first", "pass"],
+      ["sample-set", "pass"],
       ["measures", "fail"],
       ["confirmations", "owed"],
     ],
@@ -385,4 +391,25 @@ test("a second pack's skill is in the gate's list, read from its package, with n
     "pack (fixture-tiles, ubuntu-26.04)",
     "pack (fixture-voice, ubuntu-26.04)",
   ]);
+});
+
+test("the sample-set entry passes a complete record and names each missing or failed load", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-gate-samples-")));
+  temporary.push(dir);
+  const path = join(dir, "evidence.json");
+  const entries = readEntries().filter((e) => e.id === "sample-set");
+  const gate = (samples: unknown) => {
+    const record = { commits: ["a".repeat(40)], runs: ["run-1"], samples };
+    const body = { format: "assetgrove-gate-evidence/1", entries: { "sample-set": record } };
+    writeFileSync(path, JSON.stringify(body));
+    return runGate({ entries, run: passing, commit: COMMIT, evidence: path }).entries[0]!;
+  };
+  assert.equal(gate(sampleResults()).status, "pass");
+  const broken = sampleResults();
+  delete broken.sound!.threejs;
+  broken["tile-set"]!.godot = "failed";
+  const failed = gate(broken);
+  assert.equal(failed.status, "fail");
+  assert.match(failed.detail, /no threejs load result for sound/);
+  assert.match(failed.detail, /tile-set failed to load in godot/);
 });
