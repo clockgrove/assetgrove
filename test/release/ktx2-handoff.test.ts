@@ -9,7 +9,7 @@ import { read } from "ktx-parse";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
-import { KTX2_ENCODER, ktx2Texture } from "../../src/image/ktx2.ts";
+import { decodeKtx2, KTX2_ENCODER, ktx2Texture } from "../../src/image/ktx2.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
 import type { Provenance } from "../../src/types.ts";
@@ -125,6 +125,56 @@ test("a profile's KTX2 settings reach the texture written beside the PNG", async
     [c.supercompressionScheme, c.dataFormatDescriptor[0]?.transferFunction, custom.only],
     [1, 1, true],
   );
+});
+
+test("an opaque source not a multiple of 4 keeps its alpha channel in a padded KTX2", async () => {
+  const opaque = createRaster(6, 5);
+  for (let y = 0; y < 5; y++)
+    for (let x = 0; x < 6; x++) setPixel(opaque, x, y, [x * 10, y * 10, 90, 255]);
+  for (const mode of ["uastc", "etc1s"] as const) {
+    const made = await ktx2Texture("opaque.ktx2", opaque, {
+      mode,
+      mipmaps: false,
+      colorSpace: "srgb",
+    });
+    const t = read(made.bytes);
+    // UASTC's RGBA channel (3); ETC1S's RGB slice (0) and its alpha slice (15).
+    const channels = t.dataFormatDescriptor[0]?.samples.map((s) => s.channelType);
+    assert.deepEqual(
+      [t.pixelWidth, t.pixelHeight, channels],
+      [8, 8, mode === "uastc" ? [3] : [0, 15]],
+    );
+    assert.ok(made.rmse <= made.maxRmse);
+  }
+});
+
+test("a source smaller than one block is padded and stays within the error in each mode", async () => {
+  // Padding that pulled the block's colours toward black refused these at the default limits.
+  const ramp = createRaster(1, 3);
+  for (let y = 0; y < 3; y++) setPixel(ramp, 0, y, [60, 90 + y * 12, 128, 255]);
+  const dot = (rgba: [number, number, number, number]) => {
+    const r = createRaster(1, 1);
+    setPixel(r, 0, 0, rgba);
+    return r;
+  };
+  const cases = [
+    ["uastc", ramp],
+    ["etc1s", dot([200, 120, 40, 255])],
+    ["etc1s", dot([30, 200, 90, 128])],
+  ] as const;
+  for (const [mode, source] of cases) {
+    const made = await ktx2Texture("small.ktx2", source, {
+      mode,
+      mipmaps: false,
+      colorSpace: "srgb",
+    });
+    assert.ok(made.rmse <= made.maxRmse, `${mode}: ${made.rmse}`);
+    const decoded = await decodeKtx2(made.bytes);
+    assert.deepEqual([decoded.width, decoded.height], [4, 4]);
+    for (let p = 0; p < 16; p++)
+      if (p % 4 >= source.width || Math.floor(p / 4) >= source.height)
+        assert.equal(decoded.data[p * 4 + 3], 0, `${mode}: padding pixel ${p} is transparent`);
+  }
 });
 
 test("the same pixels and settings give a byte-identical KTX2", async () => {

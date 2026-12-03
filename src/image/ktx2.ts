@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { InputError } from "../errors.ts";
-import type { Raster } from "./raster.ts";
+import { createRaster, type Raster } from "./raster.ts";
 
 /**
  * The encoder every KTX2 is made with; its version moves only with the pinned dependency, which a
@@ -67,6 +67,7 @@ interface BasisEncoder {
   setPerceptual(on: boolean): void;
   setKTX2AndBasisSRGBTransferFunc(on: boolean): void;
   setTexType(type: number): void;
+  setForceAlpha(on: boolean): void;
   setSliceSourceImage(
     slice: number,
     rgba: Uint8Array,
@@ -127,9 +128,42 @@ function basisModule(): Promise<BasisModule> {
 const TEX_TYPE_2D = 0;
 const SOURCE_RAW_RGBA = 0;
 const ETC1S_QUALITY = 150;
+/** The block size every KTX2's width and height are a multiple of (Basis's 4x4 blocks). */
+export const KTX2_BLOCK = 4;
 
-/** Encodes RGBA pixels as a KTX2 texture; the same pixels and settings give the same bytes. */
-export async function encodeKtx2(pixels: Raster, settings: Ktx2Settings): Promise<Uint8Array> {
+/**
+ * `pixels` padded at the right and bottom to a width and height that are multiples of
+ * {@link KTX2_BLOCK}, which WebGPU requires of a block-compressed texture; every pixel keeps its
+ * coordinates. Each padding pixel is transparent (alpha 0) with the colour of the nearest edge
+ * pixel, so a block the padding shares with the art keeps the art's colours rather than being
+ * pulled toward black. A raster already aligned is returned as it is.
+ */
+export function blockAligned(pixels: Raster): Raster {
+  const align = (n: number) => Math.ceil(n / KTX2_BLOCK) * KTX2_BLOCK;
+  const width = align(pixels.width);
+  const height = align(pixels.height);
+  if (width === pixels.width && height === pixels.height) return pixels;
+  const out = createRaster(width, height);
+  for (let y = 0; y < height; y++) {
+    const sy = Math.min(y, pixels.height - 1);
+    for (let x = 0; x < width; x++) {
+      const sx = Math.min(x, pixels.width - 1);
+      const from = (sy * pixels.width + sx) * 4;
+      const to = (y * width + x) * 4;
+      out.data.set(pixels.data.subarray(from, from + 3), to);
+      out.data[to + 3] = x === sx && y === sy ? (pixels.data[from + 3] as number) : 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * Encodes RGBA pixels as a KTX2 texture; the same pixels and settings give the same bytes. The
+ * texture is `pixels` block-aligned ({@link blockAligned}) and always carries an alpha channel,
+ * even when every pixel is opaque, so every texture has one channel layout.
+ */
+export async function encodeKtx2(source: Raster, settings: Ktx2Settings): Promise<Uint8Array> {
+  const pixels = blockAligned(source);
   const module = await basisModule();
   const encoder = new module.BasisEncoder();
   try {
@@ -137,6 +171,7 @@ export async function encodeKtx2(pixels: Raster, settings: Ktx2Settings): Promis
     encoder.setCreateKTX2File(true);
     encoder.setDebug(false);
     encoder.setTexType(TEX_TYPE_2D);
+    encoder.setForceAlpha(true);
     encoder.setUASTC(settings.mode === "uastc");
     if (settings.mode === "uastc") encoder.setKTX2UASTCSupercompression(true);
     else encoder.setQualityLevel(ETC1S_QUALITY);
@@ -202,10 +237,13 @@ export function maxRmseOf(settings: Ktx2Settings): number {
   return settings.maxRmse ?? DEFAULT_MAX_RMSE[settings.mode];
 }
 
-/** The RMSE of a KTX2's full-size level against its source; undefined when it cannot be read. */
+/**
+ * The RMSE of a KTX2's full-size level against its source, block-aligned as the encoder pads it;
+ * undefined when it cannot be read.
+ */
 async function measure(bytes: Uint8Array, source: Raster): Promise<number | undefined> {
   try {
-    return rmse(await decodeKtx2(bytes), source);
+    return rmse(await decodeKtx2(bytes), blockAligned(source));
   } catch {
     return undefined;
   }
@@ -215,7 +253,8 @@ async function measure(bytes: Uint8Array, source: Raster): Promise<number | unde
 function problemOf(name: string, error: number | undefined, settings: Ktx2Settings) {
   if (error === undefined) return `${name} is not a readable Basis KTX2 texture`;
   const max = maxRmseOf(settings);
-  if (error === Number.POSITIVE_INFINITY) return `${name} decodes at another size than its source`;
+  if (error === Number.POSITIVE_INFINITY)
+    return `${name} decodes at another size than its source padded to multiples of ${KTX2_BLOCK}`;
   if (error > max)
     return `${name} decodes with an RMSE of ${error.toFixed(2)} against its source, more than the ${settings.mode} limit of ${max}`;
   return undefined;
@@ -233,7 +272,7 @@ export async function ktx2Problem(
 
 /**
  * Encodes `source` and checks the texture against it: decoded, its full-size level must be within
- * `maxRmse` of the source. One outside it is refused (exit 2), naming `name`.
+ * `maxRmse` of the source padded to block-aligned size ({@link blockAligned}). One outside it is refused (exit 2), naming `name`.
  */
 export async function ktx2Texture(
   name: string,
