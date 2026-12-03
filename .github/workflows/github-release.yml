@@ -93,6 +93,17 @@ jobs:
           fi
           title="Assetgrove $VERSION"
           notes="Assetgrove $VERSION, at $SHA. $install The attached tarballs were built, attested and tested on Linux, macOS and Windows by [release run $RUN_ID]($run_url). Check one with \`gh attestation verify <tarball> --repo $REPO\`."
-          gh release create "$tag" -R "$REPO" --target "$SHA" --title "$title" --notes "$notes" \
-            --generate-notes --latest assets/*
+          # GitHub refuses an Actions token a tag at a commit that changes a workflow file (#703).
+          # Then the same Release is a person's to create, from the same verified files.
+          if ! out=$(gh release create "$tag" -R "$REPO" --target "$SHA" --title "$title" --notes "$notes" \
+            --generate-notes --latest assets/* 2>&1); then
+            echo "$out"
+            if grep -q "HTTP 403" <<<"$out"; then
+              echo "::error::GitHub refused this token the Release $tag (HTTP 403), as it does for a commit that changes a workflow file. Create it as a person, from this run's verified files:"
+              echo "  mkdir assets && gh run download $RUN_ID -R $REPO -D artifacts && cp artifacts/*/*.tgz* assets/"
+              echo "  gh release create $tag -R $REPO --target $SHA --title \"$title\" --generate-notes --latest --notes \"<the notes above>\" assets/*"
+              echo "notes: $notes"
+            fi
+            exit 1
+          fi
           echo "created $tag"
