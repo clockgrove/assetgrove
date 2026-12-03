@@ -312,6 +312,7 @@ test("callCost is undefined while the task runs, and null without a rate", async
     }).callCost("task-1"),
     0,
   );
+  assert.equal(await provider(fake({ statuses: ["failed"], credit: 0 })).callCost("task-1"), 0);
 });
 
 test("callCost is null for a task ID Tripo rejects, and a transport failure still throws", async () => {

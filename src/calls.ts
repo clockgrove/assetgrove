@@ -240,6 +240,8 @@ export class Caller {
         ...(callKey !== undefined && { callKey }),
         ...(journal !== undefined && { journal }),
         ...(scope?.spendHold !== undefined && billing.paid && { spendHold: scope.spendHold }),
+        ...(billing.reconcile === "lookup" &&
+          billing.callCost !== undefined && { failedCost: billing.callCost }),
       }));
     } else {
       reservation = await reserve();
@@ -332,6 +334,8 @@ export class Caller {
       callKey?: string;
       journal?: Journal;
       spendHold?: Error;
+      /** What the provider charged a failed job, when it looks that up (`reconcile: "lookup"`). */
+      failedCost?: (handle: string) => Promise<number | null | undefined>;
     },
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
@@ -424,8 +428,14 @@ export class Caller {
           throw collectStop(operation, handle, where, error);
         }
       }
-      // A failed job may still have been billed: it keeps what was reserved.
-      this.budget.settle(reservation, reservation.amountUsd);
+      // A failed job may still have been billed: it keeps what was reserved, unless the provider
+      // looks up its cost and says it charged nothing.
+      const charged = await call.failedCost?.(handle).catch(() => undefined);
+      this.budget.settle(
+        reservation,
+        charged === 0 ? 0 : reservation.amountUsd,
+        charged === 0 ? handle : undefined,
+      );
       entry = save({ ...entry, failed: true });
       if (entry.attempt >= JOB_ATTEMPTS)
         throw new ProviderError(

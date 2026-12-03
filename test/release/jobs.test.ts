@@ -378,6 +378,25 @@ test("a failed job is retried with a new attempt key and its own reservation", a
   assert.equal(retried?.costUsd, COST);
 });
 
+test("a failed job the provider did not charge releases its reservation", async () => {
+  const dir = await runDir();
+  const provider = new JobScript();
+  (provider as { billing: Billing }).billing = {
+    ...provider.billing,
+    reconcile: "lookup",
+    callCost: async (handle) => (handle === "job-1" ? 0 : null),
+  };
+  provider.script = ["failed"];
+  const submit = provider.jobs!.model!.submit.bind(provider.jobs!.model);
+  provider.jobs!.model!.submit = async (request, options) => {
+    const handle = await submit(request, options);
+    provider.script = ["done"];
+    return handle;
+  };
+  await call(dir, provider).result;
+  assert.equal(reservations(dir)[0]?.costUsd, 0);
+});
+
 test("a run held by a spend hold still collects a submitted job, and spends nothing new", async () => {
   const runs = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-jobs-held-")));
   temporary.push(runs);

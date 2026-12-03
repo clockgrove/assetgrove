@@ -122,10 +122,11 @@ export class TripoProvider implements GenerationProvider {
 
   /**
    * One task's cost in USD by its task ID (the journaled request ID); spends nothing. Undefined
-   * while the task is queued or running or reports no credits yet; null when no `usdPerCredit`
-   * prices it, a task that ended without a credit count, or a task ID Tripo rejects (it answered
-   * with an error code other than an auth, rate or server failure). A transport failure, or an
-   * auth, rate or server refusal, is thrown: it says nothing about this one task.
+   * while the task is queued or running or reports no credits yet; 0 for a task that consumed
+   * exactly 0 credits, at any rate; null when no `usdPerCredit` prices it, a task that ended
+   * without a credit count, or a task ID Tripo rejects (it answered with an error code other than
+   * an auth, rate or server failure). A transport failure, or an auth, rate or server refusal, is
+   * thrown: it says nothing about this one task.
    */
   async callCost(taskId: string): Promise<number | null | undefined> {
     let task: Json;
@@ -139,6 +140,7 @@ export class TripoProvider implements GenerationProvider {
     const credits = task["consumed_credit"];
     if (status === "queued" || status === "running" || status === "unknown") return undefined;
     if (typeof credits !== "number") return status === "success" ? undefined : null;
+    if (credits === 0) return 0;
     return this.#usdPerCredit === undefined ? null : credits * this.#usdPerCredit;
   }
 
