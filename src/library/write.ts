@@ -31,6 +31,13 @@ import {
 import { InputError } from "../errors.ts";
 import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
+import {
+  CREDITS_JSON,
+  CREDITS_MD,
+  currentCredits,
+  renderCreditsJson,
+  renderCreditsMarkdown,
+} from "./credits.ts";
 import type { WriteJournal } from "./undo.ts";
 import {
   applySummary,
@@ -960,6 +967,7 @@ export async function commitLibraryWrite(
   // 5. Each index.md from the library root down.
   const { cards, unreadable } = scanLibrary(config.root);
   files.push(...(await writeIndexes(config, cards, unreadable, journal)));
+  files.push(...(await writeCredits(config, cards, journal)));
 
   // 6. log.md, projected from the review records, unless logs are off.
   if (config.log) {
@@ -1011,7 +1019,26 @@ export function libraryWritePaths(plan: LibraryPlan): string[] {
   const paths = [plan.reviewPath, plan.cardPath];
   for (const folder of [...folders].sort()) paths.push(join(folder, "index.md"));
   if (config.log) paths.push(join(plan.dir, "log.md"), join(config.root, "log.md"));
+  paths.push(join(config.root, CREDITS_JSON), join(config.root, CREDITS_MD));
   return [...new Set(paths)];
+}
+
+/** Writes the library's credits report (`credits.report.json`, `credits.report.md`) from its cards; the files it changed. */
+export async function writeCredits(
+  config: LibraryConfig,
+  cards: FoundCard[],
+  journal?: WriteJournal,
+): Promise<string[]> {
+  const report = currentCredits(config, cards);
+  const files: string[] = [];
+  for (const [name, text] of [
+    [CREDITS_JSON, renderCreditsJson(report)],
+    [CREDITS_MD, renderCreditsMarkdown(report)],
+  ] as const) {
+    const path = join(config.root, name);
+    if (await writeIfChanged(path, text, journal)) files.push(path);
+  }
+  return files;
 }
 
 /** Writes each `index.md` from the library root down to every card; the files it changed. */

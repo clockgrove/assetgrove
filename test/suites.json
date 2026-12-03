@@ -127,6 +127,7 @@
   { "file": "test/release/contact.test.ts", "suite": "release" },
   { "file": "test/release/content-credentials.test.ts", "suite": "release" },
   { "file": "test/release/core-boundary-lint.test.ts", "suite": "release" },
+  { "file": "test/release/credits.test.ts", "suite": "release" },
   { "file": "test/release/dataflows.test.ts", "suite": "release" },
   { "file": "test/release/declared-origin.test.ts", "suite": "release" },
   { "file": "test/release/delivery-policy.test.ts", "suite": "release" },

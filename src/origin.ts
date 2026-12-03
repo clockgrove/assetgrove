@@ -32,6 +32,8 @@ export const originSchema = z
     source: z.string().min(1).optional(),
     license: z.string().min(1).optional(),
     terms: termsSchema.optional(),
+    /** The credit line the supplier or artist asks for, as the credits report lists it. */
+    attribution: nonEmpty.optional(),
   })
   .superRefine((record, ctx) => {
     if (record.kind === "third-party" && !record.source)
@@ -133,6 +135,7 @@ export interface LibraryOrigin {
   source?: string;
   license?: string;
   terms?: OriginTerms;
+  attribution?: string;
   digitalSourceType?: DigitalSourceType;
 }
 export const libraryOriginSchema = z.object({
@@ -142,6 +145,7 @@ export const libraryOriginSchema = z.object({
   source: z.string().optional(),
   license: z.string().optional(),
   terms: termsSchema.optional(),
+  attribution: z.string().optional(),
   digitalSourceType: z
     .custom<DigitalSourceType>((value) => originSourceType(value) !== undefined)
     .optional(),

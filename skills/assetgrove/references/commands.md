@@ -466,7 +466,7 @@ MCP tool: `migrate`, arguments `file`, `kind`.
 library check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Checks the library under the profile's `library.root` (default profile `<target>/.assetgrove/profile.json`): every pick has a card and a review record, each card's machine fields match the records, and media is mapped to Git LFS (`git check-attr filter`; skipped outside a Git repository). Indexes, logs and review records are compared after normalising order and duplicate headings, so a union merge passes; a file that differs only in layout is listed under `needsRebuild`. Exit 6 `library_check_failed` with `error.problems` `[{file, code}]` (codes `card_missing`, `card_invalid`, `review_missing`, `review_invalid`, `media_missing`, `media_not_lfs`, `machine_field_mismatch`, `index_*` and `log_*` with `missing`, `mismatch` or `invalid`). Read-only.
+Checks the library under the profile's `library.root` (default profile `<target>/.assetgrove/profile.json`): every pick has a card and a review record, each card's machine fields match the records, and media is mapped to Git LFS (`git check-attr filter`; skipped outside a Git repository). Indexes, logs and review records are compared after normalising order and duplicate headings, so a union merge passes; a file that differs only in layout is listed under `needsRebuild`. Exit 6 `library_check_failed` with `error.problems` `[{file, code}]` (codes `card_missing`, `card_invalid`, `review_missing`, `review_invalid`, `media_missing`, `media_not_lfs`, `machine_field_mismatch`, `credits_stale`, `credits_invalid`, `index_*` and `log_*` with `missing`, `mismatch` or `invalid`). The credits report (`credits.report.json` and `credits.report.md` at the library root) is checked entry by entry: a missing report is listed under `needsRebuild`, and an asset whose entry differs is `credits_stale` with its id as `reference`. Read-only.
 
 MCP tool: `library_check`, arguments `target`, `profile`.
 
@@ -476,7 +476,7 @@ MCP tool: `library_check`, arguments `target`, `profile`.
 library rebuild [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Rewrites every card's machine fields, every `index.md` and `log.md` and the canonical layout of review records from the records, under the library write lock; the root log keeps its style bible lines. A second run changes nothing. `rebuilt` lists the files written; problems the records cannot fix still exit 6 `library_check_failed`.
+Rewrites every card's machine fields, every `index.md` and `log.md`, the credits report and the canonical layout of review records from the records, under the library write lock; the root log keeps its style bible lines. A second run changes nothing. `rebuilt` lists the files written; problems the records cannot fix still exit 6 `library_check_failed`.
 
 MCP tool: `library_rebuild`, arguments `target`, `profile`.
 

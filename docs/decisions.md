@@ -714,3 +714,10 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **Determinism.** The build is single-threaded WebAssembly, and the same pixels and settings give the same bytes; the version (`KTX2_ENCODER`) is recorded in each texture's entry and moves only with the pinned dependency.
 - **The check.** Each texture's full-size level is transcoded to RGBA by the same build and compared with its source pixels by RMSE over R, G, B and A; the limit is `textures.ktx2.maxRmse`, by default 4 for UASTC and 12 for ETC1S (UASTC measured about 1 and ETC1S about 4 to 5 on the synthetic fixtures). A texture above it is refused before anything is written, naming it. Mip levels are not compared: they are not the source's pixels.
 - **The mark.** A KTX2 carries the AI mark in its `XMP` key-value entry, as every KTX2 hand-off file does (section above); KTX2 takes no C2PA manifest.
+
+## The credits report's Markdown is written by hand (#701)
+
+- **JSON by `JSON.stringify`; Markdown by hand.** `credits.report.json` is written with `JSON.stringify`. `credits.report.md` (a heading, a bullet list and one table) is written by hand with the library's existing `escapeText` (`src/library/folder.ts`), as `index.md`, `log.md` and the disclosure summary (`disclosureMarkdown`, `src/disclosure.ts`) are.
+- **Looked at.** No Markdown writer is a dependency today. `markdown-table`, or `mdast-util-to-markdown` with `mdast-util-gfm-table`, would add a dependency (a chain of them for mdast) for about twenty lines. The escaping of shared card text must also stay the one `index.md` uses, so a credit cannot forge a link.
+- **The check does not parse it.** `library check` compares the JSON entry by entry, so the Markdown is never parsed beyond its table rows.
+- **The names.** The files are `credits.report.json` and `credits.report.md`, not `credits.*`: `credits` is a natural asset id (a credits-screen music cue), whose card would be `credits.md`, and a profile's manifest layout can name `<assetId>.json`. Any `.md` name is some asset id's card name, so the report takes one no asset is likely to have; reserving an id would refuse a pick that works today.

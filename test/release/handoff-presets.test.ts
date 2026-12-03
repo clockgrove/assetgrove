@@ -231,9 +231,10 @@ async function filesUnder(dir: string): Promise<Record<string, string>> {
   const entries = (await readdir(dir, { recursive: true, withFileTypes: true })).filter(
     (entry) =>
       entry.isFile() &&
-      // The library's card, review record, indexes and log are covered by library-handoff.test.ts.
+      // The library's card, review record, indexes, log and credits report are covered elsewhere.
       !entry.name.endsWith(".md") &&
-      !entry.name.endsWith(".review.json"),
+      !entry.name.endsWith(".review.json") &&
+      entry.name !== "credits.report.json",
   );
   for (const entry of entries) {
     const full = join(entry.parentPath, entry.name);

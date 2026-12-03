@@ -475,6 +475,8 @@ test("rebuild run twice on the round-trip fixture library changes nothing the se
     [
       "big.md",
       "boat.md",
+      "credits.report.json",
+      "credits.report.md",
       "index.md",
       "lantern.md",
       "log.md",

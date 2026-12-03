@@ -38,6 +38,18 @@ import {
 } from "./folder.ts";
 import type { LogEntry } from "./folder.ts";
 import { describesUnrecordedEdit } from "./adopt.ts";
+import {
+  CREDITS_JSON,
+  CREDITS_MD,
+  creditsAsset,
+  creditsReport,
+  renderCreditsJson,
+  renderCreditsMarkdown,
+  sameText,
+  staleCreditsAssets,
+  staleCreditsRows,
+} from "./credits.ts";
+import type { CreditsAsset } from "./credits.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
 import { measureMedia } from "./media-metadata.ts";
 import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
@@ -404,6 +416,7 @@ export async function readLibrary(
 
   // Records: review records in canonical layout; cards' machine fields; media in LFS.
   const expected: Expected[] = [];
+  const credits: CreditsAsset[] = [];
   for (const asset of assets) {
     const findingStart = ruleFindings.length;
     if (asset.review) {
@@ -415,8 +428,11 @@ export async function readLibrary(
     }
     if (asset.card) {
       const fields = await expectedFields(asset, config);
+      // The credits report is projected from the card as rebuild writes it.
+      let cardData = asset.card.parsed.data;
       if (fields) {
         const next = rewriteMachineFields(asset.card.parsed, fields, asset.cardPath);
+        cardData = next.data;
         expected.push({ path: asset.cardPath, kind: "card", text: writeCard(next) });
         const differs = machineFieldsOf(asset.card.parsed.data["kind"]).some((key) => {
           // Older cards can omit the additive origin projection and request a rebuild.
@@ -425,6 +441,7 @@ export async function readLibrary(
         });
         if (differs) problem(asset.cardPath, "machine_field_mismatch");
       }
+      credits.push(creditsAsset(config.root, asset.dir, asset.id, cardData));
       // A provenance (a file of its own, or a manifest that embeds it) left by an adopt that
       // recorded no version describes bytes no version records.
       const named = (
@@ -605,7 +622,71 @@ export async function readLibrary(
       problem(file.path, `${file.kind}_mismatch`);
     }
   }
+  // An asset whose card is missing or does not parse is reported as such, not again as stale.
+  const cardless = new Set(assets.filter((a) => !a.card).map((a) => a.id));
+  await checkCredits(config, creditsReport(config.game, credits), listed.length > 0, cardless, {
+    problems,
+    needsRebuild,
+    writes,
+  });
   return { config, assets, problems, needsRebuild, writes, ruleFindings };
+}
+
+/**
+ * Compares the committed credits report with the current one. A missing report is to be written
+ * (`needsRebuild`), as an older card without `origin` is; one that differs only in layout too.
+ * Otherwise each asset whose entry or row differs is a `credits_stale` problem naming it, and a
+ * `credits.report.json` that is not a report is `credits_invalid`. Line endings are not compared.
+ */
+async function checkCredits(
+  config: LibraryConfig,
+  report: ReturnType<typeof creditsReport>,
+  hasCards: boolean,
+  broken: Set<string>,
+  out: Pick<LibraryState, "problems" | "needsRebuild" | "writes">,
+): Promise<void> {
+  const jsonPath = join(config.root, CREDITS_JSON);
+  const mdPath = join(config.root, CREDITS_MD);
+  const committed = { json: await readText(jsonPath), md: await readText(mdPath) };
+  if (!hasCards && committed.json === undefined && committed.md === undefined) return;
+  const files = [
+    { path: jsonPath, text: renderCreditsJson(report), actual: committed.json },
+    { path: mdPath, text: renderCreditsMarkdown(report), actual: committed.md },
+  ];
+  for (const file of files) {
+    if (file.actual !== undefined && sameText(file.actual, file.text)) continue;
+    out.writes.push({ path: file.path, text: file.text });
+    const name = rel(config, file.path);
+    if (file.actual === undefined) {
+      out.needsRebuild.push(name);
+      continue;
+    }
+    let stale: string[];
+    try {
+      stale =
+        file.path === jsonPath
+          ? staleCreditsAssets(file.actual, report)
+          : staleCreditsRows(file.actual, file.text);
+    } catch {
+      out.problems.push({ file: name, code: "credits_invalid" });
+      continue;
+    }
+    const named = stale.filter((asset) => !broken.has(asset));
+    if (named.length === 0 && stale.length > 0) continue;
+    stale = named;
+    if (
+      stale.length === 0 &&
+      file.path === jsonPath &&
+      isDeepStrictEqual(JSON.parse(file.actual), report)
+    ) {
+      // The file holds the report in another layout.
+      out.needsRebuild.push(name);
+      continue;
+    }
+    if (stale.length === 0) out.problems.push({ file: name, code: "credits_stale" });
+    for (const asset of stale)
+      out.problems.push({ file: name, code: "credits_stale", reference: asset });
+  }
 }
 
 /** Rewrites every projection that differs from what the records say; the caller holds the library lock. */
