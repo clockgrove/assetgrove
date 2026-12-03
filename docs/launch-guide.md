@@ -42,7 +42,7 @@ mv assets/source/.gitattributes game/assets/.gitattributes
 
 The fragment's hand-off names `godot:sprite-frames`, which the Godot pack provides, and a command refuses a profile whose pack is not loaded. So set the pack up now, before the first `pick` (section 6 says what it does), in three steps.
 
-First install it in the game repository: core loads a listed pack only when its name resolves from the directory you run in (`node_modules/@clockgrove/assetgrove-godot/package.json` there or in a parent; [extensions.md](extensions.md#loading)). The pack is not on npm yet, so pack it in your Assetgrove checkout (run there, so the checkout's pinned pnpm builds it) into the game repository's `vendor/`, and install that tarball. `--legacy-peer-deps` stops npm fetching the pack's peer, `@clockgrove/assetgrove`, which is your checkout and not an npm package yet:
+First install it in the game repository: core loads a listed pack only when its name resolves from the directory you run in (`node_modules/@clockgrove/assetgrove-godot/package.json` there or in a parent; [extensions.md](extensions.md#loading)). This guide runs against the Assetgrove checkout you are reading, so pack the pack in that checkout (run there, so the checkout's pinned pnpm builds it) into the game repository's `vendor/`, and install that tarball. `--legacy-peer-deps` stops npm fetching the pack's peer, `@clockgrove/assetgrove`, which here is your checkout rather than the npm package:
 
 ```sh
 (cd /path/to/assetgrove && pnpm --dir packages/assetgrove-godot pack --pack-destination "$OLDPWD/vendor")
