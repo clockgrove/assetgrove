@@ -37,6 +37,7 @@ import {
   RUNS_PROPERTY,
   bibleReads,
   buildWorkPlan,
+  hashInputs,
   styleBibleReads,
   jobsOf,
   paidBy,
@@ -85,13 +86,12 @@ export function formatImport(record: ImportRecord, importDir: string, grouping: 
 /** `import --spec`: the file taken in by the spec's kind and staged as a run, or what it read. */
 async function importBySpec(
   args: ImportArgs,
-  specPath: string,
+  spec: { value: AssetSpec; dir: string },
   requestDir: string,
   ctx: RunContext,
   profile: TargetProfile,
   origin: OriginRecord | undefined,
 ): Promise<Outcome> {
-  const spec = await readJson<AssetSpec>(specPath);
   const declared = declarationOption(args.digitalSourceType);
   const result = await importMedia({
     spec: spec.value,
@@ -105,6 +105,15 @@ async function importBySpec(
     registry: ctx.extensions ?? CORE_REGISTRY,
     runDir: requestDir,
   });
+  if ("failed" in result) {
+    const message = `${args.sheet} does not fit the spec: ${result.failed.map((r) => `${r.check}: ${r.reason}`).join("; ")}`;
+    return {
+      exitCode: 2,
+      fields: { failed: result.failed },
+      human: message,
+      error: { code: "invalid_input", message },
+    };
+  }
   if ("read" in result) {
     const message = `${args.sheet}: ${result.reason}`;
     return {
@@ -183,6 +192,11 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
         `--spec imports a file as its kind's asset, with no slicing and no model call; ${strip.map((n) => `--${n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`).join(", ")} apply to a contact sheet's import only`,
       );
   }
+  const spec = args.spec === undefined ? undefined : await readJson<AssetSpec>(args.spec);
+  if (spec !== undefined && spec.value.assetId !== args.asset)
+    throw new InputError(
+      `--asset ${args.asset} is not the spec's assetId ${String(spec.value.assetId)}: the imported file is that asset`,
+    );
   const origin =
     args.origin === undefined
       ? undefined
@@ -237,7 +251,9 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
       : [];
   const work = await buildWorkPlan(importCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
-    inputs: ["sheet", "profile", "bible", "lockBible", "origin", "spec"],
+    inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
+    // The spec is in the digest but carries no prompt: a spec's import makes no model call.
+    ...(args.spec !== undefined && { hashes: await hashInputs({ spec: args.spec }) }),
     reads: {
       ...(bible ? styleBibleReads("bible", bible) : {}),
       ...(lock && lockBible !== undefined
@@ -260,6 +276,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   });
   return {
     capUsd,
+    spec,
     origin,
     slice,
     blobCalls,
@@ -300,8 +317,9 @@ below the threshold, off skips scoring.
 With --spec, the file is taken in as the asset of the spec's kind, which must be one that imports
 (the tiles pack's tiles:sheet, a bought or hand-drawn tile sheet), with its bytes as given: no
 slicing, no background removal, no model call. --origin is required, third-party with the supplier
-(source), the evidence of purchase (evidence) and the licence terms. The kind's exact checks run on
-it and a failing one refuses it (exit 2); otherwise it is staged as candidate c1 of the request's
+(source), the evidence of purchase (evidence) and the licence terms, and --asset must be the spec's
+assetId. The kind's exact checks run on it and a failing one refuses it (exit 2, the failed reasons
+in fields.failed); otherwise it is staged as candidate c1 of the request's
 run under --runs, which pick takes. When the spec leaves out what the kind can read from the file (a tile
 sheet's grid), nothing is staged: exit 2 with what was read in fields.read, for a person to confirm
 by stating it in the spec.`,
@@ -414,6 +432,7 @@ by stating it in the spec.`,
     const ledger = spendLedger(ctx, args.workItem);
     const {
       capUsd,
+      spec,
       origin,
       slice,
       blobCalls,
@@ -430,8 +449,8 @@ by stating it in the spec.`,
       const human = formatWork("import", work);
       return dryRunOutcome(work, human, ledger.forProfile(profile.value));
     }
-    if (args.spec !== undefined)
-      return importBySpec(args, args.spec, ctx.run?.dir ?? work.runDir, ctx, profile.value, origin);
+    if (spec !== undefined)
+      return importBySpec(args, spec, ctx.run?.dir ?? work.runDir, ctx, profile.value, origin);
     let shared: Caller | undefined;
     const caller = async (): Promise<Caller> => {
       if (!shared) {

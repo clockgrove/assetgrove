@@ -17,7 +17,7 @@ import { DIGITAL_SOURCE_TYPES, readDigitalSourceType, sourceDeclaration } from "
 import type { DigitalSourceType } from "../metadata.ts";
 import type { OriginRecord } from "../origin.ts";
 import { sha256, sniffMediaType } from "../request.ts";
-import type { AssetSpec, Provenance, StyleBible, TargetProfile } from "../types.ts";
+import type { AssetSpec, Provenance, Reason, StyleBible, TargetProfile } from "../types.ts";
 
 export interface MediaImportOptions {
   spec: AssetSpec;
@@ -47,12 +47,17 @@ export interface MediaImportRead {
   reason: string;
 }
 
+/** Not staged: the kind's exact checks the file failed. */
+export interface MediaImportRefused {
+  failed: Reason[];
+}
+
 /** An import reads no style bible: its checks see none, so no palette. */
 const NO_BIBLE: StyleBible = { version: "none", palette: [], references: [] };
 
 export async function importMedia(
   options: MediaImportOptions,
-): Promise<MediaImportStaged | MediaImportRead> {
+): Promise<MediaImportStaged | MediaImportRead | MediaImportRefused> {
   const { spec, profile, registry } = options;
   registry.requireKind(spec.kind);
   const kind = registry.kinds.find((k) => k.kind === spec.kind);
@@ -69,8 +74,11 @@ export async function importMedia(
     );
   const bytes = options.sheet;
   const mediaType = sniffMediaType(bytes);
+  // The file's own signature names its type, so a misnamed file is staged under its real one.
   const extension =
-    extname(options.sheetPath).slice(1).toLowerCase() || mediaType.split("/")[1] || "bin";
+    mediaType === "application/octet-stream"
+      ? extname(options.sheetPath).slice(1).toLowerCase() || "bin"
+      : (mediaType.split("/")[1] as string);
   const taken = kind.importMedia({ spec, profile, bytes, mediaType, extension });
   if ("read" in taken) return taken;
   const output = { ...taken.output, bytes, mediaType, extension };
@@ -85,10 +93,7 @@ export async function importMedia(
     refusing,
   );
   const failed = reasons.filter((r) => !r.passed);
-  if (failed.length > 0)
-    throw new InputError(
-      `${options.sheetPath} does not fit the spec: ${failed.map((r) => `${r.check}: ${r.reason}`).join("; ")}`,
-    );
+  if (failed.length > 0) return { failed };
 
   const sheetSha = sha256(bytes);
   const declaration =

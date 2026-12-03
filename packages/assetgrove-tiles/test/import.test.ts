@@ -40,17 +40,21 @@ function write(name: string, content: string | Uint8Array): string {
 }
 
 /** `import --spec` of the bought sheet; `fields` is the spec's fields. */
-function importSheet(fields: Record<string, unknown>, sheet = boughtSheet()) {
+function importSheet(
+  fields: Record<string, unknown>,
+  sheet = boughtSheet(),
+  { name = "meadow.png", asset = "meadow" } = {},
+) {
   return project.run(
     "import",
     {
-      sheet: write("meadow.png", sheet),
+      sheet: write(name, sheet),
       spec: write("spec.json", JSON.stringify({ kind: "tiles:sheet", assetId: "meadow", fields })),
       profile: write("profile.json", JSON.stringify(sampleProfile())),
       origin: write("origin.json", JSON.stringify(ORIGIN)),
       tool: "a pixel editor",
       digitalSourceType: "digitalCreation",
-      asset: "meadow",
+      asset,
       runs: join(project.dir, "runs"),
     },
     options,
@@ -75,6 +79,7 @@ test("a bought sheet imports by its stated grid with its bytes as given, its emp
   );
   assert.deepEqual(candidate.provenance.origin, ORIGIN);
   assert.deepEqual(candidate.provenance.calls, []);
+  assert.deepEqual(JSON.parse(readFileSync(join(runDir, "request.json"), "utf8")).jobs, []);
 
   const picked = await project.run(
     "pick",
@@ -94,5 +99,24 @@ test("without a stated grid the grid read from the sheet is handed back to confi
 test("a corner-16 import with an empty cell is refused by tiles:grid, as a generated set is", async () => {
   const outcome = await importSheet({ layout: "corner-16", grid: BOUGHT_GRID }, boughtSheet(4, 4));
   assert.equal(outcome.error?.code, "invalid_input", outcome.human);
-  assert.ok(outcome.error?.message.includes("tiles:grid: cell r3c3"), outcome.human);
+  // tiles:grid fails once per empty cell, and only r3c3 is empty.
+  const failed = outcome.fields["failed"] as { check: string; passed: boolean }[];
+  assert.deepEqual(
+    failed.map((r) => [r.check, r.passed]),
+    [["tiles:grid", false]],
+  );
+});
+
+test("a misnamed sheet is staged under the type its bytes carry", async () => {
+  const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { name: "meadow.txt" });
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const run = JSON.parse(
+    readFileSync(join(outcome.fields["runDir"] as string, "run.json"), "utf8"),
+  );
+  assert.equal(run.candidates[0].file, "c1.png");
+});
+
+test("an --asset other than the spec's assetId is refused", async () => {
+  const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { asset: "other" });
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
 });
