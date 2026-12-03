@@ -6,7 +6,8 @@
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import jpeg from "jpeg-js";
@@ -194,6 +195,103 @@ test("several staged stills pick with one confirmation through pick --batch into
     ]);
     assert.equal(check.code, 0, check.stdout + check.stderr);
     assert.deepEqual(check.json?.["sprites"], ["barrel", "crate", "lamp"]);
+  } finally {
+    project.close();
+  }
+});
+
+/** Stages `ids` as stills and writes a batch of them into the project's atlas-pack target. */
+async function stillBatch(
+  project: TempProject,
+  stage: Awaited<ReturnType<typeof setup>>["stage"],
+  ids: ReadonlyArray<keyof typeof FILES>,
+  extra: Partial<Record<keyof typeof FILES, string[]>> = {},
+) {
+  const entries = [];
+  for (const id of ids) {
+    const r = await stage(id, ["--digital-source-type", "algorithmicMedia", ...(extra[id] ?? [])]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
+  }
+  const batch = join(project.dir, `batch-${ids.join("-")}.json`);
+  await writeFile(batch, JSON.stringify(entries));
+  return { batch, entries };
+}
+
+test("a batch that stops after the entry writing the shared atlas pages names the entries whose sprites the pages hold unwritten, and picking them again completes the target", async () => {
+  const project = tempProject();
+  try {
+    const { profilePath, stage } = await setup(project);
+    const { entries } = await stillBatch(project, stage, ["crate", "barrel", "lamp"]);
+    const all = join(project.dir, "all.json");
+    await writeFile(all, JSON.stringify(entries));
+    // Entry 1's media path is taken by a directory, so its write fails after entry 3's.
+    const blocked = join(project.dir, "assets", "crate.png");
+    await mkdir(blocked, { recursive: true });
+    const stopped = await project.cli(["pick", "--batch", all, "--json"]);
+    assert.notEqual(stopped.code, 0, stopped.stdout + stopped.stderr);
+    assert.deepEqual(stopped.json?.["unwrittenInAtlas"], {
+      writer: 3,
+      entries: [1, 2],
+      files: ["atlas/sprites-0.png", "atlas/sprites.json"],
+    });
+    const message = (stopped.json!["error"] as { message: string }).message;
+    assert.match(message, /Entries 1, 2 were not written, yet entry 3 wrote their sprites/);
+    assert.deepEqual(
+      (stopped.json!["entries"] as Array<{ entry: number }>).map((e) => e.entry),
+      [3],
+    );
+    // The recovery the refusal names: pick the unwritten entries again.
+    await rm(blocked, { recursive: true });
+    const rest = join(project.dir, "rest.json");
+    await writeFile(rest, JSON.stringify(entries.slice(0, 2)));
+    const again = await project.cli(["pick", "--batch", rest, "--json"]);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    const check = await project.cli([
+      ...["atlas", "check", "--target", project.dir, "--profile", profilePath, "--json"],
+    ]);
+    assert.equal(check.code, 0, check.stdout + check.stderr);
+    assert.deepEqual(check.json?.["sprites"], ["barrel", "crate", "lamp"]);
+  } finally {
+    project.close();
+  }
+});
+
+test("a batch whose restricted entry shares atlas-pack pages with a later entry exits 2 before anything is written", async () => {
+  const project = tempProject();
+  try {
+    const { stage } = await setup(project);
+    const origin = join(project.dir, "restricted-origin.json");
+    await writeFile(
+      origin,
+      JSON.stringify({
+        kind: "third-party",
+        source: "https://example.test/art/barrel",
+        evidence: "A neutral test fixture.",
+        terms: {
+          commercial: "yes",
+          modification: "yes",
+          redistribution: "no",
+          reference: "no",
+          wording: "Use in your game; do not share the files.",
+        },
+      }),
+    );
+    // The restricted barrel first, then between two public stills (the crate's pages dropped).
+    for (const ids of [
+      ["barrel", "lamp"],
+      ["crate", "barrel", "lamp"],
+    ] as const) {
+      const { batch } = await stillBatch(project, stage, ids, { barrel: ["--origin", origin] });
+      const refused = await project.cli(["pick", "--batch", batch, "--json"]);
+      assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+      assert.match(
+        (refused.json!["error"] as { message: string }).message,
+        /which entry \d \(.*\) also writes; pick one of them alone/,
+      );
+      assert.deepEqual(await readdir(join(project.dir, "assets")).catch(() => []), []);
+      assert.equal(existsSync(join(project.dir, "atlas")), false);
+    }
   } finally {
     project.close();
   }

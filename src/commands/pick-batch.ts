@@ -94,16 +94,22 @@ async function forEntry<T>(i: number, entry: BatchEntry, step: () => Promise<T>)
 }
 
 /** The refusal of an entry's error: its pick's code, the entry named in the message and fields. */
-function entryRefusal(error: EntryError, written: unknown[] = []): Outcome {
+function entryRefusal(error: EntryError, written: unknown[] = [], left?: Leftover): Outcome {
   const failure = classify(error.error);
   const { index, entry } = error;
   const outcome = refusal(
     failure.code,
-    `entry ${index + 1} (${entry.run}): ${failure.message}`,
+    `entry ${index + 1} (${entry.run}): ${failure.message}` +
+      (left === undefined
+        ? ""
+        : `. Entries ${left.entries.join(", ")} were not written, yet entry ${left.writer}` +
+          ` wrote their sprites into ${left.files.join(", ")}: pick them again, alone or as a` +
+          " batch, to write their records; each repacks its own sprite in place"),
     {
       entry: { entry: index + 1, ...entry },
       ...(error.error instanceof ProfileChangedError && { fields: error.error.fields }),
       ...(written.length > 0 && { entries: written }),
+      ...(left !== undefined && { unwrittenInAtlas: left }),
     },
     written.length > 0 ? `wrote ${written.length} entries before entry ${index + 1} failed` : "",
   );
@@ -111,6 +117,16 @@ function entryRefusal(error: EntryError, written: unknown[] = []): Outcome {
   if (failure.template !== undefined && outcome.error !== undefined)
     outcome.error = { ...outcome.error, template: failure.template };
   return outcome;
+}
+
+/**
+ * Entries of a batch that stopped part-way whose sprites the shared `atlas-pack` files already hold
+ * (#755): `writer` (from 1) wrote `files` with them, and `entries` (from 1) were not written.
+ */
+interface Leftover {
+  writer: number;
+  entries: number[];
+  files: string[];
 }
 
 /** An entry's line in the form: subject, run, candidate and whether it approves an identity lock. */
@@ -370,6 +386,21 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const outcomes: Record<string, unknown>[] = [];
   const lines: string[][] = [];
   let rejected = false;
+  const committed = new Set<number>();
+  const byEntry = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+    (a["entry"] as number) - (b["entry"] as number);
+  // When entry `i` fails after the entry that writes its atlas pages, those pages hold the sprites
+  // of every sharing entry not yet written.
+  const leftover = (i: number): Leftover | undefined => {
+    const w = writer[i]!;
+    const p = prepared[w]!;
+    if (w === i || !committed.has(w) || p.turnaround) return undefined;
+    return {
+      writer: w + 1,
+      entries: writer.flatMap((v, j) => (v === w && j !== w && !committed.has(j) ? [j + 1] : [])),
+      files: atlasFiles(p.pick.prepared).flatMap(([, paths]) => paths),
+    };
+  };
   // An entry whose atlas pages another entry writes is written, and its pages checked, after it.
   for (const i of writeOrder(writer)) {
     const entry = entries[i]!;
@@ -380,8 +411,10 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
         ? turnaroundPicked(await item.commit(), own(i))
         : targetPicked(await item.commit(), own(i));
     } catch (error) {
-      return entryRefusal(new EntryError(i, entry, error), outcomes);
+      outcomes.sort(byEntry);
+      return entryRefusal(new EntryError(i, entry, error), outcomes, leftover(i));
     }
+    committed.add(i);
     // The batch's confirmation is given once, beside the entries.
     const fields = { ...picked.fields };
     delete fields["confirmation"];
@@ -395,7 +428,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     });
     lines[i] = [`entry ${i + 1}:`, ...picked.lines.map((line) => `  ${line}`)];
   }
-  outcomes.sort((a, b) => (a["entry"] as number) - (b["entry"] as number));
+  outcomes.sort(byEntry);
   const fields = { entries: outcomes, confirmation };
   const human = lines.flat().join("\n");
   if (rejected)
@@ -427,7 +460,9 @@ matches a tracked version fails: pick it alone to choose an outcome. Then each e
 with the records a single pick writes (card, review record, index, log and hand-off), each naming
 the batch's confirmation, and entries lists each entry's outcome in order. Entries of one target
 that write the same atlas-pack pages share them: the last of them writes the pages once with every
-entry's sprite, and the others are written after it. A validator that rejects
+entry's sprite, and the others are written after it. A write that fails after those pages stops
+the batch and lists, in unwrittenInAtlas, the entries whose sprites they hold unwritten: pick those
+again. A validator that rejects
 an entry exits 6 validator_rejected once every entry is written.`,
   input: {
     type: "object",
