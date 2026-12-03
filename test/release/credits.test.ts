@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PROFILE_PATH } from "../../src/init.ts";
+import { creditsAsset } from "../../src/library/credits.ts";
 import type { CreditsAsset, CreditsReport } from "../../src/library/credits.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
@@ -213,4 +214,47 @@ test("library check names an asset removed by hand, and rebuild drops it from th
     ["fern-idle"],
   );
   assert.equal((await t.run(["library", "check"])).error, undefined);
+});
+
+test("an AI source type outranks a human-made declaration: the asset is generated, with its provider", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
+  const asset = creditsAsset(root, root, "moss", {
+    license: "MIT",
+    generated: { by: "assetgrove/0.1.0 via gateway:image:example/still-1" },
+    origin: { kind: "ai-generated", declaredKind: "human-made", source: "Example Studio" },
+  });
+  assert.equal(asset.origin, "generated");
+  assert.equal(asset.provider, "gateway");
+});
+
+test("library check ignores line endings, names a changed Markdown row and rejects a JSON that is not a report", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const json = join(t.root, "assets", "credits.report.json");
+  const md = join(t.root, "assets", "credits.report.md");
+  const { md: text } = await t.read();
+  for (const path of [json, md]) {
+    await writeFile(path, (await readFile(path, "utf8")).replace(/\n/g, "\r\n"));
+  }
+  assert.equal((await t.run(["library", "check"])).error, undefined);
+
+  await writeFile(
+    md,
+    text.replace("| fern-walk-right | third-party |", "| fern-walk-right | human-made |"),
+  );
+  await writeFile(json, JSON.stringify({ format: "something-else" }));
+  const problems = (await t.run(["library", "check"])).error?.problems as {
+    file: string;
+    code: string;
+    reference?: string;
+  }[];
+  assert.deepEqual(
+    problems
+      .filter((p) => p.file.startsWith("credits.report"))
+      .map((p) => [p.file, p.code, p.reference]),
+    [
+      ["credits.report.json", "credits_invalid", undefined],
+      ["credits.report.md", "credits_stale", "fern-walk-right"],
+    ],
+  );
 });

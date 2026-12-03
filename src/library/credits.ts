@@ -123,7 +123,12 @@ export function creditsAsset(
   const provenance = namedProvenance(root, dir, cardPath, data);
   const parsed = libraryOriginSchema.safeParse(data["origin"]);
   const origin = parsed.success ? parsed.data : undefined;
-  const kind = origin?.declaredKind ?? origin?.kind;
+  // The card's classification wins: an embedded AI source type outranks a human-made or
+  // third-party declaration (docs/sheet-import.md). The declaration still gives the supplier's
+  // source and terms when the card is not AI-made.
+  const generated = origin?.kind === "ai-generated";
+  const declared = origin?.declaredKind ?? origin?.kind;
+  const kind = generated ? "ai-generated" : declared;
   const route =
     text(provenance?.["route"]) ??
     /^assetgrove\/\S+ via (.*)$/.exec(
@@ -144,7 +149,6 @@ export function creditsAsset(
     };
     grants.set(JSON.stringify(grant), grant);
   }
-  const generated = kind === "ai-generated";
   const models = Array.isArray(provenance?.["models"])
     ? (provenance["models"] as unknown[]).filter((m): m is string => typeof m === "string")
     : [];
@@ -164,7 +168,7 @@ export function creditsAsset(
     license: String(data["license"] ?? ""),
     grants: [...grants.values()].sort((a, b) => compare(JSON.stringify(a), JSON.stringify(b))),
     supplierTerms:
-      kind === "third-party"
+      declared === "third-party"
         ? {
             license: text(origin?.license) ?? null,
             ...(Object.fromEntries(

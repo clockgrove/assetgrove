@@ -260,11 +260,11 @@ Every library has a credits report at its root: `credits.report.json` (format `a
 
 `credits.report.json` holds `game`, `credits` (every required credit line, sorted, each once) and `assets`, one entry per card sorted by card path:
 
-- `asset`, `card` and `origin` (`generated`, `human-made`, `third-party` or `unknown`);
+- `asset`, `card` and `origin` (`generated`, `human-made`, `third-party` or `unknown`): a card classified `ai-generated` is `generated` whatever was declared, as an AI source type outranks a declaration ([sheet-import.md](sheet-import.md#declared-origins)); otherwise the declared kind, then the classification;
 - `provider` (a generated asset's route provider id, else the origin's `source`; null when there is none) and `models`;
 - `license` (the card's declared licence);
 - `grants` (each distinct provider grant of its calls: `license`, `plan`, `commercial`, `relabel`);
-- `supplierTerms` (a third-party origin's licence and its four terms answers, else null);
+- `supplierTerms` (the licence and four terms answers of an origin declared or classified third-party, else null);
 - `attribution` (the credit lines the asset requires: each call's `outputGrant.attribution` and the origin's `attribution`);
 - `storage` (the storage level).
 
