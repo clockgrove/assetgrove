@@ -123,6 +123,11 @@ export interface PickOptions {
    * it differs from the run's snapshot only in hand-off fields, refused (plan_changed) otherwise.
    */
   currentProfile?: CurrentProfile;
+  /**
+   * Output fields a person confirmed with the pick (a generated tile sheet's cell labels,
+   * `pick --labels`), over the candidate's staged ones.
+   */
+  fields?: Record<string, unknown>;
 }
 
 export interface PickResult {
@@ -1606,6 +1611,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       ...(staged.extra !== undefined && { extra: staged.extra }),
     });
   }
+  const fields = { ...candidate.fields, ...options.fields };
   // A 3D output takes the shape its target declares: clip fields, side images (assetgrove#137).
   const targetDir = resolve(options.targetDir);
   // An audio master takes the engine-neutral contract and its target's renditions (docs/audio.md).
@@ -1617,16 +1623,16 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
           targetDir,
           gate: options.gate ?? defaultGate(),
           bytes,
-          fields: candidate.fields,
+          fields,
           sidecars,
         })
       : undefined;
   const shaped =
     candidate.mediaType === GLB_MEDIA_TYPE && profile.model3d !== undefined
-      ? await shapeModelHandoff(profile, { bytes, fields: candidate.fields, sidecars })
+      ? await shapeModelHandoff(profile, { bytes, fields, sidecars })
       : audio !== undefined
         ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
-        : { bytes, fields: candidate.fields, sidecars };
+        : { bytes, fields, sidecars };
   const now = options.now ?? (() => new Date());
   const provenance = options.confirmation
     ? { ...candidate.provenance, confirmation: options.confirmation }

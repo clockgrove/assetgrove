@@ -4,7 +4,7 @@
  * squares on the chroma background.
  */
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import {
@@ -34,6 +34,8 @@ const OBJECTS = [
   "a lamp",
   "a cup",
 ];
+const LABEL = { kind: "wall", walkable: false, draw: "above" };
+const LABELS_REPLY = JSON.stringify({ cells: { r0c0: LABEL, r2c2: LABEL } });
 const spec = { kind: "tiles:objects", assetId: "garden", fields: { objects: OBJECTS } };
 
 let project: TempProject;
@@ -73,11 +75,11 @@ function stage(image: Uint8Array, specJson: unknown = spec) {
     `const bytes = Buffer.from(${JSON.stringify(Buffer.from(image).toString("base64"))}, "base64");
 export default {
   image: () => ({ images: [{ mediaType: "image/png", bytes }] }),
-  vision: () => ({ text: "{}" }),
+  vision: () => ({ text: ${JSON.stringify(LABELS_REPLY)} }),
 };
 `,
   );
-  project.writeSettings({ roles: { image: route } }, { attended: true });
+  project.writeSettings({ roles: { image: route, vision: route } }, { attended: true });
   const profile = sampleProfile({
     style: PALETTE_STYLE,
     kinds: { "tiles:objects": { tileSize: TILE } },
@@ -95,6 +97,39 @@ export default {
     { extensions: [entry], confirm: () => true },
   );
 }
+
+test("a staged candidate carries labels.json for its cells, from one planned tiles:labels call in the forecast", async () => {
+  const outcome = await stage(drawn());
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const runDir = outcome.fields["runDir"] as string;
+  const labels = JSON.parse(readFileSync(join(runDir, "c1-tiles-objects", "labels.json"), "utf8"));
+  assert.deepEqual(labels, {
+    grid: { cellWidth: TILE, cellHeight: TILE, margin: 0, spacing: 0 },
+    cells: { r0c0: LABEL, r2c2: LABEL },
+  });
+  // the image call and the tiles:labels call, each estimated at the route's 0.01
+  assert.equal(outcome.fields["estimateUsd"], 0.02);
+});
+
+test("pick --labels is a new request whenever the person changes the labels", async () => {
+  const staged = await stage(drawn());
+  const runDir = staged.fields["runDir"] as string;
+  const file = join(runDir, "c1-tiles-objects", "labels.json");
+  const pick = () =>
+    project.run(
+      "pick",
+      { run: runDir, candidate: "c1", target: project.dir, labels: file },
+      { extensions: [entry] },
+    );
+  const asked = await pick();
+  assert.equal(asked.error?.code, "confirmation_required");
+  const labels = JSON.parse(readFileSync(file, "utf8"));
+  labels.cells.r0c0.walkable = true;
+  writeFileSync(file, JSON.stringify(labels));
+  const corrected = await pick();
+  assert.equal(corrected.error?.code, "confirmation_required");
+  assert.notEqual(corrected.error?.confirmation?.id, asked.error?.confirmation?.id);
+});
 
 type Kept = {
   fields: Record<string, unknown>;

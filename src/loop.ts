@@ -29,6 +29,7 @@ import { validateKindProfile, validateKindSpec } from "./kind-schemas.ts";
 import { ProviderLimitError } from "./limits.ts";
 import { licenseFields } from "./license.ts";
 import { parseJsonFile } from "./json.ts";
+import { loadVocabulary, tileKinds } from "./library/labels.ts";
 import { checkLayout, checkWrites, safeFileName, safeSegment } from "./paths.ts";
 import type { IdentityAgreement, IdentityRecordCheck } from "./identity.ts";
 import { applyStability, kindQaRegistry, mergeFiltering } from "./qa/stability.ts";
@@ -519,6 +520,30 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         ? qa.reasons.every((r) => r.shadow === true || r.passed)
         : generated.qa.passed;
       const file = `${id}.${generated.output.extension}`;
+      // What a model proposes from a passing candidate (a tile sheet's cell labels) is written
+      // beside it for a person to confirm at pick; it never enters the candidate's output.
+      if (passed && generator.proposeLabels !== undefined) {
+        const { output } = generated;
+        const proposal = await generator.proposeLabels(
+          {
+            spec,
+            profile,
+            bytes: output.bytes,
+            mediaType: output.mediaType,
+            extension: output.extension,
+            tileKinds: () => tileKinds(loadVocabulary(options.profileDir ?? options.specDir)),
+            output,
+          },
+          call,
+        );
+        const named = [...(generated.artifacts ?? []), { name: "labels.json" }];
+        const labels = artifactPaths(`${id}-${artifactDir}`, named).artifacts.at(-1) as string;
+        checkWrites([labels]);
+        await mkdir(join(runDir, posix.dirname(labels)), { recursive: true });
+        await writeFile(join(runDir, labels), `${JSON.stringify(proposal.labels, null, 2)}\n`);
+        artifacts.push(labels);
+        log(`candidate ${index + 1}/${requested}: ${proposal.reason}`);
+      }
       const finish = async (): Promise<{ bytes: Uint8Array; provenance: Provenance }> => {
         let digitalSourceType: DigitalSourceType = DIGITAL_SOURCE_TYPES.generated;
         if (spec.keyPose && call.records.some((record) => record.operation === "edit")) {

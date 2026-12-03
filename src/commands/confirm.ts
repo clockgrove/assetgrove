@@ -127,6 +127,7 @@ async function shownRequest(
         return undefined;
       const existingVersion = text(body["existingVersion"]);
       const profile = profileOf(body["profile"]);
+      const labels = text((body["labels"] as { file?: unknown } | undefined)?.file);
       if (run === undefined) return undefined;
       // A turnaround pick names its bible and has no target.
       if (target === undefined && text(body["bible"]) === undefined) return undefined;
@@ -138,6 +139,7 @@ async function shownRequest(
           ...(duplicate !== undefined && { duplicate }),
           ...(existingVersion !== undefined && { existingVersion }),
           ...(profile !== undefined && { profile }),
+          ...(labels !== undefined && { labels }),
         },
         usage,
         loudness,

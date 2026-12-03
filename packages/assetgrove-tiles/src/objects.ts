@@ -14,6 +14,7 @@ import type {
   Reason,
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
+import { LABELS_OPERATION, generatedSheetLabels } from "./labels.ts";
 import { sheetGridCheck, sheetPaletteCheck } from "./kind.ts";
 import { NO_LAYOUT, cellBox, sheetCells, sheetSize } from "./sheet.ts";
 import type { Pixels, Sheet, SheetGrid } from "./sheet.ts";
@@ -183,7 +184,7 @@ export function tilesObjectsKind(context: ExtensionContext): AssetKind {
 
   return {
     kind: OBJECTS_KIND,
-    operations: { [OBJECTS_OPERATION]: "image" },
+    operations: { [OBJECTS_OPERATION]: "image", [LABELS_OPERATION]: "vision" },
     profileSchema,
     specSchema,
     checks: [
@@ -198,17 +199,13 @@ export function tilesObjectsKind(context: ExtensionContext): AssetKind {
     planCandidate(spec, profile, routes) {
       tileSizeOf(profile);
       objectsOf(spec);
-      const route = routes[OBJECTS_OPERATION];
-      if (route === undefined)
-        throw invalidInput(`no route for the ${OBJECTS_OPERATION} operation`);
-      return [
-        {
-          operation: OBJECTS_OPERATION,
-          model: route.model,
-          estimatedCostUsd: route.estimatedCostUsd,
-        },
-      ];
+      return [OBJECTS_OPERATION, LABELS_OPERATION].map((operation) => {
+        const route = routes[operation];
+        if (route === undefined) throw invalidInput(`no route for the ${operation} operation`);
+        return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
+      });
     },
+    ...generatedSheetLabels(z),
     async generate(ctx) {
       const sheet = sheetOf(ctx.profile);
       const objects = objectsOf(ctx.spec);

@@ -124,7 +124,10 @@ export default {
 };
 `,
   );
-  project.writeSettings({ roles: { image: route, decisions: route } }, { attended: true });
+  project.writeSettings(
+    { roles: { image: route, decisions: route, vision: route } },
+    { attended: true },
+  );
   return project.run(
     "stage",
     {
@@ -180,7 +183,10 @@ test("a staged set keeps its candidate; seam-quality answering no stays advisory
 });
 
 test("a profile without the kind's block and a spec without terrains are refused at plan", async () => {
-  project.writeSettings({ roles: { image: route, decisions: route } }, { attended: true });
+  project.writeSettings(
+    { roles: { image: route, decisions: route, vision: route } },
+    { attended: true },
+  );
   const path = (name: string, content: string) => {
     writeFileSync(join(project.dir, name), content);
     return join(project.dir, name);
