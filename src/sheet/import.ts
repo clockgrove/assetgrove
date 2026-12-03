@@ -31,6 +31,7 @@ import {
   getPixel,
   parseHex,
   setPixel,
+  stripBounds,
   toHex,
 } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -284,31 +285,6 @@ export interface ImportOptions {
   /** When given and its mode is not "off", the contact sheet is scored against the identity lock. */
   identity?: ImportIdentity;
   now?: () => Date;
-}
-
-/** The box of pixels with alpha >= threshold inside `within`, relative to it. */
-function visibleBox(r: Raster, threshold: number, within: Box): Box | undefined {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -1;
-  let maxY = -1;
-  for (let y = within.y; y < within.y + within.height; y++) {
-    for (let x = within.x; x < within.x + within.width; x++) {
-      if (getPixel(r, x, y)[3] >= threshold) {
-        minX = Math.min(minX, x);
-        minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
-      }
-    }
-  }
-  if (maxX < 0) return undefined;
-  return {
-    x: minX - within.x,
-    y: minY - within.y,
-    width: maxX - minX + 1,
-    height: maxY - minY + 1,
-  };
 }
 
 export function blit(dst: Raster, src: Raster, ox: number, oy: number): void {
@@ -687,7 +663,6 @@ export function familyHandoff(
   facing?: { action: string; facing: Facing },
 ): { spec: AssetSpec; fields: Record<string, unknown> } {
   const { frame, anchor, style } = record;
-  let union: Box | undefined;
   const usedColours = new Set<string>();
   for (let i = 0; i < count; i++) {
     for (let y = 0; y < frame.height; y++) {
@@ -696,21 +671,8 @@ export function familyHandoff(
         if (px[3] > 0) usedColours.add(toHex([px[0], px[1], px[2]]));
       }
     }
-    const box = visibleBox(strip, style.alpha.threshold, { x: i * frame.width, y: 0, ...frame });
-    if (box) {
-      if (!union) union = box;
-      else {
-        const x = Math.min(union.x, box.x);
-        const y = Math.min(union.y, box.y);
-        union = {
-          x,
-          y,
-          width: Math.max(union.x + union.width, box.x + box.width) - x,
-          height: Math.max(union.y + union.height, box.y + box.height) - y,
-        };
-      }
-    }
   }
+  const union = stripBounds(strip, frame, count, style.alpha.threshold);
   if (!union) throw new InputError(`family ${family} has no visible pixel`);
   // The requesting spec's own values belong to the family it asked for.
   const asked =

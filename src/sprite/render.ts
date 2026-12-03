@@ -11,7 +11,7 @@ import { InputError } from "../errors.ts";
 import { framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { applyStyle } from "../image/apply-style.ts";
-import { createRaster, encodePng } from "../image/raster.ts";
+import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { resampleTo } from "../image/resample.ts";
 import { loadProfile, readBytes, readJson } from "../inputs.ts";
@@ -32,7 +32,6 @@ import { boundsOf, clips, posedPrimitives, samplePose } from "../model3d/scene.t
 import type { Pose } from "../model3d/scene.ts";
 import { frameGrid, sha256 } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
-import { visibleUnion } from "../source/stage.ts";
 import { resolveStyle } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
 import type { AssetSpec, EditableSource, Point, Provenance } from "../types.ts";
@@ -227,7 +226,7 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
     return applyStyle(sized, style);
   });
   const strip = joinStrip(images);
-  const bounds = visibleUnion(strip, count, width, height);
+  const bounds = stripBounds(strip, { width, height }, count, style.alpha.threshold);
   if (!bounds)
     throw new InputError(`${options.model} has no visible pixel at the profile's camera`);
 

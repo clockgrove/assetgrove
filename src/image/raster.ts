@@ -1,6 +1,6 @@
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
-import type { Box, Rgb } from "../types.ts";
+import type { Box, Rgb, Size } from "../types.ts";
 
 /** An 8-bit RGBA image, row-major. */
 export interface Raster {
@@ -60,7 +60,11 @@ export function encodePng(r: Raster): Uint8Array {
 }
 
 /** The opaque bounding box (alpha > 0), or undefined when nothing is opaque. */
-export function opaqueBox(r: Raster, within?: Box): Box | undefined {
+/**
+ * The box of pixels with alpha at or above `threshold` (default 1: any non-zero alpha) inside
+ * `within` (default the whole raster), relative to `within`'s top-left; undefined when none is.
+ */
+export function opaqueBox(r: Raster, within?: Box, threshold = 1): Box | undefined {
   const x0 = within?.x ?? 0;
   const y0 = within?.y ?? 0;
   const w = within?.width ?? r.width;
@@ -71,7 +75,7 @@ export function opaqueBox(r: Raster, within?: Box): Box | undefined {
   let maxY = -1;
   for (let y = y0; y < y0 + h; y++) {
     for (let x = x0; x < x0 + w; x++) {
-      if ((r.data[(y * r.width + x) * 4 + 3] ?? 0) > 0) {
+      if ((r.data[(y * r.width + x) * 4 + 3] ?? 0) >= threshold) {
         if (x < minX) minX = x;
         if (y < minY) minY = y;
         if (x > maxX) maxX = x;
@@ -81,6 +85,37 @@ export function opaqueBox(r: Raster, within?: Box): Box | undefined {
   }
   if (maxX < 0) return undefined;
   return { x: minX - x0, y: minY - y0, width: maxX - minX + 1, height: maxY - minY + 1 };
+}
+
+/**
+ * A strip's bounds in frame coordinates: the smallest box, relative to a frame's top-left, holding
+ * every pixel with alpha at or above `threshold` in each of the strip's first `count` frames (laid
+ * side by side, `frame` wide each). Undefined when no frame has such a pixel.
+ */
+export function stripBounds(
+  strip: Raster,
+  frame: Size,
+  count: number,
+  threshold: number,
+): Box | undefined {
+  let union: Box | undefined;
+  for (let i = 0; i < count; i++) {
+    const box = opaqueBox(strip, { x: i * frame.width, y: 0, ...frame }, threshold);
+    if (!box) continue;
+    if (!union) {
+      union = box;
+      continue;
+    }
+    const x = Math.min(union.x, box.x);
+    const y = Math.min(union.y, box.y);
+    union = {
+      x,
+      y,
+      width: Math.max(union.x + union.width, box.x + box.width) - x,
+      height: Math.max(union.y + union.height, box.y + box.height) - y,
+    };
+  }
+  return union;
 }
 
 export function parseHex(hex: string): Rgb {

@@ -15,6 +15,10 @@ Both write from the strip's own geometry (`frames` width, height, count and `dur
 
 `meta` holds `app` (`assetgrove`), `version`, `image` (the strip's file name, in the same directory), `format` (`RGBA8888`), `size` (`w`, `h`) and `scale` (`"1"`). `animations` maps the animation (the spec's `animationFamily`, else its `assetId`) to its frame names in order.
 
+## A strip's bounds
+
+A sprite strip's `output.bounds` (`x`, `y`, `width`, `height`, in pixels) says where its figure sits within a frame, so a game can place and collide it: the smallest box, relative to a frame's top-left, holding the figure in every frame. It is the union of each frame's own box, so a figure that moves between frames widens it, and it never spans the strip. A pixel counts as figure when its alpha is at or above the profile's `style.alpha.threshold` (1 for soft alpha and 128 for binary unless set), on every path that writes a strip: `stage` with or without a style, `plan` and `apply`, sheet import (`write-families`), `stage-source` and `render-sprite`. A fainter pixel under soft alpha stays in the image; the box only leaves it out. A manifest template reads it as `{{output.bounds}}`.
+
 ## Checks
 
 Each preset reads the JSON and the PNG back. A problem exits 6 `handoff_check_failed` and the validator does not run. The checks are: the **shape** (`frames` is an object or an array as chosen), the **size** (`meta.size`, and the PNG's own width and height, equal frame width times count by frame height), every frame's **rectangle** (`x` is index times frame width, `y` is 0), the **frame count**, the **image path** (`meta.image` is a relative path with `/` that names the written PNG), and the **tag coverage** (`animations` holds exactly the animation the preset wrote, listing every frame name in order, so a missing `animations`, a renamed animation or a dropped frame fails; `meta.frameTags` cover frames 0 to count - 1 without naming a frame outside that range, and each frame has its `duration`).

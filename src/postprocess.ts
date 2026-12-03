@@ -1,5 +1,13 @@
 import type { Box, Point, Rgb, Size } from "./types.ts";
-import { createRaster, getPixel, opaqueBox, parseHex, setPixel, toHex } from "./image/raster.ts";
+import {
+  createRaster,
+  getPixel,
+  opaqueBox,
+  parseHex,
+  setPixel,
+  stripBounds,
+  toHex,
+} from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { matteFigure } from "./sheet/matte.ts";
 import { wholeImageFigure } from "./sheet/slice.ts";
@@ -25,6 +33,7 @@ export interface PostprocessOptions {
 
 export interface Processed {
   strip: Raster;
+  /** The figure's box within a frame, over every frame, in frame coordinates ({@link stripBounds}). */
   bounds: Box;
   /** Bible colours actually used, in bible order. */
   palette: string[];
@@ -223,7 +232,6 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
 
   const strip = createRaster(frame.width * frameCount, frame.height);
   const used = new Set<number>();
-  let union: Box | undefined;
 
   keyed.forEach((src, i) => {
     const box = boxes[i] as Box;
@@ -253,24 +261,14 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
         setPixel(strip, i * frame.width + ox + x, oy + y, [...(palette[bestIdx] as Rgb), 255]);
       }
     }
-    const placed = opaqueBox(strip, { x: i * frame.width, y: 0, ...frame });
-    if (!placed) throw new Error(`frame ${i} has no subject after scaling`);
-    if (!union) union = placed;
-    else {
-      const x = Math.min(union.x, placed.x);
-      const y = Math.min(union.y, placed.y);
-      union = {
-        x,
-        y,
-        width: Math.max(union.x + union.width, placed.x + placed.width) - x,
-        height: Math.max(union.y + union.height, placed.y + placed.height) - y,
-      };
-    }
+    if (!opaqueBox(strip, { x: i * frame.width, y: 0, ...frame }))
+      throw new Error(`frame ${i} has no subject after scaling`);
   });
 
   return {
     strip,
-    bounds: union as Box,
+    // Every pixel here is 0 or 255 (toTrueAlpha), and an unstyled profile's threshold is 1 (#734).
+    bounds: stripBounds(strip, frame, frameCount, 1) as Box,
     palette: options.palette
       .map((_hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
       .filter((p) => used.has(p.idx))
@@ -349,7 +347,8 @@ export function styleFrames(
       for (let x = 0; x < width; x++)
         setPixel(strip, f * frame.width + ox + x, oy + y, getPixel(item.raster, x, y));
   });
-  const bounds = opaqueBox(strip);
+  // In frame coordinates, at the style's threshold (#734).
+  const bounds = stripBounds(strip, frame, frames.length, style.alpha.threshold);
   if (!bounds) return undefined;
   return { strip, bounds, step: styled.step, backgrounds };
 }

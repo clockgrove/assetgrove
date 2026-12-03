@@ -9,6 +9,14 @@ export interface ResolvedStyle {
 }
 
 /**
+ * The alpha at or above which a pixel is visible under a style profile: its `alpha.threshold`, else
+ * 128 for binary alpha and 1 (any non-zero alpha) for soft. Bounds measure at it.
+ */
+export function alphaThreshold(style: StyleProfile | undefined): number {
+  return style?.alpha?.threshold ?? (style?.alpha?.mode === "binary" ? 128 : 1);
+}
+
+/**
  * Fills the style profile's defaults: soft alpha, full colour, antialiased edges. Binary alpha
  * thresholds at 128 unless told otherwise; soft alpha counts any non-zero alpha as visible. A
  * palette rule takes the profile's palette, else the bible's, and refuses when neither has one.
@@ -20,7 +28,7 @@ export function resolveStyle(
   const mode = style?.alpha?.mode ?? "soft";
   if (mode !== "soft" && mode !== "binary")
     throw new InputError(`unknown style alpha mode "${mode}"`);
-  const threshold = style?.alpha?.threshold ?? (mode === "binary" ? 128 : 1);
+  const threshold = alphaThreshold(style);
   if (!Number.isInteger(threshold) || threshold < 1 || threshold > 255) {
     throw new InputError(`style alpha threshold must be an integer 1..255, not ${threshold}`);
   }
