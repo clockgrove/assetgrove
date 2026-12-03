@@ -4,7 +4,7 @@ The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile s
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the checks `tiles:grid` and `tiles:animation`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its three checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
 
 ## Install
 
@@ -245,7 +245,7 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 ## Routing
 
-Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]` and `routes["tiles:seams"]` choose the route. Without them the roles `image` and `decisions` do. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
+Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]` choose the route. Without them the roles `image`, `decisions` and `vision` do; a generated sheet's stage is refused without a route for `tiles:labels`. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
 
 ## Limits
 

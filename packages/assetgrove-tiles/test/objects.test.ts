@@ -4,7 +4,7 @@
  * squares on the chroma background.
  */
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import {
@@ -126,7 +126,8 @@ test("a failed tiles:labels call stages the passing candidate without labels.jso
   );
 });
 
-test("pick --labels is a new request whenever the person changes the labels", async () => {
+/** Stages a candidate and returns its labels file and a `pick --labels` of it into the project. */
+async function stagedPick() {
   const staged = await stage(drawn());
   const runDir = staged.fields["runDir"] as string;
   const file = join(runDir, "c1-tiles-objects", "labels.json");
@@ -136,6 +137,11 @@ test("pick --labels is a new request whenever the person changes the labels", as
       { run: runDir, candidate: "c1", target: project.dir, labels: file },
       { extensions: [entry] },
     );
+  return { file, pick };
+}
+
+test("pick --labels is a new request whenever the person changes the labels", async () => {
+  const { file, pick } = await stagedPick();
   const asked = await pick();
   assert.equal(asked.error?.code, "confirmation_required");
   const labels = JSON.parse(readFileSync(file, "utf8"));
@@ -144,13 +150,29 @@ test("pick --labels is a new request whenever the person changes the labels", as
   const corrected = await pick();
   assert.equal(corrected.error?.code, "confirmation_required");
   assert.notEqual(corrected.error?.confirmation?.id, asked.error?.confirmation?.id);
-  // headless settings and a pick delegation answer for no person: the labels still wait for one
+});
+
+test("a pick delegation under headless settings never confirms a labelled pick", async () => {
+  const { pick } = await stagedPick();
   project.writeSettings({
     roles: { image: route },
     delegation: { by: "dev:example", scopes: ["pick"] },
   });
   const delegated = await pick();
   assert.equal(delegated.error?.code, "confirmation_required");
+});
+
+test("pick --labels refuses a kind outside the target's tile kinds", async () => {
+  const { pick } = await stagedPick();
+  mkdirSync(join(project.dir, ".assetgrove"));
+  write(
+    ".assetgrove/labels.json",
+    JSON.stringify({ format: "assetgrove-labels/1", labels: [], tileKinds: ["ground", "lava"] }),
+  );
+  const outcome = await pick();
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+  assert.equal(outcome.exitCode, 2);
+  assert.match(outcome.error?.message ?? "", /wall/);
 });
 
 type Kept = {
