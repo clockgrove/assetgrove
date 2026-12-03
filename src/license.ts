@@ -3,7 +3,9 @@
  * under in a target (issue #47; the field names are shared with the target's asset manifest).
  */
 import { InputError } from "./errors.ts";
-import { routeFields } from "./routes.ts";
+import { termsProblems } from "./origin.ts";
+import type { TermsPermission } from "./origin.ts";
+import { roleOf, routeFields } from "./routes.ts";
 import type { CallRecord, OutputGrant, Provenance, TargetProfile } from "./types.ts";
 
 /** The target cannot declare an output under any licence its provider's terms allow. */
@@ -179,15 +181,49 @@ export function requireGrants(
 }
 
 /**
+ * The roles whose calls read media and make none. A call of any other role, or of an operation no
+ * table names, counts as generating from the media.
+ */
+const READING_ROLES = new Set(["vision", "decisions", "planning", "embeddings"]);
+
+/**
+ * Throws a LicenseError when the provenance's third-party origin has terms that do not allow its
+ * hand-off: a game's commercial use of a modified copy, and use as a reference for generation when
+ * a call made media from it.
+ */
+export function requireOriginTerms(
+  provenance: Provenance,
+  operations?: Readonly<Record<string, string>>,
+): void {
+  const calls = Array.isArray(provenance.calls) ? provenance.calls : [];
+  const generated = calls.some((call) => {
+    const role = roleOf(call.operation, operations);
+    return role === undefined || !READING_ROLES.has(role);
+  });
+  const needed: TermsPermission[] = [
+    "commercial",
+    "modification",
+    ...(generated ? ["reference" as const] : []),
+  ];
+  const problems = termsProblems(provenance.origin, needed);
+  if (problems.length > 0) {
+    throw new LicenseError(
+      `refused hand-off: the media comes from ${provenance.origin?.source ?? "a third party"}, and ${problems.join("; ")}`,
+    );
+  }
+}
+
+/**
  * The provenance as it is handed to the target: the grant re-derived from its calls and the licence
- * it is declared under. Throws a LicenseError when a call records no grant, or when the target
- * cannot declare it.
+ * it is declared under. Throws a LicenseError when a third-party origin's terms do not allow the
+ * hand-off, when a call records no grant, or when the target cannot declare it.
  */
 export function requireLicensable(
   profile: TargetProfile,
   provenance: Provenance,
   operations?: Readonly<Record<string, string>>,
 ): Provenance {
+  requireOriginTerms(provenance, operations);
   const calls = Array.isArray(provenance.calls) ? provenance.calls : [];
   requireGrants(calls, operations);
   const outputGrant = grantOf(calls);

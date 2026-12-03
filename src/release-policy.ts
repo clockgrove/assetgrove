@@ -1,17 +1,22 @@
 /**
  * The release gate of a delivery (issue #479): what each selected version must meet before a
- * release delivery writes it. A version a person marked as a placeholder never passes. A target
- * profile's `release` section can also require an approved version (`requireApproval`) and list
- * licence windows (`licenseWindows`) the delivery date, the calendar date in its `timeZone`, must
- * fall inside for the licences they name. The card's licence is parsed as an SPDX expression and
- * fails closed: no licence or one that does not parse is refused, an `AND` needs every component
- * to pass and an `OR` one alternative; a licence id no window names passes. Every check is a finding with its status and the evidence it was decided on, so a preview
- * or a draft reports the same facts a release refuses on. Nothing here approves anything.
+ * release delivery writes it. A version a person marked as a placeholder never passes, nor does a
+ * third-party asset whose supplier's terms do not allow commercial use, modification and
+ * redistribution of the files (issue #683). A target profile's `release` section can also require
+ * an approved version (`requireApproval`) and list licence windows (`licenseWindows`) the delivery
+ * date, the calendar date in its `timeZone`, must fall inside for the licences they name. The
+ * card's licence is parsed as an SPDX expression and fails closed: no licence or one that does not
+ * parse is refused, an `AND` needs every component to pass and an `OR` one alternative; a licence
+ * id no window names passes. Every check is a finding with its status and the evidence it was
+ * decided on, so a preview or a draft reports the same facts a release refuses on. Nothing here
+ * approves anything.
  */
 import { z } from "zod";
 import parseLicense from "spdx-expression-parse";
 import type { Expression, LicenseNode } from "spdx-expression-parse";
 import { InputError } from "./errors.ts";
+import { libraryOriginSchema, termsProblems } from "./origin.ts";
+import type { OriginTerms } from "./origin.ts";
 import { placeholderMarks, targetVersion, versionStatus } from "./library/review.ts";
 import type { ReviewRecord, VersionStatus } from "./library/review.ts";
 
@@ -85,10 +90,11 @@ export const releasePolicySchema = z
 export type ReleasePolicy = z.infer<typeof releasePolicySchema>;
 export type LicenseWindow = z.infer<typeof licenseWindowSchema>;
 
-export type ReleaseCheck = "placeholder" | "approval" | "license-window";
+export type ReleaseCheck = "placeholder" | "origin-terms" | "approval" | "license-window";
 
 export type ReleaseEvidence =
   | { check: "placeholder"; marks: Array<{ annotation: string; created: string }> }
+  | { check: "origin-terms"; source: string | null; terms: OriginTerms | null; problems: string[] }
   | {
       check: "approval";
       state: VersionStatus;
@@ -190,6 +196,26 @@ export function evaluateRelease(
           marks,
         }),
   );
+
+  const origin = libraryOriginSchema.safeParse(subject.card["origin"]);
+  if (origin.success && (origin.data.declaredKind ?? origin.data.kind) === "third-party") {
+    const problems = termsProblems(origin.data, ["commercial", "modification", "redistribution"]);
+    const evidence: ReleaseEvidence = {
+      check: "origin-terms",
+      source: origin.data.source ?? null,
+      terms: origin.data.terms ?? null,
+      problems,
+    };
+    findings.push(
+      problems.length > 0
+        ? finding("failed", `${which}: ${problems.join("; ")}`, evidence)
+        : finding(
+            "passed",
+            `${which}: the supplier's terms allow commercial use, modification and redistribution`,
+            evidence,
+          ),
+    );
+  }
 
   if (policy?.requireApproval === true) {
     const state = versionStatus(record, sha256);

@@ -15,6 +15,17 @@ import { originOf, parseOrigin } from "../../src/origin.ts";
 import type { OriginRecord } from "../../src/origin.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
+import { LicenseError, requireOriginTerms } from "../../src/license.ts";
+import type { Provenance } from "../../src/types.ts";
+
+const allowed = {
+  commercial: "yes",
+  modification: "yes",
+  redistribution: "yes",
+  reference: "yes",
+  wording: "  Synthetic supplier wording: use in games, edits allowed.\n",
+  confirmedBy: "Synthetic Person",
+} as const;
 
 for (const kind of ["human-made", "third-party", "unknown", "ai-generated"] as const) {
   test(
@@ -35,6 +46,7 @@ for (const kind of ["human-made", "third-party", "unknown", "ai-generated"] as c
               evidence: "  Synthetic artist's supplied declaration, kept verbatim.\n",
               source: "https://example.test/art/fern",
               license: "Synthetic licence: credit the original artist.",
+              ...(kind === "third-party" && { terms: allowed }),
             };
       const plain = syntheticSheet().png;
       const sheet =
@@ -111,9 +123,13 @@ for (const kind of ["human-made", "third-party", "unknown", "ai-generated"] as c
   );
 }
 
-test("origin input rejects empty evidence and third-party records without their source", () => {
+test("origin input rejects empty evidence, third-party records without their source and terms on human-made media", () => {
   assert.throws(() => parseOrigin({ kind: "human-made", evidence: " " }), /invalid origin/);
   assert.throws(() => parseOrigin({ kind: "third-party", evidence: "artist grant" }), /source/);
+  assert.throws(
+    () => parseOrigin({ kind: "human-made", evidence: "drawn by me", terms: allowed }),
+    /terms/,
+  );
   assert.deepEqual(originOf({}), { kind: "unknown" });
 });
 
@@ -164,4 +180,54 @@ test("import CLI reads origin evidence and binds the file bytes into its plan", 
   assert.notEqual(second.digest, first.digest);
   const imported = cli([]);
   assert.deepEqual(imported.origin, { ...record, evidence: "Revised grant text." });
+});
+
+test("write-families refuses a third-party sheet whose terms do not state commercial use, writing nothing", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-terms-")));
+  const { importDir, grouping } = await importSheet({
+    sheet: syntheticSheet().png,
+    sheetPath: "synthetic.png",
+    tool: "synthetic-editor",
+    assetId: "fern",
+    importsDir: join(root, "imports"),
+    profile: libraryProfile(),
+    origin: {
+      kind: "third-party",
+      evidence: "Synthetic download page.",
+      source: "https://example.test/art/fern",
+      terms: { ...allowed, commercial: "not-stated" },
+    },
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+  });
+  await assert.rejects(
+    writeFamilies({
+      importDir,
+      targetDir: root,
+      grouping: {
+        ...grouping,
+        status: "confirmed",
+        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
+        unassigned: [],
+      },
+    }),
+    LicenseError,
+  );
+  assert.equal((await readLibrary(libraryProfile(), root)).assets.length, 0);
+});
+
+test("a hand-off that generated from third-party media needs its terms to allow reference use", () => {
+  const call = (operation: string) => ({ operation }) as Provenance["calls"][number];
+  const provenance = (reference: "yes" | "not-stated", operation: string) =>
+    ({
+      origin: {
+        kind: "third-party",
+        evidence: "Synthetic download page.",
+        source: "https://example.test/art/fern",
+        terms: { ...allowed, reference },
+      },
+      calls: [call(operation)],
+    }) as Provenance;
+  assert.throws(() => requireOriginTerms(provenance("not-stated", "fix")), LicenseError);
+  assert.doesNotThrow(() => requireOriginTerms(provenance("not-stated", "vision")));
+  assert.doesNotThrow(() => requireOriginTerms(provenance("yes", "fix")));
 });

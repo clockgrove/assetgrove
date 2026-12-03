@@ -9,8 +9,8 @@
  * the same files. The library and its review records are only read; a version is staged in a
  * temporary folder so no sidecar of the current pick is applied to an older version.
  * A release delivery (neither `preview` nor `draft`) is also the release gate (issue #479): a
- * selected placeholder, and what the profile's `release` policy refuses, is a problem; a preview
- * or a draft reports the same release findings without refusing on them.
+ * selected placeholder, a third-party asset whose supplier's terms do not allow it, and what the
+ * profile's `release` policy refuses, is a problem; a preview or a draft reports the same release findings without refusing on them.
  */
 import { existsSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -55,12 +55,14 @@ export type DeliveryProblemCode =
   | "item_invalid"
   | "output_collision"
   | "placeholder_selected"
+  | "origin_terms"
   | "version_unapproved"
   | "license_window";
 
 /** The problem a failed release check is, in a release delivery. */
 const RELEASE_PROBLEMS: Record<ReleaseCheck, DeliveryProblemCode> = {
   placeholder: "placeholder_selected",
+  "origin-terms": "origin_terms",
   approval: "version_unapproved",
   "license-window": "license_window",
 };
