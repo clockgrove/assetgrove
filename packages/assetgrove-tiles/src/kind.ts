@@ -25,6 +25,7 @@ export const SEAMS_OPERATION = "tiles:seams";
 export const GRID_CHECK = "tiles:grid";
 export const CLASS_UNIFORMITY_CHECK = "tiles:class-uniformity";
 export const SEAM_QUALITY_CHECK = "tiles:seam-quality";
+export const PALETTE_CHECK = "tiles:palette";
 
 /** The profile's `kinds["tiles:terrain"]` block, without `values` and `layout`. */
 export interface TilesProfile {
@@ -71,6 +72,8 @@ function reference(role: string, path: string, bytes: Uint8Array): LoadedReferen
 export function sheetGridCheck(
   raster: ExtensionContext["raster"],
   sheetOf: (input: KindCheckInput) => Sheet,
+  /** True where every cell must be drawn whatever the layout's table says (`tiles:objects`). */
+  everyCellDrawn: (layout: string) => boolean = () => false,
 ): KindCheck {
   return {
     name: GRID_CHECK,
@@ -106,7 +109,9 @@ export function sheetGridCheck(
           ?.tiles.filter((tile) => tile.optional !== true)
           .map((tile) => tile.cell),
       );
-      const missing = empty.filter((address) => needed.has(address));
+      const missing = everyCellDrawn(layout)
+        ? empty
+        : empty.filter((address) => needed.has(address));
       if (missing.length === 0)
         return [
           {
@@ -120,6 +125,60 @@ export function sheetGridCheck(
         passed: false,
         reason: `cell ${address} is empty: no pixel at alpha ${threshold} or above`,
       }));
+    },
+  };
+}
+
+/**
+ * The `tiles:palette` check: under a palette colour rule, every pixel at or above the alpha
+ * threshold is one of the palette's colours (the profile's, else the bible's). Under the full
+ * colour rule, or with no palette to hold it to, it passes as `skipped:`.
+ */
+export function sheetPaletteCheck(raster: ExtensionContext["raster"]): KindCheck {
+  return {
+    name: PALETTE_CHECK,
+    mode: "exact",
+    source: "deterministic",
+    run({ profile, bible, output }: KindCheckInput): Reason[] {
+      const base = { check: PALETTE_CHECK, source: "deterministic" } as const;
+      const rule = profile.style?.color?.rule ?? "full";
+      const palette = profile.style?.color?.palette ?? bible.palette;
+      if (rule !== "palette" || palette.length === 0)
+        return [
+          {
+            ...base,
+            passed: true,
+            reason:
+              rule !== "palette"
+                ? `skipped: the profile's colour rule is "${rule}", not palette`
+                : "skipped: neither the profile nor the bible gives a palette",
+          },
+        ];
+      const { threshold } = raster.resolveStyle(profile.style, palette).alpha;
+      const allowed = new Set(palette.map((c) => c.trim().toLowerCase()));
+      const image = raster.decode(output.bytes);
+      const off = new Map<string, number>();
+      for (let i = 0; i < image.data.length; i += 4) {
+        if ((image.data[i + 3] ?? 0) < threshold) continue;
+        const hex = raster.toHex([image.data[i]!, image.data[i + 1]!, image.data[i + 2]!]);
+        if (!allowed.has(hex)) off.set(hex, (off.get(hex) ?? 0) + 1);
+      }
+      if (off.size === 0)
+        return [
+          {
+            ...base,
+            passed: true,
+            reason: `every pixel at alpha ${threshold} or above is one of the ${allowed.size} palette colours`,
+          },
+        ];
+      const pixels = [...off.values()].reduce((a, b) => a + b, 0);
+      return [
+        {
+          ...base,
+          passed: false,
+          reason: `${pixels} px in ${off.size} colours are off the palette, for example ${[...off.keys()].slice(0, 3).join(", ")}`,
+        },
+      ];
     },
   };
 }

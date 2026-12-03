@@ -1,10 +1,10 @@
 # @clockgrove/assetgrove-tiles
 
-The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams, and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record.
+The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record.
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks, and the kind `tiles:sheet`, which is imported and has the one check `tiles:grid`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas` and `tiles:seams` and its three checks; the kind `tiles:objects` with its operation `tiles:objects` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported and has the one check `tiles:grid`.
 
 ## Install
 
@@ -69,9 +69,46 @@ assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.
 - `fields.terrains`: optional `{ lower, upper }`, non-empty strings, recorded in `output.fields` as given.
 - `fields.grid`: the cell size, and the `margin` and `spacing` (default 0), in whole pixels, as the developer states them. Columns and rows are as many whole cells as fit the image. Without `fields.grid`, the grid is read from the sheet's gutters (rows and columns that are wholly transparent or wholly the top-left pixel's colour, one margin all round, one spacing, equal cells); nothing is staged, and the import exits 2 `invalid_input` with what it read in `fields.read`, for the developer to confirm by stating it in the spec. A sheet with no gutters to read must be stated.
 - `--origin` is required and third-party: the supplier as `source`, the evidence of purchase as `evidence`, and the licence `terms` (see core's [declared origins](../../docs/sheet-import.md#declared-origins)). Pick, adopt and deliver enforce the terms.
-- The kind's exact check, `tiles:grid`, runs on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and an empty cell the layout's autotile table needs fails the check.
+- The kind's exact check, `tiles:grid`, runs on the sheet as on a generated one, and a failing one refuses the import (exit 2). Empty cells are kept as empty: the candidate's `fields.emptyCells` lists their addresses, and an empty cell the layout's autotile table needs fails the check. `tiles:palette` does not run on an import: the sheet's colours are its supplier's, kept as given.
 - `output.fields` are `{ layout, grid, emptyCells }`, with `terrains` when given and `autotile` when the layout has one. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
 - `stage` of a `tiles:sheet` spec is refused at plan (exit 2 `invalid_input`).
+
+## The `tiles:objects` kind: generated object tiles
+
+A sheet of nine unrelated object tiles (a crate, a pot, a bush) for a top-down or isometric game, generated in one call and held to its grid and the palette. The spec names the nine objects in cell order, from the top left, row by row:
+
+```json
+{
+  "kind": "tiles:objects",
+  "assetId": "garden-things",
+  "fields": {
+    "objects": [
+      "a wooden crate",
+      "a clay pot",
+      "a round bush",
+      "a grey rock",
+      "a tree stump",
+      "a signpost",
+      "a log",
+      "a flower bed",
+      "a lantern"
+    ]
+  }
+}
+```
+
+The target profile carries a `kinds["tiles:objects"]` block with the cell size:
+
+```json
+{ "kinds": { "tiles:objects": { "tileSize": 16 } } }
+```
+
+- `fields.objects`: exactly nine names. Another count is refused at plan (exit 2 `invalid_input`), as is a profile without the block.
+- The sheet is 3 × 3 cells of `tileSize`, no margin or spacing, layout `none`, so the Godot tile-set export takes it as a plain atlas. `output.fields` are `{ layout, grid, objects }`.
+- Generation: one `tiles:objects` call (role `image`). The prompt names the objects, the 3 × 3 cells, a flat `#ff00ff` background, the bible's palette and its style notes. Pixels within RGB distance 64 of the image border's median colour become transparent. The image is scaled to fit `3 * tileSize` square, centred, and the profile's alpha and colour rule are applied.
+- Checks, all exact, free and filtering: `tiles:grid` (the size, and no cell empty: every object drawn), `tiles:palette` and `tiles:in-cell`.
+
+This is the one shape the qualification run held to its grid (on `openai/gpt-image-2`, the `image` role's default, and `bfl/flux-2-pro`), at 16 px cells ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)). No route held a larger autotile layout, so none is generated.
 
 ## The sheet
 
@@ -141,10 +178,12 @@ One `tiles:atlas` call (role `image`) with a template reference: the table above
 | `tiles:grid`             | exact | The sheet is its grid's size, no cell empty that the layout needs. |
 | `tiles:class-uniformity` | exact | Tiles sharing a side's corner labels share that edge.              |
 | `tiles:seam-quality`     | model | The seams look continuous and the pure tiles wrap.                 |
+| `tiles:palette`          | exact | Under a palette rule, every visible pixel is a palette colour.     |
+| `tiles:in-cell`          | exact | Each object of a `tiles:objects` sheet sits inside its own cell.   |
 
 ### `tiles:grid`
 
-Exact, free, and it filters. One check for both kinds: a `tiles:terrain` sheet is held to 4 × 4 cells of `tileSize`, a `tiles:sheet` to the grid its `output.fields` record. The sheet must be exactly its grid's size, and no cell its layout's autotile table needs may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
+Exact, free, and it filters. One check for every kind: a `tiles:terrain` sheet is held to 4 × 4 cells of `tileSize`, a `tiles:objects` sheet to 3 × 3, a `tiles:sheet` to the grid its `output.fields` record. The sheet must be exactly its grid's size, no cell its layout's autotile table needs may be empty, and on a `tiles:objects` sheet no cell may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
 
 - a wrong size: `the sheet is 60 × 60, not 64 × 64 (4 × 4 cells of 16 × 16 px)`;
 - an empty cell, one reason each: `cell r1c1 is empty: no pixel at alpha 1 or above`;
@@ -159,7 +198,15 @@ The outermost 1-px strip of each tile on a side is compared byte-exact as RGBA w
 
 It applies only when the profile's resolved colour rule is `palette`, since only then are colours exact. Otherwise it passes with a reason starting `skipped:` that says why. On a sheet of the wrong size it also passes as `skipped:`, because `tiles:grid` reports that.
 
-Whether this check filters well on real routes is for a later pixel-art spike to decide. Here it is proven on the scripted provider.
+The pixel-art spike ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)) held the 47-tile blob layout to this rule on real routes, and no route kept it: most edge strips of every sheet were off their class. Here it is proven on the scripted provider.
+
+### `tiles:palette`
+
+Exact, free, and it filters, on generated kinds (`tiles:objects`), not on `tiles:sheet` imports, whose colours are kept as the supplier made them. Under a palette colour rule, every pixel at or above the profile's alpha threshold must be one of the palette's colours: the profile's `style.color.palette`, else the bible's. A failing reason counts the pixels and colours off it: `12 px in 3 colours are off the palette, for example #ff0000, ...`. Under the full colour rule, or with no palette, it passes with a reason starting `skipped:`. A generated sheet is snapped to the palette, so it fails only when the profile's palette and the one it was snapped to differ.
+
+### `tiles:in-cell`
+
+Exact, free, and it filters, on `tiles:objects`. No pixel at or above the alpha threshold may sit on a cell's outermost 1-px ring, where the grid would cut an object, and each cell's object must cover at least 5% of the cell. One reason per problem: `cell r2c1: 6 px on the cell's edge, so the grid cuts its object`. On a sheet of the wrong size it passes as `skipped:`, as `tiles:grid` reports it.
 
 ### `tiles:seam-quality`
 
@@ -177,11 +224,11 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 ## Routing
 
-Settings `routes["tiles:atlas"]` and `routes["tiles:seams"]` choose the route. Without them the roles `image` and `decisions` do.
+Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]` and `routes["tiles:seams"]` choose the route. Without them the roles `image` and `decisions` do. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
 
 ## Limits
 
-This pack generates the corner-16 layout only; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
+This pack generates two shapes: the corner-16 terrain set and nine object tiles on a 3 × 3 grid. No larger autotile layout is generated, since no route holds one; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
 
 ## Development
 
