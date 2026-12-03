@@ -1,4 +1,6 @@
 import { originOf } from "../origin.ts";
+import { storageField, storageFieldSchema } from "../storage.ts";
+import type { StorageField } from "../storage.ts";
 /**
  * Cards: `<assetId>.md` beside the media, YAML front matter plus a Markdown body. Assetgrove owns
  * the machine fields and rewrites them from the provenance and review records; the person fields,
@@ -44,6 +46,7 @@ export const MACHINE_FIELDS = [
   "bible",
   "license",
   "origin",
+  "storage",
   "lock",
   "media",
 ] as const;
@@ -106,6 +109,7 @@ const cardSchema = z.looseObject({
   version: z.number().int().positive().optional(),
   bible: z.string().optional(),
   license: z.string().optional(),
+  storage: storageFieldSchema.optional(),
   lock: z.looseObject({ sha256: hex64, bible: z.string().optional() }).optional(),
   media: z
     .discriminatedUnion("status", [
@@ -239,6 +243,11 @@ export interface MachineInput {
   /** The Assetgrove version, e.g. "0.2.0". */
   assetgrove: string;
   media?: MediaEvidence;
+  /**
+   * The asset's recorded storage (src/storage.ts): a stricter level than its origin's default is
+   * kept, and a restricted asset's files are carried; absent, the default applies.
+   */
+  storage?: StorageField;
 }
 
 /**
@@ -295,6 +304,11 @@ export function verifiedOf(
   return verified;
 }
 
+/** A card records `storage` for a restricted asset only: a card without it is public. */
+function storageEntry(field: StorageField): { storage?: StorageField } {
+  return field.level === "public" ? {} : { storage: field };
+}
+
 /** The machine fields a card carries for these records, in card order. */
 export function machineFields(input: MachineInput): Record<string, unknown> {
   const { provenance, review } = input;
@@ -328,6 +342,11 @@ export function machineFields(input: MachineInput): Record<string, unknown> {
     bible: provenance.bibleVersion,
     license: provenance.license,
     origin: originOf(provenance),
+    ...storageEntry(
+      storageField(originOf(provenance), input.storage, () => [
+        { path: input.resource, sha256: current.sha256 },
+      ]),
+    ),
     lock: { sha256: current.sha256, bible: provenance.bibleVersion },
     ...(input.media !== undefined && { media: input.media }),
   };

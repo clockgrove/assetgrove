@@ -82,6 +82,7 @@ Required: `type` (`Game Asset`), `format`, `title` and `resource`. The format li
 | `bible`           | provenance `bibleVersion`                                                                                                                                                                                                                              |
 | `license`         | provenance `license` (SPDX spelling, as in provenance)                                                                                                                                                                                                 |
 | `lock`            | `sha256` of the current version's media, and the bible version                                                                                                                                                                                         |
+| `storage`         | only on a private or local asset: `level` and `files` (`path`, `sha256`) of its binary files. A card without it is public. See [storage.md](storage.md)                                                                                                |
 
 **Person fields** are `title`, `description`, `tags`, the body and every field Assetgrove does not own. They are set at the first pick and then kept; unknown fields are kept, as OKF requires. The one exception is a model-written summary, which may fill `description` and `tags` while no person has written them ([Summaries](#summaries)).
 

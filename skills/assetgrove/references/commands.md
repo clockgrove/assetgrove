@@ -578,9 +578,39 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 doctor --profile <profile.json> [--target <target directory>] [--json]
 ```
 
-Asks each hand-off preset of the profile that has a `doctor` (the Godot pack's presets do) to check the target, and lists every finding under `findings`: `{code, path, line?, problem, correction, presets}`, the exact path relative to the target and a safe correction for the developer to make; a preset whose doctor fails is listed under `errors` and does not stop the others. Core adds `lfs-rules-outdated` (presets `core`) when the library root's `.gitattributes` holds init's managed block but Git does not send every media type it names (`.wav` and `.ogg` among them) to LFS; running `init` again fixes it. Core also adds `provider-account` (presets `core`) for each configured provider whose adapter reads its account's plan (ElevenLabs' tier, from its subscription endpoint) when that plan is one Assetgrove refuses, such as ElevenLabs' free tier, or cannot be read; its `path` is the settings file as given, not a target path. Findings are sorted by path, line and code. `--target` defaults to the current directory. Read-only: it writes nothing in the target, its settings or `.git`, and exits 0 with or without findings. No model call, no spend; the only network call is that account read.
+Asks each hand-off preset of the profile that has a `doctor` (the Godot pack's presets do) to check the target, and lists every finding under `findings`: `{code, path, line?, problem, correction, presets}`, the exact path relative to the target and a safe correction for the developer to make; a preset whose doctor fails is listed under `errors` and does not stop the others. Core adds `lfs-rules-outdated` (presets `core`) when the library root's `.gitattributes` holds init's managed block but Git does not send every media type it names (`.wav` and `.ogg` among them) to LFS; running `init` again fixes it. Core also adds `provider-account` (presets `core`) for each configured provider whose adapter reads its account's plan (ElevenLabs' tier, from its subscription endpoint) when that plan is one Assetgrove refuses, such as ElevenLabs' free tier, or cannot be read; its `path` is the settings file as given, not a target path. Findings are sorted by path, line and code. `--target` defaults to the current directory. Read-only: it writes nothing in the target, its settings or `.git`, and exits 0 with or without findings. No model call, no spend; the only network call is that account read. Where the settings' `storage.repositories` call the repository public, it adds `restricted-media-tracked` for each file of a private or local asset (its card's `storage.files`) that Git tracks; removing it from Git's index takes it out.
 
 MCP tool: `doctor`, arguments `profile`, `target`.
+
+### `storage set`
+
+```text
+storage set <asset> --level <level> [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Sets the storage level of the picked asset `<asset>` (its id): `public`, `private` or `local`, never looser than the card's (exit 2 `storage_level_looser`, nothing written). A restricted level lists the asset's media in the card's `storage.files` with its sha256 and adds it to the managed block of `<target>/.gitignore`. Media Git already tracks stays tracked and is listed under `tracked`. Returns `asset`, `level`, `previous` and `tracked`. No model call, no spend.
+
+MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
+
+### `storage push`
+
+```text
+storage push [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Copies each private asset's media to the store the settings' `storage.store` name, as `sha256/<hex>` on its `main` branch, after checking each file against the card's sha256. Local assets are never copied. Files to copy or fetch with no store named exit 2 `storage_unset`; a missing file exits 6 `storage_missing`, differing bytes exit 6 `storage_checksum`, a failed git step exits 2 `storage_failed`. Returns `pushed` and `assets`. No model call, no spend.
+
+MCP tool: `storage_push`, arguments `target`, `profile`.
+
+### `storage fetch`
+
+```text
+storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Writes each private asset's media that is missing here, or differs from the card, from the store, after checking the store's copy against the card's sha256 (exit 6 `storage_checksum` or `storage_missing`, writing nothing). Local assets are listed under `local` and not fetched. Returns `fetched`, `present` and `local`. A build that needs the media runs it first. No model call, no spend.
+
+MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
 ### `extensions`
 

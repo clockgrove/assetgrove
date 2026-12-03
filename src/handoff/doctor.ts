@@ -8,6 +8,19 @@ import { isAbsolute, join, posix, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { gitReadOnlyEnv } from "../env.ts";
 import { LFS_EXTENSIONS } from "../gitlfs.ts";
+import { readLibrary } from "../library/maintain.ts";
+import { libraryOriginSchema } from "../origin.ts";
+import {
+  assetFiles,
+  cardFiles,
+  isPublicRepository,
+  isRestricted,
+  readStorageField,
+  relPosix,
+  storageField,
+  trackedOf,
+} from "../storage.ts";
+import type { StorageSettings } from "../storage.ts";
 import { realOf } from "../handoff.ts";
 import { libraryConfig } from "../library/write.ts";
 import { inGitDir } from "../paths.ts";
@@ -29,6 +42,8 @@ export interface DoctorInput {
   stateDir: string;
   /** The settings' directory: like the state directory, never read or listed. */
   configDir: string;
+  /** The settings' `storage` block: which repositories are public (src/storage.ts). */
+  storage?: StorageSettings;
 }
 
 export interface DoctorReport {
@@ -56,6 +71,12 @@ export async function projectDoctor(input: DoctorInput): Promise<DoctorReport> {
   if (core !== undefined) {
     merged.set(JSON.stringify([core.code, core.path, null, core.problem, core.correction]), {
       ...core,
+      presets: ["core"],
+    });
+  }
+  for (const finding of await restrictedMediaFindings(profile, root, input.storage)) {
+    merged.set(JSON.stringify([finding.code, finding.path, null]), {
+      ...finding,
       presets: ["core"],
     });
   }
@@ -89,6 +110,66 @@ export function sortFindings<T extends DoctorFinding>(findings: T[]): T[] {
   return findings.sort(
     (a, b) => order(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || order(a.code, b.code),
   );
+}
+
+/**
+ * Restricted media Git tracks in a repository the settings call public (issue #684): each file of a
+ * private or local asset that `git ls-files` names. The level is derived as hand-off derives it:
+ * the stricter of the origin's default and the card's recorded level, so a card handed off before
+ * it recorded `storage` is checked too; its files are the recorded ones, else its media and the
+ * binary files beside it.
+ */
+async function restrictedMediaFindings(
+  profile: TargetProfile,
+  root: string,
+  storage: StorageSettings | undefined,
+): Promise<DoctorFinding[]> {
+  if (storage === undefined || !(await inWorkTree(root)) || !isPublicRepository(root, storage))
+    return [];
+  let state: Awaited<ReturnType<typeof readLibrary>>;
+  try {
+    state = await readLibrary(profile, root);
+  } catch {
+    return [];
+  }
+  const findings: DoctorFinding[] = [];
+  for (const asset of state.assets) {
+    const data = asset.card?.parsed.data;
+    if (data === undefined || typeof data["resource"] !== "string") continue;
+    const origin = libraryOriginSchema.safeParse(data["origin"]);
+    const lock = data["lock"] as { sha256?: unknown } | undefined;
+    const beside = () =>
+      assetFiles(asset.cardPath, data["resource"] as string, String(lock?.sha256 ?? ""));
+    const field = storageField(
+      origin.success ? origin.data : undefined,
+      readStorageField(data["storage"]),
+      beside,
+    );
+    if (!isRestricted(field.level)) continue;
+    let files: string[];
+    try {
+      files = cardFiles(asset.cardPath, field, state.config.root).map((file) => file.abs);
+    } catch {
+      // A recorded path outside the library is not followed; the media beside the card still is.
+      try {
+        files = cardFiles(asset.cardPath, { ...field, files: beside() }, state.config.root).map(
+          (file) => file.abs,
+        );
+      } catch {
+        continue;
+      }
+    }
+    for (const abs of trackedOf(root, files)) {
+      const rel = relPosix(root, abs);
+      findings.push({
+        code: "restricted-media-tracked",
+        path: rel,
+        problem: `${asset.id} is ${field.level}, and Git tracks its media in a repository the settings call public`,
+        correction: `run git rm --cached -- ${rel} and commit; remove it from the published history too, and keep it in the store (assetgrove storage push)`,
+      });
+    }
+  }
+  return findings;
 }
 
 /** The library's managed block no longer routes every LFS type to LFS (a type added since init). */

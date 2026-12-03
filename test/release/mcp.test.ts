@@ -1269,6 +1269,17 @@ export default {
       return { profile, target: join(work, "target") };
     },
   },
+  ...["storage_set", "storage_push", "storage_fetch"].map((tool) => ({
+    tool,
+    prepare: async (): Promise<Args> => {
+      const profile = join(work, "library-profile.json");
+      await writeFile(profile, JSON.stringify(syntheticProfile()));
+      const target = join(work, "target");
+      return tool === "storage_set"
+        ? { target, profile, asset: "fern-shelter", level: "local" }
+        : { target, profile };
+    },
+  })),
   { tool: "spend", prepare: async () => ({ action: "status", workItem: "mcp-row" }) },
   { tool: "spend_reconcile", prepare: async () => ({}) },
   { tool: "disclosure", prepare: async () => ({ root: work }) },
