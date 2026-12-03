@@ -153,12 +153,16 @@ export interface ImportRecord {
    */
   judgedTemplates?: Record<string, string>;
   /**
-   * The asset spec's family and its target fields (`fields`), when a spec asked for the sheet. The family of that name
-   * written by `writeFamilies` carries the fields to the target's templates, as a `pick` does.
+   * The asset spec's family, its target fields (`fields`) and its action and facing, when a spec
+   * asked for the sheet. The family of that name written by `writeFamilies` carries the fields to
+   * the target's templates, as a `pick` does, and takes the action and facing unless its confirmed
+   * grouping names its own.
    */
   spec?: {
     animationFamily: string;
-    fields: Record<string, unknown>;
+    fields?: Record<string, unknown>;
+    action?: string;
+    facing?: Facing;
     /**
      * The confirmed family the fields went to, set by `writeFamilies` when no family is named
      * `animationFamily` and the grouping has exactly one family with frames of its own.
@@ -708,18 +712,25 @@ export function familyHandoff(
     }
   }
   if (!union) throw new InputError(`family ${family} has no visible pixel`);
+  // The requesting spec's own values belong to the family it asked for.
+  const asked =
+    record.spec !== undefined && (record.spec.writtenAs ?? record.spec.animationFamily) === family
+      ? record.spec
+      : undefined;
+  const faced =
+    facing ??
+    (asked?.action !== undefined && asked.facing !== undefined
+      ? { action: asked.action, facing: asked.facing }
+      : undefined);
   const spec: AssetSpec = {
     kind: "sprite-strip",
     assetId: record.assetId,
     ...(record.subject !== undefined && { subject: record.subject }),
     ...(record.gait !== undefined && { gait: record.gait }),
     animationFamily: family,
-    ...(facing && { action: facing.action, facing: facing.facing }),
-    // The requesting spec's target fields (atlas slot, labels, semantics) belong to the family it asked for.
-    ...(record.spec !== undefined &&
-      (record.spec.writtenAs ?? record.spec.animationFamily) === family && {
-        fields: record.spec.fields,
-      }),
+    ...(faced && { action: faced.action, facing: faced.facing }),
+    // The requesting spec's target fields (atlas slot, labels, semantics).
+    ...(asked?.fields !== undefined && { fields: asked.fields }),
     frames: {
       count,
       width: frame.width,
@@ -753,6 +764,8 @@ export function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): A
     ...(spec.subject !== undefined && { subject: spec.subject }),
     ...(spec.gait !== undefined && { gait: spec.gait }),
     animationFamily: spec.animationFamily ?? "family",
+    ...(spec.action !== undefined &&
+      spec.facing !== undefined && { action: spec.action, facing: spec.facing }),
     ...(spec.fields !== undefined && { fields: spec.fields }),
     frames: {
       count: 1,
@@ -827,7 +840,7 @@ export function specFamilyOf(
   throw new InputError(
     `refused: the spec asked for family "${spec.animationFamily}", and no confirmed family has that name; ` +
       `the confirmed families are ${names.map((n) => `"${n}"`).join(", ") || "none"}. ` +
-      `Rename the family the spec asked for to "${spec.animationFamily}" in grouping.json, so its target fields (${Object.keys(spec.fields).join(", ") || "none"}) are written with it`,
+      `Rename the family the spec asked for to "${spec.animationFamily}" in grouping.json, so its target fields (${Object.keys(spec.fields ?? {}).join(", ") || "none"}) are written with it`,
   );
 }
 

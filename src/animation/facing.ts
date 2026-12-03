@@ -2,7 +2,8 @@
  * Which way an animation family faces (#690): one of a named set of directions, so a game asks for
  * "walk, facing north" whatever the character's sheet looked like. The four cardinal directions come
  * first; the eight-direction set adds the diagonals. A faced family also names its action, and its
- * engine animation is named `<action>_<facing>` (docs/animation.md#facing).
+ * engine animation is named `<action>_<facing>` (docs/animation.md#facing), by the engine pack's
+ * hand-off (the Godot pack's `animationName`).
  */
 import { InputError } from "../errors.ts";
 import type { TargetProfile } from "../types.ts";
@@ -45,11 +46,6 @@ const MIRRORED: Record<Facing, Facing> = {
 /** The facing of a family's horizontal mirror: east and west swap, north and south stay. */
 export function mirrorFacing(facing: Facing): Facing {
   return MIRRORED[facing];
-}
-
-/** The engine animation name of a faced family: one pattern, `<action>_<facing>`. */
-export function facedAnimationName(action: string, facing: Facing): string {
-  return `${action}_${facing}`;
 }
 
 /**

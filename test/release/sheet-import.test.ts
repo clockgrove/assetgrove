@@ -649,7 +649,7 @@ test("sheet generation decides a family no template names before the sheet, and 
   assert.equal(own.template, undefined);
 });
 
-test("write-families gives the spec's fields to the family it asked for under another name, or refuses", async () => {
+test("write-families gives the spec's fields, action and facing to the family it asked for under another name, or refuses", async () => {
   const world = await syntheticWorld();
   const sheet = syntheticSheet({
     families: [{ name: "walk-right", count: 6, facing: 1, walk: true }],
@@ -661,6 +661,8 @@ test("write-families gives the spec's fields to the family it asked for under an
     animationFamily: "walk",
     frames: { count: 6 },
     fields: { accessibilityLabel: "Fern walking" },
+    action: "walk",
+    facing: "east",
   };
   // The grouping model names the family as its own prompt's example does: "walk-right".
   const proposed = {
@@ -712,6 +714,14 @@ test("write-families gives the spec's fields to the family it asked for under an
     JSON.parse(await readFile(f.result.manifestPath, "utf8"));
   assert.equal((await manifest(right!)).accessibilityLabel, "Fern walking");
   assert.equal((await manifest(left!)).accessibilityLabel, undefined);
+  const card = await readFile(
+    join(one.targetDir, right!.result.library?.files.find((p) => p.endsWith(".md")) ?? ""),
+    "utf8",
+  );
+  assert.deepEqual(
+    [/^action: (.*)$/m.exec(card)?.[1], /^facing: (.*)$/m.exec(card)?.[1]],
+    ["walk", "east"],
+  );
 
   // Two families of their own, neither named "walk": refused, naming them, nothing written.
   const two = await generate("two");
