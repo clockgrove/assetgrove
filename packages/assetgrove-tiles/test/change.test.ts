@@ -16,8 +16,9 @@ import {
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import { tempProject } from "@clockgrove/assetgrove/testing";
 import entry from "../src/extension.ts";
-import { cellBox, templateAtlas } from "../src/corner16.ts";
-import type { Pixels } from "../src/corner16.ts";
+import { CORNER16_TABLE, corner16Grid, templateAtlas } from "../src/corner16.ts";
+import { cellBox } from "../src/sheet.ts";
+import type { Pixels } from "../src/sheet.ts";
 
 const route = {
   provider: "scripted",
@@ -134,7 +135,7 @@ async function change(name: string, edited: Uint8Array) {
   const card = join(project.dir, "assets", "grass-dirt.md");
   assert.ok(existsSync(card), readdirSync(project.dir).join(", "));
 
-  const { x, y, width, height } = cellBox(5, TILE);
+  const { x, y, width, height } = cellBox(corner16Grid(TILE), CORNER16_TABLE[5]!);
   const before = process.cwd();
   process.chdir(project.dir);
   try {
@@ -168,7 +169,7 @@ test("an edited tile that keeps the atlas passes both exact checks", async () =>
   assert.deepEqual(
     exact?.map((r) => [r.check, r.passed, r.reason]),
     [
-      ["tiles:grid", true, "the atlas is 4 × 4 tiles of 8px (32 × 32), no cell empty"],
+      ["tiles:grid", true, "the sheet is 4 × 4 cells of 8 × 8 px (32 × 32), no cell empty"],
       [
         "tiles:class-uniformity",
         true,
@@ -191,7 +192,7 @@ test("an edited tile of the wrong atlas size is filtered by tiles:grid", async (
     {
       check: "tiles:grid",
       passed: false,
-      reason: "the atlas is 30 × 32, not 32 × 32 (4 × 4 tiles of 8px)",
+      reason: "the sheet is 30 × 32, not 32 × 32 (4 × 4 cells of 8 × 8 px)",
       source: "deterministic",
     },
   );

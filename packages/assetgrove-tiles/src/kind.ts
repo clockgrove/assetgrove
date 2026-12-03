@@ -1,6 +1,6 @@
 /**
  * The `tiles:terrain` kind: a corner-16 terrain tile set between two named terrains, made as one
- * atlas image (4 × 4 tiles of `kinds["tiles:terrain"].tileSize`, `output.fields.layout`
+ * sheet image (a 4 × 4 grid of `kinds["tiles:terrain"].tileSize` cells, `output.fields.layout`
  * `corner-16`), checked exactly for its grid and its seam classes.
  */
 import { createHash } from "node:crypto";
@@ -15,17 +15,9 @@ import type {
   StyleBible,
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
-import {
-  CORNER16_LAYOUT,
-  atlasSide,
-  cellBox,
-  cellName,
-  classMismatches,
-  emptyCells,
-  isAtlasSize,
-  templateAtlas,
-} from "./corner16.ts";
-import type { Pixels } from "./corner16.ts";
+import { CORNER16_TABLE, classMismatches, corner16Grid, templateAtlas } from "./corner16.ts";
+import { CORNER16_LAYOUT, cellBox, emptyCells, sheetSize } from "./sheet.ts";
+import type { Pixels, Sheet } from "./sheet.ts";
 
 export const TILES_KIND = "tiles:terrain";
 export const ATLAS_OPERATION = "tiles:atlas";
@@ -108,6 +100,12 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     return parsed.data.fields.terrains;
   }
 
+  /** The sheet the kind makes at the profile's tile size. */
+  const sheetOf = (tileSize: number): Sheet => ({
+    layout: CORNER16_LAYOUT,
+    grid: corner16Grid(tileSize),
+  });
+
   const styleOf = (profile: TargetProfile, bible: StyleBible) =>
     raster.resolveStyle(profile.style, bible.palette);
 
@@ -116,33 +114,37 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     mode: "exact",
     source: "deterministic",
     run({ profile, bible, output }: KindCheckInput): Reason[] {
-      const { tileSize } = tilesProfileOf(profile);
+      const { grid } = sheetOf(tilesProfileOf(profile).tileSize);
       const { threshold } = styleOf(profile, bible).alpha;
-      const atlas = raster.decode(output.bytes);
+      const image = raster.decode(output.bytes);
       const base = { check: GRID_CHECK, source: "deterministic" } as const;
-      const side = atlasSide(tileSize);
-      if (!isAtlasSize(atlas, tileSize))
+      const { width, height } = sheetSize(grid);
+      const shape = `${grid.columns} × ${grid.rows} cells of ${grid.cellWidth} × ${grid.cellHeight} px`;
+      if (image.width !== width || image.height !== height)
         return [
           {
             ...base,
             passed: false,
-            reason: `the atlas is ${atlas.width} × ${atlas.height}, not ${side} × ${side} (4 × 4 tiles of ${tileSize}px)`,
+            reason: `the sheet is ${image.width} × ${image.height}, not ${width} × ${height} (${shape})`,
           },
         ];
-      const empty = emptyCells(atlas, tileSize, threshold);
+      const empty = emptyCells(image, grid, threshold);
       if (empty.length === 0)
         return [
           {
             ...base,
             passed: true,
-            reason: `the atlas is 4 × 4 tiles of ${tileSize}px (${side} × ${side}), no cell empty`,
+            reason: `the sheet is ${shape} (${width} × ${height}), no cell empty`,
           },
         ];
-      return empty.map((index) => ({
-        ...base,
-        passed: false,
-        reason: `${cellName(index)} is empty: no pixel at alpha ${threshold} or above`,
-      }));
+      return empty.map((address) => {
+        const { index } = CORNER16_TABLE.find((cell) => cell.address === address)!;
+        return {
+          ...base,
+          passed: false,
+          reason: `cell ${address} (tile ${index}) is empty: no pixel at alpha ${threshold} or above`,
+        };
+      });
     },
   };
 
@@ -151,7 +153,7 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     mode: "exact",
     source: "deterministic",
     run({ profile, bible, output }: KindCheckInput): Reason[] {
-      const { tileSize } = tilesProfileOf(profile);
+      const { grid } = sheetOf(tilesProfileOf(profile).tileSize);
       const base = { check: CLASS_UNIFORMITY_CHECK, source: "deterministic" } as const;
       const { rule } = styleOf(profile, bible).color;
       if (rule !== "palette")
@@ -162,16 +164,17 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
             reason: `skipped: the profile's colour rule is "${rule}", not palette-indexed, so edge strips are not compared exactly`,
           },
         ];
-      const atlas = raster.decode(output.bytes);
-      if (!isAtlasSize(atlas, tileSize))
+      const image = raster.decode(output.bytes);
+      const { width, height } = sheetSize(grid);
+      if (image.width !== width || image.height !== height)
         return [
           {
             ...base,
             passed: true,
-            reason: `skipped: the atlas is not 4 × 4 tiles of ${tileSize}px, which ${GRID_CHECK} reports`,
+            reason: `skipped: the sheet is not ${width} × ${height} (${grid.columns} × ${grid.rows} cells of ${grid.cellWidth} × ${grid.cellHeight} px), which ${GRID_CHECK} reports`,
           },
         ];
-      const mismatches = classMismatches(atlas, tileSize);
+      const mismatches = classMismatches(image, grid);
       if (mismatches.length === 0)
         return [
           {
@@ -180,10 +183,10 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
             reason: "every tile's edge strip matches its (side, corner-label pair) class",
           },
         ];
-      return mismatches.map(({ index, side, pair, pixels }) => ({
+      return mismatches.map(({ index, address, side, pair, pixels }) => ({
         ...base,
         passed: false,
-        reason: `${cellName(index)}: its ${side} strip differs from its class (${side}, ${pair}) in ${pixels} px`,
+        reason: `cell ${address} (tile ${index}): its ${side} strip differs from its class (${side}, ${pair}) in ${pixels} px`,
       }));
     },
   };
@@ -196,12 +199,13 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     source: "decision",
     async run({ spec, profile, output }, call): Promise<Reason[]> {
       const { tileSize } = tilesProfileOf(profile);
+      const { grid } = sheetOf(tileSize);
       const { lower, upper } = terrainsOf(spec);
       const atlas = raster.decode(output.bytes);
       // Each pure tile (0, all lower; 15, all upper) repeated 2 × 2, side by side.
       const wrap = raster.create(4 * tileSize, 2 * tileSize);
       [0, 15].forEach((index, n) => {
-        const tile = raster.crop(atlas, cellBox(index, tileSize));
+        const tile = raster.crop(atlas, cellBox(grid, CORNER16_TABLE[index]!));
         for (let y = 0; y < 2 * tileSize; y++)
           for (let x = 0; x < 2 * tileSize; x++)
             raster.setPixel(
@@ -260,14 +264,15 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
       const { tileSize } = tilesProfileOf(ctx.profile);
       const terrains = terrainsOf(ctx.spec);
       const style = styleOf(ctx.profile, ctx.bible);
-      const side = atlasSide(tileSize);
+      const sheet = sheetOf(tileSize);
+      const { width, height } = sheetSize(sheet.grid);
       const template = templateAtlas(
         flatTexture(tileSize, TEMPLATE_LOWER),
         flatTexture(tileSize, TEMPLATE_UPPER),
       );
       const prompt = context.prompt.withNote(
         [
-          `A corner-16 terrain tile set between ${terrains.lower} (the lower terrain) and ${terrains.upper} (the upper terrain), as one ${side} × ${side} image: 16 square tiles of ${tileSize}px in a 4 × 4 grid, no gaps, no borders.`,
+          `A corner-16 terrain tile set between ${terrains.lower} (the lower terrain) and ${terrains.upper} (the upper terrain), as one ${width} × ${height} image: 16 square tiles of ${tileSize}px in a 4 × 4 grid, no gaps, no borders.`,
           `The reference image is the layout: dark grey marks ${terrains.lower}, light grey marks ${terrains.upper}. Each tile's four corners are ${terrains.lower} or ${terrains.upper} as the reference shows, so tiles placed by their corners join seamlessly.`,
           `Tile 0 (top left) is all ${terrains.lower} and tile 15 (bottom right) all ${terrains.upper}; each must tile seamlessly with itself.`,
           `Palette, use only these colours: ${ctx.bible.palette.join(", ")}.`,
@@ -282,12 +287,12 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
         ctx.seed,
       );
       const source = raster.decode(image.bytes);
-      const scale = Math.min(side / source.width, side / source.height);
+      const scale = Math.min(width / source.width, height / source.height);
       const fitted = raster.scale(
         source,
         scale,
-        { x: (side - source.width * scale) / 2, y: (side - source.height * scale) / 2 },
-        { width: side, height: side },
+        { x: (width - source.width * scale) / 2, y: (height - source.height * scale) / 2 },
+        { width, height },
         style.edges,
       );
       const atlas = raster.applyStyle(fitted, style);
@@ -296,11 +301,11 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
           mediaType: "image/png",
           extension: "png",
           bytes: raster.encodePng(atlas),
-          fields: { layout: CORNER16_LAYOUT, tileSize, terrains },
+          fields: { ...sheet, terrains },
         },
         qa: { passed: true, reasons: [] },
         prompt,
-        parameters: { tileSize, layout: CORNER16_LAYOUT, terrains },
+        parameters: { ...sheet, terrains },
       };
     },
   };
