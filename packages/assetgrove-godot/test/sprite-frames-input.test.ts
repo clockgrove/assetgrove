@@ -245,3 +245,53 @@ test("an existing SpriteFrames that carries or references a script is refused be
     assert.equal(seen.length, 0);
   }
 });
+
+test("an animation is named action_facing when its family has both, else by the family", async () => {
+  const seen: ToolRunOptions[] = [];
+  const base = context(scripted(seen, { ok: true, errors: [] }));
+  const [idle] = base.families;
+  const imports = {
+    "game/characters/fern-idle.png.import": "",
+    "game/characters/fern-walk-right.png.import": "",
+  };
+  const walk = {
+    ...idle!,
+    name: "walk-right",
+    id: "fern-walk-right",
+    media: "game/characters/fern-walk-right.png",
+    action: "walk",
+    facing: "east",
+  };
+  await write({ ...base, families: [walk, idle!] }, options, targetReader(imports));
+  const input = JSON.parse(String(seen[0]?.files?.[INPUT_PATH])) as BuildInput;
+  assert.deepEqual(
+    input.animations.map((animation) => animation.name),
+    ["walk_east", "idle"],
+  );
+});
+
+test("two families that make one animation name are refused before Godot runs", async () => {
+  const seen: ToolRunOptions[] = [];
+  const base = context(scripted(seen, { ok: true, errors: [] }));
+  const [idle] = base.families;
+  const faced = (name: string) => ({
+    ...idle!,
+    name,
+    id: `fern-${name}`,
+    media: `game/characters/fern-${name}.png`,
+    action: "walk",
+    facing: "east",
+  });
+  await assert.rejects(
+    write({ ...base, families: [faced("walk-right"), faced("stroll")] }, options, targetReader({})),
+    (error: unknown) => {
+      assert.equal((error as { code?: string }).code, "invalid_input");
+      assert.match(
+        (error as Error).message,
+        /walk-right and stroll both make the animation walk_east/,
+      );
+      return true;
+    },
+  );
+  assert.equal(seen.length, 0);
+});

@@ -401,7 +401,7 @@ test("a failed read-back records no version and puts back every file the adopt w
   assert.equal(existsSync(join(targetDir, "assets/broken.txt")), false);
 });
 
-test("an asset write-families handed off is adopted from its import", async () => {
+test("an asset write-families handed off is adopted from its import, keeping its card's action and facing", async () => {
   const world = await syntheticWorld();
   const targetDir = world.targetDir;
   const profile = world.profile;
@@ -411,7 +411,15 @@ test("an asset write-families handed off is adopted from its import", async () =
       image: () => ({ images: [], costUsd: 0 }),
       vision: () => ({
         text: JSON.stringify({
-          families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "standing still" }],
+          families: [
+            {
+              name: "idle",
+              frames: [1, 2, 3, 4],
+              action: "idle",
+              facing: "south",
+              reason: "standing still",
+            },
+          ],
           unassigned: [],
         }),
         costUsd: 0,
@@ -460,6 +468,11 @@ test("an asset write-families handed off is adopted from its import", async () =
   assert.equal(manifest.contentHash, result.sha256);
   assert.equal(manifest.animationFamily, "idle");
   assert.ok(manifest.provenance.generated.steps.some((s: { op: string }) => s.op === "human-edit"));
+  const text = await readFile(card, "utf8");
+  assert.deepEqual(
+    [/^action: (.*)$/m.exec(text)?.[1], /^facing: (.*)$/m.exec(text)?.[1]],
+    ["idle", "south"],
+  );
 });
 
 test("library adopt confirms the run and its profile: a stored confirmation no longer applies once the run's profile changes, or the record gains a line", async (t) => {

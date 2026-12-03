@@ -188,10 +188,12 @@ export interface FoundCard {
   resource?: string;
   /** The card's `lock.sha256`. */
   sha256?: string;
-  /** The card's `kind`, `subject` and `animationFamily`. */
+  /** The card's `kind`, `subject`, `animationFamily`, and the family's `action` and `facing`. */
   kind?: string;
   subject?: string;
   animationFamily?: string;
+  action?: string;
+  facing?: string;
 }
 
 const SKIP_DIR = (name: string) =>
@@ -262,6 +264,8 @@ export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: Unr
           kind?: unknown;
           subject?: unknown;
           animationFamily?: unknown;
+          action?: unknown;
+          facing?: unknown;
         };
         found.push({
           dir,
@@ -278,6 +282,8 @@ export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: Unr
           ...(typeof data.animationFamily === "string" && {
             animationFamily: data.animationFamily,
           }),
+          ...(typeof data.action === "string" && { action: data.action }),
+          ...(typeof data.facing === "string" && { facing: data.facing }),
         });
       } catch {
         // Not a card this build reads; `library check` reports it, and its folder's projections keep
@@ -876,6 +882,8 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     ...(input.spec.animationFamily !== undefined && {
       animationFamily: input.spec.animationFamily,
     }),
+    ...(input.spec.action !== undefined && { action: input.spec.action }),
+    ...(input.spec.facing !== undefined && { facing: input.spec.facing }),
     ...musicFields(input.spec),
     assetgrove: input.assetgrove,
     ...(input.storage !== undefined && { storage: input.storage }),

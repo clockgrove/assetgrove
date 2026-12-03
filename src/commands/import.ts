@@ -71,7 +71,8 @@ export function formatImport(record: ImportRecord, importDir: string, grouping: 
   lines.push("", `proposed grouping (${join(importDir, GROUPING_FILE)}):`);
   for (const f of grouping.families) {
     const frames = f.mirrorOf ? `mirror of ${f.mirrorOf}` : (f.frames ?? []).join(" ");
-    lines.push(`  ${f.name}: ${frames}  (${f.reason})`);
+    const facing = f.action && f.facing ? ` facing ${f.facing} (${f.action})` : "";
+    lines.push(`  ${f.name}: ${frames}${facing}  (${f.reason})`);
   }
   if (grouping.unassigned.length > 0) lines.push(`  unassigned: ${grouping.unassigned.join(" ")}`);
   if (grouping.notes) lines.push(`  notes: ${grouping.notes}`);

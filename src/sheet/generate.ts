@@ -38,6 +38,7 @@ import {
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, LoadedReference, StyleBible, TargetProfile } from "../types.ts";
 import { importSheet } from "./import.ts";
+import { isFacing } from "../animation/facing.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
 import { SliceError } from "./slice.ts";
 import type { ImportIdentity, MatteLimits } from "./import.ts";
@@ -319,8 +320,13 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
       ...(choice.source === "judged" && {
         judgedTemplates: { [spec.animationFamily as string]: template?.name ?? NO_TEMPLATE },
       }),
-      ...(spec.fields !== undefined && {
-        spec: { animationFamily: spec.animationFamily as string, fields: spec.fields },
+      ...((spec.fields !== undefined || spec.facing !== undefined) && {
+        spec: {
+          animationFamily: spec.animationFamily as string,
+          ...(spec.fields !== undefined && { fields: spec.fields }),
+          ...(spec.action !== undefined &&
+            isFacing(spec.facing) && { action: spec.action, facing: spec.facing }),
+        },
       }),
       profile,
       bible: { version: bible.version, palette: bible.palette },

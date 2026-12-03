@@ -2,6 +2,7 @@
  * Shared types of the sheet import path: slice → matte → register → group → write.
  * Coordinates are integer pixels; boxes are `{ x, y, width, height }` with x, y the top-left.
  */
+import type { Facing } from "../animation/facing.ts";
 import type { Raster } from "../image/raster.ts";
 import type { Box, Point, Rgb, Size, Transform } from "../types.ts";
 
@@ -205,6 +206,10 @@ export interface FamilyGroup {
    * the template named like the family, else `animation-qa` decides it (docs/animation.md).
    */
   template?: string;
+  /** The action this family shows (for example "walk"); set together with `facing`. The engine animation is `<action>_<facing>`. */
+  action?: string;
+  /** The side the subject faces throughout the family; set together with `action`. */
+  facing?: Facing;
 }
 
 /**

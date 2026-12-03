@@ -70,6 +70,12 @@ function pngWidth(bytes: Uint8Array | string): number | undefined {
 const speedOf = (durationMs: number | undefined) =>
   durationMs !== undefined && durationMs > 0 ? 1000 / durationMs : 10;
 
+/** The animation a family is: `<action>_<facing>` when it has both (the documented pattern), else its name. */
+const animationName = (family: FamiliesContext["families"][number]) =>
+  family.action !== undefined && family.facing !== undefined
+    ? `${family.action}_${family.facing}`
+    : family.name;
+
 async function write(
   ctx: FamiliesContext,
   options: SpriteFramesOptions,
@@ -79,7 +85,15 @@ async function write(
   const files: Record<string, Uint8Array | string> = { ...projectFiles() };
   const fresh: string[] = [];
   const animations: BuildInput["animations"] = [];
+  const named = new Map<string, string>();
   for (const family of ctx.families) {
+    const animation = animationName(family);
+    const other = named.get(animation);
+    if (other !== undefined)
+      throw new GodotInputError(
+        `the families ${other} and ${family.name} both make the animation ${animation}`,
+      );
+    named.set(animation, family.name);
     const media = relativePath(family.media, `the media of ${family.name}`);
     const at = inProject(project, media, `the media of ${family.name}`);
     const content = family.content ?? (await read(media));
@@ -97,7 +111,7 @@ async function write(
     const previousFrames =
       width === undefined ? undefined : Math.floor(width / ctx.profile.frames.width);
     animations.push({
-      name: family.name,
+      name: animation,
       texture: `res://${at}`,
       speed: speedOf(ctx.profile.frames.durationMs),
       loop: options.loop,
@@ -158,7 +172,7 @@ async function check(
     resource,
     ctx.families.map((family) => ({
       path: relativePath(family.media, `the media of ${family.name}`),
-      name: family.name,
+      name: animationName(family),
     })),
     read,
   );

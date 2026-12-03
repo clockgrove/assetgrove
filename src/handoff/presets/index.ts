@@ -71,6 +71,12 @@ export interface HandedOffFamily {
   /** The sha256 of its current media. */
   sha256: string;
   /**
+   * The family's action and facing, when it has one; an engine names its animation
+   * `<action>_<facing>` (docs/animation.md#facing).
+   */
+  action?: string;
+  facing?: string;
+  /**
    * The bytes of its current media: this hand-off's own for its families. Core always sets it;
    * optional so a hand-made context compiles.
    */

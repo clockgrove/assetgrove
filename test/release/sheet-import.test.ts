@@ -649,7 +649,7 @@ test("sheet generation decides a family no template names before the sheet, and 
   assert.equal(own.template, undefined);
 });
 
-test("write-families gives the spec's fields to the family it asked for under another name, or refuses", async () => {
+test("write-families gives the spec's fields, action and facing to the family it asked for under another name, or refuses", async () => {
   const world = await syntheticWorld();
   const sheet = syntheticSheet({
     families: [{ name: "walk-right", count: 6, facing: 1, walk: true }],
@@ -661,6 +661,8 @@ test("write-families gives the spec's fields to the family it asked for under an
     animationFamily: "walk",
     frames: { count: 6 },
     fields: { accessibilityLabel: "Fern walking" },
+    action: "walk",
+    facing: "east",
   };
   // The grouping model names the family as its own prompt's example does: "walk-right".
   const proposed = {
@@ -712,6 +714,14 @@ test("write-families gives the spec's fields to the family it asked for under an
     JSON.parse(await readFile(f.result.manifestPath, "utf8"));
   assert.equal((await manifest(right!)).accessibilityLabel, "Fern walking");
   assert.equal((await manifest(left!)).accessibilityLabel, undefined);
+  const card = await readFile(
+    join(one.targetDir, right!.result.library?.files.find((p) => p.endsWith(".md")) ?? ""),
+    "utf8",
+  );
+  assert.deepEqual(
+    [/^action: (.*)$/m.exec(card)?.[1], /^facing: (.*)$/m.exec(card)?.[1]],
+    ["walk", "east"],
+  );
 
   // Two families of their own, neither named "walk": refused, naming them, nothing written.
   const two = await generate("two");
@@ -862,4 +872,57 @@ test("sheet generation in enforce mode stops before the sheet is paid for when t
       error instanceof ProviderError && /identity record check could not run/.test(error.message),
   );
   assert.equal(provider.calls.filter((c) => c.kind === "image").length, 0, "no sheet was paid for");
+});
+
+test("an import proposes facings, a mirror takes the opposite side, and write-families puts them on the cards", async () => {
+  const { importsDir, targetDir } = await dirs();
+  const reply = {
+    families: [
+      {
+        name: "walk-right",
+        frames: [5, 6, 7, 8, 9, 10],
+        action: "walk",
+        facing: "east",
+        reason: "r",
+      },
+      { name: "walk-left", mirrorOf: "walk-right", reason: "the right walk flipped" },
+    ],
+  };
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [], costUsd: 0 }),
+    vision: () => ({ text: JSON.stringify(reply), costUsd: 0.01 }),
+  });
+  const call = new Caller({
+    provider,
+    providerName: "scripted",
+    budget: new Budget(5),
+    routes: defaultRoutes,
+  });
+  const { importDir, grouping } = await importSheet({
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    sheet: syntheticSheet().png,
+    sheetPath: "sheets/bram-like.png",
+    tool: "synthetic",
+    assetId: "fern",
+    profile: painterlyProfile(),
+    importsDir,
+    importId: "facing",
+    propose: { call },
+  });
+  const written = await writeFamilies({
+    importDir,
+    grouping: { ...grouping, status: "confirmed" },
+    targetDir,
+  });
+  const facings = await Promise.all(
+    written.families.map(async (f) => {
+      const card = f.result.library?.files.find((p) => p.endsWith(`fern-${f.name}.md`));
+      const text = await readFile(join(targetDir, card ?? ""), "utf8");
+      return [f.name, /^action: (.*)$/m.exec(text)?.[1], /^facing: (.*)$/m.exec(text)?.[1]];
+    }),
+  );
+  assert.deepEqual(facings, [
+    ["walk-right", "walk", "east"],
+    ["walk-left", "walk", "west"],
+  ]);
 });

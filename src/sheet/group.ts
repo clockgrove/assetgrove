@@ -1,4 +1,5 @@
 import { InputError, ProviderError } from "../errors.ts";
+import { FACINGS, checkFacing, isFacing, mirrorFacing } from "../animation/facing.ts";
 import type { Caller } from "../calls.ts";
 import type { LoadedReference } from "../types.ts";
 import type { FamilyGroup, Grouping } from "./types.ts";
@@ -33,11 +34,12 @@ export function buildGroupingPrompt(input: GroupingPromptInput): string {
     ),
     "Propose animation families: each lists its frames in play order.",
     "If one family is a horizontal mirror of another (for example a left walk that is the right walk flipped), set mirrorOf to the other family's name and give no frames; do this only when it fits, otherwise list the family's own frames.",
+    `For each family that shows the subject facing one way, give its action (lowercase, for example walk) and its facing, one of ${FACINGS.join(", ")}; a mirror faces the opposite side.`,
     ...(input.hints && input.hints.length > 0
       ? [`Suggested family names, to use where they fit: ${input.hints.join(", ")}.`]
       : []),
     "Name families in lowercase-hyphenated form. Give a short reason for each family. List frames that belong to no family in unassigned.",
-    'Reply with ONLY a JSON object, no other text: {"families":[{"name":"...","frames":[1,2],"mirrorOf":"...","reason":"..."}],"unassigned":[...],"notes":"..."}',
+    'Reply with ONLY a JSON object, no other text: {"families":[{"name":"...","frames":[1,2],"mirrorOf":"...","action":"...","facing":"...","reason":"..."}],"unassigned":[...],"notes":"..."}',
   ];
   return lines.join("\n");
 }
@@ -85,6 +87,15 @@ export function parseGrouping(text: string, frameIds: number[]): Grouping {
       }
       family.frames = frames;
     }
+    const action = typeof f.action === "string" ? normaliseName(f.action) : "";
+    if (action && isFacing(f.facing)) {
+      family.action = action;
+      family.facing = f.facing;
+    } else if (f.action !== undefined || f.facing !== undefined) {
+      notes.push(
+        `family "${name}": dropped action and facing, which need both a name and a valid facing`,
+      );
+    }
     if (typeof f.mirrorOf === "string" && f.mirrorOf.trim()) mirrors.set(family, f.mirrorOf);
     families.push(family);
   }
@@ -98,6 +109,8 @@ export function parseGrouping(text: string, frameIds: number[]): Grouping {
       );
     }
   }
+
+  fillMirrorFacings(families);
 
   const used = new Set(families.flatMap((f) => f.frames ?? []));
   const unassigned = frameIds.filter((id) => !used.has(id));
@@ -159,6 +172,7 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
     if (!hasFrames && !hasMirror) {
       throw new InputError(`family "${f.name}" has neither frames nor mirrorOf`);
     }
+    checkFacing(`family "${f.name}"`, f);
     if (hasFrames) {
       for (const id of f.frames ?? []) {
         if (!known.has(id))
@@ -176,9 +190,26 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
           `family "${f.name}" mirrors "${target.name}", which has no frames of its own (no mirror chains)`,
         );
       }
+      if (f.facing && target.facing && f.facing !== mirrorFacing(target.facing)) {
+        throw new InputError(
+          `family "${f.name}" faces ${f.facing}, but a mirror of "${target.name}" (${target.facing}) faces ${mirrorFacing(target.facing)}`,
+        );
+      }
     }
   }
+  fillMirrorFacings(g.families as FamilyGroup[]);
   return g as Grouping;
+}
+
+/** Gives each mirror with no facing of its own its source's action and the mirrored facing. */
+function fillMirrorFacings(families: FamilyGroup[]): void {
+  for (const family of families) {
+    const source = families.find((g) => g.name === family.mirrorOf);
+    if (family.facing === undefined && source?.action && source.facing) {
+      family.action = source.action;
+      family.facing = mirrorFacing(source.facing);
+    }
+  }
 }
 
 export function familyFrames(

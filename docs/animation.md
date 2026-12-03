@@ -107,6 +107,22 @@ The built-in walk's own rule is the two-legged one: two strides per cycle, each 
 
 `write-families` and `animation-qa --import` use the gait the asset spec gave `generate-sheet` (kept in the import record), else the profile's. `animation-qa --strip` and `fix-frame` read it from `--spec <spec.json>`, else the profile's.
 
+## Facing
+
+A family can say which action it shows and which way the character faces, so a game asks for "walk, facing north" without knowing how the sheet was laid out. The asset spec's (or a confirmed grouping family's) `action` names the action (`walk`) and `facing` the direction, from one named set: `north`, `east`, `south`, `west`, and for eight directions also `northeast`, `southeast`, `southwest` and `northwest`. The two go together: a spec or family with one and not the other, or another facing, is refused (exit 2). The family keeps its own name (`walk-right`, its library id and strip); the card records `action` and `facing`.
+
+A sheet import proposes each family's action and facing and the person confirms or edits them with the rest of the grouping ([sheet-import.md](sheet-import.md)); on a sheet `generate-sheet` made, the family the spec asked for takes the spec's action and facing unless its confirmed grouping names its own. `library adopt` of a hand-edited family keeps its card's action and facing. A mirrored family supplies the opposite side: its facing is its source's mirrored horizontally (east and west swap, `northeast` and `northwest`, `southeast` and `southwest`; north and south stay). A confirmed mirror with no facing of its own gets its source's action and that facing; one with any other facing is refused.
+
+The target profile says which facings every character needs:
+
+```json
+{ "animation": { "facings": { "set": "four", "actions": ["idle", "walk"] } } }
+```
+
+`set` is `four` or `eight`; `actions` lists the actions that need every facing of the set (unset: every action a character has a facing of). A character is a card `subject` with at least one animation family. `library check` reports each facing one lacks as a `facing_missing` problem on its first family's card, with the subject, action and facing in its message, and fails ([library.md](library.md)). Generating a missing direction is separate work.
+
+An engine animation of a faced family is named `<action>_<facing>`, one pattern for every character (`walk_north`, `idle_southwest`); a family with no facing keeps its family name. The Godot pack's `godot:sprite-frames` names its animations so ([handoff.md](handoff.md)).
+
 ## The checks
 
 Deterministic checks come first and are measured on pixels, at the style profile's alpha cut (binary) or alpha 128 (soft), so painterly, flat-cartoon and pixel-art strips are measured alike. Each failing check names the frame and the reason.

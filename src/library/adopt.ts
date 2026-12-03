@@ -47,6 +47,7 @@ import { GLB_MEDIA_TYPE, parseGlb } from "../model3d/glb.ts";
 import { shapeModelHandoff } from "../model3d/handoff.ts";
 import { shapeAudioHandoff } from "../audio/handoff.ts";
 import { familyHandoff, IMPORT_FILE, readImport } from "../sheet/import.ts";
+import { isFacing } from "../animation/facing.ts";
 import { read as readKtx2 } from "ktx-parse";
 import { deterministicChecks } from "../qa.ts";
 import { sha256 as sha256Of, sniffMediaType } from "../request.ts";
@@ -368,7 +369,16 @@ async function importSource(
     throw new InputError(`the edited ${asset.resource} is not a PNG strip of family ${family}`);
   }
   const count = Math.max(1, Math.floor(raster.width / record.frame.width));
-  const preliminary = familyHandoff(record, family, raster, count, 0);
+  // The card is the one record of the family's action and facing; the next version keeps them.
+  const { action, facing } = asset.card.data;
+  const preliminary = familyHandoff(
+    record,
+    family,
+    raster,
+    count,
+    0,
+    typeof action === "string" && isFacing(facing) ? { action, facing } : undefined,
+  );
   const source: AdoptSource = {
     kind: "import",
     run: id,

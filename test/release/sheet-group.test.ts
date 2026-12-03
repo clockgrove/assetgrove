@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
+import { InputError } from "../../src/errors.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -178,4 +179,35 @@ test("checkConfirmed refuses invalid edits", () => {
     edit((g) => void (g.families[0]!.frames = [])),
     /neither/,
   );
+});
+
+test("parseGrouping carries action and facing, gives a mirror the opposite side, drops a bad facing", () => {
+  const reply = JSON.stringify({
+    families: [
+      { name: "Walk East", action: "Walk", facing: "east", frames: [1, 2], reason: "r" },
+      { name: "walk-west", mirrorOf: "walk-east", reason: "r" },
+      { name: "idle", action: "idle", facing: "up", frames: [3], reason: "r" },
+    ],
+  });
+  const [east, west, idle] = parseGrouping(reply, ids).families;
+  assert.deepEqual([east?.action, east?.facing], ["walk", "east"]);
+  assert.deepEqual([west?.action, west?.facing], ["walk", "west"]);
+  assert.deepEqual([idle?.action, idle?.facing], [undefined, undefined]);
+});
+
+test("checkConfirmed refuses a wrong-side mirror and a facing without an action", () => {
+  const base = { status: "confirmed", unassigned: [], families: [] as object[] };
+  const east = { name: "a", action: "walk", facing: "east", frames: [1], reason: "r" };
+  const wrong = { name: "b", action: "walk", facing: "north", mirrorOf: "a", reason: "r" };
+  assert.throws(() => checkConfirmed({ ...base, families: [east, wrong] }, ids), InputError);
+  const bare = { name: "c", facing: "east", frames: [2], reason: "r" };
+  assert.throws(() => checkConfirmed({ ...base, families: [bare] }, ids), InputError);
+});
+
+test("checkConfirmed gives a mirror without a facing its source's action and the opposite side", () => {
+  const east = { name: "a", action: "walk", facing: "east", frames: [1], reason: "r" };
+  const mirror = { name: "b", mirrorOf: "a", reason: "r" };
+  const confirmed = { status: "confirmed", unassigned: [], families: [east, mirror] };
+  const [, west] = checkConfirmed(confirmed, ids).families;
+  assert.deepEqual([west?.action, west?.facing], ["walk", "west"]);
 });

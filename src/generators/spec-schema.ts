@@ -4,6 +4,7 @@
  * kinds accepted before still passes, and each kind keeps its own checks where it reads a field.
  */
 import { z } from "zod";
+import { FACINGS } from "../animation/facing.ts";
 
 /** The spec fields every core kind reads, typed; any other field is kept. */
 export const CORE_SPEC_SCHEMA = z.looseObject({
@@ -12,6 +13,8 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
   subject: z.string().optional(),
   look: z.string().optional(),
   animationFamily: z.string().optional(),
+  action: z.string().optional(),
+  facing: z.enum(FACINGS).optional(),
   keyPose: z.string().optional(),
   fields: z.record(z.string(), z.unknown()).optional(),
 });

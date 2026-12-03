@@ -645,3 +645,23 @@ test("a notes file whose front matter only mentions Game Asset is not a card, an
   assert.equal(missing.code, 6);
   assert.deepEqual(doc(missing)["error"].problems, [{ file: "index.md", code: "index_missing" }]);
 });
+
+test("library check reports a character that lacks a facing its profile requires", async () => {
+  const l = await library(["walk-n", "walk-e", "walk-s"]);
+  const facings = { "walk-n": "north", "walk-e": "east", "walk-s": "south" };
+  for (const [id, facing] of Object.entries(facings)) {
+    const card = join(dir(l), `${id}.md`);
+    const extra = `animationFamily: ${id}\naction: walk\nfacing: ${facing}\n`;
+    await writeFile(card, (await text(card)).replace(/^(kind: .*\n)/m, `$1${extra}`));
+  }
+  const profile = doc({ stdout: await text(l.profile) } as Result);
+  profile["animation"] = { facings: { set: "four", actions: ["walk"] } };
+  await writeFile(l.profile, JSON.stringify(profile));
+  const bad = await l.lib("check");
+  assert.equal(bad.code, 6, bad.stdout + bad.stderr);
+  const problems = doc(bad)["error"].problems;
+  assert.deepEqual(
+    problems.map((p: Doc) => [p.file, p.code, p.message]),
+    [["walk-e.md", "facing_missing", 'fern has no "walk" facing west']],
+  );
+});

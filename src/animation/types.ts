@@ -125,6 +125,12 @@ export interface AnimationProfile {
   /** Templates the target adds (sleep, groom, climb, converse) or overrides, by name. */
   templates?: MotionTemplate[];
   thresholds?: Partial<AnimationThresholds>;
+  /**
+   * The facings every character needs (src/animation/facing.ts): the named `set` (`four` or
+   * `eight`) for each of `actions`, or for every action a character has a facing of when unset.
+   * `library check` reports each one missing (docs/animation.md#facing).
+   */
+  facings?: { set: string; actions?: string[] };
 }
 
 /** What is measured on one frame of a strip. */

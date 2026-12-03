@@ -33,7 +33,7 @@ In the target profile, list it after `manifest`:
 - `loop`: whether animations loop (default true).
 - `import`: Godot texture import options by their `.import` key (default `{}`), such as `{ "compress/mode": 0, "mipmaps/generate": false }` for pixel art. Godot applies them to the `.import` of a new strip only; an existing `.import` is never changed.
 
-It writes one SpriteFrames per asset with every animation family handed off so far, so `write-families` of `attack` after `idle` and `walk` gives all three. A hand-off whose spec names no `animationFamily` exits 2. Frames are the profile's frame size; each frame is an AtlasTexture region of its strip.
+It writes one SpriteFrames per asset with every animation family handed off so far, so `write-families` of `attack` after `idle` and `walk` gives all three. A hand-off whose spec names no `animationFamily` exits 2. Frames are the profile's frame size; each frame is an AtlasTexture region of its strip. An animation is named after its family, or `<action>_<facing>` (`walk_north`) when the family has an `action` and a `facing`, so the game asks for an action in a direction without knowing the sheet's layout; two families giving one name exit 2.
 
 ## Hand off a tile set
 
