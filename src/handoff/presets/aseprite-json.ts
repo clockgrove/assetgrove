@@ -19,6 +19,7 @@ import type { AtlasShape } from "./atlas-json.ts";
 
 export const asepriteJsonPreset: HandoffPreset<{ shape: AtlasShape }> = {
   name: "aseprite-json",
+  supports: (kind) => kind.frames === "strip",
   optionsSchema: atlasOptions("array") as z.ZodType<{ shape: AtlasShape }>,
   async write(ctx, { shape }) {
     const g = stripGeometry(ctx, "aseprite-json");

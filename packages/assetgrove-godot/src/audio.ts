@@ -397,6 +397,7 @@ export function audioPreset(context: ExtensionContext): EnginePreset<AudioOption
   const { z } = context;
   return {
     name: AUDIO_PRESET,
+    supports: (kind) => kind.media === "audio",
     optionsSchema: z.strictObject({
       project: z.string().default(""),
       format: z.enum(["wav", "ogg"]).default("wav"),

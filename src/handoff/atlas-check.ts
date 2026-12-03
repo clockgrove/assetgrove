@@ -111,6 +111,8 @@ export async function atlasCheck(input: AtlasCheckInput): Promise<AtlasCheckRepo
     if (back.doc === undefined) continue;
     const doc = back.doc;
     for (const card of picked) {
+      // An entry that names its kinds packs only those kinds' sprites.
+      if (entry.kinds !== undefined && !entry.kinds.includes(card.kind ?? "")) continue;
       const source = sources.get(card.id)!;
       const add = (code: AtlasCheckProblem["code"], problem: string, reference = card.id) =>
         problems.push({ preset: "atlas-pack", file: opts.index, code, reference, problem });

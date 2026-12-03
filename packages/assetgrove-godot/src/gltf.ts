@@ -139,6 +139,7 @@ export function gltfPreset(context: ExtensionContext): EnginePreset<GltfOptions>
   const { z } = context;
   return {
     name: GLTF_PRESET,
+    supports: (kind) => kind.media === "model",
     optionsSchema: z.strictObject({
       project: z.string().default(""),
       import: importOptionsSchema(z),

@@ -86,7 +86,7 @@ import {
 import type { CandidateReview, LibraryPlan, LibraryVersionInput } from "./library/write.ts";
 import { WriteJournal } from "./library/undo.ts";
 import type { VersionStatus } from "./library/review.ts";
-import { HandoffCheckError, resolveHandoff } from "./handoff/presets/index.ts";
+import { HandoffCheckError, presetsFor, resolveHandoff } from "./handoff/presets/index.ts";
 import type {
   FamiliesContext,
   HandedOffFamily,
@@ -847,8 +847,14 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // checked this reaches here with a spec that lacks one).
   checkSpecValues(profile, spec);
   checkFacing("the spec", spec);
-  // Then: the profile's hand-off presets and their options.
-  const presets = resolveHandoff(profile, write.registry);
+  // Then: the profile's hand-off presets and their options, and those that apply to this kind.
+  const kinds = write.registry?.kinds ?? CORE_REGISTRY.kinds;
+  const presets = presetsFor(resolveHandoff(profile, write.registry), spec.kind, { kinds });
+  if (presets.length === 0) {
+    throw new InputError(
+      `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,
+    );
+  }
   // Before anything is written: the output must be declarable under a licence the target takes.
   const licensed = requireLicensable(profile, write.provenance, write.registry?.operations);
   if (write.provenance.digitalSourceType === "undeclared") requireDeclared("undeclared");
@@ -1044,7 +1050,6 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // the manifest, the provenance file and the template context carry the binding.
   provenance.binding = bindingOf(provenance, output.bytes);
 
-  const kinds = write.registry?.kinds ?? CORE_REGISTRY.kinds;
   const frames = framesOf(spec.kind, { kinds });
   const presetContext: PreparedTargetWrite["presetContext"] = {
     profile,

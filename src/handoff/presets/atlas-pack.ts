@@ -516,6 +516,7 @@ export function atlasPackOptions(entry: unknown): Options {
 
 export const atlasPackPreset: HandoffPreset<Options> = {
   name: "atlas-pack",
+  supports: (kind) => kind.media === "image",
   optionsSchema: options,
   async write(ctx, opts, read) {
     const mine = spriteOf(ctx);

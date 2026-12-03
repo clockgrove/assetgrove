@@ -227,3 +227,14 @@ test("atlas check names a picked sprite missing from the index", async () => {
   assert.equal(exitCode, 6);
   assert.deepEqual(codes(out), [["sprite_missing", "atlas/sprites.json", "fern-idle"]]);
 });
+
+test("atlas check compares an entry that names its kinds only with those kinds' sprites", async () => {
+  const { target, profile, check } = await packedTarget();
+  // The strips are not this entry's to pack any more, so their changed source is not its problem.
+  await writeFile(join(target, "assets/source/fern/walk.png"), strip(200, 3));
+  const handoff = [{ preset: "atlas-pack", options: OPTIONS, kinds: ["still"] }];
+  await writeFile(join(target, "profile.json"), JSON.stringify({ ...profile, handoff }));
+  const { exitCode, doc } = await check();
+  assert.equal(exitCode, 0);
+  assert.deepEqual(doc.problems, []);
+});

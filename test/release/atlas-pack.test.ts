@@ -399,3 +399,19 @@ test("the index records the sha256 of each PNG and KTX2 page as written, after s
     "sprites-0.ktx2": await sha("sprites-0.ktx2"),
   });
 });
+
+test("an entry that names its kinds runs only for them, and a kind no entry applies to is refused", async () => {
+  const target = await dir();
+  const names = async (which: keyof typeof SPECS, handoffList: unknown[]) => {
+    const write = handoff(target, which, 10, 16, {});
+    write.profile.handoff = handoffList as never;
+    return (await writeToTarget(write)).handoff.map((h) => h.preset);
+  };
+  // atlas-json supports strip kinds; this atlas-pack entry names the still alone.
+  const list = [{ preset: "atlas-json" }, { preset: "atlas-pack", kinds: ["still"] }];
+  assert.deepEqual(await names("walk", list), ["atlas-json"]);
+  assert.deepEqual(await names("rock", list), ["atlas-pack"]);
+  const before = await readdir(target, { recursive: true });
+  await assert.rejects(names("rock", [{ preset: "atlas-json" }]), /applies to the kind "still"/);
+  assert.deepEqual(await readdir(target, { recursive: true }), before);
+});

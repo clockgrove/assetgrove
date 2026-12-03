@@ -408,6 +408,7 @@ export type {
   HandedOffFamily,
   PresetContext,
   PresetFile,
+  PresetKind,
   TargetEntry,
   TargetRead,
   UsageCache,

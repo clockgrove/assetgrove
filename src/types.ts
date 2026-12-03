@@ -272,9 +272,10 @@ export interface TargetProfile {
   animation?: import("./animation/types.ts").AnimationProfile;
   /**
    * The hand-off presets, in order (docs/target-profile.md#hand-off-presets); each entry's
-   * `options` is validated against its preset's schema. Default `[{ preset: "manifest" }]`.
+   * `options` is validated against its preset's schema, and `kinds` names the kinds it hands off
+   * (absent: the kinds its preset supports). Default `[{ preset: "manifest" }]`.
    */
-  handoff?: Array<{ preset: string; options?: Record<string, unknown> }>;
+  handoff?: Array<{ preset: string; options?: Record<string, unknown>; kinds?: string[] }>;
 }
 
 export interface Reason {

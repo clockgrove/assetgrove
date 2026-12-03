@@ -23,7 +23,7 @@ export type {
 } from "./conformance.ts";
 export { cli } from "./cli.ts";
 export type { CliCallOptions, CliCallResult } from "./cli.ts";
-export { SCRIPTED_LIMIT, TEST_OPERATOR, tempProject } from "./project.ts";
+export { SCRIPTED_LIMIT, TEST_OPERATOR, handoffPresets, tempProject } from "./project.ts";
 export type { CliResult, McpSession, RunOptions, TempProject } from "./project.ts";
 export {
   SAMPLE_PALETTE,

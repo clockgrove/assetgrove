@@ -192,6 +192,8 @@ export function spriteFramesPreset(context: ExtensionContext): EnginePreset<Spri
   return {
     name: PRESET,
     scope: "families",
+    // Each family is a strip of frames (README, the godot:sprite-frames preset).
+    supports: (kind) => kind.frames === "strip",
     optionsSchema: z.strictObject({
       project: z.string().default(""),
       resource: z.string().min(1).default("{assetId}.tres"),

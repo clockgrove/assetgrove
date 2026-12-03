@@ -227,6 +227,7 @@ export async function checkAtlas(
 
 export const atlasJsonPreset: HandoffPreset<{ shape: AtlasShape }> = {
   name: "atlas-json",
+  supports: (kind) => kind.frames === "strip",
   optionsSchema: atlasOptions("hash") as z.ZodType<{ shape: AtlasShape }>,
   async write(ctx, { shape }) {
     const g = stripGeometry(ctx, "atlas-json");

@@ -202,6 +202,12 @@ test("checkSpecValues checks the manifest template only when the hand-off render
     () => checkSpecValues(withManifest, spec as AssetSpec),
     /manifest\.animationFamily needs spec\.animationFamily/,
   );
+  // A manifest entry that names other kinds does not render this spec's.
+  const otherKinds = syntheticProfile({
+    layout,
+    handoff: [{ preset: "atlas-json" }, { preset: "manifest", kinds: ["still"] }],
+  });
+  checkSpecValues(otherKinds, spec as AssetSpec);
 });
 
 test("generate-sheet refuses a spec its families could not hand off with, before the sheet is paid for", async () => {
