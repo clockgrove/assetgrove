@@ -4,7 +4,8 @@
 # then builds the resource the input asks for through Godot's API from the input the pack wrote as
 # data: a SpriteFrames (godot:sprite-frames), or a TileSet of any tile sheet (godot:tile-set,
 # `"build": "tile-set"`: an atlas source of the sheet's grid, with a terrain set in the input's
-# terrain mode, whichever the layout, for the tiles that carry terrain data);
+# terrain mode, whichever the layout, for the tiles that carry terrain data, and for a sheet with
+# cell labels custom data and whole-cell collision);
 # or, for a glTF scene (godot:gltf, `"build": "gltf"`), it applies a fresh source's import options,
 # reimports it and checks the imported scene against what the asset declares; or, for audio
 # (godot:audio, `"build": "audio"`), it reads the imported stream's loop points and tempo back
@@ -35,6 +36,12 @@ const NEIGHBOURS := {
 	"w": TileSet.CELL_NEIGHBOR_LEFT_SIDE,
 	"nw": TileSet.CELL_NEIGHBOR_TOP_LEFT_CORNER,
 }
+
+## The custom data layers of a labelled sheet and their types, in the order they are added.
+const LABEL_LAYERS := {"kind": TYPE_STRING, "walkable": TYPE_BOOL, "draw": TYPE_STRING}
+## The TileSet metadata key that records the physics layer the preset owns for cell labels and, by
+## the texture path of each atlas source it owns, the tiles it blocked there.
+const LABEL_META := &"assetgrove_godot_labels"
 
 var _errors: PackedStringArray = []
 
@@ -356,7 +363,11 @@ func _reload(path: String, expected: Dictionary, families: Array, textures: Dict
 ## one tile per cell of the grid; a tile outside the grid is a conflict, and nothing is saved. When
 ## the input has `terrains`, the tiles that carry terrain data get it on the terrain set
 ## `_preset_terrain_set` picks, in the input's `terrainMode` (terrain 0 the lower, 1 the upper);
-## without them terrain sets and terrain data are left alone. Every other source, terrain set, layer and alternative tile stays as it was.
+## without them terrain sets and terrain data are left alone. When the input has `labels`, or an
+## earlier hand-off wrote labels into the TileSet, the TileSet also gets the custom data layers
+## `kind`, `walkable` and `draw` (a developer's layer of that name and another type is a conflict) and, on a physics layer of the preset's own, one whole-cell polygon on each
+## blocked tile; a tile the input does not label gets empty values and no polygon. Every other
+## source, terrain set, layer and alternative tile stays as it was.
 func _build_tile_set(input: Dictionary) -> Dictionary:
 	var path := String(input["resource"])
 	var texture_path := String(input["texture"])
@@ -409,6 +420,14 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		var other = tile_set.get_source(tile_set.get_source_id(i))
 		if other is TileSetAtlasSource and previous != null and other.texture == previous:
 			other.texture = texture
+	# Labels withdrawn since an earlier hand-off are cleared, not left for no one to confirm.
+	var physics := -1
+	if bool(input.get("labels", false)) or tile_set.has_meta(LABEL_META):
+		var clashes := _label_layers(tile_set, path, source_id, texture_path)
+		if not clashes.is_empty():
+			_errors.append_array(clashes)
+			return {"conflicts": Array(clashes)}
+		physics = int(tile_set.get_meta(LABEL_META)["physics_layer"])
 	var terrain_set := -1
 	if input.has("terrains"):
 		terrain_set = _preset_terrain_set(
@@ -480,6 +499,8 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		var tile = wanted[coords]
 		if not source.has_tile(coords):
 			source.create_tile(coords)
+		if physics != -1:
+			_label_tile(source.get_tile_data(coords, 0), tile.get("label"), cell, physics)
 		if terrain_set == -1 or not tile.has("terrain"):
 			continue
 		var data: TileData = source.get_tile_data(coords, 0)
@@ -487,6 +508,15 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		data.terrain = int(tile["terrain"])
 		for neighbour in tile["peering"]:
 			data.set_terrain_peering_bit(NEIGHBOURS[neighbour], int(tile["peering"][neighbour]))
+	if physics != -1:
+		var blocked := []
+		for coords in wanted:
+			var label = wanted[coords].get("label")
+			if label is Dictionary and not bool(label["walkable"]):
+				blocked.append(coords)
+		var record: Dictionary = tile_set.get_meta(LABEL_META).duplicate(true)
+		record["blocked"][texture_path] = blocked
+		tile_set.set_meta(LABEL_META, record)
 	if not _errors.is_empty():
 		return {}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
@@ -497,7 +527,159 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 	if not _keep_uid(path, input.get("uid")):
 		return {}
 	var mode := int(input.get("terrainMode", -1))
-	return _reload_tile_set(path, texture_path, grid, wanted, terrain_set, mode)
+	return _reload_tile_set(path, texture_path, grid, wanted, terrain_set, mode, physics)
+
+
+## Finds or adds the custom data layers `kind`, `walkable` and `draw`, and the preset's own physics
+## layer: the one recorded in the TileSet's metadata by an earlier hand-off, else one added after
+## every other (layer 0 of a TileSet with none), so a developer's physics layers are never written.
+## The metadata also records, by the texture path of each source handed off into the TileSet, the
+## tiles the earlier hand-offs blocked, and the recorded layer is used only while the source of
+## `texture_path` holds exactly what its last hand-off wrote: Godot renumbers physics layers when one
+## below is removed, so an index alone can name a developer's layer. Returns one conflict for each
+## of the layers a developer already has under that name with another type, for each tile of the
+## owned source whose polygons on the recorded layer are not what the preset wrote there, and for a
+## recorded layer gone while another layer still holds the preset's polygons on any recorded source,
+## which a hand-off would otherwise leave behind.
+func _label_layers(tile_set: TileSet, path: String, source_id: int, texture_path: String) -> PackedStringArray:
+	var conflicts := PackedStringArray()
+	var meta: Dictionary = tile_set.get_meta(LABEL_META, {})
+	var physics := int(meta.get("physics_layer", -1))
+	var recorded: Dictionary = meta.get("blocked", {})
+	var blocked: Array = recorded.get(texture_path, [])
+	var source: TileSetAtlasSource = null
+	if source_id != -1:
+		source = tile_set.get_source(source_id) as TileSetAtlasSource
+	if physics >= 0 and physics < tile_set.get_physics_layers_count():
+		if source != null:
+			for index in source.get_tiles_count():
+				var coords := source.get_tile_id(index)
+				if not _holds_preset(source.get_tile_data(coords, 0), physics, blocked.has(coords)):
+					conflicts.append(
+						(
+							"tile %d,%d of %s has collision polygons on physics layer %d that the preset did not write"
+							% [coords.x, coords.y, path, physics]
+						)
+					)
+	else:
+		for owned in recorded:
+			# This sheet's texture has already taken over its path, so its source is found by id.
+			var id := source_id if owned == texture_path else _owned_source(tile_set, owned)
+			if id == -1 or recorded[owned].is_empty():
+				continue
+			var other := tile_set.get_source(id) as TileSetAtlasSource
+			for layer in tile_set.get_physics_layers_count():
+				if _layer_holds_preset(other, layer, recorded[owned]):
+					conflicts.append(
+						(
+							"physics layer %d of %s holds the preset's polygons, recorded on physics layer %d"
+							% [layer, path, physics]
+						)
+					)
+		physics = tile_set.get_physics_layers_count()
+		tile_set.add_physics_layer()
+		tile_set.set_meta(LABEL_META, {"physics_layer": physics, "blocked": {}})
+	for name in LABEL_LAYERS:
+		var index := tile_set.get_custom_data_layer_by_name(name)
+		if index == -1:
+			index = tile_set.get_custom_data_layers_count()
+			tile_set.add_custom_data_layer()
+			tile_set.set_custom_data_layer_name(index, name)
+			tile_set.set_custom_data_layer_type(index, LABEL_LAYERS[name])
+		elif tile_set.get_custom_data_layer_type(index) != LABEL_LAYERS[name]:
+			conflicts.append(
+				(
+					'custom data layer "%s" is type %d in %s, the preset needs %d'
+					% [name, tile_set.get_custom_data_layer_type(index), path, LABEL_LAYERS[name]]
+				)
+			)
+	return conflicts
+
+
+## The polygon that blocks a whole cell, around the tile's origin at the cell's centre.
+func _cell_polygon(cell: Vector2i) -> PackedVector2Array:
+	var half := Vector2(cell) / 2.0
+	return PackedVector2Array(
+		[Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)]
+	)
+
+
+## Whether `points` is a polygon `_cell_polygon` writes, for a cell of any size.
+func _cell_shaped(points: PackedVector2Array) -> bool:
+	return points.size() == 4 and points == _cell_polygon(Vector2i((points[2] - points[0]).round()))
+
+
+## Whether `data` has on `layer` what `_label_tile` writes: one whole-cell polygon when `blocked`,
+## else none.
+func _holds_preset(data: TileData, layer: int, blocked: bool) -> bool:
+	var count := data.get_collision_polygons_count(layer)
+	if not blocked:
+		return count == 0
+	return count == 1 and _cell_shaped(data.get_collision_polygon_points(layer, 0))
+
+
+## Whether every tile of `source` holds on `layer` what the preset wrote, `blocked` its blocked tiles.
+func _layer_holds_preset(source: TileSetAtlasSource, layer: int, blocked: Array) -> bool:
+	for index in source.get_tiles_count():
+		var coords := source.get_tile_id(index)
+		if not _holds_preset(source.get_tile_data(coords, 0), layer, blocked.has(coords)):
+			return false
+	return true
+
+
+## Writes a tile's label: its custom data (an unlabelled tile gets "", false, "") and, on the
+## preset's physics layer, no polygon, or for a blocked tile the one whole-cell polygon.
+func _label_tile(data: TileData, label, cell: Vector2i, physics: int) -> void:
+	var has_label: bool = label is Dictionary
+	data.set_custom_data("kind", String(label["kind"]) if has_label else "")
+	data.set_custom_data("walkable", bool(label["walkable"]) if has_label else false)
+	data.set_custom_data("draw", String(label["draw"]) if has_label else "")
+	data.set_collision_polygons_count(physics, 0)
+	if has_label and not bool(label["walkable"]):
+		data.add_collision_polygon(physics)
+		data.set_collision_polygon_points(physics, 0, _cell_polygon(cell))
+
+
+## Fails naming the tile when its custom data or its polygons on the preset's physics layer are not
+## what `_label_tile` wrote.
+func _check_label(path: String, data: TileData, coords: Vector2i, label, cell: Vector2i, physics: int) -> void:
+	var has_label: bool = label is Dictionary
+	var kind := String(label["kind"]) if has_label else ""
+	var walkable := bool(label["walkable"]) if has_label else false
+	var draw := String(label["draw"]) if has_label else ""
+	if (
+		String(data.get_custom_data("kind")) != kind
+		or bool(data.get_custom_data("walkable")) != walkable
+		or String(data.get_custom_data("draw")) != draw
+	):
+		_fail(
+			(
+				"tile %s of %s loaded back with custom data %s, %s, %s; the label gives %s, %s, %s"
+				% [
+					coords,
+					path,
+					data.get_custom_data("kind"),
+					data.get_custom_data("walkable"),
+					data.get_custom_data("draw"),
+					kind,
+					walkable,
+					draw
+				]
+			)
+		)
+	var blocked := has_label and not walkable
+	var count := data.get_collision_polygons_count(physics)
+	if count != (1 if blocked else 0):
+		_fail(
+			"tile %s of %s loaded back with %d collision polygons; the label gives %d" % [coords, path, count, 1 if blocked else 0]
+		)
+	elif blocked and data.get_collision_polygon_points(physics, 0) != _cell_polygon(cell):
+		_fail(
+			(
+				"tile %s of %s loaded back with the collision polygon %s, not its whole cell"
+				% [coords, path, data.get_collision_polygon_points(physics, 0)]
+			)
+		)
 
 
 ## The coords of the wanted animated tile whose later frame lies on `coords`, else (-1, -1).
@@ -605,7 +787,8 @@ func _reload_tile_set(
 	grid: Dictionary,
 	wanted: Dictionary,
 	terrain_set: int,
-	mode: int
+	mode: int,
+	physics: int
 ) -> Dictionary:
 	var loaded = ResourceLoader.load(path, "TileSet", ResourceLoader.CACHE_MODE_IGNORE)
 	if not (loaded is TileSet):
@@ -638,6 +821,8 @@ func _reload_tile_set(
 			_fail("%s loaded back without the tile at %s" % [path, coords])
 			continue
 		tiles += 1
+		if physics != -1:
+			_check_label(path, source.get_tile_data(coords, 0), coords, wanted[coords].get("label"), cell, physics)
 		var animation: Dictionary = wanted[coords].get("animation", {"frames": 1})
 		var count := source.get_tile_animation_frames_count(coords)
 		if count != int(animation["frames"]):

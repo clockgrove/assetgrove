@@ -6,9 +6,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { RefusingCaller } from "../calls.ts";
+import type { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
 import { runKindChecks } from "../generators/generator.ts";
+import type { KindRead } from "../generators/generator.ts";
 import { validateKindProfile, validateKindSpec } from "../kind-schemas.ts";
 import { licenseFields } from "../license.ts";
 import { writeRun } from "../loop.ts";
@@ -29,6 +31,10 @@ export interface MediaImportOptions {
   origin: OriginRecord | undefined;
   digitalSourceType?: DigitalSourceType;
   registry: ExtensionRegistry;
+  /** The project's tile kinds, handed to the kind, which calls it only when it needs them. */
+  tileKinds(): readonly string[];
+  /** Given: the kind proposes from the file once it passes its checks, and nothing is staged. */
+  propose?: Caller;
   /** The run directory the runner opened for the request, `<runs>/r-<16 hex>/`. */
   runDir: string;
   now?: () => Date;
@@ -42,10 +48,10 @@ export interface MediaImportStaged {
 }
 
 /** Not staged: what the kind read from the file, for a person to confirm in the spec. */
-export interface MediaImportRead {
-  read: Record<string, unknown>;
-  reason: string;
-}
+export type MediaImportRead = KindRead & {
+  /** A model proposed it (`propose`), rather than the kind reading what the spec left out. */
+  proposed?: true;
+};
 
 /** Not staged: the kind's exact checks the file failed. */
 export interface MediaImportRefused {
@@ -79,7 +85,14 @@ export async function importMedia(
     mediaType === "application/octet-stream"
       ? extname(options.sheetPath).slice(1).toLowerCase() || "bin"
       : (mediaType.split("/")[1] as string);
-  const taken = kind.importMedia({ spec, profile, bytes, mediaType, extension });
+  const taken = kind.importMedia({
+    spec,
+    profile,
+    bytes,
+    mediaType,
+    extension,
+    tileKinds: options.tileKinds,
+  });
   if ("read" in taken) return taken;
   const output = { ...taken.output, bytes, mediaType, extension };
 
@@ -94,6 +107,15 @@ export async function importMedia(
   );
   const failed = reasons.filter((r) => !r.passed);
   if (failed.length > 0) return { failed };
+  if (options.propose !== undefined) {
+    if (kind.proposeImport === undefined)
+      throw new InputError(`kind ${kind.kind} proposes nothing from an imported file`);
+    const proposal = await kind.proposeImport(
+      { spec, profile, bytes, mediaType, extension, tileKinds: options.tileKinds, output },
+      options.propose,
+    );
+    return { ...proposal, proposed: true };
+  }
 
   const sheetSha = sha256(bytes);
   const declaration =

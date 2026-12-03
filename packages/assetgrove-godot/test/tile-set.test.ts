@@ -740,6 +740,196 @@ func _initialize():
   }
 });
 
+test("an imported sheet's confirmed cell labels reach Godot through pick on a physics layer of the preset's own, a developer's polygons are kept, and withdrawn labels are cleared", async (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 24, margin: 0, spacing: 0 };
+  const cells = {
+    r0c0: { kind: "wall", walkable: false, draw: "below" },
+    r0c1: { kind: "ground", walkable: true, draw: "above" },
+  };
+  const file = (name: string, value: unknown) => {
+    writeFileSync(join(stage, name), value instanceof Uint8Array ? value : JSON.stringify(value));
+    return join(stage, name);
+  };
+  const terms = { commercial: "yes", modification: "yes", redistribution: "no", reference: "no" };
+  const sheet = file("ruins.png", gridAtlas({ ...grid, columns: 2, rows: 1 }));
+  const origin = file("origin.json", {
+    kind: "third-party",
+    source: "https://shop.example.test/ruins",
+    evidence: "Order 7 from the synthetic test shop.",
+    license: "Shop licence",
+    terms: { ...terms, wording: "Use in your own games." },
+  });
+  let n = 0;
+  /** Imports the sheet by a spec with `fields` and picks it into the project. */
+  const handOffRuins = async (fields: Record<string, unknown>) => {
+    const runs = join(stage, `runs-ruins-${++n}`);
+    const spec = file(`ruins-${n}.json`, { kind: "tiles:sheet", assetId: "ruins", fields });
+    const imported = await approving([
+      ...["import", "--sheet", sheet, "--spec", spec, "--profile", join(stage, "profile.json")],
+      ...["--asset", "ruins", "--tool", "a pixel editor", "--origin", origin],
+      ...["--digital-source-type", "digitalCreation", "--runs", runs, "--json"],
+    ]);
+    assert.equal(imported.code, 0, imported.stderr + imported.stdout);
+    const picked = await approving([
+      ...["pick", "--run", String(imported.json?.["runDir"]), "--candidate", "c1"],
+      ...["--target", project.dir, "--json"],
+    ]);
+    assert.equal(picked.code, 0, picked.stderr + picked.stdout);
+  };
+  const read = () =>
+    godotScript(
+      `labels-${n}.gd`,
+      `extends SceneTree
+func _initialize():
+\tvar ts = load("res://tiles/ruins.tres") as TileSet
+\tvar source = ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource
+\tprint("PHYSICS ", ts.get_physics_layers_count())
+\tfor x in 2:
+\t\tvar data = source.get_tile_data(Vector2i(x, 0), 0)
+\t\tprint("TILE ", x, " ", data.get_custom_data("kind"), " ", data.get_custom_data("walkable"), " ", data.get_custom_data("draw"), " ", data.get_collision_polygons_count(1))
+\t\tprint("DEVELOPER ", x, " ", data.get_collision_polygon_points(0, 0))
+\tif source.get_tile_data(Vector2i(0, 0), 0).get_collision_polygons_count(1) == 1:
+\t\tprint("POLYGON ", source.get_tile_data(Vector2i(0, 0), 0).get_collision_polygon_points(1, 0))
+\tquit()
+`,
+    );
+  // A developer's physics layer 0, with a polygon of their own on each tile.
+  await handOffRuins({ grid });
+  godotScript(
+    "developer-physics.gd",
+    `extends SceneTree
+func _initialize():
+\tvar ts = load("res://tiles/ruins.tres") as TileSet
+\tts.add_physics_layer()
+\tvar source = ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource
+\tfor x in 2:
+\t\tvar data = source.get_tile_data(Vector2i(x, 0), 0)
+\t\tdata.add_collision_polygon(0)
+\t\tdata.set_collision_polygon_points(0, 0, PackedVector2Array([Vector2(-8, -12), Vector2(8, -12), Vector2(-8, 12)]))
+\tif ResourceSaver.save(ts, "res://tiles/ruins.tres") != OK:
+\t\tpush_error("could not save")
+\tquit()
+`,
+  );
+  const developer = /^DEVELOPER [01] \[\(-8\.0, -12\.0\), \(8\.0, -12\.0\), \(-8\.0, 12\.0\)\]$/gm;
+
+  await handOffRuins({ grid, cellLabels: { grid, cells } });
+  const labelled = read();
+  assert.match(labelled, /^PHYSICS 2$/m);
+  assert.match(labelled, /^TILE 0 wall false below 1$/m);
+  assert.match(labelled, /^TILE 1 ground true above 0$/m);
+  assert.match(
+    labelled,
+    /^POLYGON \[\(-8\.0, -12\.0\), \(8\.0, -12\.0\), \(8\.0, 12\.0\), \(-8\.0, 12\.0\)\]$/m,
+  );
+  assert.equal([...labelled.matchAll(developer)].length, 2, labelled);
+
+  await handOffRuins({ grid });
+  const withdrawn = read();
+  assert.match(withdrawn, /^TILE 0 {2}false {2}0$/m);
+  assert.match(withdrawn, /^TILE 1 {2}false {2}0$/m);
+  assert.equal([...withdrawn.matchAll(developer)].length, 2, withdrawn);
+});
+
+test("a labelled re-hand-off refuses, writing nothing, a polygon of the developer's on the preset's physics layer, a layer renumbered into its place, and a custom data layer of another type", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 24, columns: 2, rows: 1, margin: 0, spacing: 0 };
+  const tiles: TileInput[] = [
+    { coords: [0, 0], label: { kind: "wall", walkable: false, draw: "below" } },
+    { coords: [1, 0], label: { kind: "ground", walkable: true, draw: "above" } },
+  ];
+  const input = { layout: "none", grid, terrains: undefined, tiles, labels: true } as const;
+  const files = { "atlas.png": gridAtlas(grid) };
+  const first = buildInScratch("label-guard", input, files);
+  assert.equal(first.result.ok, true, first.run.stdout + first.run.stderr);
+  const built = join(first.scratch, "built.tres");
+  /** Edits the built TileSet as a developer would, then hands off again and returns the conflicts. */
+  const after = (edit: string) => {
+    const script = join(stage, "label-guard-edit.gd");
+    writeFileSync(
+      script,
+      `extends SceneTree
+func _initialize():
+\tvar ts = load("res://built.tres") as TileSet
+\tvar data = (ts.get_source(ts.get_source_id(0)) as TileSetAtlasSource).get_tile_data(Vector2i(1, 0), 0)
+${edit}
+\tif ResourceSaver.save(ts, "res://built.tres") != OK:
+\t\tpush_error("could not save")
+\tquit()
+`,
+    );
+    const ran = spawnSync(GODOT!, ["--headless", "--path", first.scratch, "--script", script], {
+      encoding: "utf8",
+    });
+    assert.doesNotMatch(ran.stdout + ran.stderr, /ERROR/, ran.stdout + ran.stderr);
+    const edited = readFileSync(built, "utf8");
+    const { result } = buildInScratch("label-guard", { ...input, existing: true }, files);
+    assert.equal(readFileSync(built, "utf8"), edited);
+    return result.errors;
+  };
+  /** Asserts one conflict, naming each of `names`. */
+  const one = (errors: string[], ...names: string[]) => {
+    assert.equal(errors.length, 1, errors.join("\n"));
+    for (const name of names) assert.ok(errors[0]!.includes(name), errors[0]);
+  };
+  one(
+    after(`\tdata.add_collision_polygon(0)
+\tdata.set_collision_polygon_points(0, 0, PackedVector2Array([Vector2(-8, -12), Vector2(8, -12), Vector2(-8, 12)]))`),
+    "tile 1,0",
+    "physics layer 0",
+  );
+  one(
+    after(`\tdata.set_collision_polygons_count(0, 0)
+\tts.set_custom_data_layer_type(ts.get_custom_data_layer_by_name("kind"), TYPE_INT)`),
+    '"kind"',
+  );
+  // The preset's layer 0 removed: the developer's layer added after it becomes layer 0.
+  one(
+    after(`\tts.set_custom_data_layer_type(ts.get_custom_data_layer_by_name("kind"), TYPE_STRING)
+\tts.add_physics_layer()
+\tts.remove_physics_layer(0)`),
+    "tile 0,0",
+    "physics layer 0",
+  );
+});
+
+test("two labelled sheets handed into one TileSet keep their own blocked tiles, and each hands off again", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 24, columns: 2, rows: 1, margin: 0, spacing: 0 };
+  const wall = { kind: "wall", walkable: false, draw: "below" } as const;
+  const ground = { kind: "ground", walkable: true, draw: "above" } as const;
+  const files = { "atlas.png": gridAtlas(grid), "other.png": gridAtlas(grid) };
+  /** Hands off the sheet `texture` with `tiles` into the one built.tres and returns its errors. */
+  const handOff = (texture: string, tiles: TileInput[], existing: boolean) =>
+    buildInScratch(
+      "two-sheets",
+      {
+        layout: "none",
+        grid,
+        terrains: undefined,
+        labels: true,
+        texture,
+        imports: [texture],
+        tiles,
+        existing,
+      },
+      files,
+    ).result.errors;
+  const a: TileInput[] = [
+    { coords: [0, 0], label: wall },
+    { coords: [1, 0], label: ground },
+  ];
+  const b: TileInput[] = [
+    { coords: [0, 0], label: ground },
+    { coords: [1, 0], label: wall },
+  ];
+  assert.deepEqual(handOff("res://atlas.png", a, false), []);
+  assert.deepEqual(handOff("res://other.png", b, true), []);
+  assert.deepEqual(handOff("res://atlas.png", a, true), []);
+  assert.deepEqual(handOff("res://other.png", b, true), []);
+});
+
 test("a re-hand-off whose smaller grid leaves owned tiles outside it is a conflict", async (t) => {
   if (!usable) return t.skip(SKIP!);
   // The target: built.tres with the 4 x 4 corner tiles over atlas.png, as an earlier hand-off left it.

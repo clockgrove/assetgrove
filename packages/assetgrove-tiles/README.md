@@ -1,6 +1,6 @@
 # @clockgrove/assetgrove-tiles
 
-The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record.
+The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record and its cells labelled (kind, walkable, draw order) from a model's proposal a person confirms.
 
 ## Extension API
 
@@ -46,7 +46,7 @@ A profile without the block, or a spec without both terrains, is refused at plan
 
 ## The `tiles:sheet` kind: a bought or hand-drawn sheet
 
-A sheet someone bought or drew is imported, not generated: `assetgrove import --spec <spec.json>` takes it in by cell, with its bytes as given (no background removal, no repacking, no re-encoding), and stages it as candidate `c1` of a run that `pick` takes. It makes no model call and spends nothing.
+A sheet someone bought or drew is imported, not generated: `assetgrove import --spec <spec.json>` takes it in by cell, with its bytes as given (no background removal, no repacking, no re-encoding), and stages it as candidate `c1` of a run that `pick` takes. It makes no model call and spends nothing, unless `--propose-labels` asks a model for [cell labels](#cell-labels).
 
 ```json
 {
@@ -74,6 +74,24 @@ assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.
 - The exact check `tiles:animation` gives one reason per declared animation, and refuses the import (exit 2) when it fails: a frame that is malformed or off the grid, a cell used as a frame twice, a layout with an autotile table (every cell its own tile), or a loop that jumps, the last frame's distance to the first beyond core's loop-seam bound (`qa.loopSeam`). Frames share a size because every cell does. A sheet without animations gives no reason.
 - `output.fields` are `{ layout, grid, emptyCells }`, with `terrains` when given, `autotile` when the layout has one, and `animations` as declared when given. The target profile's `kinds["tiles:sheet"]` block is optional and holds only core's `layout` and `values`.
 - `stage` of a `tiles:sheet` spec is refused at plan (exit 2 `invalid_input`).
+
+### Cell labels
+
+A cell can carry a kind, whether it is walkable, and whether it draws above or below characters. A model proposes them from the image and a person confirms them by stating them in the spec as `fields.cellLabels`:
+
+```json
+{
+  "cellLabels": {
+    "grid": { "cellWidth": 16, "cellHeight": 16, "margin": 1, "spacing": 2 },
+    "cells": { "r0c0": { "kind": "ground", "walkable": true, "draw": "below" } }
+  }
+}
+```
+
+- `cells`: by cell address, each `{ kind, walkable, draw }`. `kind` is one of the project's tile kinds (`tileKinds` in the nearest `.assetgrove/labels.json` at or above the `--profile` file's directory, else `ground`, `wall`, `object`, `water`), `walkable` a boolean (`false` is blocked) and `draw` `above` or `below`. Not every cell needs a label. An address outside the grid, a later frame of an animated tile (its first frame carries the tile's label), or a kind outside the project's, is refused `invalid_input`.
+- `grid`: the cell size, margin and spacing the labels were confirmed on. A re-import of the sheet carries the labels while these match `fields.grid`, even when the pixels changed; with another grid the cells moved, and the import is refused `invalid_input`: propose again.
+- `assetgrove import --spec <spec.json> --propose-labels` (with the other import options) makes one paid `tiles:labels` call (role `vision`) once the sheet imports cleanly by the spec. It proposes labels for the drawn cells only, stages nothing and exits 0 with `fields.read.cellLabels` for the person to confirm. A spec's import without labels and without `--propose-labels` reads no vocabulary.
+- The labels ride in the candidate's `output.fields.cellLabels`, and the Godot pack's `godot:tile-set` writes them as custom data and whole-cell collision on each tile.
 
 ## The `tiles:objects` kind: generated object tiles
 

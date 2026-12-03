@@ -14,12 +14,17 @@ const name = z
 const schema = z.object({
   format: z.literal("assetgrove-labels/1"),
   labels: z.array(z.object({ name, aliases: z.array(name).default([]) })),
+  tileKinds: z.array(name).min(1).optional(),
 });
+/** The tile kinds a project that states none has. */
+export const DEFAULT_TILE_KINDS = ["ground", "wall", "object", "water"] as const;
 export interface Vocabulary {
   path: string;
   labels: { name: string; aliases: string[] }[];
   mappings: Map<string, string>;
   collisions: { value: string; labels: string[] }[];
+  /** The project's tile kinds; absent: `DEFAULT_TILE_KINDS`. */
+  tileKinds?: string[];
 }
 const key = (value: string) => value.trim().normalize("NFKC").toLowerCase();
 
@@ -33,6 +38,14 @@ export function parseVocabulary(text: string, path: string): Vocabulary {
   const result = schema.safeParse(parsed);
   if (!result.success)
     throw new InputError(`${path}: invalid label vocabulary: ${result.error.message}`);
+  const kinds = result.data.tileKinds;
+  if (kinds !== undefined) {
+    const seen = new Set<string>();
+    for (const kind of kinds) {
+      if (seen.has(key(kind))) throw new InputError(`${path}: tileKinds repeats "${kind}"`);
+      seen.add(key(kind));
+    }
+  }
   const claims = new Map<string, string[]>();
   for (const label of result.data.labels) {
     for (const value of [label.name, ...label.aliases]) {
@@ -51,6 +64,7 @@ export function parseVocabulary(text: string, path: string): Vocabulary {
     path,
     labels: result.data.labels,
     collisions,
+    ...(kinds !== undefined && { tileKinds: kinds }),
     mappings: new Map(
       [...claims]
         .filter(([value]) => !collisions.some((c) => c.value === value))
@@ -59,12 +73,17 @@ export function parseVocabulary(text: string, path: string): Vocabulary {
   };
 }
 
-export function loadVocabulary(dir: string): Vocabulary | undefined {
+/** The vocabulary file that holds for `dir`: the nearest `.assetgrove/labels.json` upwards. */
+export function vocabularyPath(dir: string): string | undefined {
   for (let at = resolve(dir); ; at = dirname(at)) {
     const path = join(at, LABELS_PATH);
-    if (existsSync(path)) return parseVocabulary(readFileSync(path, "utf8"), path);
+    if (existsSync(path)) return path;
     if (dirname(at) === at) return undefined;
   }
+}
+export function loadVocabulary(dir: string): Vocabulary | undefined {
+  const path = vocabularyPath(dir);
+  return path === undefined ? undefined : parseVocabulary(readFileSync(path, "utf8"), path);
 }
 export function checkedVocabulary(dir: string): Vocabulary | undefined {
   const vocabulary = loadVocabulary(dir);
@@ -73,6 +92,10 @@ export function checkedVocabulary(dir: string): Vocabulary | undefined {
       `${vocabulary.path}: label collisions: ${vocabulary.collisions.map((c) => c.value).join(", ")}`,
     );
   return vocabulary;
+}
+/** The project's tile kinds, else the default set. */
+export function tileKinds(vocabulary: Vocabulary | undefined): string[] {
+  return vocabulary?.tileKinds ?? [...DEFAULT_TILE_KINDS];
 }
 export function canonicalLabel(
   value: string,

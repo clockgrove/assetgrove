@@ -211,6 +211,33 @@ test("an animated tile reusing another's cell, or on a sheet with terrain data, 
     });
 });
 
+test("a none sheet's cell labels reach Godot on their tiles, and a label outside the grid or on an animated tile's later frame is invalid input", async () => {
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 2, rows: 2, margin: 0, spacing: 0 };
+  const wall = { kind: "wall", walkable: false, draw: "below" };
+  const bush = { kind: "object", walkable: true, draw: "above" };
+  const output = (cells: object) => ({
+    layout: "none",
+    grid,
+    path: "props.png",
+    cellLabels: { grid, cells },
+  });
+  const input = await handed({ assetId: "props" }, output({ r0c1: wall, r1c0: bush }));
+  assert.equal(input.labels, true);
+  assert.deepEqual(
+    input.tiles.map((t) => t.label),
+    [undefined, wall, bush, undefined],
+  );
+  await assert.rejects(handed({ assetId: "props" }, output({ r2c0: wall })), {
+    code: "invalid_input",
+    message: /r2c0/,
+  });
+  const animated = {
+    ...output({ r0c1: wall }),
+    animations: [{ frames: ["r0c0", "r0c1"], durationMs: 150 }],
+  };
+  await assert.rejects(handed({ assetId: "props" }, animated), { code: "invalid_input" });
+});
+
 test("every layout of the tiles pack with a fixed grid hands Godot its terrain mode and the record's peering", async () => {
   for (const { name, columns, rows } of LAYOUTS) {
     if (columns === undefined || rows === undefined) continue;

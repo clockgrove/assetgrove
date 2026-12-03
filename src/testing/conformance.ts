@@ -8,6 +8,7 @@
  * reason naming a check neither the kind nor core declares fails it too: core would record that
  * reason advisory (`cause: "undeclared"`), never filtering.
  */
+import { DEFAULT_TILE_KINDS } from "../library/labels.ts";
 import { createHash } from "node:crypto";
 import { AssertionError } from "node:assert";
 import { isAbsolute } from "node:path";
@@ -209,7 +210,14 @@ async function checkKind(
     }
     try {
       const { bytes, mediaType, extension } = output;
-      const taken = kind.importMedia({ spec: sample.spec, profile, bytes, mediaType, extension });
+      const taken = kind.importMedia({
+        spec: sample.spec,
+        profile,
+        bytes,
+        mediaType,
+        extension,
+        tileKinds: () => DEFAULT_TILE_KINDS,
+      });
       if ("read" in taken) {
         fail("importMedia read what the sample spec leaves out: give a spec that states it");
         return;

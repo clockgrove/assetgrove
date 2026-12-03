@@ -1,6 +1,6 @@
 ---
 name: assetgrove-tiles
-description: Load when an Assetgrove project makes a corner-16 terrain tile set, one atlas between two terrains that must tile seamlessly, generates a sheet of object tiles held to a grid and a palette, or imports a bought or hand-drawn tile sheet (corner-16, blob-47, side-16, corner-16-2x2 or no layout) by cell. Needs the optional @clockgrove/assetgrove-tiles package listed in the developer settings; covers the tiles:terrain, tiles:objects and tiles:sheet kinds, importing a sheet with its origin, the profile blocks, the layouts and their autotile tables, the corner-16 cell table, the tiles:grid, tiles:palette, tiles:in-cell, tiles:class-uniformity and tiles:seam-quality checks, changing one tile and its limits.
+description: Load when an Assetgrove project makes a corner-16 terrain tile set, one atlas between two terrains that must tile seamlessly, generates a sheet of object tiles held to a grid and a palette, or imports a bought or hand-drawn tile sheet (corner-16, blob-47, side-16, corner-16-2x2 or no layout) by cell and labels its cells (kind, walkable, draws above or below). Needs the optional @clockgrove/assetgrove-tiles package listed in the developer settings; covers the tiles:terrain, tiles:objects and tiles:sheet kinds, importing a sheet with its origin, the profile blocks, the layouts and their autotile tables, the corner-16 cell table, the tiles:grid, tiles:palette, tiles:in-cell, tiles:class-uniformity and tiles:seam-quality checks, cell labels, changing one tile and its limits.
 ---
 
 # Assetgrove for tiles
@@ -62,6 +62,19 @@ A sheet a person bought or drew is the kind `tiles:sheet`, imported with `assetg
 - `tiles:grid` runs on the import; a failure refuses it (exit 2), naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`; one the layout's autotile table needs is refused; a cell the table marks optional (`?`, the blank spare of `blob-47` and `corner-16-2x2`) may be empty. `tiles:palette` does not run on an import: a bought sheet keeps its supplier's colours.
 - An animated tile (water, fire) is one tile with frames: add `fields.animations`, `[{ "frames": ["r0c0", "r0c1", "r0c2"], "durationMs": 150 }]`, cell addresses base tile first (at least two) and the time of each frame in ms. Ask the person which cells are the frames. `tiles:animation` refuses the import when a frame is off the grid or used twice, the layout has an autotile table (`corner-16`, `blob-47`, `side-16`, `corner-16-2x2`), or the last frame jumps back to the first; fix the declaration or the art, do not retry as is.
 - Never `stage` a `tiles:sheet` spec: it is refused.
+
+## Label the cells
+
+A `tiles:sheet` cell can carry a kind, whether it is walkable, and whether it draws above or below characters. State them in the spec as `fields.cellLabels`:
+
+```json
+{ "cellLabels": { "grid": { "cellWidth": 16, "cellHeight": 16, "margin": 1, "spacing": 2 }, "cells": { "r0c0": { "kind": "ground", "walkable": true, "draw": "below" } } } }
+```
+
+- `kind` is one of the project's tile kinds: `ground`, `wall`, `object`, `water` by default, or `tileKinds` in the nearest `.assetgrove/labels.json` at or above the `--profile` file's directory (keep the profile in the project). Any other kind is refused `invalid_input`, as is an address outside the grid or on an animated tile's later frame (label its first frame).
+- `assetgrove import --spec <spec.json> --sheet <file> --propose-labels` (with the other import options) asks a model once (`tiles:labels`, role `vision`, paid) to label the drawn cells from the image. It stages nothing and exits 0 with `fields.read.cellLabels`. Show the proposal to the person; once they confirm it, write it into the spec as `fields.cellLabels` and import again. Never confirm it yourself.
+- `cellLabels.grid` is the grid the labels were confirmed on. A re-import of the sheet carries the labels while the cell size, margin and spacing are unchanged, even if the pixels changed; with another grid it is refused `invalid_input`: propose again.
+- The Godot tile-set preset writes the labels into the tile set.
 
 ## The sheet
 
