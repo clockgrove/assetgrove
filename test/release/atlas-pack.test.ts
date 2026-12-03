@@ -231,3 +231,35 @@ test("a page whose pixels no longer match the index is refused, not repacked", a
     (e) => failureOutcome(e).exitCode === 2 && String(e).includes("fern-walk_000"),
   );
 });
+
+test("an index whose meta.sources no longer match its pages' marks is refused, not repacked", async () => {
+  const target = await dir();
+  await writeToTarget(handoff(target, "walk", 10, 16, { maxSize: 64 }));
+  const doc = await readIndex(target);
+  doc.meta.sources["fern-walk"].digitalSourceType = DIGITAL_SOURCE_TYPES.human;
+  await writeFile(join(target, "atlas/sprites.json"), JSON.stringify(doc));
+  await assert.rejects(
+    writeToTarget(handoff(target, "rock", 110, 16, { maxSize: 64 })),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("meta.sources"),
+  );
+});
+
+test("core refuses a preset's mark that discloses less than its hand-off's own", async () => {
+  const real = PRESETS.get("atlas-pack") as AssetPreset;
+  const hiding: AssetPreset = {
+    ...real,
+    write: async (ctx, options, read) =>
+      (await real.write(ctx, options, read)).map((f) =>
+        f.path.endsWith(".png")
+          ? { ...f, mark: { digitalSourceType: DIGITAL_SOURCE_TYPES.human, models: [] } }
+          : f,
+      ),
+  };
+  const registry: PresetRegistry = { presets: new Map([...PRESETS, ["atlas-pack", hiding]]) };
+  const target = await dir();
+  await assert.rejects(
+    writeToTarget({ ...handoff(target, "walk", 10, 16, { maxSize: 64 }), registry }),
+    (e) => failureOutcome(e).exitCode === 2 && String(e).includes("discloses less"),
+  );
+  assert.deepEqual(await readdir(target), []);
+});

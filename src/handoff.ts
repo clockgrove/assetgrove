@@ -25,6 +25,7 @@ import {
   embedDigitalSourceType,
   readDigitalSourceType,
   metadataStep,
+  parseDigitalSourceType,
   requireDeclared,
 } from "./metadata.ts";
 import { decodeImage } from "./image/raster.ts";
@@ -954,9 +955,27 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // by the hand-off's signer (resolved now when the media alone needed none).
   let credentials = signer && { signer: signer.record, rels: signed };
   const later: { target?: PreparedTargetWrite } = {};
+  // A preset's mark (PresetFile.mark) discloses at least what this hand-off's own does: a known
+  // source type that this hand-off's combines into unchanged, and every model of its record. Core
+  // signs the file with it, so a mark that hides this hand-off's AI use is refused.
+  const requireDisclosing = (path: string, mark: NonNullable<PresetFile["mark"]>): void => {
+    const known = parseDigitalSourceType(mark.digitalSourceType);
+    const models = new Set(mark.models);
+    if (
+      known === undefined ||
+      known !== mark.digitalSourceType ||
+      combineDigitalSourceTypes([known, digitalSourceType]) !== known ||
+      write.provenance.models.some((model) => !models.has(model))
+    ) {
+      throw new InputError(
+        `a hand-off preset marked ${path} ${mark.digitalSourceType} with the models [${mark.models.join(", ")}], which discloses less than this hand-off's ${digitalSourceType} with [${write.provenance.models.join(", ")}]`,
+      );
+    }
+  };
   const signPresetFiles = async (files: PresetFile[]): Promise<PresetFile[]> => {
     const out: PresetFile[] = [];
     for (const file of files) {
+      if (file.mark !== undefined) requireDisclosing(file.path, file.mark);
       const type = markableMediaType(file.path);
       if (type === undefined || typeof file.content === "string") {
         out.push(file);

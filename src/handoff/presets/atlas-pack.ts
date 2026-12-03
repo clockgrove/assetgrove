@@ -18,7 +18,14 @@ import { z } from "zod";
 import { InputError } from "../../errors.ts";
 import { decodeImage, decodePng, createRaster, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
-import { combineDigitalSourceTypes, embedDigitalSourceType } from "../../metadata.ts";
+import {
+  combineDigitalSourceTypes,
+  embedDigitalSourceType,
+  modelText,
+  parseDigitalSourceType,
+  readDigitalSourceType,
+  readMarkedModels,
+} from "../../metadata.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
 import { callsSha256 } from "../../library/canonical.ts";
 import { lookup } from "../../template.ts";
@@ -161,7 +168,14 @@ const indexDoc = z.object({
       sources: z
         .record(
           z.string(),
-          z.object({ digitalSourceType: z.string(), models: z.array(z.string()) }),
+          z.object({
+            // A source type core knows, as the mark writes it (the full IPTC term, or undeclared).
+            digitalSourceType: z
+              .string()
+              .refine((v) => v === "undeclared" || parseDigitalSourceType(v) === v)
+              .transform((v) => v as DigitalSourceType),
+            models: z.array(z.string()),
+          }),
         )
         .default({}),
     })
@@ -189,10 +203,13 @@ function safeJson(bytes: Uint8Array): unknown {
 /**
  * The pixels of every frame of the index, by frame name, read from its pages. A frame whose pixels
  * no longer hash to what the index recorded (a page replaced or edited without its index) is refused
- * rather than repacked as the earlier sprite.
+ * rather than repacked as the earlier sprite, and so is a page whose mark is not its sprites'
+ * `meta.sources` combined (an index edited without its pages), so the sources a repacked page is
+ * marked with are the ones its pages were signed with.
  */
 async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<Sprite[]> {
   const byName = new Map<string, Frame>();
+  const pages: Array<{ path: string; bytes: Uint8Array; names: string[] }> = [];
   for (const texture of doc.textures) {
     const path = posix.join(posix.dirname(index), texture.image);
     const bytes = await read(path);
@@ -205,6 +222,7 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
         `the atlas-pack index ${index} names the page ${path}, which cannot be read as a PNG`,
       );
     }
+    pages.push({ path, bytes, names: texture.frames.map((f) => f.filename) });
     for (const f of texture.frames) {
       const { x, y, w, h } = f.frame;
       if (x + w > page.width || y + h > page.height) {
@@ -229,10 +247,7 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
     const known = doc.meta.sources[id];
     if (!known)
       throw new InputError(`the atlas-pack index ${index} has no meta.sources entry for ${id}`);
-    return {
-      digitalSourceType: known.digitalSourceType as DigitalSourceType,
-      models: known.models,
-    };
+    return { digitalSourceType: known.digitalSourceType, models: known.models };
   };
   const sprites: Sprite[] = [];
   const inAnimation = new Set<string>();
@@ -251,6 +266,22 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
   for (const [name, frame] of byName) {
     if (!inAnimation.has(name))
       sprites.push({ id: name, strip: false, frames: [frame], source: sourceOf(name) });
+  }
+  const spriteOfFrame = new Map(sprites.flatMap((s) => s.frames.map((f) => [f.name, s] as const)));
+  for (const page of pages) {
+    const on = [...new Set(page.names.map((n) => spriteOfFrame.get(n)!))];
+    const want = combineDigitalSourceTypes(on.map((s) => s.source.digitalSourceType));
+    const wantModels = modelText(on.flatMap((s) => s.source.models))?.split("; ") ?? [];
+    const gotModels = readMarkedModels(page.bytes, "image/png")?.split("; ") ?? [];
+    if (
+      readDigitalSourceType(page.bytes, "image/png") !== want ||
+      wantModels.length !== gotModels.length ||
+      wantModels.some((m) => !gotModels.includes(m))
+    ) {
+      throw new InputError(
+        `the atlas-pack index ${index} records other sources in meta.sources than its page ${page.path} is marked with; hand off the page and index together, or remove both and hand off every sprite again`,
+      );
+    }
   }
   return sprites;
 }
