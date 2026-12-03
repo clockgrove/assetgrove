@@ -129,6 +129,8 @@ The sheet prompt states the family's motion template: its description and beats,
 }
 ```
 
+An origin of any kind may carry `attribution`, the credit line the supplier or artist asks for, for example `"attribution": "Fern sprites by Example Artist"`. It is optional. Assetgrove never infers it from a licence name. The [credits report](library.md#credits-report) lists it.
+
 Use `"kind": "human-made"` with the person's declaration in `evidence` for explicitly declared human-made media. Evidence and licence text are kept verbatim in the import, family provenance and library card; the origin file's bytes enter the request digest. A third-party record requires `source`, and does not assert human authorship: declare the applicable IPTC source type separately with `--digital-source-type` before exporting an otherwise unclassified sheet. Missing facts stay unknown. Licence text records evidence; Assetgrove does not read it to decide anything.
 
 An embedded AI source type wins over a conflicting human-made declaration. Both the original declaration evidence and AI lineage remain in provenance, while the card classifies the media as `ai-generated`.

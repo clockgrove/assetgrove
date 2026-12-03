@@ -1,0 +1,260 @@
+import { writeSettings } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdirSync, realpathSync } from "node:fs";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { PROFILE_PATH } from "../../src/init.ts";
+import { creditsAsset } from "../../src/library/credits.ts";
+import type { CreditsAsset, CreditsReport } from "../../src/library/credits.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { fixtureLibrary, libraryProfile } from "../fixtures/library.ts";
+import { gitTarget } from "../fixtures/git.ts";
+import { syntheticSheet } from "../fixtures/sheet.ts";
+
+const CREDIT = "Fern sprites by Example Artist";
+const FAMILIES = { idle: [1, 2, 3, 4], "walk-right": [5, 6, 7, 8, 9, 10] };
+
+/** A Git target with a synthetic third-party sheet imported, and a hand-off of some of its families. */
+async function target(redistribution: "yes" | "no" = "yes") {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
+  gitTarget(root);
+  const profile = libraryProfile();
+  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
+  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
+  mkdirSync(join(root, ".assetgrove"), { recursive: true });
+  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
+  const { importDir, grouping } = await importSheet({
+    sheet: syntheticSheet().png,
+    sheetPath: "synthetic.png",
+    tool: "synthetic-editor",
+    assetId: "fern",
+    importsDir: join(root, "imports"),
+    profile,
+    origin: {
+      kind: "third-party",
+      evidence: "Synthetic receipt kept at /private/receipts/fern.pdf.",
+      source: "Example Art Supply",
+      license: "CC-BY-4.0",
+      attribution: CREDIT,
+      terms: {
+        commercial: "yes",
+        modification: "yes",
+        redistribution,
+        reference: "yes",
+        wording: "Synthetic supplier wording.",
+      },
+    },
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+  });
+  const handOff = (...names: (keyof typeof FAMILIES)[]) =>
+    writeFamilies({
+      importDir,
+      targetDir: root,
+      grouping: {
+        ...grouping,
+        status: "confirmed",
+        families: names.map((name) => ({ name, frames: FAMILIES[name], reason: "synthetic" })),
+        unassigned: [],
+      },
+    });
+  const read = async () => ({
+    json: JSON.parse(
+      await readFile(join(root, "assets", "credits.report.json"), "utf8"),
+    ) as CreditsReport,
+    md: await readFile(join(root, "assets", "credits.report.md"), "utf8"),
+  });
+  const run = async (args: string[]) =>
+    JSON.parse((await cli([...args, "--target", root, "--json"])).stdout) as Record<
+      string,
+      unknown
+    > & { error?: { code: string; problems?: unknown[] } };
+  return { root, handOff, read, run };
+}
+
+const entry = (report: CreditsReport, asset: string) =>
+  report.assets.find((a) => a.asset === asset);
+
+test("the report lists each asset's origin, provider or supplier, licence, terms and attribution", async () => {
+  // A generated asset: its provenance records the route, models and each call's grant.
+  const fixture = fixtureLibrary();
+  const provenancePath = join(fixture.root, "lantern.png.provenance.json");
+  const grant = {
+    license: "CC-BY-4.0",
+    plan: "free",
+    commercial: true,
+    relabel: false,
+    attribution: "Model by Example Models",
+  };
+  const provenance = JSON.parse(await readFile(provenancePath, "utf8"));
+  await writeFile(
+    provenancePath,
+    JSON.stringify({
+      ...provenance,
+      route: "gateway:image:example/still-1",
+      models: ["example/still-1"],
+      digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+      calls: [{ route: "gateway:image:example/still-1", outputGrant: grant }],
+    }),
+  );
+  await cli(["library", "rebuild", "--target", fixture.dir, "--json"]);
+  const generated = JSON.parse(
+    await readFile(join(fixture.root, "credits.report.json"), "utf8"),
+  ) as CreditsReport;
+  assert.deepEqual(entry(generated, "lantern"), {
+    asset: "lantern",
+    card: "lantern.md",
+    origin: "generated",
+    provider: "gateway",
+    models: ["example/still-1"],
+    license: "MIT",
+    grants: [{ license: "CC-BY-4.0", plan: "free", commercial: true, relabel: false }],
+    supplierTerms: null,
+    attribution: ["Model by Example Models"],
+    storage: "public",
+  } satisfies CreditsAsset);
+
+  // A third-party asset: its supplier, licence and terms, from the origin a person recorded.
+  const t = await target();
+  await t.handOff("idle");
+  const { json, md } = await t.read();
+  assert.deepEqual(entry(json, "fern-idle"), {
+    asset: "fern-idle",
+    card: "fern-idle.md",
+    origin: "third-party",
+    provider: "Example Art Supply",
+    models: [],
+    license: "MIT",
+    grants: [],
+    supplierTerms: {
+      license: "CC-BY-4.0",
+      commercial: "yes",
+      modification: "yes",
+      redistribution: "yes",
+      reference: "yes",
+    },
+    attribution: [CREDIT],
+    storage: "public",
+  } satisfies CreditsAsset);
+  assert.ok(md.split("\n").some((l) => l.startsWith("| fern-idle | third-party |")));
+});
+
+test("each credit line is listed once, however many assets require it", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const { json, md } = await t.read();
+  assert.deepEqual(
+    json.assets.map((a) => [a.asset, a.attribution]),
+    [
+      ["fern-idle", [CREDIT]],
+      ["fern-walk-right", [CREDIT]],
+    ],
+  );
+  assert.deepEqual(json.credits, [CREDIT]);
+  assert.equal(md.split("\n").filter((l) => l === `- ${CREDIT}`).length, 1);
+});
+
+test("a restricted asset is named with its storage level, never its files, store or evidence", async () => {
+  const store = "git@git.example.test:studio/private-art.git";
+  writeSettings({ storage: { store } });
+  const t = await target("no");
+  await t.handOff("idle");
+  const { json, md } = await t.read();
+  assert.equal(entry(json, "fern-idle")?.storage, "private");
+  const media = await readFile(join(t.root, "assets", "fern-idle.png"));
+  const sha = createHash("sha256").update(media).digest("hex");
+  for (const text of [JSON.stringify(json), md]) {
+    for (const secret of ["fern-idle.png", sha, store, "/private/receipts"]) {
+      assert.equal(text.includes(secret), false, secret);
+    }
+  }
+});
+
+test("a hand-off adds its asset to the report and storage set updates its level", async () => {
+  const t = await target();
+  await t.handOff("idle");
+  assert.deepEqual(
+    (await t.read()).json.assets.map((a) => a.asset),
+    ["fern-idle"],
+  );
+  await t.handOff("walk-right");
+  assert.deepEqual(
+    (await t.read()).json.assets.map((a) => a.asset),
+    ["fern-idle", "fern-walk-right"],
+  );
+  assert.equal((await t.run(["storage", "set", "fern-idle", "--level", "local"])).error, undefined);
+  assert.equal(entry((await t.read()).json, "fern-idle")?.storage, "local");
+});
+
+test("library check names an asset removed by hand, and rebuild drops it from the report", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const assets = join(t.root, "assets");
+  for (const name of await readdir(assets)) {
+    if (name.startsWith("fern-walk-right")) await rm(join(assets, name), { recursive: true });
+  }
+  const checked = await t.run(["library", "check"]);
+  assert.equal(checked.error?.code, "library_check_failed");
+  assert.ok(
+    checked.error?.problems?.some(
+      (p) =>
+        (p as { file: string }).file === "credits.report.json" &&
+        (p as { code: string }).code === "credits_stale" &&
+        (p as { reference?: string }).reference === "fern-walk-right",
+    ),
+    JSON.stringify(checked.error?.problems),
+  );
+  await t.run(["library", "rebuild"]);
+  assert.deepEqual(
+    (await t.read()).json.assets.map((a) => a.asset),
+    ["fern-idle"],
+  );
+  assert.equal((await t.run(["library", "check"])).error, undefined);
+});
+
+test("an AI source type outranks a human-made declaration: the asset is generated, with its provider", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
+  const asset = creditsAsset(root, root, "moss", {
+    license: "MIT",
+    generated: { by: "assetgrove/0.1.0 via gateway:image:example/still-1" },
+    origin: { kind: "ai-generated", declaredKind: "human-made", source: "Example Studio" },
+  });
+  assert.equal(asset.origin, "generated");
+  assert.equal(asset.provider, "gateway");
+});
+
+test("library check ignores line endings, names a changed Markdown row and rejects a JSON that is not a report", async () => {
+  const t = await target();
+  await t.handOff("idle", "walk-right");
+  const json = join(t.root, "assets", "credits.report.json");
+  const md = join(t.root, "assets", "credits.report.md");
+  const { md: text } = await t.read();
+  for (const path of [json, md]) {
+    await writeFile(path, (await readFile(path, "utf8")).replace(/\n/g, "\r\n"));
+  }
+  assert.equal((await t.run(["library", "check"])).error, undefined);
+
+  await writeFile(
+    md,
+    text.replace("| fern-walk-right | third-party |", "| fern-walk-right | human-made |"),
+  );
+  await writeFile(json, JSON.stringify({ format: "something-else" }));
+  const problems = (await t.run(["library", "check"])).error?.problems as {
+    file: string;
+    code: string;
+    reference?: string;
+  }[];
+  assert.deepEqual(
+    problems
+      .filter((p) => p.file.startsWith("credits.report"))
+      .map((p) => [p.file, p.code, p.reference]),
+    [
+      ["credits.report.json", "credits_invalid", undefined],
+      ["credits.report.md", "credits_stale", "fern-walk-right"],
+    ],
+  );
+});

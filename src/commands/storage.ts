@@ -10,7 +10,7 @@ import { loadProfile } from "../inputs.ts";
 import { machineFieldsOf, rewriteMachineFields, writeCard } from "../library/card.ts";
 import { readLibrary } from "../library/maintain.ts";
 import type { LibraryState } from "../library/maintain.ts";
-import { libraryConfig, writeAtomic } from "../library/write.ts";
+import { libraryConfig, scanLibrary, writeAtomic, writeCredits } from "../library/write.ts";
 import { libraryOriginSchema } from "../origin.ts";
 import { acquireLibraryLock } from "../runs/lock.ts";
 import {
@@ -176,6 +176,7 @@ call, no spend.`,
           asset.cardPath,
           writeCard(rewriteMachineFields(card, fields, asset.cardPath)),
         );
+        await writeCredits(state.config, scanLibrary(state.config.root).cards);
       }
       return {
         exitCode: 0,
