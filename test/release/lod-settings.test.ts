@@ -107,12 +107,12 @@ test("handoff.lods picks the packaging", () => {
   assert.deepEqual(handoffSettings(profile({ handoff: { container: "glb", lods: "files" } })), {
     sideImages: "beside",
     lods: "files",
+    compression: { meshopt: false },
   });
 });
 
 test("a handoff without lods resolves as before", () => {
-  assert.deepEqual(handoffSettings(profile({ handoff: { sideImages: "beside" } })), {
-    sideImages: "beside",
-  });
-  assert.deepEqual(handoffSettings(profile({})), { sideImages: "beside" });
+  const plain = { sideImages: "beside", compression: { meshopt: false } };
+  assert.deepEqual(handoffSettings(profile({ handoff: { sideImages: "beside" } })), plain);
+  assert.deepEqual(handoffSettings(profile({})), plain);
 });
