@@ -78,6 +78,16 @@ jobs:
       - run: npx --yes @clockgrove/assetgrove@<version> atlas check --target . --profile .assetgrove/profile.json
 ```
 
+Before 1.0.0 is on npm, each 0.x version is a [GitHub release](https://github.com/clockgrove/assetgrove/releases) with its tarballs attached, so the last step installs core's tarball from it instead:
+
+```yaml
+      - run: gh release download v<version> --repo clockgrove/assetgrove --pattern 'clockgrove-assetgrove-<version>.tgz*'
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: sha256sum -c clockgrove-assetgrove-<version>.tgz.sha256
+      - run: npm install --no-save ./clockgrove-assetgrove-<version>.tgz && npx assetgrove atlas check --target . --profile .assetgrove/profile.json
+```
+
 Pin the Assetgrove version the game hands off with, so the check reads the index as that version writes it. Any other CI runs the same command after fetching the LFS objects (`git lfs pull`).
 
 ## Presets and the target
