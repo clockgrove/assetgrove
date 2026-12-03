@@ -382,6 +382,8 @@ export type {
   GeneratorContext,
   KindCheck,
   KindCheckInput,
+  KindImport,
+  KindImportInput,
   PlannedCall,
 } from "../generators/generator.ts";
 export type { Caller } from "../calls.ts";

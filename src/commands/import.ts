@@ -1,4 +1,8 @@
 import { parseOrigin } from "../origin.ts";
+import type { OriginRecord } from "../origin.ts";
+import { InputError } from "../errors.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { importMedia } from "../sheet/media-import.ts";
 import { readJson } from "../json.ts";
 import { join, resolve } from "node:path";
 import { Budget, runCapParts } from "../budget.ts";
@@ -17,7 +21,7 @@ import { CONTACT_FILE, GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportOptions, ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
 import { ledgerFor } from "../spend.ts";
-import type { AssetSpec } from "../types.ts";
+import type { AssetSpec, TargetProfile } from "../types.ts";
 import { IDENTITY_OPERATION } from "../identity.ts";
 import {
   IDENTITY_CAST_OPERATION,
@@ -33,13 +37,14 @@ import {
   RUNS_PROPERTY,
   bibleReads,
   buildWorkPlan,
+  hashInputs,
   styleBibleReads,
   jobsOf,
   paidBy,
 } from "../runs/plan.ts";
 import { dryRunOutcome, formatWork } from "./result.ts";
 import { defineCommand } from "./types.ts";
-import type { RunContext } from "./types.ts";
+import type { Outcome, RunContext } from "./types.ts";
 
 /** The identity score of an import as text lines. */
 export function formatIdentity(record: ImportRecord): string[] {
@@ -78,8 +83,68 @@ export function formatImport(record: ImportRecord, importDir: string, grouping: 
   return lines.join("\n");
 }
 
+/** `import --spec`: the file taken in by the spec's kind and staged as a run, or what it read. */
+async function importBySpec(
+  args: ImportArgs,
+  spec: { value: AssetSpec; dir: string },
+  requestDir: string,
+  ctx: RunContext,
+  profile: TargetProfile,
+  origin: OriginRecord | undefined,
+): Promise<Outcome> {
+  const declared = declarationOption(args.digitalSourceType);
+  const result = await importMedia({
+    spec: spec.value,
+    specDir: spec.dir,
+    profile,
+    sheet: await readBytes(args.sheet, "sheet"),
+    sheetPath: args.sheet,
+    tool: args.tool,
+    origin,
+    ...(declared !== undefined && { digitalSourceType: declared }),
+    registry: ctx.extensions ?? CORE_REGISTRY,
+    runDir: requestDir,
+  });
+  if ("failed" in result) {
+    const message = `${args.sheet} does not fit the spec: ${result.failed.map((r) => `${r.check}: ${r.reason}`).join("; ")}`;
+    return {
+      exitCode: 2,
+      fields: { failed: result.failed },
+      human: message,
+      error: { code: "invalid_input", message },
+    };
+  }
+  if ("read" in result) {
+    const message = `${args.sheet}: ${result.reason}`;
+    return {
+      exitCode: 2,
+      fields: { read: result.read },
+      human: `${message}\nread: ${JSON.stringify(result.read)}`,
+      error: { code: "invalid_input", message },
+    };
+  }
+  const { run, runDir, candidate } = result;
+  return {
+    exitCode: 0,
+    fields: {
+      runDir,
+      runId: run.runId,
+      candidate: candidate.id,
+      sha256: candidate.sha256,
+      fields: candidate.fields,
+      reasons: candidate.reasons,
+    },
+    human: [
+      `staged ${candidate.id} (${spec.value.kind}, the bytes of ${args.sheet} as given) in ${runDir}`,
+      ...candidate.reasons.map((r) => `  ${r.check}: ${r.reason}`),
+      `pick it with: assetgrove pick --run ${runDir} --candidate ${candidate.id} --target <dir>`,
+    ].join("\n"),
+  };
+}
+
 interface ImportArgs {
   origin?: string;
+  spec?: string;
   sheet: string;
   profile: string;
   asset: string;
@@ -104,8 +169,34 @@ interface ImportArgs {
   runs?: string;
 }
 
+/** The contact-sheet options a spec's import, which slices nothing and calls no model, refuses. */
+const STRIP_ONLY = [
+  "frames",
+  "grid",
+  "components",
+  "hints",
+  "maxHalo",
+  "noPropose",
+  "lockBible",
+  "identityMode",
+  "subject",
+  "bible",
+] as const satisfies ReadonlyArray<keyof ImportArgs>;
+
 /** Import's plan step: its inputs, the calls it can make and its WorkPlan, with no call. */
 async function prepare(args: ImportArgs, ctx: RunContext) {
+  if (args.spec !== undefined) {
+    const strip = STRIP_ONLY.filter((name) => args[name] !== undefined);
+    if (strip.length > 0)
+      throw new InputError(
+        `--spec imports a file as its kind's asset, with no slicing and no model call; ${strip.map((n) => `--${n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`).join(", ")} apply to a contact sheet's import only`,
+      );
+  }
+  const spec = args.spec === undefined ? undefined : await readJson<AssetSpec>(args.spec);
+  if (spec !== undefined && spec.value.assetId !== args.asset)
+    throw new InputError(
+      `--asset ${args.asset} is not the spec's assetId ${String(spec.value.assetId)}: the imported file is that asset`,
+    );
   const origin =
     args.origin === undefined
       ? undefined
@@ -131,13 +222,14 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   // A sheet that does not decode is refused by the import itself, naming why.
   let blobCalls: number;
   try {
-    blobCalls = plannedBlobDecisions(decodeImage(sheet), slice);
+    blobCalls = args.spec !== undefined ? 0 : plannedBlobDecisions(decodeImage(sheet), slice);
   } catch {
     blobCalls = 0;
   }
+  // A spec's import makes no call: its kind takes the file in as given.
   const operations = [
     ...Array<string>(blobCalls).fill(SHEET_BLOB_OPERATION),
-    ...(args.noPropose ? [] : ["vision"]),
+    ...(args.noPropose || args.spec !== undefined ? [] : ["vision"]),
     ...(lock && lock.settings.mode !== "off"
       ? [
           lock.settings.question === "cast" ? IDENTITY_CAST_OPERATION : IDENTITY_OPERATION,
@@ -160,6 +252,8 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const work = await buildWorkPlan(importCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
+    // The spec is in the digest but carries no prompt: a spec's import makes no model call.
+    ...(args.spec !== undefined && { hashes: await hashInputs({ spec: args.spec }) }),
     reads: {
       ...(bible ? styleBibleReads("bible", bible) : {}),
       ...(lock && lockBible !== undefined
@@ -169,7 +263,10 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
       ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
     },
     // The grouping proposal's prompt names the subject and carries the hints.
-    promptText: args.noPropose ? [] : [args.subject, args.hints].filter((t) => t !== undefined),
+    promptText:
+      args.noPropose || args.spec !== undefined
+        ? []
+        : [args.subject, args.hints].filter((t) => t !== undefined),
     jobs,
     capUsd,
     capSource,
@@ -179,6 +276,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   });
   return {
     capUsd,
+    spec,
     origin,
     slice,
     blobCalls,
@@ -214,7 +312,17 @@ With --lock-bible, or a --bible that is a BIBLE.md (the lock bible unless --lock
 another), a subject with an identity lock in that art bible has its contact sheet scored
 against the lock by the identity decision model. --identity-mode overrides the profile's
 identity.mode: shadow (default) records the score, enforce makes write-families refuse a sheet
-below the threshold, off skips scoring.`,
+below the threshold, off skips scoring.
+
+With --spec, the file is taken in as the asset of the spec's kind, which must be one that imports
+(the tiles pack's tiles:sheet, a bought or hand-drawn tile sheet), with its bytes as given: no
+slicing, no background removal, no model call. --origin is required, third-party with the supplier
+(source), the evidence of purchase (evidence) and the licence terms, and --asset must be the spec's
+assetId. The kind's exact checks run on it and a failing one refuses it (exit 2, the failed reasons
+in fields.failed); otherwise it is staged as candidate c1 of the request's
+run under --runs, which pick takes. When the spec leaves out what the kind can read from the file (a tile
+sheet's grid), nothing is staged: exit 2 with what was read in fields.read, for a person to confirm
+by stating it in the spec.`,
   input: {
     type: "object",
     properties: {
@@ -223,7 +331,17 @@ below the threshold, off skips scoring.`,
         description: "JSON file recording declared origin evidence, source and licence",
         placeholder: "<origin.json>",
       },
-      sheet: { type: "string", description: "the contact sheet image", placeholder: "<sheet.png>" },
+      sheet: {
+        type: "string",
+        description: "the contact sheet image, or with --spec the file to import",
+        placeholder: "<sheet.png>",
+      },
+      spec: {
+        type: "string",
+        description:
+          "import the file as this spec's asset (a kind that imports, such as tiles:sheet), bytes as given",
+        placeholder: "<spec.json>",
+      },
       profile: { type: "string", description: "the target profile", placeholder: "<profile.json>" },
       asset: { type: "string", description: "the asset id", placeholder: "<id>" },
       tool: { type: "string", description: "the tool that made the sheet", placeholder: "<name>" },
@@ -314,6 +432,7 @@ below the threshold, off skips scoring.`,
     const ledger = spendLedger(ctx, args.workItem);
     const {
       capUsd,
+      spec,
       origin,
       slice,
       blobCalls,
@@ -330,6 +449,8 @@ below the threshold, off skips scoring.`,
       const human = formatWork("import", work);
       return dryRunOutcome(work, human, ledger.forProfile(profile.value));
     }
+    if (spec !== undefined)
+      return importBySpec(args, spec, ctx.run?.dir ?? work.runDir, ctx, profile.value, origin);
     let shared: Caller | undefined;
     const caller = async (): Promise<Caller> => {
       if (!shared) {

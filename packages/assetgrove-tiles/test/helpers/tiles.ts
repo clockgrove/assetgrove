@@ -59,3 +59,24 @@ export async function checkReasons(name: string, output: MediaOutput, profile: T
   const check = kind.checks?.find((c) => c.name === name) as KindCheck;
   return check.run!({ spec, profile, bible: sampleBible(), output }, undefined as never);
 }
+
+/**
+ * The synthetic bought-style sheet the import tests use: `columns` × `rows` cells of 8 × 8 px
+ * (3 × 2 by default), a 1 px margin and 2 px spacing, transparent between cells, each cell one flat
+ * colour, and the last cell empty.
+ */
+export const BOUGHT_GRID = { cellWidth: 8, cellHeight: 8, margin: 1, spacing: 2 };
+export function boughtSheet(columns = 3, rows = 2): Uint8Array {
+  const { cellWidth, margin, spacing } = BOUGHT_GRID;
+  const side = (n: number) => 2 * margin + n * cellWidth + (n - 1) * spacing;
+  const image = context.raster.create(side(columns), side(rows));
+  const colours = [LOWER, UPPER, [0xd9, 0xc2, 0x7a, 255], [0xf4, 0xef, 0xe1, 255]];
+  for (let i = 0; i < columns * rows - 1; i++) {
+    const x0 = margin + (i % columns) * (cellWidth + spacing);
+    const y0 = margin + Math.floor(i / columns) * (cellWidth + spacing);
+    for (let y = y0; y < y0 + cellWidth; y++)
+      for (let x = x0; x < x0 + cellWidth; x++)
+        context.raster.setPixel(image, x, y, [...colours[i % colours.length]!] as never);
+  }
+  return context.raster.encodePng(image);
+}

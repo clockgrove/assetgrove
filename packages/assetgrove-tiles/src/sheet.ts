@@ -28,13 +28,15 @@ export interface TileLayout {
   name: string;
   columns?: number;
   rows?: number;
+  /** Every cell has a meaning, so an empty one is a defect; absent: empty cells may be kept. */
+  everyCellDrawn?: boolean;
 }
 
 export const CORNER16_LAYOUT = "corner-16";
 export const NO_LAYOUT = "none";
 
 export const LAYOUTS: readonly TileLayout[] = [
-  { name: CORNER16_LAYOUT, columns: 4, rows: 4 },
+  { name: CORNER16_LAYOUT, columns: 4, rows: 4, everyCellDrawn: true },
   { name: NO_LAYOUT },
 ];
 
@@ -130,4 +132,100 @@ export function emptyCells(image: Pixels, grid: SheetGrid, threshold: number): s
       return true;
     })
     .map((cell) => cell.address);
+}
+
+/** The grid as stated: what a person gives, or `readGrid` reads. */
+export interface GridStatement {
+  cellWidth: number;
+  cellHeight: number;
+  margin: number;
+  spacing: number;
+}
+
+/** The sheet's grid from the cell size, margin and spacing: as many whole cells as fit. */
+export function gridFor(image: Pixels, stated: GridStatement): SheetGrid {
+  const count = (extent: number, cell: number) =>
+    Math.max(
+      0,
+      Math.floor((extent - 2 * stated.margin + stated.spacing) / (cell + stated.spacing)),
+    );
+  return {
+    ...stated,
+    columns: count(image.width, stated.cellWidth),
+    rows: count(image.height, stated.cellHeight),
+  };
+}
+
+interface AxisRuns {
+  lead: number;
+  trail: number;
+  inner: number[];
+  content: number[];
+}
+
+/** Splits an axis into its runs of gutter and content lines; undefined when nothing is content. */
+function axisRuns(gutter: boolean[]): AxisRuns | undefined {
+  const runs: Array<{ gutter: boolean; length: number }> = [];
+  for (const flag of gutter) {
+    const last = runs[runs.length - 1];
+    if (last !== undefined && last.gutter === flag) last.length++;
+    else runs.push({ gutter: flag, length: 1 });
+  }
+  const content = runs.filter((run) => !run.gutter).map((run) => run.length);
+  if (content.length === 0) return undefined;
+  const lead = runs[0]!.gutter ? runs[0]!.length : 0;
+  const last = runs[runs.length - 1]!;
+  const trail = last.gutter ? last.length : 0;
+  const inner = runs
+    .slice(lead > 0 ? 1 : 0, trail > 0 ? -1 : undefined)
+    .filter((run) => run.gutter)
+    .map((run) => run.length);
+  return { lead, trail, inner, content };
+}
+
+const allEqual = (values: number[]): boolean => values.every((value) => value === values[0]);
+
+/**
+ * The grid a sheet's gutters show. A line is a gutter when every pixel is background: alpha 0 or
+ * the top-left pixel's exact colour. Undefined when the gutters are not consistent (one margin all
+ * round, one spacing, equal cells) or when there are none to read a cell size from.
+ */
+export function readGrid(image: Pixels): GridStatement | undefined {
+  const { width, height, data } = image;
+  if (width === 0 || height === 0) return undefined;
+  const corner = data.subarray(0, 4);
+  const background = (x: number, y: number): boolean => {
+    const at = (y * width + x) * 4;
+    return (
+      data[at + 3] === 0 ||
+      (data[at] === corner[0] &&
+        data[at + 1] === corner[1] &&
+        data[at + 2] === corner[2] &&
+        data[at + 3] === corner[3])
+    );
+  };
+  const columns = Array.from({ length: width }, (_, x) => {
+    for (let y = 0; y < height; y++) if (!background(x, y)) return false;
+    return true;
+  });
+  const rows = Array.from({ length: height }, (_, y) => {
+    for (let x = 0; x < width; x++) if (!background(x, y)) return false;
+    return true;
+  });
+  const across = axisRuns(columns);
+  const down = axisRuns(rows);
+  if (across === undefined || down === undefined) return undefined;
+  const margins = [across.lead, across.trail, down.lead, down.trail];
+  if (!allEqual(margins)) return undefined;
+  const margin = margins[0]!;
+  const spacings = [...across.inner, ...down.inner];
+  if (!allEqual(spacings)) return undefined;
+  if (!allEqual(across.content) || !allEqual(down.content)) return undefined;
+  if (margin === 0 && across.content.length === 1 && down.content.length === 1) return undefined;
+  return {
+    cellWidth: across.content[0]!,
+    cellHeight: down.content[0]!,
+    margin,
+    spacing: spacings[0] ?? 0,
+  };
 }

@@ -129,6 +129,27 @@ export interface KindCheck {
   run?(input: KindCheckInput, call: Caller): Promise<Reason[]> | Reason[];
 }
 
+/** A file made elsewhere that `import --spec` hands a kind, as given. */
+export interface KindImportInput {
+  spec: AssetSpec;
+  profile: TargetProfile;
+  /** The file's bytes, which the kind may read but must return unaltered as the output's. */
+  bytes: Uint8Array;
+  /** Sniffed from the bytes. */
+  mediaType: string;
+  /** The file name's extension, lower-case and without the dot. */
+  extension: string;
+}
+
+/**
+ * What a kind makes of an imported file: the output (the file's own bytes and media type, with the
+ * kind's fields) and the parameters provenance records; or, when the spec leaves out what the kind
+ * can read from the file, what it read (`read`, spec fields) and why a person must confirm it.
+ */
+export type KindImport =
+  | { output: MediaOutput; parameters: Record<string, unknown> }
+  | { read: Record<string, unknown>; reason: string };
+
 export interface Generator {
   /** The `kind` of asset spec this generator handles. */
   kind: string;
@@ -162,6 +183,13 @@ export interface Generator {
     bible: StyleBible,
   ): PlannedCall[];
   generate(context: GeneratorContext): Promise<GeneratedCandidate>;
+  /**
+   * Takes in a file made elsewhere (a bought or hand-drawn sheet) as this kind's output, its bytes
+   * untouched: `import --spec` calls it, runs the kind's exact checks on the output and stages it as
+   * a run's one candidate. Makes no call. Throws `InputError` for a spec or file it cannot take.
+   * Absent: the kind is generated only.
+   */
+  importMedia?(input: KindImportInput): KindImport;
   /**
    * The QA checks the kind declares: every check its reasons name. Core runs those with a `run` on
    * each candidate after `generate`. Absent: none, so every reason the kind returns is undeclared.

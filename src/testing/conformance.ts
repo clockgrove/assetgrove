@@ -50,7 +50,8 @@ export interface KindSample {
   profile?: TargetProfile;
   /**
    * The candidate media the kind's checks read; when absent the suite generates one through the
-   * scripted provider (`script`, else `sampleScript()`).
+   * scripted provider (`script`, else `sampleScript()`). For a kind that imports (`importMedia`),
+   * the file it imports, required: the suite imports it instead of planning and generating.
    */
   output?: MediaOutput;
   script?: Script;
@@ -199,19 +200,42 @@ async function checkKind(
   }
   const profile = sample.profile ?? sampleProfile();
   const bible = sample.bible ?? sampleBible();
-  try {
-    const planned = kind.planCandidate(sample.spec, profile, routes);
-    if (!Array.isArray(planned)) fail("planCandidate did not return a list");
-    else
-      for (const call of planned)
-        if (typeof call?.operation !== "string" || !(call.estimatedCostUsd >= 0))
-          fail(`planCandidate returned a call without an operation and an estimate`);
-    ran("planCandidate");
-  } catch (error) {
-    fail(`planCandidate threw: ${messageOf(error)}`);
-    return;
-  }
   let output = sample.output;
+  if (kind.importMedia !== undefined) {
+    // A kind that imports takes the sample's output as the file, and must keep its bytes as given.
+    if (output === undefined) {
+      fail("imports a file: give options.kinds[<kind>].output, the file it imports");
+      return;
+    }
+    try {
+      const { bytes, mediaType, extension } = output;
+      const taken = kind.importMedia({ spec: sample.spec, profile, bytes, mediaType, extension });
+      if ("read" in taken) {
+        fail("importMedia read what the sample spec leaves out: give a spec that states it");
+        return;
+      }
+      if (!Buffer.from(taken.output.bytes).equals(Buffer.from(bytes)))
+        fail("importMedia altered the file's bytes; an import keeps them as given");
+      output = taken.output;
+      ran("importMedia");
+    } catch (error) {
+      fail(`importMedia threw: ${messageOf(error)}`);
+      return;
+    }
+  }
+  if (kind.importMedia === undefined)
+    try {
+      const planned = kind.planCandidate(sample.spec, profile, routes);
+      if (!Array.isArray(planned)) fail("planCandidate did not return a list");
+      else
+        for (const call of planned)
+          if (typeof call?.operation !== "string" || !(call.estimatedCostUsd >= 0))
+            fail(`planCandidate returned a call without an operation and an estimate`);
+      ran("planCandidate");
+    } catch (error) {
+      fail(`planCandidate threw: ${messageOf(error)}`);
+      return;
+    }
   if (output === undefined) {
     try {
       const provider = new ScriptedProvider(sample.script ?? sampleScript());

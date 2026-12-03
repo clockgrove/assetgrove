@@ -16,7 +16,7 @@ import type {
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
 import { CORNER16_TABLE, classMismatches, corner16Grid, templateAtlas } from "./corner16.ts";
-import { CORNER16_LAYOUT, cellBox, emptyCells, sheetSize } from "./sheet.ts";
+import { CORNER16_LAYOUT, cellBox, emptyCells, layoutNamed, sheetSize } from "./sheet.ts";
 import type { Pixels, Sheet } from "./sheet.ts";
 
 export const TILES_KIND = "tiles:terrain";
@@ -60,6 +60,64 @@ function reference(role: string, path: string, bytes: Uint8Array): LoadedReferen
     mediaType: "image/png",
     bytes,
     sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+}
+
+/**
+ * The `tiles:grid` check: the sheet is the size its grid says, and no cell is empty where the
+ * layout draws every cell (an empty cell elsewhere is kept, and said so). `sheetOf` gives the
+ * sheet the output is held to.
+ */
+export function sheetGridCheck(
+  raster: ExtensionContext["raster"],
+  sheetOf: (input: KindCheckInput) => Sheet,
+): KindCheck {
+  return {
+    name: GRID_CHECK,
+    mode: "exact",
+    source: "deterministic",
+    run(input: KindCheckInput): Reason[] {
+      const { profile, bible, output } = input;
+      const { layout, grid } = sheetOf(input);
+      const { threshold } = raster.resolveStyle(profile.style, bible.palette).alpha;
+      const image = raster.decode(output.bytes);
+      const base = { check: GRID_CHECK, source: "deterministic" } as const;
+      const { width, height } = sheetSize(grid);
+      const shape = `${grid.columns} × ${grid.rows} cells of ${grid.cellWidth} × ${grid.cellHeight} px`;
+      if (image.width !== width || image.height !== height)
+        return [
+          {
+            ...base,
+            passed: false,
+            reason: `the sheet is ${image.width} × ${image.height}, not ${width} × ${height} (${shape})`,
+          },
+        ];
+      const empty = emptyCells(image, grid, threshold);
+      if (empty.length === 0)
+        return [
+          {
+            ...base,
+            passed: true,
+            reason: `the sheet is ${shape} (${width} × ${height}), no cell empty`,
+          },
+        ];
+      if (layoutNamed(layout)?.everyCellDrawn !== true)
+        return [
+          {
+            ...base,
+            passed: true,
+            reason: `the sheet is ${shape} (${width} × ${height}); cells ${empty.join(", ")} are empty and kept as empty`,
+          },
+        ];
+      return empty.map((address) => {
+        const { index } = CORNER16_TABLE.find((cell) => cell.address === address)!;
+        return {
+          ...base,
+          passed: false,
+          reason: `cell ${address} (tile ${index}) is empty: no pixel at alpha ${threshold} or above`,
+        };
+      });
+    },
   };
 }
 
@@ -109,44 +167,9 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
   const styleOf = (profile: TargetProfile, bible: StyleBible) =>
     raster.resolveStyle(profile.style, bible.palette);
 
-  const gridCheck: KindCheck = {
-    name: GRID_CHECK,
-    mode: "exact",
-    source: "deterministic",
-    run({ profile, bible, output }: KindCheckInput): Reason[] {
-      const { grid } = sheetOf(tilesProfileOf(profile).tileSize);
-      const { threshold } = styleOf(profile, bible).alpha;
-      const image = raster.decode(output.bytes);
-      const base = { check: GRID_CHECK, source: "deterministic" } as const;
-      const { width, height } = sheetSize(grid);
-      const shape = `${grid.columns} × ${grid.rows} cells of ${grid.cellWidth} × ${grid.cellHeight} px`;
-      if (image.width !== width || image.height !== height)
-        return [
-          {
-            ...base,
-            passed: false,
-            reason: `the sheet is ${image.width} × ${image.height}, not ${width} × ${height} (${shape})`,
-          },
-        ];
-      const empty = emptyCells(image, grid, threshold);
-      if (empty.length === 0)
-        return [
-          {
-            ...base,
-            passed: true,
-            reason: `the sheet is ${shape} (${width} × ${height}), no cell empty`,
-          },
-        ];
-      return empty.map((address) => {
-        const { index } = CORNER16_TABLE.find((cell) => cell.address === address)!;
-        return {
-          ...base,
-          passed: false,
-          reason: `cell ${address} (tile ${index}) is empty: no pixel at alpha ${threshold} or above`,
-        };
-      });
-    },
-  };
+  const gridCheck = sheetGridCheck(raster, ({ profile }) =>
+    sheetOf(tilesProfileOf(profile).tileSize),
+  );
 
   const classUniformityCheck: KindCheck = {
     name: CLASS_UNIFORMITY_CHECK,
