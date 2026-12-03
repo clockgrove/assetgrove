@@ -131,11 +131,52 @@ function ringAround(sheet: Raster, box: Box, thickness: number): number[] {
 
 interface Background {
   colour: Rgb;
-  /** False when every sampled pixel was transparent: only alpha then separates the figure. */
+  /**
+   * False when the background is transparency (the sheet has real transparency, or every sampled
+   * pixel was transparent): only alpha then separates the figure.
+   */
   usesColour: boolean;
 }
 
+/** Below this alpha a pixel is transparent: background, never figure. */
+const ALPHA_THRESHOLD = 128;
+
+const transparencyOf = new WeakMap<Raster, boolean>();
+
+/**
+ * Whether a sheet has real transparency: any pixel below the alpha threshold. Its background is
+ * then transparency, whatever colour its border pixels are (a figure may touch the border).
+ */
+function hasTransparency(sheet: Raster): boolean {
+  let known = transparencyOf.get(sheet);
+  if (known === undefined) {
+    known = false;
+    for (let i = 3; i < sheet.data.length && !known; i += 4)
+      known = (sheet.data[i] as number) < ALPHA_THRESHOLD;
+    transparencyOf.set(sheet, known);
+  }
+  return known;
+}
+
+/** The median colour of the transparent pixels among `indices`, else of the whole sheet's. */
+function transparentColour(sheet: Raster, indices: number[]): Rgb {
+  const isTransparent = (i: number) => (sheet.data[i * 4 + 3] as number) < ALPHA_THRESHOLD;
+  const picked = indices.filter(isTransparent);
+  if (picked.length === 0) {
+    for (let i = 0; i < sheet.width * sheet.height; i++) if (isTransparent(i)) picked.push(i);
+  }
+  const channel = (k: number) => median(picked.map((i) => sheet.data[i * 4 + k] as number));
+  return [channel(0), channel(1), channel(2)];
+}
+
+/**
+ * The background around `indices`. On a sheet with real transparency it is transparency, its
+ * colour the transparent pixels' (what a halo would keep); else the median colour of the opaque
+ * sampled pixels.
+ */
 function estimate(sheet: Raster, hasAlpha: boolean, indices: number[]): Background {
+  if (hasAlpha && hasTransparency(sheet))
+    return { colour: transparentColour(sheet, indices), usesColour: false };
   const { colour, count } = medianColour(sheet, hasAlpha, indices);
   return { colour, usesColour: count > 0 };
 }

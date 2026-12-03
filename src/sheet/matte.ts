@@ -450,23 +450,49 @@ export function matteFigure(
     image: out,
     // Halo and leftover background are the background colour itself (the flat tolerance), so a
     // light marking given back to the figure is not counted as either.
-    quality: matteQuality(out, background, hasAlpha ? tolerance : flat, { interior: !hasAlpha }),
+    quality: matteQuality(out, background, hasAlpha ? tolerance : flat, {
+      interior: !hasAlpha,
+      halo: !hasAlpha || !ownColour(crop, mask, background, tolerance),
+    }),
     transforms,
   };
+}
+
+/**
+ * Whether the colour stored under a source-alpha sheet's transparency is the figure's own: most of
+ * the figure's pixels where the crop cuts it (its outer rows and columns) are that colour, so an
+ * outline in it is figure, not a halo (a figure touching the sheet's border, or alpha bleed).
+ */
+function ownColour(crop: Raster, mask: Uint8Array, background: Rgb, tolerance: number): boolean {
+  const { width, height, data } = crop;
+  let cut = 0;
+  let same = 0;
+  for (let p = 0; p < width * height; p++) {
+    const x = p % width;
+    const y = (p - x) / width;
+    if (mask[p] !== 1 || (x > 0 && y > 0 && x < width - 1 && y < height - 1)) continue;
+    cut++;
+    const i = p * 4;
+    if (distance([data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0], background) <= tolerance)
+      same++;
+  }
+  return same * 2 > cut;
 }
 
 /**
  * Edge and interior measurements of a matte; a pixel within `tolerance` of the background is its
  * colour. `interior` (default true) counts opaque interior pixels of that colour; off for
  * source-alpha sheets, where the background is transparency and its colour estimate means nothing.
+ * `halo` (default true) counts edge pixels of that colour; off when that colour is the figure's own.
  */
 export function matteQuality(
   image: Raster,
   background: Rgb,
   tolerance = 24,
-  options: { interior?: boolean } = {},
+  options: { interior?: boolean; halo?: boolean } = {},
 ): MatteQuality {
   const interior = options.interior ?? true;
+  const halo = options.halo ?? true;
   const { width, height, data } = image;
   const alphaAt = (x: number, y: number) =>
     x < 0 || y < 0 || x >= width || y >= height ? 0 : (data[(y * width + x) * 4 + 3] ?? 0);
@@ -491,7 +517,7 @@ export function matteQuality(
         alphaAt(x, y + 1) === 0
       ) {
         edgePixels++;
-        if (nearBackground) haloPixels++;
+        if (halo && nearBackground) haloPixels++;
       } else if (interior && a === 255 && nearBackground) backgroundPixels++;
     }
   }

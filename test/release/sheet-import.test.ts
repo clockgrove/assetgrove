@@ -953,3 +953,60 @@ test("an imported strip's bounds are in frame coordinates at the profile's alpha
   const { fields } = familyHandoff(record, "walk", strip, 3, 0);
   assert.deepEqual(fields["bounds"], { x: 1, y: 2, width: 10, height: 10 });
 });
+
+/**
+ * The issue's strip: four 32×32 frames, binary alpha, an `outline` figure with a #808080 inside,
+ * running from the strip's top edge to its bottom; transparent elsewhere, storing `hidden`. It
+ * imports with no halo limit, every frame passing with its visible pixels unchanged, and writes.
+ */
+async function importStrip(outline: number, hidden: number): Promise<void> {
+  const sheet = createRaster(128, 32);
+  for (let i = 0; i < sheet.data.length; i += 4) sheet.data.set([hidden, hidden, hidden, 0], i);
+  for (let f = 0; f < 4; f++)
+    for (let y = 0; y < 32; y++)
+      for (let x = 8 + f; x < 24 - f; x++) {
+        const c = x > 10 + f && x < 21 - f && y > 2 && y < 29 ? 0x80 : outline;
+        setPixel(sheet, f * 32 + x, y, [c, c, c, 255]);
+      }
+  const { importsDir, targetDir } = await dirs();
+  const { record, importDir } = await importSheet({
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+    sheet: encodePng(sheet),
+    sheetPath: "strip.png",
+    tool: "script",
+    assetId: "fern",
+    profile: painterlyProfile(),
+    importsDir,
+    slice: { count: 4 },
+  });
+  assert.equal(record.frames.length, 4);
+  for (const frame of record.frames) {
+    assert.ok(
+      frame.checks.every((c) => c.passed),
+      JSON.stringify(frame.checks),
+    );
+    // Not matted: the cleaned frame is the source crop, pixel for pixel (transparent ones cleared).
+    const cleaned = decodePng(await readFile(join(importDir, frame.file)));
+    const source = decodePng(await readFile(join(importDir, frame.source!)));
+    for (let i = 0; i < source.data.length; i += 4)
+      if (source.data[i + 3] === 0) source.data.fill(0, i, i + 3);
+    assert.deepEqual(cleaned.data, source.data);
+  }
+  const grouping: Grouping = {
+    status: "confirmed",
+    families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "author's grouping" }],
+    unassigned: [],
+  };
+  const written = await writeFamilies({ importDir, grouping, targetDir });
+  const family = written.families[0]!;
+  assert.equal(family.result.validator?.accepted, true, family.result.validator?.output);
+}
+
+test("a sheet with transparency takes it as its background, though its figures touch the border in another colour (#762)", async () => {
+  await importStrip(0x20, 0);
+});
+
+test("a transparent sheet's outline in the colour its transparent pixels store is figure, not halo (#762)", async () => {
+  await importStrip(0x20, 0x20); // alpha bleed: the outline's colour stored under transparency
+  await importStrip(0, 0); // a black outline over transparent black
+});
