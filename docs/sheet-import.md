@@ -117,6 +117,14 @@ Declare what made it with `--digital-source-type`: `algorithmicMedia` for an ima
 
 `pick` the run, or several with one confirmation through `pick --batch`. The still then goes through the target's hand-off presets (`manifest`, `atlas-pack`), `atlas check` and the library like a generated one, and the credits report lists its origin and declared source type ([library.md](library.md)). In a batch whose entries write the same `atlas-pack` pages, each entry is packed over the earlier ones' sprites, and the last one writes the pages once with every entry's sprite. The others write none of the pages and are checked against them after it, all under the one confirmation. Any other file two entries both write is refused before anything is written.
 
+## A sound you already have
+
+`stage-source --source <file> --spec <spec.json> --profile <profile.json>` with a spec of an audio kind (`sfx`, `ambience` or `music`) takes a WAV, Ogg (Vorbis or Opus) or M4A the developer already has, for example a test tone, and stages it as candidate `c1` of a run, with no model call, no key and no spend. The file is read by its bytes, whatever it is called. A WAV is decoded by core; an Ogg or M4A by the FFmpeg the developer settings name as `audio.ffmpeg`, run as the tool `audio:ffmpeg` with a fixed argv, the file on standard input, once the run is approved ([audio.md](audio.md#decoding-a-sound-you-already-have)).
+
+The sound is then made the kind's master exactly as a generated one is: the kind's default recipe (resample to the profile's rate, mono where the profile asks, trim and fade for an `sfx`, the loop's crossfade for an `ambience` or looping track, gain to the kind's loudness target), every step recorded in `fields.audio`, and a looping master carries its loop points. The kind's exact checks then run (`audio:loudness`, `audio:true-peak`, `audio:silence`, `audio:fade`, `audio:loop` where the spec declares a loop, and the rest); a sound that fails one exits 2, naming each failed check, and nothing is staged. The candidate's first reason is `source-audio`, followed by the checks'.
+
+`--digital-source-type` and `--origin` declare what made it and who, as for a still (above). `pick` the run, or several with one confirmation through `pick --batch`: the sound goes through the audio hand-off (`output.loudness`, loop points, the renditions `audio.delivery` asks for) and the library like a generated one, and the credits report lists its origin and declared source type.
+
 ## Cost
 
 The sheet prompt states the family's motion template: its description and beats, a held pose when the template allows only a small silhouette change (`shelter`, `idle`), and the loop. `--brief <brief.json>` adds the author's brief (purpose, where it appears, what happens), checked as `plan` checks a brief, so the model draws the motion the author asked for rather than its own idea of the family.
