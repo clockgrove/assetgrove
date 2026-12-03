@@ -4,6 +4,7 @@
  * record. The CLI's `op` and `recipe` commands call `transformFiles`, and agents (MCP) and
  * campaigns call the same functions.
  */
+import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -433,7 +434,7 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
     generator: "transform",
     ...(origin !== undefined && { origin }),
     ...(options.digitalSourceType !== undefined && {
-      sourceDeclaration: sourceDeclaration(options.digitalSourceType),
+      sourceDeclaration: sourceDeclaration(options.digitalSourceType, declarer()),
     }),
     ...((options.recipe.name !== undefined || options.recipe.description !== undefined) && {
       recipe: {

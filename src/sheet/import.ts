@@ -1,3 +1,4 @@
+import { declarer } from "../machine-identity.ts";
 import { parseOrigin } from "../origin.ts";
 /**
  * The sheet import path: a raw contact sheet (from Assetgrove's own sheet generation, another tool
@@ -396,7 +397,7 @@ export async function importSheet(
   const declaration =
     options.digitalSourceType === undefined
       ? undefined
-      : sourceDeclaration(options.digitalSourceType);
+      : sourceDeclaration(options.digitalSourceType, declarer());
   const digitalSourceType = options.generation?.calls.some((c) => c.operation !== "vision")
     ? DIGITAL_SOURCE_TYPES.generated
     : (embedded ??

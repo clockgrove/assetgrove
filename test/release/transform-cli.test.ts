@@ -1,4 +1,4 @@
-import "../fixtures/env.ts";
+import { HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -185,7 +185,7 @@ test("CLI declarations validate the IPTC vocabulary and record the declarant wit
     assert.equal(record.outputs[0].digitalSourceType, uri);
     assert.deepEqual(record.sourceDeclaration, {
       value: uri,
-      declaredBy: (await import("node:os")).userInfo().username,
+      declaredBy: `process:headless:${HEADLESS_OPERATOR}`,
     });
     const { readDigitalSourceType } = await import("../../src/metadata.ts");
     assert.equal(readDigitalSourceType(await readFile(out), "image/png"), uri);

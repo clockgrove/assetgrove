@@ -3,6 +3,7 @@
  * the rest pose or the frames of one clip as a strip, styled by the profile, with the model's path
  * and hash in provenance and the ground point's pixel in the fields (docs/rendered-sprites.md).
  */
+import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -233,7 +234,7 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
   const declaration =
     options.digitalSourceType === undefined
       ? undefined
-      : sourceDeclaration(options.digitalSourceType);
+      : sourceDeclaration(options.digitalSourceType, declarer());
   const digitalSourceType =
     declaration?.value ??
     readDigitalSourceType(bytes, "model/gltf-binary") ??

@@ -3,6 +3,7 @@
  * memory; `transformAudioFiles` reads WAV files, runs a recipe and writes the outputs with their
  * provenance record, as `transformFiles` does for images.
  */
+import { declarer } from "../machine-identity.ts";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
@@ -255,7 +256,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
   const record: AudioTransformRecord = {
     generator: "transform",
     ...(options.digitalSourceType !== undefined && {
-      sourceDeclaration: sourceDeclaration(options.digitalSourceType),
+      sourceDeclaration: sourceDeclaration(options.digitalSourceType, declarer()),
     }),
     ...((options.recipe.name !== undefined || options.recipe.description !== undefined) && {
       recipe: {

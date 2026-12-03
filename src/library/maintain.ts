@@ -38,6 +38,7 @@ import {
 } from "./folder.ts";
 import type { LogEntry } from "./folder.ts";
 import { describesUnrecordedEdit } from "./adopt.ts";
+import { holdsMachineIdentity, machineIdentity } from "../machine-identity.ts";
 import {
   CREDITS_JSON,
   CREDITS_MD,
@@ -422,8 +423,14 @@ export async function readLibrary(
   // Records: review records in canonical layout; cards' machine fields; media in LFS.
   const expected: Expected[] = [];
   const credits: CreditsAsset[] = [];
+  const identity = machineIdentity();
   for (const asset of assets) {
     const findingStart = ruleFindings.length;
+    // A record that names this machine's account, home or host (#768) is flagged for a rewrite.
+    if (asset.review && holdsMachineIdentity(asset.review.record, identity))
+      problem(asset.reviewPath, "machine_identity");
+    if (asset.card && holdsMachineIdentity(asset.card.parsed.data, identity))
+      problem(asset.cardPath, "machine_identity");
     if (asset.review) {
       expected.push({
         path: asset.reviewPath,
@@ -464,6 +471,7 @@ export async function readLibrary(
         if (describesUnrecordedEdit(value, currentVersion(asset.review.record)?.sha256)) {
           problem(path, "provenance_unrecorded");
         }
+        if (holdsMachineIdentity(value, identity)) problem(path, "machine_identity");
       }
       const resource = String(asset.card.parsed.data["resource"]);
       const media = join(asset.dir, resource);

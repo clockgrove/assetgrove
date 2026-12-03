@@ -1,4 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { declarer } from "../machine-identity.ts";
 import { join, resolve } from "node:path";
 import type { Caller } from "../calls.ts";
 import {
@@ -309,7 +310,7 @@ export async function runMaterials(options: {
     lightSources: sources.map((s) => ({ name: s.name, sha256: sha256(encodePng(s.mask)) })),
     generator: "assetgrove-materials",
     ...(options.digitalSourceType !== undefined && {
-      sourceDeclaration: sourceDeclaration(options.digitalSourceType),
+      sourceDeclaration: sourceDeclaration(options.digitalSourceType, declarer()),
     }),
     version: "1",
     assetId: spec.assetId,

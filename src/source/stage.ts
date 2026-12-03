@@ -5,6 +5,7 @@
  * sound made its kind's master (src/source/sound.ts). The spec's kind decides which: a strip kind
  * reads Aseprite, a single-frame kind an image, an audio kind a sound.
  */
+import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -107,7 +108,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   const declaration =
     options.digitalSourceType === undefined
       ? undefined
-      : sourceDeclaration(options.digitalSourceType);
+      : sourceDeclaration(options.digitalSourceType, declarer());
   // A still or sound that carries its own source type keeps it; an .aseprite file embeds none.
   const digitalSourceType =
     (frames === "single" || sound ? embeddedSourceType(bytes, options.source) : undefined) ??
