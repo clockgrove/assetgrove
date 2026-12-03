@@ -7,6 +7,11 @@ name: Release suite
 # dispatched, and weekly, so a break only these catch surfaces within a week rather than at the release.
 on:
   workflow_dispatch:
+    inputs:
+      three-handoff:
+        description: A hand-off directory in the checkout (such as the 1.0 gate's sample set) for the Three.js load test to load with Three.js's own loaders, besides its synthetic hand-off.
+        type: string
+        default: ""
   workflow_call:
   schedule:
     - cron: "17 9 * * 1"
@@ -19,3 +24,4 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       full: true
+      three-handoff: ${{ inputs.three-handoff || '' }}
