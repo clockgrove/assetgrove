@@ -19,7 +19,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { canCarryCredentials, readCredentials } from "./credentials.ts";
 import { InputError } from "./errors.ts";
-import { canonicalJson, sha256Hex } from "./library/canonical.ts";
+import { callsSha256, canonicalJson, sha256Hex } from "./library/canonical.ts";
 import { parseReview } from "./library/review.ts";
 import { readRun } from "./loop.ts";
 import type { RunRecord } from "./loop.ts";
@@ -73,11 +73,8 @@ export interface NamedProvenance {
   provenance: { path: string; bytes: Uint8Array | string; value: Provenance };
 }
 
-/** The sha256 of a record's calls, which the media's mark carries (MarkOptions.callsSha256). */
-export function callsSha256(record: Pick<Provenance, "calls">): string {
-  const calls = Array.isArray(record.calls) ? record.calls : [];
-  return sha256Hex(canonicalJson(JSON.parse(JSON.stringify(calls))));
-}
+// Defined beside canonicalJson so a hand-off preset reads it without this module's imports.
+export { callsSha256 };
 
 /**
  * The record, checked as the record of the media against the evidence outside the file (the

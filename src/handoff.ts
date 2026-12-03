@@ -25,6 +25,7 @@ import {
   embedDigitalSourceType,
   readDigitalSourceType,
   metadataStep,
+  parseDigitalSourceType,
   requireDeclared,
 } from "./metadata.ts";
 import { decodeImage } from "./image/raster.ts";
@@ -954,9 +955,27 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // by the hand-off's signer (resolved now when the media alone needed none).
   let credentials = signer && { signer: signer.record, rels: signed };
   const later: { target?: PreparedTargetWrite } = {};
+  // A preset's mark (PresetFile.mark) discloses at least what this hand-off's own does: a known
+  // source type that this hand-off's combines into unchanged, and every model of its record. Core
+  // signs the file with it, so a mark that hides this hand-off's AI use is refused.
+  const requireDisclosing = (path: string, mark: NonNullable<PresetFile["mark"]>): void => {
+    const known = parseDigitalSourceType(mark.digitalSourceType);
+    const models = new Set(mark.models);
+    if (
+      known === undefined ||
+      known !== mark.digitalSourceType ||
+      combineDigitalSourceTypes([known, digitalSourceType]) !== known ||
+      write.provenance.models.some((model) => !models.has(model))
+    ) {
+      throw new InputError(
+        `a hand-off preset marked ${path} ${mark.digitalSourceType} with the models [${mark.models.join(", ")}], which discloses less than this hand-off's ${digitalSourceType} with [${write.provenance.models.join(", ")}]`,
+      );
+    }
+  };
   const signPresetFiles = async (files: PresetFile[]): Promise<PresetFile[]> => {
     const out: PresetFile[] = [];
     for (const file of files) {
+      if (file.mark !== undefined) requireDisclosing(file.path, file.mark);
       const type = markableMediaType(file.path);
       if (type === undefined || typeof file.content === "string") {
         out.push(file);
@@ -975,7 +994,11 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         const content = await sidecarCredentialed(
           file.content,
           type,
-          { digitalSourceType, models: provenance.models, title: posix.basename(rel) },
+          {
+            digitalSourceType: file.mark?.digitalSourceType ?? digitalSourceType,
+            models: file.mark?.models ?? provenance.models,
+            title: posix.basename(rel),
+          },
           own,
           assetgroveVersion(),
           existing,
@@ -983,7 +1006,12 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         if (!signed.includes(sidecarRel)) signed.push(sidecarRel);
         out.push(file, { path: sidecarRel, content });
       } else if (sign && canCarryCredentials(type)) {
-        const content = await sign(rel, file.content, type);
+        // A shared image is signed with the mark the preset gave it (PresetFile.mark).
+        const signFile =
+          file.mark === undefined || signer === undefined
+            ? sign
+            : credentialSigner(signer, guard, file.mark.digitalSourceType, file.mark.models);
+        const content = await signFile(rel, file.content, type);
         if (!signed.includes(rel)) signed.push(rel);
         out.push({ ...file, content });
       } else out.push(file);
@@ -1267,9 +1295,11 @@ async function commitWritten(
     const marked: Array<[string, string]> = [];
     if (canCarryMark(write.output.mediaType))
       marked.push([prepared.mediaRel, write.output.mediaType]);
+    const shared = new Map<string, NonNullable<PresetFile["mark"]>>();
     for (const file of presetFiles[i] ?? []) {
       const type = markableMediaType(file.path);
       if (type !== undefined) marked.push([file.path, type]);
+      if (file.mark !== undefined) shared.set(file.path, file.mark);
     }
     for (const [path, type] of marked) {
       const adopted = write.adopt !== undefined && path === prepared.mediaRel;
@@ -1278,7 +1308,7 @@ async function commitWritten(
           path,
           await read(path),
           type,
-          { ...expected, adopted },
+          { ...expected, ...shared.get(path), adopted },
           preset.name,
         )),
       );
