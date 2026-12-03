@@ -40,6 +40,7 @@ import {
   parseDigitalSourceType,
   requireDeclared,
 } from "./metadata.ts";
+import { KTX2_ENCODER, ktx2Texture, texturesOf } from "./image/ktx2.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { InputError } from "./errors.ts";
@@ -901,6 +902,35 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const manifestRel = renderString(layout.manifest, context, "layout.manifest");
   const provenanceRel = ownProvenanceRel(profile, context, mediaRel);
   (context["output"] as Record<string, unknown>)["path"] = mediaRel;
+  const textures = texturesOf(profile);
+  if (textures.formats.includes("ktx2") && ["image/png", "image/jpeg"].includes(output.mediaType)) {
+    const name = `${basename(mediaRel).replace(/\.[^.]*$/, "")}.ktx2`;
+    const ktx2Rel = posix.join(posix.dirname(mediaRel.replaceAll("\\", "/")), name);
+    const settings = textures.ktx2;
+    const made = await ktx2Texture(ktx2Rel, decodeImage(output.bytes), settings);
+    sidecars.push({
+      name,
+      bytes: embedDigitalSourceType(made.bytes, "image/ktx2", digitalSourceType, {
+        models: write.provenance.models,
+        callsSha256: marks,
+      }),
+      mediaType: "image/ktx2",
+      field: "ktx2",
+      rendition: true,
+      mediaSha256Field: "masterSha256",
+      extra: {
+        format: "ktx2",
+        mode: settings.mode,
+        mipmaps: settings.mipmaps,
+        colorSpace: settings.colorSpace,
+        rmse: made.rmse,
+        maxRmse: made.maxRmse,
+        encoder: `${KTX2_ENCODER.name} ${KTX2_ENCODER.version}`,
+      },
+    });
+    if (!textures.formats.includes("png"))
+      (context["output"] as Record<string, unknown>)["masterInSourceOnly"] = true;
+  }
   const sidecarRels: string[] = [];
   // Each sidecar's own C2PA sidecar manifest: `<name>.c2pa`, so two renditions of one master
   // never share one.
@@ -1091,7 +1121,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   if (write.requireLfs) {
     requireLfsMedia([
       mediaPath,
-      ...(write.output.sidecars ?? [])
+      // The list the writes walk, so a KTX2 made here is asked about too.
+      ...sidecars
         .map((sidecar, i) => [sidecar, sidecarRels[i] as string] as const)
         .filter(
           ([sidecar]) =>

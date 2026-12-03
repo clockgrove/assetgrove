@@ -10,6 +10,7 @@ import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type { AssetPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
+import { decodeKtx2, rmse } from "../../src/image/ktx2.ts";
 import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -262,4 +263,27 @@ test("core refuses a preset's mark that discloses less than its hand-off's own",
     (e) => failureOutcome(e).exitCode === 2 && String(e).includes("discloses less"),
   );
   assert.deepEqual(await readdir(target), []);
+});
+
+test("atlas pages can be delivered as KTX2 instead of PNG", async () => {
+  const target = await dir();
+  const options = { maxSize: 64, formats: ["ktx2"] };
+  for (const [which, seed] of [
+    ["walk", 10],
+    ["idle", 60],
+  ] as const)
+    await writeToTarget(handoff(target, which, seed, 16, options));
+  const doc = await readIndex(target);
+  assert.deepEqual(Object.keys(doc.animations), ["fern-idle", "fern-walk"]);
+  for (const [n, t] of doc.textures.entries()) {
+    assert.ok(t.image.endsWith(".ktx2"));
+    assert.equal(t.image, t.ktx2);
+    assert.equal(t.repackSource, t.image.replace(/\.ktx2$/, ".png"));
+    const bytes = await readFile(join(target, "atlas", t.image));
+    const texture = await decodeKtx2(bytes);
+    assert.deepEqual([texture.width, texture.height], [t.size.w, t.size.h]);
+    const png = decodePng(await readFile(join(target, "atlas", `sprites-${n}.png`)));
+    assert.ok(rmse(texture, png) <= 4);
+    assert.equal(readDigitalSourceType(bytes, "image/ktx2"), DIGITAL_SOURCE_TYPES.generated);
+  }
 });
