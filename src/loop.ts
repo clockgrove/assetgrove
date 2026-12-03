@@ -522,20 +522,38 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       const file = `${id}.${generated.output.extension}`;
       // What a model proposes from a passing candidate (a tile sheet's cell labels) is written
       // beside it for a person to confirm at pick; it never enters the candidate's output.
-      if (passed && generator.proposeLabels !== undefined) {
-        const { output } = generated;
-        const proposal = await generator.proposeLabels(
-          {
-            spec,
-            profile,
-            bytes: output.bytes,
-            mediaType: output.mediaType,
-            extension: output.extension,
-            tileKinds: () => tileKinds(loadVocabulary(options.profileDir ?? options.specDir)),
-            output,
-          },
-          call,
-        );
+      // A failed proposal (a provider error, the budget reached) stages the candidate without
+      // one; it is still picked without --labels. A refusal still refuses the run.
+      const proposal =
+        passed && generator.proposeLabels !== undefined
+          ? await generator
+              .proposeLabels(
+                {
+                  spec,
+                  profile,
+                  bytes: generated.output.bytes,
+                  mediaType: generated.output.mediaType,
+                  extension: generated.output.extension,
+                  tileKinds: () => tileKinds(loadVocabulary(options.profileDir ?? options.specDir)),
+                  output: generated.output,
+                },
+                call,
+              )
+              .catch((error: unknown) => {
+                if (
+                  error instanceof ConfirmationError ||
+                  error instanceof InputError ||
+                  error instanceof ProviderLimitError ||
+                  error instanceof JobStoppedError ||
+                  error instanceof SpendHoldError
+                )
+                  throw error;
+                const message = error instanceof Error ? error.message : String(error);
+                log(`candidate ${index + 1}/${requested}: no labels proposed: ${message}`);
+                return undefined;
+              })
+          : undefined;
+      if (proposal !== undefined) {
         const named = [...(generated.artifacts ?? []), { name: "labels.json" }];
         const labels = artifactPaths(`${id}-${artifactDir}`, named).artifacts.at(-1) as string;
         checkWrites([labels]);

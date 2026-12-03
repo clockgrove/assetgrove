@@ -69,13 +69,17 @@ function write(name: string, content: string): string {
   return path;
 }
 
-function stage(image: Uint8Array, specJson: unknown = spec) {
+function stage(
+  image: Uint8Array,
+  specJson: unknown = spec,
+  vision = `() => ({ text: ${JSON.stringify(LABELS_REPLY)} })`,
+) {
   const providerScript = write(
     "script.mjs",
     `const bytes = Buffer.from(${JSON.stringify(Buffer.from(image).toString("base64"))}, "base64");
 export default {
   image: () => ({ images: [{ mediaType: "image/png", bytes }] }),
-  vision: () => ({ text: ${JSON.stringify(LABELS_REPLY)} }),
+  vision: ${vision},
 };
 `,
   );
@@ -111,6 +115,17 @@ test("a staged candidate carries labels.json for its cells, from one planned til
   assert.equal(outcome.fields["estimateUsd"], 0.02);
 });
 
+test("a failed tiles:labels call stages the passing candidate without labels.json", async () => {
+  const outcome = await stage(drawn(), spec, `() => { throw new Error("vision is down"); }`);
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const runDir = outcome.fields["runDir"] as string;
+  const run = JSON.parse(readFileSync(join(runDir, "run.json"), "utf8"));
+  assert.deepEqual(
+    run.candidates.map((c: { id: string; artifacts?: string[] }) => [c.id, c.artifacts]),
+    [["c1", undefined]],
+  );
+});
+
 test("pick --labels is a new request whenever the person changes the labels", async () => {
   const staged = await stage(drawn());
   const runDir = staged.fields["runDir"] as string;
@@ -129,6 +144,10 @@ test("pick --labels is a new request whenever the person changes the labels", as
   const corrected = await pick();
   assert.equal(corrected.error?.code, "confirmation_required");
   assert.notEqual(corrected.error?.confirmation?.id, asked.error?.confirmation?.id);
+  // headless settings and a pick delegation answer for no person: the labels still wait for one
+  project.writeSettings({ roles: { image: route }, delegation: { by: "dev:example", scopes: ["pick"] } });
+  const delegated = await pick();
+  assert.equal(delegated.error?.code, "confirmation_required");
 });
 
 type Kept = {

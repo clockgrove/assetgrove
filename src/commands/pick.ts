@@ -497,9 +497,11 @@ A human runs pick; agents never do.`,
         fields: { outcome: "exit", duplicates },
         human: "exited without changing the library",
       };
-    // Labels reach the hand-off only as a person confirmed them: headless settings do not.
+    // Labels reach the hand-off only as a person confirmed them: neither headless settings nor
+    // a delegation does.
     const confirmation = await requireConfirmation(request, gateOf(ctx), {
       person: duplicates !== undefined || labelled !== undefined,
+      undelegated: labelled !== undefined,
     });
     const recheck = await pickRequest(args, undefined, loudness).then(
       (rebuilt) => rebuilt.id,

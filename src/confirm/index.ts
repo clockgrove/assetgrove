@@ -183,6 +183,8 @@ export async function requireConfirmation(
     runDir?: string;
     /** Only a person clears it: headless settings do not (a borderline policy request). */
     person?: boolean;
+    /** No delegation answers it either: only a person at a prompt or `assetgrove confirm` does. */
+    undelegated?: boolean;
   } = {},
 ): Promise<ConfirmationRecord> {
   const { settings, prompt } = gate;
@@ -219,7 +221,10 @@ export async function requireConfirmation(
   const prior = await options.prior?.();
   if (prior !== undefined) return prior;
   const scope = scopeOf(request);
-  const delegation = scope !== undefined ? delegationFor(settings, scope) : undefined;
+  const delegation =
+    scope !== undefined && options.undelegated !== true
+      ? delegationFor(settings, scope)
+      : undefined;
   if (scope !== undefined && delegation !== undefined) {
     // The agent answers for the person who delegated it, so it must name what it chose.
     if (request.kind === "pick" && !named)
