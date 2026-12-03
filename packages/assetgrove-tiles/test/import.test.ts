@@ -43,14 +43,14 @@ function write(name: string, content: string | Uint8Array): string {
 function importSheet(
   fields: Record<string, unknown>,
   sheet = boughtSheet(),
-  { name = "meadow.png", asset = "meadow" } = {},
+  { name = "meadow.png", asset = "meadow", profile = sampleProfile() } = {},
 ) {
   return project.run(
     "import",
     {
       sheet: write(name, sheet),
       spec: write("spec.json", JSON.stringify({ kind: "tiles:sheet", assetId: "meadow", fields })),
-      profile: write("profile.json", JSON.stringify(sampleProfile())),
+      profile: write("profile.json", JSON.stringify(profile)),
       origin: write("origin.json", JSON.stringify(ORIGIN)),
       tool: "a pixel editor",
       digitalSourceType: "digitalCreation",
@@ -75,7 +75,10 @@ test("a bought sheet imports by its stated grid with its bytes as given, its emp
   });
   assert.deepEqual(
     candidate.reasons.map((r: { check: string; passed: boolean }) => [r.check, r.passed]),
-    [["tiles:grid", true]],
+    [
+      ["tiles:grid", true],
+      ["tiles:palette", true],
+    ],
   );
   assert.deepEqual(candidate.provenance.origin, ORIGIN);
   assert.deepEqual(candidate.provenance.calls, []);
@@ -104,6 +107,19 @@ test("a corner-16 import with an empty cell is refused by tiles:grid, as a gener
   assert.deepEqual(
     failed.map((r) => [r.check, r.passed]),
     [["tiles:grid", false]],
+  );
+});
+
+test("under a palette profile a sheet off its palette is refused by tiles:palette, as a generated sheet is", async () => {
+  const profile = sampleProfile({
+    style: { color: { rule: "palette", palette: ["#1d2b35", "#5c8a4d"] } },
+  });
+  const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { profile });
+  assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+  const failed = outcome.fields["failed"] as { check: string; passed: boolean }[];
+  assert.deepEqual(
+    failed.map((r) => [r.check, r.passed]),
+    [["tiles:palette", false]],
   );
 });
 

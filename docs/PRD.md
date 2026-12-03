@@ -225,7 +225,7 @@ Added to 1.0 by the owner on 2026-12-02, knowingly widening its scope. Top-down 
 - **Godot tile sets from any sheet,** with terrains for known autotile layouts, per-tile labels (kind, walkable, draw order), animated tiles, and the autotile layouts published packs use.
 - **Sprites rendered from 3D models** at a parallel camera the profile declares, with a fixed light, the profile's style rules and a recorded ground point.
 - **Facing on character animations,** so a game can ask for any action in any direction.
-- **Generated tile sheets** beyond the two-terrain blend, held to a grid and a palette, on a route chosen by a qualification run that includes the pixel-art spike. If no route qualifies, the result is recorded and generated sheets move to after 1.0.
+- **Generated tile sheets** beyond the two-terrain blend, held to a grid and a palette, on a route chosen by a qualification run that includes the pixel-art spike. The run qualified object tiles (nine to a sheet) and no larger autotile layout, so only object tiles are generated ([decisions](decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)).
 - **Gate:** every item above is in. On the release candidate, a synthetic bought-style sheet goes from import to a Godot tile set, and sprites rendered from a synthetic model go through the existing hand-off into the same Godot test project. The pinned headless Godot loads both. Restricted media never lands in a public repository.
 
 ### Phase 5: first public release

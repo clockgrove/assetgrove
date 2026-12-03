@@ -82,7 +82,7 @@ This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, whi
 - A Godot tile-set export from any sheet, then labels per tile, animated tiles and more autotile layouts.
 - A 3D model rendered to a sprite at a fixed camera the profile declares.
 - A facing on character animations.
-- Generated tile sheets on a route chosen by a qualification run, including the pixel-art spike.
+- Generated tile sheets on a route chosen by a qualification run, including the pixel-art spike: object tiles qualified, a larger autotile layout did not.
 
 **Gate:** every item has merged. The generated-sheet item counts once its qualification is recorded, whether or not a route qualifies. On the release candidate, a synthetic bought-style sheet goes from import to a Godot tile set, and sprites rendered from a synthetic model go through the existing hand-off into the same Godot test project. The pinned headless Godot loads both. Restricted media never lands in a public repository.
 
