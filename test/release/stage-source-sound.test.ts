@@ -128,6 +128,14 @@ test("a WAV sfx and ambience stage with no key, pass their exact checks, pick wi
     assert.equal(blip.loudness.measure, "momentary-max");
     assert.deepEqual([hum.loop.startFrame, hum.loop.endFrame], [0, 44100]);
     assert.equal(hum.renditions[0].format, "vorbis");
+    const [first, second] = await Promise.all(
+      ["blip", "hum"].map(async (id) => {
+        const file = join(project.dir, "assets", `${id}.wav.provenance.json`);
+        return JSON.parse(await readFile(file, "utf8")).confirmation;
+      }),
+    );
+    assert.ok(first);
+    assert.deepEqual(second, first, "one confirmation covers the batch");
 
     const credits = JSON.parse(
       await readFile(join(project.dir, "assets", "credits.report.json"), "utf8"),

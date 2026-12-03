@@ -44,7 +44,7 @@ export interface StageSourceOptions {
   digitalSourceType?: DigitalSourceType;
   /** The file's declared origin (`--origin`), recorded in provenance as `import` records it. */
   origin?: OriginRecord;
-  /** The loaded kinds; the spec's kind must be a strip or a single-frame kind. */
+  /** The loaded kinds; the spec's kind must be a strip, a single-frame or an audio kind. */
   traits: KindTraits;
   /** The gate and project an Ogg or M4A sound's FFmpeg decode is approved through. */
   run?: { gate: ApprovalGate; projectDir: string };
