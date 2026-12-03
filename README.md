@@ -25,8 +25,8 @@ A poor fit when:
 
 - you want a hosted product with accounts, credits or an editor. There is none ([non-goals](docs/PRD.md#non-goals));
 - you want art accepted automatically because a check passed. Nothing is picked or approved without a person;
-- you need engine import files for an engine other than Godot. Hand-off writes a manifest from your own template, or sprite-atlas JSON ([docs/handoff.md](docs/handoff.md)); the optional Godot pack builds SpriteFrames with Godot itself. Tile sets and icon families are planned, not built ([docs/PLAN.md](docs/PLAN.md));
-- you need video or audio. Neither is generated;
+- you need engine import files for an engine other than Godot. Hand-off writes a manifest from your own template, or sprite-atlas JSON ([docs/handoff.md](docs/handoff.md)); the optional Godot pack builds SpriteFrames with Godot itself, and its `godot:tile-set` export turns a terrain sheet into a Godot tile set;
+- you need video. It isn't generated;
 - you want to hide that art is AI-made. Hand-off marks each file as AI-made where its format allows, and stripping that is a [non-goal](docs/PRD.md#non-goals) ([docs/disclosure.md](docs/disclosure.md)).
 
 ## What a run looks like
@@ -222,6 +222,9 @@ Exit 1 is an unexpected internal error; please [report it](https://github.com/cl
 - **3D characters.** A `character-3d` spec stages rigged, animated `.glb` candidates from an approved turnaround (Tripo by default), checked with the Khronos glTF validator and the target's budgets. `rig`, `lod` and `look-dev` refine a picked model. See [docs/characters-3d.md](docs/characters-3d.md) and [docs/look-dev.md](docs/look-dev.md).
 - **Changes and variations.** `request-change` edits marked regions of a picked asset, `vary` makes variations of a candidate, `compare` measures a candidate against the version before, and `audit` scores a set for style and identity.
 - **Local image operations.** `op` and `recipe` matte, trim, scale, slice and convert any image, generated or not, with a provenance record and no model call ([docs/transform.md](docs/transform.md)).
+- **Sound.** `sfx`, `ambience` and `music` specs stage audio candidates that a person listens to and picks, with loudness checks and renditions for any engine. See [docs/audio.md](docs/audio.md) and [docs/PRD-audio.md](docs/PRD-audio.md).
+- **Tiles.** The optional [`@clockgrove/assetgrove-tiles`](packages/assetgrove-tiles/README.md) pack makes a corner-16 terrain tile set between two terrains as one atlas, checked for its grid and its seams.
+- **Icons.** The optional [`@clockgrove/assetgrove-icons`](packages/assetgrove-icons/README.md) pack makes an icon family, one icon per asset at one size, checked against the backgrounds it will sit on.
 - **Search.** The optional [`@clockgrove/assetgrove-search`](packages/assetgrove-search/README.md) package finds picked assets and lists near matches before a paid run.
 - **Godot.** The optional [`@clockgrove/assetgrove-godot`](packages/assetgrove-godot/README.md) pack hands strips off to a Godot project as one SpriteFrames per character, every animation family in it, built, saved and reloaded by a pinned headless Godot 4.7.2 so its UIDs match the project's imports. The [launch guide](docs/launch-guide.md) walks a whole Godot workflow, from generated, hand-drawn and third-party art to review, provenance and disclosure.
 
