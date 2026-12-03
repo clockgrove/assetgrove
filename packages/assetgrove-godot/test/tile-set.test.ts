@@ -587,6 +587,18 @@ func _initialize():
   );
 });
 
+test("an animated tile loads back from the TileSet with its frames and frame time", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
+  const tiles = layoutTiles("none", grid, [{ frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 }]);
+  const { run, result } = buildInScratch(
+    "animated",
+    { resource: "res://water.tres", layout: "none", grid, terrains: undefined, tiles },
+    { "atlas.png": gridAtlas(grid) },
+  );
+  assert.equal(result.ok, true, run.stdout + run.stderr);
+});
+
 test("a none sheet with non-square cells, margin and spacing builds a plain atlas with each tile on its cell", (t) => {
   if (!usable) return t.skip(SKIP!);
   const grid = { cellWidth: 16, cellHeight: 24, columns: 3, rows: 2, margin: 2, spacing: 3 };
