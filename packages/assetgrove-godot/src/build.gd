@@ -3,8 +3,8 @@
 # script first checks that it runs on the Godot release the input names (the pinned 4.7.2-stable),
 # then builds the resource the input asks for through Godot's API from the input the pack wrote as
 # data: a SpriteFrames (godot:sprite-frames), or a TileSet of any tile sheet (godot:tile-set,
-# `"build": "tile-set"`: an atlas source of the sheet's grid, with a Match Corners terrain set for
-# a corner-16 sheet);
+# `"build": "tile-set"`: an atlas source of the sheet's grid, with a terrain set in the input's
+# terrain mode, whichever the layout, for the tiles that carry terrain data);
 # or, for a glTF scene (godot:gltf, `"build": "gltf"`), it applies a fresh source's import options,
 # reimports it and checks the imported scene against what the asset declares; or, for audio
 # (godot:audio, `"build": "audio"`), it reads the imported stream's loop points and tempo back
@@ -24,15 +24,17 @@ const RESULT := "res://.assetgrove-godot/result.json"
 const IMPORT_TIMEOUT_MS := 240000
 ## The metadata key of the SpriteFrames record of what the preset wrote.
 const META := &"assetgrove_godot"
-## The corner peering bits of a square tile, by the corner's name in the input.
-const CORNERS := {
-	"nw": TileSet.CELL_NEIGHBOR_TOP_LEFT_CORNER,
+## The peering bit of each neighbour of a square tile, by its name in the input.
+const NEIGHBOURS := {
+	"n": TileSet.CELL_NEIGHBOR_TOP_SIDE,
 	"ne": TileSet.CELL_NEIGHBOR_TOP_RIGHT_CORNER,
-	"sw": TileSet.CELL_NEIGHBOR_BOTTOM_LEFT_CORNER,
+	"e": TileSet.CELL_NEIGHBOR_RIGHT_SIDE,
 	"se": TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER,
+	"s": TileSet.CELL_NEIGHBOR_BOTTOM_SIDE,
+	"sw": TileSet.CELL_NEIGHBOR_BOTTOM_LEFT_CORNER,
+	"w": TileSet.CELL_NEIGHBOR_LEFT_SIDE,
+	"nw": TileSet.CELL_NEIGHBOR_TOP_LEFT_CORNER,
 }
-## Each corner's bit in a corner-16 tile index, set where the corner is the upper terrain.
-const CORNER_BITS := {"nw": 1, "ne": 2, "sw": 4, "se": 8}
 
 var _errors: PackedStringArray = []
 
@@ -351,14 +353,13 @@ func _reload(path: String, expected: Dictionary, families: Array, textures: Dict
 
 ## Builds the TileSet: the existing one loaded, or a new one. Only the atlas source whose texture
 ## is the input's atlas changes: its texture, the grid's region size, margins and separation, and
-## one tile per cell of the grid; a tile outside the grid is a conflict, and nothing is saved. When the input has `terrains`,
-## the tiles also get terrain data on the terrain set `_preset_terrain_set` picks (terrain 0 the
-## lower, 1 the upper); without them terrain sets and terrain data are left alone. Every other
-## source, terrain set, layer and alternative tile stays as it was.
+## one tile per cell of the grid; a tile outside the grid is a conflict, and nothing is saved. When
+## the input has `terrains`, the tiles that carry terrain data get it on the terrain set
+## `_preset_terrain_set` picks, in the input's `terrainMode` (terrain 0 the lower, 1 the upper);
+## without them terrain sets and terrain data are left alone. Every other source, terrain set, layer and alternative tile stays as it was.
 func _build_tile_set(input: Dictionary) -> Dictionary:
 	var path := String(input["resource"])
 	var texture_path := String(input["texture"])
-	var layout := String(input["layout"])
 	var grid: Dictionary = input["grid"]
 	var cell := Vector2i(int(grid["cellWidth"]), int(grid["cellHeight"]))
 	var margin := Vector2i(int(grid["margin"]), int(grid["margin"]))
@@ -410,7 +411,9 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 			other.texture = texture
 	var terrain_set := -1
 	if input.has("terrains"):
-		terrain_set = _preset_terrain_set(tile_set, source_id, input["terrains"])
+		terrain_set = _preset_terrain_set(
+			tile_set, source_id, input["terrains"], int(input["terrainMode"])
+		)
 	var source: TileSetAtlasSource
 	if source_id == -1:
 		source = TileSetAtlasSource.new()
@@ -440,13 +443,13 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		var tile = wanted[coords]
 		if not source.has_tile(coords):
 			source.create_tile(coords)
-		if terrain_set == -1:
+		if terrain_set == -1 or not tile.has("terrain"):
 			continue
 		var data: TileData = source.get_tile_data(coords, 0)
 		data.terrain_set = terrain_set
 		data.terrain = int(tile["terrain"])
-		for corner in CORNERS:
-			data.set_terrain_peering_bit(CORNERS[corner], int(tile["peering"][corner]))
+		for neighbour in tile["peering"]:
+			data.set_terrain_peering_bit(NEIGHBOURS[neighbour], int(tile["peering"][neighbour]))
 	if not _errors.is_empty():
 		return {}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
@@ -456,33 +459,36 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		return {}
 	if not _keep_uid(path, input.get("uid")):
 		return {}
-	return _reload_tile_set(path, texture_path, layout, grid, wanted.keys(), terrain_set)
+	var mode := int(input.get("terrainMode", -1))
+	return _reload_tile_set(path, texture_path, grid, wanted, terrain_set, mode)
 
 
-## The terrain set the preset's tiles use, terrain 0 the lower and 1 the upper: the Match Corners
-## set the owned source's tile 0 already uses (an earlier hand-off's), else a Match Corners set
+## The terrain set the preset's tiles use, terrain 0 the lower and 1 the upper: the set in `mode`
+## the owned source's tile 0 already uses (an earlier hand-off's), else a set in `mode`
 ## whose terrains 0 and 1 are named after the lower and upper terrains, else a new set of the
 ## preset's own added after every other. A developer's terrain sets are never changed or reused
 ## for unrelated terrains, and a new TileSet's set is set 0.
-func _preset_terrain_set(tile_set: TileSet, source_id: int, terrains: Dictionary) -> int:
+func _preset_terrain_set(
+	tile_set: TileSet, source_id: int, terrains: Dictionary, mode: int
+) -> int:
 	var lower := String(terrains["lower"])
 	var upper := String(terrains["upper"])
 	if source_id != -1:
 		var source := tile_set.get_source(source_id) as TileSetAtlasSource
 		if source.has_tile(Vector2i(0, 0)):
 			var used := source.get_tile_data(Vector2i(0, 0), 0).terrain_set
-			if _corner_set(tile_set, used):
+			if _terrain_set_of(tile_set, used, mode):
 				return used
 	for index in tile_set.get_terrain_sets_count():
 		if (
-			_corner_set(tile_set, index)
+			_terrain_set_of(tile_set, index, mode)
 			and tile_set.get_terrain_name(index, 0) == lower
 			and tile_set.get_terrain_name(index, 1) == upper
 		):
 			return index
 	var added := tile_set.get_terrain_sets_count()
 	tile_set.add_terrain_set()
-	tile_set.set_terrain_set_mode(added, TileSet.TERRAIN_MODE_MATCH_CORNERS)
+	tile_set.set_terrain_set_mode(added, mode as TileSet.TerrainMode)
 	tile_set.add_terrain(added)
 	tile_set.set_terrain_name(added, 0, lower)
 	tile_set.set_terrain_color(added, 0, Color(0.55, 0.4, 0.25))
@@ -492,12 +498,12 @@ func _preset_terrain_set(tile_set: TileSet, source_id: int, terrains: Dictionary
 	return added
 
 
-## Whether terrain set `index` exists, is in Match Corners mode and has at least two terrains.
-func _corner_set(tile_set: TileSet, index: int) -> bool:
+## Whether terrain set `index` exists, is in `mode` (a `TileSet.TerrainMode`) and has at least two terrains.
+func _terrain_set_of(tile_set: TileSet, index: int, mode: int) -> bool:
 	return (
 		index >= 0
 		and index < tile_set.get_terrain_sets_count()
-		and tile_set.get_terrain_set_mode(index) == TileSet.TERRAIN_MODE_MATCH_CORNERS
+		and tile_set.get_terrain_set_mode(index) == mode
 		and tile_set.get_terrains_count(index) >= 2
 	)
 
@@ -532,15 +538,16 @@ func _keep_uid(path: String, uid) -> bool:
 
 
 ## The hand-off check: reloads the saved TileSet from disk and reads back the atlas source's region
-## size, margins and separation and that every input tile exists. A corner-16 sheet's terrain data
-## is also read back against the layout, which it computes from the tile's index, not the input.
+## size, margins and separation and that every input tile exists. The terrain data of each input tile
+## that has some (its terrain set, centre terrain and every listed peering bit) is also read back
+## against the input, as is the terrain set's mode.
 func _reload_tile_set(
 	path: String,
 	texture_path: String,
-	layout: String,
 	grid: Dictionary,
-	wanted: Array,
-	terrain_set: int
+	wanted: Dictionary,
+	terrain_set: int,
+	mode: int
 ) -> Dictionary:
 	var loaded = ResourceLoader.load(path, "TileSet", ResourceLoader.CACHE_MODE_IGNORE)
 	if not (loaded is TileSet):
@@ -573,35 +580,35 @@ func _reload_tile_set(
 			_fail("%s loaded back without the tile at %s" % [path, coords])
 			continue
 		tiles += 1
-	if layout == "corner-16":
-		if not _corner_set(loaded, terrain_set):
+	if terrain_set != -1:
+		if not _terrain_set_of(loaded, terrain_set, mode):
 			_fail(
 				(
-					"%s's terrain set %d loaded back not in Match Corners mode with two terrains"
-					% [path, terrain_set]
+					"%s's terrain set %d loaded back not in terrain mode %d with two terrains"
+					% [path, terrain_set, mode]
 				)
 			)
-		for index in 16:
-			var coords := Vector2i(index % 4, index / 4)
-			if not source.has_tile(coords):
+		for coords in wanted:
+			var tile = wanted[coords]
+			if not tile.has("terrain") or not source.has_tile(coords):
 				continue
 			var data: TileData = source.get_tile_data(coords, 0)
-			var centre := 1 if index == 15 else 0
+			var centre := int(tile["terrain"])
 			if data.terrain_set != terrain_set or data.terrain != centre:
 				_fail(
 					(
-						"tile %d of %s loaded back with terrain set %d, terrain %d; the layout gives %d, %d"
-						% [index, path, data.terrain_set, data.terrain, terrain_set, centre]
+						"tile %d,%d of %s loaded back with terrain set %d, terrain %d; the input gives %d, %d"
+						% [coords.x, coords.y, path, data.terrain_set, data.terrain, terrain_set, centre]
 					)
 				)
-			for corner in CORNERS:
-				var want := 1 if (index & int(CORNER_BITS[corner])) != 0 else 0
-				var got := data.get_terrain_peering_bit(CORNERS[corner])
+			for neighbour in tile["peering"]:
+				var want := int(tile["peering"][neighbour])
+				var got := data.get_terrain_peering_bit(NEIGHBOURS[neighbour])
 				if got != want:
 					_fail(
 						(
-							"tile %d of %s loaded back with its %s peering bit %d; the layout gives %d"
-							% [index, path, corner, got, want]
+							"tile %d,%d of %s loaded back with its %s peering bit %d; the input gives %d"
+							% [coords.x, coords.y, path, neighbour, got, want]
 						)
 					)
 	var built := {

@@ -121,8 +121,8 @@ export interface TileInput {
   coords: [number, number];
   /** The tile's centre terrain: 0 the lower, 1 the upper. Only in a terrain layout. */
   terrain?: 0 | 1;
-  /** Each corner's terrain peering bit. Only in a terrain layout. */
-  peering?: { nw: 0 | 1; ne: 0 | 1; sw: 0 | 1; se: 0 | 1 };
+  /** The terrain at each neighbour the layout's mode names (corners, sides or both). Only in a terrain layout. */
+  peering?: Partial<Record<"n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", 0 | 1>>;
 }
 
 /** What the build script reads to build a TileSet (`godot:tile-set`). */
@@ -150,12 +150,14 @@ export interface TileSetInput {
   options: Record<string, ImportOption>;
   /** Every file, `res://...`, the editor must have imported before the build loads anything. */
   imports: string[];
-  /** The sheet's layout, `corner-16` or `none`: the read-back checks a corner-16 sheet's terrain data. */
+  /** The sheet's layout, any name; the read-back checks the terrain data of the tiles that have some. */
   layout: string;
   /** The sheet's grid: the atlas source's region size, margins and separation. */
   grid: SheetGridInput;
   /** In a terrain layout, the names of terrain 0 and terrain 1 of the preset's terrain set. */
   terrains?: { lower: string; upper: string };
+  /** With `terrains`, Godot's `TileSet.TerrainMode` of the terrain set: 0 corners and sides, 1 corners, 2 sides. */
+  terrainMode?: 0 | 1 | 2;
   /** One tile per cell of the sheet. */
   tiles: TileInput[];
 }

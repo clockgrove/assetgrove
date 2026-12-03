@@ -23,22 +23,105 @@ export interface SheetGrid {
   spacing: number;
 }
 
-/** A layout fixes the grid shape it names; one without `columns` and `rows` fixes none. */
+/** Which neighbours an autotile cell's peering bits name. */
+export type AutotileMode = "corners" | "sides" | "corners-and-sides";
+
+/** The neighbour order of each mode's peering bits. */
+export const AUTOTILE_NEIGHBOURS: Readonly<Record<AutotileMode, readonly string[]>> = {
+  corners: ["nw", "ne", "sw", "se"],
+  sides: ["n", "e", "s", "w"],
+  "corners-and-sides": ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
+};
+
+/**
+ * A layout fixes the grid shape it names; one without `columns` and `rows` fixes none. `autotile`
+ * is its cell table: one string per grid row, one space-separated token per cell,
+ * `<centre>/<bits>` (0 the lower terrain, 1 the upper; bits in the mode's neighbour order).
+ */
 export interface TileLayout {
   name: string;
   columns?: number;
   rows?: number;
-  /** Every cell has a meaning, so an empty one is a defect; absent: empty cells may be kept. */
-  everyCellDrawn?: boolean;
+  autotile?: { mode: AutotileMode; rows: readonly string[] };
 }
 
 export const CORNER16_LAYOUT = "corner-16";
 export const NO_LAYOUT = "none";
 
+const CORNER16: TileLayout = {
+  name: CORNER16_LAYOUT,
+  columns: 4,
+  rows: 4,
+  autotile: {
+    mode: "corners",
+    rows: [
+      "0/0000 0/1000 0/0100 0/1100",
+      "0/0010 0/1010 0/0110 0/1110",
+      "0/0001 0/1001 0/0101 0/1101",
+      "0/0011 0/1011 0/0111 1/1111",
+    ],
+  },
+};
+
+// The Godot 3 entries are Godot 3's autotile templates, the arrangements published Godot packs are
+// drawn to. Their per-cell data is from TileBitTools' templates
+// (https://github.com/dandeliondino/tile_bit_tools, MIT), with the drawn terrain as the upper.
+const BLOB47: TileLayout = {
+  name: "blob-47",
+  columns: 12,
+  rows: 4,
+  autotile: {
+    mode: "corners-and-sides",
+    rows: [
+      "1/00001000 1/00101000 1/00101010 1/00001010 1/10101011 1/00111010 1/00101110 1/11101010 1/00111000 1/10111110 1/00111110 1/00001110",
+      "1/10001000 1/10101000 1/10101010 1/10001010 1/10111000 1/11111110 1/10111111 1/10001110 1/11111000 1/11101110 0/00000000 1/10101111",
+      "1/10000000 1/10100000 1/10100010 1/10000010 1/11101000 1/11111011 1/11101111 1/10001011 1/11111010 1/11111111 1/10111011 1/10001111",
+      "1/00000000 1/00100000 1/00100010 1/00000010 1/10101110 1/11100010 1/10100011 1/10111010 1/11100000 1/11100011 1/11101011 1/10000011",
+    ],
+  },
+};
+
+const SIDE16: TileLayout = {
+  name: "side-16",
+  columns: 4,
+  rows: 4,
+  autotile: {
+    mode: "sides",
+    rows: [
+      "1/0010 1/0110 1/0111 1/0011",
+      "1/1010 1/1110 1/1111 1/1011",
+      "1/1000 1/1100 1/1101 1/1001",
+      "1/0000 1/0100 1/0101 1/0001",
+    ],
+  },
+};
+
+const CORNER16_2X2: TileLayout = {
+  name: "corner-16-2x2",
+  columns: 4,
+  rows: 4,
+  autotile: {
+    mode: "corners",
+    rows: [
+      "1/0010 1/0101 1/1011 1/0011",
+      "1/1001 1/0111 1/1111 1/1110",
+      "1/0100 1/1100 1/1101 1/1010",
+      "0/0000 1/0001 1/0110 1/1000",
+    ],
+  },
+};
+
 export const LAYOUTS: readonly TileLayout[] = [
-  { name: CORNER16_LAYOUT, columns: 4, rows: 4, everyCellDrawn: true },
+  CORNER16,
+  BLOB47,
+  SIDE16,
+  CORNER16_2X2,
   { name: NO_LAYOUT },
 ];
+
+export const BLOB47_LAYOUT = BLOB47.name;
+export const SIDE16_LAYOUT = SIDE16.name;
+export const CORNER16_2X2_LAYOUT = CORNER16_2X2.name;
 
 export const layoutNamed = (name: string): TileLayout | undefined =>
   LAYOUTS.find((layout) => layout.name === name);
@@ -62,6 +145,41 @@ export interface Box {
 
 /** A cell's stable address, zero-based from the top left: `r1c1` is row 1, column 1. */
 export const cellAddress = ({ column, row }: CellPosition): string => `r${row}c${column}`;
+
+/** One autotile cell: its terrain at the centre and at each neighbour (0 lower, 1 upper). */
+export interface AutotileTile {
+  cell: string;
+  terrain: 0 | 1;
+  peering: Record<string, 0 | 1>;
+}
+
+/** The autotile table of a layout as records in row-major order; undefined without one. */
+export function autotileOf(
+  layoutName: string,
+): { mode: AutotileMode; tiles: AutotileTile[] } | undefined {
+  const autotile = layoutNamed(layoutName)?.autotile;
+  if (autotile === undefined) return undefined;
+  const names = AUTOTILE_NEIGHBOURS[autotile.mode];
+  const tiles: AutotileTile[] = [];
+  autotile.rows.forEach((line, row) =>
+    line.split(" ").forEach((token, column) => {
+      const [centre = "", bits = ""] = token.split("/");
+      const bit = (c: string | undefined): 0 | 1 => (c === "1" ? 1 : 0);
+      tiles.push({
+        cell: cellAddress({ column, row }),
+        terrain: bit(centre),
+        peering: Object.fromEntries(names.map((name, i) => [name, bit(bits[i])])),
+      });
+    }),
+  );
+  return { mode: autotile.mode, tiles };
+}
+
+/** The names of the terrain layouts whose fixed grid shape is `columns` × `rows`, in list order. */
+export const layoutsFitting = (columns: number, rows: number): string[] =>
+  LAYOUTS.filter(
+    (layout) => layout.autotile !== undefined && layout.columns === columns && layout.rows === rows,
+  ).map((layout) => layout.name);
 
 /** The cell an address names, or undefined when it is malformed or outside the grid. */
 export function parseCellAddress(address: string, grid: SheetGrid): CellPosition | undefined {

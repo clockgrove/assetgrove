@@ -14,9 +14,15 @@ import type {
   ToolRunOptions,
 } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile } from "@clockgrove/assetgrove/testing";
-import { LAYOUTS } from "../../assetgrove-tiles/src/sheet.ts";
+import { LAYOUTS, autotileOf } from "../../assetgrove-tiles/src/sheet.ts";
 import { INPUT_PATH, RESULT_PATH, type TileSetInput } from "../src/scratch.ts";
-import { corner16Tiles, tileSheet, tileSetPreset, type TileSetOptions } from "../src/tile-set.ts";
+import {
+  GODOT_TERRAIN_MODES,
+  corner16Tiles,
+  tileSheet,
+  tileSetPreset,
+  type TileSetOptions,
+} from "../src/tile-set.ts";
 
 const preset = tileSetPreset(extensionContext("godot"));
 /** The preset's write, an asset-scope one's. */
@@ -103,6 +109,7 @@ test("a corner-16 sheet with margin and spacing hands Godot its grid, terrains a
   assert.equal(input.layout, "corner-16");
   assert.deepEqual(input.grid, grid);
   assert.deepEqual(input.terrains, terrains);
+  assert.equal(input.terrainMode, 1);
   assert.deepEqual(input.tiles, corner16Tiles());
 });
 
@@ -125,21 +132,39 @@ test("a none sheet hands Godot its grid, no terrains and one tile per cell witho
   ]);
 });
 
-test("every layout of the tiles pack is accepted", () => {
+test("every layout of the tiles pack with a fixed grid hands Godot its terrain mode and the record's peering", async () => {
   for (const { name, columns, rows } of LAYOUTS) {
-    const grid = {
-      cellWidth: 8,
-      cellHeight: 8,
-      columns: columns ?? 2,
-      rows: rows ?? 2,
-      margin: 0,
-      spacing: 0,
-    };
-    const sheet = tileSheet(
-      context({ assetId: "s", terrains }, { layout: name, grid, path: "s.png" }, undefined),
+    if (columns === undefined || rows === undefined) continue;
+    const grid = { cellWidth: 8, cellHeight: 8, columns, rows, margin: 0, spacing: 0 };
+    const autotile = autotileOf(name);
+    const input = await handed(
+      { assetId: "s", terrains },
+      { layout: name, grid, path: "s.png", ...(autotile && { autotile }) },
     );
-    assert.equal(sheet.layout, name);
+    assert.equal(input.tiles.length, columns * rows);
+    assert.equal(input.terrainMode, autotile && GODOT_TERRAIN_MODES[autotile.mode], name);
+    assert.deepEqual(
+      input.tiles.filter((t) => t.peering !== undefined).map((t) => t.peering),
+      autotile?.tiles.map((t) => t.peering) ?? [],
+      name,
+    );
   }
+});
+
+test("an autotile tile with a neighbour its mode lacks is refused as invalid input", () => {
+  const autotile = { mode: "corners", tiles: [{ cell: "r0c0", terrain: 0, peering: { n: 0 } }] };
+  const grid = { cellWidth: 8, cellHeight: 8, columns: 4, rows: 4, margin: 0, spacing: 0 };
+  assert.throws(
+    () =>
+      tileSheet(
+        context(
+          { assetId: "s", terrains },
+          { layout: "x", grid, autotile, path: "s.png" },
+          undefined,
+        ),
+      ),
+    { code: "invalid_input" },
+  );
 });
 
 test("a record without a grid keeps its own tileSize over the profile's", () => {

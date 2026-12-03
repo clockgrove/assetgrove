@@ -107,6 +107,41 @@ test("a corner-16 import with an empty cell is refused by tiles:grid, as a gener
   );
 });
 
+test("without a declared layout, a sheet whose shape fits terrain layouts is handed back with them proposed, and nothing is staged", async () => {
+  for (const [columns, rows, layouts] of [
+    [12, 4, ["blob-47"]],
+    [4, 4, ["corner-16", "side-16", "corner-16-2x2"]],
+  ] as const) {
+    const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(columns, rows));
+    assert.equal(outcome.error?.code, "invalid_input", outcome.human);
+    assert.deepEqual(outcome.fields["read"], { layouts });
+    assert.equal(outcome.fields["candidate"], undefined);
+  }
+});
+
+test("a blob-47 import records its layout, autotile table and terrains, and an empty cell its table needs is refused", async () => {
+  const terrains = { lower: "dirt", upper: "grass" };
+  const fields = { layout: "blob-47", grid: BOUGHT_GRID, terrains };
+  const outcome = await importSheet(fields, boughtSheet(12, 4, true));
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const run = JSON.parse(
+    readFileSync(join(outcome.fields["runDir"] as string, "run.json"), "utf8"),
+  );
+  const recorded = run.candidates[0].fields;
+  assert.equal(recorded.layout, "blob-47");
+  assert.deepEqual(recorded.terrains, terrains);
+  assert.equal(recorded.autotile.mode, "corners-and-sides");
+  assert.equal(recorded.autotile.tiles.length, 48);
+
+  const refused = await importSheet(fields, boughtSheet(12, 4));
+  const failed = refused.fields["failed"] as { check: string; reason: string }[];
+  assert.deepEqual(
+    failed.map((r) => r.check),
+    ["tiles:grid"],
+  );
+  assert.match(failed[0]?.reason ?? "", /r3c11/);
+});
+
 test("a misnamed sheet is staged under the type its bytes carry", async () => {
   const outcome = await importSheet({ grid: BOUGHT_GRID }, boughtSheet(), { name: "meadow.txt" });
   assert.equal(outcome.exitCode, 0, outcome.human);

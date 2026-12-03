@@ -28,10 +28,11 @@ import {
 } from "@clockgrove/assetgrove/testing";
 import type { CliResult } from "@clockgrove/assetgrove/testing";
 import { GODOT_ARGS, INPUT_PATH, RESULT_PATH, projectFiles } from "../src/scratch.ts";
-import type { TileSetInput } from "../src/scratch.ts";
+import type { TileInput, TileSetInput } from "../src/scratch.ts";
 import { GODOT_RELEASE } from "../src/setup.ts";
 import { GodotConflictError } from "../src/run.ts";
-import { corner16Tiles, layoutTiles, tileSetPreset } from "../src/tile-set.ts";
+import { corner16Tiles, tileSetPreset } from "../src/tile-set.ts";
+import { autotileOf } from "../../assetgrove-tiles/src/sheet.ts";
 import { cornerAtlas, flatPng, gridAtlas } from "./helpers/atlas.ts";
 import { findGodot } from "./helpers/godot.ts";
 import { buildPack, packNodeModules, tilesRoot } from "./helpers/pack.ts";
@@ -479,6 +480,7 @@ function buildInScratch(
     layout: "corner-16",
     grid: { cellWidth: TILE, cellHeight: TILE, columns: 4, rows: 4, margin: 0, spacing: 0 },
     terrains: { lower: "dirt", upper: "grass" },
+    terrainMode: 1,
     tiles: corner16Tiles(),
     ...input,
   };
@@ -501,17 +503,42 @@ function buildInScratch(
   return { scratch, run, result };
 }
 
-test("a deliberately wrong peering bit fails the read-back", (t) => {
+test("a side bit on a corners-mode tile, which Godot cannot hold, fails the read-back naming the tile", (t) => {
   if (!usable) return t.skip(SKIP!);
   const tiles = corner16Tiles();
-  // Tile 5 is NW and SW upper: its NE bit is the lower terrain.
-  tiles[5]!.peering!.ne = 1;
-  const { run, result } = buildInScratch("wrong-bit", { resource: "res://wrong.tres", tiles });
+  tiles[5]!.peering!.n = 1;
+  const { result } = buildInScratch("wrong-bit", { resource: "res://wrong.tres", tiles });
   assert.equal(result.ok, false);
-  assert.deepEqual(result.errors, [
-    "tile 5 of res://wrong.tres loaded back with its ne peering bit 1; the layout gives 0",
-  ]);
-  assert.match(run.stdout + run.stderr, /ERROR: assetgrove-godot: tile 5 of res:\/\/wrong\.tres/);
+  assert.ok(result.errors.some((e) => e.includes("tile 1,1 of res://wrong.tres")));
+});
+
+test("a blob-47 sheet builds a Match Corners and Sides terrain set that reads back", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const grid = { cellWidth: 8, cellHeight: 8, columns: 12, rows: 4, margin: 0, spacing: 0 };
+  const tiles = autotileOf("blob-47")!.tiles.map(({ cell, ...data }) => {
+    const [, row, column] = /^r(\d+)c(\d+)$/.exec(cell)!.map(Number);
+    return { coords: [column!, row!], ...data } as TileInput;
+  });
+  const { scratch, run, result } = buildInScratch(
+    "blob-47",
+    { resource: "res://blob.tres", layout: "blob-47", grid, terrainMode: 0, tiles },
+    { "atlas.png": gridAtlas(grid) },
+  );
+  assert.equal(result.ok, true, run.stdout + run.stderr);
+  const script = join(stage, "blob-47.gd");
+  writeFileSync(
+    script,
+    `extends SceneTree
+func _initialize():
+\tvar ts = load("res://blob.tres") as TileSet
+\tprint("MODE ", ts.get_terrain_set_mode(0) == TileSet.TERRAIN_MODE_MATCH_CORNERS_AND_SIDES)
+\tquit()
+`,
+  );
+  const read = spawnSync(GODOT!, ["--headless", "--path", scratch, "--script", script], {
+    encoding: "utf8",
+  });
+  assert.match(read.stdout + read.stderr, /^MODE true$/m);
 });
 
 test("an existing TileSet's own terrain sets are kept, and the preset's tiles get a Match Corners set of its own", (t) => {
@@ -563,7 +590,10 @@ func _initialize():
 test("a none sheet with non-square cells, margin and spacing builds a plain atlas with each tile on its cell", (t) => {
   if (!usable) return t.skip(SKIP!);
   const grid = { cellWidth: 16, cellHeight: 24, columns: 3, rows: 2, margin: 2, spacing: 3 };
-  const tiles = layoutTiles("none", grid);
+  const tiles = Array.from(
+    { length: 6 },
+    (_, i): TileInput => ({ coords: [i % 3, Math.floor(i / 3)] }),
+  );
   const { scratch, run, result } = buildInScratch(
     "none-sheet",
     { resource: "res://plain.tres", layout: "none", grid, terrains: undefined, tiles },

@@ -4,14 +4,17 @@
  * spacing in whole pixels). As `godot:sprite-frames`, Godot builds it in a scratch project
  * (src/scratch.ts) through core's tool runner: a new TileSet gets one atlas source with the sheet's
  * grid and one tile per cell; an existing one is loaded, with every file it references, and only
- * the atlas source whose texture is the asset's atlas changes. A corner-16 sheet also gets one
- * terrain set in Match Corners mode (terrain 0 the lower, 1 the upper). Godot saves it, keeping its
- * UID, reloads it and reads every tile's peering bits back against the layout.
+ * the atlas source whose texture is the asset's atlas changes. A sheet whose record carries
+ * `autotile` also gets one terrain set in the autotile's mode (terrain 0
+ * the lower, 1 the upper). Godot saves it, keeping its UID, reloads it and reads every tile's
+ * terrain data back against the input.
  *
- * Layouts are read as data, not imported from the tiles pack. In corner-16, 4 columns by 4 rows,
- * tile `i` sits at column `i % 4`, row `floor(i / 4)`, with corner bits NW 1, NE 2, SW 4, SE 8 set
- * where the corner is the upper terrain. A tile's centre terrain is the upper only when all four
- * corners are. Layout `none` carries no terrain data.
+ * Layouts are data, not code: a layout is any name, and its terrain data is the record's
+ * `autotile` (`mode` and one tile per listed cell with its centre terrain and peering bits). Only a
+ * corner-16 record staged without `autotile` is read as corner-16's table: 4 columns by 4 rows,
+ * tile `i` at column `i % 4`, row `floor(i / 4)`, corner bits NW 1, NE 2, SW 4, SE 8 set where the
+ * corner is the upper terrain, a centre upper only when all four corners are. A record with no
+ * `autotile` otherwise gets plain tiles.
  */
 import type {
   EnginePreset,
@@ -49,8 +52,15 @@ import { textureFilterWarning } from "./texture-filter.ts";
 export const TILE_SET_PRESET = "godot:tile-set";
 export const CORNER16_LAYOUT = "corner-16";
 export const NO_LAYOUT = "none";
-/** The layouts the preset hands off. */
-export const TILE_SET_LAYOUTS: readonly string[] = [CORNER16_LAYOUT, NO_LAYOUT];
+/** Godot's `TileSet.TerrainMode` of each autotile mode. */
+export const GODOT_TERRAIN_MODES = { "corners-and-sides": 0, corners: 1, sides: 2 } as const;
+type AutotileMode = keyof typeof GODOT_TERRAIN_MODES;
+/** The neighbours a mode's peering bits name. */
+const MODE_NEIGHBOURS: Record<AutotileMode, readonly string[]> = {
+  corners: ["nw", "ne", "sw", "se"],
+  sides: ["n", "e", "s", "w"],
+  "corners-and-sides": ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
+};
 /** The kind of the profile block whose tile size serves a record that has no grid. */
 const TERRAIN_KIND = "tiles:terrain";
 
@@ -94,14 +104,6 @@ const record = (value: unknown): Record<string, unknown> =>
 const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 const named = (v: unknown): v is string => typeof v === "string" && v !== "";
 
-/** The tiles of a layout's sheet: corner-16's with their terrain data, else one per cell. */
-export function layoutTiles(layout: string, grid: SheetGridInput): TileInput[] {
-  if (layout === CORNER16_LAYOUT) return corner16Tiles();
-  return Array.from({ length: grid.columns * grid.rows }, (_, index) => ({
-    coords: [index % grid.columns, Math.floor(index / grid.columns)],
-  }));
-}
-
 /** The hand-off's sheet: what the preset needs of a tile sheet. */
 export interface TileSheet {
   assetId: string;
@@ -109,8 +111,12 @@ export interface TileSheet {
   media: string;
   layout: string;
   grid: SheetGridInput;
-  /** Only in corner-16. */
+  /** With terrain data. */
   terrains?: { lower: string; upper: string };
+  /** Godot's terrain mode; with terrain data. */
+  terrainMode?: 0 | 1 | 2;
+  /** One tile per cell of the grid; the cells with terrain data carry it. */
+  tiles: TileInput[];
 }
 
 const gridProblem = (what: string) =>
@@ -145,32 +151,94 @@ function sheetGrid(
   const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
   if (!whole(margin) || !whole(spacing))
     throw gridProblem("needs non-negative integer margin and spacing");
-  if (layout === CORNER16_LAYOUT && (columns !== 4 || rows !== 4))
-    throw gridProblem(`must be 4 columns and 4 rows for layout ${CORNER16_LAYOUT}`);
   return { cellWidth, cellHeight, columns, rows, margin, spacing };
 }
 
-/** The tile sheet from the hand-off context; anything without a known layout and a grid is refused. */
+const autotileProblem = (what: string) =>
+  new GodotInputError(`the tile sheet's output.fields.autotile ${what}`);
+
+/** One tile per cell of the grid, row by row; `data` gives a cell its terrain data. */
+const gridTiles = (
+  grid: SheetGridInput,
+  data: ReadonlyMap<string, TileInput> = new Map(),
+): TileInput[] =>
+  Array.from({ length: grid.columns * grid.rows }, (_, index): TileInput => {
+    const coords: [number, number] = [index % grid.columns, Math.floor(index / grid.columns)];
+    return data.get(coords.join(",")) ?? { coords };
+  });
+
+/** The sheet's tiles: one per cell, those the autotile lists with their terrain data. */
+function autotileTiles(autotile: unknown, grid: SheetGridInput): [TileInput[], AutotileMode] {
+  const { mode, tiles } = record(autotile);
+  if (typeof mode !== "string" || !Object.hasOwn(GODOT_TERRAIN_MODES, mode))
+    throw autotileProblem(`needs a mode, one of ${Object.keys(GODOT_TERRAIN_MODES).join(", ")}`);
+  const neighbours = MODE_NEIGHBOURS[mode as AutotileMode];
+  if (!Array.isArray(tiles)) throw autotileProblem("needs a list of tiles");
+  const listed = new Map<string, TileInput>();
+  for (const entry of tiles as unknown[]) {
+    const { cell, terrain, peering } = record(entry);
+    const at = typeof cell === "string" ? /^r(\d+)c(\d+)$/.exec(cell) : null;
+    const [row, column] = [Number(at?.[1]), Number(at?.[2])];
+    if (at === null || row >= grid.rows || column >= grid.columns)
+      throw autotileProblem(
+        `names the cell ${String(cell)}, not a cell of the grid as r<row>c<column>`,
+      );
+    if (terrain !== 0 && terrain !== 1)
+      throw autotileProblem(`gives ${cell} a terrain that is not 0 or 1`);
+    const bits = record(peering);
+    const keys = Object.keys(bits);
+    if (
+      keys.length !== neighbours.length ||
+      !neighbours.every((n) => bits[n] === 0 || bits[n] === 1)
+    )
+      throw autotileProblem(
+        `gives ${cell} peering bits other than ${neighbours.join(", ")} as 0 or 1`,
+      );
+    listed.set(`${column},${row}`, {
+      coords: [column, row],
+      terrain,
+      peering: Object.fromEntries(neighbours.map((n) => [n, bits[n]])),
+    });
+  }
+  return [gridTiles(grid, listed), mode as AutotileMode];
+}
+
+/** The tile sheet from the hand-off context; anything without a layout and a grid is refused. */
 export function tileSheet(ctx: PresetContext): TileSheet {
   const spec = record(ctx.context["spec"]);
   const output = record(ctx.context["output"]);
   const layout = output["layout"];
-  if (typeof layout !== "string" || !TILE_SET_LAYOUTS.includes(layout))
+  if (!named(layout))
     throw new GodotInputError(
-      `the preset ${TILE_SET_PRESET} hands off a tile sheet whose output.fields.layout is one of ${TILE_SET_LAYOUTS.join(", ")}, not ${String(layout)}`,
+      `the preset ${TILE_SET_PRESET} hands off a tile sheet whose output.fields.layout names its layout, not ${String(layout)}`,
     );
   const grid = sheetGrid(layout, output, ctx.profile);
   const { assetId, path } = { assetId: spec["assetId"], path: output["path"] };
   if (!named(assetId) || !named(path))
     throw new GodotInputError(`the hand-off names no asset id or media path`);
-  const sheet = { assetId, media: relativePath(path, "the atlas"), layout, grid };
-  if (layout !== CORNER16_LAYOUT) return sheet;
+  const media = relativePath(path, "the atlas");
+  const staged = output["autotile"] === undefined && layout === CORNER16_LAYOUT;
+  if (output["autotile"] === undefined && !staged)
+    return { assetId, media, layout, grid, tiles: gridTiles(grid) };
+  if (staged && (grid.columns !== 4 || grid.rows !== 4))
+    throw gridProblem(`must be 4 columns and 4 rows for layout ${CORNER16_LAYOUT}`);
+  const [tiles, mode] = staged
+    ? [corner16Tiles(), "corners" as const]
+    : autotileTiles(output["autotile"], grid);
   const terrains = record(spec["terrains"] ?? output["terrains"]);
   if (!named(terrains["lower"]) || !named(terrains["upper"]))
     throw new GodotInputError(
       `the ${layout} sheet names no terrains (fields.terrains { lower, upper })`,
     );
-  return { ...sheet, terrains: { lower: terrains["lower"], upper: terrains["upper"] } };
+  return {
+    assetId,
+    media,
+    layout,
+    grid,
+    terrains: { lower: terrains["lower"], upper: terrains["upper"] },
+    terrainMode: GODOT_TERRAIN_MODES[mode],
+    tiles,
+  };
 }
 
 async function write(
@@ -217,8 +285,11 @@ async function write(
     imports,
     layout: atlas.layout,
     grid: atlas.grid,
-    ...(atlas.terrains !== undefined && { terrains: atlas.terrains }),
-    tiles: layoutTiles(atlas.layout, atlas.grid),
+    ...(atlas.terrains !== undefined && {
+      terrains: atlas.terrains,
+      terrainMode: atlas.terrainMode,
+    }),
+    tiles: atlas.tiles,
   };
   files[INPUT_PATH] = JSON.stringify(input, null, 2);
 

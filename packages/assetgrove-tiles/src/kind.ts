@@ -16,7 +16,7 @@ import type {
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
 import { CORNER16_TABLE, classMismatches, corner16Grid, templateAtlas } from "./corner16.ts";
-import { CORNER16_LAYOUT, cellBox, emptyCells, layoutNamed, sheetSize } from "./sheet.ts";
+import { CORNER16_LAYOUT, autotileOf, cellBox, emptyCells, sheetSize } from "./sheet.ts";
 import type { Pixels, Sheet } from "./sheet.ts";
 
 export const TILES_KIND = "tiles:terrain";
@@ -65,7 +65,7 @@ function reference(role: string, path: string, bytes: Uint8Array): LoadedReferen
 
 /**
  * The `tiles:grid` check: the sheet is the size its grid says, and no cell is empty where the
- * layout draws every cell (an empty cell elsewhere is kept, and said so). `sheetOf` gives the
+ * layout's autotile table needs (an empty cell elsewhere is kept, and said so). `sheetOf` gives the
  * sheet the output is held to.
  */
 export function sheetGridCheck(
@@ -101,7 +101,9 @@ export function sheetGridCheck(
             reason: `the sheet is ${shape} (${width} × ${height}), no cell empty`,
           },
         ];
-      if (layoutNamed(layout)?.everyCellDrawn !== true)
+      const needed = new Set(autotileOf(layout)?.tiles.map((tile) => tile.cell));
+      const missing = empty.filter((address) => needed.has(address));
+      if (missing.length === 0)
         return [
           {
             ...base,
@@ -109,14 +111,11 @@ export function sheetGridCheck(
             reason: `the sheet is ${shape} (${width} × ${height}); cells ${empty.join(", ")} are empty and kept as empty`,
           },
         ];
-      return empty.map((address) => {
-        const { index } = CORNER16_TABLE.find((cell) => cell.address === address)!;
-        return {
-          ...base,
-          passed: false,
-          reason: `cell ${address} (tile ${index}) is empty: no pixel at alpha ${threshold} or above`,
-        };
-      });
+      return missing.map((address) => ({
+        ...base,
+        passed: false,
+        reason: `cell ${address} is empty: no pixel at alpha ${threshold} or above`,
+      }));
     },
   };
 }
@@ -324,7 +323,7 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
           mediaType: "image/png",
           extension: "png",
           bytes: raster.encodePng(atlas),
-          fields: { ...sheet, terrains },
+          fields: { ...sheet, terrains, autotile: autotileOf(CORNER16_LAYOUT) },
         },
         qa: { passed: true, reasons: [] },
         prompt,

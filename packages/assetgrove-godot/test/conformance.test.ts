@@ -183,6 +183,7 @@ test("the entry passes the conformance suite, its presets building through the t
         layout: "corner-16",
         grid: { cellWidth: 8, cellHeight: 8, columns: 4, rows: 4, margin: 0, spacing: 0 },
         terrains: { lower: "dirt", upper: "grass" },
+        terrainMode: 1,
         tiles: corner16Tiles(),
       });
     else {
