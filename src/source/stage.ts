@@ -8,7 +8,8 @@ import { basename, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { isStripKind } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
-import { createRaster, encodePng, getPixel } from "../image/raster.ts";
+import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
+import { alphaThreshold } from "../style.ts";
 import type { Raster } from "../image/raster.ts";
 import { readBytes, readJson, loadProfile } from "../inputs.ts";
 import { licenseFields } from "../license.ts";
@@ -39,28 +40,6 @@ export interface StagedSource {
   runDir: string;
   candidate: StagedCandidate;
   editableSource: EditableSource;
-}
-
-/** The union box of pixels with any alpha, over a strip of `count` frames of `width` x `height`. */
-export function visibleUnion(strip: Raster, count: number, width: number, height: number) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -1;
-  let maxY = -1;
-  for (let i = 0; i < count; i++) {
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (getPixel(strip, i * width + x, y)[3] === 0) continue;
-        minX = Math.min(minX, x);
-        minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
-      }
-    }
-  }
-  if (maxX < 0) return undefined;
-  const box: Box = { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
-  return box;
 }
 
 export async function stageSource(options: StageSourceOptions): Promise<StagedSource> {
@@ -104,7 +83,12 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
         (y * strip.width + i * width) * 4,
       );
   });
-  const bounds = visibleUnion(strip, frames.length, width, height);
+  const bounds = stripBounds(
+    strip,
+    { width, height },
+    frames.length,
+    alphaThreshold(profile.value.style),
+  );
   if (!bounds) throw new InputError(`${options.source} has no visible pixel in ${family}`);
 
   const declaration =

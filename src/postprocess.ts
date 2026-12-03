@@ -1,5 +1,13 @@
 import type { Box, Point, Rgb, Size } from "./types.ts";
-import { createRaster, getPixel, opaqueBox, parseHex, setPixel, toHex } from "./image/raster.ts";
+import {
+  createRaster,
+  getPixel,
+  opaqueBox,
+  parseHex,
+  setPixel,
+  stripBounds,
+  toHex,
+} from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { matteFigure } from "./sheet/matte.ts";
 import { wholeImageFigure } from "./sheet/slice.ts";
@@ -21,10 +29,16 @@ export interface PostprocessOptions {
   backgroundTolerance?: number;
   /** Pixels kept free around the subject inside the frame. Default 1. */
   margin?: number;
+  /**
+   * The alpha at or above which a pixel is the figure: measured for the crop and the bounds, and
+   * the least a pixel needs to be drawn. Default 1, an unstyled profile's `style.alpha.threshold`.
+   */
+  alphaThreshold?: number;
 }
 
 export interface Processed {
   strip: Raster;
+  /** The figure's box within a frame, over every frame, in frame coordinates ({@link stripBounds}). */
   bounds: Box;
   /** Bible colours actually used, in bible order. */
   palette: string[];
@@ -201,6 +215,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   const { frame, frameCount, anchor } = options;
   const tolerance = options.backgroundTolerance ?? STAGE_BACKGROUND_TOLERANCE;
   const margin = options.margin ?? 1;
+  const threshold = options.alphaThreshold ?? 1;
   if (frames.length !== frameCount) {
     throw new Error(`expected ${frameCount} frames but got ${frames.length}`);
   }
@@ -210,7 +225,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   const matted = frames.map((f) => toTrueAlpha(f, tolerance));
   const keyed = matted.map((m) => m.image);
   const boxes = keyed.map((f, i) => {
-    const box = opaqueBox(f);
+    const box = opaqueBox(f, undefined, threshold);
     if (!box) throw new Error(`frame ${i} has no subject after background removal`);
     return box;
   });
@@ -223,7 +238,6 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
 
   const strip = createRaster(frame.width * frameCount, frame.height);
   const used = new Set<number>();
-  let union: Box | undefined;
 
   keyed.forEach((src, i) => {
     const box = boxes[i] as Box;
@@ -236,7 +250,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
     for (let y = 0; y < dh; y++) {
       for (let x = 0; x < dw; x++) {
         const px = getPixel(scaled, x, y);
-        if (px[3] === 0) continue;
+        if (px[3] < threshold) continue;
         let bestIdx = 0;
         let bestDist = Infinity;
         palette.forEach((p: Rgb, idx) => {
@@ -253,24 +267,13 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
         setPixel(strip, i * frame.width + ox + x, oy + y, [...(palette[bestIdx] as Rgb), 255]);
       }
     }
-    const placed = opaqueBox(strip, { x: i * frame.width, y: 0, ...frame });
-    if (!placed) throw new Error(`frame ${i} has no subject after scaling`);
-    if (!union) union = placed;
-    else {
-      const x = Math.min(union.x, placed.x);
-      const y = Math.min(union.y, placed.y);
-      union = {
-        x,
-        y,
-        width: Math.max(union.x + union.width, placed.x + placed.width) - x,
-        height: Math.max(union.y + union.height, placed.y + placed.height) - y,
-      };
-    }
+    if (!opaqueBox(strip, { x: i * frame.width, y: 0, ...frame }, threshold))
+      throw new Error(`frame ${i} has no subject after scaling`);
   });
 
   return {
     strip,
-    bounds: union as Box,
+    bounds: stripBounds(strip, frame, frameCount, threshold) as Box,
     palette: options.palette
       .map((_hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
       .filter((p) => used.has(p.idx))
@@ -316,7 +319,8 @@ export function styleFrames(
   const backgrounds = figures.map((figure) =>
     figure.crop.data.every((v, i) => i % 4 !== 3 || v === 255) ? toHex(figure.background) : null,
   );
-  const boxes = cleaned.map((f) => opaqueBox(f));
+  const threshold = style.alpha.threshold;
+  const boxes = cleaned.map((f) => opaqueBox(f, undefined, threshold));
   if (boxes.some((box) => !box)) return undefined;
   const found = boxes as Box[];
   const scale = Math.min(
@@ -349,7 +353,8 @@ export function styleFrames(
       for (let x = 0; x < width; x++)
         setPixel(strip, f * frame.width + ox + x, oy + y, getPixel(item.raster, x, y));
   });
-  const bounds = opaqueBox(strip);
+  // In frame coordinates, at the style's threshold (#734).
+  const bounds = stripBounds(strip, frame, frames.length, threshold);
   if (!bounds) return undefined;
   return { strip, bounds, step: styled.step, backgrounds };
 }

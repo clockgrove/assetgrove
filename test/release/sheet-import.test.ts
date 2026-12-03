@@ -9,7 +9,8 @@ import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { ImageRequest, VisionRequest } from "../../src/gateway/provider.ts";
-import { createRaster, decodePng, encodePng, getPixel } from "../../src/image/raster.ts";
+import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
+import { resolveStyle } from "../../src/style.ts";
 import { ProviderError } from "../../src/errors.ts";
 import type { IdentityRecord } from "../../src/identity.ts";
 import { loadBibleInputs, sha256 } from "../../src/request.ts";
@@ -18,6 +19,7 @@ import { generateSheet, motionLines, sheetBrief } from "../../src/sheet/generate
 import { templateFor, templatesFor } from "../../src/animation/templates.ts";
 import { SliceError } from "../../src/sheet/slice.ts";
 import {
+  familyHandoff,
   GROUPING_FILE,
   importSheet,
   readImport,
@@ -27,6 +29,7 @@ import {
 import { importTargets, runAnimationQa } from "../../src/animation/commands.ts";
 import { formatReport } from "../../src/animation/run.ts";
 import { jitterOf } from "../../src/sheet/register.ts";
+import type { ImportRecord } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { AssetSpec, FrameProvenance, TargetProfile } from "../../src/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -925,4 +928,28 @@ test("an import proposes facings, a mirror takes the opposite side, and write-fa
     ["walk-right", "walk", "east"],
     ["walk-left", "walk", "west"],
   ]);
+});
+
+test("an imported strip's bounds are in frame coordinates at the profile's alpha threshold", () => {
+  // Three 12x12 frames whose figure moves, and a faint pixel (alpha 50) under the threshold of 100.
+  const strip = createRaster(36, 12);
+  const boxes = [
+    { x: 4, y: 8, width: 4, height: 4 },
+    { x: 1, y: 6, width: 10, height: 6 },
+    { x: 5, y: 2, width: 2, height: 10 },
+  ];
+  boxes.forEach((box, i) => {
+    for (let y = box.y; y < box.y + box.height; y++)
+      for (let x = box.x; x < box.x + box.width; x++)
+        setPixel(strip, i * 12 + x, y, [200, 50, 50, 255]);
+  });
+  setPixel(strip, 0, 0, [200, 50, 50, 50]);
+  const record = {
+    assetId: "mover",
+    frame: { width: 12, height: 12 },
+    anchor: { x: 6, y: 11 },
+    style: resolveStyle({ alpha: { mode: "soft", threshold: 100 } }),
+  } as ImportRecord;
+  const { fields } = familyHandoff(record, "walk", strip, 3, 0);
+  assert.deepEqual(fields["bounds"], { x: 1, y: 2, width: 10, height: 10 });
 });

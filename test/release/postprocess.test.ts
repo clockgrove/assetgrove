@@ -9,7 +9,14 @@ import {
   toHex,
 } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
-import { isCutOut, overContrast, postprocessFrames, sideBySide } from "../../src/postprocess.ts";
+import {
+  isCutOut,
+  overContrast,
+  postprocessFrames,
+  sideBySide,
+  styleFrames,
+} from "../../src/postprocess.ts";
+import { resolveStyle } from "../../src/style.ts";
 
 const palette = ["#202020", "#d03030", "#30a040", "#f0f0f0"];
 const frame = { width: 16, height: 16 };
@@ -195,4 +202,46 @@ test("a cut-out is shown over the colour farthest from its own", () => {
   const strip = sideBySide([cut, cut]);
   assert.equal(strip.width, 4);
   assert.deepEqual(getPixel(strip, 2, 0), [250, 250, 250, 255]);
+});
+
+/**
+ * Three cut-out 12x12 frames whose figures differ in size, so each lands elsewhere in its frame
+ * (scale 1, feet on the anchor), and a faint pixel at alpha 50 in frame 0 below a threshold of 100.
+ */
+function movingFrames(): Raster[] {
+  return [
+    { width: 4, height: 4 },
+    { width: 10, height: 6 },
+    { width: 2, height: 10 },
+  ].map(({ width, height }, i) => {
+    const r = createRaster(12, 12);
+    for (let y = 1; y < 1 + height; y++)
+      for (let x = 1; x < 1 + width; x++) setPixel(r, x, y, [200, 50, 50, 255]);
+    if (i === 0) setPixel(r, 11, 0, [200, 50, 50, 50]);
+    return r;
+  });
+}
+// Frame 0 at x 4..7, y 8..11; frame 1 at x 1..10, y 6..11; frame 2 at x 5..6, y 2..11.
+const movingBounds = { x: 1, y: 2, width: 10, height: 10 };
+const movingFrame = { width: 12, height: 12 };
+
+test("styleFrames: bounds are in frame coordinates at the style's alpha threshold", () => {
+  const out = styleFrames(movingFrames(), {
+    frame: movingFrame,
+    anchor: { x: 6, y: 11 },
+    style: resolveStyle({ alpha: { mode: "soft", threshold: 100 } }),
+  });
+  assert.ok(out);
+  assert.deepEqual(out.bounds, movingBounds);
+});
+
+test("postprocessFrames: bounds are in frame coordinates at the alpha threshold", () => {
+  const out = postprocessFrames(movingFrames(), {
+    frame: movingFrame,
+    frameCount: 3,
+    anchor: { x: 6, y: 11 },
+    palette,
+    alphaThreshold: 100,
+  });
+  assert.deepEqual(out.bounds, movingBounds);
 });
