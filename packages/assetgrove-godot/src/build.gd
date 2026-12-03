@@ -470,7 +470,7 @@ func _build_tile_set(input: Dictionary) -> Dictionary:
 		var animation: Dictionary = wanted[coords]["animation"]
 		if not source.has_tile(coords):
 			source.create_tile(coords)
-		source.set_tile_animation_columns(coords, 0)
+		source.set_tile_animation_columns(coords, int(animation["columns"]))
 		source.set_tile_animation_separation(coords, Vector2i.ZERO)
 		source.set_tile_animation_speed(coords, 1.0)
 		source.set_tile_animation_frames_count(coords, int(animation["frames"]))
@@ -506,8 +506,17 @@ func _frame_owner(wanted: Dictionary, coords: Vector2i) -> Vector2i:
 		var animation = wanted[base].get("animation")
 		if animation == null:
 			continue
-		var offset: int = coords.x - base.x
-		if coords.y == base.y and offset > 0 and offset < int(animation["frames"]):
+		var width: int = int(animation["columns"])
+		if width == 0:
+			width = int(animation["frames"])
+		var offset := Vector2i(coords.x - base.x, coords.y - base.y)
+		var frame: int = offset.y * width + offset.x
+		if (
+			offset.x >= 0
+			and offset.x < width
+			and frame > 0
+			and frame < int(animation["frames"])
+		):
 			return base
 	return Vector2i(-1, -1)
 
@@ -636,6 +645,8 @@ func _reload_tile_set(
 			continue
 		if not animation.has("duration"):
 			continue
+		if source.get_tile_animation_columns(coords) != int(animation["columns"]):
+			_fail("%s loaded back the tile at %s with %d animation columns, not %d" % [path, coords, source.get_tile_animation_columns(coords), int(animation["columns"])])
 		for i in count:
 			var duration := source.get_tile_animation_frame_duration(coords, i)
 			if not is_equal_approx(duration, float(animation["duration"])):

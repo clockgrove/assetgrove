@@ -608,11 +608,11 @@ func _initialize():
   );
 });
 
-test("an animated tile loads back from the TileSet with its frames and frame time", (t) => {
+test("an animated tile loads back from the TileSet with its frames, wrapped onto the next row, and frame time", (t) => {
   if (!usable) return t.skip(SKIP!);
-  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 2, rows: 2, margin: 0, spacing: 0 };
   const tiles = animatedTiles(gridTiles(grid), [
-    { frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 },
+    { frames: ["r0c0", "r0c1", "r1c0"], durationMs: 150 },
   ]);
   const { scratch, run, result } = buildInScratch(
     "animated",
@@ -625,11 +625,13 @@ test("an animated tile loads back from the TileSet with its frames and frame tim
     "res://water.tres",
     `\tprint("TILES ", source.get_tiles_count())
 \tprint("FRAMES ", source.get_tile_animation_frames_count(Vector2i(0, 0)))
+\tprint("COLUMNS ", source.get_tile_animation_columns(Vector2i(0, 0)))
 \tfor i in source.get_tile_animation_frames_count(Vector2i(0, 0)):
 \t\tprint("DURATION ", source.get_tile_animation_frame_duration(Vector2i(0, 0), i))`,
   );
   assert.match(out, /^TILES 2$/m);
   assert.match(out, /^FRAMES 3$/m);
+  assert.match(out, /^COLUMNS 2$/m);
   // Godot keeps a frame time as a 32-bit float.
   assert.deepEqual(
     [...out.matchAll(/^DURATION (.*)$/gm)].map((m) => Number(m[1]).toFixed(6)),
@@ -637,44 +639,56 @@ test("an animated tile loads back from the TileSet with its frames and frame tim
   );
 });
 
-test("a re-hand-off changes no animation the sheet does not declare: frame cells holding tiles, and an animation the sheet drops, are conflicts", (t) => {
+const waterGrid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
+const waterAnimated = () =>
+  animatedTiles(gridTiles(waterGrid), [{ frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 }]);
+/** Builds the water sheet in the scratch project `name`; `existing` merges into the TileSet saved before. */
+const buildWater = (name: string, tiles: TileSetInput["tiles"], existing: boolean) =>
+  buildInScratch(
+    name,
+    {
+      resource: "res://water.tres",
+      layout: "none",
+      grid: waterGrid,
+      terrains: undefined,
+      tiles,
+      existing,
+    },
+    { "atlas.png": gridAtlas(waterGrid) },
+  );
+const waterTres = (name: string) => readFileSync(join(stage, name, "water.tres"), "utf8");
+
+test("a re-hand-off that declares an animation over an earlier hand-off's tiles on its frame cells is a conflict until they are deleted in Godot", (t) => {
   if (!usable) return t.skip(SKIP!);
-  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
-  const animated = animatedTiles(gridTiles(grid), [
-    { frames: ["r0c0", "r0c1", "r0c2"], durationMs: 150 },
-  ]);
-  const build = (tiles: TileSetInput["tiles"], existing: boolean) =>
-    buildInScratch(
-      "rehandoff",
-      { resource: "res://water.tres", layout: "none", grid, terrains: undefined, tiles, existing },
-      { "atlas.png": gridAtlas(grid) },
-    );
-  const tres = () => readFileSync(join(stage, "rehandoff", "water.tres"), "utf8");
   // An earlier hand-off made a plain tile on every cell; the animation's later frames hold two.
-  assert.equal(build(gridTiles(grid), false).result.ok, true);
-  const plain = tres();
-  const added = build(animated, true).result;
+  assert.equal(buildWater("frame-cells", gridTiles(waterGrid), false).result.ok, true);
+  const plain = waterTres("frame-cells");
   assert.deepEqual(
-    added.errors,
+    buildWater("frame-cells", waterAnimated(), true).result.errors,
     [1, 2].map((c) => `tile ${c},0 of res://water.tres is a frame of the animated tile at 0,0`),
   );
-  assert.equal(tres(), plain);
+  assert.equal(waterTres("frame-cells"), plain);
   // The developer deletes those tiles in Godot, as the README says; the hand-off then animates.
   readTileSet(
-    join(stage, "rehandoff"),
+    join(stage, "frame-cells"),
     "res://water.tres",
     `\tsource.remove_tile(Vector2i(1, 0))
 \tsource.remove_tile(Vector2i(2, 0))
 \tResourceSaver.save(ts, "res://water.tres")`,
   );
-  const { run, result } = build(animated, true);
+  const { run, result } = buildWater("frame-cells", waterAnimated(), true);
   assert.equal(result.ok, true, run.stdout + run.stderr);
-  // A sheet that no longer declares the animation never erases it.
-  const kept = tres();
-  assert.deepEqual(build(gridTiles(grid), true).result.errors, [
+});
+
+test("a re-hand-off of a sheet that no longer declares an animated tile's animation is a conflict and erases nothing", (t) => {
+  if (!usable) return t.skip(SKIP!);
+  const { run, result } = buildWater("dropped", waterAnimated(), false);
+  assert.equal(result.ok, true, run.stdout + run.stderr);
+  const kept = waterTres("dropped");
+  assert.deepEqual(buildWater("dropped", gridTiles(waterGrid), true).result.errors, [
     "tile 0,0 of res://water.tres is animated, and the sheet declares it a plain tile",
   ]);
-  assert.equal(tres(), kept);
+  assert.equal(waterTres("dropped"), kept);
 });
 
 test("a none sheet with non-square cells, margin and spacing builds a plain atlas with each tile on its cell", (t) => {

@@ -124,11 +124,11 @@ export interface TileInput {
   /** The terrain at each neighbour the layout's mode names (corners, sides or both). Only in a terrain layout. */
   peering?: Partial<Record<"n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", 0 | 1>>;
   /**
-   * An animated tile, on its first frame: the frames lie along the atlas row from this cell, so
-   * Godot gets one tile with `frames` frames of `duration` seconds each. The other frames' cells
-   * have no tile of their own.
+   * An animated tile, on its first frame: the frames lie left to right from this cell, wrapping
+   * onto the next row after `columns` frames (0: one row), so Godot gets one tile with `frames`
+   * frames of `duration` seconds each. The other frames' cells have no tile of their own.
    */
-  animation?: { frames: number; duration: number };
+  animation?: { frames: number; columns: number; duration: number };
 }
 
 /** What the build script reads to build a TileSet (`godot:tile-set`). */

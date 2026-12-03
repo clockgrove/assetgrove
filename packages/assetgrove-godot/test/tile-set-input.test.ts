@@ -144,16 +144,34 @@ test("an animated tile hands Godot one tile at its first frame with the frame co
     },
   );
   assert.deepEqual(input.tiles, [
-    { coords: [0, 0], animation: { frames: 3, duration: 0.15 } },
+    { coords: [0, 0], animation: { frames: 3, columns: 0, duration: 0.15 } },
     { coords: [3, 0] },
   ]);
 });
 
-test("an animated tile whose frames are not consecutive cells of one row, or not cell addresses, is refused as invalid input", async () => {
-  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 1, margin: 0, spacing: 0 };
+test("an animated tile whose frames run down a column or wrap onto the next row hands Godot that column count", async () => {
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 2, rows: 3, margin: 0, spacing: 0 };
+  for (const [frames, columns] of [
+    [["r0c0", "r1c0", "r2c0"], 1],
+    [["r0c0", "r0c1", "r1c0"], 2],
+  ] as const) {
+    const input = await handed(
+      { kind: "tiles:sheet", assetId: "water" },
+      { layout: "none", grid, path: "tiles/water.png", animations: [{ frames, durationMs: 150 }] },
+    );
+    assert.deepEqual(input.tiles[0], {
+      coords: [0, 0],
+      animation: { frames: 3, columns, duration: 0.15 },
+    });
+  }
+});
+
+test("an animated tile whose frames Godot cannot lay out from its first cell, or not cell addresses, is refused as invalid input", async () => {
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 2, margin: 0, spacing: 0 };
   // r0c01 is not the tiles pack's address of r0c1, so it cannot name that cell a second time.
   for (const animations of [
     [{ frames: ["r0c0", "r0c2"], durationMs: 150 }],
+    [{ frames: ["r0c1", "r1c0"], durationMs: 150 }],
     [
       { frames: ["r0c0", "r0c1"], durationMs: 150 },
       { frames: ["r0c01", "r0c02"], durationMs: 150 },
