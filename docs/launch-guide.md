@@ -125,9 +125,18 @@ The beetle is a contact sheet from an outside pack. [`beetle.origin.json`](examp
   "kind": "third-party",
   "evidence": "Synthetic example: the pack's page states the sheet was drawn by hand and is released under CC BY 4.0, crediting \"Example Artist\".",
   "source": "https://example.test/packs/garden-bugs/beetle-sheet.png",
-  "license": "CC-BY-4.0"
+  "license": "CC-BY-4.0",
+  "terms": {
+    "commercial": "yes",
+    "modification": "yes",
+    "redistribution": "yes",
+    "reference": "yes",
+    "wording": "Released under CC BY 4.0: you may share and adapt it for any purpose, even commercially, if you credit Example Artist."
+  }
 }
 ```
+
+Its `terms` are what a person read the licence to allow, beside the supplier's wording. Hand-off refuses an action they forbid or leave unstated ([sheet-import.md](sheet-import.md#supplier-terms)).
 
 ```sh
 assetgrove import --sheet art/beetle-sheet.png --profile .assetgrove/profile.json --asset beetle \
