@@ -15,6 +15,8 @@ import { cli, sampleProfile, tempProject } from "../../src/testing/index.ts";
 import { TEST_OPERATOR } from "../../src/testing/project.ts";
 
 const USER = "zq-machine-user-768";
+const HOME = "/zq-machine-home-768";
+const HOST = "zq-machine-host-768";
 
 async function* files(dir: string): AsyncGenerator<string> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -24,9 +26,10 @@ async function* files(dir: string): AsyncGenerator<string> {
   }
 }
 
-test("stage-source and pick write no OS user name; library check flags a provenance that holds it", async (t) => {
+test("stage-source and pick write no OS user name, home path or host name; library check flags a provenance that holds it", async (t) => {
   const real = os.userInfo();
-  mock.method(os, "userInfo", () => ({ ...real, username: USER }));
+  mock.method(os, "userInfo", () => ({ ...real, username: USER, homedir: HOME }));
+  mock.method(os, "hostname", () => HOST);
   syncBuiltinESMExports();
   t.after(() => {
     mock.restoreAll();
@@ -79,7 +82,8 @@ test("stage-source and pick write no OS user name; library check flags a provena
     let provenance: string | undefined;
     for await (const path of files(project.dir)) {
       const bytes = await readFile(path);
-      assert.equal(bytes.includes(USER), false, `${path} holds the OS user name`);
+      for (const held of [USER, HOME, HOST])
+        assert.equal(bytes.includes(held), false, `${path} holds ${held}`);
       if (path.endsWith(".provenance.json") && !path.startsWith(join(project.dir, "runs")))
         provenance ??= path;
     }
