@@ -131,6 +131,7 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
     asset: "lantern",
     card: "lantern.md",
     origin: "generated",
+    sourceType: "trainedAlgorithmicMedia",
     provider: "gateway",
     models: ["example/still-1"],
     license: "MIT",
@@ -160,6 +161,7 @@ test("the report lists each asset's origin, provider or supplier, licence, terms
     asset: "fern-idle",
     card: "fern-idle.md",
     origin: "third-party",
+    sourceType: "digitalCapture",
     provider: "Example Art Supply",
     models: [],
     license: "MIT",
@@ -382,6 +384,21 @@ test("library check rewrites per-licence counts a merge left short", async () =>
   });
 });
 
+test("an asset declared with a source type and no origin record lists what it was declared as", async () => {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-credits-")));
+  const uri = `http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia`;
+  const asset = creditsAsset(root, root, "mist", {
+    license: "MIT",
+    origin: { kind: "unknown", digitalSourceType: uri },
+  });
+  assert.equal(asset.origin, "unknown");
+  assert.equal(asset.sourceType, "algorithmicMedia");
+  const row = renderCreditsMarkdown(creditsReport("g", [asset])).split("\n");
+  assert.ok(row.some((l) => l.startsWith("| mist | unknown | algorithmicMedia |")));
+  const none = creditsAsset(root, root, "x", { origin: { kind: "unknown" } });
+  assert.equal(none.sourceType, null);
+});
+
 test("library check rewrites a report in the format v0.3.1 wrote", async () => {
   const t = await target();
   await t.handOff("idle", "walk-right");
@@ -403,4 +420,11 @@ test("library check rewrites a report in the format v0.3.1 wrote", async () => {
     problems: [],
     needsRebuild: ["credits.report.json", "credits.report.md"],
   });
+  const v2 = { format: "assetgrove-credits/2", game: json.game, credits: [], assets: [] };
+  await writeFile(join(t.root, "assets", "credits.report.json"), JSON.stringify(v2));
+  await writeFile(
+    join(t.root, "assets", "credits.report.md"),
+    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage | Creator |\n",
+  );
+  assert.deepEqual((await check(t)).needsRebuild, ["credits.report.json", "credits.report.md"]);
 });

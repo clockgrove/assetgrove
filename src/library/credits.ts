@@ -22,9 +22,9 @@ import type { FoundCard, LibraryConfig } from "./write.ts";
 
 export const CREDITS_JSON = "credits.report.json";
 export const CREDITS_MD = "credits.report.md";
-export const CREDITS_FORMAT = "assetgrove-credits/2";
-/** The format v0.3.1 wrote (#701): a committed one is rewritten, not reported (`library check`). */
-export const CREDITS_FORMAT_V1 = "assetgrove-credits/1";
+export const CREDITS_FORMAT = "assetgrove-credits/3";
+/** The formats earlier Assetgrove wrote (/1 in v0.3.1): a committed one is rewritten, not reported (`library check`). */
+export const OLDER_CREDITS_FORMATS = ["assetgrove-credits/1", "assetgrove-credits/2"];
 
 /** What a provider grants for the output of one or more of an asset's calls. */
 export interface CreditsGrant {
@@ -74,6 +74,8 @@ export interface CreditsAsset {
   /** The card, relative to the library root with `/`. */
   card: string;
   origin: "generated" | "human-made" | "third-party" | "unknown";
+  /** The IPTC code the card declares as the digital source type (`algorithmicMedia`); null when none or "undeclared". */
+  sourceType: string | null;
   /** The provider of a generated asset's route, else the origin's source; null when none is recorded. */
   provider: string | null;
   /** The models a generated asset's provenance records. */
@@ -207,6 +209,7 @@ export function creditsAsset(
       : kind === "human-made" || kind === "third-party"
         ? kind
         : "unknown",
+    sourceType: sourceTypeCode(origin?.digitalSourceType),
     provider,
     models: generated ? distinct(models).sort(compare) : [],
     license: String(data["license"] ?? ""),
@@ -245,6 +248,11 @@ export function creditsAsset(
     sha256: storage === "public" ? (text(lock?.sha256) ?? null) : null,
     animationFamily: text(data["animationFamily"]) ?? null,
   };
+}
+
+function sourceTypeCode(value: string | undefined): string | null {
+  const code = value?.split("/").at(-1);
+  return code === undefined || code === "" || code === "undeclared" ? null : code;
 }
 
 /**
@@ -363,13 +371,14 @@ export function renderCreditsMarkdown(report: CreditsReport): string {
     "",
     "## Assets",
     "",
-    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage | Creator | Tool | Review | Family | SHA-256 |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Asset | Origin | Source type | Provider or supplier | Licence | Terms | Attribution | Storage | Creator | Tool | Review | Family | SHA-256 |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...report.assets.map((a) =>
       [
         "",
         cell(a.card.slice(0, -".md".length)),
         a.origin,
+        cell(a.sourceType ?? ""),
         cell([a.provider ?? "", ...a.models].filter((v) => v !== "").join(", ")),
         cell(a.license),
         cell(termsText(a)),
@@ -433,20 +442,25 @@ export function staleCreditsAssets(committed: string, current: CreditsReport): s
 }
 
 /**
- * Whether a committed report is one an earlier Assetgrove wrote: an `assetgrove-credits/1` JSON, or a
- * Markdown whose Assets table has v0.3.1's columns. `library check` lists it to be rewritten.
+ * Whether a committed report is one an earlier Assetgrove wrote: an `assetgrove-credits/1` or `/2` JSON, or a
+ * Markdown whose Assets table has an earlier version's columns. `library check` lists it to be rewritten.
  */
 export function olderCreditsReport(committed: string, json: boolean): boolean {
-  if (!json) return committed.replace(/\r\n/g, "\n").split("\n").includes(V1_HEADER);
+  if (!json)
+    return committed
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .some((l) => l.startsWith(OLDER_HEADER));
   try {
-    return (JSON.parse(committed) as { format?: unknown })?.format === CREDITS_FORMAT_V1;
+    const { format } = JSON.parse(committed) as { format?: string };
+    return OLDER_CREDITS_FORMATS.includes(format as string);
   } catch {
     return false;
   }
 }
 
-const V1_HEADER =
-  "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage |";
+/** What the Assets headers of /1 and /2 start with: both have Provider right after Origin; /3 has Source type there. */
+const OLDER_HEADER = "| Asset | Origin | Provider or supplier |";
 
 /**
  * Whether a committed report differs from the current one only in its counts per licence, which

@@ -1,0 +1,182 @@
+/**
+ * A still the developer already has (#755): a PNG, a JPEG and a WebP staged with `stage-source`
+ * with no provider and no key, picked with one `pick --batch` confirmation, handed off through the
+ * `manifest` and `atlas-pack` presets, passed by `atlas check` and credited with their declared
+ * source type and origin.
+ */
+import "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import jpeg from "jpeg-js";
+import { BLOCK } from "../../src/gitlfs.ts";
+import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
+import { encodeWebpLossless } from "../../src/image/webp.ts";
+import { sha256 } from "../../src/request.ts";
+import { sampleProfile, tempProject } from "../../src/testing/index.ts";
+import type { TempProject } from "../../src/testing/index.ts";
+import type { TargetProfile } from "../../src/types.ts";
+
+/** An 8x8 still: a square of one colour on a transparent ground (opaque for a JPEG). */
+function still(colour: [number, number, number], opaque = false) {
+  const r = createRaster(8, 8);
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      const inside = x >= 2 && x < 6 && y >= 2 && y < 8;
+      if (inside) setPixel(r, x, y, [...colour, 255]);
+      else if (opaque) setPixel(r, x, y, [255, 255, 255, 255]);
+    }
+  return r;
+}
+
+const FILES = {
+  crate: { file: "crate.png", bytes: () => encodePng(still([200, 40, 40])) },
+  barrel: {
+    file: "barrel.jpg",
+    bytes: () => {
+      const r = still([40, 200, 40], true);
+      return new Uint8Array(jpeg.encode({ ...r, data: Buffer.from(r.data) }, 100).data);
+    },
+  },
+  lamp: { file: "lamp.webp", bytes: () => encodeWebpLossless(still([40, 40, 200])) },
+} as const;
+
+const ATLAS = [
+  { preset: "manifest" },
+  { preset: "atlas-pack", options: { maxSize: 64, formats: ["png"] } },
+];
+
+async function setup(project: TempProject, handoff: unknown[] = ATLAS) {
+  // No provider is configured, so any model call would fail; nothing reads a key.
+  project.writeSettings({ providers: {} });
+  await writeFile(join(project.dir, ".gitattributes"), BLOCK);
+  const profilePath = join(project.dir, "profile.json");
+  await writeFile(
+    profilePath,
+    JSON.stringify(
+      sampleProfile({
+        validator: undefined,
+        handoff: handoff as TargetProfile["handoff"],
+      }),
+    ),
+  );
+  const stage = async (id: keyof typeof FILES, extra: string[] = [], bytes?: Uint8Array) => {
+    const file = join(project.dir, FILES[id].file);
+    await writeFile(file, bytes ?? FILES[id].bytes());
+    const specPath = join(project.dir, `${id}.json`);
+    await writeFile(specPath, JSON.stringify({ kind: "still", assetId: id }));
+    return project.cli([
+      ...["stage-source", "--source", file, "--spec", specPath, "--profile", profilePath],
+      ...["--runs", join(project.dir, "runs"), "--json", ...extra],
+    ]);
+  };
+  return { profilePath, stage };
+}
+
+test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off through manifest and atlas-pack, pass atlas check and are credited with their declared origin", async () => {
+  const project = tempProject();
+  try {
+    const { profilePath, stage } = await setup(project);
+    const origin = join(project.dir, "origin.json");
+    await writeFile(
+      origin,
+      JSON.stringify({ kind: "human-made", evidence: "drawn in a paint tool" }),
+    );
+    const runs: string[] = [];
+    for (const [id, extra] of [
+      ["crate", ["--digital-source-type", "algorithmicMedia"]],
+      ["barrel", ["--digital-source-type", "algorithmicMedia"]],
+      ["lamp", ["--digital-source-type", "digitalCreation", "--origin", origin]],
+    ] as const) {
+      const r = await stage(id, [...extra]);
+      assert.equal(r.code, 0, r.stdout + r.stderr);
+      const runDir = r.json?.["runDir"] as string;
+      const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+      const [c] = run.candidates;
+      assert.equal(run.spentUsd, 0);
+      assert.deepEqual(c.provenance.calls, []);
+      const source = new Uint8Array(await readFile(join(project.dir, FILES[id].file)));
+      assert.equal(c.provenance.sourceFile.sha256, sha256(source));
+      // The pixels are staged as drawn (a JPEG's as it decodes).
+      const staged = decodeImage(new Uint8Array(await readFile(join(runDir, "c1.png"))));
+      const want = id === "lamp" ? still([40, 40, 200]) : decodeImage(source);
+      assert.deepEqual([...staged.data], [...want.data]);
+      runs.push(runDir);
+    }
+
+    for (const run of runs) {
+      const picked = await project.cli([
+        ...["pick", "--run", run, "--candidate", "c1", "--target", project.dir, "--json"],
+      ]);
+      assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+    }
+    const manifest = JSON.parse(
+      await readFile(join(project.dir, "assets", "manifests", "crate.json"), "utf8"),
+    );
+    assert.equal(manifest.assetId, "crate");
+
+    const check = await project.cli([
+      ...["atlas", "check", "--target", project.dir, "--profile", profilePath, "--json"],
+    ]);
+    assert.equal(check.code, 0, check.stdout + check.stderr);
+    assert.deepEqual(check.json?.["sprites"], ["barrel", "crate", "lamp"]);
+
+    const credits = JSON.parse(
+      await readFile(join(project.dir, "assets", "credits.report.json"), "utf8"),
+    );
+    const by = Object.fromEntries(
+      credits.assets.map((a: Record<string, unknown>) => [a["asset"], a]),
+    );
+    assert.deepEqual(
+      ["crate", "barrel", "lamp"].map((id) => [by[id].origin, by[id].sourceType]),
+      [
+        ["unknown", "algorithmicMedia"],
+        ["unknown", "algorithmicMedia"],
+        ["human-made", "digitalCreation"],
+      ],
+    );
+  } finally {
+    project.close();
+  }
+});
+
+test("a still not at the profile's frame size, or with no visible pixel, exits 2", async () => {
+  const project = tempProject();
+  try {
+    const { stage } = await setup(project);
+    assert.equal((await stage("crate", [], encodePng(createRaster(8, 9)))).code, 2);
+    const blank = await stage("crate", [], encodePng(createRaster(8, 8)));
+    assert.equal(blank.code, 2);
+    assert.equal((blank.json?.["error"] as { code?: string } | undefined)?.code, "invalid_input");
+  } finally {
+    project.close();
+  }
+});
+
+test("several staged stills pick with one confirmation through pick --batch", async () => {
+  const project = tempProject();
+  try {
+    const { stage } = await setup(project, [{ preset: "manifest" }]);
+    const entries = [];
+    for (const id of ["crate", "lamp"] as const) {
+      const r = await stage(id, ["--digital-source-type", "algorithmicMedia"]);
+      assert.equal(r.code, 0, r.stdout + r.stderr);
+      entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
+    }
+    const batch = join(project.dir, "batch.json");
+    await writeFile(batch, JSON.stringify(entries));
+    const picked = await project.cli(["pick", "--batch", batch, "--json"]);
+    assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+    const confirmations = await Promise.all(
+      ["crate", "lamp"].map(async (id) => {
+        const file = join(project.dir, "assets", `${id}.png.provenance.json`);
+        return JSON.parse(await readFile(file, "utf8")).confirmation;
+      }),
+    );
+    assert.ok(confirmations[0]);
+    assert.deepEqual(confirmations[1], confirmations[0]);
+  } finally {
+    project.close();
+  }
+});

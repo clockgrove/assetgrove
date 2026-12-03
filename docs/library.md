@@ -258,11 +258,12 @@ Each line is rendered from an annotation carrying `ag:action` (other than `resol
 
 ## Credits report
 
-Every library has a credits report at its root: `credits.report.json` (format `assetgrove-credits/2`) and `credits.report.md`, the same content as a Credits list, a Licences list and an Assets table (`src/library/credits.ts`). It is built from each card's machine fields and the provenance record the card names, never from developer settings. It has no timestamp: the same records give the same bytes.
+Every library has a credits report at its root: `credits.report.json` (format `assetgrove-credits/3`) and `credits.report.md`, the same content as a Credits list, a Licences list and an Assets table (`src/library/credits.ts`). It is built from each card's machine fields and the provenance record the card names, never from developer settings. It has no timestamp: the same records give the same bytes.
 
 `credits.report.json` holds `game`, `credits` (every required credit line, sorted, each once), `licenses` (`[{license, assets}]`: how many assets each declared licence covers, sorted by licence; `""` for a card that declares none) and `assets`, one entry per card sorted by card path:
 
 - `asset`, `card` and `origin` (`generated`, `human-made`, `third-party` or `unknown`): a card classified `ai-generated` is `generated` whatever was declared, as an AI source type outranks a declaration ([sheet-import.md](sheet-import.md#declared-origins)); otherwise the declared kind, then the classification;
+- `sourceType`: the IPTC code the card's origin declares as its digital source type (`algorithmicMedia`, `digitalCreation`), whether stored as the full IPTC URI or the bare code; null when none is declared or it is `undeclared`. An asset whose `origin` is `unknown` is still listed with what it was declared as;
 - `provider` (a generated asset's route provider id, else the origin's `source`; null when there is none) and `models`;
 - `license` (the card's declared licence);
 - `grants` (each distinct provider grant of its calls: `license`, `plan`, `commercial`, `relabel`);
@@ -279,7 +280,7 @@ The Markdown's Assets table has a column for each. A restricted asset lists only
 
 A pick, `write-families`, `library adopt` (inside its undo journal), `storage set` and each review or card action (approve, reject, request change, answer, card edit, describe) rewrite the report; `library rebuild` rebuilds it. There is no command that removes an asset. After a person removes an asset's files, `library check` names it and `library rebuild` drops it.
 
-`library check` lists a missing report under `needsRebuild`, which is not a problem; so is a JSON file that holds the same report in another layout, a report an earlier Assetgrove wrote (`assetgrove-credits/1` and its Markdown), and one whose entries are current but whose licence counts are not (two branches that each add an asset under the same licence). Each asset whose entry differs (added, removed or changed) is a problem `{file: "credits.report.json", code: "credits_stale", reference: <asset id>}`. A `credits.report.md` whose table rows differ gives `credits_stale` on `credits.report.md`, naming each asset row that differs; it has no reference when only other text differs. A `credits.report.json` that is not a report is `credits_invalid`. Line endings are ignored.
+`library check` lists a missing report under `needsRebuild`, which is not a problem; so is a JSON file that holds the same report in another layout, a report an earlier Assetgrove wrote (`assetgrove-credits/1` or `/2` and their Markdown), and one whose entries are current but whose licence counts are not (two branches that each add an asset under the same licence). Each asset whose entry differs (added, removed or changed) is a problem `{file: "credits.report.json", code: "credits_stale", reference: <asset id>}`. A `credits.report.md` whose table rows differ gives `credits_stale` on `credits.report.md`, naming each asset row that differs; it has no reference when only other text differs. A `credits.report.json` that is not a report is `credits_invalid`. Line endings are ignored.
 
 ## Writes
 
