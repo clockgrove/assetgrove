@@ -490,7 +490,7 @@ A human runs pick; agents never do.`,
         },
         request.summary,
       );
-    const labelled = await confirmedLabels(args, ctx.extensions ?? CORE_REGISTRY);
+    const labelled = await confirmedLabels(args, request, ctx.extensions ?? CORE_REGISTRY);
     if (args.duplicate === "exit")
       return {
         exitCode: 0,
@@ -561,22 +561,26 @@ A human runs pick; agents never do.`,
 });
 
 /**
- * The output fields the labels a pick names become, as the picked candidate's kind checks them
+ * The output fields the labels a pick request holds become, as the picked candidate's kind checks them
  * (`confirmLabels`) against the candidate and the tile kinds that hold for the target; undefined
  * when the pick names none.
  */
 async function confirmedLabels(
   args: PickArgs,
+  request: KindRequest,
   registry: ExtensionRegistry,
 ): Promise<Record<string, unknown> | undefined> {
-  if (args.labels === undefined) return undefined;
+  const named = request.body["labels"] as { labels: unknown } | undefined;
+  if (named === undefined) return undefined;
   const run = await readRun(resolve(args.run));
   const candidate = run.candidates.find((c) => c.id === args.candidate);
   const kind = registry.kinds.find((k) => k.kind === run.spec.kind);
-  if (candidate === undefined) return undefined;
+  if (candidate === undefined)
+    throw new InputError(`"${args.candidate}" is not a QA-passing candidate of run ${run.runId}`);
   if (kind?.confirmLabels === undefined)
     throw new InputError(`kind ${run.spec.kind} takes no labels at pick`);
-  const { labels } = await readLabels(args.labels);
+  // The labels as the request holds them, so the hand-off gets exactly what the person confirms.
+  const { labels } = named;
   return kind.confirmLabels({
     fields: candidate.fields ?? {},
     labels,

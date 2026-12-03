@@ -464,10 +464,11 @@ ambiguous aliases and duplicate names are collisions and block writes.
 
 The file may also list `tileKinds`, the kinds a tile can be labelled with:
 `"tileKinds": ["ground", "wall", "object", "water"]`. Without it, those four
-are the kinds. A list is not empty and names no kind twice. `import`, which takes
-no target, reads the kinds from the nearest `.assetgrove/labels.json` at or above
-the directory of its `--profile`: keep the profile inside the project, since a
-profile outside it gets the default four.
+are the kinds. A list is not empty and names no kind twice. `import` and `stage`,
+which take no target, read the kinds from the nearest `.assetgrove/labels.json` at
+or above the directory of their `--profile`: keep the profile inside the project,
+since a profile outside it gets the default four. `pick --labels` checks the
+labels against the kinds that hold for its `--target`.
 
 `assetgrove library labels --target <project>` (MCP `library_labels`) defaults to
 a dry run; `--dry-run` is also explicit. It lists mappings, collisions, unknown
