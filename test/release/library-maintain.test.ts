@@ -255,13 +255,15 @@ test("two branches that each pick a different asset merge their index and log li
   git(l.target, "merge", "-q", "--no-edit", "lamp");
   const checked = await l.lib("check");
   assert.equal(checked.code, 0, checked.stdout + checked.stderr);
-  assert.deepEqual(doc(checked)["needsRebuild"], ["log.md"]);
+  // Each branch counted one asset under its licence; the merged entries are current.
+  const shortCounts = ["log.md", "credits.report.json", "credits.report.md"];
+  assert.deepEqual(doc(checked)["needsRebuild"], shortCounts);
   const merged = await projections(l);
   assert.match(merged["index.md"]!, /lamp/);
   assert.match(merged["index.md"]!, /torch/);
   const rebuilt = await l.lib("rebuild");
   assert.equal(rebuilt.code, 0, rebuilt.stdout + rebuilt.stderr);
-  assert.deepEqual(doc(rebuilt)["rebuilt"], ["log.md"]);
+  assert.deepEqual(doc(rebuilt)["rebuilt"], shortCounts);
   assert.deepEqual(doc(await l.lib("check"))["needsRebuild"], []);
   assert.deepEqual(doc(await l.lib("rebuild"))["rebuilt"], []);
 });
@@ -654,6 +656,8 @@ test("library check reports a character that lacks a facing its profile requires
     const extra = `animationFamily: ${id}\naction: walk\nfacing: ${facing}\n`;
     await writeFile(card, (await text(card)).replace(/^(kind: .*\n)/m, `$1${extra}`));
   }
+  // The credits report lists each card's animation family.
+  assert.equal((await l.lib("rebuild")).code, 0);
   const profile = doc({ stdout: await text(l.profile) } as Result);
   profile["animation"] = { facings: { set: "four", actions: ["walk"] } };
   await writeFile(l.profile, JSON.stringify(profile));
