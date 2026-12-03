@@ -157,6 +157,20 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
   }
   // The ground point sits on the horizontal centre and the bottom edge of its pixel, so a base on
   // the ground plane ends on a pixel boundary.
+  const anchor = spec.value.anchor as unknown;
+  if (
+    anchor !== undefined &&
+    !(
+      typeof anchor === "object" &&
+      anchor !== null &&
+      Number.isSafeInteger((anchor as Point).x) &&
+      Number.isSafeInteger((anchor as Point).y)
+    )
+  ) {
+    throw new InputError(
+      `the spec's anchor must be a pixel, {"x": <integer>, "y": <integer>}; got ${JSON.stringify(anchor)}`,
+    );
+  }
   const groundPoint: Point = spec.value.anchor ?? {
     x: Math.round(width / 2 - 0.5 - (minX + maxX) / 2),
     y: Math.round(height / 2 - 1 - (minY + maxY) / 2),

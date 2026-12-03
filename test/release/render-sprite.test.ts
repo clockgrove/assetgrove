@@ -68,6 +68,34 @@ test("render-sprite refuses an invalid camera", async () => {
   }
 });
 
+test("render-sprite refuses an anchor that is not a pixel", async () => {
+  const project = tempProject();
+  try {
+    const bad = await setup({ spec: { anchor: { x: 15.5, y: 34.25 } } });
+    const result = await project.cli(renderArgs(bad));
+    assert.equal(result.code, 2);
+    assert.match(result.stdout + result.stderr, /anchor must be a pixel/);
+  } finally {
+    project.close();
+  }
+});
+
+test("the profile's light reaches the render", async () => {
+  const project = tempProject();
+  try {
+    const lit = (light: Record<string, unknown>) =>
+      setup({ camera: { ...CAMERA, yawDeg: 30, elevationDeg: 30, light } });
+    const a = await lit({ direction: [1, 1, 1], ambient: 0.2 });
+    const b = await lit({ direction: [-1, 1, 0], ambient: 0.6 });
+    const first = await staged(await project.cli(renderArgs(a)));
+    const second = await staged(await project.cli(renderArgs(b)));
+    assert.deepEqual(first.candidate.provenance.parameters.camera.light.ambient, 0.2);
+    assert.notDeepEqual(first.png.data, second.png.data);
+  } finally {
+    project.close();
+  }
+});
+
 test("a still renders the box at its scale with the ground point at its base, the same each time", async () => {
   const project = tempProject();
   try {

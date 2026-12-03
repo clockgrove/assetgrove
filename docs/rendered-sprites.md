@@ -32,7 +32,7 @@ A `still` spec renders the rest pose. A `sprite-strip` spec renders the clip nam
 
 ## Placement and ground point
 
-The ground point is the centre of the base of the model's rest-pose bounding box. It lands at the spec's `anchor` when the spec gives one, else where the union of every frame's outline is centred in the frame. The candidate records its pixel as `fields.groundPoint` and as `fields.anchor`, so a game places the sprite by that pixel. The ground point falls on the horizontal centre and the bottom edge of that pixel: a base standing on the ground plane, seen side-on, ends on that pixel's row.
+The ground point is the centre of the base of the model's rest-pose bounding box. It lands at the spec's `anchor` when the spec gives one (a pixel, integer `x` and `y`; any other anchor is refused), else where the union of every frame's outline is centred in the frame. The candidate records its pixel as `fields.groundPoint` and as `fields.anchor`, so a game places the sprite by that pixel. The ground point falls on the horizontal centre and the bottom edge of that pixel: a base standing on the ground plane, seen side-on, ends on that pixel's row.
 
 ## Style
 
