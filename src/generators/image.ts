@@ -28,7 +28,7 @@ import {
 } from "../request.ts";
 import type { FrameGrid } from "../request.ts";
 import { requireInsideProject } from "../bible.ts";
-import { alphaThreshold, resolveStyle } from "../style.ts";
+import { resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
 import { CUTOUT_OPERATION } from "../routes.ts";
@@ -182,7 +182,6 @@ async function finish(
       frameCount: grid.count,
       anchor,
       palette: bible.palette,
-      alphaThreshold: alphaThreshold(profileStyle),
     });
     ({ strip, bounds, palette, backgrounds } = processed);
     deterministic = deterministicChecks(strip, {

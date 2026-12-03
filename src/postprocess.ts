@@ -29,11 +29,6 @@ export interface PostprocessOptions {
   backgroundTolerance?: number;
   /** Pixels kept free around the subject inside the frame. Default 1. */
   margin?: number;
-  /**
-   * The alpha at or above which a pixel is the figure: measured for the crop and the bounds, and
-   * the least a pixel needs to be drawn. Default 1, an unstyled profile's `style.alpha.threshold`.
-   */
-  alphaThreshold?: number;
 }
 
 export interface Processed {
@@ -215,7 +210,6 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   const { frame, frameCount, anchor } = options;
   const tolerance = options.backgroundTolerance ?? STAGE_BACKGROUND_TOLERANCE;
   const margin = options.margin ?? 1;
-  const threshold = options.alphaThreshold ?? 1;
   if (frames.length !== frameCount) {
     throw new Error(`expected ${frameCount} frames but got ${frames.length}`);
   }
@@ -225,7 +219,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   const matted = frames.map((f) => toTrueAlpha(f, tolerance));
   const keyed = matted.map((m) => m.image);
   const boxes = keyed.map((f, i) => {
-    const box = opaqueBox(f, undefined, threshold);
+    const box = opaqueBox(f);
     if (!box) throw new Error(`frame ${i} has no subject after background removal`);
     return box;
   });
@@ -250,7 +244,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
     for (let y = 0; y < dh; y++) {
       for (let x = 0; x < dw; x++) {
         const px = getPixel(scaled, x, y);
-        if (px[3] < threshold) continue;
+        if (px[3] === 0) continue;
         let bestIdx = 0;
         let bestDist = Infinity;
         palette.forEach((p: Rgb, idx) => {
@@ -267,13 +261,14 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
         setPixel(strip, i * frame.width + ox + x, oy + y, [...(palette[bestIdx] as Rgb), 255]);
       }
     }
-    if (!opaqueBox(strip, { x: i * frame.width, y: 0, ...frame }, threshold))
+    if (!opaqueBox(strip, { x: i * frame.width, y: 0, ...frame }))
       throw new Error(`frame ${i} has no subject after scaling`);
   });
 
   return {
     strip,
-    bounds: stripBounds(strip, frame, frameCount, threshold) as Box,
+    // Every pixel here is 0 or 255 (toTrueAlpha), and an unstyled profile's threshold is 1 (#734).
+    bounds: stripBounds(strip, frame, frameCount, 1) as Box,
     palette: options.palette
       .map((_hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
       .filter((p) => used.has(p.idx))
@@ -319,8 +314,7 @@ export function styleFrames(
   const backgrounds = figures.map((figure) =>
     figure.crop.data.every((v, i) => i % 4 !== 3 || v === 255) ? toHex(figure.background) : null,
   );
-  const threshold = style.alpha.threshold;
-  const boxes = cleaned.map((f) => opaqueBox(f, undefined, threshold));
+  const boxes = cleaned.map((f) => opaqueBox(f));
   if (boxes.some((box) => !box)) return undefined;
   const found = boxes as Box[];
   const scale = Math.min(
@@ -354,7 +348,7 @@ export function styleFrames(
         setPixel(strip, f * frame.width + ox + x, oy + y, getPixel(item.raster, x, y));
   });
   // In frame coordinates, at the style's threshold (#734).
-  const bounds = stripBounds(strip, frame, frames.length, threshold);
+  const bounds = stripBounds(strip, frame, frames.length, style.alpha.threshold);
   if (!bounds) return undefined;
   return { strip, bounds, step: styled.step, backgrounds };
 }

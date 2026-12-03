@@ -206,42 +206,51 @@ test("a cut-out is shown over the colour farthest from its own", () => {
 
 /**
  * Three cut-out 12x12 frames whose figures differ in size, so each lands elsewhere in its frame
- * (scale 1, feet on the anchor), and a faint pixel at alpha 50 in frame 0 below a threshold of 100.
+ * (scale 1, feet on the anchor), and a faint pixel at alpha 50 touching frame 1's figure on its
+ * right, one column past every figure.
  */
 function movingFrames(): Raster[] {
   return [
     { width: 4, height: 4 },
-    { width: 10, height: 6 },
+    { width: 8, height: 6 },
     { width: 2, height: 10 },
   ].map(({ width, height }, i) => {
     const r = createRaster(12, 12);
     for (let y = 1; y < 1 + height; y++)
       for (let x = 1; x < 1 + width; x++) setPixel(r, x, y, [200, 50, 50, 255]);
-    if (i === 0) setPixel(r, 11, 0, [200, 50, 50, 50]);
+    if (i === 1) setPixel(r, 9, 3, [200, 50, 50, 50]);
     return r;
   });
 }
-// Frame 0 at x 4..7, y 8..11; frame 1 at x 1..10, y 6..11; frame 2 at x 5..6, y 2..11.
-const movingBounds = { x: 1, y: 2, width: 10, height: 10 };
+// Frame 0 at x 4..7, y 8..11; frame 1 at x 2..9, y 6..11, its faint pixel at x 10; frame 2 at
+// x 5..6, y 2..11.
+const movingBounds = { x: 2, y: 2, width: 8, height: 10 };
 const movingFrame = { width: 12, height: 12 };
 
 test("styleFrames: bounds are in frame coordinates at the style's alpha threshold", () => {
-  const out = styleFrames(movingFrames(), {
-    frame: movingFrame,
-    anchor: { x: 6, y: 11 },
-    style: resolveStyle({ alpha: { mode: "soft", threshold: 100 } }),
-  });
-  assert.ok(out);
-  assert.deepEqual(out.bounds, movingBounds);
+  const styled = (threshold: number) =>
+    styleFrames(movingFrames(), {
+      frame: movingFrame,
+      anchor: { x: 6, y: 11 },
+      style: resolveStyle({ alpha: { mode: "soft", threshold } }),
+    });
+  const above = styled(100);
+  const any = styled(1);
+  assert.ok(above && any);
+  // The faint pixel stays in the strip under either threshold; only the bounds leave it out.
+  assert.deepEqual(above.strip.data, any.strip.data);
+  assert.deepEqual(above.bounds, movingBounds);
+  assert.deepEqual(any.bounds, { ...movingBounds, width: 9 });
 });
 
-test("postprocessFrames: bounds are in frame coordinates at the alpha threshold", () => {
+test("postprocessFrames: bounds are in frame coordinates over its binary strip", () => {
+  // An unstyled profile's threshold is 1; a cut-out frame's alpha is cut at 128 before measuring,
+  // so the faint pixel is not in the strip and every pixel left is 0 or 255.
   const out = postprocessFrames(movingFrames(), {
     frame: movingFrame,
     frameCount: 3,
     anchor: { x: 6, y: 11 },
     palette,
-    alphaThreshold: 100,
   });
   assert.deepEqual(out.bounds, movingBounds);
 });

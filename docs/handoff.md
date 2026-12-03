@@ -17,7 +17,7 @@ Both write from the strip's own geometry (`frames` width, height, count and `dur
 
 ## A strip's bounds
 
-A sprite strip's `output.bounds` (`x`, `y`, `width`, `height`, in pixels) says where its figure sits within a frame, so a game can place and collide it: the smallest box, relative to a frame's top-left, holding the figure in every frame. It is the union of each frame's own box, so a figure that moves between frames widens it, and it never spans the strip. A pixel counts as figure when its alpha is at or above the profile's `style.alpha.threshold` (1 for soft alpha and 128 for binary unless set), on every path that writes a strip: `stage` with or without a style, `plan` and `apply`, sheet import (`write-families`), `stage-source` and `render-sprite`. A manifest template reads it as `{{output.bounds}}`.
+A sprite strip's `output.bounds` (`x`, `y`, `width`, `height`, in pixels) says where its figure sits within a frame, so a game can place and collide it: the smallest box, relative to a frame's top-left, holding the figure in every frame. It is the union of each frame's own box, so a figure that moves between frames widens it, and it never spans the strip. A pixel counts as figure when its alpha is at or above the profile's `style.alpha.threshold` (1 for soft alpha and 128 for binary unless set), on every path that writes a strip: `stage` with or without a style, `plan` and `apply`, sheet import (`write-families`), `stage-source` and `render-sprite`. A fainter pixel under soft alpha stays in the image; the box only leaves it out. A manifest template reads it as `{{output.bounds}}`.
 
 ## Checks
 
