@@ -30,7 +30,7 @@ Every version gets a GitHub Release, tagged `v<version>`, as Pendulum's do. Befo
 
 ### A 0.x release
 
-1. On `main`, raise `version` in every `package.json` (core's and each pack's) to the new version, and each pack's peer range on core to `^<version>`. Update the tarball names in [quick-start.md](quick-start.md) and [launch-guide.md](launch-guide.md) to match, since the timed quick start runs them as written.
+1. On `main`, raise `version` in every `package.json` (core's and each pack's) to the new version, and each pack's peer range on core to `^<version>`, the example pack's (`examples/assetgrove-local-style`) too when the minor version changes. Update the tarball names in [quick-start.md](quick-start.md) and [launch-guide.md](launch-guide.md) to match, since the timed quick start runs them as written.
 2. Dispatch `release.yml` without publish: `gh workflow run release.yml`.
 3. When it succeeds, dispatch the Release: `gh workflow run github-release.yml -f run_id=<its run id>`.
 
