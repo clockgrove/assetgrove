@@ -36,7 +36,9 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
   named in the developer settings' audio.ffmpeg, a run the developer approves once. The provenance
   records the file as sourceFile.
 
-An image's canvas must be the profile's frame size. Declare the source type with --digital-source-type
+An image's canvas must be the spec's frames width and height when it states them, else the
+profile's frame size; a strip's frame count and durationMs are the spec's too when it states them.
+Declare the source type with --digital-source-type
 (for example algorithmicMedia for a script-made image, digitalCreation for a hand-drawn one): an
 .aseprite file embeds none, and a still or sound keeps the one it embeds. Undeclared, pick refuses it.
 --origin records who made it, as import takes it: human-made with its evidence, or third-party

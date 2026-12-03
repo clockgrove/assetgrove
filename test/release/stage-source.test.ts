@@ -116,6 +116,37 @@ test("a file with no tags stages every frame", async () => {
   }
 });
 
+test("a spec's frames take precedence over the profile's frame size for a strip, and a count that differs from the tag exits 2", async () => {
+  const project = tempProject();
+  try {
+    const frames = { count: 3, width: 16, height: 16, durationMs: 250 };
+    const s = await setup({ animationFamily: "anything", frames });
+    const file = join(s.dir, "small.aseprite");
+    const cel = (i: number) => {
+      const rgba = new Uint8Array(16 * 16 * 4);
+      rgba.set([200, 40, 40, 255], (8 * 16 + 4 + i) * 4);
+      return { layer: 0, x: 0, y: 0, width: 16, height: 16, rgba };
+    };
+    await writeFile(
+      file,
+      asepriteFile({
+        width: 16,
+        height: 16,
+        layers: [{ name: "body" }],
+        frames: [0, 1, 2].map((i) => ({ durationMs: 80, cels: [cel(i)] })),
+      }),
+    );
+    const { runDir, candidate } = await candidateOf(await project.cli(stageArgs(s, file)));
+    assert.deepEqual(candidate.fields.frames, frames);
+    assert.equal(decodeImage(new Uint8Array(await readFile(join(runDir, "c1.png")))).width, 48);
+
+    const wrong = await setup({ animationFamily: "anything", frames: { ...frames, count: 4 } });
+    assert.equal((await project.cli(stageArgs(wrong, file))).code, 2);
+  } finally {
+    project.close();
+  }
+});
+
 test("a missing tag, a size mismatch and a non-strip spec exit 2", async () => {
   const project = tempProject();
   try {

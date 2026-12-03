@@ -1,7 +1,7 @@
 /**
  * A still image the developer already has (PNG, JPEG or WebP), taken as drawn for a single-frame
- * kind: decoded by its own bytes, required at the profile's frame size, and staged as PNG with its
- * pixels unchanged and the declared source type embedded. Nothing is resized, matted or judged by a
+ * kind: decoded by its own bytes, required at the spec's frame size (else the profile's), and
+ * staged as PNG with its pixels unchanged and the declared source type embedded. Nothing is resized, matted or judged by a
  * model; provenance names the file by its name and hash.
  */
 import { basename } from "node:path";
@@ -33,15 +33,17 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const name = basename(input.path);
   const mediaType = sniffMediaType(bytes);
   const image = await decodeStill(bytes, mediaType, name);
-  const { width, height } = profile.frames;
+  const width = spec.frames?.width ?? profile.frames.width;
+  const height = spec.frames?.height ?? profile.frames.height;
+  const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
   if (image.width !== width || image.height !== height)
     throw new InputError(
-      `${input.path} is ${image.width}x${image.height}; the profile's frames are ${width}x${height}`,
+      `${input.path} is ${image.width}x${image.height}; the ${stated ? "spec" : "profile"}'s frames are ${width}x${height}`,
     );
   const bounds = stripBounds(image, { width, height }, 1, alphaThreshold(profile.style));
   if (!bounds) throw new InputError(`${input.path} has no visible pixel`);
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = profile.frames.durationMs;
+  const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
   return {
     bytes: embedDigitalSourceType(encodePng(image), "image/png", input.digitalSourceType),
     mediaType: "image/png",

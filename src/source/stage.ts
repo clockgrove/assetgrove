@@ -222,10 +222,16 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
     tag = found.name;
     frames = Array.from({ length: found.to - found.from + 1 }, (_, i) => found.from + i);
   }
-  const { width, height } = profile.frames;
+  const width = spec.frames?.width ?? profile.frames.width;
+  const height = spec.frames?.height ?? profile.frames.height;
+  const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
   if (doc.width !== width || doc.height !== height)
     throw new InputError(
-      `${source} is ${doc.width}x${doc.height}; the profile's frames are ${width}x${height}`,
+      `${source} is ${doc.width}x${doc.height}; the ${stated ? "spec" : "profile"}'s frames are ${width}x${height}`,
+    );
+  if (spec.frames?.count !== undefined && spec.frames.count !== frames.length)
+    throw new InputError(
+      `${source} has ${frames.length} frames in ${tag ?? "the file"}; the spec's frames count is ${spec.frames.count}`,
     );
 
   const strip = createRaster(width * frames.length, height);
@@ -248,7 +254,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
   const png = embedDigitalSourceType(encodePng(strip), "image/png", input.digitalSourceType);
 
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = profile.frames.durationMs;
+  const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
   const fieldFrames = {
     count: frames.length,
     width,
