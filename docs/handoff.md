@@ -27,6 +27,8 @@ Each preset reads the JSON and the PNG back. A problem exits 6 `handoff_check_fa
 
 Phaser reads both: `load.atlas` takes `atlas-json` in either shape, and `load.aseprite` takes `aseprite-json` (`array` shape, with its `frameTags`). PixiJS's `Spritesheet` reads `atlas-json` with the `hash` shape and its `animations`.
 
+Three.js loads a hand-off with its own loaders: `GLTFLoader` (meshopt and KTX2 included), `KTX2Loader` and `ImageBitmapLoader` for the atlas pages and strips, and `AudioLoader`. The release suite checks it with `node scripts/three-load.ts <dir>`, which loads every item of a hand-off directory and names each one that fails with the loader's error ([decisions.md](decisions.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser-745)).
+
 ## Packed atlas pages
 
 A browser or mobile game loads a few texture pages, not one image per asset. The `atlas-pack` preset packs every sprite strip and still handed off into the target through it onto shared PNG pages, and writes one index that says where every frame is:

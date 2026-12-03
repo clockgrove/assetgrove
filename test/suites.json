@@ -285,6 +285,7 @@
   { "file": "test/release/testing-kit.test.ts", "suite": "release" },
   { "file": "test/release/transform-cli.test.ts", "suite": "release" },
   { "file": "test/release/transform.test.ts", "suite": "release" },
+  { "file": "test/release/three-load.test.ts", "suite": "release" },
   { "file": "test/release/tree-mcp.test.ts", "suite": "release" },
   { "file": "test/release/tree.test.ts", "suite": "release" },
   { "file": "test/release/tripo.test.ts", "suite": "release" },
