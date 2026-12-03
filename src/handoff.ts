@@ -1623,7 +1623,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       : undefined;
   const shaped =
     candidate.mediaType === GLB_MEDIA_TYPE && profile.model3d !== undefined
-      ? shapeModelHandoff(profile, { bytes, fields: candidate.fields, sidecars })
+      ? await shapeModelHandoff(profile, { bytes, fields: candidate.fields, sidecars })
       : audio !== undefined
         ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
         : { bytes, fields: candidate.fields, sidecars };

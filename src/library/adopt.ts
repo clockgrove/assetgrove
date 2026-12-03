@@ -773,7 +773,7 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
       : undefined;
   const shaped =
     source.mediaType === GLB_MEDIA_TYPE && source.profile.model3d !== undefined
-      ? shapeModelHandoff(source.profile, {
+      ? await shapeModelHandoff(source.profile, {
           bytes: edited.bytes,
           fields: source.fields,
           sidecars: source.sidecars ?? [],

@@ -2,6 +2,7 @@
  * The scene of a `.glb` character: node transforms, animation sampling, skinning, the measures the
  * target profile budgets, and the edits Assetgrove makes (normalisation, clip names, loop closing).
  */
+import { read as readKtx2 } from "ktx-parse";
 import { InputError } from "../errors.ts";
 import { readAccessor, writeAccessorElement } from "./glb.ts";
 import type { Glb, GltfAccessor, GltfDocument, GltfNode } from "./glb.ts";
@@ -376,7 +377,7 @@ export function boundsOf(primitives: PosedPrimitive[]): Bounds | undefined {
 
 // --- measures ---
 
-/** Width and height from a PNG or JPEG header, without decoding. */
+/** Width and height from a PNG, JPEG, WebP or KTX2 header, without decoding the pixels. */
 export function imageSize(bytes: Uint8Array): { width: number; height: number } | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length >= 24 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
@@ -411,6 +412,14 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
     if (chunk === "VP8L") {
       const b = view.getUint32(21, true);
       return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
+    }
+  }
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(1, 7)).toString("latin1") === "KTX 20") {
+    try {
+      const ktx = readKtx2(bytes);
+      return { width: ktx.pixelWidth, height: ktx.pixelHeight };
+    } catch {
+      return undefined;
     }
   }
   return undefined;

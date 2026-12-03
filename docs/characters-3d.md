@@ -407,9 +407,39 @@ A target's validator may take fewer clip fields than Assetgrove produces, or onl
 
 - `clipFields` maps each field a manifest clip carries to the Assetgrove clip field it takes, so a field can also be renamed (`"speed": "speedMps"`). Fields it does not name are left out, and a named field a clip lacks (`generated` on a library clip) is left out of that clip. Without it, every clip field goes as produced.
 - `sideImages` is `beside` (the default) or `embedded`. `embedded` moves look-dev's groom maps, tints and eye mask into the `.glb`'s binary chunk and writes no side files, so `output.groom`, `output.textures` and `output.eyes` are not set. `asset.extras.lookdev.images` still maps each field to its image index.
-- A malformed `handoff` field is refused before any spend (exit 2). Fields Assetgrove doesn't read are the target's own notes and are left alone, like the rest of `model3d`.
+- `meshopt` is `false` by default. `true` writes every handed-off `.glb` with meshopt geometry compression. See [Compression](#compression).
+- `ktx2` is off by default. `true`, or an object (`mode`, `mipmaps`, `maxRmse`), writes the textures in every handed-off `.glb` as KTX2. See [Compression](#compression).
+- A malformed `handoff` field (`meshopt` and `ktx2` included) is refused before any spend (exit 2). Fields Assetgrove doesn't read are the target's own notes and are left alone, like the rest of `model3d`.
 
 Whatever the shape, `pick` measures each clip's `durationMs` (the last key time) and `output.bounds` (the rest-pose bounds) on the `.glb` it hands off, unrounded, so they match what a validator reads from the file. Staging rounds bounds to the micrometre, which alone could put them 0.5 µm off the file.
+
+### Compression
+
+A `.glb` can be handed off compressed. Each setting is on its own and off by default.
+
+```json
+"model3d": {
+  "handoff": {
+    "meshopt": true,
+    "ktx2": { "mode": "uastc", "mipmaps": true, "maxRmse": 4 }
+  }
+}
+```
+
+- **`meshopt`** writes every handed-off `.glb` (the main file and each detail-level and tier `.glb` of the chain) with `EXT_meshopt_compression`, a required extension. It is lossless: there is no quantization or filter, so every vertex, index and keyframe decodes to the same bytes. `KHR_mesh_quantization` is not used.
+- **`ktx2`** is `true`, `false` or an object. `mode` is `uastc` (the default) or `etc1s`. `mipmaps` is `true` by default, unlike 2D textures where it is `false`. `maxRmse` is 4 for `uastc` and 12 for `etc1s`, as in [KTX2 textures](handoff.md#ktx2-textures). Every image in the `.glb` that a material uses as a texture is encoded as KTX2 (Basis Universal), with `KHR_texture_basisu` as a required extension. Colour slots (base colour, emissive, sheen colour, specular colour) are encoded sRGB and the others (normal, occlusion, metallic-roughness and so on) linear. There is no colour space setting.
+- **The texture check.** Each texture is decoded and compared with its source by RMSE. One outside `maxRmse` refuses the hand-off (exit 2 `invalid_input`), naming the file and the image, before anything is written.
+- **What stays PNG.** An image no material uses (a look-dev side map embedded with `sideImages: "embedded"`) and a side image beside the `.glb` by `uri`.
+
+Compression happens at hand-off (`pick`, `pick --batch` and an adopted hand edit), after the declared shaping (clip fields, side images). The staged candidate stays uncompressed, so QA, look-dev, detail levels and renders read it as before, and `output.bounds` and each clip's `durationMs` are measured as before, on the same geometry. Changing either setting after staging is a profile difference at pick like any other `model3d` field (`plan_changed`, [The profile at pick](#the-profile-at-pick)).
+
+Each compressed `.glb` must pass the Khronos glTF validator and measure the same as the uncompressed file (triangles, texture size, materials, bones, levels and bounds). If not, the hand-off is refused (exit 2), naming the file. The validator (2.0.0-dev.3.10) does not read inside a meshopt-compressed buffer and does not know `KHR_texture_basisu`: it reports both extensions as unsupported and the KTX2 image's `image/ktx2` type as a warning, not an error, which is why the file is also decoded and measured. [Core's model checks](#cores-model-checks) read a compressed `.glb` too: a meshopt file is decoded before measuring, and a KTX2 texture's size is read from its header.
+
+`output.compression` is set only when a setting is on, for the main file: `{ meshopt, ktx2?: { mode, mipmaps, encoder, textures: [{ image, colorSpace, rmse, maxRmse }] } }`. `image` is the image's index, and `encoder` is `ktx2-encoder 0.6.0`.
+
+The same input and settings give the same bytes. The `.glb` is rewritten through glTF-Transform, which does not keep an image's `uri`, `MSFT_lod` on nodes (with its `extensionsUsed` entry) or `asset.generator`; these are carried over.
+
+A game engine must support the extensions it is given: three.js `GLTFLoader` needs `setMeshoptDecoder` and `KTX2Loader`.
 
 ## Detail levels and tiers
 
@@ -494,7 +524,7 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
 
 A target's manifest reads these fields as it reads any other: for example `"levels": "{{output.levels?}}"` and `"tiers": "{{output.tiers?}}"`.
 
-A target whose validator sums triangles over every mesh in a file declares `files`. Texture encoding (KTX2) and mesh compression (meshopt) stay the target's build step.
+A target whose validator sums triangles over every mesh in a file declares `files`. Compression (meshopt, KTX2) is a profile setting, not the target's step: see [Compression](#compression).
 
 ## Providers
 

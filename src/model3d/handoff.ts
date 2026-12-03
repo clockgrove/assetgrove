@@ -8,8 +8,11 @@ import type { TargetWrite } from "../handoff.ts";
 import type { TargetProfile } from "../types.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
+import { compressGlb, compressionSettings, compresses, uncompressedGlb } from "./compress.ts";
+import type { CompressionRecord, ModelCompression } from "./compress.ts";
 import { appendBufferView } from "./lookdev/edit.ts";
-import { boundsOf, clips, posedPrimitives } from "./scene.ts";
+import { validatorCheck } from "./qa.ts";
+import { boundsOf, clips, measure, posedPrimitives } from "./scene.ts";
 
 export const SIDE_IMAGE_MODES = ["beside", "embedded"] as const;
 export type SideImageMode = (typeof SIDE_IMAGE_MODES)[number];
@@ -28,12 +31,17 @@ export interface Model3dHandoffProfile {
   sideImages?: SideImageMode;
   /** `embedded` (default): the detail levels are in the `.glb`. `files`: one `.glb` per level (assetgrove#136). */
   lods?: LodPackaging;
+  /** Geometry compressed with `EXT_meshopt_compression`, losslessly; `false` by default (#732). */
+  meshopt?: boolean;
+  /** Textures a material uses encoded as KTX2: `true` for the defaults, or the settings (#732). */
+  ktx2?: boolean | { mode?: "uastc" | "etc1s"; mipmaps?: boolean; maxRmse?: number };
 }
 
 export interface ResolvedHandoff {
   clipFields?: Record<string, string>;
   sideImages: SideImageMode;
   lods?: LodPackaging;
+  compression: ModelCompression;
 }
 
 const FIELD = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -41,14 +49,20 @@ const FIELD = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** The profile's `model3d.handoff` with defaults; throws an InputError naming what is wrong. */
 export function handoffSettings(profile: TargetProfile): ResolvedHandoff {
   const section: unknown = profile.model3d?.handoff;
-  if (section === undefined) return { sideImages: "beside" };
+  if (section === undefined) return { sideImages: "beside", compression: { meshopt: false } };
   if (section === null || typeof section !== "object" || Array.isArray(section)) {
     throw new InputError("model3d.handoff must be an object");
   }
   // Only Assetgrove's own fields are read and checked. Any other field is the target's own note
-  // (a game may describe its container and compression here, for example) and is left alone,
+  // (a game may describe its container here, for example) and is left alone,
   // as the rest of the profile's model3d section is.
-  const { clipFields, sideImages = "beside", lods } = section as Record<string, unknown>;
+  const {
+    clipFields,
+    sideImages = "beside",
+    lods,
+    meshopt,
+    ktx2,
+  } = section as Record<string, unknown>;
   if (!SIDE_IMAGE_MODES.includes(sideImages as SideImageMode)) {
     throw new InputError(`model3d.handoff.sideImages must be ${SIDE_IMAGE_MODES.join(" or ")}`);
   }
@@ -58,6 +72,7 @@ export function handoffSettings(profile: TargetProfile): ResolvedHandoff {
   const base = {
     sideImages: sideImages as SideImageMode,
     ...(lods !== undefined && { lods: lods as LodPackaging }),
+    compression: compressionSettings(meshopt, ktx2),
   };
   if (clipFields === undefined) return base;
   if (clipFields === null || typeof clipFields !== "object" || Array.isArray(clipFields)) {
@@ -150,15 +165,28 @@ function measuredDurations(glb: Glb, clipList: unknown): unknown {
 /**
  * The output as the target declares it (see `handoffSettings`). Every clip's `durationMs` and the
  * `bounds` are measured on the file handed off, unrounded (the rest-pose bounds, as at staging);
- * nothing else changes without a declaration.
+ * nothing else changes without a declaration. A compressed input (an adopted edit of a compressed
+ * hand-off) is shaped as it decodes, and the files are compressed last, as declared (#732).
  */
-export function shapeModelHandoff(profile: TargetProfile, output: ModelHandoff): ModelHandoff {
+export async function shapeModelHandoff(
+  profile: TargetProfile,
+  output: ModelHandoff,
+): Promise<ModelHandoff> {
   const settings = handoffSettings(profile);
+  const decoded: ModelHandoff = {
+    bytes: await uncompressedGlb(output.bytes),
+    fields: output.fields,
+    sidecars: await Promise.all(
+      output.sidecars.map(async (s) =>
+        s.mediaType === GLB_MEDIA_TYPE ? { ...s, bytes: await uncompressedGlb(s.bytes) } : s,
+      ),
+    ),
+  };
   const shaped =
     settings.sideImages === "embedded" &&
-    output.sidecars.some((s) => s.mediaType !== GLB_MEDIA_TYPE)
-      ? embedSideImages(output)
-      : output;
+    decoded.sidecars.some((s) => s.mediaType !== GLB_MEDIA_TYPE)
+      ? embedSideImages(decoded)
+      : decoded;
   const glb = parseGlb(shaped.bytes);
   const fields = { ...shaped.fields };
   if (fields["bounds"] !== undefined) {
@@ -170,5 +198,60 @@ export function shapeModelHandoff(profile: TargetProfile, output: ModelHandoff):
     fields["clips"] =
       settings.clipFields === undefined ? measured : shapeClips(measured, settings.clipFields);
   }
-  return { ...shaped, fields };
+  if (!compresses(settings.compression)) return { ...shaped, fields };
+  return compressHandoff({ ...shaped, fields }, settings.compression);
+}
+
+/**
+ * Compresses the `.glb` and every `.glb` of its chain. Each compressed file must pass the Khronos
+ * validator and measure as the file it was made from (triangles, texture size, materials, bones,
+ * levels, bounds), else the hand-off is refused (exit 2) before anything is written.
+ * `output.compression` records what was done to the main file.
+ */
+async function compressHandoff(
+  output: ModelHandoff,
+  settings: ModelCompression,
+): Promise<ModelHandoff> {
+  const beside = Object.fromEntries(
+    output.sidecars.filter((s) => s.mediaType !== GLB_MEDIA_TYPE).map((s) => [s.name, s.bytes]),
+  );
+  const main = await compressChecked("the model", output.bytes, settings, beside);
+  const sidecars = await Promise.all(
+    output.sidecars.map(async (s) =>
+      s.mediaType === GLB_MEDIA_TYPE
+        ? { ...s, bytes: (await compressChecked(s.name, s.bytes, settings, beside)).bytes }
+        : s,
+    ),
+  );
+  return {
+    bytes: main.bytes,
+    fields: { ...output.fields, compression: main.record },
+    sidecars,
+  };
+}
+
+async function compressChecked(
+  name: string,
+  bytes: Uint8Array,
+  settings: ModelCompression,
+  beside: Record<string, Uint8Array>,
+): Promise<{ bytes: Uint8Array; record: CompressionRecord }> {
+  const made = await compressGlb(name, bytes, settings);
+  const validator = await validatorCheck(made.bytes, beside);
+  if (!validator.passed) {
+    throw new InputError(`refused: ${name} compressed fails the validator: ${validator.reason}`);
+  }
+  const before = measure(parseGlb(bytes));
+  const after = measure(parseGlb(await uncompressedGlb(made.bytes)));
+  const differ = (Object.keys(before) as Array<keyof typeof before>).filter(
+    (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+  );
+  if (differ.length > 0) {
+    throw new InputError(
+      `refused: ${name} compressed does not measure as the uncompressed file: ${differ
+        .map((key) => `${key} ${JSON.stringify(after[key])}, was ${JSON.stringify(before[key])}`)
+        .join("; ")}`,
+    );
+  }
+  return made;
 }
