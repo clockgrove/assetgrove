@@ -105,6 +105,7 @@ test("a profile's KTX2 settings reach the texture written beside the PNG", async
     ["uastc", false, "srgb", undefined],
   );
   assert.ok(plain.entry.rmse <= plain.entry.maxRmse);
+  assert.deepEqual(plain.entry.sourceSize, { w: 32, h: 16 });
   assert.ok(plain.entry.path.endsWith("fern/shelter.ktx2"));
   // One level, Zstandard (2), the sRGB transfer function (2); the AI mark in its XMP entry.
   const t = plain.texture;
@@ -125,6 +126,27 @@ test("a profile's KTX2 settings reach the texture written beside the PNG", async
     [c.supercompressionScheme, c.dataFormatDescriptor[0]?.transferFunction, custom.only],
     [1, 1, true],
   );
+});
+
+test("an opaque source not a multiple of 4 keeps its alpha channel in a padded KTX2", async () => {
+  const opaque = createRaster(6, 5);
+  for (let y = 0; y < 5; y++)
+    for (let x = 0; x < 6; x++) setPixel(opaque, x, y, [x * 10, y * 10, 90, 255]);
+  for (const mode of ["uastc", "etc1s"] as const) {
+    const made = await ktx2Texture("opaque.ktx2", opaque, {
+      mode,
+      mipmaps: false,
+      colorSpace: "srgb",
+    });
+    const t = read(made.bytes);
+    // UASTC's RGBA channel (3); ETC1S's RGB slice (0) and its alpha slice (15).
+    const channels = t.dataFormatDescriptor[0]?.samples.map((s) => s.channelType);
+    assert.deepEqual(
+      [t.pixelWidth, t.pixelHeight, channels],
+      [8, 8, mode === "uastc" ? [3] : [0, 15]],
+    );
+    assert.ok(made.rmse <= made.maxRmse);
+  }
 });
 
 test("the same pixels and settings give a byte-identical KTX2", async () => {

@@ -10,8 +10,8 @@ import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type { AssetPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
-import { decodeKtx2, rmse } from "../../src/image/ktx2.ts";
-import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import { blockAligned, decodeKtx2, rmse } from "../../src/image/ktx2.ts";
+import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   readDigitalSourceType,
@@ -314,9 +314,33 @@ test("atlas pages can be delivered as KTX2 instead of PNG", async () => {
     assert.equal(t.repackSource, t.image.replace(/\.ktx2$/, ".png"));
     const bytes = await readFile(join(target, "atlas", t.image));
     const texture = await decodeKtx2(bytes);
-    assert.deepEqual([texture.width, texture.height], [t.size.w, t.size.h]);
+    const aligned = (n: number) => Math.ceil(n / 4) * 4;
+    assert.deepEqual([texture.width, texture.height], [aligned(t.size.w), aligned(t.size.h)]);
     const png = decodePng(await readFile(join(target, "atlas", `sprites-${n}.png`)));
-    assert.ok(rmse(texture, png) <= 4);
+    assert.ok(rmse(texture, blockAligned(png)) <= 4);
     assert.equal(readDigitalSourceType(bytes, "image/ktx2"), DIGITAL_SOURCE_TYPES.generated);
   }
+});
+
+test("a KTX2 page whose used area is not a multiple of 4 is padded and decodes within the error", async () => {
+  const target = await dir();
+  // One 13x8 still: the page uses 13x8, so its KTX2 is 16x8 with three transparent columns.
+  await writeToTarget(handoff(target, "rock", 30, 13, { maxSize: 64, formats: ["png", "ktx2"] }));
+  const [t] = (await readIndex(target)).textures;
+  assert.deepEqual(
+    [t.size, t.frames[0].frame],
+    [
+      { w: 13, h: 8 },
+      { x: 0, y: 0, w: 13, h: 8 },
+    ],
+  );
+  const texture = await decodeKtx2(await readFile(join(target, "atlas", t.ktx2)));
+  assert.deepEqual([texture.width, texture.height], [16, 8]);
+  for (let y = 0; y < 8; y++)
+    for (let x = 13; x < 16; x++) assert.equal(getPixel(texture, x, y)[3], 0);
+  const png = decodePng(await readFile(join(target, "atlas", t.image)));
+  const art = createRaster(13, 8);
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 13; x++) setPixel(art, x, y, getPixel(texture, x, y));
+  assert.ok(rmse(art, png) <= 4);
 });
