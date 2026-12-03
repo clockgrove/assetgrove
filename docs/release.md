@@ -22,6 +22,17 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 
 - **quick-start** times [the quick start](#the-timed-quick-start) from core's and the Godot pack's tarballs, on every run.
 
+## GitHub Releases
+
+`github-release.yml`, dispatched by hand on `main` with a `release.yml` run's id and a kind, makes a GitHub Release from that run. The run must have succeeded on `main` and include core's tarball. The workflow attaches the run's tarballs with their `.sha256` and attestation files, checking each hash first, so the files on the Release are the ones the run verified. Its notes link the run, and GitHub's generated list of merged pull requests follows. The version is core's.
+
+- **prerelease** tags `v<version>-rc.<n>` at the run's commit, the next `n` after the last candidate, and marks the Release as a pre-release. It is refused once `v<version>` exists. A game can pin a candidate by its tag, and the 1.0 gate names the candidate it was proven on.
+- **final** tags `v<version>` at the run's commit (or uses that tag if it already points there) and marks the Release latest. It is refused unless every attached tarball's `name@version` is on npm, so it runs after the publish.
+
+```sh
+gh workflow run github-release.yml -f run_id=<release run id> -f kind=prerelease
+```
+
 A package does not exist on the registry before its first version (core and every pack before 1.0.0, a new pack after that before its first release), so for that version the workflow stops after **verify** and the owner publishes it by hand, once.
 
 ## The release suite
@@ -67,13 +78,13 @@ You need: an npm account that owns the `@clockgrove` scope with two-factor authe
    ```
 
 6. Check the registry: `npm view <name>@1.0.0 version dist-tags` shows `1.0.0` and `latest: 1.0.0`. For core, `npx @clockgrove/assetgrove@1.0.0 --help --json` prints a document with `"ok": true`.
-7. Once all five are published, tag the commit the run built (`git tag v1.0.0 <commit> && git push origin v1.0.0`), so the next **verify** refuses to rebuild this version.
+7. Once all five are published, dispatch `github-release.yml` with the run's id and `kind=final` ([GitHub Releases](#github-releases)): `gh workflow run github-release.yml -f run_id=<run-id> -f kind=final`. It tags `v1.0.0` at the commit the run built, so the next **verify** refuses to rebuild this version, and creates the Release with the five tarballs you published.
 
 A version on npm cannot be published again. If a step after 5 shows a fault, fix it on `main`, raise the version and release again; `npm deprecate <name>@1.0.0 "<reason>"` marks the bad one.
 
 ## Later releases
 
-Raise `version` in `package.json` on `main` (core's, and each pack's that should be released), then dispatch `release.yml` with publish. **verify** runs as above; **publish** waits for the owner's approval in the `npm-release` environment and publishes the verified tarball.
+Raise `version` in `package.json` on `main` (core's, and each pack's that should be released), then dispatch `release.yml` with publish. **verify** runs as above; **publish** waits for the owner's approval in the `npm-release` environment and publishes the verified tarball. Then dispatch `github-release.yml` with that run's id and `kind=final`.
 
 ## The 1.0 gate
 

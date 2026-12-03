@@ -15,7 +15,12 @@ import type {
 } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile } from "@clockgrove/assetgrove/testing";
 import { INPUT_PATH, RESULT_PATH, type TileSetInput } from "../src/scratch.ts";
-import { corner16Tiles, tileSetPreset, type TileSetOptions } from "../src/tile-set.ts";
+import {
+  corner16Tiles,
+  terrainAtlas,
+  tileSetPreset,
+  type TileSetOptions,
+} from "../src/tile-set.ts";
 
 const preset = tileSetPreset(extensionContext("godot"));
 /** The preset's write, an asset-scope one's. */
@@ -85,6 +90,30 @@ test("a hand-off that is not a corner-16 tiles:terrain asset is refused as inval
   );
 });
 
+test("a sheet whose grid has spacing between cells is refused as invalid input", async () => {
+  const options = preset.optionsSchema.parse({});
+  const grid = { cellWidth: 16, cellHeight: 16, columns: 4, rows: 4, margin: 0, spacing: 2 };
+  const spaced = context(
+    { kind: "tiles:terrain", assetId: "grass-dirt", terrains: { lower: "dirt", upper: "grass" } },
+    { layout: "corner-16", grid, path: "tiles/grass-dirt.png" },
+    scripted([]),
+  );
+  await assert.rejects(
+    write(spaced, options, async () => undefined),
+    { code: "invalid_input" },
+  );
+});
+
+test("a record without a grid keeps its own tileSize over the profile's", () => {
+  const ctx = context(
+    { kind: "tiles:terrain", assetId: "grass-dirt", terrains: { lower: "dirt", upper: "grass" } },
+    { layout: "corner-16", tileSize: 32, path: "tiles/grass-dirt.png" },
+    undefined,
+  );
+  const profile = { ...ctx.profile, kinds: { "tiles:terrain": { tileSize: 16 } } };
+  assert.equal(terrainAtlas({ ...ctx, profile } as PresetContext).tileSize, 32);
+});
+
 test("an existing TileSet reaches scratch with every file it references and their .import files", async () => {
   const target: Record<string, string> = {
     "game/tiles/grass-dirt.png.import": `[remap]\n\nuid="uid://atlas"\n`,
@@ -106,7 +135,11 @@ test("an existing TileSet reaches scratch with every file it references and thei
   const seen: ToolRunOptions[] = [];
   const ctx = context(
     { kind: "tiles:terrain", assetId: "grass-dirt", terrains: { lower: "dirt", upper: "grass" } },
-    { layout: "corner-16", tileSize: 16, path: "game/tiles/grass-dirt.png" },
+    {
+      layout: "corner-16",
+      grid: { cellWidth: 16, cellHeight: 16, columns: 4, rows: 4, margin: 0, spacing: 0 },
+      path: "game/tiles/grass-dirt.png",
+    },
     scripted(seen),
   );
   const options = preset.optionsSchema.parse({
@@ -167,7 +200,11 @@ test("an existing TileSet Godot saves unchanged, as a replaced atlas leaves it, 
   });
   const ctx = context(
     { kind: "tiles:terrain", assetId: "grass-dirt", terrains: { lower: "dirt", upper: "grass" } },
-    { layout: "corner-16", tileSize: 16, path: "tiles/grass-dirt.png" },
+    {
+      layout: "corner-16",
+      grid: { cellWidth: 16, cellHeight: 16, columns: 4, rows: 4, margin: 0, spacing: 0 },
+      path: "tiles/grass-dirt.png",
+    },
     run,
   );
   const options = preset.optionsSchema.parse({ resource: "tiles/{assetId}.tres" });

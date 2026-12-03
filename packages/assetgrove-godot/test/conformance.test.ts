@@ -86,7 +86,11 @@ const tileSetContext = (run: ReturnType<typeof scripted>) => ({
       assetId: "grass-dirt",
       terrains: { lower: "dirt", upper: "grass" },
     },
-    output: { layout: "corner-16", tileSize: 8, path: "tiles/grass-dirt.png" },
+    output: {
+      layout: "corner-16",
+      grid: { cellWidth: 8, cellHeight: 8, columns: 4, rows: 4, margin: 0, spacing: 0 },
+      path: "tiles/grass-dirt.png",
+    },
     provenance: {},
   },
   mediaBytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),

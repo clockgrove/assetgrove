@@ -95,6 +95,23 @@ export interface TerrainAtlas {
   terrains: { lower: string; upper: string };
 }
 
+/** The tile size of a grid the builder can lay out: square cells in 4 × 4, no margin, no spacing. */
+function gridTileSize(value: unknown): number {
+  const { cellWidth, cellHeight, columns, rows, margin, spacing } = record(value);
+  if (
+    !posInt(cellWidth) ||
+    cellWidth !== cellHeight ||
+    columns !== 4 ||
+    rows !== 4 ||
+    margin !== 0 ||
+    spacing !== 0
+  )
+    throw new GodotInputError(
+      `the ${TILES_KIND} asset's output.fields.grid must be square cells (cellWidth equal to cellHeight, positive integers) in 4 columns and 4 rows with margin 0 and spacing 0`,
+    );
+  return cellWidth;
+}
+
 /** The asset's atlas from the hand-off context; anything that is not a corner-16 set is refused. */
 export function terrainAtlas(ctx: PresetContext): TerrainAtlas {
   const spec = record(ctx.context["spec"]);
@@ -104,12 +121,18 @@ export function terrainAtlas(ctx: PresetContext): TerrainAtlas {
       `the preset ${TILE_SET_PRESET} hands off a ${TILES_KIND} asset whose output.fields.layout is ${CORNER16_LAYOUT}, not a ${String(spec["kind"])} asset with layout ${String(output["layout"])}`,
     );
   const block = record(ctx.profile.kinds?.[TILES_KIND]);
-  const tileSize = posInt(output["tileSize"]) ? output["tileSize"] : block["tileSize"];
+  // A record without a grid carries its own tileSize; the profile's is the last resort.
+  const tileSize =
+    output["grid"] !== undefined
+      ? gridTileSize(output["grid"])
+      : posInt(output["tileSize"])
+        ? output["tileSize"]
+        : block["tileSize"];
   const terrains = record(spec["terrains"] ?? output["terrains"]);
   const { assetId, path } = { assetId: spec["assetId"], path: output["path"] };
   if (!posInt(tileSize))
     throw new GodotInputError(
-      `the ${TILES_KIND} asset declares no tile size (output.fields.tileSize or kinds["${TILES_KIND}"].tileSize)`,
+      `the ${TILES_KIND} asset declares no tile size (output.fields.grid, output.fields.tileSize or kinds["${TILES_KIND}"].tileSize)`,
     );
   if (!named(terrains["lower"]) || !named(terrains["upper"]))
     throw new GodotInputError(

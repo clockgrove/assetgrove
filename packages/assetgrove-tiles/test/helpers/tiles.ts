@@ -1,7 +1,7 @@
 import type { KindCheck, MediaOutput, TargetProfile } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleBible, sampleProfile } from "@clockgrove/assetgrove/testing";
-import { templateAtlas } from "../../src/corner16.ts";
-import type { Pixels } from "../../src/corner16.ts";
+import { corner16Grid, templateAtlas } from "../../src/corner16.ts";
+import type { Pixels } from "../../src/sheet.ts";
 import { flatTexture, tilesTerrainKind } from "../../src/kind.ts";
 
 export const context = extensionContext("tiles");
@@ -43,7 +43,7 @@ export function atlasOutput(image: Pixels, tileSize: number): MediaOutput {
     mediaType: "image/png",
     extension: "png",
     bytes: context.raster.encodePng(image),
-    fields: { layout: "corner-16", tileSize },
+    fields: { layout: "corner-16", grid: corner16Grid(tileSize) },
   };
 }
 
