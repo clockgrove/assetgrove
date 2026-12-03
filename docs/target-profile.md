@@ -131,7 +131,7 @@ The paths are illustrative.
 - **Project root.** Reference paths in shared files (the anchors, identity images and perspective sample of `BIBLE.md`), and the images a request names (a spec's `keyPose`, an identity-eval case's `image`, fix-frame's `--key-pose`), must resolve inside the project root, with symlinks resolved. The root is the nearest ancestor of the naming file's directory (the cwd for `--key-pose`) holding `.git` or `.assetgrove`, else that directory. The walk stops below the home directory, which is never a project root (as in settings), so a dotfiles repository at the home directory does not open every file under it; a bible with no project marker may reference only files beside or below it. A path outside it is invalid input (exit 2) before any provider call.
 - **Review.** Assetgrove always sets the field at `review.path` to `review.pending` and never writes another value there.
 - **Validator.** Run in the target directory after the pick is written, with `{{manifest}}` and `{{media}}` replaced by the written paths. A non-zero exit is reported as a rejection.
-- **Hand-off presets.** `handoff` lists the presets that write what the target reads, in order: `[{ "preset": "manifest" }]` when absent. See [Hand-off presets](#hand-off-presets).
+- **Hand-off presets.** `handoff` lists the presets that write what the target reads, in order: `[{ "preset": "manifest" }]` when absent. An entry may name the `kinds` it hands off; one that names none hands off the kinds its preset supports. See [Hand-off presets](#hand-off-presets).
 - **Media.** Each output declares its own media type and extension; `.gitattributes` in the target decides what Git LFS stores.
 - **3D detail levels and tiers.** `model3d.lods` declares the detail-level chain: each level's `triangleRatio` of the full model and the `minScreenHeight` it shows down to. `model3d.budgets` may also nest by class, and a spec with no `tier` reads its class's budgets. `model3d.tiers` declares each quality tier's budgets (`triangles`, `textureMaxPx` and, optionally, `materials`, `bones` and `lods`), either directly or nested by class. A tier may also set `fur: false`. `model3d.lodQa.silhouette` sets the level QA tolerance, and `model3d.handoff.lods` (`embedded` or `files`) sets how the levels are packaged. `assetgrove lod` makes the chain and the tier renditions within these budgets ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
 - **Spend.** An optional `spend` object, `{ "dailyLimitUsd": 10, "workItemLimitUsd": 5 }`, sets the cross-run spend limits below. Each is a non-negative USD amount.
@@ -216,7 +216,7 @@ The hand-off writes the card `<assetId>.md`, `<assetId>.review.json`, an `index.
 
 Every hand-off (`pick`, a 3D `pick` and `write-families`) goes through one path:
 
-1. Each entry's `options` is validated against its preset's options schema. An unknown preset, an invalid option or an empty list is invalid input (exit 2 `invalid_input`), and nothing is written.
+1. Each entry's `options` is validated against its preset's options schema. An unknown preset, an invalid option, an empty list or an empty `kinds` is invalid input (exit 2 `invalid_input`), and nothing is written. Then the entries that apply to the asset's kind are chosen (below); only they run, in the list's order. A kind no entry applies to is invalid input too.
 2. The media, its sidecars and its provenance are written, together with each preset's files. Every path is checked before anything is written.
 3. Each preset checks what it wrote by reading it back. A failed check exits 6 `handoff_check_failed`; with `--json`, `error.problems` lists each problem as `{ preset, problem }`. The validator does not run, and the pick is not recorded in the run.
 4. The approved validator runs.
@@ -229,6 +229,31 @@ Every hand-off (`pick`, a 3D `pick` and `write-families`) goes through one path:
 | `atlas-pack`    | `index` (default `atlas/sprites.json`), `maxSize` (default 2048), `padding` (default 2) | every strip and still handed off through it, packed onto shared pages `<index>-<n>.png`, and a TexturePacker multi-pack index | pages within `maxSize`, rectangles inside their page, this hand-off's frames in order, timed and pixel-equal; see [handoff.md](handoff.md#packed-atlas-pages) |
 
 A layout that writes another file over the manifest, such as a `layout.provenance` equal to `layout.manifest`, fails the `manifest` check.
+
+### One profile for a whole game
+
+An entry applies to a hand-off when its `kinds` lists the asset's kind. An entry without `kinds` applies to every kind its preset supports: `manifest` supports every kind, `atlas-json` and `aseprite-json` strip kinds (`sprite-strip`), `atlas-pack` image kinds (strips, stills and the tiles pack's sheets), and a pack's preset the kinds its pack says ([extensions.md](extensions.md#engine-presets)). So one profile hands every kind of a game off, each through its own presets. This one, for a Godot game with strips, stills, tile sets, 3D models and sounds, packs strips and stills onto shared atlas pages but not the tile sheets, which the TileSet reads whole:
+
+```json
+"handoff": [
+  { "preset": "manifest" },
+  { "preset": "atlas-pack", "kinds": ["sprite-strip", "still"] },
+  { "preset": "godot:sprite-frames", "options": { "project": "game" } },
+  { "preset": "godot:tile-set", "options": { "project": "game" } },
+  { "preset": "godot:gltf", "options": { "project": "game" } },
+  { "preset": "godot:audio", "options": { "project": "game", "format": "ogg" } }
+]
+```
+
+| The asset's kind                                | Runs                                            |
+| ----------------------------------------------- | ----------------------------------------------- |
+| `sprite-strip`                                  | `manifest`, `atlas-pack`, `godot:sprite-frames` |
+| `still`                                         | `manifest`, `atlas-pack`                        |
+| `tiles:terrain`, `tiles:sheet`, `tiles:objects` | `manifest`, `godot:tile-set`                    |
+| `prop-3d`, `character-3d`                       | `manifest`, `godot:gltf`                        |
+| `sfx`, `ambience`, `music`                      | `manifest`, `godot:audio`                       |
+
+A hand-off's result lists under `handoff` the presets that ran. `atlas check` compares an `atlas-pack` entry that names `kinds` only with the picked sprites of those kinds. Before any paid call, the manifest template is checked against a spec only when the `manifest` entry applies to its kind. `assetgrove doctor` and the replacement preview still ask every preset of the profile: they read the project, not one asset.
 
 ## Spend limits across runs
 
