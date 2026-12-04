@@ -80,7 +80,7 @@ jobs:
       - run: npx --yes @clockgrove/assetgrove@<version> atlas check --target . --profile .assetgrove/profile.json
 ```
 
-The `npx` form works for every 0.x version. Each version is also a [GitHub release](https://github.com/clockgrove/assetgrove/releases) with its tarballs attached, so the last step may install core's tarball from it instead:
+The `npx` form works for every version from 0.3.2 on, the first on npm. Each version is also a [GitHub release](https://github.com/clockgrove/assetgrove/releases) with its tarballs attached, so the last step may install core's tarball from it instead, which is the route for 0.3.0 and 0.3.1:
 
 ```yaml
 - run: gh release download v<version> --repo clockgrove/assetgrove --pattern 'clockgrove-assetgrove-<version>.tgz*'
