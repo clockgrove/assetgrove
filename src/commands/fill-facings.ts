@@ -1,9 +1,15 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { facingRequirement } from "../animation/facing.ts";
 import type { Facing } from "../animation/facing.ts";
-import { fillPlan, libraryFamilies, mirrorImport } from "../animation/fill.ts";
-import type { FillStep } from "../animation/fill.ts";
+import {
+  fillPlan,
+  libraryFamilies,
+  mirrorImport,
+  readMirrorSource,
+  readSourceStrip,
+} from "../animation/fill.ts";
+import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
 import { templatesFor } from "../animation/templates.ts";
 import { knownTemplate } from "../animation/template-choice.ts";
 import { runCapParts } from "../budget.ts";
@@ -19,6 +25,7 @@ import type { Route } from "../routes.ts";
 import { facingLines, generateSheet, motionLines, planSheet } from "../sheet/generate.ts";
 import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
+import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
 import type { AssetSpec, LoadedReference } from "../types.ts";
 import {
@@ -80,7 +87,9 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     action,
     requirement,
     existing,
-    ...(spec.value.generateFacings && { generate: spec.value.generateFacings as Facing[] }),
+    ...(spec.value.generateFacings && {
+      generate: spec.value.generateFacings as Facing[],
+    }),
   });
   const directionSpecs = steps.flatMap((s) => {
     if (s.how !== "generate") return [];
@@ -98,6 +107,19 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   });
   for (const d of directionSpecs)
     checkSpecValues(profile.value, familyHandoffStandIn(d, profile.value));
+  // Each library family a facing mirrors is read now, at its own frame size and count, so a
+  // source the mirror cannot be made from refuses the request (and its dry run) before any spend.
+  const grid = frameGrid(spec.value, profile.value, 1);
+  const mirrorSources = new Map<Facing, MirrorSourceStrip>();
+  for (const s of steps)
+    if (s.how === "mirror" && s.from.assetId !== undefined)
+      mirrorSources.set(
+        s.facing,
+        await readMirrorSource(
+          { assetId: s.from.assetId, strip: s.from.strip as string },
+          grid.frame,
+        ),
+      );
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
@@ -130,7 +152,9 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...(lock && lockBible !== undefined
         ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
         : {}),
-      ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
+      ...(lock?.recordPath !== undefined && {
+        "lockBible/identity-thresholds": lock.recordPath,
+      }),
     },
     promptText: [
       subjectOf(spec.value),
@@ -159,17 +183,20 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     directionSpecs,
     subject,
     action,
+    grid,
+    mirrorSources,
   };
 }
 
-/** The first frame of a library strip, as the reference of an existing direction. */
+/** The first frame of a library strip, at the strip's own frame size, as an existing direction's reference. */
 async function firstFrame(
-  strip: string,
-  frameWidth: number,
-  facing: string,
+  source: { assetId: string; strip: string; facing: string },
+  fallbackFrame: { width: number; height: number },
 ): Promise<LoadedReference> {
-  const full = decodePng(new Uint8Array(await readFile(strip)));
-  const frame = createRaster(Math.min(frameWidth, full.width), full.height);
+  const { strip, facing } = source;
+  const read = await readSourceStrip(source, fallbackFrame);
+  const full = decodePng(read.bytes);
+  const frame = createRaster(Math.min(read.frame.width, full.width), full.height);
   for (let y = 0; y < full.height; y++)
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, getPixel(full, x, y));
   const bytes = encodePng(frame);
@@ -215,7 +242,11 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         description: "the style bible (BIBLE.md)",
         placeholder: "<BIBLE.md>",
       },
-      profile: { type: "string", description: "the target profile", placeholder: "<profile.json>" },
+      profile: {
+        type: "string",
+        description: "the target profile",
+        placeholder: "<profile.json>",
+      },
       cap: {
         type: "number",
         description:
@@ -290,15 +321,54 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
       return { ...outcome, fields: { ...outcome.fields, steps } };
     }
     const importsDir = resolve(args.imports ?? ".assetgrove/imports");
-    const grid = frameGrid(p.spec.value, profile.value, 1);
+    const { grid } = p;
     const directions: LoadedReference[] = [];
     for (const e of p.existing)
       if (!directions.some((d) => d.role.endsWith(` ${e.facing}`)))
-        directions.push(await firstFrame(e.strip, grid.frame.width, e.facing));
-    const result: Record<string, { importDir?: string; grouping?: Grouping; failed?: string }> = {};
+        directions.push(await firstFrame(e, grid.frame));
+    const result: Record<
+      string,
+      { importDir?: string; grouping?: Grouping; record?: ImportRecord }
+    > = {};
     const imports: Record<string, unknown>[] = [];
     let spentUsd = 0;
     const lines: string[] = [];
+    const fail = (facing: string, how: string, message: string, spent?: number) => {
+      imports.push({
+        facing,
+        how,
+        failed: message,
+        ...(spent !== undefined && { spentUsd: spent }),
+      });
+      lines.push(`${facing}: failed, ${message}`);
+    };
+    // The free mirrors of library families first: their sources were read in the plan step.
+    for (const step of steps) {
+      if (step.how !== "mirror" || step.from.assetId === undefined) continue;
+      const { facing, from } = step;
+      try {
+        const made = await mirrorImport({
+          strip: from.strip as string,
+          read: p.mirrorSources.get(facing) as MirrorSourceStrip,
+          source: { assetId: from.assetId as string, facing: from.facing },
+          action: p.action,
+          subject: p.subject,
+          profile: profile.value,
+          importsDir,
+          ...(p.spec.value.template !== undefined && {
+            template: p.spec.value.template,
+          }),
+          ...(p.spec.value.gait !== undefined && { gait: p.spec.value.gait }),
+          ...(p.spec.value.anchor && { anchor: p.spec.value.anchor }),
+          ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
+        });
+        imports.push({ facing, how: "mirror", importDir: made.importDir });
+        lines.push(`${facing}: mirror of ${from.assetId}, import ${made.importDir}`);
+      } catch (error) {
+        if (!(error instanceof InputError || error instanceof SliceError)) throw error;
+        fail(facing, "mirror", error.message);
+      }
+    }
     for (const dir of p.directionSpecs) {
       const facing = dir.facing as string;
       try {
@@ -313,7 +383,9 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           importsDir,
           directions,
           ...(ctx.run && { runDir: ctx.run.dir }),
-          ...(args.maxHalo !== undefined && { matte: { maxHaloFraction: args.maxHalo } }),
+          ...(args.maxHalo !== undefined && {
+            matte: { maxHaloFraction: args.maxHalo },
+          }),
           capUsd: capUsd - spentUsd,
           ledger,
           ...(p.lock && {
@@ -326,7 +398,11 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           }),
         });
         spentUsd += made.spentUsd;
-        result[facing] = { importDir: made.importDir, grouping: made.grouping };
+        result[facing] = {
+          importDir: made.importDir,
+          grouping: made.grouping,
+          record: made.record,
+        };
         imports.push({
           facing,
           how: "generate",
@@ -335,66 +411,48 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         });
         lines.push(`${facing}: generated, import ${made.importDir}`);
       } catch (error) {
-        if (!(error instanceof SliceError)) throw error;
-        spentUsd += error.spentUsd ?? 0;
-        result[facing] = { failed: error.message };
-        imports.push({
-          facing,
-          how: "generate",
-          failed: error.message,
-          spentUsd: error.spentUsd ?? 0,
-        });
-        lines.push(`${facing}: failed, ${error.message}`);
+        // Before any spend an error ends the request as it would generate-sheet; after it, the
+        // paid directions are reported and the failed one is listed with what it spent.
+        if (!(error instanceof SliceError) && spentUsd === 0) throw error;
+        const spent = error instanceof SliceError ? (error.spentUsd ?? 0) : 0;
+        spentUsd += spent;
+        fail(facing, "generate", (error as Error).message, spent);
       }
     }
     for (const step of steps) {
-      if (step.how !== "mirror") continue;
+      if (step.how !== "mirror" || step.from.assetId !== undefined) continue;
       const { facing, from } = step;
-      const family = `${p.action}-${facing}`;
-      const reason = `The horizontal mirror of the generated ${p.action} facing ${from.facing}, each frame flipped in place.`;
-      if (from.assetId === undefined) {
-        const source = result[from.facing];
-        if (!source?.importDir || !source.grouping) {
-          imports.push({ facing, how: "mirror", failed: `its source, ${from.facing}, failed` });
-          lines.push(`${facing}: failed, its source ${from.facing} failed`);
-          continue;
-        }
-        const own = source.grouping.families.filter((f) => f.mirrorOf === undefined);
-        const of =
-          own.find((f) => f.name === `${p.action}-${from.facing}`) ??
-          own.find((f) => f.facing === from.facing) ??
-          own[0];
-        source.grouping.families.push({
-          name: family,
-          mirrorOf: of?.name ?? `${p.action}-${from.facing}`,
-          action: p.action,
-          facing,
-          reason,
-        });
-        await writeFile(
-          join(source.importDir, GROUPING_FILE),
-          `${JSON.stringify(source.grouping, null, 2)}\n`,
-        );
-        imports.push({ facing, how: "mirror", importDir: source.importDir });
-        lines.push(`${facing}: mirror of ${from.facing}, in import ${source.importDir}`);
+      const source = result[from.facing];
+      if (!source?.importDir || !source.grouping || !source.record) {
+        fail(facing, "mirror", `its source ${from.facing} failed`);
         continue;
       }
-      const made = await mirrorImport({
-        strip: from.strip as string,
-        frameCount: Math.round(
-          decodePng(new Uint8Array(await readFile(from.strip as string))).width / grid.frame.width,
-        ),
-        source: { assetId: from.assetId, facing: from.facing },
+      const own = source.grouping.families.filter((f) => f.mirrorOf === undefined);
+      const of =
+        own.find((f) => f.name === `${p.action}-${from.facing}`) ??
+        own.find((f) => f.facing === from.facing) ??
+        own[0];
+      const ofName = of?.name ?? `${p.action}-${from.facing}`;
+      // The mirror is judged by its source's motion template, as the source is: the family's own,
+      // else the one the sheet's spec family declared or was decided.
+      const { templates, judgedTemplates, spec: asked } = source.record;
+      const template = [ofName, asked?.animationFamily]
+        .flatMap((n) => (n === undefined ? [] : [templates?.[n], judgedTemplates?.[n]]))
+        .reduce((t, n) => t ?? n, of?.template);
+      source.grouping.families.push({
+        name: `${p.action}-${facing}`,
+        mirrorOf: ofName,
         action: p.action,
-        subject: p.subject,
-        profile: profile.value,
-        importsDir,
-        frame: grid.frame,
-        ...(p.spec.value.anchor && { anchor: p.spec.value.anchor }),
-        ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
+        facing,
+        reason: `The horizontal mirror of the generated ${p.action} facing ${from.facing}, each frame flipped in place.`,
+        ...(template !== undefined && { template }),
       });
-      imports.push({ facing, how: "mirror", importDir: made.importDir });
-      lines.push(`${facing}: mirror of ${from.assetId}, import ${made.importDir}`);
+      await writeFile(
+        join(source.importDir, GROUPING_FILE),
+        `${JSON.stringify(source.grouping, null, 2)}\n`,
+      );
+      imports.push({ facing, how: "mirror", importDir: source.importDir });
+      lines.push(`${facing}: mirror of ${from.facing}, in import ${source.importDir}`);
     }
     const fields = withSharedText(
       { steps, imports, spentUsd, ...(ctx.run && { runDir: ctx.run.dir }) },

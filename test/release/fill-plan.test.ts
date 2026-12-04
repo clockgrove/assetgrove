@@ -1,16 +1,18 @@
-import "../fixtures/env.ts";
+import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fillPlan, mirrorImport } from "../../src/animation/fill.ts";
+import { fillPlan, mirrorImport, readMirrorSource } from "../../src/animation/fill.ts";
 import type { ExistingFamily } from "../../src/animation/fill.ts";
 import { facingRequirement } from "../../src/animation/facing.ts";
 import type { Facing } from "../../src/animation/facing.ts";
 import { InputError } from "../../src/errors.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { writeFamilies } from "../../src/sheet/import.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
 const have = (...facings: Facing[]): ExistingFamily[] =>
@@ -20,7 +22,13 @@ const have = (...facings: Facing[]): ExistingFamily[] =>
     strip: `/lib/${facing}.png`,
   }));
 const plan = (set: "four" | "eight", existing: ExistingFamily[], generate?: Facing[]) =>
-  fillPlan({ subject: "hero", action: "walk", requirement: { set }, existing, generate });
+  fillPlan({
+    subject: "hero",
+    action: "walk",
+    requirement: { set },
+    existing,
+    generate,
+  });
 
 test("a missing west is mirrored from the east that exists; north and south are generated", () => {
   assert.deepEqual(plan("four", have("east")), [
@@ -29,7 +37,11 @@ test("a missing west is mirrored from the east that exists; north and south are 
     {
       facing: "west",
       how: "mirror",
-      from: { facing: "east", assetId: "hero-walk-east", strip: "/lib/east.png" },
+      from: {
+        facing: "east",
+        assetId: "hero-walk-east",
+        strip: "/lib/east.png",
+      },
     },
   ]);
 });
@@ -58,7 +70,7 @@ test("a generate entry outside the set is refused", () => {
   assert.throws(() => plan("four", [], ["northeast"]), InputError);
 });
 
-test("a mirror import flips each frame in place and keeps the frame order", async () => {
+test("a mirror import flips each frame in place, keeps the frame order and records its source; write-families writes it", async () => {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-mirror-")));
   const frame = 32;
   const strip = createRaster(frame * 3, frame);
@@ -70,25 +82,50 @@ test("a mirror import flips each frame in place and keeps the frame order", asyn
   }
   const path = join(dir, "east.png");
   await writeFile(path, encodePng(strip));
+  const source = { assetId: "hero-walk-east", strip: path };
+  // No provenance and no embedded source type: write-families would refuse the mirror.
+  await assert.rejects(
+    readMirrorSource(source, { width: 48, height: 48 }),
+    /hero-walk-east.*source type/,
+  );
+  // The source family's own provenance gives its frame size and count, not the request's 48px.
+  await writeFile(
+    `${path}.provenance.json`,
+    JSON.stringify({
+      digitalSourceType: DIGITAL_SOURCE_TYPES.human,
+      parameters: { frame: { width: frame, height: frame }, frameCount: 3 },
+    }),
+  );
+  const read = await readMirrorSource(source, { width: 48, height: 48 });
+  assert.deepEqual([read.frame, read.frameCount], [{ width: frame, height: frame }, 3]);
   const { importDir, grouping, record } = await mirrorImport({
     strip: path,
-    frameCount: 3,
+    read,
     source: { assetId: "hero-walk-east", facing: "east" },
     action: "walk",
     subject: "hero",
     profile: syntheticProfile(),
     importsDir: join(dir, "imports"),
+    template: "none",
   });
   assert.equal(record.spec?.facing, "west");
+  assert.deepEqual(record.mirrorSource, {
+    assetId: "hero-walk-east",
+    facing: "east",
+    sha256: read.sha256,
+  });
   assert.equal(grouping.status, "proposed");
   const written = JSON.parse(await readFile(join(importDir, "grouping.json"), "utf8"));
   assert.deepEqual(
-    written.families.map((f: { name: string; frames: number[]; facing: string }) => [
-      f.name,
-      f.frames,
-      f.facing,
-    ]),
-    [["walk-west", [1, 2, 3], "west"]],
+    written.families.map(
+      (f: { name: string; frames: number[]; facing: string; template: string }) => [
+        f.name,
+        f.frames,
+        f.facing,
+        f.template,
+      ],
+    ),
+    [["walk-west", [1, 2, 3], "west", "none"]],
   );
   for (const f of record.frames) {
     const out = decodePng(new Uint8Array(await readFile(join(importDir, f.file))));
@@ -100,4 +137,18 @@ test("a mirror import flips each frame in place and keeps the frame order", asyn
     assert.equal(bottom.length, 4 + f.id * 2);
     assert.ok(Math.min(...top) >= Math.max(...bottom) - 1);
   }
+  const profile = syntheticProfile();
+  approveProfile(profile, { targetDir: join(dir, "game") });
+  const out = await writeFamilies({
+    importDir,
+    grouping: { ...written, status: "confirmed" },
+    targetDir: join(dir, "game"),
+  });
+  // The provenance, in its own file or in the manifest, names the mirrored source and its type.
+  const { provenancePath, manifestPath } = out.families[0]?.result ?? {};
+  const provenance = await readFile((provenancePath ?? manifestPath) as string, "utf8");
+  const found: unknown[] = [];
+  JSON.parse(provenance, (key, value) => (key === "mirrorSource" && found.push(value), value));
+  assert.deepEqual(found, [record.mirrorSource]);
+  assert.ok(provenance.includes(DIGITAL_SOURCE_TYPES.human));
 });

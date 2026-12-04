@@ -81,8 +81,10 @@ export interface GenerateSheetOptions {
    */
   identity?: Omit<ImportIdentity, "caller">;
   /**
-   * The character's existing directions of this action, one frame each, loaded by the caller with
-   * a role such as `existing direction east`. Sent after the key pose and subject references.
+   * Set only by `fill-facings`: the character's existing directions of this action, one frame
+   * each, loaded by the caller with a role such as `existing direction east`, sent after the key
+   * pose and subject references. When set (even empty) the prompt also states the spec's facing;
+   * a plain `generate-sheet` request leaves it unset, so its prompt is unchanged.
    */
   directions?: LoadedReference[];
   now?: () => Date;
@@ -192,7 +194,8 @@ export function buildSheetPrompt(
   inputs: BibleInputs,
   keyPose: boolean,
   motion: string[] = [],
-  directionRoles: string[] = [],
+  /** Set only for a `fill-facings` direction: the existing directions' roles; adds the facing lines. */
+  directionRoles?: string[],
 ): string {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
@@ -201,7 +204,7 @@ export function buildSheetPrompt(
   const roles = [
     ...(keyPose ? ["approved key pose"] : []),
     ...inputs.subject.map((r) => r.role),
-    ...directionRoles,
+    ...(directionRoles ?? []),
     "perspective sample",
     "palette swatch",
   ];
@@ -209,8 +212,8 @@ export function buildSheetPrompt(
     `Animation contact sheet for the style bible version ${bible.version}.`,
     description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
     `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as a sprite sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
-    ...facingLines(spec),
-    ...(directionRoles.length > 0
+    ...(directionRoles ? facingLines(spec) : []),
+    ...(directionRoles && directionRoles.length > 0
       ? [
           "The existing directions show the same character from other sides: keep its design, colours, proportions and scale.",
         ]
@@ -306,6 +309,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   );
   const template = choice.template;
   const directions = options.directions ?? [];
+  const fill = options.directions !== undefined;
   const prompt = withNote(
     buildSheetPrompt(
       spec,
@@ -314,7 +318,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
       inputs,
       keyPose.length > 0,
       motionLines(template, options.brief),
-      directions.map((r) => r.role),
+      fill ? directions.map((r) => r.role) : undefined,
     ),
     options.note,
   );

@@ -1235,7 +1235,7 @@ test("a family whose cells have a bottom gutter is written with its feet on the 
   }
 });
 
-test("a faced sheet spec adds its direction to the prompt and sends the existing directions before the perspective sample", async () => {
+test("a fill-facings sheet states its facing and sends the existing directions before the perspective sample; a plain faced spec's prompt is unchanged", async () => {
   const world = await syntheticWorld();
   const { importsDir } = await dirs();
   const sheet = syntheticSheet({
@@ -1279,8 +1279,8 @@ test("a faced sheet spec adds its direction to the prompt and sends the existing
   const grid = { count: 6, frame: { width: 64, height: 64 } } as Parameters<
     typeof buildSheetPrompt
   >[2];
-  const plain = buildSheetPrompt({ ...spec, facing: undefined }, world.bible, grid, inputs, false);
-  const faced = buildSheetPrompt(spec, world.bible, grid, inputs, false);
+  const plain = buildSheetPrompt(spec, world.bible, grid, inputs, false);
+  const faced = buildSheetPrompt(spec, world.bible, grid, inputs, false, [], []);
   assert.deepEqual(
     faced.split("\n").filter((l) => !plain.split("\n").includes(l)),
     facingLines(spec),

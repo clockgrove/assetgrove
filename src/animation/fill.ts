@@ -11,6 +11,8 @@ import {
   embedDigitalSourceType,
   readDigitalSourceType,
 } from "../metadata.ts";
+import type { DigitalSourceType } from "../metadata.ts";
+import { originSourceType } from "../origin.ts";
 import { readFile } from "node:fs/promises";
 import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
@@ -76,7 +78,11 @@ export function libraryFamilies(root: string, subject: string, action: string): 
   for (const card of scanCards(root)) {
     if (card.subject !== subject || card.action !== action || card.resource === undefined) continue;
     if (!isFacing(card.facing)) continue;
-    found.push({ facing: card.facing, assetId: card.id, strip: join(card.dir, card.resource) });
+    found.push({
+      facing: card.facing,
+      assetId: card.id,
+      strip: join(card.dir, card.resource),
+    });
   }
   return found.sort(
     (a, b) =>
@@ -84,32 +90,145 @@ export function libraryFamilies(root: string, subject: string, action: string): 
   );
 }
 
+/** What a mirror of a library strip needs from the source family's own records. */
+export interface MirrorSourceStrip {
+  /** The source family's frame size and count: its provenance's, else the request's frame width. */
+  frame: Size;
+  frameCount: number;
+  /** The strip's embedded digital source type, else its provenance's. Never undeclared. */
+  digitalSourceType: DigitalSourceType;
+  sha256: string;
+}
+
+/**
+ * Reads a library strip a mirror is made from, with its provenance (`<strip>.provenance.json`) when
+ * there is one: the frame size and count it was written at and its digital source type. Refuses,
+ * naming the source, a strip that is not a PNG, that is not a whole number of frames, or whose
+ * source type neither its bytes nor its provenance declare (write-families would refuse it).
+ */
+export async function readMirrorSource(
+  source: { assetId: string; strip: string },
+  fallbackFrame: Size,
+): Promise<MirrorSourceStrip> {
+  const read = await readSourceStrip(source, fallbackFrame);
+  const { digitalSourceType, ...rest } = read;
+  if (digitalSourceType === undefined)
+    throw new InputError(
+      `${read.name} declares no digital source type, in its bytes or its provenance, so write-families would refuse its mirror. Generate this facing instead (generateFacings).`,
+    );
+  if (
+    rest.frameCount < 1 ||
+    rest.width % rest.frameCount !== 0 ||
+    rest.width / rest.frameCount !== rest.frame.width
+  )
+    throw new InputError(
+      `${read.name} is ${rest.width}px wide: not ${rest.frameCount} frames of ${rest.frame.width}px. Generate this facing instead (generateFacings).`,
+    );
+  return {
+    frame: rest.frame,
+    frameCount: rest.frameCount,
+    digitalSourceType,
+    sha256: rest.sha256,
+  };
+}
+
+/**
+ * A library strip and what its provenance (`<strip>.provenance.json`, when there is one) says of
+ * it: the frame size and count it was written at (else the fallback frame and the count that
+ * fits) and its declared digital source type, if any. Refuses a strip that is not a PNG.
+ */
+export async function readSourceStrip(
+  source: { assetId: string; strip: string },
+  fallbackFrame: Size,
+): Promise<{
+  name: string;
+  bytes: Uint8Array;
+  width: number;
+  frame: Size;
+  frameCount: number;
+  digitalSourceType?: DigitalSourceType;
+  sha256: string;
+}> {
+  const name = `the ${source.assetId} strip (${source.strip})`;
+  let bytes: Uint8Array;
+  let width: number;
+  try {
+    bytes = new Uint8Array(await readFile(source.strip));
+    width = decodePng(bytes).width;
+  } catch (error) {
+    throw new InputError(`${name} cannot be read as a PNG: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
+  let provenance: Record<string, unknown> = {};
+  try {
+    provenance = JSON.parse(await readFile(`${source.strip}.provenance.json`, "utf8"));
+  } catch {
+    // No sidecar: the fallback frame applies and only the bytes can declare a source type.
+  }
+  const parameters = (provenance["parameters"] ?? {}) as Record<string, unknown>;
+  const recorded = parameters["frame"] as Partial<Size> | undefined;
+  const frame = {
+    width:
+      typeof recorded?.width === "number" && recorded.width > 0
+        ? recorded.width
+        : fallbackFrame.width,
+    height:
+      typeof recorded?.height === "number" && recorded.height > 0
+        ? recorded.height
+        : fallbackFrame.height,
+  };
+  const frameCount =
+    typeof parameters["frameCount"] === "number"
+      ? (parameters["frameCount"] as number)
+      : Math.round(width / frame.width);
+  const declared = (provenance["sourceDeclaration"] ?? {}) as Record<string, unknown>;
+  const digitalSourceType = [
+    readDigitalSourceType(bytes, "image/png"),
+    originSourceType(provenance["digitalSourceType"]),
+    originSourceType(declared["value"]),
+  ].find((t) => t !== undefined && t !== DIGITAL_SOURCE_TYPES.undeclared);
+  return {
+    name,
+    bytes,
+    width,
+    frame,
+    frameCount,
+    ...(digitalSourceType !== undefined && { digitalSourceType }),
+    sha256: sha256(bytes),
+  };
+}
+
 /**
  * Imports the horizontal mirror of a library strip as a proposed family of the mirrored facing:
- * each frame flipped in place, frame order kept. Nothing is spent. The import carries the source
- * strip's digital source type, names its path as the sheet and records the source asset and
- * sha256 in the grouping's notes; it declares no origin, as none would be true of a derived strip.
+ * each frame flipped in place, frame order kept. Nothing is spent. The import carries the source's
+ * digital source type, names its path as the sheet, records the source asset, facing and sha256 as
+ * its `mirrorSource` (and so in each written family's provenance), and the spec's motion template
+ * and gait, as a generated direction does. It declares no origin, as none would be true of a
+ * derived strip.
  */
 export async function mirrorImport(options: {
   strip: string;
-  frameCount: number;
+  /** The source as `readMirrorSource` read it. */
+  read: MirrorSourceStrip;
   source: { assetId: string; facing: Facing };
   action: string;
   subject: string;
   profile: TargetProfile;
   importsDir: string;
-  frame?: Size;
+  /** The spec's declared motion template, for the mirrored family. */
+  template?: string;
+  gait?: string;
   anchor?: Point;
   durationMs?: number;
   now?: () => Date;
 }): Promise<{ importDir: string; record: ImportRecord; grouping: Grouping }> {
-  const { frameCount, action, subject } = options;
+  const { read, action, subject } = options;
+  const { frameCount } = read;
   const bytes = new Uint8Array(await readFile(options.strip));
   const strip = decodePng(bytes);
-  if (frameCount < 1 || strip.width % frameCount !== 0)
-    throw new InputError(
-      `${options.strip} is ${strip.width}px wide: not ${frameCount} equal frames`,
-    );
+  if (sha256(bytes) !== read.sha256)
+    throw new InputError(`${options.strip} changed after it was read as a mirror source`);
   const cell = strip.width / frameCount;
   const flipped = createRaster(strip.width, strip.height);
   for (let y = 0; y < strip.height; y++)
@@ -119,8 +238,7 @@ export async function mirrorImport(options: {
     }
   const facing = mirrorFacing(options.source.facing);
   const family = `${action}-${facing}`;
-  const sourceType = readDigitalSourceType(bytes, "image/png") ?? DIGITAL_SOURCE_TYPES.undeclared;
-  const sheet = embedDigitalSourceType(encodePng(flipped), "image/png", sourceType);
+  const sheet = embedDigitalSourceType(encodePng(flipped), "image/png", read.digitalSourceType);
   const made = await importSheet({
     sheet,
     sheetPath: options.strip,
@@ -128,10 +246,15 @@ export async function mirrorImport(options: {
     assetId: subject,
     subject,
     spec: { animationFamily: family, action, facing },
+    mirrorSource: { ...options.source, sha256: read.sha256 },
+    ...(options.template !== undefined && {
+      templates: { [family]: options.template },
+    }),
+    ...(options.gait !== undefined && { gait: options.gait }),
     profile: options.profile,
     importsDir: options.importsDir,
     slice: { grid: { columns: frameCount, rows: 1 }, count: frameCount },
-    ...(options.frame && { frame: options.frame }),
+    frame: read.frame,
     ...(options.anchor && { anchor: options.anchor }),
     ...(options.durationMs !== undefined && { durationMs: options.durationMs }),
     ...(options.now && { now: options.now }),
@@ -142,9 +265,10 @@ export async function mirrorImport(options: {
       {
         name: family,
         frames: made.record.frames.map((f) => f.id),
-        reason: `The horizontal mirror of ${options.source.assetId} (${options.source.facing}, sha256 ${sha256(bytes)}), each frame flipped in place.`,
+        reason: `The horizontal mirror of ${options.source.assetId} (${options.source.facing}, sha256 ${read.sha256}), each frame flipped in place.`,
         action,
         facing,
+        ...(options.template !== undefined && { template: options.template }),
       },
     ],
     unassigned: [],
