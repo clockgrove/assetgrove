@@ -32,7 +32,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 
 /** The role coverage of design section 12: the roles each core adapter's default routes serve. */
 const COVERAGE: Record<string, string[]> = {
-  "vercel-ai-gateway": ["decisions", "edit", "image", "planning", "vision"],
+  "vercel-ai-gateway": ["decisions", "edit", "image", "planning", "video", "vision"],
   anthropic: ["decisions", "planning", "vision"],
   openai: ["decisions", "edit", "image", "planning", "vision"],
   // What the server offers: settings route each role to it.
@@ -49,6 +49,7 @@ const COVERAGE: Record<string, string[]> = {
     "model3d",
     "planning",
     "rig3d",
+    "video",
     "vision",
   ],
 };
