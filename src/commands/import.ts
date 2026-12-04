@@ -229,8 +229,12 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
       "--propose-labels applies to --spec: it proposes what the kind reads from the file",
     );
   const read = args.spec === undefined ? undefined : await readJson<AssetSpec>(args.spec);
-  // A sprite-strip spec imports a contact sheet; only its target fields are carried.
-  const stripSpec = read?.value.kind === "sprite-strip";
+  // A strip kind's spec (sprite-strip) imports a contact sheet; only its target fields are
+  // carried. The kind's frames trait says so, not its name.
+  const registry = ctx.extensions ?? CORE_REGISTRY;
+  const stripSpec =
+    read !== undefined &&
+    registry.kinds.find((k) => k.kind === read.value.kind)?.frames === "strip";
   const spec = stripSpec ? undefined : read;
   let stripFields: Record<string, unknown> | undefined;
   if (read !== undefined && stripSpec) {
