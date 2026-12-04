@@ -40,7 +40,7 @@ Not in 1.0: voice and text-to-speech, synchronized stems, adaptive or layered sc
    | Encode Ogg Vorbis (renditions only)                    | `@audio/encode-ogg`, libvorbis and libogg in WebAssembly with no LGPL code          | MIT (libvorbis BSD-3-Clause)     |
    | Encode Ogg Opus (renditions only)                      | `@audio/encode-opus`, libopus in WebAssembly                                        | MIT (libopus BSD-3-Clause)       |
 
-   Core never decodes an Ogg: checks judge the master, and the Godot pack's CI proves the delivered file imports and plays.
+   Core decodes an Ogg or an M4A only for `stage-source`, through the developer's approved FFmpeg (`audio.ffmpeg`); checks judge the master, and the Godot pack's CI proves the delivered file imports and plays.
 
 3. **Audio operations,** each a recipe step that records one provenance step:
 
@@ -61,7 +61,7 @@ Not in 1.0: voice and text-to-speech, synchronized stems, adaptive or layered sc
    - Over MCP, a preview under the read cap is returned as `audio` content, so a client that plays audio offers it. A longer preview is a `file://` link.
    - The developer listens in their own player and picks through the existing confirmation, bound to the exact candidate bytes.
    - Review notes anchor to time ranges with `t=` selectors.
-7. **The first hour works for audio.** `adopt` takes a developer's own WAV and reads Ogg container facts, skipping loudness and saying so. Hand edits are new versions. `request_change` on audio regenerates from the brief with the note added.
+7. **The first hour works for audio.** `adopt` takes a developer's own WAV master and runs the master checks on it; `stage-source` takes a WAV, Ogg or M4A. Hand edits are new versions. `request_change` on audio regenerates from the brief with the note added.
 8. **Search** indexes the card's text and fields: title, labels, kind, form, duration and requested tempo. A 15-second victory cue is found by subject and duration. Audio embeddings come after 1.0.
 
 ## Loudness

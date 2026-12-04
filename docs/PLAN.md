@@ -2,7 +2,7 @@
 
 This plan delivers [the 1.0 PRD](PRD.md) in five phases, plus 2D tile games, which run alongside Phase 4. All are taken from its [Scope of 1.0](PRD.md#scope-of-10). Each phase ends at a gate that checks everything in it, and the next phase builds on what the gate proved. Every phase ships its skills with its code: a feature isn't done until the skill that teaches an agent to use it is. Each work area states what, not how; the PRD section linked holds the detail.
 
-1.0 is the first release on npm. Before it, Assetgrove proves itself on a neutral sample set made on the release candidate, which loads in Godot and in a Three.js load test. Nothing in the plan waits on developers outside the team.
+Before 1.0, Assetgrove proves itself on a neutral sample set made on the release candidate, which loads in Godot and in a Three.js load test. Nothing in the plan waits on developers outside the team.
 
 **A person only where the product needs one.** Agents build, review, check and measure. A person is needed for three things: picking assets (Assetgrove never approves an asset), adding a paid provider key with its limit, and the first npm publish. Picks and confirmations come from a phone as readily as from a terminal, so batches of picks are the unit of a person's time.
 

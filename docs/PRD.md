@@ -19,7 +19,7 @@ What stops an indie developer using it today:
 
 | Today | 1.0 |
 | --- | --- |
-| Not on npm; no starter setup | One install, and `init` in the harness writes a starter style bible and target profile |
+| No starter setup | One install, and `init` in the harness writes a starter style bible and target profile |
 | Hand-off writes one manifest from a template | Presets that write Godot's own import files and standard atlas JSON |
 | Picking from the CLI or JSON | Picking from contact sheets in the harness, with picks and spend confirmed by a person |
 | An MCP server on the official SDK with 5 tools; the CLI has 20 commands | Every operation is an MCP tool, and the asset library is browsable as MCP resources |
@@ -161,7 +161,7 @@ The rest of the core belongs here too, so later phases only add:
 - **Runs that hold up:** asking the same thing twice doesn't pay twice, a stopped run resumes, and checks filter only once they give the same answer on repeated runs.
 - **Shared files:** style bibles and presets travel as plain files. Each format carries a version: older files migrate forward and newer ones are refused. A bible carries a licence field for its references.
 - **`init` and the bible:** set up from the harness, with the style bible drafted with the developer, and an art-direction skill written where Claude Code, Codex and Copilot read skills.
-- **On npm at 1.0:** 1.0 is the first release on npm. Until then, the release workflow builds, attests and verifies each candidate without publishing it.
+- **On npm:** core and every pack are published to npm. The release workflow builds, attests and verifies each tarball, and the owner publishes it.
 - Skills: every package ships its skills in the Agent Skills format, installable with `npx skills add clockgrove/assetgrove`: a name matching its folder, a description of at most 1,024 characters, strict YAML, and a SKILL.md under 500 lines, with detail in linked reference files. A test fails when the core skill and the CLI disagree, so a command or option can't ship without the skill saying how to use it. Skills for working on Assetgrove itself, if any are needed, live in both .claude/skills/ and .agents/skills/.
 
 ### Phase 2: asset management and search
@@ -366,7 +366,7 @@ The phases follow the risks:
 3. **Extensions** add the Godot engine pack, tile and icon kinds as separate packages, and audio in core.
 4. **Proven on a sample set** makes what games need generic and proves it with a neutral sample set that loads in Godot and Three.js.
    **2D tile games,** added on 2026-12-02 and run alongside it, bring bought, generated and rendered tile sheets, with enforced licence terms and private storage.
-5. **First public release** makes it ready for a stranger, and 1.0 is the first npm release.
+5. **First public release** makes it ready for a stranger, and its version is 1.0.0.
 
 ## Risks
 
