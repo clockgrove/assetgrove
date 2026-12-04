@@ -100,7 +100,7 @@ The `clips3d` route's `library` maps gait → family → `{ clip, loop }`. Tripo
 - biped: `preset:idle`, `preset:walk`, `preset:run`, `preset:jump`, `preset:turn`, `preset:hurt`, `preset:fall`, `preset:climb`, `preset:dive`, `preset:slash` and `preset:shoot`;
 - quadruped: only `preset:quadruped:walk`. Tripo refuses `preset:quadruped:idle`, `:run`, `:trot`, `:stand`, `:jump` and others as invalid animation names.
 
-Tripo's preset clips retarget only onto a biped rigged by `v1.0-20240301`: on a `v2.5-20260210` biped rig (which `v2.0-20250506` now runs as) every retarget fails with error_code 1004 and no credits, measured 2026-12-03 ([decisions.md](decisions.md#tripo-rig-and-retarget-versions-769)). The v1 rigger refuses quadrupeds, so they keep the v2.5 rigger; a quadruped retarget on it is not measured.
+Tripo's preset clips retarget only onto a biped rigged by `v1.0-20240301`: on a `v2.5-20260210` biped rig (which `v2.0-20250506` now runs as) every retarget fails with error_code 1004 and no credits, measured 2026-12-03 ([decisions.md](decisions.md#tripo-rig-and-retarget-versions-769)), as the rig/retarget compatibility table in Tripo's SDK API reference ([`docs/API.md`](https://github.com/VAST-AI-Research/tripo-python-sdk/blob/master/docs/API.md)) says. The v1 rigger refuses quadrupeds, so they keep the v2.5 rigger, the one that table names for quadruped presets; a quadruped retarget on it is not measured.
 
 So a quadruped `idle` is reported missing, not faked. When the provider adds clips, the library in `src/routes.ts` gains them.
 

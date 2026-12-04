@@ -690,9 +690,10 @@ export const defaultRoutes: Routes = {
     },
   },
   // Tripo's auto-rig, 25 credits (#72's probe). The rigger's version is chosen by rig type (#769,
-  // measured 2026-12-03): Tripo's preset clips retarget only onto a `v1.0-20240301` biped rig and
-  // fail (error_code 1004, no credits) on a `v2.5-20260210` one, while quadruped rigs need the v2
-  // rigger or later (v1 refuses them), and `v2.0-20250506` now runs as `v2.5-20260210`.
+  // measured 2026-12-03, and the compatibility table in Tripo's SDK docs/API.md): humanoid preset
+  // clips retarget onto a `v1.0-20240301` biped rig and fail (error_code 1004, no credits) on a
+  // `v2.5-20260210` one, quadruped presets need the v2.5 rigger (v1 refuses quadrupeds), and
+  // `v2.0-20250506` now runs as `v2.5-20260210`.
   rig3d: {
     model: "tripo/animate-rig",
     estimatedCostUsd: 0.3,
