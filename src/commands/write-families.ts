@@ -67,12 +67,14 @@ export async function writeRequest(options: {
   for (const f of listed) {
     const family = f as Raw;
     if (family === null || typeof family !== "object" || typeof family.name !== "string") continue;
-    // A mirror that states no fields takes its source's, as `checkConfirmed` fills them in.
+    // A mirror takes its source's fields under its own, as `checkConfirmed` fills them in.
     const source =
-      family.fields === undefined && typeof family.mirrorOf === "string"
+      typeof family.mirrorOf === "string"
         ? (listed.find((g) => (g as Raw)?.name === family.mirrorOf) as Raw)
         : undefined;
-    const own = objectOf(family.fields) ?? objectOf(source?.fields);
+    const fromSource = objectOf(source?.fields);
+    const stated = objectOf(family.fields);
+    const own = fromSource === undefined ? stated : { ...fromSource, ...stated };
     const merged = familyFieldsOf(record, own);
     if (merged !== undefined) fieldsByFamily[family.name] = merged;
   }

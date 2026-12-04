@@ -245,15 +245,15 @@ function fillMirrorFacings(families: FamilyGroup[]): void {
 }
 
 /**
- * Gives each mirror that states no `fields` of its own its source's, so both sides of one
- * animation hand off with the same target fields (footprint, semantic) unless the author says
- * otherwise.
+ * Gives each mirror its source's `fields` under its own, merged key by key, so both sides of one
+ * animation hand off with the same target fields (footprint, semantic) except where the mirror
+ * states its own.
  */
 function fillMirrorFields(families: FamilyGroup[]): void {
   for (const family of families) {
-    if (family.mirrorOf === undefined || family.fields !== undefined) continue;
+    if (family.mirrorOf === undefined) continue;
     const source = families.find((g) => g.name === family.mirrorOf);
-    if (source?.fields !== undefined) family.fields = { ...source.fields };
+    if (source?.fields !== undefined) family.fields = { ...source.fields, ...family.fields };
   }
 }
 

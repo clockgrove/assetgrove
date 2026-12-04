@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { writeRequest } from "../../src/commands/write-families.ts";
+import { checkConfirmed } from "../../src/sheet/group.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -51,7 +52,7 @@ test("an imported strip's manifest reads the spec's fields and its family's own,
   assert.equal(imported.code, 0, imported.stdout + imported.stderr);
   const { importDir } = JSON.parse(imported.stdout) as { importDir: string };
 
-  const grouping = (footprint: string): Grouping => ({
+  const grouping = (footprint: string, leftFields?: Record<string, unknown>): Grouping => ({
     status: "confirmed",
     unassigned: [],
     families: [
@@ -61,7 +62,12 @@ test("an imported strip's manifest reads the spec's fields and its family's own,
         reason: "legs swing",
         fields: { footprint },
       },
-      { name: "walk-left", mirrorOf: "walk-right", reason: "mirror of walk-right" },
+      {
+        name: "walk-left",
+        mirrorOf: "walk-right",
+        reason: "mirror of walk-right",
+        ...(leftFields && { fields: leftFields }),
+      },
     ],
   });
   const groupingPath = join(root, "grouping.json");
@@ -91,4 +97,19 @@ test("an imported strip's manifest reads the spec's fields and its family's own,
   });
   assert.deepEqual((two.body as { fields?: unknown }).fields, two.details.fields);
   assert.notEqual(two.id, (await request("3x1")).id);
+
+  // A mirror that states fields of its own keeps its source's other keys under them.
+  const own = grouping("2x1", { semantic: "shadow" });
+  const left2 = checkConfirmed(structuredClone(own), [5, 6, 7, 8, 9, 10]).families[1];
+  assert.deepEqual(left2?.fields, { footprint: "2x1", semantic: "shadow" });
+  const ownRequest = await writeRequest({
+    importDir,
+    grouping: own,
+    targetDir: target,
+    jitterBoundPx: 1,
+  });
+  assert.deepEqual((ownRequest.details.fields as Record<string, unknown>)["walk-left"], {
+    semantic: "shadow",
+    footprint: "2x1",
+  });
 });
