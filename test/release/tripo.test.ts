@@ -151,7 +151,13 @@ test("rig and retarget bodies", async () => {
     model: "tripo",
     source: "task-0",
     rigType: "biped",
-    providerOptions: { tripo: { spec: "tripo", modelVersion: "v2.5-20250123" } },
+    providerOptions: {
+      tripo: {
+        spec: "tripo",
+        modelVersion: "v2.5-20250123",
+        rigVersions: { biped: "v1.0-20240301" },
+      },
+    },
   });
   assert.deepEqual(rig.calls[0]?.body, {
     type: "animate_rig",
@@ -159,6 +165,23 @@ test("rig and retarget bodies", async () => {
     out_format: "glb",
     rig_type: "biped",
     spec: "tripo",
+    model_version: "v1.0-20240301",
+  });
+  // A rig type absent from rigVersions falls back to modelVersion.
+  const fallback = fake({ output: { model: "https://cdn.example/r.glb" } });
+  await provider(fallback).rigModel({
+    model: "tripo",
+    source: "task-0",
+    rigType: "quadruped",
+    providerOptions: {
+      tripo: { modelVersion: "v2.5-20250123", rigVersions: { biped: "v1.0-20240301" } },
+    },
+  });
+  assert.deepEqual(fallback.calls[0]?.body, {
+    type: "animate_rig",
+    original_model_task_id: "task-0",
+    out_format: "glb",
+    rig_type: "quadruped",
     model_version: "v2.5-20250123",
   });
   const anim = fake({ output: { base_model: "https://cdn.example/a.glb" } });
@@ -312,6 +335,7 @@ test("callCost is undefined while the task runs, and null without a rate", async
     }).callCost("task-1"),
     0,
   );
+  assert.equal(await provider(fake({ statuses: ["failed"], credit: 0 })).callCost("task-1"), 0);
 });
 
 test("callCost is null for a task ID Tripo rejects, and a transport failure still throws", async () => {
@@ -361,7 +385,16 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
   const requests = [
     ["model", modelRequest, "image_to_model"],
     ["rig", { model: "tripo", source: "task-0", rigType: "biped" }, "animate_rig"],
-    ["animate", { model: "tripo", source: "task-0", clips: ["preset:walk"] }, "animate_retarget"],
+    [
+      "animate",
+      {
+        model: "tripo",
+        source: "task-0",
+        clips: ["preset:walk"],
+        providerOptions: { tripo: { modelVersion: "v2.5-20260210" } },
+      },
+      "animate_retarget",
+    ],
   ] as const;
   for (const [kind, request, type] of requests) {
     const f = fake({});
@@ -371,8 +404,9 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
     assert.equal(await job.submit(request, { key: "k" }), "task-1");
     const posts = f.calls.filter((c) => c.url.endsWith("/task") && c.method === "POST");
     assert.equal(posts.length, 1);
-    // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
-    assert.equal((posts[0]?.body as { type: string }).type, type);
+    const body = (posts[0]?.body ?? {}) as { type?: string; model_version?: string };
+    assert.equal(body.type, type);
+    assert.equal(body.model_version, kind === "animate" ? "v2.5-20260210" : undefined);
     assert.equal(
       f.calls.filter((c) => c.url.includes("/task/task-1")).length,
       0,

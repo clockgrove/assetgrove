@@ -689,25 +689,33 @@ export const defaultRoutes: Routes = {
       tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: true },
     },
   },
-  // Tripo's auto-rig, 25 credits (#72's probe). Quadruped rigs need the v2 rigger; v1 refuses them.
+  // Tripo's auto-rig, 25 credits (#72's probe). The rigger's version is chosen by rig type (#769,
+  // measured 2026-12-03, and the compatibility table in Tripo's SDK docs/API.md): humanoid preset
+  // clips retarget onto a `v1.0-20240301` biped rig and fail (error_code 1004, no credits) on a
+  // `v2.5-20260210` one, quadruped presets need the v2.5 rigger (v1 refuses quadrupeds), and
+  // `v2.0-20250506` now runs as `v2.5-20260210`.
   rig3d: {
-    model: "tripo/animate-rig-v2.0-20250506",
+    model: "tripo/animate-rig",
     estimatedCostUsd: 0.3,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
     rigTypes: { quadruped: "quadruped", biped: "biped" },
     providerOptions: {
-      tripo: { spec: "tripo", modelVersion: "v2.0-20250506" },
+      tripo: {
+        spec: "tripo",
+        rigVersions: { biped: "v1.0-20240301", quadruped: "v2.5-20260210" },
+      },
     },
   },
   // Tripo's animation library retargeted onto the rig.
   clips3d: {
-    model: "tripo/animate-retarget",
+    model: "tripo/animate-retarget-v2.5-20260210",
     estimatedCostUsd: 0.2,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
+    providerOptions: { tripo: { modelVersion: "v2.5-20260210" } },
     library: {
       biped: {
         idle: { clip: "preset:idle", loop: true },

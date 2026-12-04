@@ -87,11 +87,11 @@ A `sprite-strip` needs an `edit` route; with none, it exits 2 `route_unavailable
 
 3D characters (`character-3d`, [characters-3d.md](characters-3d.md)) call Tripo's API directly with the key in the variable the tripo provider entry's `keyEnv` names (`TRIPO_API_KEY` by default). Their identity call still goes through the gateway. The account is on paid credits, so Tripo's output is owned: the routes' `outputGrant` is `LicenseRef-tripo-paid`, plan `paid`, commercial, `relabel: true`. Each call's cost is the task's reported `consumed_credit` × the `usdPerCredit` of the tripo provider entry in the developer settings ([settings.md](settings.md)); without it, the route estimate.
 
-| Operation | Model                             | What it calls                                                                                        | Estimate per call |
-| --------- | --------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| `model3d` | `tripo/v2.5-20250123`             | `multiview_to_model` with texture and PBR (`image_to_model` when there is only one view): 30 credits | $0.50             |
-| `rig3d`   | `tripo/animate-rig-v2.0-20250506` | `animate_rig` with `rig_type` from the gait: 25 credits. The v1 rigger refuses quadrupeds.           | $0.30             |
-| `clips3d` | `tripo/animate-retarget`          | `animate_retarget` with one library clip the spec needs, one call per clip                           | $0.20             |
+| Operation | Model                                  | What it calls                                                                                                                                           | Estimate per call |
+| --------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `model3d` | `tripo/v2.5-20250123`                  | `multiview_to_model` with texture and PBR (`image_to_model` when there is only one view): 30 credits                                                    | $0.50             |
+| `rig3d`   | `tripo/animate-rig`                    | `animate_rig` with `rig_type` from the gait and the rigger version for it (`rigVersions`): biped `v1.0-20240301`, quadruped `v2.5-20260210`: 25 credits | $0.30             |
+| `clips3d` | `tripo/animate-retarget-v2.5-20260210` | `animate_retarget` with one library clip the spec needs, one call per clip, with `model_version` `v2.5-20260210`: 10 credits                            | $0.20             |
 
 One candidate is one `model3d`, one `model3d-facing`, one `rig3d`, one `clips3d` per library clip the spec needs (a family that is not exactly a library key counts too, since a `clip-map` decision may map it; none when the gait's library is empty) and one `identity` call. The `clip-map` decisions ($0.001 each) are reserved once per request, per non-exact family. With one exact clip that is $1.002 reserved per candidate, or $4.008 for 4 candidates against the $5 cap; each further clip adds $0.20 per candidate.
 
@@ -99,6 +99,8 @@ The `clips3d` route's `library` maps gait → family → `{ clip, loop }`. Tripo
 
 - biped: `preset:idle`, `preset:walk`, `preset:run`, `preset:jump`, `preset:turn`, `preset:hurt`, `preset:fall`, `preset:climb`, `preset:dive`, `preset:slash` and `preset:shoot`;
 - quadruped: only `preset:quadruped:walk`. Tripo refuses `preset:quadruped:idle`, `:run`, `:trot`, `:stand`, `:jump` and others as invalid animation names.
+
+Tripo's preset clips retarget only onto a biped rigged by `v1.0-20240301`: on a `v2.5-20260210` biped rig (which `v2.0-20250506` now runs as) every retarget fails with error_code 1004 and no credits, measured 2026-12-03 ([decisions.md](decisions.md#tripo-rig-and-retarget-versions-769)), as the rig/retarget compatibility table in Tripo's SDK API reference ([`docs/API.md`](https://github.com/VAST-AI-Research/tripo-python-sdk/blob/master/docs/API.md)) says. The v1 rigger refuses quadrupeds, so they keep the v2.5 rigger, the one that table names for quadruped presets; a quadruped retarget on it is not measured.
 
 So a quadruped `idle` is reported missing, not faked. When the provider adds clips, the library in `src/routes.ts` gains them.
 
