@@ -86,6 +86,7 @@
   { "file": "test/release/aseprite.test.ts", "suite": "release" },
   { "file": "test/release/atlas-check.test.ts", "suite": "release" },
   { "file": "test/release/atlas-pack.test.ts", "suite": "release" },
+  { "file": "test/release/import-fields.test.ts", "suite": "release" },
   { "file": "test/release/ktx2-handoff.test.ts", "suite": "release" },
   { "file": "test/release/machine-identity.test.ts", "suite": "release" },
   { "file": "test/release/model3d-compress.test.ts", "suite": "release" },

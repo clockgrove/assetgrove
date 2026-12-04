@@ -219,6 +219,8 @@ export interface FamilyGroup {
   frame?: Size;
   /** This family's frame time in ms, over the import's. */
   durationMs?: number;
+  /** Target fields this family hands off with, over the import's and the requesting spec's. */
+  fields?: Record<string, unknown>;
 }
 
 /**

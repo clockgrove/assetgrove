@@ -46,7 +46,13 @@ import { readRecordPath, relativeRecordPath } from "../paths.ts";
 import { GLB_MEDIA_TYPE, parseGlb } from "../model3d/glb.ts";
 import { shapeModelHandoff } from "../model3d/handoff.ts";
 import { shapeAudioHandoff } from "../audio/handoff.ts";
-import { familyHandoff, familyLayout, IMPORT_FILE, readImport } from "../sheet/import.ts";
+import {
+  familyHandoff,
+  familyLayout,
+  IMPORT_FILE,
+  readImport,
+  writtenFields,
+} from "../sheet/import.ts";
 import { isFacing } from "../animation/facing.ts";
 import { read as readKtx2 } from "ktx-parse";
 import { deterministicChecks } from "../qa.ts";
@@ -380,6 +386,7 @@ async function importSource(
     0,
     typeof action === "string" && isFacing(facing) ? { action, facing } : undefined,
     layout,
+    writtenFields(record, family),
   );
   const source: AdoptSource = {
     kind: "import",

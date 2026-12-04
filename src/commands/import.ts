@@ -228,17 +228,37 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     throw new InputError(
       "--propose-labels applies to --spec: it proposes what the kind reads from the file",
     );
-  if (args.spec !== undefined) {
+  const read = args.spec === undefined ? undefined : await readJson<AssetSpec>(args.spec);
+  // A strip kind's spec (sprite-strip) imports a contact sheet; only its target fields are
+  // carried. The kind's frames trait says so, not its name.
+  const registry = ctx.extensions ?? CORE_REGISTRY;
+  const stripSpec =
+    read !== undefined &&
+    registry.kinds.find((k) => k.kind === read.value.kind)?.frames === "strip";
+  const spec = stripSpec ? undefined : read;
+  let stripFields: Record<string, unknown> | undefined;
+  if (read !== undefined && stripSpec) {
+    if (args.proposeLabels)
+      throw new InputError(
+        "--propose-labels applies to a spec whose kind imports a file; a sprite-strip spec imports a contact sheet",
+      );
+    const fields: unknown = read.value.fields;
+    if (fields !== undefined) {
+      if (fields === null || typeof fields !== "object" || Array.isArray(fields))
+        throw new InputError(`${args.spec}: the spec's fields must be an object`);
+      stripFields = fields as Record<string, unknown>;
+    }
+  }
+  if (spec !== undefined) {
     const strip = STRIP_ONLY.filter((name) => args[name] !== undefined);
     if (strip.length > 0)
       throw new InputError(
         `--spec imports a file as its kind's asset, with no slicing and no model call; ${strip.map((n) => `--${n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`).join(", ")} apply to a contact sheet's import only`,
       );
   }
-  const spec = args.spec === undefined ? undefined : await readJson<AssetSpec>(args.spec);
-  if (spec !== undefined && spec.value.assetId !== args.asset)
+  if (read !== undefined && read.value.assetId !== args.asset)
     throw new InputError(
-      `--asset ${args.asset} is not the spec's assetId ${String(spec.value.assetId)}: the imported file is that asset`,
+      `--asset ${args.asset} is not the spec's assetId ${String(read.value.assetId)}: the imported file is that asset`,
     );
   const origin =
     args.origin === undefined
@@ -265,14 +285,14 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   // A sheet that does not decode is refused by the import itself, naming why.
   let blobCalls: number;
   try {
-    blobCalls = args.spec !== undefined ? 0 : plannedBlobDecisions(decodeImage(sheet), slice);
+    blobCalls = spec !== undefined ? 0 : plannedBlobDecisions(decodeImage(sheet), slice);
   } catch {
     blobCalls = 0;
   }
   // A spec's import makes no call: its kind takes the file in as given.
   const operations = [
     ...Array<string>(blobCalls).fill(SHEET_BLOB_OPERATION),
-    ...(args.noPropose || args.spec !== undefined ? [] : ["vision"]),
+    ...(args.noPropose || spec !== undefined ? [] : ["vision"]),
     ...(lock && lock.settings.mode !== "off"
       ? [
           lock.settings.question === "cast" ? IDENTITY_CAST_OPERATION : IDENTITY_OPERATION,
@@ -282,7 +302,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   ];
   // Always made: the prompt policy's model check runs on the bible's prompt text (makes no call).
   const proposal =
-    args.spec !== undefined && args.proposeLabels && spec !== undefined
+    args.proposeLabels && spec !== undefined
       ? proposalCalls(ctx, spec.value, profile.value, providers.routes)
       : [];
   const jobs =
@@ -319,7 +339,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     // The grouping proposal's prompt names the subject and carries the hints; a spec's label
     // proposal carries the project's tile kinds; a spec's plain import makes no call.
     promptText:
-      args.spec !== undefined
+      spec !== undefined
         ? proposal.length > 0
           ? projectKinds(args.profile)
           : []
@@ -336,6 +356,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   return {
     capUsd,
     spec,
+    stripFields,
     origin,
     slice,
     blobCalls,
@@ -388,7 +409,13 @@ propose what it reads from the file (a tile sheet's cell labels, from the projec
 .assetgrove/labels.json or the default set): the proposal is a model call, so it is planned and
 capped like one. Nothing is staged: exit 0 with the proposal in fields.read and the spend in
 fields.spentUsd, for a person to confirm by stating it in the spec; then import again without
---propose-labels.`,
+--propose-labels.
+
+With --spec of kind sprite-strip, the file is instead imported as a contact sheet, exactly as
+without --spec (slicing, the contact-sheet options, the grouping proposal; --origin is optional
+and --propose-labels is refused), and the spec's fields are recorded to go to the spec of every
+family write-families writes, so the target's manifest templates read them as for a generated
+strip. --asset must be the spec's assetId.`,
   input: {
     type: "object",
     properties: {
@@ -504,6 +531,7 @@ fields.spentUsd, for a person to confirm by stating it in the spec; then import 
     const {
       capUsd,
       spec,
+      stripFields,
       origin,
       slice,
       blobCalls,
@@ -568,6 +596,7 @@ fields.spentUsd, for a person to confirm by stating it in the spec; then import 
       tool: args.tool,
       ...(digitalSourceType !== undefined && { digitalSourceType }),
       assetId: args.asset,
+      ...(stripFields !== undefined && { fields: stripFields }),
       ...(args.subject !== undefined && { subject: args.subject }),
       profile: profile.value,
       ...(bible && { bible: { version: bible.value.version, palette: bible.value.palette } }),

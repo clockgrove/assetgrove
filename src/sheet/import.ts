@@ -67,7 +67,7 @@ import { splitStrip } from "../animation/strip.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import type { Facing } from "../animation/facing.ts";
 import type { AnimationReport } from "../animation/types.ts";
-import type { BlobKind, Grouping, MatteQuality, SliceOptions } from "./types.ts";
+import type { BlobKind, FamilyGroup, Grouping, MatteQuality, SliceOptions } from "./types.ts";
 import type { ConfirmationRecord, LoadedReference } from "../types.ts";
 import { scoreIdentity } from "../identity.ts";
 import type {
@@ -171,6 +171,8 @@ export interface ImportRecord {
      */
     writtenAs?: string;
   };
+  /** Target fields from an `import --spec` sprite-strip spec; every family written carries them. */
+  fields?: Record<string, unknown>;
   sheet: SheetSource;
   profile: TargetProfile;
   bibleVersion: string;
@@ -225,6 +227,8 @@ export interface ImportRecord {
      * its frame, its anchor and its frame time (the import's when the grouping stated none).
      */
     layouts?: Record<string, { frame: Size; anchor: Point; durationMs?: number }>;
+    /** By family whose grouping stated target fields, the family's own fields it was written with. */
+    fields?: Record<string, Record<string, unknown>>;
   }>;
   /**
    * The common scale fitted on the first write, reused by every later write of this import so all
@@ -263,6 +267,8 @@ export interface ImportOptions {
   judgedTemplates?: Record<string, string>;
   /** The asset spec's family and target fields, recorded for `writeFamilies`. */
   spec?: ImportRecord["spec"];
+  /** Target fields every family written carries, from an `import --spec` sprite-strip spec. */
+  fields?: Record<string, unknown>;
   profile: TargetProfile;
   /** The bible's palette backs a palette colour rule that names none; its version is recorded. */
   bible?: { version: string; palette?: string[] };
@@ -524,6 +530,7 @@ export async function importSheet(
     ...(options.templates !== undefined && { templates: options.templates }),
     ...(options.judgedTemplates !== undefined && { judgedTemplates: options.judgedTemplates }),
     ...(options.spec !== undefined && { spec: options.spec }),
+    ...(options.fields !== undefined && { fields: options.fields }),
     sheet: {
       path: options.sheetPath,
       sha256: sheetSha,
@@ -672,6 +679,24 @@ export function familyLayout(
     : record;
 }
 
+/** The fields a family was last written with (`written[].fields`); none when it stated none. */
+export function writtenFields(
+  record: ImportRecord,
+  family: string,
+): Record<string, unknown> | undefined {
+  const fields = (record.written ?? []).findLast((w) => w.families.includes(family))?.fields;
+  return fields !== undefined && Object.hasOwn(fields, family) ? fields[family] : undefined;
+}
+
+/** The import's fields and the grouping family's own, the family's own winning; undefined when empty. */
+export function familyFieldsOf(
+  record: ImportRecord,
+  own: FamilyGroup["fields"],
+): Record<string, unknown> | undefined {
+  const merged = { ...record.fields, ...own };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
 /**
  * The spec and output fields one family of an import hands off with, for its strip of `count`
  * frames: the frames and anchor, the union of the frames' visible boxes, the palette colours the
@@ -686,6 +711,7 @@ export function familyHandoff(
   jitterPx: number,
   facing?: { action: string; facing: Facing },
   layout: { frame: Size; anchor: Point; durationMs?: number } = record,
+  own?: Record<string, unknown>,
 ): { spec: AssetSpec; fields: Record<string, unknown> } {
   const { style } = record;
   const { frame, anchor, durationMs } = layout;
@@ -710,6 +736,7 @@ export function familyHandoff(
     (asked?.action !== undefined && asked.facing !== undefined
       ? { action: asked.action, facing: asked.facing }
       : undefined);
+  const specFields = { ...record.fields, ...asked?.fields, ...own };
   const spec: AssetSpec = {
     kind: "sprite-strip",
     assetId: record.assetId,
@@ -717,8 +744,8 @@ export function familyHandoff(
     ...(record.gait !== undefined && { gait: record.gait }),
     animationFamily: family,
     ...(faced && { action: faced.action, facing: faced.facing }),
-    // The requesting spec's target fields (atlas slot, labels, semantics).
-    ...(asked?.fields !== undefined && { fields: asked.fields }),
+    // The import's, the requesting spec's and the family's own target fields, in that order.
+    ...(Object.keys(specFields).length > 0 && { fields: specFields }),
     frames: {
       count,
       width: frame.width,
@@ -1089,6 +1116,7 @@ export async function writeFamilies(
         ? { action: s.family.action, facing: s.family.facing }
         : undefined,
       s.layout,
+      s.family.fields,
     );
     const { frame, anchor } = s.layout;
     const digitalSourceType =
@@ -1264,6 +1292,13 @@ export async function writeFamilies(
                   ] as const,
                 ]
               : [],
+          ),
+        ),
+      }),
+      ...(staged.some((s) => s.family.fields !== undefined) && {
+        fields: Object.fromEntries(
+          staged.flatMap((s) =>
+            s.family.fields !== undefined ? [[s.family.name, s.family.fields] as const] : [],
           ),
         ),
       }),

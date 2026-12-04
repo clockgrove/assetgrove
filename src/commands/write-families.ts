@@ -9,6 +9,7 @@ import { parseOrigin, shownTerms, shownTermsText } from "../origin.ts";
 import {
   DEFAULT_JITTER_BOUND_PX,
   GROUPING_FILE,
+  familyFieldsOf,
   readImport,
   writeFamilies,
 } from "../sheet/import.ts";
@@ -55,6 +56,29 @@ export async function writeRequest(options: {
   const terms = shownTerms(
     record.origin === undefined ? undefined : parseOrigin(record.origin, "import origin"),
   );
+  const rawFamilies = (options.grouping as { families?: unknown } | null)?.families;
+  const fieldsByFamily: Record<string, Record<string, unknown>> = {};
+  const listed = Array.isArray(rawFamilies) ? rawFamilies : [];
+  type Raw = { name?: unknown; fields?: unknown; mirrorOf?: unknown } | null;
+  const objectOf = (v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : undefined;
+  for (const f of listed) {
+    const family = f as Raw;
+    if (family === null || typeof family !== "object" || typeof family.name !== "string") continue;
+    // A mirror takes its source's fields under its own, as `checkConfirmed` fills them in.
+    const source =
+      typeof family.mirrorOf === "string"
+        ? (listed.find((g) => (g as Raw)?.name === family.mirrorOf) as Raw)
+        : undefined;
+    const fromSource = objectOf(source?.fields);
+    const stated = objectOf(family.fields);
+    const own = fromSource === undefined ? stated : { ...fromSource, ...stated };
+    const merged = familyFieldsOf(record, own);
+    if (merged !== undefined) fieldsByFamily[family.name] = merged;
+  }
+  const hasFields = Object.keys(fieldsByFamily).length > 0;
   const body = {
     command: "write-families",
     import: resolve(options.importDir),
@@ -66,6 +90,7 @@ export async function writeRequest(options: {
     target: resolve(options.targetDir),
     jitterBound: options.jitterBoundPx,
     ...(terms !== undefined && { terms }),
+    ...(hasFields && { fields: fieldsByFamily }),
   };
   const g = options.grouping as { families?: unknown } | null;
   const families = Array.isArray(g?.families)
@@ -86,6 +111,7 @@ export async function writeRequest(options: {
       import: body.import,
       target: body.target,
       ...(terms !== undefined && { terms }),
+      ...(hasFields && { fields: fieldsByFamily }),
       digest: id,
     },
     body,
