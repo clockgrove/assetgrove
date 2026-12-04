@@ -141,18 +141,6 @@ One request fills every facing a character lacks for one action. The spec is a s
 
 A character whose identity lock lists `sidedFeatures` (`{feature, side}`, the character's own left or right) has each direction `fill-facings` fills judged against the lock's approved turnaround: one `handedness` decision per feature and facing, on the first frame of each generated direction and of each mirror, library or generated. A feature seen on the opposite side is a failing `handedness` reason naming the feature and the facing, and the direction fails (exit 5). The check is model-backed, so it is advisory until a stability entry lands: the reason is kept, marked `shadow`, and printed as advisory. A mirror it flags puts a one-sided feature on the wrong side: list that facing in `generateFacings` to generate it instead. Each judgement is forecast and reserved like any model call. A direction the check could not judge (no frame found, or its decision call failed) keeps its import, with `handedness: {notJudged}` saying why.
 
-#### Consistency across the set
-
-`animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` checks every direction of one action the library holds (one per facing, read as `fill-facings` reads them, each cut at the frame size and count its provenance records). Each direction's strip gets the per-strip QA above (the spec's `template` and `gait` apply to every direction), and then the directions are compared with each other, in compass order (north, northeast, east, … northwest):
-
-- `direction-frame-size`: every direction has the set's most common frame size and frame count; each one that differs fails, named.
-- `direction-figure-height`: each direction's figure height (the median over its frames, as a strip's own QA measures it) is within 10% of the set's median.
-- `direction-footprint`: each direction's ground line is within `groundTolerance` × the set's figure height of the set's median ground line, and its planted footprint centre within 10% of the figure height of the set's median centre, so the character does not jump when it turns.
-- `direction-flicker` (with vision): one typed Boolean `flicker` decision per pair of neighbouring directions around the compass (a closed ring of three or more), on the first frame of each: does the identity change, setting aside the view direction and the pose?
-- `direction-identity` (with vision and `--bible`): the first frame of each direction scored against the subject's identity lock, in shadow mode, as `audit` scores a member.
-
-The 10% tolerances are fixed: two views of one figure differ more than two frames of one strip. `direction-flicker` and `direction-identity` are model-backed, so they are advisory until a stability entry lands ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)): their reasons are kept, marked `shadow`, and never fail the run. Every call is forecast (`--dry-run`) and reserved against the cap before the first one is made. The report, with each direction's measures, every reason (each naming its `facings`), the decisions and `filtering`, is written to `<subject>-<action>.directions.json` in `--out`; a failing deterministic check exits 5 naming the directions. `fill-facings` prints this command as the step after `write-families`.
-
 ```json
 {
   "animation": {
@@ -166,6 +154,18 @@ The 10% tolerances are fixed: two views of one figure differ more than two frame
 ```
 
 `--dry-run` lists each facing and how it is filled, and forecasts one sheet per generated direction, spending nothing. A run reserves every sheet against the one cap and the spend ledger. The free mirrors of library families are made first. A direction whose sheet does not slice into the spec's frame count, or that fails in any other way once a sheet has been paid for, is reported as failed with what it spent, the others still run, and the command exits 5. It writes nothing into the target: each direction is an import with a proposed grouping, and a person confirms it and writes it with `write-families`, which runs the strip's checks as for any import.
+
+#### Consistency across the set
+
+`animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` checks every direction of one action the library holds (one family per facing, read as `fill-facings` reads them: each cut at the frame size its provenance records, else the profile's frame, into as many frames as that width divides the strip into, so `direction-frame-size` compares that count; a second family of a facing is not checked and is named under `skipped` in the report and the output). Each direction's strip gets the per-strip QA above (the spec's `template` and `gait` apply to every direction), and then the directions are compared with each other, in compass order (north, northeast, east, … northwest):
+
+- `direction-frame-size`: every direction has the set's most common frame size and frame count; each one that differs fails, named.
+- `direction-figure-height`: each direction's figure height (the median over its frames, as a strip's own QA measures it) is within 10% of the set's median.
+- `direction-footprint`: each direction's ground line is within `groundTolerance` × the set's figure height of the set's median ground line, and its planted footprint centre within 10% of the figure height of the set's median centre, so the character does not jump when it turns.
+- `direction-flicker` (with vision): one typed Boolean `flicker` decision per pair of neighbouring directions around the compass (a closed ring of three or more), on the first frame of each: does the identity change, setting aside the view direction and the pose?
+- `direction-identity` (with vision and `--bible`): the first frame of each direction scored against the subject's identity lock, in shadow mode, as `audit` scores a member.
+
+The 10% tolerances are fixed: two views of one figure differ more than two frames of one strip. `direction-flicker` and `direction-identity` are model-backed, so they are advisory until a stability entry lands ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)): their reasons are kept, marked `shadow`, and never fail the run. Every call is forecast (`--dry-run`) and reserved against the cap before the first one is made. The report, with each direction's measures, every reason (each naming its `facings`), the decisions and `filtering`, is written to `<subject>-<action>.directions.json` in `--out`; a failing deterministic check exits 5 naming the directions. `fill-facings` prints this command as the step after `write-families`.
 
 An engine animation of a faced family is named `<action>_<facing>`, one pattern for every character (`walk_north`, `idle_southwest`); a family with no facing keeps its family name. The Godot pack's `godot:sprite-frames` names its animations so ([handoff.md](handoff.md)).
 

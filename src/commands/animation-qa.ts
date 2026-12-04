@@ -79,7 +79,17 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
   const anchor = parseAnchor(args.anchor);
   const root = libraryConfig(profile, resolve(args.target as string)).root;
   const found = libraryFamilies(root, subject as string, action);
+  // One family per facing, the first by asset id; the others are named in the report, not dropped
+  // without a word.
   const families = found.filter((f, i) => found.findIndex((g) => g.facing === f.facing) === i);
+  const skipped = found
+    .filter((f) => !families.includes(f))
+    .map((f) => ({
+      facing: f.facing,
+      assetId: f.assetId,
+      strip: f.strip,
+      reason: `a second ${f.facing} family; ${families.find((g) => g.facing === f.facing)?.assetId} is checked`,
+    }));
   if (families.length < 1)
     throw new InputError(`no facing of ${subject} ${action} in the library under ${root}`);
   const targets: StripTarget[] = [];
@@ -102,7 +112,7 @@ async function actionTargets(args: AnimationQaArgs, subject: string | undefined)
       anchor: t.anchor,
     });
   }
-  return { targets, directions, profile };
+  return { targets, directions, profile, families, skipped };
 }
 
 async function lockOf(bible: string, subject: string) {
@@ -120,12 +130,13 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   const vision = !args.noVision;
   const spec = await specForQa(args.spec);
   let targets: StripTarget[];
-  let across: { directions: DirectionStrip[]; profile: StripTarget["profile"] } | undefined;
+  let across: Omit<Awaited<ReturnType<typeof actionTargets>>, "targets"> | undefined;
   const subject = args.subject ?? spec.subject;
   if (args.action !== undefined) {
     const found = await actionTargets(args, subject);
     targets = found.targets;
-    across = { directions: found.directions, profile: found.profile };
+    const { targets: _, ...rest } = found;
+    across = rest;
   } else if (typeof args.import === "string") {
     if (args.strip !== undefined) throw new InputError("give --strip or --import, not both");
     targets = await importTargets(args.import);
@@ -188,10 +199,19 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   const work = await buildWorkPlan(animationQaCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
-    ...(across &&
-      args.bible !== undefined && {
-        reads: await bibleReads("bible", args.bible, [subject as string]),
-      }),
+    // Each library strip the run reads, and its provenance sidecar, so a changed set is a new run.
+    ...(across && {
+      reads: {
+        ...Object.fromEntries(
+          [...across.families, ...across.skipped].flatMap((f) => [
+            [`existing/${f.facing}/${f.assetId}`, f.strip],
+            [`existing/${f.facing}/${f.assetId}/provenance`, `${f.strip}.provenance.json`],
+          ]),
+        ),
+        ...(args.bible !== undefined &&
+          (await bibleReads("bible", args.bible, [subject as string]))),
+      },
+    }),
     // The motion-template, flicker and holes prompts name the family and the subject.
     promptText:
       jobs.length > 0
@@ -423,6 +443,7 @@ Exits 5 when any check fails; every failed check names its frame.`,
       spentUsd += budget.spentUsd - priorUsd;
       directionsReport = join(outDir, `${subject}-${args.action}.directions.json`);
       await mkdir(outDir, { recursive: true });
+      if (across.skipped.length > 0) directions = { ...directions, skipped: across.skipped };
       await writeFile(directionsReport, `${JSON.stringify(directions, null, 2)}\n`);
     }
     const lines: string[] = [];
@@ -444,6 +465,8 @@ Exits 5 when any check fails; every failed check names its frame.`,
     if (directions) {
       for (const r of directions.reasons)
         if (!r.passed) lines.push(`  ${r.check}: ${r.reason}${r.shadow ? " (advisory)" : ""}`);
+      for (const s of directions.skipped ?? [])
+        lines.push(`  not checked: ${s.assetId} (${s.strip}), ${s.reason}`);
       lines.push(
         `directions ${directions.directions.map((d) => d.facing).join(", ")}: ${directions.passed ? "passed" : "failed"}`,
       );

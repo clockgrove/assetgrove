@@ -101,6 +101,8 @@ export interface AcrossReport {
   identity: DirectionIdentity[];
   filtering: FilteringState[];
   passed: boolean;
+  /** Library families of a facing already checked through another family: not checked, named. */
+  skipped?: Array<{ facing: Facing; assetId: string; strip: string; reason: string }>;
 }
 
 function median(values: number[]): number {

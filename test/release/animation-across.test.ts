@@ -19,7 +19,8 @@ import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { syntheticWorld } from "../fixtures/synthetic.ts";
+import { approve } from "../fixtures/env.ts";
+import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 
 const thresholds = thresholdsFor(undefined);
@@ -118,16 +119,16 @@ test("direction flicker asks once per neighbouring pair and stays advisory", asy
   ]);
 });
 
-test("animation-qa --action checks the whole set and refuses on the direction that differs", async () => {
+/** A library holding fern's walk in four facings (south taller by `southExtra` px) and the command's arguments. */
+async function actionWorld(southExtra = 8) {
   const w = await syntheticWorld();
   const profile = { ...w.profile, animation: { facings: { set: "four" } } };
   const root = libraryConfig(profile, w.targetDir).root;
   await mkdir(root, { recursive: true });
-  for (const facing of ["north", "east", "south", "west"]) {
-    const id = `fern-walk-${facing}`;
+  const put = async (id: string, facing: string, height: number) => {
     const raster = createRaster(128, 32);
     for (let f = 0; f < 4; f++)
-      for (let y = 29 - (facing === "south" ? 20 : 12); y < 29; y++)
+      for (let y = 29 - height; y < 29; y++)
         for (let x = 12; x < 20; x++) setPixel(raster, f * 32 + x, y, [200, 40, 40, 255]);
     await writeFile(join(root, `${id}.png`), encodePng(raster));
     await writeFile(
@@ -141,7 +142,9 @@ test("animation-qa --action checks the whole set and refuses on the direction th
       join(root, `${id}.md`),
       `---\nformat: assetgrove-card/1\ntype: Game Asset\ntitle: Fern walk ${facing}\nkind: sprite-strip\nsubject: fern\nanimationFamily: walk-${facing}\naction: walk\nfacing: ${facing}\nresource: ${id}.png\n---\n`,
     );
-  }
+  };
+  for (const facing of ["north", "east", "south", "west"])
+    await put(`fern-walk-${facing}`, facing, facing === "south" ? 12 + southExtra : 12);
   const files = { spec: join(w.dir, "spec.json"), profile: join(w.dir, "profile.json") };
   await writeFile(
     files.spec,
@@ -150,12 +153,95 @@ test("animation-qa --action checks the whole set and refuses on the direction th
   await writeFile(files.profile, JSON.stringify(profile));
   approveProfile(profile, { targetDir: w.targetDir });
   const out = join(w.dir, "qa");
-  const r = await cli([
+  const args = [
     ...["animation-qa", "--target", w.targetDir, "--subject", "fern", "--action", "walk"],
-    ...["--profile", files.profile, "--spec", files.spec, "--no-vision", "--out", out, "--json"],
-  ]);
+    ...["--profile", files.profile, "--spec", files.spec, "--out", out, "--runs", w.runsDir],
+  ];
+  return { w, put, out, args };
+}
+
+test("animation-qa --action checks the whole set and refuses on the direction that differs", async () => {
+  const { out, args } = await actionWorld();
+  const r = await cli([...args, "--no-vision", "--json"]);
   assert.equal(r.code, 5, r.stdout + r.stderr);
   const report = JSON.parse(await readFile(join(out, "fern-walk.directions.json"), "utf8"));
   assert.deepEqual(failing(report.reasons), [["direction-figure-height", ["south"]]]);
   assert.equal(JSON.parse(r.stdout).families.length, 4);
+});
+
+test("animation-qa --action runs again when a library strip of the set changes", async () => {
+  const { put, args } = await actionWorld(0);
+  const first = await cli([...args, "--no-vision", "--json"]);
+  assert.equal(first.code, 0, first.stdout + first.stderr);
+  await put("fern-walk-south", "south", 20);
+  const again = await cli([...args, "--no-vision", "--json"]);
+  assert.equal(again.code, 5, again.stdout + again.stderr);
+  assert.match(again.stdout + again.stderr, /direction-figure-height/);
+});
+
+test("animation-qa --action names a second family of one facing it does not check", async () => {
+  const { put, out, args } = await actionWorld(0);
+  await put("fern-walk-east-alt", "east", 12);
+  const r = await cli([...args, "--no-vision", "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const report = JSON.parse(await readFile(join(out, "fern-walk.directions.json"), "utf8"));
+  assert.deepEqual(
+    report.skipped.map((s: { facing: string; assetId: string }) => [s.facing, s.assetId]),
+    [["east", "fern-walk-east-alt"]],
+  );
+  assert.equal(JSON.parse(r.stdout).directions.skipped.length, 1);
+  assert.equal(JSON.parse(r.stdout).families.length, 4);
+});
+
+test("animation-qa --action --bible scores each direction against the lock, in shadow", async () => {
+  const { w, out, args } = await actionWorld(0);
+  const bible = await syntheticBibleMd(w, (b) => {
+    b.identities = {
+      fern: {
+        version: "1",
+        approved: true,
+        turnaround: "refs/fern-turnaround.png",
+        signatureFeatures: ["long ears"],
+        proportions: "small body",
+        palette: ["#292433"],
+      },
+    };
+  });
+  // Identity calls come in compass order (north, east, south, west); south scores low.
+  const path = join(w.dir, "script.mjs");
+  await writeFile(
+    path,
+    `let n = 0;
+     export default {
+       image: () => { throw new Error("no image calls expected"); },
+       vision: () => { throw new Error("no vision calls expected"); },
+       decide: (r) => r.operation === "identity"
+         ? { answer: { type: "score", score: n++ === 2 ? 0 : 4 }, confidence: 0.9 }
+         : { answer: { type: "boolean", probability: 0.1 } } };`,
+  );
+  approve(path);
+  const r = await cli([...args, "--bible", bible, "--provider-script", path, "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const report = JSON.parse(await readFile(join(out, "fern-walk.directions.json"), "utf8"));
+  assert.equal(report.identity.length, 4);
+  assert.deepEqual(
+    report.identity.map((i: { facing: string; passed: boolean }) => [i.facing, i.passed]),
+    [
+      ["north", true],
+      ["east", true],
+      ["south", false],
+      ["west", true],
+    ],
+  );
+  const flagged = report.reasons.filter(
+    (x: { check: string; passed: boolean }) => x.check === "direction-identity" && !x.passed,
+  );
+  assert.deepEqual(
+    flagged.map((x: { facings: string[]; shadow?: boolean }) => [x.facings, x.shadow]),
+    [[["south"], true]],
+  );
+  assert.deepEqual(
+    report.filtering.find((f: { check: string }) => f.check === "direction-identity"),
+    { check: "direction-identity", state: "advisory", cause: "no-entry" },
+  );
 });
