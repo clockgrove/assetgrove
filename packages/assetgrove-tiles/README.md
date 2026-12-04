@@ -4,7 +4,7 @@ The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile s
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its three checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its four checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
 
 ## Install
 
@@ -198,6 +198,7 @@ One `tiles:atlas` call (role `image`) with a template reference: the table above
 | ------------------------ | ----- | ------------------------------------------------------------------ |
 | `tiles:grid`             | exact | The sheet is its grid's size, no cell empty that the layout needs. |
 | `tiles:class-uniformity` | exact | Tiles sharing a side's corner labels share that edge.              |
+| `tiles:corners`          | exact | Each cell's four corners are its corner-16 table entry's.          |
 | `tiles:seam-quality`     | model | The seams look continuous and the pure tiles wrap.                 |
 | `tiles:palette`          | exact | Under a palette rule, every visible pixel is a palette colour.     |
 | `tiles:in-cell`          | exact | Each object of a `tiles:objects` sheet sits inside its own cell.   |
@@ -220,6 +221,14 @@ The outermost 1-px strip of each tile on a side is compared byte-exact as RGBA w
 It applies only when the profile's resolved colour rule is `palette`, since only then are colours exact. Otherwise it passes with a reason starting `skipped:` that says why. On a sheet of the wrong size it also passes as `skipped:`, because `tiles:grid` reports that.
 
 The pixel-art spike ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)) held the 47-tile blob layout to this rule on real routes, and no route kept it: most edge strips of every sheet were off their class. Here it is proven on the scripted provider.
+
+### `tiles:corners`
+
+Exact, free, and it filters, under every colour rule. Each cell of a `tiles:terrain` sheet must draw the corners its table entry gives it ([the table](#autotile-layouts)): tile 1, cell `r0c1`, is the upper terrain in its NW corner only. Without it a sheet whose cells are in the wrong places passes, and a Godot tile set built from it paints the wrong tile at each terrain boundary.
+
+The two terrains are read from the sheet, with no model call. Each cell has four corner patches, squares of a quarter tile (`max(1, floor(tileSize / 4))` px) at its corners; pixels below alpha 128 are not counted. The patches' mean colours fall into two clusters (2-means, seeded with the farthest pair), and the lower terrain is the cluster that tile 0 (all lower) holds more of and tile 15 (all upper) less of. So a sheet drawn with the two terrains reversed everywhere is not caught: the check cannot tell which colour the spec named the upper, and such a sheet reads as in table order. Each counted pixel of a patch goes to the nearer terrain, and the corner is that terrain when at least 0.7 of its pixels are (`CORNER_SHARE`); otherwise it is mixed (`?`), or empty (`-`) when no pixel counts. The share was set from a labelled synthetic set built in code: correct sheets of textured terrains with uneven boundaries pass, and sheets with two cells swapped or one cell turned fail ([decisions](../../docs/decisions.md#a-corner-16-sheet-is-held-to-its-table-787)).
+
+One reason per cell whose corners differ, naming it with the corners expected and found: `cell r0c1 (tile 1): corners expected NW U, NE L, SW L, SE L; found NW L, NE U, SW L, SE L (U upper, L lower, ? mixed, - empty)`. On a sheet of the wrong size it passes as `skipped:`, as `tiles:grid` reports it. A run keeps making each candidate it was asked for, so a filtered sheet does not stop the next one from passing.
 
 ### `tiles:palette`
 

@@ -1,7 +1,7 @@
 /**
  * Changing one tile through core's real path: a staged and picked `tiles:terrain` asset, then
  * `request-change` with a pixel region on one cell. The edited candidate runs the kind's exact
- * checks: one that keeps the atlas passes both, one that breaks its size is filtered.
+ * checks: one that keeps the atlas passes them, one that breaks its size is filtered.
  */
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -156,7 +156,7 @@ async function change(name: string, edited: Uint8Array) {
   }
 }
 
-test("an edited tile that keeps the atlas passes both exact checks", async () => {
+test("an edited tile that keeps the atlas passes the exact checks", async () => {
   const outcome = await change("keeps", encoded(32, 32, [10, 10]));
   assert.equal(outcome.exitCode, 0, outcome.human);
   assert.equal(outcome.fields["rejections"], undefined);
@@ -174,6 +174,11 @@ test("an edited tile that keeps the atlas passes both exact checks", async () =>
         "tiles:class-uniformity",
         true,
         "every tile's edge strip matches its (side, corner-label pair) class",
+      ],
+      [
+        "tiles:corners",
+        true,
+        "every cell's corners are its corner-16 table entry's (U upper, L lower, each read at a share of 0.7 or more)",
       ],
     ],
   );

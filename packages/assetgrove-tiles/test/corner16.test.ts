@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   CORNER16_TABLE,
+  CORNER_SHARE,
   classMismatches,
   corner16Grid,
+  readCorners,
   strip,
   templateAtlas,
 } from "../src/corner16.ts";
+import { labelledSet } from "./helpers/corner-set.ts";
 import { cellBox, emptyCells } from "../src/sheet.ts";
 import type { Pixels } from "../src/sheet.ts";
 import { LOWER, UPPER, templateSet, withPixel } from "./helpers/tiles.ts";
@@ -93,4 +96,22 @@ test("empty cells are those with no pixel at or above the alpha threshold", () =
   assert.deepEqual(emptyCells(atlas, GRID, 1), ["r2c1"]);
   assert.deepEqual(emptyCells(templateSet(8), GRID, 1), []);
   assert.equal(strip(atlas, GRID, CORNER16_TABLE[0]!, "north").length, 32);
+});
+
+test("at the corner share, the labelled set's correct sheets pass and its swapped or turned cells fail", () => {
+  const set = labelledSet();
+  assert.ok(set.some((s) => s.wrong.length === 0) && set.some((s) => s.wrong.length > 0));
+  for (const { name, image, tileSize, wrong } of set) {
+    const failing = readCorners(image, corner16Grid(tileSize), CORNER_SHARE)
+      .filter((cell) => !cell.matches)
+      .map((cell) => cell.address);
+    assert.deepEqual(failing, wrong, name);
+  }
+});
+
+test("a sheet drawn with the two terrains reversed everywhere is not caught: it reads as in table order", () => {
+  // The terrains are read from the sheet, so the one tile 0 holds is the lower, whichever the spec
+  // named: a wholly inverted sheet matches every entry.
+  const inverted = templateAtlas(flatTexture(8, UPPER), flatTexture(8, LOWER));
+  assert.equal(readCorners(inverted, GRID).filter((cell) => !cell.matches).length, 0);
 });

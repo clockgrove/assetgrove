@@ -1,7 +1,7 @@
 /**
  * The `tiles:terrain` kind: a corner-16 terrain tile set between two named terrains, made as one
  * sheet image (a 4 × 4 grid of `kinds["tiles:terrain"].tileSize` cells, `output.fields.layout`
- * `corner-16`), checked exactly for its grid and its seam classes.
+ * `corner-16`), checked exactly for its grid, its seam classes and each cell's corners.
  */
 import { createHash } from "node:crypto";
 import type {
@@ -15,7 +15,15 @@ import type {
   StyleBible,
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
-import { CORNER16_TABLE, classMismatches, corner16Grid, templateAtlas } from "./corner16.ts";
+import {
+  CORNER16_TABLE,
+  CORNER_NAMES,
+  CORNER_SHARE,
+  classMismatches,
+  corner16Grid,
+  readCorners,
+  templateAtlas,
+} from "./corner16.ts";
 import { LABELS_OPERATION, generatedSheetLabels } from "./labels.ts";
 import { CORNER16_LAYOUT, autotileOf, cellBox, emptyCells, sheetSize } from "./sheet.ts";
 import type { Pixels, Sheet } from "./sheet.ts";
@@ -25,6 +33,7 @@ export const ATLAS_OPERATION = "tiles:atlas";
 export const SEAMS_OPERATION = "tiles:seams";
 export const GRID_CHECK = "tiles:grid";
 export const CLASS_UNIFORMITY_CHECK = "tiles:class-uniformity";
+export const CORNERS_CHECK = "tiles:corners";
 export const SEAM_QUALITY_CHECK = "tiles:seam-quality";
 export const PALETTE_CHECK = "tiles:palette";
 
@@ -277,6 +286,47 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     },
   };
 
+  /**
+   * Each cell's corners against its corner-16 table entry, the two terrains read from the sheet.
+   * Exact and under every colour rule: a corner is read by nearest colour, not compared byte for
+   * byte.
+   */
+  const cornersCheck: KindCheck = {
+    name: CORNERS_CHECK,
+    mode: "exact",
+    source: "deterministic",
+    run({ profile, output }: KindCheckInput): Reason[] {
+      const { grid } = sheetOf(tilesProfileOf(profile).tileSize);
+      const base = { check: CORNERS_CHECK, source: "deterministic" } as const;
+      const image = raster.decode(output.bytes);
+      const { width, height } = sheetSize(grid);
+      if (image.width !== width || image.height !== height)
+        return [
+          {
+            ...base,
+            passed: true,
+            reason: `skipped: the sheet is not ${width} × ${height} (${grid.columns} × ${grid.rows} cells of ${grid.cellWidth} × ${grid.cellHeight} px), which ${GRID_CHECK} reports`,
+          },
+        ];
+      const wrong = readCorners(image, grid).filter((cell) => !cell.matches);
+      if (wrong.length === 0)
+        return [
+          {
+            ...base,
+            passed: true,
+            reason: `every cell's corners are its corner-16 table entry's (U upper, L lower, each read at a share of ${CORNER_SHARE} or more)`,
+          },
+        ];
+      const list = (labels: Record<string, string>) =>
+        CORNER_NAMES.map((c) => `${c.toUpperCase()} ${labels[c]}`).join(", ");
+      return wrong.map(({ index, address, expected, found }) => ({
+        ...base,
+        passed: false,
+        reason: `cell ${address} (tile ${index}): corners expected ${list({ ...expected })}; found ${list(found)} (U upper, L lower, ? mixed, - empty)`,
+      }));
+    },
+  };
+
   const seamQualityCheck: KindCheck = {
     name: SEAM_QUALITY_CHECK,
     mode: "model",
@@ -339,7 +389,7 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     },
     profileSchema,
     specSchema,
-    checks: [gridCheck, classUniformityCheck, seamQualityCheck],
+    checks: [gridCheck, classUniformityCheck, cornersCheck, seamQualityCheck],
     planCandidate(spec, profile, routes) {
       tilesProfileOf(profile);
       terrainsOf(spec);
