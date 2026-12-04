@@ -24,7 +24,7 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 
 ## GitHub Releases
 
-Every version is published to npm and gets a GitHub Release, tagged `v<version>`, as Pendulum's do. Versions are 0.x until 1.0.0.
+Every version is published to npm and gets a GitHub Release, tagged `v<version>`. Versions are 0.x until 1.0.0.
 
 `github-release.yml`, dispatched by hand on `main` with a `release.yml` run's id, makes the Release from that run. The run must have succeeded on `main` and include core's tarball, and the version is core's. The workflow attaches the run's tarballs with their `.sha256` and attestation files, checking each hash first, so the files on the Release are the ones the run verified. Its notes link the run, and GitHub's generated list of merged pull requests follows. It tags the run's commit, or uses the tag if it already points there, and marks the Release latest. Its notes give the npm install line when every attached tarball's `name@version` is on npm; from 1.0.0 on it is refused otherwise. So it runs after the publish. GitHub refuses the workflow's own token a tag at a commit that changes a workflow file. The run then fails and prints the `gh` commands that make the same Release by hand from the same verified files.
 
