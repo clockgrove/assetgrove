@@ -1405,7 +1405,7 @@ for (const tool of compared)
 async function settingsFile(settings: Doc): Promise<string> {
   const dir = await tempDir("assetgrove-mcp-settings-");
   const path = join(dir, "settings.json");
-  await writeFile(path, JSON.stringify({ format: "assetgrove-settings/1", ...settings }));
+  await writeFile(path, JSON.stringify({ format: "assetgrove-settings/2", ...settings }));
   return path;
 }
 

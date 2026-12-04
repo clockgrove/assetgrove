@@ -112,7 +112,7 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
   const ledgerDir = options.ledgerDir ?? ledgerDirOf(baseEnv, leg);
   const limit = { kind: "key-budget", usd: shareUsd } as const;
   const file = {
-    format: "assetgrove-settings/1",
+    format: "assetgrove-settings/2",
     stateDir: ledgerDir,
     caps: { runUsd: RUN_USD, dailyUsd: shareUsd, workItemUsd: shareUsd },
     // The person who runs a real check confirms its spend by running it (design section 7).

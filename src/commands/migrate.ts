@@ -23,10 +23,10 @@ export const migrateCommand = defineCommand<MigrateArgs>({
   name: "migrate",
   tool: "migrate",
   summary: "add the format line to a shared file, or move an older one forward",
-  details: `Adds the format line of --kind to a file that has none and moves a file with an older format
-forward to the current one, rewriting it in place. A file already current is left untouched. A file
-whose format is newer than this Assetgrove reads, or of another kind, is refused. The file is not
-otherwise validated; loading it does that.`,
+  details: `Adds the format line of --kind to a file that has none and moves a target profile from /1 to /2,
+rewriting it in place. A file already current is left untouched. A file whose format is newer than
+this Assetgrove reads, an earlier one it no longer reads, or of another kind, is refused. The file
+is not otherwise validated; loading it does that.`,
   input: {
     type: "object",
     properties: {

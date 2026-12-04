@@ -91,7 +91,7 @@ test("a registered 1-to-2 migration moves an older file forward and reports migr
   unregisterMigration("test-kind", 1);
   assert.throws(
     () => readFormat("test-kind", { format: "assetgrove-test-kind/1" }, "t", 2),
-    refusal("unknown"),
+    refusal("too_old"),
   );
 });
 

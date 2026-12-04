@@ -76,7 +76,7 @@ async function settings(allow: string[], search?: object): Promise<string> {
   await writeFile(
     path,
     JSON.stringify({
-      format: "assetgrove-settings/1",
+      format: "assetgrove-settings/2",
       providers: { "vercel-ai-gateway": {} },
       environment: { allow },
       ...(search && { search }),
@@ -148,7 +148,7 @@ test("spend check and spend reconcile refuse a refused environment before any pr
       writeFile(
         path,
         JSON.stringify({
-          format: "assetgrove-settings/1",
+          format: "assetgrove-settings/2",
           stateDir: join(dir, "state"),
           providers: {
             loop: {

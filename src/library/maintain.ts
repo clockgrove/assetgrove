@@ -49,7 +49,6 @@ import {
   sameText,
   staleCreditsAssets,
   staleCreditsRows,
-  olderCreditsReport,
   onlyLicenseCountsDiffer,
 } from "./credits.ts";
 import type { CreditsAsset } from "./credits.ts";
@@ -673,8 +672,8 @@ export async function readLibrary(
 
 /**
  * Compares the committed credits report with the current one. A missing report is to be written
- * (`needsRebuild`), as an older card without `origin` is; one that differs only in layout, one an
- * earlier Assetgrove wrote (`assetgrove-credits/1`) and one whose counts per licence alone differ too.
+ * (`needsRebuild`), as an older card without `origin` is; one that differs only in layout and one
+ * whose counts per licence alone differ too.
  * Otherwise each asset whose entry or row differs is a `credits_stale` problem naming it, and a
  * `credits.report.json` that is not a report is `credits_invalid`. Line endings are not compared.
  */
@@ -699,10 +698,9 @@ async function checkCredits(
     const name = rel(config, file.path);
     if (
       file.actual === undefined ||
-      olderCreditsReport(file.actual, file.path === jsonPath) ||
       onlyLicenseCountsDiffer(file.actual, report, file.path === jsonPath)
     ) {
-      // Missing, written by an earlier Assetgrove, or with counts a merge left short.
+      // Missing, or with counts a merge left short.
       out.needsRebuild.push(name);
       continue;
     }

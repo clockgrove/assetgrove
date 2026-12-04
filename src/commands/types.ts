@@ -88,7 +88,7 @@ export interface RunContext {
 export interface Failure {
   code: ErrorCode;
   message: string;
-  /** For `format_unsupported`: why the format line was refused (`missing`, `too_new`, `unknown`). */
+  /** For `format_unsupported`: why the format line was refused (`missing`, `too_old`, `too_new`, `unknown`). */
   reason?: string;
   /** For exit 8: what a person must confirm, and how (design section 7). */
   confirmation?: Confirmation;

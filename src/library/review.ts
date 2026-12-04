@@ -6,16 +6,12 @@
  */
 import { z } from "zod";
 import { InputError } from "../errors.ts";
-import { readFormat, registerMigration } from "../formats.ts";
+import { readFormat } from "../formats.ts";
 import { canonicalJson, sha256Hex } from "./canonical.ts";
 import { libraryPath } from "./paths.ts";
 
 /** Every library file kind that carries a format line, with the version this build reads. */
 export const LIBRARY_FORMATS = { card: 1, review: 2 } as const;
-
-// A /1 review record is valid as /2: the anchors /2 adds (`ag:frames`, `ag:cell`, a `t=` selector)
-// are optional, so every version, note and resolution of a /1 record reads unchanged.
-registerMigration("review", 1, (value) => value);
 
 const CONTEXT = [
   "http://www.w3.org/ns/anno.jsonld",

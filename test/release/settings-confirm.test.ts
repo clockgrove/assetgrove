@@ -223,7 +223,7 @@ const fixedTimes = (text: string): string => text.replace(/"at": ?"[^"]+"/g, '"a
 test("a change to a hand-laid file inserts its fields and leaves every other byte as it was", async () => {
   const hand = [
     "{",
-    `  "format": "assetgrove-settings/1",`,
+    `  "format": "assetgrove-settings/2",`,
     `  "stateDir": ${JSON.stringify(stateDir)},`,
     `  "caps":   { "dailyUsd": 10 },`,
     `  "providers": {`,
