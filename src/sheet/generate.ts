@@ -62,6 +62,8 @@ export interface GenerateSheetOptions {
   /** The author's note of this round, appended to the sheet prompt. */
   note?: string;
   routes: Routes;
+  /** The request's chosen style references, sent on the sheet call (src/style-references.ts). */
+  styleReferences?: { operations: readonly string[]; references: LoadedReference[] };
   provider: GenerationProvider;
   /** Recorded in each call's route, for example `vercel-ai-gateway`. */
   providerName?: string;
@@ -297,6 +299,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
     budget,
     routes,
     ...(options.now !== undefined && { now: options.now }),
+    ...(options.styleReferences && { styleReferences: options.styleReferences }),
   });
   const inputs = await loadBibleInputs(spec, bible, options.bibleDir);
   if (spec.keyPose) requireInsideProject([spec.keyPose], options.specDir, "the spec's keyPose");

@@ -46,6 +46,7 @@ import type { CandidateSummary } from "./library/summary.ts";
 import type {
   AssetSpec,
   CallRecord,
+  LoadedReference,
   Provenance,
   Reason,
   StyleBible,
@@ -56,6 +57,8 @@ export const DEFAULT_CANDIDATES = 4;
 export const DEFAULT_CAP_USD = 5;
 
 export interface StageOptions {
+  /** The request's chosen style references, sent on image calls of these operations (src/style-references.ts). */
+  styleReferences?: { operations: readonly string[]; references: LoadedReference[] };
   spec: AssetSpec;
   specDir: string;
   bible: StyleBible;
@@ -453,6 +456,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       routes,
       now,
       index,
+      ...(options.styleReferences && { styleReferences: options.styleReferences }),
     });
     const seed = Number.parseInt(
       sha256(new TextEncoder().encode(`${runId}:${index}`)).slice(0, 8),

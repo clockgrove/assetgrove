@@ -1304,6 +1304,8 @@ export interface ApplyPlanOptions extends ResolveOptions {
   promptPolicy?: PromptPolicyRecord;
   /** The run's directory name under `outDir`, when the caller already opened it. */
   runId?: string;
+  /** The request's chosen style references, sent on each planned generation call (src/style-references.ts). */
+  styleReferences?: { operations: readonly string[]; references: LoadedReference[] };
   /** Receives one line per provider decision call. */
   log?: (message: string) => void;
   /** The stability entries the style verdict filters by (src/qa/stability.json by default). */
@@ -1584,6 +1586,7 @@ export async function applyPlan(
         budget,
         routes: callRoutes,
         ...(options.log && { log: options.log }),
+        ...(options.styleReferences && { styleReferences: options.styleReferences }),
       });
       const seed =
         prepared.runOptions.seed === undefined

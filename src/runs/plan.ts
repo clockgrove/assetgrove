@@ -26,6 +26,7 @@ import { PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Route, RouteOptions } from "../routes.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import type { NearMatch, NearMatchOutcome } from "../search/near-match.ts";
+import type { StyleReferencePlan } from "../style-references.ts";
 import { runDirOf } from "./dir.ts";
 
 /** One kind of call a request makes: `count` calls on a route, each estimated at `estimatedCostUsd`. */
@@ -75,6 +76,8 @@ export interface WorkPlan {
   nearMatchSheet?: string;
   /** Why the near-match search failed; the plan went on without it. */
   searchError?: string;
+  /** The request's style references; kept out of the digest, the chosen files are in `inputs` through reads. */
+  styleReferences?: StyleReferencePlan;
   /** sha256 hex of the canonical JSON of the request (`requestDigest`). */
   digest: string;
   /** `<runs>/r-<first 16 hex of the digest>/`, absolute. */
@@ -316,6 +319,8 @@ export interface WorkPlanParts {
   applyPolicy?: { modelWritten: boolean };
   /** The plan step's near matches (src/search/near-match.ts); kept out of the digest. */
   near?: NearMatchOutcome;
+  /** The request's style references (src/style-references.ts); kept out of the digest. */
+  styleReferences?: StyleReferencePlan;
   /**
    * Content the request covers that is not a file it names (search's pending work, the sha256 of
    * the version a change request edits), name to sha256 hex: added to `inputs`, so they are in
@@ -532,6 +537,7 @@ export async function buildWorkPlan(
   if (parts.near?.nearMatches !== undefined) plan.nearMatches = parts.near.nearMatches;
   if (parts.near?.nearMatchSheet !== undefined) plan.nearMatchSheet = parts.near.nearMatchSheet;
   if (parts.near?.searchError !== undefined) plan.searchError = parts.near.searchError;
+  if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;
 }
 
