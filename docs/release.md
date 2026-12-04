@@ -1,6 +1,6 @@
 # Release
 
-Assetgrove is published to npm as `@clockgrove/assetgrove`, and each of its packs under its own name (the optional search as `@clockgrove/assetgrove-search`, the Godot pack as `@clockgrove/assetgrove-godot`, the icons pack as `@clockgrove/assetgrove-icons` and the tiles pack as `@clockgrove/assetgrove-tiles`). The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner publishes those exact tarballs. 1.0.0 is the first npm release of core and every pack. Its decisions are under [Packaging](decisions.md#packaging).
+Assetgrove is published to npm as `@clockgrove/assetgrove`, and each of its packs under its own name (the optional search as `@clockgrove/assetgrove-search`, the Godot pack as `@clockgrove/assetgrove-godot`, the icons pack as `@clockgrove/assetgrove-icons` and the tiles pack as `@clockgrove/assetgrove-tiles`). The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner publishes those exact tarballs. Versions are 0.x until 1.0.0. Its decisions are under [Packaging](decisions.md#packaging).
 
 ## Packs
 
@@ -24,7 +24,7 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 
 ## GitHub Releases
 
-Every version is published to npm and gets a GitHub Release, tagged `v<version>`, as Pendulum's do. Versions are 0.x until 1.0.0; core and every pack have been on npm since 0.3.2.
+Every version is published to npm and gets a GitHub Release, tagged `v<version>`, as Pendulum's do. Versions are 0.x until 1.0.0.
 
 `github-release.yml`, dispatched by hand on `main` with a `release.yml` run's id, makes the Release from that run. The run must have succeeded on `main` and include core's tarball, and the version is core's. The workflow attaches the run's tarballs with their `.sha256` and attestation files, checking each hash first, so the files on the Release are the ones the run verified. Its notes link the run, and GitHub's generated list of merged pull requests follows. It tags the run's commit, or uses the tag if it already points there, and marks the Release latest. Its notes give the npm install line when every attached tarball's `name@version` is on npm; from 1.0.0 on it is refused otherwise. So it runs after the publish. GitHub refuses the workflow's own token a tag at a commit that changes a workflow file. The run then fails and prints the `gh` commands that make the same Release by hand from the same verified files.
 
@@ -34,7 +34,7 @@ Every version is published to npm and gets a GitHub Release, tagged `v<version>`
 2. Dispatch `release.yml` with publish: `gh workflow run release.yml -f publish=true`. Once **verify** and the release suite pass, **publish** waits for the owner's approval in the `npm-release` environment, then publishes each tarball.
 3. When the run succeeds, dispatch the Release: `gh workflow run github-release.yml -f run_id=<its run id>`.
 
-A new package does not exist on the registry before its first version, and trusted publishing attaches only to a package that exists. So a new pack's first version is published by hand from the verified tarball, once (core and the four packs were, at 0.3.2 on 2026-12-03), and then trusted, also once: `npm trust github <name> --file release.yml --repo clockgrove/assetgrove --env npm-release --allow-publish`. Both need the owner's npm login, which asks the owner to approve in a browser.
+A new package does not exist on the registry before its first version, and trusted publishing attaches only to a package that exists. So a new pack's first version is published by hand from the verified tarball, once, and then trusted, also once: `npm trust github <name> --file release.yml --repo clockgrove/assetgrove --env npm-release --allow-publish`. Both need the owner's npm login, which asks the owner to approve in a browser.
 
 ## The release suite
 
@@ -76,7 +76,7 @@ The owner's agent records the evidence entries in a JSON file outside the reposi
 - `entries`: an object of records, keyed by entry id. Every record has `commits` (one or more 40-character commit shas: the release candidate's) and may have `runs` (run ids).
 - `sample-set`: `runs`, the run ids that made the set on the release candidate, and `samples`, one result per item and engine: `samples.<item>.<engine>` is `"loaded"` or `"failed"`, for each item `static-prop` (a static prop), `character` (a rigged and animated character), `sprite-strip`, `tile-set` and `sound`, in each engine `godot` (the pinned headless Godot) and `threejs` (a Three.js load test). It passes when `runs` is not empty and every item loaded in both engines, and fails naming each missing run list, missing result and failed load.
 - `measures`: `runs`, the sample set's runs, whose run records it is read from, and `measures`, one `{ "bar", "value" }` per bar of the `dataBars` block in [decisions.md](decisions.md#the-data-dependent-10-bars), named by its dotted path. A `min…` bar is met at or above its value, a `max…` bar at or below it. It fails on a missed bar, an unknown bar or a bar with no measure.
-- `confirmations`: `confirmations.local` and `confirmations.remote`, each `{ "run", "method" }`, the run id of a pick and the method its confirmation record names (`elicitation`, `tty`, `terminal` or `headless`). It passes when both are recorded and neither is `headless`.
+- `confirmations`: `confirmations.local` and `confirmations.remote`, each `{ "run", "method" }`, the run id of a pick and the method its confirmation record names (`elicitation`, `tty`, `terminal` or `headless`; the gate's schema accepts no other). It passes when both are recorded and neither is `headless`, so the remaining methods count as gate evidence.
 
 A synthetic example, with every bar met:
 
