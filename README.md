@@ -24,7 +24,7 @@ A good fit when:
 A poor fit when:
 
 - you want a hosted product with accounts, credits or an editor. There is none ([non-goals](docs/PRD.md#non-goals));
-- you want art accepted automatically because a check passed. Nothing is approved without a person, and nothing is picked without one unless a person delegates it;
+- you want art accepted automatically because a check passed. Nothing is approved without a person, and nothing is picked without one unless a person delegates it or an operator's headless settings answer the pick ([Cost and control](#cost-and-control));
 - you need an engine's own import files for an engine other than Godot. Phaser, PixiJS and Three.js get what they load directly: sprite-atlas JSON, packed atlas pages with KTX2 textures, and compressed glTF (`.glb`), with `npx assetgrove atlas check` to check committed atlases in CI ([docs/handoff.md](docs/handoff.md)); any other engine gets a manifest from your own template. The optional Godot pack has Godot itself build SpriteFrames, TileSets and the imports of models and sounds;
 - you need video. It isn't generated;
 - you want to hide that art is AI-made. Hand-off marks each file as AI-made where its format allows, and stripping that is a [non-goal](docs/PRD.md#non-goals) ([docs/disclosure.md](docs/disclosure.md)).

@@ -235,7 +235,7 @@ One hand-off of an `sfx`, `ambience` or `music` version, whose media is a WAV ma
 
 ## Usage before a replacement
 
-Before a person confirms a `pick` that replaces an asset's current version, core asks each preset of the profile for its usage of that asset and lists it in the confirmation: the TTY or MCP form, the exit 8 `confirmation_required` record and `assetgrove confirm` show it under `details.usage` and in the summary. The four Godot presets answer with one scan of the preset's `project`, which needs no Godot:
+Before a person confirms a `pick` that replaces an asset's current version, core asks each preset of the profile for its usage of that asset and lists it in the confirmation: the TTY or MCP form, the exit 8 `confirmation_required` record and `npx assetgrove confirm` show it under `details.usage` and in the summary. The four Godot presets answer with one scan of the preset's `project`, which needs no Godot:
 
 - **The asset.** Its `res://` path is the media's path inside the project, and its UID is the `uid` under `[remap]` in the media's `.import`, when it has one.
 - **What is read.** Every `.tscn` and `.tres` under the project, outside Godot's `.godot/` folder, as text, and every `.import`, `.uid` sidecar (a script's or shader's, Godot 4.4+) and scene or resource header for the project's UIDs. A reference is the asset's when it names its UID, or its `res://` path with no UID or a UID the project does not know. Godot resolves a UID before a path, so a UID that names another file makes the reference that file's. Both `[ext_resource]` lines and quoted `"res://…"` or `"uid://…"` values count. A path to one of the project's folders resolves, and a `res://file::SubResource` path resolves as its file does. Only direct references are listed: a scene that reaches the asset only through another resource is not.
@@ -271,20 +271,20 @@ The doctor is read-only and needs no Godot. It reads only the presets' project f
 
 | Setting                                    | Default          | What                                                                                                                                       |
 | ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Editor setting `assetgrove/review/command` | `["assetgrove"]` | The command that runs Assetgrove's CLI, as an argv prefix (for example `["node", "/path/to/assetgrove/dist/cli.js"]`). Kept per developer. |
+| Editor setting `assetgrove/review/command` | `["assetgrove"]` | The command that runs Assetgrove's CLI, as an argv prefix. With Assetgrove installed from npm in the project, set it to `["npx", "assetgrove"]`. Kept per developer. |
 | Project setting `assetgrove/review/target` | `res://`         | The Assetgrove target, whose `.assetgrove/runs/` holds the runs: `res://..` when the Godot project is a folder below the Git top level.    |
 
 **What it shows.** For each run under `<target>/.assetgrove/runs/`, the candidates of its `run.json`. For the selected candidate it shows its media as a preview, its provenance (route, models, prompt, parameters, cost), its QA reasons and its review state. The state is `picked` when the run's pick named it, else what its `reviews/<candidate>.review.json` says ([Review records](../../docs/library.md#review-records)): `rejected` or `approved` by its latest decision, `changes-requested` while a change request is open, else `pending`. Text from records is shown as plain text, never rendered. The dock reads nothing outside the runs folder, and it reads a candidate's file only when the file is inside its run folder.
 
-**What its buttons run.** Each button asks in the dock's own dialog first. Cancel runs nothing and changes nothing. Confirming in that dialog runs Assetgrove's own command, with its own confirmations, on a worker thread:
+**What its buttons run.** Each button asks in the dock's own dialog first. Cancel runs nothing and changes nothing. Confirming in that dialog runs Assetgrove's own command, with its own confirmations, on a worker thread. `<command>` is the `assetgrove/review/command` setting above:
 
-| Button     | Runs                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------- |
-| Accept     | `assetgrove pick --run <run> --candidate <c> --target <target> --json`                |
-| Reject     | `assetgrove review <run> --candidate <c> --reject <reason> --json`                    |
-| Regenerate | `assetgrove vary --run <run> --candidate <c> --runs <target>/.assetgrove/runs --json` |
+| Button     | Runs                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------ |
+| Accept     | `<command> pick --run <run> --candidate <c> --target <target> --json`                |
+| Reject     | `<command> review <run> --candidate <c> --reject <reason> --json`                    |
+| Regenerate | `<command> vary --run <run> --candidate <c> --runs <target>/.assetgrove/runs --json` |
 
-The dock never confirms or approves anything. When the developer settings or an earlier confirmation do not already cover a pick or a spend, the command exits 8 `confirmation_required` and writes nothing. The dock then shows the request's summary and its `assetgrove confirm <id>` command, with a button that copies it. A person runs that command at a terminal and presses the button again, and the command then completes. When no command is set, or it cannot be run, the dock still shows candidates but runs nothing.
+The dock never confirms or approves anything. When the developer settings or an earlier confirmation do not already cover a pick or a spend, the command exits 8 `confirmation_required` and writes nothing. The dock then shows the request's summary and its `assetgrove confirm <id>` command, with a button that copies it. A person runs that command at a terminal in the project, as `npx assetgrove confirm <id>` when Assetgrove is installed from npm, and presses the button again, and the command then completes. When no command is set, or it cannot be run, the dock still shows candidates but runs nothing.
 
 ## Extension API
 
@@ -297,6 +297,6 @@ It declares, as extension `godot`:
 - the preset `godot:gltf`, for a `character-3d` asset or any `.glb`, supporting the kinds that declare `media: "model"` (`prop-3d`, `character-3d`): a kind that writes a `.glb` without declaring it is handed off by naming it in the entry's `kinds`;
 - the preset `godot:audio`, for an `sfx`, `ambience` or `music` asset (a WAV master), supporting audio kinds;
 - the tool `godot:engine`, the Godot executable at the pack setting `godot`;
-- a setup, `assetgrove extensions setup godot`;
+- a setup, `npx assetgrove extensions setup godot`;
 - on each of the four presets, the read-only `usage` hook: where the project's scenes and resources use an asset a pick is about to replace ([Usage before a replacement](#usage-before-a-replacement));
-- on each of the four presets, the read-only `doctor` hook: `assetgrove doctor` reports orphan and duplicate UIDs, a tracked `.godot/` cache and text resources stored as LFS objects ([The doctor](#the-doctor)).
+- on each of the four presets, the read-only `doctor` hook: `npx assetgrove doctor` reports orphan and duplicate UIDs, a tracked `.godot/` cache and text resources stored as LFS objects ([The doctor](#the-doctor)).
