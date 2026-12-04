@@ -389,13 +389,17 @@ export function bibleReferences(bible: ArtBible): BibleReference[] {
   ];
 }
 
-/** The licence of each listed reference, as provenance records it; empty when none is listed. */
+/**
+ * The licence of each listed reference, as provenance records it; empty when none is listed. Each
+ * path is resolved against `bibleDir`, the bible's folder, so a hand-off judges it against the target (#802).
+ */
 export function referenceLicenses(
   referenceLicense: string | undefined,
   references: BibleReference[],
+  bibleDir: string,
 ): ReferenceLicense[] {
   return references.map((reference) => ({
-    path: reference.path,
+    path: resolve(bibleDir, reference.path),
     role: reference.role,
     license: reference.license ?? referenceLicense ?? "NOASSERTION",
   }));

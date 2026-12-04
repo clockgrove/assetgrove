@@ -2,8 +2,9 @@
  * Who declared something, as a record names them, and the machine's own identity, which no record
  * names (#768): records are committed beside the media, often in a public repository.
  */
+import { realpathSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
-import { isAbsolute, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadSettings } from "./settings.ts";
 
 /** The declarer a record names: the settings' headless operator, else `human:unknown`. */
@@ -101,4 +102,64 @@ export function portablePaths<T>(value: T, dir: string): T {
         : portablePaths(item, dir),
     ]),
   ) as T;
+}
+
+/** A path by its real path: its deepest existing folder's, with the rest as typed. */
+function real(path: string): string {
+  const resolved = resolve(path);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    const parent = dirname(resolved);
+    return parent === resolved ? resolved : join(real(parent), basename(resolved));
+  }
+}
+
+/** Whether `rel` (from `relative`) climbs out of its base. */
+const climbs = (rel: string) => rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+
+/** Whether the absolute `path` lies outside `root`, compared as typed and by real path. */
+function outside(path: string, root: string): boolean {
+  return climbs(relative(root, path)) && climbs(relative(real(root), real(path)));
+}
+
+/** Keys whose relative `path` has a base a hand-off cannot place: a legacy import's working directory, a bible's folder. */
+const UNPLACED = new Set(["sheet", "referenceLicenses"]);
+
+/**
+ * A record as written into a target (#802): each absolute `path` inside `root` relative to `dir`,
+ * the record's own directory, as `portablePaths` does; one outside `root` would climb out of the
+ * target and spell the machine's folders, so its object names the file by `name` instead, beside
+ * the `sha256` it carries, as `stage-source` records a file. A relative `path` under `sheet` or
+ * `referenceLicenses` was written relative to a folder the record does not name, so it is named
+ * by file name too; other relative values are kept.
+ */
+export function targetPaths<T>(value: T, dir: string, root: string, unplaced = false): T {
+  if (Array.isArray(value)) return value.map((item) => targetPaths(item, dir, root, unplaced)) as T;
+  if (value === null || typeof value !== "object") return value;
+  const path = (value as Record<string, unknown>)["path"];
+  const leaves = typeof path === "string" && (isAbsolute(path) ? outside(path, root) : unplaced);
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]): [string, unknown] => {
+      if (key !== "path" || typeof item !== "string")
+        return [key, targetPaths(item, dir, root, UNPLACED.has(key))];
+      if (leaves) return ["name", basename(item)];
+      // A path typed through a link to the target is named from the target's real folder.
+      const typed = portablePath(item, dir);
+      return [key, isAbsolute(item) && climbs(typed) ? portablePath(real(item), real(dir)) : typed];
+    }),
+  ) as T;
+}
+
+/** Each `path` value in a record at `dir` that is absolute or resolves outside `root`. */
+export function leavingPaths(value: unknown, dir: string, root: string): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => leavingPaths(item, dir, root));
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === "path" && typeof item === "string"
+      ? isAbsolute(item) || outside(resolve(dir, item), root)
+        ? [item]
+        : []
+      : leavingPaths(item, dir, root),
+  );
 }

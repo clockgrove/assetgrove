@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -447,7 +447,7 @@ test("a per-reference license is recorded in provenance, the others under refere
   assert.deepEqual(
     provenance.referenceLicenses,
     bible.references.map((reference) => ({
-      path: reference.path,
+      path: resolve(world.bibleDir, reference.path),
       role: reference.role,
       license:
         reference.path === "refs/fern-sheet.png" ? "CC-BY-4.0" : "LicenseRef-synthetic-studio",

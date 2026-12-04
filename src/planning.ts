@@ -1486,7 +1486,11 @@ export async function applyPlan(
   const { plan, prepared } = await checkedPlan(input, options);
   const doc = prepared.doc;
   const refs = prepared.references;
-  const bibleLicenses = referenceLicenses(doc.data.referenceLicense, bibleReferences(doc.data));
+  const bibleLicenses = referenceLicenses(
+    doc.data.referenceLicense,
+    bibleReferences(doc.data),
+    dirname(doc.path),
+  );
   // A saved plan's prompts are a request input: the policy reads them before any spend, labelled
   // as the plan step's check read them. The run's record is the run's model check's when it ran.
   const free = enforcePromptPolicy(
