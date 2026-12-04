@@ -887,3 +887,18 @@ Animation was generated as a contact sheet only. Image models drift from frame t
 - **The loop is chosen, not drawn.** One loop is the shortest repeat of the first frame (32x32 grey thumbnails, within 0.01 of the closest repeat), or the whole clip less its last frame when a last frame bounds it; `frames.count` frames are taken evenly over it, never its end (`src/animation/video-cycle.ts`). A template that does not loop takes its frames over the whole clip, its last frame included. Nothing is interpolated or redrawn.
 - **The same path as a sheet.** The chosen frames are laid out as a grid sheet and imported as a generated sheet is (`importGenerated`, `src/sheet/generate.ts`), so slicing, background removal, the grouping, registration, style, animation QA and the contact sheet are the existing ones, with no second implementation.
 - **Not yet measured live.** The comparison with the sheet route on a neutral sample (QA pass rate and cost per accepted strip) is `scripts/video-cycle-sample.ts`, an operator run; its first run was refused by the AI Gateway for lack of credit (HTTP 402), so the figures follow in the next part of #821.
+
+## Style references: the game's own art steers new images (#822)
+
+The bible's `styleReferences` (positive anchors, or approved library assets the developer marks `own` or `licensed`) are sent with each new-image call, up to the route's `styleReferences` count (4 on the default `still` and `sheet` routes, gpt-image-2), beside the subject's own references ([style-references.md](style-references.md)).
+
+**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` (an operator run through the AI Gateway, not a test). The sample is neutral and synthetic: a made-up linocut look (thick carved outlines, flat rust, teal and cream fills). One generated image of six small objects in that look was cut into six cells. Three cells are the style references and the other three are held out as the judge's anchors. Each subject's own reference is a plain grey clay render, deliberately in another style. For each kind, two subjects (characters: a gardener and an owl; props: a lantern and a bucket) were staged as stills through `stage` with 4 candidates each, once without style references and once with them. Every candidate was scored by the set audit's style check (`stylePrompt` in src/commands/audit.ts, the default `vision` route, google/gemini-3-flash) against the held-out anchors. A candidate passes at a score of 0.7 or more, a threshold fixed before the first run. The scores and the sample's hashes are in `bench/style-references/results.json`. The images are not committed.
+
+| Kind      | Without style references    | With style references (3 sent) |
+| --------- | --------------------------- | ------------------------------ |
+| character | 2/8 passed (25%), mean 0.43 | 7/8 passed (88%), mean 0.92    |
+| prop      | 0/8 passed (0%), mean 0.32  | 7/8 passed (88%), mean 0.91    |
+
+An earlier character run, whose results file was not written (the bench did not yet create its directory), gave 2/8 without and 8/8 with. The text description alone does not hold the look: the model follows the subject's clay reference. Three images of the game's own art do hold it.
+
+- **Re-measure** when the default `still` route's model changes, or when the set audit's style check changes.

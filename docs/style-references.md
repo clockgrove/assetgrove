@@ -4,7 +4,7 @@
 
 Style references are images of the game's own approved art that steer new generations toward its look. The bible lists them in `styleReferences`. Assetgrove sends a few with each new-image call and tells the model to match their style, not their subjects. They need no training. For a trained model of the developer's own, see [local-style.md](local-style.md).
 
-The live measure (the style check's pass rate with and without them, for character and prop stills) is `scripts/style-references-bench.ts`; its result goes in [decisions.md](decisions.md) once it has run.
+The live measure (the style check's pass rate with and without them, for character and prop stills) is `scripts/style-references-bench.ts`. On a neutral synthetic sample, 3 style references raised the pass rate from 25% to 88% for characters and from 0% to 88% for props ([decisions.md](decisions.md#style-references-the-games-own-art-steers-new-images-822)).
 
 ## Adding them
 

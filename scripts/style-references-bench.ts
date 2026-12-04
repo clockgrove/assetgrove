@@ -317,6 +317,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       at: new Date().toISOString(),
     },
   };
+  await mkdir(dirname(RESULTS), { recursive: true });
   await writeFile(RESULTS, `${JSON.stringify(out, null, 2)}\n`);
   for (const [arm, s] of Object.entries(summary))
     console.log(
