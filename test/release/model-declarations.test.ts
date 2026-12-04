@@ -32,7 +32,7 @@ async function settingsFor(dir: string, route: Record<string, unknown>) {
   await writeFile(
     path,
     JSON.stringify({
-      format: "assetgrove-settings/1",
+      format: "assetgrove-settings/2",
       providers: { scripted: {} },
       routes: { still: route },
     }),

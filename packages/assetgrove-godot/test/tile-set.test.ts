@@ -108,15 +108,26 @@ async function approving(args: string[]): Promise<CliResult> {
 }
 
 let handoffs = 0;
-/** Stages `atlas` by `spec`, the model labelling its cells by `labels`; returns the run directory. */
-async function stageAtlas(atlas: Uint8Array, spec = "spec.json", labels = "{}"): Promise<string> {
+/** The two terrain textures a `tiles:terrain` run is composed from (#798): the lower's, then the upper's. */
+const textures = (lower: readonly number[], upper: readonly number[]): Uint8Array[] => [
+  flatPng(TILE, lower),
+  flatPng(TILE, upper),
+];
+
+/**
+ * Stages a sheet composed from `pair` by `spec`, the model painting the lower texture then the upper
+ * and labelling the cells by `labels`; returns the run directory.
+ */
+async function stageAtlas(pair: Uint8Array[], spec = "spec.json", labels = "{}"): Promise<string> {
   const n = ++handoffs;
   const script = join(stage, `script-${n}.mjs`);
+  const encoded = pair.map((bytes) => JSON.stringify(Buffer.from(bytes).toString("base64")));
   writeFileSync(
     script,
-    `const bytes = Buffer.from(${JSON.stringify(Buffer.from(atlas).toString("base64"))}, "base64");
+    `const textures = [${encoded.join(", ")}].map((b) => Buffer.from(b, "base64"));
+let calls = 0;
 export default {
-  image: () => ({ images: [{ mediaType: "image/png", bytes }] }),
+  image: () => ({ images: [{ mediaType: "image/png", bytes: textures[calls++ % 2] }] }),
   vision: () => ({ text: ${JSON.stringify(labels)} }),
   decide: () => ({ answer: { type: "boolean", probability: 0.9 } }),
 };
@@ -131,9 +142,9 @@ export default {
   return String(staged.json?.["runDir"]);
 }
 
-/** Stages `atlas` as the `grass-dirt` tile set and picks it into the project. */
-async function handOff(atlas: Uint8Array): Promise<CliResult> {
-  const runDir = await stageAtlas(atlas);
+/** Stages a sheet composed from `pair` as the `grass-dirt` tile set and picks it into the project. */
+async function handOff(pair: Uint8Array[]): Promise<CliResult> {
+  const runDir = await stageAtlas(pair);
   return approving([
     "pick",
     "--run",
@@ -283,7 +294,7 @@ let atlasImport = "";
 
 test("a new TileSet from a fixture atlas: one Match Corners terrain set and every tile's peering bits", async (t) => {
   if (!usable) return t.skip(SKIP!);
-  const done = await handOff(cornerAtlas(TILE, LOWER, UPPER));
+  const done = await handOff(textures(LOWER, UPPER));
   assert.equal(done.code, 0, done.stderr + done.stdout);
   assert.deepEqual(
     // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
@@ -397,7 +408,7 @@ func _initialize():
   assert.equal(edited["SOURCES"], "2");
   assert.equal(headerUid(TRES), uid);
 
-  const done = await handOff(cornerAtlas(TILE, LOWER, UPPER));
+  const done = await handOff(textures(LOWER, UPPER));
   assert.equal(done.code, 0, done.stderr + done.stdout);
   const seen = describe();
   assert.equal(seen["SOURCES"], "2");
@@ -428,7 +439,7 @@ test("a replaced atlas keeps the TileSet's UID, and its existing .import is neve
   const before = readFileSync(join(project.dir, ATLAS));
   const uid = headerUid(TRES);
   assert.ok(uid);
-  const done = await handOff(cornerAtlas(TILE, [0x30, 0x30, 0x60, 255], [0xd0, 0xc0, 0x70, 255]));
+  const done = await handOff(textures([0x30, 0x30, 0x60, 255], [0xd0, 0xc0, 0x70, 255]));
   assert.equal(done.code, 0, done.stderr + done.stdout);
   assert.notDeepEqual(readFileSync(join(project.dir, ATLAS)), before);
   assert.deepEqual(
@@ -466,7 +477,7 @@ test("a pixel-art profile warns when the project's default texture filter is not
     writeFileSync(join(stage, "profile.json"), JSON.stringify(pixelArt));
     // The fixture project leaves the filter at Godot's default, Linear.
     const linear = readFileSync(godotFile);
-    const warned = await handOff(cornerAtlas(TILE, LOWER, UPPER));
+    const warned = await handOff(textures(LOWER, UPPER));
     assert.equal(warned.code, 0, warned.stderr + warned.stdout);
     const warnings = tileSetEntry(warned)?.warnings ?? [];
     assert.equal(warnings.length, 1, JSON.stringify(warnings));
@@ -478,7 +489,7 @@ test("a pixel-art profile warns when the project's default texture filter is not
     const nearest = `${linear.toString()}\n[rendering]\n\ntextures/canvas_textures/default_texture_filter=0\n`;
     writeFileSync(godotFile, nearest);
     git("commit", "--quiet", "-am", "nearest filtering");
-    const quiet = await handOff(cornerAtlas(TILE, LOWER, UPPER));
+    const quiet = await handOff(textures(LOWER, UPPER));
     assert.equal(quiet.code, 0, quiet.stderr + quiet.stdout);
     assert.equal(tileSetEntry(quiet)?.warnings, undefined);
     assert.equal(text("project.godot"), nearest);
@@ -1112,12 +1123,12 @@ func _initialize():
     );
 
   // Picked without --labels, the proposal staged beside the candidate reaches nothing.
-  const unconfirmed = await stageAtlas(cornerAtlas(TILE, LOWER, UPPER), "meadow.json", proposal);
+  const unconfirmed = await stageAtlas(textures(LOWER, UPPER), "meadow.json", proposal);
   await pickMeadow(unconfirmed);
   assert.match(read(), /^LAYERS 0 0$/m);
 
   // The person corrects r0c1 in the staged proposal and confirms it with the pick.
-  const runDir = await stageAtlas(cornerAtlas(TILE, UPPER, LOWER), "meadow.json", proposal);
+  const runDir = await stageAtlas(textures(UPPER, LOWER), "meadow.json", proposal);
   const file = join(runDir, "c1-tiles-terrain", "labels.json");
   const labels = JSON.parse(readFileSync(file, "utf8"));
   assert.deepEqual(labels.cells, { r0c0: ground, r0c1: ground });

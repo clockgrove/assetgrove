@@ -44,7 +44,7 @@ function settingsWith(routes: Record<string, unknown>): unknown {
   writeFileSync(
     path,
     JSON.stringify({
-      format: "assetgrove-settings/1",
+      format: "assetgrove-settings/2",
       providers: { tripo: { adapter: "tripo" } },
       routes,
     }),

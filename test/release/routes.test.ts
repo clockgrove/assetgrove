@@ -396,7 +396,7 @@ test("route providerOptions: settings validate them as plain objects, a same-pai
     writeFileSync(
       path,
       JSON.stringify({
-        format: "assetgrove-settings/1",
+        format: "assetgrove-settings/2",
         providers: { tripo: {} },
         routes,
       }),

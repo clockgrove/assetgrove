@@ -23,8 +23,6 @@ import type { FoundCard, LibraryConfig } from "./write.ts";
 export const CREDITS_JSON = "credits.report.json";
 export const CREDITS_MD = "credits.report.md";
 export const CREDITS_FORMAT = "assetgrove-credits/2";
-/** The format v0.3.1 wrote (#701): a committed one is rewritten, not reported (`library check`). */
-export const CREDITS_FORMAT_V1 = "assetgrove-credits/1";
 
 /** What a provider grants for the output of one or more of an asset's calls. */
 export interface CreditsGrant {
@@ -440,22 +438,6 @@ export function staleCreditsAssets(committed: string, current: CreditsReport): s
   }
   return [...ids].sort(compare);
 }
-
-/**
- * Whether a committed report is one an earlier Assetgrove wrote: an `assetgrove-credits/1` JSON, or a
- * Markdown whose Assets table has v0.3.1's columns. `library check` lists it to be rewritten.
- */
-export function olderCreditsReport(committed: string, json: boolean): boolean {
-  if (!json) return committed.replace(/\r\n/g, "\n").split("\n").includes(V1_HEADER);
-  try {
-    return (JSON.parse(committed) as { format?: unknown })?.format === CREDITS_FORMAT_V1;
-  } catch {
-    return false;
-  }
-}
-
-const V1_HEADER =
-  "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage |";
 
 /**
  * Whether a committed report differs from the current one only in its counts per licence, which

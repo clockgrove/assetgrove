@@ -1,7 +1,7 @@
 /**
  * Format lines for shared files and settings: `format: "assetgrove-<kind>/<n>"`. `readFormat`
- * refuses a missing, newer or unknown format and moves an older one forward in memory through the
- * registered migrations.
+ * refuses a missing, newer, unreadable-older or unknown format and moves an older one forward in
+ * memory through the registered migrations (only the target profile has one).
  */
 import { InputError } from "./errors.ts";
 
@@ -19,7 +19,7 @@ export const FORMAT_VERSIONS = {
 export type FormatKind = keyof typeof FORMAT_VERSIONS;
 
 /** Why a format line was refused. */
-export type FormatReason = "missing" | "too_new" | "unknown";
+export type FormatReason = "missing" | "too_new" | "too_old" | "unknown";
 
 /** A refused format line; the CLI exits 2 with code `format_unsupported`. */
 export class FormatError extends InputError {
@@ -52,8 +52,6 @@ export function unregisterMigration(kind: string, from: number): void {
 
 // A /1 profile is valid as /2: the library block is optional and has defaults.
 registerMigration("target-profile", 1, (value) => value);
-// A /1 settings file is valid as /2: the search block is optional.
-registerMigration("settings", 1, (value) => value);
 
 /** The format line a current file of `kind` carries. */
 export function formatLine(kind: FormatKind): string {
@@ -116,9 +114,9 @@ export function readFormat(
     const step = migrations.get(`${kind}/${from}`);
     if (!step) {
       throw new FormatError(
-        "unknown",
+        "too_old",
         source,
-        `${source}: format "${format}" has no migration from version ${from}; expected "${expected}".`,
+        `${source} has format "${format}", an earlier format this Assetgrove no longer reads; change its format line to "${expected}".`,
       );
     }
     migrated = step(migrated);

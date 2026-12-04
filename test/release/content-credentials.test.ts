@@ -282,7 +282,7 @@ test("the signing key and certificate are refused inside a project", () => {
   writeFileSync(
     path,
     JSON.stringify({
-      format: "assetgrove-settings/1",
+      format: "assetgrove-settings/2",
       stateDir: temp("state"),
       contentCredentials: { certificate: join(repo, "chain.pem"), privateKey: "/abs/signer.key" },
     }),
@@ -295,7 +295,7 @@ test("the signing key and certificate are refused inside a project", () => {
   writeFileSync(
     path,
     JSON.stringify({
-      format: "assetgrove-settings/1",
+      format: "assetgrove-settings/2",
       contentCredentials: { certificate: "chain.pem", privateKey: "/abs/signer.key" },
     }),
   );

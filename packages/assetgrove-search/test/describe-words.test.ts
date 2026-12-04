@@ -62,7 +62,7 @@ writeFileSync(
     '"@context": ["http://www.w3.org/ns/anno.jsonld",{"ag":"https://github.com/clockgrove/assetgrove/ns/review#"}],',
     `"id": "asset://${GAME}/kettle/review",`,
     '"type": "AnnotationCollection",',
-    '"ag:format": "assetgrove-review/1",',
+    '"ag:format": "assetgrove-review/2",',
     '"ag:versions": [',
     `{"sha256":"${"a".repeat(64)}","at":"2026-11-18T00:00:00Z"}`,
     "],",
