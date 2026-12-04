@@ -9,6 +9,7 @@ import { parseOrigin, shownTerms, shownTermsText } from "../origin.ts";
 import {
   DEFAULT_JITTER_BOUND_PX,
   GROUPING_FILE,
+  familyFieldsOf,
   readImport,
   writeFamilies,
 } from "../sheet/import.ts";
@@ -55,6 +56,19 @@ export async function writeRequest(options: {
   const terms = shownTerms(
     record.origin === undefined ? undefined : parseOrigin(record.origin, "import origin"),
   );
+  const rawFamilies = (options.grouping as { families?: unknown } | null)?.families;
+  const fieldsByFamily: Record<string, Record<string, unknown>> = {};
+  for (const f of Array.isArray(rawFamilies) ? rawFamilies : []) {
+    const family = f as { name?: unknown; fields?: unknown } | null;
+    if (family === null || typeof family !== "object" || typeof family.name !== "string") continue;
+    const own =
+      family.fields !== null && typeof family.fields === "object" && !Array.isArray(family.fields)
+        ? (family.fields as Record<string, unknown>)
+        : undefined;
+    const merged = familyFieldsOf(record, own);
+    if (merged !== undefined) fieldsByFamily[family.name] = merged;
+  }
+  const hasFields = Object.keys(fieldsByFamily).length > 0;
   const body = {
     command: "write-families",
     import: resolve(options.importDir),
@@ -66,6 +80,7 @@ export async function writeRequest(options: {
     target: resolve(options.targetDir),
     jitterBound: options.jitterBoundPx,
     ...(terms !== undefined && { terms }),
+    ...(hasFields && { fields: fieldsByFamily }),
   };
   const g = options.grouping as { families?: unknown } | null;
   const families = Array.isArray(g?.families)
@@ -86,6 +101,7 @@ export async function writeRequest(options: {
       import: body.import,
       target: body.target,
       ...(terms !== undefined && { terms }),
+      ...(hasFields && { fields: fieldsByFamily }),
       digest: id,
     },
     body,

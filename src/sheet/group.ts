@@ -203,7 +203,17 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
 }
 
 function checkLayout(f: FamilyGroup): void {
-  const { frame, durationMs } = f as { frame?: unknown; durationMs?: unknown };
+  const { frame, durationMs, fields } = f as {
+    frame?: unknown;
+    durationMs?: unknown;
+    fields?: unknown;
+  };
+  if (
+    fields !== undefined &&
+    (fields === null || typeof fields !== "object" || Array.isArray(fields))
+  ) {
+    throw new InputError(`family "${f.name}": fields must be an object`);
+  }
   if (frame !== undefined) {
     const { width, height } = (frame ?? {}) as { width?: unknown; height?: unknown };
     if (
