@@ -266,13 +266,10 @@ test("fill-facings judges each direction's handedness against the lock and names
 test("fill-facings judges a mirror of a generated direction on the flipped frame and keeps a direction whose check failed", async () => {
   const { w, args } = await sidedWorld(
     [],
-    `(r) => { const m = r.prompt.match(/facing (\\w+)/); appendFileSync(${JSON.stringify("LOG")}, JSON.stringify({ facing: m[1], png: Buffer.from(r.images[1].bytes).toString("base64") }) + "\\n");
+    `(r) => { const m = r.prompt.match(/facing (\\w+)/); appendFileSync(new URL("decide.jsonl", import.meta.url), JSON.stringify({ facing: m[1], png: Buffer.from(r.images[1].bytes).toString("base64") }) + "\\n");
        if (m[1] === "north") throw new Error("decider down"); return { answer: { type: "choice", choice: "right" } }; }`,
   );
   const log = join(w.dir, "decide.jsonl");
-  const path = args[args.indexOf("--provider-script") + 1] as string;
-  await writeFile(path, (await readFile(path, "utf8")).replace('"LOG"', JSON.stringify(log)));
-  approve(path);
   const r = await cli(args);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
