@@ -61,26 +61,30 @@ test("a block in another shell language is refused, not skipped", () => {
   assert.deepEqual(docCommands("```json\n{}\n```\n```sh\necho a\n```\n"), [{ doc: "echo a" }]);
 });
 
-test("the quick start installs this checkout's tarballs, commits once, then imports in Godot", () => {
-  const commands = docCommands(doc).map((command) => command.doc);
-  const install = commands[0]!;
-  assert.match(install, /^npm install /);
-  for (const pkg of [version("package.json"), version("packages/assetgrove-godot/package.json")])
-    assert.ok(
-      install.includes(`../assetgrove-release/${tarballName(pkg)}`),
-      `the install line does not install ${tarballName(pkg)}`,
-    );
-  const commit = commitIndex(docCommands(doc));
-  const pick = commands.findIndex((command) => command.startsWith("npx assetgrove pick "));
-  assert.ok(pick >= 0 && pick < commit, "the doc commits before it picks");
-  assert.equal(commands.at(-1), "godot --headless --path . --import");
-  assert.equal(commit, commands.length - 2, "Godot's import is not the step after the commit");
+test("the quick start installs core from npm, which the run swaps for this release's tarball, and imports in Godot before it commits", () => {
+  const commands = docCommands(doc);
+  assert.equal(commands[0]!.mark, "install");
+  assert.match(commands[0]!.doc, /^npm install -D --save-exact @clockgrove\/assetgrove@<v> /);
+  const core = version("package.json");
+  assert.ok(
+    MARKS["install"]!.includes(`../assetgrove-release/${tarballName({ ...core, version: "*" })}`),
+    "the run does not install core's release tarball",
+  );
+  const docs = commands.map((command) => command.doc);
+  const commit = commitIndex(commands);
+  const pick = docs.findIndex((command) => command.startsWith("npx assetgrove pick "));
+  const godot = docs.indexOf("godot --headless --path . --import");
+  assert.ok(
+    pick >= 0 && pick < godot && godot < commit,
+    "the doc does not pick, import, then commit",
+  );
+  assert.equal(commit, docs.length - 1, "the commit is not the last step");
 });
 
-test("only the lines that need a key, Claude Code or a printed id are marked", () => {
+test("only the install and the lines that need a key, Claude Code or a printed id are marked", () => {
   const marked = docCommands(doc).filter((command) => command.mark !== undefined);
   for (const command of marked)
-    assert.match(command.doc, /^(claude mcp add|npx assetgrove (plan|apply|pick)) /);
+    assert.match(command.doc, /^(npm install|claude mcp add|npx assetgrove (plan|apply|pick)) /);
   // The scripted plan and apply are the doc's own lines with the provider script added.
   for (const id of ["plan", "apply"]) {
     const line = marked.find((command) => command.mark === id)!;

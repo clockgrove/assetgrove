@@ -38,7 +38,7 @@ A draft skeleton template and walk gait for a long-legged four-legged character 
 - The elbow rests behind the line from shoulder to wrist and the knee ahead of the line from hip to hock, so each leg bends the way the animal's does. A front leg drawn nearly straight leaves its bend plane loose, and the walk then rolls the shoulder and elbow past their ±25° and ±20°.
 - A weight-bearing ankle or wrist is held to ±30° of flex and ±15° of yaw and roll in stance: a toe-walking foot keeps its angle to the shin, and only turns as the leg passes over it.
 - The walk is longer and slower than the plantigrade one: 0.36 body lengths a stride at 0.45 body lengths a second, a 0.8 s cycle, with a 0.62 duty factor, a level back and a hanging tail (`tailPitchDeg` 40).
-- The frame, axes and limit conventions are the plantigrade example's, below.
+- The frame, axes and limit conventions are the plantigrade example's, above.
 
 Use `profile-fragment-digitigrade.json` as the profile fragment, the same way.
 
@@ -46,7 +46,7 @@ Use `profile-fragment-digitigrade.json` as the profile fragment, the same way.
 
 Merge the `model3d` fragment from `profile-fragment.json` into your target profile. Place `quadruped-template.json` so the template path resolves relative to that profile. Add `"reference": "<dir of frames>"` to the walk gait (relative to the profile) for a side-by-side with reference frames. Then run:
 
-    assetgrove rig --model model.glb --provenance provenance.json --spec character-3d.json --profile profile.json
+    npx assetgrove rig --model model.glb --provenance provenance.json --spec character-3d.json --profile profile.json
 
 ## Known limits
 
