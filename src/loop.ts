@@ -151,6 +151,7 @@ export function planStage(options: {
     options.bible && generator.planRequest
       ? generator.planRequest(options.spec, options.profile, options.routes, options.bible)
       : [];
+  generator.refuseGeneration?.(options.spec, options.profile, options.routes);
   // A kind's own operations (`<pack>:<op>`) must be declared; core's operations stay callable by
   // every kind, as they were before kinds declared operations.
   if (extensionOf(generator.kind) !== undefined) {

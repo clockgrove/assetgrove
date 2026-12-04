@@ -50,6 +50,7 @@ import {
   defaultRoutes,
 } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
+import type { Generator } from "./generators/generator.ts";
 import {
   agreement,
   checkIdentityRecord,
@@ -528,6 +529,10 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     throw new InputError(
       `plan makes images; asset kind ${spec.kind} is ${media === "audio" ? "an" : "a"} ${media} kind, so stage it instead`,
     );
+  const registered = kinds.kinds.find((k) => k.kind === spec.kind) as
+    | { refuseGeneration?: Generator["refuseGeneration"] }
+    | undefined;
+  registered?.refuseGeneration?.(spec, profile, routes);
   if (framesOf(spec.kind, kinds) === undefined)
     throw new InputError(`no planned generator handles asset kind ${spec.kind}`);
   if (strip && (!spec.keyPose || !spec.animationFamily))

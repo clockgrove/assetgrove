@@ -215,6 +215,14 @@ export interface Generator {
     routes: Routes,
     bible: StyleBible,
   ): PlannedCall[];
+  /**
+   * Refuses generating this spec on these routes before any provider call or reservation: throws
+   * an error whose `code` is in core's table (src/errors.ts; exit 2) with its reason. `stage`
+   * (and its `--dry-run` and `estimate`) calls it once the kind has planned its calls, and `plan`
+   * before it plans; `request-change`'s edit does not, since an edit generates nothing new. Absent:
+   * the kind is never refused here.
+   */
+  refuseGeneration?(spec: AssetSpec, profile: TargetProfile, routes: Routes): void;
   generate(context: GeneratorContext): Promise<GeneratedCandidate>;
   /**
    * Takes in a file made elsewhere (a bought or hand-drawn sheet) as this kind's output, its bytes

@@ -22,6 +22,7 @@ import {
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { isCutOut, sideBySide } from "../postprocess.ts";
 import { combineQa, deterministicChecks } from "../qa.ts";
+import { parseStability, qualifies } from "../qa/stability.ts";
 import { loopSeam } from "../animation/qa.ts";
 import { thresholdsFor } from "../animation/templates.ts";
 import type { Raster } from "../image/raster.ts";
@@ -79,6 +80,10 @@ export const qa = Object.freeze({
   isCutOut,
   /** The verdict of a candidate's reasons. */
   combine: combineQa,
+  /** Whether a stability entry is enough for a model-backed check to filter (src/qa/stability.ts): stable and right often enough against its labels. */
+  qualifies,
+  /** Validates stability entries; throws naming the first malformed one. */
+  parseStability,
   /**
    * Whether frames loop without a visible jump, measured as a character strip's `loop-seam` check:
    * the last → first frame distance against the profile's `animation.thresholds`.
