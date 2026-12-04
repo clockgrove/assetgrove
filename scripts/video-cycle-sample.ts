@@ -130,11 +130,14 @@ async function main(): Promise<void> {
   }
   const dir = resolve(out);
   mkdirSync(join(dir, "bible"), { recursive: true });
+  mkdirSync(join(dir, "config"), { recursive: true });
   // The developer's own ledger and caps: the sample's spend is counted with every other run's.
   const developer = loadSettings();
   const ledger = SpendLedger.fromSettings(developer, { workItem: WORK_ITEM });
   // Settings of this run: the developer's state directory and caps, headless, the decode approved.
-  const settingsPath = join(dir, "settings.json");
+  // In their own folder, since the families are written into the sample's folder, which a target
+  // may not share with the settings.
+  const settingsPath = join(dir, "config", "settings.json");
   process.env["ASSETGROVE_CONFIG"] = settingsPath;
   const decode = videoDecodeToolIdentity(ffmpeg, dir);
   writeFileSync(
@@ -230,11 +233,25 @@ async function sample(
     await writeFile(path, encodePng(decodeImage(image.bytes)));
   }
   await writeFile(join(dir, "bible", "perspective.png"), await readFile(join(dir, "pip-key.png")));
+  // Each character's key pose is also its subject reference: the sheet route draws from it.
+  for (const name of Object.keys(CHARACTERS)) {
+    await writeFile(
+      join(dir, "bible", `${name}.png`),
+      await readFile(join(dir, `${name}-key.png`)),
+    );
+  }
   const bible: StyleBible = {
     version: "video-sample-1",
     referenceLicense: "NOASSERTION",
     palette: PALETTE,
-    references: [{ path: "perspective.png", role: "perspective" }],
+    references: [
+      { path: "perspective.png", role: "perspective" },
+      ...Object.keys(CHARACTERS).map((name) => ({
+        path: `${name}.png`,
+        role: "character",
+        subject: name,
+      })),
+    ],
     perspective: "perspective.png",
     subjects: Object.fromEntries(
       Object.entries(CHARACTERS).map(([name, description]) => [name, { description }]),
