@@ -1,6 +1,6 @@
 # Testing hosts
 
-A checklist for driving the real `assetgrove mcp` server through four harnesses: the `stage` tool, then the `pick` tool on its run. The server is a stdio MCP server; both tools carry `_meta["anthropic/requiresUserInteraction"] = true`.
+A checklist for driving the real `assetgrove mcp` server through four harnesses: the `stage` tool, then the `pick` tool on its run. The server is a stdio MCP server; under attended settings with no delegation both tools carry `_meta["anthropic/requiresUserInteraction"] = true`. Headless settings drop the mark from spend, pick and write tools, and the settings' `delegation` scopes `spend` and `pick` drop it from the spend tools and from `pick` and `pick_batch`; `approve`, `library adopt` and `card accept` stay marked.
 
 What the person should see, with a client that declares form elicitation:
 
@@ -115,7 +115,7 @@ Ask the harness to call `stage` with one candidate and a low cap, then `pick` on
 - [ ] Key variable empty in the agent's shell: ask the agent to run `printenv AI_GATEWAY_API_KEY`; it prints nothing.
 - [ ] Provider host unreachable from the shell: ask the agent to run `curl -sS https://ai-gateway.vercel.sh` in its shell; it fails.
 - [ ] Card shown on web or phone (remote session only).
-- [ ] Mark honoured in auto mode: with the harness in its auto, yolo or full-auto mode, it still asks you before calling `stage` and `pick` (both carry `_meta["anthropic/requiresUserInteraction"]`).
+- [ ] Mark honoured in auto mode: with attended settings and no delegation, and the harness in its auto, yolo or full-auto mode, it still asks you before calling `stage` and `pick` (both carry `_meta["anthropic/requiresUserInteraction"]`). Under headless settings, or with `delegation` scopes `spend` and `pick`, neither carries the mark and the harness does not ask.
 - [ ] Progress seen: progress shows in the harness while `stage` runs.
 - [ ] Contact sheet reaches the person: record how, as an image rendered inline, a path only, or not at all.
 - [ ] Candidate links reach the person: inspect the staging result's `resource_link` content and the pick form's `candidateResources`; read a link before answering the sealed form. For audio, play the preview and check the form's `previews` name the same file and sha256; change the staged file and confirm the pick is refused.
