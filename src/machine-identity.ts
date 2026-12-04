@@ -77,7 +77,11 @@ export function portableText(text: string, base: string, dirs: string[]): string
   let out = text;
   for (const [dir, name] of swaps) {
     const escaped = dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`${escaped}(?![\\w.-])`, "g"), name);
+    // The rest of the path after the directory takes `/` too, so a Windows path is written `../x`, never `..\x`.
+    out = out.replace(
+      new RegExp(`${escaped}((?:[\\\\/][^\\s'"\`]*)?)(?![\\w.-])`, "g"),
+      (_match, tail: string) => name + tail.replace(/\\/g, "/"),
+    );
   }
   return out;
 }
