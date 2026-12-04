@@ -269,10 +269,10 @@ The doctor is read-only and needs no Godot. It reads only the presets' project f
 
 **Install.** Copy the folder into the Godot project as `res://addons/assetgrove_review/` and turn on _Assetgrove Review_ under Project Settings > Plugins. The dock reads two settings:
 
-| Setting                                    | Default          | What                                                                                                                                       |
-| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Setting                                    | Default          | What                                                                                                                                                                 |
+| ------------------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Editor setting `assetgrove/review/command` | `["assetgrove"]` | The command that runs Assetgrove's CLI, as an argv prefix. With Assetgrove installed from npm in the project, set it to `["npx", "assetgrove"]`. Kept per developer. |
-| Project setting `assetgrove/review/target` | `res://`         | The Assetgrove target, whose `.assetgrove/runs/` holds the runs: `res://..` when the Godot project is a folder below the Git top level.    |
+| Project setting `assetgrove/review/target` | `res://`         | The Assetgrove target, whose `.assetgrove/runs/` holds the runs: `res://..` when the Godot project is a folder below the Git top level.                              |
 
 **What it shows.** For each run under `<target>/.assetgrove/runs/`, the candidates of its `run.json`. For the selected candidate it shows its media as a preview, its provenance (route, models, prompt, parameters, cost), its QA reasons and its review state. The state is `picked` when the run's pick named it, else what its `reviews/<candidate>.review.json` says ([Review records](../../docs/library.md#review-records)): `rejected` or `approved` by its latest decision, `changes-requested` while a change request is open, else `pending`. Text from records is shown as plain text, never rendered. The dock reads nothing outside the runs folder, and it reads a candidate's file only when the file is inside its run folder.
 
