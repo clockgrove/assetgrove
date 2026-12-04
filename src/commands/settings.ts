@@ -97,7 +97,13 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         configDir: s.configDir,
         stateDir: s.stateDir,
       };
-      return { exitCode: 0, fields, human: where };
+      return {
+        exitCode: 0,
+        fields,
+        human: [`path: ${where}`, `configDir: ${s.configDir}`, `stateDir: ${s.stateDir}`].join(
+          "\n",
+        ),
+      };
     }
     if (action === "show") {
       const settings = {

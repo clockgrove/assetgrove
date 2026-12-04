@@ -4,7 +4,7 @@ Assetgrove reads provider keys from the environment of the server process only. 
 
 The agent holds a shell. The controls below stop an over-eager or drifting agent, and text in shared files that tries to steer one. They do not stop an agent set on getting round them. The hard money limit is the provider's: set a spend limit with the provider (see [settings](settings.md)).
 
-The command line and `NODE_OPTIONS` cannot be defended from inside the process, so a project-scope harness config is code the developer reviews. Register the server at user scope, with the key in the server's `env`, never in the project. If a command has changed, check the harness's current docs.
+The command line and `NODE_OPTIONS` cannot be defended from inside the process, so a project-scope harness config is code the developer reviews. Register the server at user scope, with the key in the server's `env`, never in the project. The server is the installed bin, `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js`, where `<game>` is the absolute path of the game that installed Assetgrove (an install ships `dist`, not `src`; [testing-hosts.md](testing-hosts.md) runs it from a checkout instead). If a command has changed, check the harness's current docs.
 
 Each step has a stable id, marked `key:<id>`. [testing-hosts.md](testing-hosts.md) uses the same ids, and a test checks they agree. `src/keys.ts` (`keyRecipe`) holds the same recipes.
 
@@ -15,7 +15,7 @@ Each step has a stable id, marked `key:<id>`. [testing-hosts.md](testing-hosts.m
 - `key:claude-code.user-scope`: register at user scope with the key in the server's env:
 
   ```sh
-  claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
+  claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp
   ```
 
 - `key:claude-code.deny-read`: in `~/.claude/settings.json`, deny reads of `~/.claude.json`, `<configDir>` and `<stateDir>`, in the tools and in the sandbox:
@@ -59,7 +59,7 @@ Limits:
       "assetgrove": {
         "type": "local",
         "command": "node",
-        "args": ["/abs/path/to/repo/src/cli.ts", "mcp"],
+        "args": ["<game>/node_modules/@clockgrove/assetgrove/dist/cli.js", "mcp"],
         "env": { "AI_GATEWAY_API_KEY": "<key>" },
         "tools": ["*"]
       }
@@ -80,7 +80,7 @@ Limits:
   ```toml
   [mcp_servers.assetgrove]
   command = "node"
-  args = ["/abs/path/to/repo/src/cli.ts", "mcp"]
+  args = ["<game>/node_modules/@clockgrove/assetgrove/dist/cli.js", "mcp"]
   env = { AI_GATEWAY_API_KEY = "<key>" }
   ```
 
@@ -93,7 +93,7 @@ Limits:
 
 ## Other harnesses
 
-- `key:other.user-scope`: register `node /abs/path/to/repo/src/cli.ts mcp` in the harness's user-level config, with `AI_GATEWAY_API_KEY` in the server's `env`.
+- `key:other.user-scope`: register `node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp` in the harness's user-level config, with `AI_GATEWAY_API_KEY` in the server's `env`.
 - `key:other.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
 Limits:
