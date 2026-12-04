@@ -187,3 +187,67 @@ test("the check applies Tiled's tileset rules to a written .tsx", async () => {
   assert.deepEqual(keys(text.replace('columns="4"', 'columns="5"')), ["tileset", "record", "grid"]);
   assert.deepEqual(keys("<map/>"), ["xml"]);
 });
+
+test("a re-hand-off keeps the developer's attributes on the <image>, the Wang set and its colours", async () => {
+  const dir = await target();
+  await writeToTarget(handoff(dir, 16, corner16));
+  const text = (await readFile(join(dir, TSX), "utf8"))
+    .replace('<image source="ground.png"', '<image trans="ff00ff" source="ground.png"')
+    .replace('type="corner" tile="-1"', 'type="corner" tile="2" class="Ground"')
+    .replace(
+      'name="dirt" color="#ff0000" tile="-1" probability="1"',
+      'name="dirt" color="#ff0000" tile="3" probability="0.25"',
+    );
+  assert.match(text, /trans="ff00ff"[\s\S]*class="Ground"[\s\S]*probability="0.25"/);
+  await writeFile(join(dir, TSX), text);
+  await writeToTarget(handoff(dir, 16, corner16));
+  const tileset = parse(await readFile(join(dir, TSX), "utf8"));
+  assert.equal(tileset.image[0].trans, "ff00ff");
+  const set = tileset.wangsets[0].wangset[0];
+  assert.deepEqual([set.tile, set.class, set.type], ["2", "Ground", "corner"]);
+  assert.deepEqual(
+    [set.wangcolor[0].tile, set.wangcolor[0].probability, set.wangcolor[0].name],
+    ["3", "0.25", "dirt"],
+  );
+});
+
+test("a sheet Tiled would read with another column count is refused, as Tiled counts the margin once", async () => {
+  const dir = await target();
+  // Margin 8, two 8 px cells: Tiled reads a 32 px image as (32 - 8) / 8 = 3 columns.
+  const wide = { layout: "plain", grid: { ...grid, margin: 8, spacing: 0 } };
+  await assert.rejects(writeToTarget(handoff(dir, 32, wide)), /Tiled reads the 32x32 image as 3/);
+});
+
+test("the check accepts a developer's Wang set with no colours, as Tiled saves one", async () => {
+  const dir = await target();
+  await writeToTarget(handoff(dir, 16, corner16));
+  const text = (await readFile(join(dir, TSX), "utf8")).replace(
+    "<wangsets>",
+    '<wangsets>\n  <wangset name="empty" type="corner" tile="-1"/>',
+  );
+  await writeFile(join(dir, TSX), text);
+  await writeToTarget(handoff(dir, 16, corner16));
+  const sets = parse(await readFile(join(dir, TSX), "utf8")).wangsets[0].wangset;
+  assert.deepEqual(
+    sets.map((w: Xml) => w.name),
+    ["empty", "meadow"],
+  );
+});
+
+test("a developer's tile outside a shrunk grid is a conflict naming the tile, before anything is written", async () => {
+  const dir = await target();
+  await writeToTarget(handoff(dir, 20, { layout: "plain", grid }));
+  const edited = (await readFile(join(dir, TSX), "utf8")).replace(
+    "</tileset>",
+    ' <tile id="3" type="wall"/>\n</tileset>',
+  );
+  await writeFile(join(dir, TSX), edited);
+  await assert.rejects(
+    // One row of 17 px cells: Tiled reads (20 - 1 + 2) / 19 = 1 row from the same image.
+    writeToTarget(handoff(dir, 20, { layout: "plain", grid: { ...grid, cellHeight: 17, rows: 1 } })),
+    (e: unknown) =>
+      e instanceof HandoffCheckError &&
+      e.problems.some((p) => p.problem.startsWith("conflict:") && p.problem.includes("tile 3 ")),
+  );
+  assert.equal(await readFile(join(dir, TSX), "utf8"), edited);
+});

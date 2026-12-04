@@ -7,9 +7,10 @@
  * a corner set, `sides` an edge set, `corners-and-sides` a mixed one), colour 1 the lower terrain
  * and 2 the upper, and each listed cell's corner or edge colours as its `wangid`.
  *
- * An existing `.tsx` is merged: the preset owns the tileset's grid attributes, its `<image>`, every
- * tile's `<animation>` and the Wang set named after the asset; every other element and attribute
- * (a tile's properties and collision objects, the developer's own Wang sets) is kept. It records a
+ * An existing `.tsx` is merged: the preset owns the tileset's grid attributes, the `<image>`'s source
+ * and size, every tile's `<animation>` and, in the Wang set named after the asset, its type, colour
+ * names and colours and `wangtile`s; every other element and attribute (a tile's properties and
+ * collision objects, `trans`, a Wang set's `tile` or `class`, the developer's own Wang sets) is kept. It records a
  * hash of what it owns in the tileset property `assetgrove`; when an owned value differs from what
  * it would write and the file no longer holds that hash, the developer changed it, and the
  * hand-off is refused before anything is written (exit 6 `conflict:`), as the Godot presets refuse
@@ -62,6 +63,13 @@ const record = (value: unknown): Record<string, unknown> =>
 const named = (v: unknown): v is string => typeof v === "string" && v !== "";
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const refuse = (what: string) => new InputError(`preset "${TILED_PRESET}": ${what}`);
+
+/**
+ * The columns and rows Tiled reads from an image, as libtiled's `Tileset::columnCountForWidth`
+ * and `rowCountForHeight` compute them: the margin is taken once, not on both sides.
+ */
+export const tiledCount = (size: number, margin: number, spacing: number, cell: number) =>
+  Math.floor((size - margin + spacing) / (cell + spacing));
 
 /** What the preset owns of a `.tsx`, as it writes it and as it reads one back. */
 export interface TiledOwned {
@@ -208,6 +216,12 @@ export async function tiledSheet(ctx: PresetContext, read: TargetRead): Promise<
     g.margin * 2 + g.rows * g.cellHeight + (g.rows - 1) * g.spacing > height
   )
     throw refuse(`the tile sheet's grid does not fit its ${width}x${height} image`);
+  const across = tiledCount(width, g.margin, g.spacing, g.cellWidth);
+  const down = tiledCount(height, g.margin, g.spacing, g.cellHeight);
+  if (across !== g.columns || down !== g.rows)
+    throw refuse(
+      `Tiled reads the ${width}x${height} image as ${across} columns and ${down} rows, not the grid's ${g.columns} and ${g.rows}`,
+    );
   const { dir, name } = posix.parse(media);
   return {
     assetId,
@@ -362,12 +376,28 @@ export function tiledTsx(
       for (const key of Object.keys(owned) as (keyof TiledOwned)[])
         if (JSON.stringify(before[key]) !== JSON.stringify(owned[key]))
           conflicts.push(`${file}: its ${key} was changed since Assetgrove wrote it`);
+    // A tile of the developer's beyond the new grid would point at no cell (as godot:tile-set
+    // refuses a tile outside the sheet); a tile holding only the preset's animation is dropped.
+    for (const tile of childrenNamed(tileset, "tile")) {
+      const id = int(attrs(tile)["id"]);
+      const own = kids(tile).filter((c) => tagOf(c) !== "animation");
+      if (id < owned.grid.tilecount) continue;
+      if (own.length > 0 || Object.keys(attrs(tile)).some((k) => k !== "id"))
+        conflicts.push(
+          `${file}: tile ${attrs(tile)["id"]} has the developer's data but is outside the new grid of ${owned.grid.tilecount} tiles`,
+        );
+    }
   }
   if (conflicts.length > 0) return { text: "", conflicts };
 
   tileset[":@"] = { ...attrs(tileset), ...strings(owned.grid) };
-  let children = kids(tileset).filter((n) => tagOf(n) !== "image");
-  children.push(el("image", owned.image));
+  // The <image>: the preset sets its source and size, and keeps the developer's other attributes
+  // (trans, format) and children.
+  let children = kids(tileset);
+  const image = childrenNamed(tileset, "image")[0];
+  children = children.filter((n) => tagOf(n) !== "image" || n === image);
+  if (image === undefined) children.push(el("image", owned.image));
+  else image[":@"] = { ...attrs(image), ...strings(owned.image) };
   // Tiles: the animations are the preset's; a tile's other children (properties, objects) stay.
   const animated = new Map(owned.animations);
   const tiles = new Map<number, XmlNode>();
@@ -397,17 +427,29 @@ export function tiledTsx(
     children.push(wangsets);
   }
   if (wangsets !== undefined) {
-    wangsets["wangsets"] = kids(wangsets).filter((w) => attrs(w)["name"] !== assetId);
-    if (owned.wangset !== null) {
+    // The set named after the asset: the preset sets its type, its colours' names and colours, and
+    // its wangtiles; the developer's other attributes (tile, class, probability) and children stay.
+    const ownSets = kids(wangsets).filter((w) => attrs(w)["name"] === assetId);
+    const set = ownSets[0];
+    wangsets["wangsets"] = kids(wangsets).filter((w) => attrs(w)["name"] !== assetId || w === set);
+    if (owned.wangset === null) {
+      wangsets["wangsets"] = kids(wangsets).filter((w) => w !== set);
+    } else {
       const w = owned.wangset;
-      kids(wangsets).push(
-        el("wangset", { name: assetId, type: w.type, tile: -1 }, [
-          ...w.colors.map(([name, color]) =>
-            el("wangcolor", { name, color, tile: -1, probability: 1 }),
-          ),
-          ...w.tiles.map(([tileid, wangid]) => el("wangtile", { tileid, wangid })),
-        ]),
-      );
+      const node = set ?? el("wangset", { name: assetId, type: w.type, tile: -1 });
+      if (set === undefined) kids(wangsets).push(node);
+      node[":@"] = { ...attrs(node), name: assetId, type: w.type };
+      const colours = childrenNamed(node, "wangcolor");
+      const rest = kids(node).filter((c) => tagOf(c) !== "wangcolor" && tagOf(c) !== "wangtile");
+      node["wangset"] = [
+        ...rest,
+        ...w.colors.map(([name, color], i) => {
+          const c = colours[i] ?? el("wangcolor", { name, color, tile: -1, probability: 1 });
+          c[":@"] = { ...attrs(c), name, color };
+          return c;
+        }),
+        ...w.tiles.map(([tileid, wangid]) => el("wangtile", { tileid, wangid })),
+      ];
     }
     if (kids(wangsets).length === 0) children = children.filter((n) => n !== wangsets);
   }
@@ -468,8 +510,8 @@ export function tsxProblems(file: string, text: string, sheet: TiledSheet): TsxP
   if (!named(source) || !(width > 0) || !(height > 0))
     add("image", `${file}: the <image> lacks a source, width or height`);
   else {
-    const across = Math.floor((width - 2 * margin + spacing) / (tilewidth + spacing));
-    const down = Math.floor((height - 2 * margin + spacing) / (tileheight + spacing));
+    const across = tiledCount(width, margin, spacing, tilewidth);
+    const down = tiledCount(height, margin, spacing, tileheight);
     if (columns !== across || tilecount !== across * down)
       add("tileset", `${file}: columns and tilecount do not follow from the image and tile size`);
   }
@@ -491,12 +533,12 @@ export function tsxProblems(file: string, text: string, sheet: TiledSheet): TsxP
     const type = a["type"];
     if (!named(a["name"]) || (type !== "corner" && type !== "edge" && type !== "mixed"))
       add("wangset", `${file}: a Wang set lacks a name or a type corner, edge or mixed`);
+    // Tiled saves a new terrain set with no colours, so only the upper bound is a rule.
     if (
-      colours.length < 1 ||
       colours.length > 254 ||
       !colours.every((c) => /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(attrs(c)["color"] ?? ""))
     )
-      add("wangset", `${file}: Wang set ${a["name"]} needs 1 to 254 colours, each #rrggbb`);
+      add("wangset", `${file}: Wang set ${a["name"]} needs at most 254 colours, each #rrggbb`);
     for (const w of childrenNamed(set, "wangtile")) {
       const wangid = (attrs(w)["wangid"] ?? "").split(",").map((v) => int(v));
       const placed = wangid.every(
