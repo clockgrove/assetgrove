@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -43,13 +43,15 @@ export async function targetCommand(
   cwd: string,
   workDir = cwd,
 ): Promise<CommandRecord> {
-  const resource = (arg: string): string => {
-    if (workDir === cwd || arg.includes("{{") || isAbsolute(arg)) return arg;
+  // The program (argv[0]) is left to resolveProgram, as the approval names it; an argument naming
+  // an existing file or directory of the profile's directory is made absolute (#768 review).
+  const resource = (arg: string, index: number): string => {
+    if (index === 0 || workDir === cwd || arg.includes("{{") || isAbsolute(arg)) return arg;
     const path = resolve(cwd, arg);
-    return existsSync(path) && statSync(path).isFile() ? path : arg;
+    return existsSync(path) ? path : arg;
   };
-  const expanded = argv.map((arg) =>
-    resource(arg).replace(/\{\{([^}]+)\}\}/g, (_, key: string) => {
+  const expanded = argv.map((arg, index) =>
+    resource(arg, index).replace(/\{\{([^}]+)\}\}/g, (_, key: string) => {
       if (values[key] === undefined)
         throw new InputError(`unknown material command placeholder: ${key}`);
       return values[key];

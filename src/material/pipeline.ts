@@ -1,5 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { declarer, portablePath, portablePaths } from "../machine-identity.ts";
+import { declarer, portablePath, portablePaths, portableText } from "../machine-identity.ts";
 import { dirname, join, resolve } from "node:path";
 import type { Caller } from "../calls.ts";
 import {
@@ -137,11 +137,16 @@ export async function runMaterials(options: {
   const commands = [compressionStep, previewStep].filter((s) => s !== undefined);
   const steps: TransformStep[] = [];
   const commandResults: unknown[] = [];
-  // A command's record names its directory and path arguments from the report's directory (#768).
+  // A command's record names its directory and paths from the report's directory (#768), in its
+  // arguments, output and failure message alike, wherever a path is embedded in the text.
+  const portable = (text: string): string =>
+    portableText(text, outDir, [resolve(outDir), resolve(commandDir)]);
   const portableCommand = <T extends CommandRecord>(record: T): T => ({
     ...record,
-    argv: record.argv.map((arg) => portablePath(arg, outDir)),
+    argv: record.argv.map((arg) => portable(portablePath(arg, outDir))),
     cwd: portablePath(record.cwd, outDir),
+    stdout: portable(record.stdout),
+    stderr: portable(record.stderr),
   });
   const origins = new WeakMap<Raster, DigitalSourceType>();
   const recipeItem = (raster: Raster, name: string): ImageItem => ({
@@ -583,7 +588,7 @@ export async function runMaterials(options: {
     reasons.push({
       check: "material-delivery",
       passed: false,
-      reason: error instanceof Error ? error.message : String(error),
+      reason: portable(error instanceof Error ? error.message : String(error)),
       source: "deterministic",
     });
     await writeReport();

@@ -63,6 +63,26 @@ export function portablePath(path: string, dir: string): string {
 }
 
 /**
+ * `text` (an argument, a command's output, a failure message) with each of `dirs` named relative to
+ * `base` wherever it begins a path, and the home path as `~`, so a written record quotes no machine
+ * path even where a path is embedded in a longer string (`--output=/home/…/a.ktx2`).
+ */
+export function portableText(text: string, base: string, dirs: string[]): string {
+  const home = machineIdentity().home;
+  const swaps: [string, string][] = dirs
+    .filter((dir) => isAbsolute(dir) && dir.length > 1)
+    .map((dir): [string, string] => [dir, relative(base, dir).split(sep).join("/") || "."]);
+  if (home !== undefined) swaps.push([home, "~"]);
+  swaps.sort(([a], [b]) => b.length - a.length);
+  let out = text;
+  for (const [dir, name] of swaps) {
+    const escaped = dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`${escaped}(?![\\w.-])`, "g"), name);
+  }
+  return out;
+}
+
+/**
  * A record as written beside its files: each absolute `path` value made relative to `dir`, the
  * record's own directory, so a committed record carries no home path. Relative values are kept.
  */
