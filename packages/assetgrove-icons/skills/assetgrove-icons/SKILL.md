@@ -57,4 +57,4 @@ It scores each member's style against the bible and the other members, and repor
 
 ## Limits
 
-One size per profile. Size sets and icon atlases come after 1.0.
+One size per profile; size sets come after 1.0. Icons pack onto shared atlas pages today: list core's `atlas-pack` hand-off preset in the target profile (core's docs/handoff.md, Packed atlas pages).
