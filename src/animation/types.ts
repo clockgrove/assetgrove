@@ -130,7 +130,7 @@ export interface AnimationProfile {
    * `eight`) for each of `actions`, or for every action a character has a facing of when unset.
    * `library check` reports each one missing (docs/animation.md#facing).
    */
-  facings?: { set: string; actions?: string[] };
+  facings?: { set: string; actions?: string[]; generate?: string[] };
 }
 
 /** What is measured on one frame of a strip. */

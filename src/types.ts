@@ -41,6 +41,8 @@ export interface AssetSpec {
    * template's rule for it (docs/animation.md). Overrides the profile's `animation.gait`.
    */
   gait?: string;
+  /** The facings to generate rather than mirror when filling a character's set; over the profile's `animation.facings.generate`. */
+  generateFacings?: string[];
   /**
    * The motion template `animationFamily` is judged by (a template's name, or `none` when no
    * template applies). Unset: the template named like the family, else a `motion-template`
