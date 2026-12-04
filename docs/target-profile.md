@@ -60,6 +60,8 @@ subjects:
 - **The style notes** in each prompt come from the constitution: every axis, the audience and each content limit. An axis that a look overrides is written "unless the asset's look sets it", and a spec with that `look` also gets the look's value. The mood is `tone.moodRange`.
 - **The identity locks** are in the same file, so `generate-sheet` and `import` read `--bible` for `--lock-bible` unless `--lock-bible` names another.
 
+The bible may also list `styleReferences`: approved art of the game, sent as style references with new-image calls ([style-references.md](style-references.md)).
+
 The subject's references, the perspective sample and a swatch of the palette are sent to the model as image references; the prompt is composed from these fields and the spec, never typed freehand.
 
 `BIBLE.md` is the only style bible format: a JSON file given as `--bible` is refused (exit 2 `invalid_input`), naming `BIBLE.md`.

@@ -11,6 +11,8 @@ To read, write or change a bible, follow [the BIBLE.md reference](references/bib
 
 Starting presets: [Cozy storybook (painterly)](presets/cozy-storybook.md), [Flat cartoon, kids](presets/flat-cartoon-kids.md), [Dark gritty isometric](presets/dark-gritty-isometric.md). `assetgrove bible preset` rewrites a bible's look and tone from one and keeps its palette, anchors and identity locks.
 
+To steer generation with the game's own approved art, add `styleReferences` to the bible: each entry names a positive anchor or an approved library asset and marks `rights` (`own` or `licensed`). Refresh the list when new art shows the look better or the look changes, and drop an entry whose asset was rejected. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
+
 The target repository owns the bible and [prompt template](default.md).
 
 A bible that lists anchor, identity-lock or perspective images sets `referenceLicense` (an SPDX identifier, `LicenseRef-*` or `NOASSERTION`), the terms those images were provided under; an anchor may set its own `license`. Provenance records these terms and does not check them. Every image path must stay inside the project root.

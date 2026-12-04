@@ -14,6 +14,7 @@
 | `tone`                   | yes                  | `audience` (`young-kids`, `all-ages`, `teen`, `mature`), `moodRange` (allowed moods), `contentLimits`.                                                                                                                                                                                                     |
 | `adjustable`             | yes                  | What a brief may adjust: `mood` (a subset of `tone.moodRange`), enumerations, and numeric bounds inside the tokens' ranges. Audience, tone, palette, colour rule, identity, content limits, rendering and proportions can never be listed.                                                                 |
 | `anchors`                | yes                  | `positive` and `negative` image lists. Each has `path` (relative to the bible, inside the project root) and `role` (free text), and optionally `subject`, `look` (a declared look), `view` and `license`.                                                                                                  |
+| `styleReferences`        | no                   | Approved art sent as style references with new-image calls. Each entry names one of `anchor` (a positive anchor's path) or `asset` (a library asset id) and sets `rights` (`own` or `licensed`); optional `kind` and `look`. An asset must be `approved` and an image; imported assets need supplier terms with `reference: yes`. See [style-references.md](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md). |
 | `colorRule`              | yes                  | `full`, or `palette` to snap colours to the palette.                                                                                                                                                                                                                                                       |
 | `tokens`                 | yes                  | DTCG 2025.10 typed tokens. Needs `palette` (sRGB `color` tokens; at least one), `light`, `rim`, `fog.colour`, the outline colour token, and `number` tokens `fog.density`, `valueRange.min`/`max`, `saturation.min`/`max` (all within 0..1).                                                               |
 | `identities`             | yes (may be `{}`)    | Identity locks keyed by subject: `version`, `approved: true`, `turnaround` (an approved image), optional `references`, `signatureFeatures`, `proportions`, `palette` (hex colours), and optional `kind` and `bounds` as in `subjects` (`subjects` wins where both set one).                                                                                                                        |
@@ -34,6 +35,7 @@ The prose keeps the rationale. Its `Do's and Don'ts` section says how to read th
   - the palette from `tokens.palette`, and the perspective sample and its description;
   - style notes: every axis, the audience and each content limit. An axis a look overrides reads "unless the asset's look sets it", and the look adds its own value. The mood is `tone.moodRange`.
   - `generate-sheet` and `import` read `--bible` for `--lock-bible` unless that names another file.
+  - style references: the chosen `styleReferences` entries, after the request's own references, on `stage` of a still, `generate-sheet`, `plan` and `apply`; never on edits (`request-change`, `fix-frame`, look-dev) or turnarounds. The route's `styleReferences` setting caps how many.
 - **A brief** adjusts only what `adjustable` lists; anything else in it that departs from the bible is refused, naming the field.
 
 ## Changing the bible
@@ -42,6 +44,7 @@ The prose keeps the rationale. Its `Do's and Don'ts` section says how to read th
 2. Run `assetgrove bible describe --bible BIBLE.md`. It validates every field and prints the constitution; it calls no model.
 3. Change `version` when the look changes, so `library drift` shows what was made under the old one. `apply` refuses plans made from an earlier bible.
 4. After changing an identity lock, run `assetgrove identity-check --bible BIBLE.md --subject <name>` (paid; `--dry-run` forecasts it).
-5. A new image needs its licence: `referenceLicense`, or the anchor's own `license`. Keep every path inside the project root.
+5. Refresh `styleReferences` after approving art that shows the look better, when the look changes, or when a referenced asset is replaced; drop an entry whose asset was rejected or whose licence ended. Keep the list short.
+6. A new image needs its licence: `referenceLicense`, or the anchor's own `license`. Keep every path inside the project root.
 
 A target repository may add checks of its own, such as requiring every positive anchor to be an approved image; run them too.
