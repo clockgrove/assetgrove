@@ -89,7 +89,7 @@ function stage(
 test("a failing contrast on one background filters the candidate on a stage run", async () => {
   const outcome = await stage(["#ffffff", "#1d2b35"], 0.9);
   assert.equal(outcome.error?.code, "qa_found_nothing", outcome.human);
-  assert.equal(outcome.fields["filtered"], 1);
+  assert.equal((outcome.fields["filtered"] as unknown[]).length, 1);
   assert.equal(
     (outcome.fields["candidates"] as unknown[]).length,
     0,
@@ -100,7 +100,7 @@ test("a failing contrast on one background filters the candidate on a stage run"
 test("a candidate passing contrast is kept; identifiable answering no stays advisory", async () => {
   const outcome = await stage(["#ffffff"], 0.1);
   assert.equal(outcome.exitCode, 0, outcome.human);
-  assert.equal(outcome.fields["filtered"], 0);
+  assert.equal((outcome.fields["filtered"] as unknown[]).length, 0);
   assert.deepEqual(outcome.fields["filtering"], [
     { check: "icons:identifiable", state: "advisory", cause: "no-entry" },
   ]);
@@ -127,7 +127,7 @@ test("scaled from a non-multiple source, the soft edge is judged at the profile'
     style: { alpha: { mode: "soft", threshold: 128 } },
   });
   assert.equal(judged.exitCode, 0, judged.human);
-  assert.equal(judged.fields["filtered"], 0);
+  assert.equal((judged.fields["filtered"] as unknown[]).length, 0);
 });
 
 test("a profile without the kind's block is refused at plan as invalid_input", async () => {

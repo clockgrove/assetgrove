@@ -156,13 +156,25 @@ test("a filtered candidate keeps its image and reasons in run.json, stage's JSON
   assert.deepEqual([kept.id, kept.file, recorded.contactSheet], ["c1", "c1.png", "contact.png"]);
   assert.equal(sha256Hex(await readFile(join(runDir, kept.file))), kept.sha256);
   const failing = (r: { reasons: Reason[] }) =>
-    r.reasons.filter((x) => !x.passed && !x.shadow).map((x) => x.check);
-  assert.deepEqual(failing(kept), ["edge-halo"]);
+    r.reasons.filter((x) => !x.passed && !x.shadow).map((x) => [x.check, x.reason]);
+  const fringe =
+    /^frame 1: \d+ of \d+ edge pixels are closer to the matte's background #[0-9a-f]{6} than to the figure's interior within 4 px \(\d+\.\d%, limit 8\.0%\)$/;
+  const [[check, reason]] = failing(kept) as [[string, string]];
+  assert.deepEqual(failing(kept), [["edge-halo", reason]]);
+  assert.match(reason, fringe);
   const out = stageOutcome(run, runDir, w.bible);
   assert.equal(out.error?.code, "qa_found_nothing");
   assert.match(out.error?.message ?? "", /1 filtered: edge-halo 1/);
   const listed = (out.fields["filtered"] as Array<{ id: string; reasons: Reason[] }>)[0]!;
-  assert.deepEqual([listed.id, failing(listed)], ["c1", ["edge-halo"]]);
+  assert.deepEqual([listed.id, failing(listed)], ["c1", [[check, reason]]]);
+  // The contact sheet's row for the filtered candidate is tinted and labelled (src/contact.ts).
+  const sheet = decodePng(await readFile(join(runDir, "contact.png")));
+  const has = (rgba: number[]) =>
+    Array.from({ length: sheet.width * sheet.height }).some((_, i) =>
+      rgba.every((v, k) => sheet.data[i * 4 + k] === v),
+    );
+  assert.ok(has([246, 214, 214, 255]), "the filtered row's cell tint");
+  assert.ok(has([150, 30, 30, 255]), "the filtered row's label ink");
 });
 
 test("under binary alpha a drawn outline on a dark backdrop is not a fringe; a backdrop rim still is", async () => {

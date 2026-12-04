@@ -519,6 +519,13 @@ export function animationQa(
   choice?: TemplateChoice,
 ): AnimationReport {
   const gait = gaitFor(profile, input.gait);
+  // Under binary alpha the fringe is measured on the matted frames, where `stage` and `apply` have
+  // them (#779); on a styled strip, as `qa` and `fix-frame` read it, every edge pixel is the
+  // drawing's outline, so the matte's background is not passed and no fringe is measured here.
+  if (style.alpha.mode === "binary" && input.backgrounds !== undefined) {
+    const { backgrounds: _, ...rest } = input;
+    input = rest;
+  }
   return checkAnimation(input, {
     choice: choice ?? templateWithoutCall(input.family, templatesFor(profile), input.template),
     thresholds: thresholdsFor(profile),

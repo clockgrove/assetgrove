@@ -10,7 +10,7 @@ import { animationQa } from "../../src/animation/qa.ts";
 import { DEFAULT_THRESHOLDS, thresholdsFor } from "../../src/animation/templates.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { resolveStyle } from "../../src/style.ts";
-import { fringeCases } from "../fixtures/fringe.ts";
+import { fringeCases, outlinedSprite } from "../fixtures/fringe.ts";
 
 const thresholds = thresholdsFor(undefined);
 
@@ -133,4 +133,26 @@ test("edgeFringeShare is validated as a share", () => {
     () => thresholdsFor({ animation: { thresholds: { edgeFringeShare: 1.5 } } }),
     /edgeFringeShare must be within 0\.\.1/,
   );
+});
+
+test("on a styled binary-alpha strip, as qa and fix-frame read it, a drawn outline is not a fringe", () => {
+  // The 32 × 32 sprite as the style left it: the dark backdrop cut out, the outline kept (#779).
+  const frame = outlinedSprite(1, [40, 40, 40]);
+  for (let i = 0; i < frame.data.length; i += 4) {
+    if (frame.data[i] === 40 && frame.data[i + 1] === 40) frame.data.fill(0, i, i + 4);
+  }
+  const input = {
+    frames: [frame],
+    frame: { width: 32, height: 32 },
+    anchor: { x: 16, y: 31 },
+    family: "idle",
+    backgrounds: ["#282828"],
+  };
+  const halo = (mode: "binary" | "soft") =>
+    animationQa(input, {}, resolveStyle({ alpha: { mode }, color: { rule: "full" } }))
+      .reasons.filter((r) => r.check === "edge-halo" && !r.passed)
+      .map((r) => r.reason);
+  assert.deepEqual(halo("binary"), []);
+  // Soft alpha keeps the matte's background and its measure.
+  assert.match(halo("soft")[0] ?? "", /closer to the matte's background #282828/);
 });
