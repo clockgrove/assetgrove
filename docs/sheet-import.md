@@ -7,7 +7,7 @@ Animation starts as a whole contact sheet. A model can generate a whole cycle as
 ```sh
 # A sheet made elsewhere: slice, clean, and stage a grouping proposal.
 pnpm assetgrove import --sheet bram-sprite-sheet.png --profile profile.json --bible .assetgrove/art-direction/BIBLE.md \
-  --asset bram --tool "ChatGPT image generation" \
+  --asset bram --tool "image generator" \
   --digital-source-type trainedAlgorithmicMedia --frames 57 \
   --hints idle,walk-right,walk-left,crouch-hop,look,sit-groom
 
