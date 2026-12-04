@@ -8,7 +8,7 @@ The command line and `NODE_OPTIONS` cannot be defended from inside the process, 
 
 Each step has a stable id, marked `key:<id>`, and `init` returns the same steps with your own directories filled in.
 
-The commands below run the CLI installed in the game repository (`npm install -D --save-exact @clockgrove/assetgrove@<v>`; [quick-start.md](quick-start.md#1-install)): `/abs/path/to/game` is that repository's absolute path.
+The commands below run the CLI installed in the game repository (`npm install -D --save-exact @clockgrove/assetgrove@<v>`; [quick-start.md](quick-start.md#1-install)): `<game>` is that repository's absolute path.
 
 `init` lists the adapters of every pack in the settings' `extensions` list with their declared hosts and key variable. A recipe includes them: the Claude Code recipe's provider hosts include a pack adapter's fixed hosts, and each harness's first step names the pack adapters' key variables to put in the server's env beside `AI_GATEWAY_API_KEY`. Put every other provider's key you use there the same way: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, and for sound `STABILITY_API_KEY` or `ELEVENLABS_API_KEY`.
 
