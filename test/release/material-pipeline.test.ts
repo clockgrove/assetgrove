@@ -1,12 +1,13 @@
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { holdsMachineIdentity, machineIdentity } from "../../src/machine-identity.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import {
   createRaster,
@@ -98,7 +99,8 @@ async function setup(
       night: { direction: [0, 0, 1], ambient: 0.1, diffuse: 0.1 },
     },
     preview: {
-      command: [process.execPath, renderer, "{{materials}}", "{{output}}", "{{scene}}"],
+      // A relative resource resolves from the profile's directory, though the preview runs in the report's.
+      command: [process.execPath, "renderer.mjs", "{{materials}}", "{{output}}", "{{scene}}"],
       version: "synthetic-1",
     },
   };
@@ -244,6 +246,24 @@ test("material pipeline emits aligned native 1x/2x maps, provenance and lit revi
   assert.match(await readFile(join(f.dir, "out", "preview.html"), "utf8"), /dusk-rain.png/);
   const report = JSON.parse(await readFile(result.reportPath, "utf8"));
   assert.equal(report.calls[0].operation, "material-qa");
+  // #768: the report and records name paths from their own directory, never the machine's; the
+  // synthetic preview reads the report's relative paths from its working directory, the report's.
+  assert.equal(report.source.path, "../albedo.png");
+  assert.equal(report.outputs[0].path, "albedo@1x.png");
+  assert.equal(report.commandResults[0].cwd, ".");
+  assert.deepEqual(report.commandResults[0].argv.slice(1), [
+    "../renderer.mjs",
+    "materials.json",
+    "dusk-rain.png",
+    "dusk-rain",
+  ]);
+  for (const name of await readdir(join(f.dir, "out")))
+    if (name.endsWith(".json")) {
+      const text = await readFile(join(f.dir, "out", name), "utf8");
+      // A record quotes the profile's commands as written; Assetgrove adds no absolute path.
+      assert.equal(text.includes(f.dir), false, name);
+    }
+  assert.equal(holdsMachineIdentity(report, machineIdentity()), false);
   assert.deepEqual(
     report.steps.slice(0, 5).map((s: { op: string }) => s.op),
     [

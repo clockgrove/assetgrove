@@ -1,5 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { declarer, portablePaths } from "../machine-identity.ts";
+import { declarer, portablePath, portablePaths } from "../machine-identity.ts";
 import { dirname, join, resolve } from "node:path";
 import type { Caller } from "../calls.ts";
 import {
@@ -35,6 +35,7 @@ import type { MaterialChannel } from "./core.ts";
 export type { MaterialProfile } from "./profile.ts";
 import { resolveMaterialProfile } from "./profile.ts";
 import { targetCommand } from "./engine.ts";
+import type { CommandRecord } from "./engine.ts";
 import { pixelHash, runRecipeAsync } from "../transform/run.ts";
 import type { TransformStep, ImageItem } from "../transform/types.ts";
 export interface MaterialDerivation {
@@ -136,6 +137,12 @@ export async function runMaterials(options: {
   const commands = [compressionStep, previewStep].filter((s) => s !== undefined);
   const steps: TransformStep[] = [];
   const commandResults: unknown[] = [];
+  // A command's record names its directory and path arguments from the report's directory (#768).
+  const portableCommand = <T extends CommandRecord>(record: T): T => ({
+    ...record,
+    argv: record.argv.map((arg) => portablePath(arg, outDir)),
+    cwd: portablePath(record.cwd, outDir),
+  });
   const origins = new WeakMap<Raster, DigitalSourceType>();
   const recipeItem = (raster: Raster, name: string): ImageItem => ({
     name,
@@ -346,35 +353,38 @@ export async function runMaterials(options: {
     await writeFile(
       reportPath,
       JSON.stringify(
-        {
-          ...common,
-          ...licensing,
-          finishedAt,
-          costUsd,
-          derivations: Object.fromEntries(
-            [...mapSources].map(([channel, m]) => [
-              channel,
-              {
-                method: m.method,
-                version: m.version,
-                inputHash: m.inputHash,
-                parameters: m.parameters,
-                engine:
-                  channel === "normal" && m.method === "height-derived-normal"
-                    ? CORE_METHODS.normals
-                    : m.method === "mask-extraction"
-                      ? CORE_METHODS.extraction
-                      : { method: "gateway-model", version: m.version },
-              },
-            ]),
-          ),
-          outputs,
-          steps,
-          commandResults,
-          lightRig: config.lightRig,
-          qa,
-          ...(filtering && { filtering }),
-        },
+        portablePaths(
+          {
+            ...common,
+            ...licensing,
+            finishedAt,
+            costUsd,
+            derivations: Object.fromEntries(
+              [...mapSources].map(([channel, m]) => [
+                channel,
+                {
+                  method: m.method,
+                  version: m.version,
+                  inputHash: m.inputHash,
+                  parameters: m.parameters,
+                  engine:
+                    channel === "normal" && m.method === "height-derived-normal"
+                      ? CORE_METHODS.normals
+                      : m.method === "mask-extraction"
+                        ? CORE_METHODS.extraction
+                        : { method: "gateway-model", version: m.version },
+                },
+              ]),
+            ),
+            outputs,
+            steps,
+            commandResults,
+            lightRig: config.lightRig,
+            qa,
+            ...(filtering && { filtering }),
+          },
+          outDir,
+        ),
         null,
         2,
       ) + "\n",
@@ -459,7 +469,7 @@ export async function runMaterials(options: {
           const packed = new Uint8Array(await readFile(compressed));
           checkCompressed(packed, rendition.width, rendition.height);
           commandResults.push({
-            ...execution,
+            ...portableCommand(execution),
             version: config.compression.version,
             sha256: sha256(packed),
             path: compressed,
@@ -492,15 +502,19 @@ export async function runMaterials(options: {
     const previews: LoadedReference[] = [ref];
     for (const scene of ["dusk-rain", "night"]) {
       const path = join(outDir, `${scene}.png`);
-      const execution = await targetCommand(
-        config.preview.command,
-        {
-          materials: reportPath,
-          output: path,
-          scene,
-          lightRig: JSON.stringify(config.lightRig ?? {}),
-        },
-        commandDir,
+      // The preview runs in the report's directory, so the report's relative paths resolve.
+      const execution = portableCommand(
+        await targetCommand(
+          config.preview.command,
+          {
+            materials: "materials.json",
+            output: `${scene}.png`,
+            scene,
+            lightRig: JSON.stringify(config.lightRig ?? {}),
+          },
+          commandDir,
+          outDir,
+        ),
       );
       commandResults.push({ ...execution, approval: previewStep });
       const sourceBytes = new Uint8Array(await readFile(path));
@@ -565,7 +579,7 @@ export async function runMaterials(options: {
     });
   } catch (error) {
     if (error && typeof error === "object" && "commandRecord" in error)
-      commandResults.push(error.commandRecord);
+      commandResults.push(portableCommand(error.commandRecord as CommandRecord));
     reasons.push({
       check: "material-delivery",
       passed: false,

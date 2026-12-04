@@ -57,6 +57,11 @@ export function holdsMachineIdentity(value: unknown, identity: MachineIdentity):
   return false;
 }
 
+/** `path` relative to `dir` with `/` separators, when absolute; a relative one is kept. */
+export function portablePath(path: string, dir: string): string {
+  return isAbsolute(path) ? relative(dir, path).split(sep).join("/") || "." : path;
+}
+
 /**
  * A record as written beside its files: each absolute `path` value made relative to `dir`, the
  * record's own directory, so a committed record carries no home path. Relative values are kept.
@@ -67,8 +72,8 @@ export function portablePaths<T>(value: T, dir: string): T {
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      key === "path" && typeof item === "string" && isAbsolute(item)
-        ? relative(dir, item).split(sep).join("/") || "."
+      key === "path" && typeof item === "string"
+        ? portablePath(item, dir)
         : portablePaths(item, dir),
     ]),
   ) as T;

@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
+import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
 import { resolveProgram } from "../approvals.ts";
 import {
@@ -32,14 +34,22 @@ export interface CommandRecord {
  * Runs a material command of the profile style (compression or preview) with its placeholders
  * filled, never through a shell, without any key variable in its environment; its output and
  * failure message are redacted. The caller has approved its hash (src/approvals.ts) first.
+ * Its resources resolve from `cwd`, the profile's directory, as the approval hashed them; it runs
+ * in `workDir` (the preview: the report's directory, which its placeholders' paths are relative to).
  */
 export async function targetCommand(
   argv: string[],
   values: Record<string, string>,
   cwd: string,
+  workDir = cwd,
 ): Promise<CommandRecord> {
+  const resource = (arg: string): string => {
+    if (workDir === cwd || arg.includes("{{") || isAbsolute(arg)) return arg;
+    const path = resolve(cwd, arg);
+    return existsSync(path) && statSync(path).isFile() ? path : arg;
+  };
   const expanded = argv.map((arg) =>
-    arg.replace(/\{\{([^}]+)\}\}/g, (_, key: string) => {
+    resource(arg).replace(/\{\{([^}]+)\}\}/g, (_, key: string) => {
       if (values[key] === undefined)
         throw new InputError(`unknown material command placeholder: ${key}`);
       return values[key];
@@ -47,17 +57,17 @@ export async function targetCommand(
   );
   if (!expanded.length || expanded.some((arg) => !arg))
     throw new InputError("material target command must be a nonempty argument array");
-  if (values["output"]) await rm(values["output"], { force: true });
+  if (values["output"]) await rm(resolve(workDir, values["output"]), { force: true });
   try {
     const result = await execute(resolveProgram(expanded[0]!, cwd), expanded.slice(1), {
-      cwd,
+      cwd: workDir,
       env: keyFreeEnv(),
       timeout: 120_000,
       maxBuffer: 1024 * 1024,
     });
     return {
       argv: expanded,
-      cwd,
+      cwd: workDir,
       exitCode: 0,
       stdout: redact(result.stdout),
       stderr: redact(result.stderr),
@@ -68,7 +78,7 @@ export async function targetCommand(
     Object.assign(e, {
       commandRecord: {
         argv: expanded,
-        cwd,
+        cwd: workDir,
         exitCode: e.code ?? null,
         stdout: redact(e.stdout ?? ""),
         stderr: redact(e.stderr ?? ""),
