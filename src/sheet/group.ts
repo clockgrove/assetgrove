@@ -173,6 +173,7 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
       throw new InputError(`family "${f.name}" has neither frames nor mirrorOf`);
     }
     checkFacing(`family "${f.name}"`, f);
+    checkLayout(f);
     if (hasFrames) {
       for (const id of f.frames ?? []) {
         if (!known.has(id))
@@ -199,6 +200,26 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
   }
   fillMirrorFacings(g.families as FamilyGroup[]);
   return g as Grouping;
+}
+
+function checkLayout(f: FamilyGroup): void {
+  const { frame, durationMs } = f as { frame?: unknown; durationMs?: unknown };
+  if (frame !== undefined) {
+    const { width, height } = (frame ?? {}) as { width?: unknown; height?: unknown };
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      (width as number) <= 0 ||
+      (height as number) <= 0
+    ) {
+      throw new InputError(
+        `family "${f.name}": frame must be {"width": n, "height": n}, positive whole pixels`,
+      );
+    }
+  }
+  if (durationMs !== undefined && !(typeof durationMs === "number" && durationMs > 0)) {
+    throw new InputError(`family "${f.name}": durationMs must be a positive number`);
+  }
 }
 
 /** Gives each mirror with no facing of its own its source's action and the mirrored facing. */

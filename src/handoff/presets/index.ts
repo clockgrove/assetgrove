@@ -9,7 +9,7 @@ import type { z } from "zod";
 import { InputError } from "../../errors.ts";
 import { extensionOf, unavailableId } from "../../extensions/errors.ts";
 import type { RegisteredTool } from "../../extensions/registry.ts";
-import type { FramesTrait, KindTraits } from "../../frames.ts";
+import type { FrameLayout, FramesTrait, KindTraits } from "../../frames.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
 import type { TargetProfile } from "../../types.ts";
 import type { ToolRunner } from "../../extension/tools.ts";
@@ -81,6 +81,11 @@ export interface HandedOffFamily {
    * optional so a hand-made context compiles.
    */
   content?: Uint8Array;
+  /**
+   * Its strip's frame layout, when known: this hand-off's families always; an earlier family's is
+   * unknown.
+   */
+  frames?: FrameLayout;
 }
 
 /** What a `scope: "families"` preset reads: every family handed off for one asset so far. */

@@ -340,6 +340,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
         identity: { ...options.identity, caller: call, ...(recordCheck && { recordCheck }) },
       }),
       frame: grid.frame,
+      ...(spec.frames?.durationMs !== undefined && { durationMs: spec.frames.durationMs }),
       ...(spec.anchor !== undefined && { anchor: spec.anchor }),
       propose: {
         call,

@@ -132,6 +132,28 @@ test("the build compares a resource from before the record with the frame count 
   assert.equal(input.animations[0]!.previousFrames, 6);
 });
 
+test("a family with a known frame layout carries its own frame size and speed; one without carries neither", async () => {
+  const seen: ToolRunOptions[] = [];
+  const imports = Object.fromEntries(
+    ["idle", "run"].map((n) => [`game/characters/fern-${n}.png.import`, `[remap]\n`]),
+  );
+  const base = context(scripted(seen, { ok: true, errors: [] }));
+  const [idle] = base.families;
+  const families = [
+    { ...idle!, frames: { count: 4, width: 16, height: 16, durationMs: 250 } },
+    { ...idle!, name: "run", id: "fern-run", media: "game/characters/fern-run.png" },
+  ];
+  await write({ ...base, families }, options, targetReader(imports));
+  const input = JSON.parse(String(seen[0]!.files![INPUT_PATH])) as BuildInput;
+  const [first, second] = input.animations;
+  assert.deepEqual([first!.frameWidth, first!.frameHeight, first!.speed], [16, 16, 4]);
+  assert.deepEqual(
+    [second!.frameWidth, second!.frameHeight, second!.speed],
+    [undefined, undefined, undefined],
+  );
+  assert.equal(input.frameWidth, sampleProfile().frames.width);
+});
+
 test("a target without the resource builds a new one: no existing, no .tres in scratch", async () => {
   const seen: ToolRunOptions[] = [];
   await write(

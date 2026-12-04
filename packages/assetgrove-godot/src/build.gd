@@ -148,8 +148,6 @@ func _imported(path: String) -> bool:
 ## the resource's `assetgrove_godot` metadata.
 func _build_frames(input: Dictionary) -> Dictionary:
 	var path := String(input["resource"])
-	var frame_width := int(input["frameWidth"])
-	var frame_height := int(input["frameHeight"])
 	var frames: SpriteFrames
 	if bool(input.get("existing", false)):
 		var existing = ResourceLoader.load(path, "SpriteFrames", ResourceLoader.CACHE_MODE_IGNORE)
@@ -161,9 +159,7 @@ func _build_frames(input: Dictionary) -> Dictionary:
 		frames = SpriteFrames.new()
 		frames.remove_animation(&"default")
 	var record := _record(frames)
-	var conflicts := _conflicts(
-		path, frames, record, input["animations"], frame_width, frame_height
-	)
+	var conflicts := _conflicts(path, frames, record, input)
 	if not conflicts.is_empty():
 		_errors.append_array(conflicts)
 		return {"conflicts": Array(conflicts)}
@@ -177,6 +173,10 @@ func _build_frames(input: Dictionary) -> Dictionary:
 	for animation in input["animations"]:
 		var name := StringName(animation["name"])
 		var texture_path := String(animation["texture"])
+		var shape := _shape(animation, written.get(String(name), {}), input)
+		var frame_width := int(shape["width"])
+		var frame_height := int(shape["height"])
+		var speed := float(shape["speed"])
 		var texture = ResourceLoader.load(texture_path, "Texture2D")
 		if not (texture is Texture2D):
 			_fail("%s did not load as a texture" % texture_path)
@@ -194,7 +194,7 @@ func _build_frames(input: Dictionary) -> Dictionary:
 		if frames.has_animation(name):
 			frames.remove_animation(name)
 		frames.add_animation(name)
-		frames.set_animation_speed(name, float(animation["speed"]))
+		frames.set_animation_speed(name, speed)
 		frames.set_animation_loop(name, bool(animation["loop"]))
 		for i in count:
 			var region := AtlasTexture.new()
@@ -207,7 +207,7 @@ func _build_frames(input: Dictionary) -> Dictionary:
 			"frames": count,
 			"width": frame_width,
 			"height": frame_height,
-			"speed": float(animation["speed"]),
+			"speed": speed,
 			"loop": bool(animation["loop"]),
 		}
 		textures[texture_path] = ResourceUID.id_to_text(ResourceLoader.get_resource_uid(texture_path))
@@ -237,6 +237,18 @@ func _record(frames: SpriteFrames) -> Dictionary:
 	return {}
 
 
+## The frame size and speed of `animation`: its own, else what the resource's record wrote for it
+## (`wrote`), else the input's.
+func _shape(animation: Dictionary, wrote, input: Dictionary) -> Dictionary:
+	if not (wrote is Dictionary):
+		wrote = {}
+	return {
+		"width": int(animation.get("frameWidth", wrote.get("width", input["frameWidth"]))),
+		"height": int(animation.get("frameHeight", wrote.get("height", input["frameHeight"]))),
+		"speed": float(animation.get("speed", wrote.get("speed", input["speed"]))),
+	}
+
+
 ## What differs between the input's family animations that `frames` already has and what the
 ## preset last wrote: its record's entry, or for a resource from before the record, the preset's
 ## own shape (the input's texture, the frame count of the strip the target held before, else the
@@ -245,15 +257,13 @@ func _conflicts(
 	path: String,
 	frames: SpriteFrames,
 	record: Dictionary,
-	animations: Array,
-	frame_width: int,
-	frame_height: int
+	input: Dictionary
 ) -> PackedStringArray:
 	var conflicts := PackedStringArray()
 	var written = record.get("animations", {})
 	if not (written is Dictionary):
 		written = {}
-	for animation in animations:
+	for animation in input["animations"]:
 		var name := StringName(animation["name"])
 		if not frames.has_animation(name):
 			continue
@@ -263,9 +273,10 @@ func _conflicts(
 		var texture_path := String(wrote.get("texture", animation["texture"]))
 		var before = animation.get("previousFrames", frames.get_frame_count(name))
 		var count := int(wrote.get("frames", before))
-		var width := int(wrote.get("width", frame_width))
-		var height := int(wrote.get("height", frame_height))
-		var speed := float(wrote.get("speed", animation["speed"]))
+		var shape := _shape(animation, {}, input)
+		var width := int(wrote.get("width", shape["width"]))
+		var height := int(wrote.get("height", shape["height"]))
+		var speed := float(wrote.get("speed", shape["speed"]))
 		var loops := bool(wrote.get("loop", animation["loop"]))
 		var where := path.trim_prefix("res://")
 		var now_speed := frames.get_animation_speed(name)

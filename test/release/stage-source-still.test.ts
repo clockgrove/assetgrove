@@ -155,6 +155,37 @@ test("a still not at the profile's frame size, or with no visible pixel, exits 2
   }
 });
 
+test("a spec's frames take precedence over the profile's frame size for a still", async () => {
+  const project = tempProject();
+  try {
+    const { profilePath } = await setup(project);
+    const r24 = createRaster(24, 12);
+    for (let y = 4; y < 12; y++)
+      for (let x = 8; x < 16; x++) setPixel(r24, x, y, [200, 40, 40, 255]);
+    const file = join(project.dir, "wide.png");
+    await writeFile(file, encodePng(r24));
+    const specPath = join(project.dir, "wide.json");
+    const frames = { width: 24, height: 12, durationMs: 150 };
+    await writeFile(specPath, JSON.stringify({ kind: "still", assetId: "wide", frames }));
+    const r = await project.cli([
+      ...["stage-source", "--source", file, "--spec", specPath, "--profile", profilePath],
+      ...[
+        "--runs",
+        join(project.dir, "runs"),
+        "--json",
+        "--digital-source-type",
+        "algorithmicMedia",
+      ],
+    ]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    const run = JSON.parse(await readFile(join(r.json?.["runDir"] as string, "run.json"), "utf8"));
+    assert.deepEqual(run.candidates[0].fields.frames, { count: 1, ...frames });
+    assert.deepEqual(run.candidates[0].fields.anchor, { x: 12, y: 11 });
+  } finally {
+    project.close();
+  }
+});
+
 test("several staged stills pick with one confirmation through pick --batch into an atlas-pack target, which packs every entry's sprite once", async () => {
   const project = tempProject();
   try {

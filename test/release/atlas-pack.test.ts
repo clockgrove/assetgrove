@@ -142,6 +142,43 @@ test("the index places every frame on a page within the limit with its source pi
   assert.equal(new Set(names).size, 11);
 });
 
+test("strips of different frame sizes and durations share a page, each frame keeping its own size and duration", async () => {
+  const target = await dir();
+  const a = handoff(target, "walk", 10, 16, {}, 2);
+  a.output.fields = { frames: { width: 16, height: 16, count: 2, durationMs: 250 } };
+  const b = handoff(target, "idle", 60, 32, {}, 2);
+  b.output.fields = { frames: { width: 32, height: 12, count: 2, durationMs: 150 } };
+  a.output.bytes = strip(1, 2, 16, 16).bytes;
+  b.output.bytes = strip(2, 2, 32, 12).bytes;
+  await writeToTarget(a);
+  await writeToTarget(b);
+  const doc = await readIndex(target);
+  assert.equal(doc.textures.length, 1);
+  const seen = doc.textures[0].frames.map((f: Doc) => [
+    f.filename.split("_")[0],
+    f.frame.w,
+    f.frame.h,
+    f.duration,
+  ]);
+  assert.deepEqual(seen.sort(), [
+    ["fern-idle", 32, 12, 150],
+    ["fern-idle", 32, 12, 150],
+    ["fern-walk", 16, 16, 250],
+    ["fern-walk", 16, 16, 250],
+  ]);
+});
+
+test("a manifest template reads the spec's frame time, not the profile's", async () => {
+  const target = await dir();
+  const write = handoff(target, "walk", 10, 16, {}, 2);
+  write.profile.handoff = [{ preset: "manifest" }];
+  write.profile.manifest = { durationMs: "{{output.frames.durationMs}}" };
+  write.output.fields = { frames: { width: 16, height: 8, count: 2, durationMs: 150 } };
+  const { files } = await writeToTarget(write);
+  const manifest = files.find((f) => f.endsWith(".json") && !f.includes("provenance"))!;
+  assert.equal(JSON.parse(await readFile(join(target, manifest), "utf8")).durationMs, 150);
+});
+
 test("meta.sprites gives a hyphenated asset id and family back after a later hand-off repacks it", async () => {
   const target = await dir();
   await writeToTarget(handoff(target, "trash", 10, 8, {}, 2));

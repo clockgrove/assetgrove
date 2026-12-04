@@ -114,6 +114,8 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
   if (pins.length !== figures.length) throw new InputError("pins must name one pin per figure");
   const pinOf = (i: number) => pins[i] as RegisterPin;
 
+  if (options.asDrawn) return placeAsDrawn(figures, options, pinOf, threshold);
+
   const norms = measures.map(() => 1);
   if (options.families) {
     const { families } = options;
@@ -152,6 +154,9 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
     scale = best;
   }
 
+  // At a given scale of 1 with no normalisation the figures are placed on whole pixels, copied
+  // unchanged (a family whose frame the grouping states).
+  const whole = edges === "crisp" || (options.scale === 1 && !options.families);
   const frames: RegisteredFrame[] = figures.map((f, i) => {
     const m = measures[i] as FrameMeasure;
     const n = norms[i] as number;
@@ -159,7 +164,7 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
     const pin = pinOf(i);
     let x = anchor.x + 0.5 - pinX(m, pin) * t;
     let y = anchor.y + 1 - (m.baseline + 1) * t;
-    if (edges === "crisp") {
+    if (whole) {
       x = Math.round(x);
       y = Math.round(y);
     }
@@ -174,7 +179,7 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
     // can land off the anchor: nudge the placement toward it and keep the closest.
     for (let pass = 0; pin === "footprint" && pass < 4 && placed.m; pass++) {
       const gap = anchor.x + 0.5 - placed.m.footX;
-      const nx = edges === "crisp" ? cx + (Math.round(gap) || Math.sign(gap)) : cx + gap;
+      const nx = whole ? cx + (Math.round(gap) || Math.sign(gap)) : cx + gap;
       if (nx === cx) break;
       cx = nx;
       placed = place(cx);
@@ -197,4 +202,39 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
   });
 
   return { frames, scale, jitterPx: Math.max(0, ...frames.map((f) => f.jitterPx)) };
+}
+
+/**
+ * Places each figure as drawn: at scale 1, its cell bottom-centred in the frame and nothing moved
+ * within it, so a strip already registered by its artist keeps every pixel where it was drawn.
+ * Its jitter is each frame's deviation from the family's median baseline and pin point.
+ */
+function placeAsDrawn(
+  figures: Raster[],
+  options: RegisterOptions,
+  pinOf: (i: number) => RegisterPin,
+  threshold: number,
+): Registration {
+  const { frame, anchor } = options;
+  const placed = figures.map((f, i) => {
+    const x = Math.floor((frame.width - f.width) / 2);
+    const y = frame.height - f.height;
+    const image = resampleTo(f, 1, { x, y }, frame, "crisp");
+    const measure = measureFrame(image, threshold);
+    if (!measure) throw new InputError(`figure ${i + 1} has no pixel inside the frame`);
+    const transforms: Transform[] = [
+      { op: "place", offset: { x, y }, frame: { ...frame }, anchor: { ...anchor } },
+    ];
+    return { image, measure, transforms };
+  });
+  const baseline = median(placed.map((p) => p.measure.baseline));
+  const pin = median(placed.map((p, i) => pinX(p.measure, pinOf(i))));
+  const frames: RegisteredFrame[] = placed.map((p, i) => ({
+    ...p,
+    jitterPx: Math.max(
+      Math.abs(p.measure.baseline - baseline),
+      Math.abs(pinX(p.measure, pinOf(i)) - pin),
+    ),
+  }));
+  return { frames, scale: 1, jitterPx: Math.max(0, ...frames.map((f) => f.jitterPx)) };
 }

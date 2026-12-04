@@ -96,7 +96,7 @@ import type {
   TargetRead,
 } from "./handoff/presets/index.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
-import { framesOf } from "./frames.ts";
+import { frameLayoutOf, framesOf } from "./frames.ts";
 import type { HandoffProblem, PresetFile } from "./handoff/presets/index.ts";
 import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from "./types.ts";
 
@@ -692,6 +692,7 @@ async function handedOffFamilies(
   }
   for (const p of group) {
     const name = p.write.spec.animationFamily as string;
+    const layout = frameLayoutOf(p.write.output.fields);
     families.set(name, {
       name,
       id: p.library.assetId,
@@ -703,6 +704,7 @@ async function handedOffFamilies(
           facing: p.write.spec.facing,
         }),
       content: p.mediaBytes,
+      ...(layout !== undefined && { frames: layout }),
     });
   }
   return [...families.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

@@ -90,12 +90,19 @@ export interface BuildInput {
   existing?: boolean;
   /** Every file, `res://...`, the editor must have imported before the build loads anything. */
   imports?: string[];
+  /** The frame size of an animation that gives none and has no record: the profile's. */
   frameWidth: number;
   frameHeight: number;
+  /** The speed, in frames per second, of an animation that gives none and has no record: the profile's. */
+  speed: number;
   animations: Array<{
     name: string;
     texture: string;
-    speed: number;
+    /** This strip's frame size; absent, the build uses what the resource recorded for the animation, else the input's. */
+    frameWidth?: number;
+    frameHeight?: number;
+    /** Absent, the build uses what the resource recorded for the animation, else the input's `speed`. */
+    speed?: number;
     loop: boolean;
     /**
      * The frame count of the strip the target held before this hand-off (its width over the frame

@@ -258,6 +258,11 @@ export const OPERATIONS: OperationSpec[] = [
           exclusiveMinimum: 0,
           description: "use this common scale instead of fitting one",
         },
+        asDrawn: {
+          type: "boolean",
+          description:
+            "place each image as drawn at scale 1, its cell bottom-centred in the frame, instead of pinning it to the anchor",
+        },
         filter,
       },
     },

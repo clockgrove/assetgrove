@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { access, mkdtemp, mkdir, readFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -519,7 +519,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
   assert.deepEqual(manifest.semantic, { role: "actor", entity: "grove.fern" });
 });
 
-test("sheet generation decides a family no template names before the sheet, and the import keeps the answer as judged for write-families and animation-qa --import", async () => {
+test("sheet generation decides a family no template names before the sheet, and the import keeps the answer as judged for write-families and animation-qa --import, with the spec's frame time over the profile's", async () => {
   const world = await syntheticWorld();
   const { importsDir, targetDir } = await dirs();
   const sheet = syntheticSheet({
@@ -530,7 +530,7 @@ test("sheet generation decides a family no template names before the sheet, and 
     kind: "sprite-sheet",
     assetId: "fern",
     animationFamily: "trot",
-    frames: { count: 6 },
+    frames: { count: 6, durationMs: 150 },
   };
   const asked: string[] = [];
   const provider = new ScriptedProvider({
@@ -582,6 +582,7 @@ test("sheet generation decides a family no template names before the sheet, and 
   assert.equal(family.animation.template, "walk");
   assert.equal(family.animation.templateSource, "judged");
   const manifest = JSON.parse(await readFile(family.result.manifestPath, "utf8"));
+  assert.equal(manifest.frames.durationMs, 150); // the profile's is 250
   assert.ok(
     manifest.provenance.generated.calls.some(
       (c: { operation: string }) => c.operation === "motion-template",
@@ -1009,4 +1010,95 @@ test("a sheet with transparency takes it as its background, though its figures t
 test("a transparent sheet's outline in the colour its transparent pixels store is figure, not halo (#762)", async () => {
   await importStrip(0x20, 0x20); // alpha bleed: the outline's colour stored under transparency
   await importStrip(0, 0); // a black outline over transparent black
+});
+
+test("a family that states its frame size and frame time keeps its pixels and hands off at them", async () => {
+  const sheet = syntheticSheet({
+    cell: 16,
+    columns: 4,
+    drift: false,
+    families: [{ name: "idle", count: 4, facing: 1, walk: false }],
+  });
+  const { importsDir, targetDir } = await dirs();
+  const {
+    record: imported,
+    importDir,
+    grouping,
+  } = await importSheet({
+    sheet: sheet.png,
+    sheetPath: "sheets/small.png",
+    tool: "hand",
+    assetId: "mote",
+    profile: pixelArtProfile(),
+    importsDir,
+    importId: "imp-sized",
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  });
+  const frame = { width: 24, height: 12 };
+  const confirmed: Grouping = {
+    ...grouping,
+    status: "confirmed",
+    families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "idle", frame, durationMs: 150 }],
+  };
+  const { families } = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+  const manifest = JSON.parse(await readFile(families[0]!.result.manifestPath, "utf8"));
+  assert.deepEqual(manifest.frames, { count: 4, ...frame, durationMs: 150 });
+  const strip = decodePng(await readFile(families[0]!.result.mediaPath));
+  assert.deepEqual([strip.width, strip.height], [96, 12]);
+  const opaque = (r: ReturnType<typeof decodePng>) =>
+    Array.from({ length: r.width * r.height }, (_, i) => r.data[i * 4 + 3]! > 0).filter(Boolean)
+      .length;
+  const source = await Promise.all(
+    imported.frames.map(async (f) => opaque(decodePng(await readFile(join(importDir, f.file))))),
+  );
+  assert.equal(
+    opaque(strip),
+    source.reduce((a, b) => a + b, 0),
+  );
+  const record = JSON.parse(await readFile(join(importDir, "import.json"), "utf8")) as ImportRecord;
+  assert.equal(record.scale, undefined);
+  assert.deepEqual(record.written?.[0]?.layouts?.["idle"], {
+    frame,
+    anchor: { x: 12, y: 11 },
+    durationMs: 150,
+  });
+});
+
+test("a family whose cells are already its stated frame keeps every figure where it was drawn", async () => {
+  const idle = { name: "idle", count: 3, facing: 1 as const, walk: false };
+  const sheet = syntheticSheet({ cell: 16, columns: 3, drift: false, families: [idle] });
+  // Figures that fill their frame, or sit off its bottom centre, as existing art may draw them.
+  const figures: Record<string, (x: number, y: number, h: number) => boolean> = {
+    full: () => true,
+    "L-shaped": (x, y, h) => x < 3 || y >= h - 3,
+    floating: (x, y, h) => x >= 2 && x < 7 && y >= h / 2 - 3 && y < h / 2 + 2,
+  };
+  for (const profile of [pixelArtProfile(), painterlyProfile()]) {
+    for (const [shape, inside] of Object.entries(figures)) {
+      const { importsDir, targetDir } = await dirs();
+      const { record, importDir, grouping } = await importSheet({
+        ...{ sheet: sheet.png, sheetPath: "s.png", tool: "hand", assetId: "mote", profile },
+        importsDir,
+        digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+      });
+      const { width, height } = decodePng(await readFile(join(importDir, record.frames[0]!.file)));
+      const cell = createRaster(width, height);
+      const at = (x: number, y: number) => inside(x, y, height);
+      for (let p = 0; p < width * height; p++) {
+        if (at(p % width, Math.floor(p / width))) cell.data.set([38, 36, 44, 255], p * 4);
+      }
+      for (const f of record.frames) await writeFile(join(importDir, f.file), encodePng(cell));
+      const families = [
+        { name: "idle", frames: [1, 2, 3], reason: "idle", frame: { width, height } },
+      ];
+      const confirmed: Grouping = { ...grouping, status: "confirmed", families };
+      const written = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+      const strip = decodePng(await readFile(written.families[0]!.result.mediaPath));
+      assert.deepEqual([strip.width, strip.height], [width * 3, height], shape);
+      for (let p = 0; p < strip.width * height; p++) {
+        const [x, y] = [p % strip.width, Math.floor(p / strip.width)];
+        assert.equal(strip.data[p * 4 + 3]! > 0, at(x % width, y), `${shape}: ${x},${y}`);
+      }
+    }
+  }
 });

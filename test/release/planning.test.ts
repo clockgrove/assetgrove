@@ -654,6 +654,29 @@ test("sprite-strip compiles and applies each exact frame prompt with approved ke
   );
 });
 
+test("plan and apply build a strip at the spec's frame size and time, not the profile's", async () => {
+  const f = await fixture();
+  const frames = { count: 2, width: 16, height: 12, durationMs: 150 };
+  const key = createRaster(4, 4);
+  setPixel(key, 1, 1, [123, 97, 80, 255]);
+  await writeFile(join(f.root, "key.png"), encodePng(key));
+  const art = createRaster(16, 12);
+  for (let y = 3; y < 11; y++) for (let x = 4; x < 12; x++) setPixel(art, x, y, [123, 97, 80, 255]);
+  const provider = scripted({ image: art });
+  const stripSpec = {
+    kind: "sprite-strip",
+    assetId: "den",
+    animationFamily: "idle",
+    keyPose: "key.png",
+    frames,
+  };
+  const { plan } = await create(f, { spec: stripSpec }, { provider });
+  const { run, runDir } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  assert.deepEqual(run.candidates[0]!.fields["frames"], frames);
+  const png = decodeImage(new Uint8Array(await readFile(join(runDir, run.candidates[0]!.file))));
+  assert.deepEqual([png.width, png.height], [32, 12]);
+});
+
 test("a strip from apply rests its feet on the anchor's row, so a small frame passes ground contact", async () => {
   const f = await fixture();
   const key = createRaster(4, 4);

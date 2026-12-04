@@ -117,6 +117,16 @@ test("a stage of 3 stills writes contact.png with 3 numbered cells beside the re
   }
 });
 
+test("stage builds a strip at the spec's frame size and time, not the profile's", async () => {
+  const frames = { count: 2, width: 24, height: 20, durationMs: 150 };
+  const spec = { ...shelterSpec, frames, anchor: { x: 12, y: 19 } };
+  const { run, runDir } = await stage(options(await world(), spec, { candidates: 1 }));
+  const [c] = run.candidates;
+  assert.deepEqual(c!.fields["frames"], frames);
+  const strip = decodePng(new Uint8Array(await readFile(join(runDir, c!.file))));
+  assert.deepEqual([strip.width, strip.height], [48, 20]);
+});
+
 test("a sprite-strip sheet has one key-frame row per candidate; a character-3d sheet has turntable frames per candidate", async () => {
   const w = await world();
   const { run, runDir } = await stage(options(w, shelterSpec, { candidates: 2 }));
