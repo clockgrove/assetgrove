@@ -244,7 +244,9 @@ test("a developer's tile outside a shrunk grid is a conflict naming the tile, be
   await writeFile(join(dir, TSX), edited);
   await assert.rejects(
     // One row of 17 px cells: Tiled reads (20 - 1 + 2) / 19 = 1 row from the same image.
-    writeToTarget(handoff(dir, 20, { layout: "plain", grid: { ...grid, cellHeight: 17, rows: 1 } })),
+    writeToTarget(
+      handoff(dir, 20, { layout: "plain", grid: { ...grid, cellHeight: 17, rows: 1 } }),
+    ),
     (e: unknown) =>
       e instanceof HandoffCheckError &&
       e.problems.some((p) => p.problem.startsWith("conflict:") && p.problem.includes("tile 3 ")),
