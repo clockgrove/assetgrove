@@ -209,6 +209,19 @@ test("a missing, unknown or newer format is refused", () => {
   assert.throws(() => load("{not json"), invalid(/not valid JSON/));
 });
 
+test("a /1 settings file is refused as too_old, naming the /2 format line (#799)", () => {
+  assert.throws(
+    () => load({ format: "assetgrove-settings/1" }),
+    (error: unknown) => {
+      invalid(
+        /earlier format this Assetgrove no longer reads; change its format line to "assetgrove-settings\/2"/,
+      )(error);
+      assert.equal(((error as Error).cause as { reason?: string }).reason, "too_old");
+      return true;
+    },
+  );
+});
+
 test("free on a non-loopback host is refused", () => {
   assert.throws(
     () =>
