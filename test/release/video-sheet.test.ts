@@ -30,7 +30,13 @@ async function files() {
   const profile = join(world.dir, "profile.json");
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
+  // A painterly target: soft alpha, full colour, as a video's frames are.
+  const manifest = {
+    ...(world.profile.manifest as Record<string, unknown>),
+    style: "{{profile.style?}}",
+  };
+  const style = { alpha: { mode: "soft" }, color: { rule: "full" } };
+  await writeFile(profile, JSON.stringify({ ...world.profile, style, manifest }));
   approveProfile(world.profile, { targetDir: world.targetDir });
   const base = ["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir];
   return { world, base };
@@ -111,4 +117,23 @@ test("a video cycle is decoded, looped to the spec's frame count and imported wi
   );
   assert.ok(existsSync(join(d.importDir, parameters.video.file)));
   assert.ok(d.spentUsd > 0);
+  // Written as any sheet's frames are: registered, styled and judged by animation QA.
+  const grouping = join(world.dir, "confirmed.json");
+  await writeFile(
+    grouping,
+    JSON.stringify({
+      status: "confirmed",
+      families: [{ name: "shelter", frames: [1, 2, 3, 4, 5, 6], reason: "the cycle" }],
+      unassigned: [],
+    }),
+  );
+  const written = await cli([
+    "write-families",
+    ...["--import", d.importDir, "--target", world.targetDir, "--grouping", grouping, "--json"],
+  ]);
+  assert.equal(written.code, 0, written.stdout + written.stderr);
+  const family = JSON.parse(written.stdout).families[0];
+  assert.equal(family.animation.frameCount, 6);
+  assert.equal(family.animation.template, "shelter");
+  assert.ok(existsSync(family.onionPath));
 });
