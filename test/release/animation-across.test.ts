@@ -1,4 +1,8 @@
+import "../fixtures/env.ts";
+import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import test from "node:test";
 import {
   checkAcrossDirections,
@@ -11,7 +15,11 @@ import { thresholdsFor } from "../../src/animation/templates.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { createRaster, setPixel } from "../../src/image/raster.ts";
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { libraryConfig } from "../../src/library/write.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 
 const thresholds = thresholdsFor(undefined);
@@ -108,4 +116,46 @@ test("direction flicker asks once per neighbouring pair and stays advisory", asy
   assert.deepEqual(report.filtering, [
     { check: "direction-flicker", state: "advisory", cause: "no-entry" },
   ]);
+});
+
+test("animation-qa --action checks the whole set and refuses on the direction that differs", async () => {
+  const w = await syntheticWorld();
+  const profile = { ...w.profile, animation: { facings: { set: "four" } } };
+  const root = libraryConfig(profile, w.targetDir).root;
+  await mkdir(root, { recursive: true });
+  for (const facing of ["north", "east", "south", "west"]) {
+    const id = `fern-walk-${facing}`;
+    const raster = createRaster(128, 32);
+    for (let f = 0; f < 4; f++)
+      for (let y = 29 - (facing === "south" ? 20 : 12); y < 29; y++)
+        for (let x = 12; x < 20; x++) setPixel(raster, f * 32 + x, y, [200, 40, 40, 255]);
+    await writeFile(join(root, `${id}.png`), encodePng(raster));
+    await writeFile(
+      join(root, `${id}.png.provenance.json`),
+      JSON.stringify({
+        digitalSourceType: DIGITAL_SOURCE_TYPES.human,
+        parameters: { frame: { width: 32, height: 32 }, frameCount: 4 },
+      }),
+    );
+    await writeFile(
+      join(root, `${id}.md`),
+      `---\nformat: assetgrove-card/1\ntype: Game Asset\ntitle: Fern walk ${facing}\nkind: sprite-strip\nsubject: fern\nanimationFamily: walk-${facing}\naction: walk\nfacing: ${facing}\nresource: ${id}.png\n---\n`,
+    );
+  }
+  const files = { spec: join(w.dir, "spec.json"), profile: join(w.dir, "profile.json") };
+  await writeFile(
+    files.spec,
+    JSON.stringify({ kind: "sprite-strip", assetId: "fern", action: "walk", template: "none" }),
+  );
+  await writeFile(files.profile, JSON.stringify(profile));
+  approveProfile(profile, { targetDir: w.targetDir });
+  const out = join(w.dir, "qa");
+  const r = await cli([
+    ...["animation-qa", "--target", w.targetDir, "--subject", "fern", "--action", "walk"],
+    ...["--profile", files.profile, "--spec", files.spec, "--no-vision", "--out", out, "--json"],
+  ]);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
+  const report = JSON.parse(await readFile(join(out, "fern-walk.directions.json"), "utf8"));
+  assert.deepEqual(failing(report.reasons), [["direction-figure-height", ["south"]]]);
+  assert.equal(JSON.parse(r.stdout).families.length, 4);
 });

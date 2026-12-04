@@ -613,6 +613,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
       ...(imports.length > 0
         ? [
             `Review each import's grouping.json, set its status to confirmed and run write-families --import <dir> --target ${args.target}.`,
+            `Then check the whole set: animation-qa --target ${args.target} --subject ${p.subject} --action ${p.action} --profile ${args.profile}`,
           ]
         : ["no facing is missing"]),
     ].join("\n");
