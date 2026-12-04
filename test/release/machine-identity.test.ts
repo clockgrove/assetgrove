@@ -10,6 +10,7 @@ import os from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { BLOCK } from "../../src/gitlfs.ts";
+import { portableText } from "../../src/machine-identity.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli, sampleProfile, tempProject } from "../../src/testing/index.ts";
 import { TEST_OPERATOR } from "../../src/testing/project.ts";
@@ -147,4 +148,21 @@ test("op writes its provenance with paths from the record's directory, not absol
   } finally {
     project.close();
   }
+});
+
+test("portableText writes the rest of a swapped path with forward slashes, as on Windows", () => {
+  const base = "/work/target/report";
+  const dirs = ["/work/target/tools"];
+  assert.equal(
+    portableText("node /work/target/tools\\fail.mjs a.png", base, dirs),
+    "node ../tools/fail.mjs a.png",
+  );
+  assert.equal(
+    portableText("node /work/target/tools/sub/x.mjs", base, dirs),
+    "node ../tools/sub/x.mjs",
+  );
+  assert.equal(
+    portableText("node /work/target/toolsmith/x.mjs", base, dirs),
+    "node /work/target/toolsmith/x.mjs",
+  );
 });
