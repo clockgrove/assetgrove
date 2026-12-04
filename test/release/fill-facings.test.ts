@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { flipRaster, handednessVerdict } from "../../src/animation/handedness.ts";
 import { createRaster, decodePng, encodePng, opaqueBox, setPixel } from "../../src/image/raster.ts";
@@ -322,47 +322,112 @@ test("a handedness reason fails its direction, naming the feature, once a stabil
   assert.deepEqual(filtered.filtering, [{ check: "handedness", state: "filtering" }]);
 });
 
-test("fill-facings renders each generated direction from the rigged model at the camera turned to it, at no cost", async () => {
+const CAMERA = { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 };
+
+/**
+ * An empty four-facing library and fern as a rigged box (2.1 x 3 x 1 units unless `extents` says)
+ * with a block on its front (+z), rendered into 32x40 frames at `camera`; the spec names the model.
+ */
+async function renderWorld(
+  options: {
+    extents?: [number, number, number];
+    generateFacings?: string[];
+    camera?: Record<string, unknown> | null;
+    clip?: string;
+    declared?: boolean;
+  } = {},
+) {
   const { w, args } = await world([]);
   const specPath = args[args.indexOf("--spec") + 1] as string;
   const profilePath = args[args.indexOf("--profile") + 1] as string;
-  await writeFile(
-    join(w.dir, "fern.glb"),
-    syntheticCharacter({
-      extents: [2.1, 3, 1],
-      clips: [{ name: "walk", durationS: 0.4, loopClosed: true }],
-    }),
-  );
-  await writeFile(
-    specPath,
-    JSON.stringify({
-      kind: "sprite-strip",
-      assetId: "fern",
-      action: "walk",
-      template: "none",
-      model: "fern.glb",
-      frames: { count: 4 },
-      generateFacings: ["east", "west"],
-    }),
-  );
-  const profile = JSON.parse(await readFile(profilePath, "utf8"));
-  await writeFile(
-    profilePath,
-    JSON.stringify({
-      ...profile,
-      frames: { ...profile.frames, width: 32, height: 40 },
-      camera: { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 },
-    }),
-  );
-  approveProfile(
-    {
-      ...profile,
-      frames: { ...profile.frames, width: 32, height: 40 },
-      camera: { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 },
-    },
-    { targetDir: w.targetDir },
-  );
-  const r = await cli([...args, "--digital-source-type", "digitalCreation", "--json"]);
+  const model = syntheticCharacter({
+    extents: options.extents ?? [2.1, 3, 1],
+    marker: { centre: [0.3, 2, 0.65], extents: [0.4, 0.4, 0.3] },
+    clips: [{ name: options.clip ?? "walk", durationS: 0.4, loopClosed: true }],
+  });
+  // The model is the families' editable source, so it lives in the library.
+  const modelPath = join(libraryConfig(w.profile, w.targetDir).root, "fern.glb");
+  await mkdir(dirname(modelPath), { recursive: true });
+  await writeFile(modelPath, model);
+  const spec = {
+    kind: "sprite-strip",
+    assetId: "fern",
+    action: "walk",
+    template: "none",
+    model: relative(dirname(specPath), modelPath),
+    frames: { count: 4 },
+    ...(options.generateFacings && { generateFacings: options.generateFacings }),
+  };
+  await writeFile(specPath, JSON.stringify(spec));
+  // The synthetic validator's binary-alpha and palette rules are a 2D sheet's; a render is antialiased.
+  const { validator: _, ...base } = JSON.parse(await readFile(profilePath, "utf8"));
+  const camera = options.camera === undefined ? CAMERA : options.camera;
+  const profile = {
+    ...base,
+    frames: { ...base.frames, width: 32, height: 40 },
+    ...(camera && { camera }),
+  };
+  await writeFile(profilePath, JSON.stringify(profile));
+  approveProfile(profile, { targetDir: w.targetDir });
+  const imports = args[args.indexOf("--imports") + 1] as string;
+  const full = [
+    ...args,
+    ...(options.declared === false ? [] : ["--digital-source-type", "digitalCreation"]),
+    "--json",
+  ];
+  return { w, args: full, spec, profile, model, modelPath, imports };
+}
+
+/** Which side of a figure a part sticks out on: a row reaching past the bottom row's left or right. */
+function sticksOut(r: ReturnType<typeof decodePng>): "left" | "right" | "none" {
+  const rows: Array<[number, number]> = [];
+  for (let y = 0; y < r.height; y++) {
+    let left = -1;
+    let right = -1;
+    for (let x = 0; x < r.width; x++)
+      if ((r.data[(y * r.width + x) * 4 + 3] as number) >= 128) {
+        if (left < 0) left = x;
+        right = x;
+      }
+    if (left >= 0) rows.push([left, right]);
+  }
+  const [bottomLeft, bottomRight] = rows.at(-1) as [number, number];
+  if (rows.some(([, right]) => right > bottomRight)) return "right";
+  if (rows.some(([left]) => left < bottomLeft)) return "left";
+  return "none";
+}
+
+/** Confirms an import's proposed grouping and writes it into the target, returning each family's files. */
+async function writeImport(importDir: string, target: string) {
+  const path = join(importDir, "grouping.json");
+  const grouping = JSON.parse(await readFile(path, "utf8"));
+  await writeFile(path, JSON.stringify({ ...grouping, status: "confirmed" }));
+  const written = await cli([
+    ...["write-families", "--import", importDir, "--target", target, "--json"],
+  ]);
+  assert.equal(written.code, 0, written.stdout + written.stderr);
+  return JSON.parse(written.stdout).families as Array<{
+    name: string;
+    result: { mediaPath: string; manifestPath: string; provenancePath?: string };
+  }>;
+}
+
+/** Equal pixels, a transparent pixel's colour ignored. */
+function samePixels(a: ReturnType<typeof decodePng>, b: ReturnType<typeof decodePng>): boolean {
+  if (a.width !== b.width || a.height !== b.height) return false;
+  for (let i = 0; i < a.data.length; i += 4) {
+    if (a.data[i + 3] !== b.data[i + 3]) return false;
+    if (a.data[i + 3] !== 0)
+      for (let c = 0; c < 3; c++) if (a.data[i + c] !== b.data[i + c]) return false;
+  }
+  return true;
+}
+
+test("fill-facings renders each generated direction at the camera turned to it, and write-families writes the render as drawn", async () => {
+  const { w, args, spec, profile, model, modelPath } = await renderWorld({
+    generateFacings: ["east", "west"],
+  });
+  const r = await cli(args);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
   assert.equal(d.spentUsd, 0);
@@ -376,11 +441,129 @@ test("fill-facings renders each generated direction from the rigged model at the
       ["west", "render"],
     ],
   );
-  const widths: number[] = [];
+  // The block on fern's front sticks out to the right facing east, to the left facing west, and
+  // is behind the body facing north.
+  const sides: Record<string, string> = {};
   for (const i of made) {
     const record = JSON.parse(await readFile(join(i.importDir, "import.json"), "utf8"));
     const file = join(i.importDir, record.frames[0].file);
-    widths.push(opaqueBox(decodePng(new Uint8Array(await readFile(file))))?.width ?? 0);
+    sides[i.facing] = sticksOut(decodePng(new Uint8Array(await readFile(file))));
   }
-  assert.deepEqual(widths, [21, 11, 21, 11]);
+  assert.deepEqual(sides, { north: "none", east: "right", south: "none", west: "left" });
+
+  const { renderFrames } = await import("../../src/sprite/render.ts");
+  const { CORE_REGISTRY } = await import("../../src/extensions/registry.ts");
+  for (const [facing, yaw] of [
+    ["east", 270],
+    ["north", 180],
+  ] as const) {
+    const i = made.find((m) => m.facing === facing) as (typeof made)[number];
+    const [family] = await writeImport(i.importDir, w.targetDir);
+    assert.ok(family);
+    const rendered = await renderFrames({
+      spec: spec as never,
+      profile,
+      bytes: model,
+      path: modelPath,
+      traits: CORE_REGISTRY,
+      yawOffsetDeg: yaw,
+      clip: "walk",
+    });
+    const strip = decodePng(new Uint8Array(await readFile(family.result.mediaPath)));
+    assert.ok(samePixels(strip, rendered.strip), `${facing}: the written strip is the render`);
+    const manifest = JSON.parse(await readFile(family.result.manifestPath, "utf8"));
+    assert.deepEqual(manifest.anchor, rendered.groundPoint);
+    const provenance = family.result.provenancePath
+      ? JSON.parse(await readFile(family.result.provenancePath, "utf8"))
+      : manifest.provenance.generated;
+    assert.deepEqual(provenance.models, []);
+    assert.equal(provenance.route, "render:parallel");
+    assert.equal(provenance.parameters.commonScale, 1);
+    assert.equal(provenance.parameters.camera.yawDeg, yaw);
+    assert.equal(provenance.parameters.clip, "walk");
+    assert.deepEqual(provenance.parameters.groundPoint, rendered.groundPoint);
+    assert.equal(provenance.editableSource.sha256, rendered.modelSha);
+    assert.equal(provenance.editableSource.format, "glb");
+    // The import's sheet is the rendered strip, not the model.
+    const { sheet } = JSON.parse(await readFile(join(i.importDir, "import.json"), "utf8"));
+    assert.equal(sheet.mediaType, "image/png");
+    assert.doesNotMatch(sheet.path, /\.glb$/);
+  }
+});
+
+test("a mirror of a rendered direction is written as the render flipped, on the mirrored ground point", async () => {
+  const { w, args } = await renderWorld();
+  const r = await cli(args);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const made = JSON.parse(r.stdout).imports as { facing: string; how: string; importDir: string }[];
+  const east = made.find((i) => i.facing === "east" && i.how === "render");
+  assert.ok(east);
+  assert.ok(made.some((i) => i.facing === "west" && i.how === "mirror"));
+  const families = await writeImport(east.importDir, w.targetDir);
+  const read = async (name: string) => {
+    const f = families.find((x) => x.name === name) as (typeof families)[number];
+    return {
+      strip: decodePng(new Uint8Array(await readFile(f.result.mediaPath))),
+      anchor: JSON.parse(await readFile(f.result.manifestPath, "utf8")).anchor,
+    };
+  };
+  const right = await read("walk-east");
+  const left = await read("walk-west");
+  const flipped = createRaster(right.strip.width, right.strip.height);
+  for (let y = 0; y < right.strip.height; y++)
+    for (let x = 0; x < right.strip.width; x++) {
+      const cell = x - (x % 32);
+      const from = (y * right.strip.width + cell + 31 - (x - cell)) * 4;
+      flipped.data.set(right.strip.data.subarray(from, from + 4), (y * right.strip.width + x) * 4);
+    }
+  assert.ok(samePixels(left.strip, flipped), "walk-west is walk-east flipped in place");
+  assert.deepEqual(left.anchor, { x: 31 - right.anchor.x, y: right.anchor.y });
+});
+
+test("fill-facings with a model refuses, before anything is written, a profile with no camera, a model without the clip and an undeclared source type", async () => {
+  for (const [options, pattern] of [
+    [{ camera: null }, /declares no camera/],
+    [{ clip: "idle" }, /has no clip named "walk"/],
+    [{ declared: false }, /declares no digital source type/],
+  ] as const) {
+    const { args, imports } = await renderWorld(options);
+    for (const run of [[...args, "--dry-run"], args]) {
+      const r = await cli(run);
+      assert.equal(r.code, 2, r.stdout + r.stderr);
+      const { error } = JSON.parse(r.stdout);
+      assert.equal(error.code, "invalid_input");
+      assert.match(error.message, pattern);
+      await assert.rejects(readdir(imports), "nothing is written");
+    }
+  }
+});
+
+test("fill-facings lists a direction the model does not fit as failed and renders the others (exit 5)", async () => {
+  // 3.5 units wide is 35 px facing north or south, past the 32 px frame; east and west are 13.
+  const { args, imports } = await renderWorld({
+    extents: [3.5, 3, 1],
+    generateFacings: ["east", "west"],
+  });
+  const plan = await cli([...args, "--dry-run"]);
+  assert.equal(plan.code, 0, plan.stdout + plan.stderr);
+  const p = JSON.parse(plan.stdout);
+  assert.deepEqual(
+    p.steps.map((s: { facing: string; how: string }) => [s.facing, s.how]),
+    [
+      ["north", "render"],
+      ["east", "render"],
+      ["south", "render"],
+      ["west", "render"],
+    ],
+  );
+  assert.equal(p.plan.sheets, 0);
+  assert.equal(p.plan.renders, 4);
+  const r = await cli(args);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
+  const made = JSON.parse(r.stdout).fields?.imports ?? JSON.parse(r.stdout).imports;
+  const failed = (made as Array<{ facing: string; failed?: string }>)
+    .filter((i) => i.failed !== undefined)
+    .map((i) => i.facing);
+  assert.deepEqual(failed, ["north", "south"]);
+  assert.equal((await readdir(imports)).length, 2);
 });

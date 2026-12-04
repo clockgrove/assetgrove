@@ -18,7 +18,7 @@ import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
-import { renderFrames } from "../sprite/render.ts";
+import { RENDER_ROUTE, renderFrames } from "../sprite/render.ts";
 import type { KindTraits } from "../frames.ts";
 import type { AssetSpec, Point, Size, TargetProfile } from "../types.ts";
 import { basename } from "node:path";
@@ -317,7 +317,13 @@ export async function renderedImport(options: {
   template?: string;
   gait?: string;
   now?: () => Date;
-}): Promise<{ importDir: string; record: ImportRecord; grouping: Grouping }> {
+}): Promise<{
+  importDir: string;
+  record: ImportRecord;
+  grouping: Grouping;
+  /** The camera's yaw the direction was rendered at, 0 to 360. */
+  yawDeg: number;
+}> {
   const { action, subject, facing } = options;
   const yaw = FACING_YAW_DEG[facing];
   const rendered = await renderFrames({
@@ -335,10 +341,19 @@ export async function renderedImport(options: {
     "image/png",
     options.digitalSourceType,
   );
+  const model = basename(options.modelPath);
   const made = await importSheet({
     sheet,
-    sheetPath: options.modelPath,
+    sheetPath: `(rendered from ${model})`,
     tool: "assetgrove render",
+    render: {
+      route: RENDER_ROUTE,
+      prompt: `Rendered from the model ${model} at the profile's camera turned to the ${facing} facing; no model call.`,
+      editableSource: rendered.editableSource,
+      camera: rendered.camera,
+      ...(rendered.clipName !== undefined && { clip: rendered.clipName }),
+      groundPoint: rendered.groundPoint,
+    },
     assetId: subject,
     subject,
     spec: { animationFamily: family, action, facing },
@@ -358,14 +373,22 @@ export async function renderedImport(options: {
       {
         name: family,
         frames: made.record.frames.map((f) => f.id),
-        reason: `Rendered from the model ${basename(options.modelPath)} (sha256 ${rendered.modelSha}) at yaw ${rendered.camera.yawDeg} for the ${facing} facing, clip ${rendered.clipName}.`,
+        reason: `Rendered from the model ${model} (sha256 ${rendered.modelSha}) at yaw ${rendered.camera.yawDeg} for the ${facing} facing, clip ${rendered.clipName}.`,
         action,
         facing,
+        // Registered on its own frame and ground point by the renderer: written as drawn, at scale 1.
+        frame: rendered.frame,
+        anchor: rendered.groundPoint,
         ...(options.template !== undefined && { template: options.template }),
       },
     ],
     unassigned: [],
   };
   await writeFile(join(made.importDir, GROUPING_FILE), `${JSON.stringify(grouping, null, 2)}\n`);
-  return { importDir: made.importDir, record: made.record, grouping };
+  return {
+    importDir: made.importDir,
+    record: made.record,
+    grouping,
+    yawDeg: rendered.camera.yawDeg,
+  };
 }

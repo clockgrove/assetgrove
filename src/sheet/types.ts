@@ -218,6 +218,12 @@ export interface FamilyGroup {
   facing?: Facing;
   /** This family's frame size; its frames are placed at scale 1, unscaled. Unset: the import's. */
   frame?: Size;
+  /**
+   * With `frame`: the family's frames are already registered on this point of that frame, as on
+   * their sheet (a render's ground point). Each frame is kept exactly where its sheet cell drew it,
+   * at scale 1, and the anchor is recorded as the family's. Unset: the bottom centre of `frame`.
+   */
+  anchor?: Point;
   /** This family's frame time in ms, over the import's. */
   durationMs?: number;
   /** Target fields this family hands off with, over the import's and the requesting spec's. */

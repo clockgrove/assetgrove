@@ -44,6 +44,8 @@ import type {
   TargetProfile,
 } from "../types.ts";
 
+/** The route a render records: the parallel-projection renderer, no model call. */
+export const RENDER_ROUTE = "render:parallel";
 const DEFAULT_LIGHT = { direction: [-1, 1, 1] as [number, number, number], ambient: 0.35 };
 /** Samples per pixel edge for antialiased styles. */
 const SUPERSAMPLE = 4;
@@ -358,7 +360,7 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
     digitalSourceType,
     ...(declaration && { sourceDeclaration: declaration }),
     generator: "assetgrove-render",
-    route: "render:parallel",
+    route: RENDER_ROUTE,
     models: [],
     prompt: `Rendered from the model ${basename(options.model)} at the profile's camera; no model call.`,
     parameters: {

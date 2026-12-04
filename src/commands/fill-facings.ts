@@ -4,7 +4,6 @@ import { facingRequirement } from "../animation/facing.ts";
 import type { Facing } from "../animation/facing.ts";
 import {
   fillPlan,
-  FACING_YAW_DEG,
   libraryFamilies,
   mirrorImport,
   readMirrorSource,
@@ -39,7 +38,7 @@ import type { DigitalSourceType } from "../metadata.ts";
 import { declarer } from "../machine-identity.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { clips } from "../model3d/scene.ts";
-import { libraryConfig } from "../library/write.ts";
+import { libraryConfig, libraryFile } from "../library/write.ts";
 import { subjectReferencePaths } from "../search/near-match.ts";
 import { chooseStyleReferences, fileHashes } from "../style-references.ts";
 import { checkSpecValues } from "../paths.ts";
@@ -113,6 +112,8 @@ async function modelOf(
     );
   const path = resolve(spec.dir, model);
   const bytes = await readBytes(path, "model");
+  // write-families records the model as each family's editable source, which must be in the library.
+  libraryFile(profile, resolve(args.target), path);
   const clip = spec.value.animationFamily ?? action;
   const all = clips(parseGlb(bytes));
   if (!all.some((c) => c.name === clip))
@@ -277,7 +278,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     capSource,
     paid: paidBy(providers, jobs),
     providers,
-    candidates: directionSpecs.length,
+    candidates: rendering ? 0 : directionSpecs.length,
   });
   return {
     spec,
@@ -333,10 +334,15 @@ function ownFamily(grouping: Grouping, action: string, facing: string) {
   );
 }
 
-const describe = (s: FillStep, rendering: boolean): string =>
+/** A plan step as shown: `render` is a direction to generate that the spec's model renders. */
+type ShownStep = FillStep | { facing: Facing; how: "render" };
+
+const describe = (s: ShownStep): string =>
   s.how === "generate"
-    ? `${s.facing}: ${rendering ? "render from the model" : "generate"}`
-    : `${s.facing}: mirror ${s.from.facing}${s.from.assetId ? ` of ${s.from.assetId}` : " (generated in this request)"}`;
+    ? `${s.facing}: generate`
+    : s.how === "render"
+      ? `${s.facing}: render from the model`
+      : `${s.facing}: mirror ${s.from.facing}${s.from.assetId ? ` of ${s.from.assetId}` : " (generated in this request)"}`;
 
 export const fillFacingsCommand = defineCommand<FillFacingsArgs>({
   name: "fill-facings",
@@ -431,11 +437,16 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
     const ledger = spendLedger(ctx, args.workItem);
     const p = await prepare(args, ctx);
     const { profile, steps, capUsd, work, perCall } = p;
+    // With a model, each direction to generate is rendered instead: the plan says so.
+    const shown: ShownStep[] = steps.map((s) =>
+      s.how === "generate" && p.rendering ? { facing: s.facing, how: "render" } : s,
+    );
     if (args.dryRun) {
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
       const plan = {
         kind: "fill-facings",
-        sheets: p.directionSpecs.length,
+        sheets: p.rendering ? 0 : p.directionSpecs.length,
+        ...(p.rendering && { renders: p.directionSpecs.length }),
         calls: perCall.length,
         perCall,
         estimateUsd,
@@ -443,14 +454,14 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         withinCap: estimateUsd <= capUsd + 1e-9,
       };
       const human = [
-        `dry run: ${steps.length} facing(s) to fill, ${p.directionSpecs.length} generated sheet(s), nothing spent`,
-        ...steps.map((s) => `  ${describe(s, p.rendering !== undefined)}`),
+        `dry run: ${steps.length} facing(s) to fill, ${p.rendering ? `${p.directionSpecs.length} rendered from the model` : `${p.directionSpecs.length} generated sheet(s)`}, nothing spent`,
+        ...shown.map((s) => `  ${describe(s)}`),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
         ...formatStyleReferences(work),
       ].join("\n");
       const outcome = dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
-      return { ...outcome, fields: { ...outcome.fields, steps } };
+      return { ...outcome, fields: { ...outcome.fields, steps: shown } };
     }
     const importsDir = resolve(args.imports ?? ".assetgrove/imports");
     const { grid } = p;
@@ -566,8 +577,6 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       const facing = dir.facing as string;
       if (p.rendering) {
         const { rendering } = p;
-        const yaw =
-          ((p.profile.value.camera?.yawDeg ?? 0) + FACING_YAW_DEG[facing as Facing]) % 360;
         try {
           const made = await renderedImport({
             spec: dir,
@@ -605,7 +614,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
             ...(judged.handedness && { handedness: judged.handedness }),
           });
           lines.push(
-            `${facing}: rendered from ${basename(rendering.path)} at yaw ${yaw}, import ${made.importDir}`,
+            `${facing}: rendered from ${basename(rendering.path)} at yaw ${made.yawDeg}, import ${made.importDir}`,
           );
         } catch (error) {
           if (!(error instanceof InputError || error instanceof SliceError)) throw error;
@@ -703,8 +712,13 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         mirrorOf: ofName,
         action: p.action,
         facing,
-        reason: `The horizontal mirror of the generated ${p.action} facing ${from.facing}, each frame flipped in place.`,
+        reason: `The horizontal mirror of the ${p.rendering ? "rendered" : "generated"} ${p.action} facing ${from.facing}, each frame flipped in place.`,
         ...(template !== undefined && { template }),
+        // A rendered source is written as drawn on its own frame: its mirror is too, on the
+        // mirrored ground point.
+        ...(of?.frame && { frame: of.frame }),
+        ...(of?.frame &&
+          of.anchor && { anchor: { x: of.frame.width - 1 - of.anchor.x, y: of.anchor.y } }),
       });
       await writeFile(
         join(source.importDir, GROUPING_FILE),
@@ -720,7 +734,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
     }
     const fields = withSharedText(
       {
-        steps,
+        steps: shown,
         imports,
         spentUsd,
         ...(filtering.length > 0 && { filtering }),
