@@ -10,7 +10,12 @@ import {
   readSourceStrip,
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
-import { flipRaster, judgeHandedness, sidedLock } from "../animation/handedness.ts";
+import {
+  flipRaster,
+  handednessVerdict,
+  judgeHandedness,
+  sidedLock,
+} from "../animation/handedness.ts";
 import { templatesFor } from "../animation/templates.ts";
 import { knownTemplate } from "../animation/template-choice.ts";
 import { Budget, runCapParts } from "../budget.ts";
@@ -22,7 +27,7 @@ import { lockFor, loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { libraryConfig } from "../library/write.ts";
 import { checkSpecValues } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { applyStability, mergeFiltering } from "../qa/stability.ts";
+import { mergeFiltering } from "../qa/stability.ts";
 import type { FilteringState } from "../qa/stability.ts";
 import { ledgerFor } from "../spend.ts";
 import { sharedTexts, sha256, frameGrid, subjectOf, withSharedText } from "../request.ts";
@@ -173,6 +178,10 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...(lock && lockBible !== undefined
         ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
         : {}),
+      // Every handedness call sends the lock's turnaround, whatever the identity mode.
+      ...(sided &&
+        lockBible !== undefined &&
+        (await bibleReads("lockBible", lockBible, [subject]))),
       ...(lock?.recordPath !== undefined && {
         "lockBible/identity-thresholds": lock.recordPath,
       }),
@@ -372,29 +381,48 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         ? decodePng(new Uint8Array(await readFile(join(made.importDir, frame.file))))
         : undefined;
     };
+    // What a new budget counts as spent before its own calls (the run's prompt-policy check and
+    // unanswered calls), so each direction adds only what its own calls cost.
+    const budgetFor = (remainingUsd: number) =>
+      new Budget(remainingUsd, ledgerFor(ledger, p.providers, profile.value));
     // The handedness check of one candidate frame; a failing reason that filters is the failure.
-    const judge = async (facing: string, raster: Raster | undefined) => {
+    // A direction the check could not judge (no frame, or the check's call failed) keeps its import
+    // and says why in `handedness`, as `{ notJudged }`.
+    const judge = async (
+      facing: string,
+      raster: Raster | undefined,
+    ): Promise<{ handedness?: Reason[] | { notJudged: string }; failure?: string }> => {
       const { sided } = p;
-      if (!sided || !raster) return { reasons: undefined, failure: undefined };
-      const budget = new Budget(capUsd - spentUsd, ledgerFor(ledger, p.providers, profile.value));
+      if (!sided) return {};
+      const notJudged = (why: string) => {
+        lines.push(`${facing}: handedness not judged: ${why}`);
+        return { handedness: { notJudged: why } };
+      };
+      if (!raster) return notJudged("no frame of the direction was found");
+      const budget = budgetFor(capUsd - spentUsd);
+      const before = budget.spentUsd;
       const call = new Caller({ provider: p.providers, budget, routes: p.routes });
-      const asked = await judgeHandedness(call, {
-        subject: p.subject,
-        facing,
-        turnaround: sided.turnaround,
-        candidate: raster,
-        features: sided.features,
-      });
-      spentUsd += budget.spentUsd;
-      const stable = applyStability(asked, p.routes);
-      filtering = mergeFiltering(filtering, stable.filtering);
-      let failure: string | undefined;
-      for (const r of stable.reasons) {
-        if (r.passed) continue;
-        if (r.shadow) lines.push(`${facing}: handedness (advisory, not filtered): ${r.reason}`);
-        else failure ??= `handedness: ${r.reason}`;
+      try {
+        const asked = await judgeHandedness(call, {
+          subject: p.subject,
+          facing,
+          turnaround: sided.turnaround,
+          candidate: raster,
+          features: sided.features,
+        });
+        const verdict = handednessVerdict(asked, p.routes);
+        filtering = mergeFiltering(filtering, verdict.filtering);
+        for (const r of verdict.advisory)
+          lines.push(`${facing}: handedness (advisory, not filtered): ${r}`);
+        return {
+          handedness: verdict.reasons,
+          ...(verdict.failure && { failure: verdict.failure }),
+        };
+      } catch (error) {
+        return notJudged((error as Error).message);
+      } finally {
+        spentUsd += budget.spentUsd - before;
       }
-      return { reasons: stable.reasons as Reason[], failure };
     };
     const fail = (facing: string, how: string, message: string, spent?: number) => {
       imports.push({
@@ -435,7 +463,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           facing,
           how: "mirror",
           importDir: made.importDir,
-          ...(judged.reasons && { handedness: judged.reasons }),
+          ...(judged.handedness && { handedness: judged.handedness }),
         });
         lines.push(`${facing}: mirror of ${from.assetId}, import ${made.importDir}`);
       } catch (error) {
@@ -445,6 +473,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
     }
     for (const dir of p.directionSpecs) {
       const facing = dir.facing as string;
+      const before = budgetFor(capUsd).spentUsd;
       try {
         const made = await generateSheet({
           spec: dir,
@@ -471,13 +500,14 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
             },
           }),
         });
-        spentUsd += made.spentUsd;
+        const sheetUsd = made.spentUsd - before;
+        spentUsd += sheetUsd;
         const judged = await judge(
           facing,
           await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
         );
         if (judged.failure) {
-          fail(facing, "generate", judged.failure, made.spentUsd);
+          fail(facing, "generate", judged.failure, sheetUsd);
           continue;
         }
         result[facing] = {
@@ -489,15 +519,15 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           facing,
           how: "generate",
           importDir: made.importDir,
-          spentUsd: made.spentUsd,
-          ...(judged.reasons && { handedness: judged.reasons }),
+          spentUsd: sheetUsd,
+          ...(judged.handedness && { handedness: judged.handedness }),
         });
         lines.push(`${facing}: generated, import ${made.importDir}`);
       } catch (error) {
         // Before any spend an error ends the request as it would generate-sheet; after it, the
         // paid directions are reported and the failed one is listed with what it spent.
         if (!(error instanceof SliceError) && spentUsd === 0) throw error;
-        const spent = error instanceof SliceError ? (error.spentUsd ?? 0) : 0;
+        const spent = error instanceof SliceError ? Math.max(0, (error.spentUsd ?? 0) - before) : 0;
         spentUsd += spent;
         fail(facing, "generate", (error as Error).message, spent);
       }
@@ -543,7 +573,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         facing,
         how: "mirror",
         importDir: source.importDir,
-        ...(judged.reasons && { handedness: judged.reasons }),
+        ...(judged.handedness && { handedness: judged.handedness }),
       });
       lines.push(`${facing}: mirror of ${from.facing}, in import ${source.importDir}`);
     }

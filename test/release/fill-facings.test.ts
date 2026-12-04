@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { flipRaster, handednessVerdict } from "../../src/animation/handedness.ts";
+import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import type { StabilityEntry } from "../../src/qa/stability.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import type { Route } from "../../src/routes.ts";
 import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -208,8 +212,9 @@ test("fill-facings lists a direction whose sheet does not slice as failed with i
   assert.equal(typeof made[2]?.spentUsd, "number");
 });
 
-test("fill-facings judges each direction's handedness against the lock and names a swapped feature", async () => {
-  const { w, args } = await world(["east"]);
+/** `world(facings)` whose lock gives fern a sword on its right, and a script whose `decide` is `decide`. */
+async function sidedWorld(facings: string[], decide: string) {
+  const { w, args } = await world(facings);
   await syntheticBibleMd(w, (b) => {
     b.identities = {
       fern: {
@@ -226,15 +231,21 @@ test("fill-facings judges each direction's handedness against the lock and names
   const path = join(w.dir, "script.mjs");
   await writeFile(
     path,
-    `export default { image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from("${png}", "base64")) }] }),
+    `import { appendFileSync } from "node:fs";
+     export default { image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from("${png}", "base64")) }] }),
        vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }),
-       decide: (r) => ({ answer: { type: "choice", choice: r.prompt.includes("facing west") ? "left" : "right" } }) };`,
+       decide: ${decide} };`,
   );
   approve(path);
-  const r = await cli([
-    ...args,
-    ...["--identity-mode", "off", "--provider-script", path, "--json"],
-  ]);
+  return { w, args: [...args, ...["--identity-mode", "off", "--provider-script", path, "--json"]] };
+}
+
+test("fill-facings judges each direction's handedness against the lock and names a swapped feature", async () => {
+  const { args } = await sidedWorld(
+    ["east"],
+    `(r) => ({ answer: { type: "choice", choice: r.prompt.includes("facing west") ? "left" : "right" } })`,
+  );
+  const r = await cli(args);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
   const judged = Object.fromEntries(
@@ -250,4 +261,58 @@ test("fill-facings judges each direction's handedness against the lock and names
   assert.match(judged.west.reason, /sword/);
   assert.equal(judged.north.passed && judged.south.passed, true);
   assert.deepEqual(d.filtering, [{ check: "handedness", state: "advisory", cause: "no-entry" }]);
+});
+
+test("fill-facings judges a mirror of a generated direction on the flipped frame and keeps a direction whose check failed", async () => {
+  const { w, args } = await sidedWorld(
+    [],
+    `(r) => { const m = r.prompt.match(/facing (\\w+)/); appendFileSync(${JSON.stringify("LOG")}, JSON.stringify({ facing: m[1], png: Buffer.from(r.images[1].bytes).toString("base64") }) + "\\n");
+       if (m[1] === "north") throw new Error("decider down"); return { answer: { type: "choice", choice: "right" } }; }`,
+  );
+  const log = join(w.dir, "decide.jsonl");
+  const path = args[args.indexOf("--provider-script") + 1] as string;
+  await writeFile(path, (await readFile(path, "utf8")).replace('"LOG"', JSON.stringify(log)));
+  approve(path);
+  const r = await cli(args);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  const north = d.imports.find((i: { facing: string }) => i.facing === "north");
+  assert.equal(typeof north.importDir, "string");
+  assert.match(north.handedness.notJudged, /decider down/);
+  const calls = (await readFile(log, "utf8"))
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
+  const frame = (f: string) =>
+    decodePng(Buffer.from(calls.find((c) => c.facing === f).png, "base64"));
+  const east = frame("east");
+  assert.deepEqual(frame("west"), flipRaster(east));
+  assert.notDeepEqual(flipRaster(east), east);
+});
+
+test("a handedness reason fails its direction, naming the feature, once a stability entry qualifies", () => {
+  const swapped = [
+    {
+      check: "handedness",
+      source: "decision" as const,
+      passed: false,
+      reason: "the sword is on the character's left",
+    },
+  ];
+  const entry: StabilityEntry = {
+    checkId: "handedness",
+    version: "1",
+    model: (defaultRoutes.handedness as Route).model,
+    ...{ cases: 30, passCases: 15, failCases: 15, falsePasses: 0, falseFails: 0, repeats: 3 },
+    ...{
+      agreement: 0.95,
+      measuredAt: "2026-12-04T00:00:00.000Z",
+      measuredBy: "a synthetic fixture",
+    },
+    labelledSetSha256: "0".repeat(64),
+  };
+  assert.match(handednessVerdict(swapped, defaultRoutes).advisory[0] as string, /sword/);
+  const filtered = handednessVerdict(swapped, defaultRoutes, [entry]);
+  assert.match(filtered.failure as string, /^handedness: the sword/);
+  assert.deepEqual(filtered.filtering, [{ check: "handedness", state: "filtering" }]);
 });

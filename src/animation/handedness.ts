@@ -9,7 +9,10 @@ import type { DecisionQuestion } from "../gateway/provider.ts";
 import { createRaster, encodePng, getPixel, setPixel } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { loadReference, sha256 } from "../request.ts";
+import { applyStability } from "../qa/stability.ts";
+import type { FilteringState, StabilityEntry } from "../qa/stability.ts";
 import { HANDEDNESS_OPERATION } from "../routes.ts";
+import type { Route } from "../routes.ts";
 import type { LoadedReference, Reason } from "../types.ts";
 
 export interface SidedFeature {
@@ -96,4 +99,25 @@ export async function judgeHandedness(
     });
   }
   return reasons;
+}
+
+/**
+ * A direction's verdict from its handedness reasons: advisory until the check is measured stable
+ * on the route's model (`entries`, the shipped ones by default), and then a failing reason is the
+ * direction's failure, naming the feature.
+ */
+export function handednessVerdict(
+  asked: Reason[],
+  routes: Readonly<Record<string, Pick<Route, "model"> | undefined>>,
+  entries?: readonly StabilityEntry[],
+): { reasons: Reason[]; filtering: FilteringState[]; failure?: string; advisory: string[] } {
+  const stable = applyStability(asked, routes, entries ? { entries } : {});
+  const failing = stable.reasons.filter((r) => !r.passed);
+  const failure = failing.find((r) => !r.shadow);
+  return {
+    reasons: stable.reasons,
+    filtering: stable.filtering,
+    ...(failure && { failure: `handedness: ${failure.reason}` }),
+    advisory: failing.filter((r) => r.shadow).map((r) => r.reason),
+  };
 }
