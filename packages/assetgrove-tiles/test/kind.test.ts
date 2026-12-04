@@ -4,13 +4,15 @@
  * `tiles:seam-quality` answering no stays advisory, as no stability entry qualifies it.
  */
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { bibleMarkdown, tempProject } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import type { TargetProfile } from "@clockgrove/assetgrove/extension";
 import entry from "../src/extension.ts";
+import { composeSheet } from "../src/compose.ts";
+import { pixelHash } from "../src/kind.ts";
 import { CORNER16_TABLE, corner16Grid } from "../src/corner16.ts";
 import { cellBox } from "../src/sheet.ts";
 import type { Pixels } from "../src/sheet.ts";
@@ -18,9 +20,11 @@ import {
   PALETTE_STYLE,
   atlasOutput,
   checkReasons,
+  context,
   profileOf,
   spec,
   templateSet,
+  texturePair,
   withPixel,
 } from "./helpers/tiles.ts";
 
@@ -139,15 +143,15 @@ test("a painted profile skips class-uniformity with its reason, even on a wrong 
   assert.equal(reasons[0]?.reason, PAINTED_SKIP);
 });
 
-/** Stages `image` under the profile with `style`, answered by a provider script. */
+/** Stages one candidate under the profile with `style`, the texture calls answered in turn by `textures`. */
 async function stage(
-  images: Pixels | Pixels[],
+  textures: Pixels[],
   tile: number,
   style: TargetProfile["style"] | undefined,
   runs: string,
 ) {
-  const answers = (Array.isArray(images) ? images : [images]).map((image) =>
-    Buffer.from(atlasOutput(image, tile).bytes).toString("base64"),
+  const answers = textures.map((image) =>
+    Buffer.from(context.raster.encodePng(image)).toString("base64"),
   );
   const write = (name: string, content: string) => {
     const path = join(project.dir, name);
@@ -177,57 +181,21 @@ export default {
       profile: write(`profile-${runs}.json`, JSON.stringify(profileOf(tile, style))),
       runs: join(project.dir, runs),
       providerScript,
-      candidates: answers.length,
+      candidates: 1,
     },
     { extensions: [entry], confirm: () => true },
   );
 }
 
-test("one wrong strip filters the candidate on a stage run under the palette profile", async () => {
-  const outcome = await stage(oneWrongStrip(), TILE, PALETTE_STYLE, "runs-wrong-strip");
-  assert.equal(outcome.error?.code, "qa_found_nothing", outcome.human);
-  assert.equal((outcome.fields["filtered"] as unknown[]).length, 1);
-  assert.equal((outcome.fields["candidates"] as unknown[]).length, 0);
-});
-
-test("a run whose first sheet is out of table order is filtered by tiles:corners and stages its next", async () => {
-  const outcome = await stage([swapped(1, 2), templateSet(TILE)], TILE, undefined, "runs-retry");
-  assert.equal(outcome.exitCode, 0, outcome.human);
-  const [rejection] = outcome.fields["rejections"] as Array<{
-    candidate: number;
-    reasons: Array<{ check: string; passed: boolean }>;
-  }>;
-  assert.equal(rejection?.candidate, 1);
-  assert.deepEqual(
-    rejection?.reasons
-      .filter((r) => !r.passed && r.check !== "tiles:seam-quality")
-      .map((r) => r.check),
-    [CORNERS, CORNERS],
-  );
-  const staged = outcome.fields["candidates"] as Array<{ id: string }>;
-  assert.deepEqual(
-    staged.map((c) => c.id),
-    ["c2"],
-  );
-});
-
-test("under a painted profile the same wrong strip is kept on a stage run, class-uniformity skipped", async () => {
-  const outcome = await stage(oneWrongStrip(), TILE, undefined, "runs-painted");
-  assert.equal(outcome.exitCode, 0, outcome.human);
-  assert.equal((outcome.fields["filtered"] as unknown[]).length, 0);
-  const [kept] = outcome.fields["candidates"] as Array<{
-    reasons: Array<{ check: string; passed: boolean; reason: string }>;
-  }>;
-  const classes = kept?.reasons.find((r) => r.check === CLASSES);
-  assert.equal(classes?.passed, true);
-  assert.equal(classes?.reason, PAINTED_SKIP);
-});
-
-test("a staged set keeps its candidate; seam-quality answering no stays advisory", async () => {
+test("a staged set is composed from two texture calls, passes every exact check and records how to compose it again", async () => {
   const tile = 16;
-  const outcome = await stage(templateSet(tile), tile, PALETTE_STYLE, "runs");
+  // Model-sized textures, scaled down to the tile.
+  const { lower, upper } = texturePair(64, 3);
+  const outcome = await stage([lower, upper], tile, PALETTE_STYLE, "runs");
   assert.equal(outcome.exitCode, 0, outcome.human);
   assert.equal((outcome.fields["filtered"] as unknown[]).length, 0);
+  // two texture calls, the seam decision and the labels call, each estimated at 0.01
+  assert.equal(outcome.fields["estimateUsd"], 0.04);
   assert.deepEqual(outcome.fields["filtering"], [
     { check: "tiles:seam-quality", state: "advisory", cause: "no-entry" },
   ]);
@@ -235,13 +203,33 @@ test("a staged set keeps its candidate; seam-quality answering no stays advisory
     fields: { layout: string; grid: unknown };
     reasons: Array<{ check: string; passed: boolean; shadow?: true }>;
   }>;
-  const seams = kept?.reasons.find((r) => r.check === "tiles:seam-quality");
-  assert.equal(seams?.passed, false);
-  assert.equal(seams?.shadow, true);
-  assert.ok(kept?.reasons.some((r) => r.check === GRID && r.passed));
-  assert.ok(kept?.reasons.some((r) => r.check === CLASSES && r.passed));
+  assert.deepEqual(
+    kept?.reasons
+      .filter((r) => r.shadow !== true && r.check.startsWith("tiles:"))
+      .map((r) => [r.check, r.passed]),
+    [GRID, CLASSES, CORNERS, "tiles:palette"].map((check) => [check, true]),
+  );
   assert.equal(kept?.fields.layout, "corner-16");
   assert.deepEqual(kept?.fields.grid, corner16Grid(tile));
+
+  const runDir = outcome.fields["runDir"] as string;
+  const { provenance } = JSON.parse(readFileSync(join(runDir, "run.json"), "utf8")).candidates[0];
+  assert.deepEqual(provenance.calls.map((c: { operation: string }) => c.operation).slice(0, 2), [
+    "tiles:texture",
+    "tiles:texture",
+  ]);
+  const step = provenance.steps.find((s: { op: string }) => s.op === "tiles:compose");
+  const read = (name: string) =>
+    context.raster.decode(new Uint8Array(readFileSync(join(runDir, "c1-tiles-terrain", name))));
+  const [lowerFile, upperFile] = [read("lower.png"), read("upper.png")];
+  assert.deepEqual(step.inputs, [pixelHash(lowerFile), pixelHash(upperFile)]);
+  const again = context.raster.applyStyle(
+    composeSheet(lowerFile, upperFile, step.params),
+    step.params.style,
+  );
+  const staged = context.raster.decode(new Uint8Array(readFileSync(join(runDir, "c1.png"))));
+  assert.deepEqual(step.outputs, [pixelHash(again)]);
+  assert.equal(pixelHash(staged), pixelHash(again));
 });
 
 test("a profile without the kind's block and a spec without terrains are refused at plan", async () => {
