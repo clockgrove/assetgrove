@@ -32,7 +32,7 @@ const invalid = (pattern?: RegExp) => (error: unknown) => {
   return true;
 };
 
-const FORMAT = "assetgrove-settings/1";
+const FORMAT = "assetgrove-settings/2";
 
 function gitRepo(dir = tempDir()): string {
   execFileSync("git", ["init", "-q", dir]);
@@ -496,25 +496,15 @@ test("a role or route outputGrant that is not a whole grant is settings_invalid"
   assert.throws(() => load(settings), invalid(/roles\.image\.outputGrant is not a grant/));
 });
 
-const SEARCH_FORMAT = "assetgrove-settings/2";
-
-test("a /1 file migrates to /2 in memory and keeps its values", () => {
-  const settings = load({ format: FORMAT, caps: { runUsd: 3 } });
-  assert.equal(settings.migratedFrom, 1);
-  assert.equal(settings.caps.runUsd, 3);
-  assert.equal(settings.search, undefined);
-});
-
 test("a /2 file without a search block leaves search absent", () => {
-  const settings = load({ format: SEARCH_FORMAT });
-  assert.equal(settings.migratedFrom, undefined);
+  const settings = load({ format: FORMAT });
   assert.equal(settings.search, undefined);
 });
 
 test("a /2 file with a full search block loads with defaults filled", () => {
   const folder = join(tempDir(), "concept-art");
   const full = load({
-    format: SEARCH_FORMAT,
+    format: FORMAT,
     search: {
       store: {
         uri: "s3://bucket/prefix",
@@ -540,7 +530,7 @@ test("a /2 file with a full search block loads with defaults filled", () => {
     nearMatch: true,
     folders: [folder],
   });
-  assert.deepEqual(load({ format: SEARCH_FORMAT, search: {} }).search, {
+  assert.deepEqual(load({ format: FORMAT, search: {} }).search, {
     embedder: "local",
     model: "siglip2-base",
     candidates: true,
@@ -549,7 +539,7 @@ test("a /2 file with a full search block loads with defaults filled", () => {
   });
   assert.deepEqual(
     load({
-      format: SEARCH_FORMAT,
+      format: FORMAT,
       search: { store: { uri: "gs://b/p", credentialsEnv: { serviceAccountKey: "AG_GCS_KEY" } } },
     }).search?.store,
     {
@@ -564,7 +554,7 @@ test("a /2 file with a full search block loads with defaults filled", () => {
 test("a remote store must name the credential variables its scheme reads, and only those", () => {
   const store = (uri: string, credentialsEnv?: Record<string, string>) =>
     load({
-      format: SEARCH_FORMAT,
+      format: FORMAT,
       search: { store: { uri, ...(credentialsEnv && { credentialsEnv }) } },
     });
   assert.throws(() => store("s3://b/p"), invalid(/search\.store\.credentialsEnv/));
@@ -602,7 +592,7 @@ test("a store option other than endpoint and region is refused, naming the field
     assert.throws(
       () =>
         load({
-          format: SEARCH_FORMAT,
+          format: FORMAT,
           search: {
             store: {
               uri: "s3://b/p",
@@ -621,7 +611,7 @@ test("a store uri that is not s3, gs or az is refused", () => {
     assert.throws(
       () =>
         load({
-          format: SEARCH_FORMAT,
+          format: FORMAT,
           search: { store: { uri, credentialsEnv: { accessKeyId: "K", secretAccessKey: "S" } } },
         }),
       invalid(/search\.store\.uri/),
@@ -638,7 +628,7 @@ test("a store endpoint that is http, or carries userinfo or a query, is refused"
     assert.throws(
       () =>
         load({
-          format: SEARCH_FORMAT,
+          format: FORMAT,
           search: {
             store: {
               uri: "s3://b/p",
