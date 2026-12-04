@@ -34,11 +34,11 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
 import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng } from "./image/raster.ts";
-import { fringeFrames, styleFrames } from "./postprocess.ts";
+import { fringeFrames, pixelGridReason, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { thresholdsFor } from "./animation/templates.ts";
-import { resolveStyle } from "./style.ts";
+import { pixelRendering, resolveStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
   IDENTITY_CAST_OPERATION,
@@ -1614,6 +1614,8 @@ export async function applyPlan(
           y: frameSize.height - 1,
         },
         style,
+        // Pixel rendering (#823): regrid each frame and judge the strip with pixel-grid, as stage.
+        ...(pixelRendering(prepared.profile.style) && { pixel: {} }),
       });
       if (!styled) {
         run.filtered++;
@@ -1728,7 +1730,10 @@ export async function applyPlan(
       await writeFile(join(runDir, file), bytes);
       const provenance = {
         digitalSourceType,
-        steps: [metadataStep(digitalSourceType, [pixelHash(decodeImage(bytes))])],
+        steps: [
+          ...(styled.gridStep ? [styled.gridStep] : []),
+          metadataStep(digitalSourceType, [pixelHash(decodeImage(bytes))]),
+        ],
         generator: prepared.spec.kind,
         route: calls.map((c) => c.route).join(" + "),
         models: [...new Set(calls.map((c) => c.model))],
@@ -1776,7 +1781,12 @@ export async function applyPlan(
         mediaType: image.mediaType,
         extension,
         sha256: sha256(bytes),
-        reasons: [styleReason, ...haloReasons, ...identityReasons],
+        reasons: [
+          styleReason,
+          ...haloReasons,
+          ...identityReasons,
+          ...(styled.grid ? [pixelGridReason(styled.grid)] : []),
+        ],
         fields: {
           review: "pending",
           ...(identity && { identity }),
