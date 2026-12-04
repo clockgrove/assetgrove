@@ -32,6 +32,7 @@ import { jitterOf } from "../../src/sheet/register.ts";
 import type { ImportRecord } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { AssetSpec, FrameProvenance, TargetProfile } from "../../src/types.ts";
+import { cli } from "../../src/testing/cli.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { PALETTE, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -1061,6 +1062,88 @@ test("a family that states its frame size and frame time keeps its pixels and ha
     frame,
     anchor: { x: 12, y: 11 },
     durationMs: 150,
+  });
+});
+
+/** Three families imported for an `atlas-pack` target, confirmed and not yet written. */
+async function threeAtlasFamilies() {
+  const sheet = syntheticSheet({
+    cell: 16,
+    columns: 6,
+    drift: false,
+    families: [
+      { name: "idle", count: 2, facing: 1, walk: false },
+      { name: "walk", count: 2, facing: 1, walk: false },
+      { name: "jump", count: 2, facing: 1, walk: false },
+    ],
+  });
+  const { importsDir, targetDir } = await dirs();
+  const profile = {
+    ...pixelArtProfile(),
+    handoff: [{ preset: "atlas-pack", options: { maxSize: 256 } }],
+  } as TargetProfile;
+  delete profile.validator;
+  const { importDir, grouping } = await importSheet({
+    sheet: sheet.png,
+    sheetPath: "sheets/three.png",
+    tool: "hand",
+    assetId: "mote",
+    profile,
+    importsDir,
+    importId: "imp-atlas",
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  });
+  const confirmed: Grouping = {
+    ...grouping,
+    status: "confirmed",
+    families: [
+      { name: "idle", frames: [1, 2], reason: "idle" },
+      { name: "walk", frames: [3, 4], reason: "walk" },
+      { name: "jump", frames: [5, 6], reason: "jump" },
+    ],
+    unassigned: [],
+  };
+  return { importsDir, targetDir, importDir, confirmed, profile };
+}
+
+test("three families into an atlas-pack target pack onto shared pages in one call, and atlas check passes", async () => {
+  const { importsDir, targetDir, importDir, confirmed, profile } = await threeAtlasFamilies();
+  const { families } = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+  assert.deepEqual(
+    families.map((f) => f.name),
+    ["idle", "walk", "jump"],
+  );
+  const listsAtlas = families.map((f) =>
+    f.result.handoff.some((h) => h.preset === "atlas-pack" && (h.files ?? []).length > 0),
+  );
+  assert.deepEqual(listsAtlas, [false, false, true]);
+  const profilePath = join(importsDir, "profile.json");
+  await writeFile(profilePath, JSON.stringify(profile));
+  const result = await cli([
+    "atlas",
+    "check",
+    "--target",
+    targetDir,
+    "--profile",
+    profilePath,
+    "--json",
+  ]);
+  const doc = JSON.parse(result.stdout);
+  assert.equal(result.code, 0);
+  assert.deepEqual(doc.problems, []);
+  assert.deepEqual(doc.sprites, ["mote-idle", "mote-jump", "mote-walk"]);
+});
+
+test("a family failing after its commit wrote the shared atlas pages lists the families to write again", async () => {
+  const { targetDir, importDir, confirmed } = await threeAtlasFamilies();
+  // jump writes the pages; its preview cannot be written once it is committed.
+  await mkdir(join(importDir, "preview", "jump.png"), { recursive: true });
+  await assert.rejects(writeFamilies({ importDir, grouping: confirmed, targetDir }), (error) => {
+    const left = (error as { unwrittenInAtlas?: { writer: string; families: string[] } })
+      .unwrittenInAtlas;
+    assert.equal(left?.writer, "jump");
+    assert.deepEqual(left?.families, ["idle", "walk"]);
+    return true;
   });
 });
 
