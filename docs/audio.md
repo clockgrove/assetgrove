@@ -66,8 +66,6 @@ The hand-off's provenance (its own file, or the manifest that embeds it) lists t
 - `unmeasured`: the asset ids of the members whose WAV could not be read or decoded (a Git LFS pointer in a clone without `git lfs pull`, say), so their loudness was not judged. `pick` names each in a warning, with the reason.
 - `file`: `{ path, sha256 }` of the set file, `<subject>.variant-set.json` beside the master. Every member's hand-off writes it again, so it holds the other fields above for the whole set handed off so far, whichever member's hand-off an engine starts from; the `members` of an earlier member's own hand-off list the set as it was at that member's pick.
 
-The fields of `output.audio` (the recipe's steps, the requested tempo and the measured figures) stay as they were.
-
 ## Padding and loop points
 
 A lossy encoder adds samples a decoder must drop to play the sound gaplessly:
@@ -100,4 +98,4 @@ No WebAssembly or JavaScript AAC encoder has a licence this repository takes ([d
 
 ## Engines
 
-The Godot pack's `godot:audio` preset reads the same master and writes the same Godot files as before; see [handoff.md](handoff.md#godot).
+The Godot pack's `godot:audio` preset reads the master and writes the Godot files; see [handoff.md](handoff.md#godot).

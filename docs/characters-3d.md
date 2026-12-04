@@ -380,7 +380,7 @@ The provenance records:
 - provider terms;
 - the `outputGrant` combined over every call.
 
-A grant the target cannot accept is refused with exit 7 before anything is written (see [target-profile.md](target-profile.md)). Tripo on paid credits is relabelled to the target's licence. A free-plan grant such as Meshy's CC BY 4.0 ships only when the profile lists it in `acceptedLicenses`, and its credit line is then `{{provenance.outputGrant.attribution}}`.
+A grant the target cannot accept is refused with exit 7 before anything is written (see [target-profile.md](target-profile.md)). Tripo on paid credits is relabelled to the target's licence. A free-plan grant such as a provider's CC BY 4.0 ships only when the profile lists it in `acceptedLicenses`, and its credit line is then `{{provenance.outputGrant.attribution}}`.
 
 ### The profile at pick
 
@@ -431,7 +431,7 @@ A `.glb` can be handed off compressed. Each setting is on its own and off by def
 - **The texture check.** Each texture is decoded and compared with its source by RMSE. One outside `maxRmse` refuses the hand-off (exit 2 `invalid_input`), naming the file and the image, before anything is written.
 - **What stays as it is.** An image no material uses (a look-dev side map embedded with `sideImages: "embedded"`), a side image beside the `.glb` by `uri`, and a material texture that is already KTX2.
 
-Compression happens at hand-off (`pick`, `pick --batch` and an adopted hand edit), after the declared shaping (clip fields, side images). The staged candidate stays uncompressed, so QA, look-dev, detail levels and renders read it as before, and `output.bounds` and each clip's `durationMs` are measured as before, on the same geometry. Changing either setting after staging is a profile difference at pick like any other `model3d` field (`plan_changed`, [The profile at pick](#the-profile-at-pick)).
+Compression happens at hand-off (`pick`, `pick --batch` and an adopted hand edit), after the declared shaping (clip fields, side images). The staged candidate stays uncompressed, so QA, look-dev, detail levels and renders read it as they read the uncompressed file, and `output.bounds` and each clip's `durationMs` are measured on the same geometry. Changing either setting after staging is a profile difference at pick like any other `model3d` field (`plan_changed`, [The profile at pick](#the-profile-at-pick)).
 
 Each compressed `.glb` must pass the Khronos glTF validator and measure the same as the uncompressed file (triangles, texture size, materials, bones, levels and bounds). If not, the hand-off is refused (exit 2), naming the file. The validator (2.0.0-dev.3.10) does not read inside a meshopt-compressed buffer and does not know `KHR_texture_basisu`: it reports both extensions as unsupported and the KTX2 image's `image/ktx2` type as a warning, not an error, which is why the file is also decoded and measured. [Core's model checks](#cores-model-checks) read a compressed `.glb` too: a meshopt file is decoded before measuring, and a KTX2 texture's size is read from its header.
 
