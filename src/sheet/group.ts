@@ -199,6 +199,7 @@ export function checkConfirmed(grouping: unknown, frameIds: number[]): Grouping 
     }
   }
   fillMirrorFacings(g.families as FamilyGroup[]);
+  fillMirrorFields(g.families as FamilyGroup[]);
   return g as Grouping;
 }
 
@@ -240,6 +241,19 @@ function fillMirrorFacings(families: FamilyGroup[]): void {
       family.action = source.action;
       family.facing = mirrorFacing(source.facing);
     }
+  }
+}
+
+/**
+ * Gives each mirror that states no `fields` of its own its source's, so both sides of one
+ * animation hand off with the same target fields (footprint, semantic) unless the author says
+ * otherwise.
+ */
+function fillMirrorFields(families: FamilyGroup[]): void {
+  for (const family of families) {
+    if (family.mirrorOf === undefined || family.fields !== undefined) continue;
+    const source = families.find((g) => g.name === family.mirrorOf);
+    if (source?.fields !== undefined) family.fields = { ...source.fields };
   }
 }
 

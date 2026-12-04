@@ -79,9 +79,16 @@ test("an imported strip's manifest reads the spec's fields and its family's own,
   const right = await manifest("walk-right");
   const left = await manifest("walk-left");
   assert.deepEqual([right.semantic, right.footprint], ["creature", "2x1"]);
-  assert.deepEqual([left.semantic, left.footprint], ["creature", "1x1"]);
+  // A mirror that states no fields of its own takes its source's.
+  assert.deepEqual([left.semantic, left.footprint], ["creature", "2x1"]);
 
   const request = (footprint: string) =>
     writeRequest({ importDir, grouping: grouping(footprint), targetDir: target, jitterBoundPx: 1 });
-  assert.notEqual((await request("2x1")).id, (await request("3x1")).id);
+  const two = await request("2x1");
+  assert.deepEqual(two.details.fields, {
+    "walk-right": { semantic: "creature", footprint: "2x1" },
+    "walk-left": { semantic: "creature", footprint: "2x1" },
+  });
+  assert.deepEqual((two.body as { fields?: unknown }).fields, two.details.fields);
+  assert.notEqual(two.id, (await request("3x1")).id);
 });

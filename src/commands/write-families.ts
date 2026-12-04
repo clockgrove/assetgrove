@@ -58,13 +58,21 @@ export async function writeRequest(options: {
   );
   const rawFamilies = (options.grouping as { families?: unknown } | null)?.families;
   const fieldsByFamily: Record<string, Record<string, unknown>> = {};
-  for (const f of Array.isArray(rawFamilies) ? rawFamilies : []) {
-    const family = f as { name?: unknown; fields?: unknown } | null;
+  const listed = Array.isArray(rawFamilies) ? rawFamilies : [];
+  type Raw = { name?: unknown; fields?: unknown; mirrorOf?: unknown } | null;
+  const objectOf = (v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : undefined;
+  for (const f of listed) {
+    const family = f as Raw;
     if (family === null || typeof family !== "object" || typeof family.name !== "string") continue;
-    const own =
-      family.fields !== null && typeof family.fields === "object" && !Array.isArray(family.fields)
-        ? (family.fields as Record<string, unknown>)
+    // A mirror that states no fields takes its source's, as `checkConfirmed` fills them in.
+    const source =
+      family.fields === undefined && typeof family.mirrorOf === "string"
+        ? (listed.find((g) => (g as Raw)?.name === family.mirrorOf) as Raw)
         : undefined;
+    const own = objectOf(family.fields) ?? objectOf(source?.fields);
     const merged = familyFieldsOf(record, own);
     if (merged !== undefined) fieldsByFamily[family.name] = merged;
   }
