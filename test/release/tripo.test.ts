@@ -167,6 +167,23 @@ test("rig and retarget bodies", async () => {
     spec: "tripo",
     model_version: "v1.0-20240301",
   });
+  // A rig type absent from rigVersions falls back to modelVersion.
+  const fallback = fake({ output: { model: "https://cdn.example/r.glb" } });
+  await provider(fallback).rigModel({
+    model: "tripo",
+    source: "task-0",
+    rigType: "quadruped",
+    providerOptions: {
+      tripo: { modelVersion: "v2.5-20250123", rigVersions: { biped: "v1.0-20240301" } },
+    },
+  });
+  assert.deepEqual(fallback.calls[0]?.body, {
+    type: "animate_rig",
+    original_model_task_id: "task-0",
+    out_format: "glb",
+    rig_type: "quadruped",
+    model_version: "v2.5-20250123",
+  });
   const anim = fake({ output: { base_model: "https://cdn.example/a.glb" } });
   await provider(anim).animateModel({
     model: "tripo",
