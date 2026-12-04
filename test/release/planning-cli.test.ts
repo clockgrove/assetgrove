@@ -300,6 +300,19 @@ test("plan keeps the compiler call's record in its run directory, which the save
   assert.equal(typeof record.model, "string");
 });
 
+test("plan again after its --out file is deleted returns the finished run and writes the saved plan again", async () => {
+  const f = await setup();
+  const runs = join(f.dir, "plan-runs");
+  const first = await cli(["plan", ...f.args, "--runs", runs]);
+  assert.equal(first.code, 0, first.stderr);
+  const saved = JSON.parse(await readFile(f.plan, "utf8"));
+  await rm(f.plan);
+  const again = await cli(["plan", ...f.args, "--runs", runs]);
+  assert.equal(again.code, 0, again.stderr);
+  assert.equal(JSON.parse(again.stdout).reused, true);
+  assert.deepEqual(JSON.parse(await readFile(f.plan, "utf8")), saved);
+});
+
 test("apply re-resolves routes from the settings: a settings route changed since planning exits 2 plan_changed", async () => {
   const f = await setup();
   const planned = await cli(["plan", ...f.args]);

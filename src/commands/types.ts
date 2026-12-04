@@ -166,6 +166,11 @@ export interface CommandSpec<A = Record<string, unknown>> {
    */
   replayFinished?: false;
   /**
+   * Puts back what a finished run left outside its run directory (its effect can be deleted) when
+   * the executor returns that run as it ended (`reused: true`); it makes no provider call.
+   */
+  replayed?(args: A, fields: Record<string, unknown>): Promise<void>;
+  /**
    * An earlier request's confirmation that covers this one (design section 7: apply uses its
    * plan's record while every input hash matches and its forecast is at or under the confirmed
    * one); undefined when none does, and this request asks under its own digest.
