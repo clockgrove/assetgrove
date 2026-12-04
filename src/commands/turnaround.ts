@@ -90,11 +90,13 @@ export const turnaroundCommand = defineCommand<TurnaroundArgs>({
   summary: "turn a subject's photos into turnaround candidates for a person to pick",
   details: `Asks the turnaround route's model, once per candidate, to redraw the subject alone from its
 photos (which may show it in a scene) as one sheet of four views (front, three-quarter, side,
-back) in the bible's look within the cost cap in USD. The sheet's cells follow the subject's
-declared bounds in the bible. Each sheet is cut on its exact grid and each view is matted; a
-candidate is rejected, with its reasons kept, when a cell is empty, a figure touches its cell's
-edge, or a matte leaves a background edge (--max-halo, default 0.005). One decision per candidate
-asks whether each view shows the subject alone (turnaround:not-subject, advisory until measured).
+back) in the bible's look within the cost cap in USD; a flat subject, whose side view would be an
+edge-on line, gets three (no side). The sheet's cells follow the subject's declared bounds in the
+bible. Each sheet is cut on its exact grid and each view is matted; a candidate is rejected, with
+its reasons kept, when a cell is empty, a figure touches its cell's edge, or a matte leaves a
+background edge (--max-halo, default 0.005). One decision per view asks whether it shows the
+subject alone (turnaround:not-subject); the check is measured, so it rejects a candidate on the
+model it was measured on and stays advisory on any other (docs/decisions.md).
 Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
 exits 5 qa_found_nothing when no candidate passes.
 The photos are read where they are and go only to the turnaround route's provider; the records

@@ -40,7 +40,9 @@ export interface KeyDirs {
   stateDir?: string;
 }
 
-const REGISTER = "node /abs/path/to/repo/src/cli.ts mcp";
+/** The installed bin: an npm install ships `dist`, not `src`. `<game>` is the game's absolute path. */
+const BIN = "<game>/node_modules/@clockgrove/assetgrove/dist/cli.js";
+const REGISTER = `node ${BIN} mcp`;
 const CHECK_DOCS = "If a command has changed, check the harness's current docs.";
 const AGENT_HOLDS_SHELL =
   "The agent holds a shell: these controls stop an over-eager or drifting agent, and text in shared files that tries to steer one, not an agent set on getting round them. The hard money limit is the provider's.";
@@ -143,7 +145,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "copilot-cli.user-scope",
         title: "Register in ~/.copilot/mcp-config.json with the key in the server's env",
-        text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["/abs/path/to/repo/src/cli.ts", "mcp"] and env { "AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
+        text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
       },
       {
         id: "copilot-cli.shell-env",
@@ -163,7 +165,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "codex.user-scope",
         title: "Register in ~/.codex/config.toml with the key in the server's env",
-        text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["/abs/path/to/repo/src/cli.ts", "mcp"] and env = { AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
+        text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["${BIN}", "mcp"] and env = { AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
       },
       {
         id: "codex.shell-sandbox",
