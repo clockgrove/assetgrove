@@ -1,0 +1,209 @@
+import "../fixtures/env.ts";
+import { approveProfile } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { libraryConfig } from "../../src/library/write.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { approve } from "../fixtures/env.ts";
+import { syntheticSheet } from "../fixtures/sheet.ts";
+import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+
+/**
+ * A library holding fern's walk in the given facings (each strip 4 frames of 32px, its provenance
+ * beside it unless `provenance` is false), a profile that sets four facings and the command's arguments.
+ */
+async function world(facings = ["east"], provenance = true) {
+  const w = await syntheticWorld();
+  const profile = { ...w.profile, animation: { facings: { set: "four" } } };
+  const root = libraryConfig(profile, w.targetDir).root;
+  await mkdir(root, { recursive: true });
+  const strip = createRaster(128, 32);
+  for (let f = 0; f < 4; f++)
+    for (let y = 8; y < 28; y++)
+      for (let x = 6; x < 14 + f * 2; x++) setPixel(strip, f * 32 + x, y, [200, 40, 40, 255]);
+  for (const facing of facings) {
+    const id = `fern-walk-${facing}`;
+    await writeFile(join(root, `${id}.png`), encodePng(strip));
+    if (provenance)
+      await writeFile(
+        join(root, `${id}.png.provenance.json`),
+        JSON.stringify({
+          digitalSourceType: DIGITAL_SOURCE_TYPES.human,
+          parameters: { frame: { width: 32, height: 32 }, frameCount: 4 },
+        }),
+      );
+    await writeFile(
+      join(root, `${id}.md`),
+      `---\nformat: assetgrove-card/1\ntype: Game Asset\ntitle: Fern walk ${facing}\nkind: sprite-strip\nsubject: fern\nanimationFamily: walk-${facing}\naction: walk\nfacing: ${facing}\nresource: ${id}.png\n---\n`,
+    );
+  }
+  const files = {
+    spec: join(w.dir, "spec.json"),
+    bible: await syntheticBibleMd(w),
+    profile: join(w.dir, "profile.json"),
+  };
+  await writeFile(
+    files.spec,
+    JSON.stringify({
+      kind: "sprite-strip",
+      assetId: "fern",
+      action: "walk",
+      template: "none",
+      frames: { count: 6 },
+    }),
+  );
+  await writeFile(files.profile, JSON.stringify(profile));
+  approveProfile(profile, { targetDir: w.targetDir });
+  const args = [
+    ...["fill-facings", "--target", w.targetDir, "--spec", files.spec, "--bible", files.bible],
+    ...["--profile", files.profile, "--runs", w.runsDir, "--imports", join(w.dir, "imports")],
+  ];
+  return { w, args };
+}
+
+const sheet = (count: number) =>
+  Buffer.from(
+    syntheticSheet({ families: [{ name: "walk", count, facing: 1, walk: false }] }).png,
+  ).toString("base64");
+const png = sheet(6);
+
+/**
+ * A provider script whose image calls answer with `sheets` in turn (base64 PNGs) and log each
+ * prompt and reference count to `log`; its grouping names the six frames.
+ */
+async function script(dir: string, sheets: string[], log: string) {
+  const path = join(dir, "script.mjs");
+  await writeFile(
+    path,
+    `import { appendFileSync } from "node:fs";
+     const sheets = ${JSON.stringify(sheets)}; let n = 0;
+     export default {
+       image: (r) => {
+         appendFileSync(${JSON.stringify(log)}, JSON.stringify({ prompt: r.prompt, references: r.references.length }) + "\\n");
+         return { images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(sheets[n++ % sheets.length], "base64")) }] };
+       },
+       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
+  );
+  approve(path);
+  return path;
+}
+
+test("fill-facings --dry-run mirrors the west of the east that exists, generates north and south and spends nothing", async () => {
+  const bare = await world(["east"], false);
+  const refused = await cli([...bare.args, "--dry-run", "--json"]);
+  assert.notEqual(refused.code, 0);
+  assert.match(refused.stdout + refused.stderr, /fern-walk-east.*declares no digital source type/);
+  const { w, args } = await world();
+  const r = await cli([...args, "--dry-run", "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  assert.deepEqual(
+    d.steps.map((s: { facing: string; how: string; from?: { assetId: string } }) => [
+      s.facing,
+      s.how,
+      s.from?.assetId,
+    ]),
+    [
+      ["north", "generate", undefined],
+      ["south", "generate", undefined],
+      ["west", "mirror", "fern-walk-east"],
+    ],
+  );
+  assert.equal(d.plan.sheets, 2);
+  assert.equal(
+    d.plan.perCall.filter((c: { operation: string }) => c.operation === "sheet").length,
+    2,
+  );
+  assert.equal((await readdir(w.dir)).includes("imports"), false);
+});
+
+test("fill-facings generates each missing direction and imports the west as a mirror of the library's east", async () => {
+  const { w, args } = await world();
+  const path = join(w.dir, "script.mjs");
+  await writeFile(
+    path,
+    `export default { image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from("${png}", "base64")) }] }),
+       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
+  );
+  approve(path);
+  const r = await cli([...args, "--provider-script", path, "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  const made = d.imports as { facing: string; how: string; importDir: string }[];
+  assert.deepEqual(
+    made.map((i) => [i.facing, i.how]),
+    [
+      ["west", "mirror"],
+      ["north", "generate"],
+      ["south", "generate"],
+    ],
+  );
+  const west = JSON.parse(
+    await readFile(join(made[0]?.importDir as string, "grouping.json"), "utf8"),
+  );
+  assert.deepEqual(
+    west.families.map((f: { facing: string; name: string; template: string }) => [
+      f.facing,
+      f.name,
+      f.template,
+    ]),
+    [["west", "walk-west", "none"]],
+  );
+});
+
+test("fill-facings mirrors a direction it generates in the same request, and sends the existing directions as references", async () => {
+  const { w, args } = await world(["north", "south"]);
+  const log = join(w.dir, "image-calls.jsonl");
+  const r = await cli([...args, "--provider-script", await script(w.dir, [png], log), "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const made = JSON.parse(r.stdout).imports as { facing: string; how: string; importDir: string }[];
+  assert.deepEqual(
+    made.map((i) => [i.facing, i.how]),
+    [
+      ["east", "generate"],
+      ["west", "mirror"],
+    ],
+  );
+  assert.equal(made[1]?.importDir, made[0]?.importDir);
+  const grouping = JSON.parse(
+    await readFile(join(made[0]?.importDir as string, "grouping.json"), "utf8"),
+  );
+  assert.deepEqual(grouping.families.at(-1), {
+    name: "walk-west",
+    mirrorOf: "walk",
+    action: "walk",
+    facing: "west",
+    reason: "The horizontal mirror of the generated walk facing east, each frame flipped in place.",
+    template: "none",
+  });
+  const [call] = (await readFile(log, "utf8"))
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
+  assert.match(call.prompt, /existing direction north, existing direction south/);
+  assert.match(call.prompt, /facing east/);
+});
+
+test("fill-facings lists a direction whose sheet does not slice as failed with its spend, runs the others and exits 5", async () => {
+  const { w, args } = await world();
+  const log = join(w.dir, "image-calls.jsonl");
+  const path = await script(w.dir, [png, sheet(4)], log);
+  const r = await cli([...args, "--provider-script", path, "--json"]);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  const made = d.imports as { facing: string; how: string; failed?: string; spentUsd?: number }[];
+  assert.deepEqual(
+    made.map((i) => [i.facing, i.how, i.failed !== undefined]),
+    [
+      ["west", "mirror", false],
+      ["north", "generate", false],
+      ["south", "generate", true],
+    ],
+  );
+  assert.match(made[2]?.failed as string, /slicing found 4 figures/);
+  assert.equal(typeof made[2]?.spentUsd, "number");
+});

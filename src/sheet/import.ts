@@ -136,6 +136,13 @@ export interface ImportedFrame {
   checks: Reason[];
 }
 
+/** The library family a mirrored sheet was flipped from. */
+export interface MirrorSource {
+  assetId: string;
+  facing: Facing;
+  sha256: string;
+}
+
 export interface ImportRecord {
   origin?: import("../origin.ts").OriginRecord;
   digitalSourceType?: DigitalSourceType;
@@ -175,6 +182,12 @@ export interface ImportRecord {
   };
   /** Target fields from an `import --spec` sprite-strip spec; every family written carries them. */
   fields?: Record<string, unknown>;
+  /**
+   * Set by `fill-facings` when the sheet is the horizontal mirror of a library family: that
+   * family's asset id, facing and strip sha256. `writeFamilies` records it in each written family's
+   * provenance (`parameters.mirrorSource`).
+   */
+  mirrorSource?: MirrorSource;
   sheet: SheetSource;
   profile: TargetProfile;
   bibleVersion: string;
@@ -271,6 +284,8 @@ export interface ImportOptions {
   spec?: ImportRecord["spec"];
   /** Target fields every family written carries, from an `import --spec` sprite-strip spec. */
   fields?: Record<string, unknown>;
+  /** The library family the sheet mirrors, recorded as the import's `mirrorSource`. */
+  mirrorSource?: MirrorSource;
   profile: TargetProfile;
   /** The bible's palette backs a palette colour rule that names none; its version is recorded. */
   bible?: { version: string; palette?: string[] };
@@ -533,6 +548,7 @@ export async function importSheet(
     ...(options.judgedTemplates !== undefined && { judgedTemplates: options.judgedTemplates }),
     ...(options.spec !== undefined && { spec: options.spec }),
     ...(options.fields !== undefined && { fields: options.fields }),
+    ...(options.mirrorSource !== undefined && { mirrorSource: options.mirrorSource }),
     sheet: {
       path: options.sheetPath,
       sha256: sheetSha,
@@ -1167,6 +1183,7 @@ export async function writeFamilies(
         style,
         frames: s.frames,
         ...(s.family.mirrorOf !== undefined && { mirrorOf: s.family.mirrorOf }),
+        ...(record.mirrorSource !== undefined && { mirrorSource: record.mirrorSource }),
         familyReason: s.family.reason,
         commonScale: s.family.frame ? 1 : commonScale,
         jitterPx: s.jitterPx,

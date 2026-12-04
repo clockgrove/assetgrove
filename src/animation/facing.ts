@@ -69,6 +69,22 @@ export interface FacingRequirement {
   set: keyof typeof FACING_SETS;
   /** The actions that need every facing of the set; unset, every action a character has a facing of. */
   actions?: string[];
+  /** The facings to generate rather than mirror when a family is filled (`animation.facings.generate`). */
+  generate?: Facing[];
+}
+
+/** Refuses a generate list with a facing the set does not have; returns it typed. */
+export function checkGenerate(
+  where: string,
+  set: keyof typeof FACING_SETS,
+  value: unknown,
+): Facing[] {
+  const facings = FACING_SETS[set] as readonly Facing[];
+  if (!Array.isArray(value) || value.some((f) => !facings.includes(f as Facing)))
+    throw new InputError(
+      `${where} must be a list of facings of the ${set} set: ${facings.join(", ")}`,
+    );
+  return value as Facing[];
 }
 
 /** The profile's facing requirement, validated; undefined when it sets none. */
@@ -77,7 +93,7 @@ export function facingRequirement(
 ): FacingRequirement | undefined {
   const raw = profile.animation?.facings as unknown;
   if (raw === undefined) return undefined;
-  const r = raw as { set?: unknown; actions?: unknown } | null;
+  const r = raw as { set?: unknown; actions?: unknown; generate?: unknown } | null;
   if (
     !r ||
     typeof r !== "object" ||
@@ -92,7 +108,13 @@ export function facingRequirement(
     (!Array.isArray(r.actions) || r.actions.some((a) => typeof a !== "string" || a === ""))
   )
     throw new InputError("animation.facings.actions must be a list of action names");
-  return { set: r.set, ...(r.actions !== undefined && { actions: r.actions as string[] }) };
+  return {
+    set: r.set,
+    ...(r.actions !== undefined && { actions: r.actions as string[] }),
+    ...(r.generate !== undefined && {
+      generate: checkGenerate("animation.facings.generate", r.set, r.generate),
+    }),
+  };
 }
 
 /** One animation family a character has, as a card records it. */

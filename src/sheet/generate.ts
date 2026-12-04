@@ -80,6 +80,13 @@ export interface GenerateSheetOptions {
    * this run's own budgeted caller; the scoring call is part of the reserved estimate.
    */
   identity?: Omit<ImportIdentity, "caller">;
+  /**
+   * Set only by `fill-facings`: the character's existing directions of this action, one frame
+   * each, loaded by the caller with a role such as `existing direction east`, sent after the key
+   * pose and subject references. When set (even empty) the prompt also states the spec's facing;
+   * a plain `generate-sheet` request leaves it unset, so its prompt is unchanged.
+   */
+  directions?: LoadedReference[];
   now?: () => Date;
 }
 
@@ -159,6 +166,26 @@ export function motionLines(
   return lines;
 }
 
+const FACING_GLOSS: Record<string, string> = {
+  north: "away from the viewer, a back view",
+  south: "toward the viewer, a front view",
+  east: "toward the right of the image",
+  west: "toward the left of the image",
+  northeast: "away from the viewer and to the right",
+  southeast: "toward the viewer and to the right",
+  southwest: "toward the viewer and to the left",
+  northwest: "away from the viewer and to the left",
+};
+
+/** The lines a faced spec adds to the sheet prompt; none without a facing. */
+export function facingLines(spec: AssetSpec): string[] {
+  if (spec.facing === undefined) return [];
+  return [
+    `Every frame shows the character facing ${spec.facing} (${FACING_GLOSS[spec.facing] ?? spec.facing}).`,
+    "Keep any one-sided feature (a held item, an eye patch, a one-sided cape) on the same side of the character's body as in the references.",
+  ];
+}
+
 /** The sheet request, composed from the spec and the bible, never typed freehand. */
 export function buildSheetPrompt(
   spec: AssetSpec,
@@ -167,6 +194,8 @@ export function buildSheetPrompt(
   inputs: BibleInputs,
   keyPose: boolean,
   motion: string[] = [],
+  /** Set only for a `fill-facings` direction: the existing directions' roles; adds the facing lines. */
+  directionRoles?: string[],
 ): string {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
@@ -175,6 +204,7 @@ export function buildSheetPrompt(
   const roles = [
     ...(keyPose ? ["approved key pose"] : []),
     ...inputs.subject.map((r) => r.role),
+    ...(directionRoles ?? []),
     "perspective sample",
     "palette swatch",
   ];
@@ -182,6 +212,12 @@ export function buildSheetPrompt(
     `Animation contact sheet for the style bible version ${bible.version}.`,
     description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
     `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as a sprite sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
+    ...(directionRoles ? facingLines(spec) : []),
+    ...(directionRoles && directionRoles.length > 0
+      ? [
+          "The existing directions show the same character from other sides: keep its design, colours, proportions and scale.",
+        ]
+      : []),
     "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
     ...motion,
     `Each frame will be scaled to a ${grid.frame.width}x${grid.frame.height} px game frame, so keep the silhouette readable.`,
@@ -272,6 +308,8 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
     templateRequest(spec),
   );
   const template = choice.template;
+  const directions = options.directions ?? [];
+  const fill = options.directions !== undefined;
   const prompt = withNote(
     buildSheetPrompt(
       spec,
@@ -280,11 +318,12 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
       inputs,
       keyPose.length > 0,
       motionLines(template, options.brief),
+      fill ? directions.map((r) => r.role) : undefined,
     ),
     options.note,
   );
   const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
-  const refs = [...keyPose, ...inputs.subject, inputs.perspective, inputs.palette];
+  const refs = [...keyPose, ...inputs.subject, ...directions, inputs.perspective, inputs.palette];
   // Enforce mode checks the record against its references before the sheet is paid for: a check
   // that cannot run stops here, before any generation spend.
   let recordCheck: IdentityRecordCheck | undefined;
