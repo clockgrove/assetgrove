@@ -1,10 +1,11 @@
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { loadProfile, readJson } from "../inputs.ts";
 import { readConfirmation, writeConfirmation } from "../confirm/records.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
-import { planJobs } from "../planning.ts";
-import type { GenerationBrief } from "../planning.ts";
+import { planJobs, savePlan } from "../planning.ts";
+import type { GenerationBrief, SavedPlan } from "../planning.ts";
 import { planningContext, providerSet, spendLedger } from "../providers/index.ts";
 import {
   DRY_RUN_PROPERTY,
@@ -102,6 +103,8 @@ The saved plan (assetgrove-plan/1) holds operation names, compiled prompts, inpu
 request digest and a hash of the routes, estimates, grants and cap resolved from the developer
 settings; --run-options holds candidates, seed, strictness, exploration and capUsd only;
 a capUsd there lowers the run's cap below caps.runUsd, never raises it.
+The same request again returns the finished run, and writes its saved plan again when the --out
+file is gone.
 Review the saved plan before apply; this command never generates images.`,
   input: {
     type: "object",
@@ -147,6 +150,15 @@ Review the saved plan before apply; this command never generates images.`,
   effect: { readOnly: false, spends: "conditional", writes: "out" },
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
+  async replayed(args, fields) {
+    // The replayed result reports the first run's planPath: write that file, not this
+    // run's --out, which a relative --out from another directory resolves elsewhere.
+    const plan = fields["plan"];
+    const planPath =
+      typeof fields["planPath"] === "string" ? fields["planPath"] : resolve(args.out);
+    if (typeof plan === "object" && plan !== null && !existsSync(planPath))
+      await savePlan(plan as SavedPlan, planPath);
+  },
   async run(args, ctx) {
     if (args.dryRun) {
       const { profile, work, ruleFindings } = await prepare(args, ctx);

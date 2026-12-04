@@ -71,6 +71,7 @@ import {
 import { sha256 } from "./request.ts";
 import { isInside } from "./settings.ts";
 import { renderString, setPath } from "./template.ts";
+import { SharedPages, shareAtlasPages } from "./handoff/shared-pages.ts";
 import { pickProfile } from "./handoff/current-profile.ts";
 import type { CurrentProfile } from "./handoff/current-profile.ts";
 import { acquireLibraryLock } from "./runs/lock.ts";
@@ -676,9 +677,35 @@ export async function prepareTargetWrite(write: TargetWrite): Promise<PreparedTa
 export async function prepareTargetWrites(
   writes: readonly TargetWrite[],
 ): Promise<PreparedTargetWrite[]> {
+  return (await prepareSharedWrites(writes)).prepared;
+}
+
+/**
+ * `prepareTargetWrites`, with the hand-offs into one target sharing their `atlas-pack` pages as
+ * `pick --batch` does (#755, #803): each is prepared reading the earlier ones' atlas files, so the last
+ * packs every sprite. `writer` gives, by hand-off, the one that writes its pages (see `writeOrder`).
+ */
+export async function prepareSharedWrites(
+  writes: readonly TargetWrite[],
+): Promise<{ prepared: PreparedTargetWrite[]; writer: number[] }> {
   const prepared: PreparedTargetWrite[] = [];
-  for (const write of writes) prepared.push(await prepareOne(write));
+  const shared = new SharedPages();
+  for (const write of writes) {
+    const key = resolve(write.targetDir);
+    const overlay = shared.overlay(key);
+    const p = await prepareOne(
+      overlay.size === 0
+        ? write
+        : { ...write, overlay: new Map([...(write.overlay ?? []), ...overlay]) },
+    );
+    shared.add(key, p);
+    prepared.push(p);
+  }
   await runFamilyPresets(prepared);
+  const writer = shareAtlasPages(
+    prepared,
+    prepared.map((p) => resolve(p.targetDir)),
+  );
   if (prepared.length > 1) checkPreparedWrites(prepared);
   for (const item of prepared)
     item.ruleFindings = await checkLibraryRules(
@@ -686,7 +713,7 @@ export async function prepareTargetWrites(
       libraryVersionInput(item),
       item.write.profile.rules,
     );
-  return prepared;
+  return { prepared, writer };
 }
 
 /** The hand-offs of each asset, by target and spec `assetId`, in order. */
