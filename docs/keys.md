@@ -6,9 +6,11 @@ The agent holds a shell. The controls below stop an over-eager or drifting agent
 
 The command line and `NODE_OPTIONS` cannot be defended from inside the process, so a project-scope harness config is code the developer reviews. Register the server at user scope, with the key in the server's `env`, never in the project. The server is the installed bin, `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js`, where `<game>` is the absolute path of the game that installed Assetgrove (an install ships `dist`, not `src`; [testing-hosts.md](testing-hosts.md) runs it from a checkout instead). If a command has changed, check the harness's current docs.
 
-Each step has a stable id, marked `key:<id>`. [testing-hosts.md](testing-hosts.md) uses the same ids, and a test checks they agree. `src/keys.ts` (`keyRecipe`) holds the same recipes.
+Each step has a stable id, marked `key:<id>`, and `init` returns the same steps with your own directories filled in.
 
-`init` lists the adapters of every pack in the settings' `extensions` list with their declared hosts and key variable. A recipe includes them: the Claude Code recipe's provider hosts include a pack adapter's fixed hosts, and each harness's first step names the pack adapters' key variables to put in the server's env beside `AI_GATEWAY_API_KEY`.
+The commands below run the CLI installed in the game repository (`npm install -D --save-exact @clockgrove/assetgrove@<v>`; [quick-start.md](quick-start.md#1-install)): `<game>` is that repository's absolute path.
+
+`init` lists the adapters of every pack in the settings' `extensions` list with their declared hosts and key variable. A recipe includes them: the Claude Code recipe's provider hosts include a pack adapter's fixed hosts, and each harness's first step names the pack adapters' key variables to put in the server's env beside `AI_GATEWAY_API_KEY`. Put every other provider's key you use there the same way: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, and for sound `STABILITY_API_KEY` or `ELEVENLABS_API_KEY`.
 
 ## Claude Code
 
@@ -31,8 +33,8 @@ Each step has a stable id, marked `key:<id>`. [testing-hosts.md](testing-hosts.m
   }
   ```
 
-- `key:claude-code.deny-edit`: deny edits to `<configDir>` and `<stateDir>` in `permissions.deny`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)`. Use the absolute paths of the directories `settings check` reports; `//` marks an absolute path.
-- `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `api.anthropic.com`, `api.openai.com` and `api.tripo3d.ai` out of the sandbox network allowlist.
+- `key:claude-code.deny-edit`: deny edits to `<configDir>` and `<stateDir>` in `permissions.deny`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)`. Use the absolute paths of the directories `npx assetgrove settings path --json` prints (`configDir`, `stateDir`), or copy the rules from `init --json`'s deny rules, which have them filled in; `//` marks an absolute path.
+- `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `api.anthropic.com`, `api.openai.com`, `api.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
 Limits:

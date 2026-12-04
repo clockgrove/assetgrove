@@ -1,16 +1,16 @@
 // The timed quick start (issue #549): runs docs/quick-start.md's shell blocks, in order and as
-// written, in a fresh Godot game repository, against core and the Godot pack installed from their
-// release tarballs, and times them against the bar of a first committed asset in 10 minutes.
+// written, in a fresh Godot game repository, against core installed from its release tarball, and times them against the bar of a first committed asset in 10 minutes.
 //
 //   node scripts/quick-start.ts --release <dir> [--out <timing.json>] [--godot <path>]
 //
-// <dir> holds the tarballs the release packs (clockgrove-assetgrove-<v>.tgz and
-// clockgrove-assetgrove-godot-<v>.tgz). Before the first command the runner does what the doc lists
-// under "You need" and what an operator does outside the repository, untimed: a game repository
-// holding a Godot project, the tarballs in `assetgrove-release/` beside it, and the developer
-// settings (docs/settings.md) at $ASSETGROVE_CONFIG with `headless.operator`, the scripted
-// provider, the Godot pack and the provider script's approval. A doc line ending in
-// `# timed-run: <id>` runs MARKS[id] instead; MARKS is the only place the run and the doc differ.
+// <dir> holds the tarballs the release packs; the run takes core's (clockgrove-assetgrove-<v>.tgz).
+// Before the first command the runner does what the doc lists under "You need" and what an
+// operator does outside the repository, untimed: a game repository holding a Godot project, core's
+// tarball in `assetgrove-release/` beside it, and the developer settings (docs/settings.md) at
+// $ASSETGROVE_CONFIG with `headless.operator`, the scripted provider and the provider script's
+// approval. A doc line ending in `# timed-run: <id>` runs MARKS[id] instead; MARKS is the only
+// place the run and the doc differ. The doc installs from npm; the run's `install` installs the
+// release run's tarball, so it times a release before it is published.
 //
 // The timing (JSON at --out, quick-start-timing.json by default) holds each command's wall time
 // and the time spent inside the scripted provider's calls. The run fails, exit 1, when a command
@@ -48,6 +48,8 @@ export const MARKER = /\s+#\s*timed-run:\s*([a-z][a-z0-9-]*)\s*$/;
  * is the approved provider script; the run sets it.
  */
 export const MARKS: Readonly<Record<string, string>> = {
+  // The doc's npm install, of the tarball this release run packed instead of the registry's.
+  install: "npm install -D --save-exact ../assetgrove-release/clockgrove-assetgrove-*.tgz",
   // No Claude Code here: the run checks that the server command the registration names starts.
   register: 'node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp --help',
   plan: 'npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --provider-script "$ASSETGROVE_QUICK_START_PROVIDER"',
@@ -250,9 +252,7 @@ async function main(): Promise<number> {
   for (const dir of [game, release, home, join(operator, "state")])
     mkdirSync(dir, { recursive: true });
   const core = packageVersion(repo);
-  const pack = packageVersion(join(repo, "packages", "assetgrove-godot"));
-  for (const pkg of [core, pack])
-    copyFileSync(resolve(values.release, tarballName(pkg)), join(release, tarballName(pkg)));
+  copyFileSync(resolve(values.release, tarballName(core)), join(release, tarballName(core)));
 
   const identity = {
     GIT_AUTHOR_NAME: "Quick Start",
@@ -285,8 +285,6 @@ async function main(): Promise<number> {
         stateDir: join(operator, "state"),
         headless: { operator: "ci:quick-start" },
         providers: { scripted: { adapter: "scripted", limit: { kind: "prepaid", usd: 100 } } },
-        extensions: [pack.name],
-        extensionSettings: { [pack.name]: { godot } },
         // The machine's own proxy, if it has one, as an operator would allow it.
         environment: { allow: refusedVariables([], process.env) },
         commands: {
@@ -322,7 +320,7 @@ async function main(): Promise<number> {
     bar: { ms: BAR_MS, what: "the first command of docs/quick-start.md to its git commit" },
     providerWaitMs: 0,
     realProvider: REAL_PROVIDER,
-    versions: { [core.name]: core.version, [pack.name]: pack.version, godot: basename(godot) },
+    versions: { [core.name]: core.version, godot: basename(godot) },
     startedAt: new Date().toISOString(),
     commands: [],
   };

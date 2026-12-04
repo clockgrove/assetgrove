@@ -12,7 +12,7 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
@@ -38,7 +38,7 @@ import {
 } from "./folder.ts";
 import type { LogEntry } from "./folder.ts";
 import { describesUnrecordedEdit } from "./adopt.ts";
-import { holdsMachineIdentity, machineIdentity } from "../machine-identity.ts";
+import { holdsMachineIdentity, leavingPaths, machineIdentity } from "../machine-identity.ts";
 import {
   CREDITS_JSON,
   CREDITS_MD,
@@ -49,7 +49,6 @@ import {
   sameText,
   staleCreditsAssets,
   staleCreditsRows,
-  olderCreditsReport,
   onlyLicenseCountsDiffer,
 } from "./credits.ts";
 import type { CreditsAsset } from "./credits.ts";
@@ -472,6 +471,9 @@ export async function readLibrary(
           problem(path, "provenance_unrecorded");
         }
         if (holdsMachineIdentity(value, identity)) problem(path, "machine_identity");
+        // A source path that climbs out of the target spells the machine's folders (#802).
+        if (leavingPaths(value, dirname(path), resolve(targetDir)).length > 0)
+          problem(path, "path_leaves_target");
       }
       const resource = String(asset.card.parsed.data["resource"]);
       const media = join(asset.dir, resource);
@@ -670,8 +672,8 @@ export async function readLibrary(
 
 /**
  * Compares the committed credits report with the current one. A missing report is to be written
- * (`needsRebuild`), as an older card without `origin` is; one that differs only in layout, one an
- * earlier Assetgrove wrote (`assetgrove-credits/1`) and one whose counts per licence alone differ too.
+ * (`needsRebuild`), as an older card without `origin` is; one that differs only in layout and one
+ * whose counts per licence alone differ too.
  * Otherwise each asset whose entry or row differs is a `credits_stale` problem naming it, and a
  * `credits.report.json` that is not a report is `credits_invalid`. Line endings are not compared.
  */
@@ -696,10 +698,9 @@ async function checkCredits(
     const name = rel(config, file.path);
     if (
       file.actual === undefined ||
-      olderCreditsReport(file.actual, file.path === jsonPath) ||
       onlyLicenseCountsDiffer(file.actual, report, file.path === jsonPath)
     ) {
-      // Missing, written by an earlier Assetgrove, or with counts a merge left short.
+      // Missing, or with counts a merge left short.
       out.needsRebuild.push(name);
       continue;
     }

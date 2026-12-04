@@ -357,9 +357,10 @@ function provenanceOf(
   bible: StyleBible,
   profile: TargetProfile,
   seed: number | undefined,
+  bibleDir: string,
 ): Provenance {
   const unique = <T>(values: T[]) => [...new Set(values)];
-  const licenses = referenceLicenses(bible.referenceLicense, bible.references ?? []);
+  const licenses = referenceLicenses(bible.referenceLicense, bible.references ?? [], bibleDir);
   return {
     generator: generator.kind,
     route: unique(calls.map((c) => c.route)).join(" + "),
@@ -593,6 +594,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           bible,
           profile,
           call.records.some((r) => r.seed !== undefined) ? seed : undefined,
+          options.bibleDir,
         );
         provenance.digitalSourceType = digitalSourceType;
         if (promptPolicy) provenance.promptPolicy = promptPolicy;

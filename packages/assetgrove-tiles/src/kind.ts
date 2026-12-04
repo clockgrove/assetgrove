@@ -1,7 +1,8 @@
 /**
- * The `tiles:terrain` kind: a corner-16 terrain tile set between two named terrains, made as one
- * sheet image (a 4 × 4 grid of `kinds["tiles:terrain"].tileSize` cells, `output.fields.layout`
- * `corner-16`), checked exactly for its grid, its seam classes and each cell's corners.
+ * The `tiles:terrain` kind: a terrain tile set between two named terrains, made as one sheet image
+ * in an autotile layout (`corner-16` by default, a 4 × 4 grid of `kinds["tiles:terrain"].tileSize`
+ * cells), checked exactly for its grid, its seam classes and each cell's corners. The model paints
+ * each terrain's seamless texture; the pack composes the cells from the two (src/compose.ts).
  */
 import { createHash } from "node:crypto";
 import type {
@@ -15,21 +16,27 @@ import type {
   StyleBible,
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
-import {
-  CORNER16_TABLE,
-  CORNER_NAMES,
-  CORNER_SHARE,
-  classMismatches,
-  corner16Grid,
-  readCorners,
-  templateAtlas,
-} from "./corner16.ts";
+import { COMPOSE_VERSION, TRANSITIONS, composeSheet, composedGrid } from "./compose.ts";
+import type { Composition, Transition } from "./compose.ts";
+import { CORNER_NAMES, CORNER_SHARE, classMismatches, readCorners } from "./corner16.ts";
 import { LABELS_OPERATION, generatedSheetLabels } from "./labels.ts";
-import { CORNER16_LAYOUT, autotileOf, cellBox, emptyCells, sheetSize } from "./sheet.ts";
+import {
+  BLOB47_LAYOUT,
+  CORNER16_2X2_LAYOUT,
+  CORNER16_LAYOUT,
+  SIDE16_LAYOUT,
+  autotileOf,
+  cellBox,
+  emptyCells,
+  layoutNamed,
+  parseCellAddress,
+  sheetSize,
+} from "./sheet.ts";
 import type { Pixels, Sheet } from "./sheet.ts";
 
 export const TILES_KIND = "tiles:terrain";
-export const ATLAS_OPERATION = "tiles:atlas";
+export const TEXTURE_OPERATION = "tiles:texture";
+export const COMPOSE_STEP = "tiles:compose";
 export const SEAMS_OPERATION = "tiles:seams";
 export const GRID_CHECK = "tiles:grid";
 export const CLASS_UNIFORMITY_CHECK = "tiles:class-uniformity";
@@ -48,9 +55,20 @@ export interface Terrains {
   upper: string;
 }
 
-/** The flat greys the template reference draws the lower and the upper terrain in. */
-export const TEMPLATE_LOWER = [0x40, 0x40, 0x40, 255] as const;
-export const TEMPLATE_UPPER = [0xc0, 0xc0, 0xc0, 255] as const;
+/** The autotile layouts a `tiles:terrain` set is composed in; the first is the default. */
+export const TERRAIN_LAYOUTS = [
+  CORNER16_LAYOUT,
+  BLOB47_LAYOUT,
+  SIDE16_LAYOUT,
+  CORNER16_2X2_LAYOUT,
+] as const;
+
+/** The sha256 of an image's pixels as core's transform steps record it (`pixelHash`). */
+export const pixelHash = (image: Pixels): string =>
+  createHash("sha256")
+    .update(`rgba8 ${image.width}x${image.height}\n`)
+    .update(image.data)
+    .digest("hex");
 
 /** An error core maps to exit 2 `invalid_input` by its own code. */
 function invalidInput(message: string): Error {
@@ -200,6 +218,8 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     kind: z.string(),
     fields: z.looseObject({
       terrains: z.strictObject({ lower: z.string().min(1), upper: z.string().min(1) }),
+      layout: z.enum(TERRAIN_LAYOUTS).optional(),
+      transition: z.enum(TRANSITIONS).optional(),
     }),
   });
 
@@ -221,34 +241,48 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     return parsed.data;
   }
 
-  function terrainsOf(spec: AssetSpec): Terrains {
+  /** The spec's terrains, layout and transition, the last two defaulted. */
+  function setOf(spec: AssetSpec): { terrains: Terrains; layout: string; transition: Transition } {
     const parsed = specSchema.safeParse(spec);
     if (!parsed.success)
       throw invalidInput(
-        `a ${TILES_KIND} spec names its two terrains as fields.terrains { lower, upper }`,
+        `a ${TILES_KIND} spec names its two terrains as fields.terrains { lower, upper }, and optionally fields.layout (${TERRAIN_LAYOUTS.join(", ")}) and fields.transition (${TRANSITIONS.join(", ")})`,
       );
-    return parsed.data.fields.terrains;
+    const { terrains, layout = CORNER16_LAYOUT, transition = "hard" } = parsed.data.fields;
+    return { terrains, layout, transition };
   }
+  const terrainsOf = (spec: AssetSpec): Terrains => setOf(spec).terrains;
 
-  /** The sheet the kind makes at the profile's tile size. */
-  const sheetOf = (tileSize: number): Sheet => ({
-    layout: CORNER16_LAYOUT,
-    grid: corner16Grid(tileSize),
-  });
+  /** The sheet the kind makes for `spec` at the profile's tile size. */
+  const sheetOf = (spec: AssetSpec, tileSize: number): Sheet => {
+    const { layout } = setOf(spec);
+    return { layout, grid: composedGrid(layout, tileSize) };
+  };
+
+  /** The reason a corner-16 check passes with on a set of another layout. */
+  const otherLayout = (check: string, layout: string): Reason[] => [
+    {
+      check,
+      source: "deterministic",
+      passed: true,
+      reason: `skipped: the set's layout is ${layout}, and ${check} judges the ${CORNER16_LAYOUT} table`,
+    },
+  ];
 
   const styleOf = (profile: TargetProfile, bible: StyleBible) =>
     raster.resolveStyle(profile.style, bible.palette);
 
-  const gridCheck = sheetGridCheck(raster, ({ profile }) =>
-    sheetOf(tilesProfileOf(profile).tileSize),
+  const gridCheck = sheetGridCheck(raster, ({ spec, profile }) =>
+    sheetOf(spec, tilesProfileOf(profile).tileSize),
   );
 
   const classUniformityCheck: KindCheck = {
     name: CLASS_UNIFORMITY_CHECK,
     mode: "exact",
     source: "deterministic",
-    run({ profile, bible, output }: KindCheckInput): Reason[] {
-      const { grid } = sheetOf(tilesProfileOf(profile).tileSize);
+    run({ spec, profile, bible, output }: KindCheckInput): Reason[] {
+      const { layout, grid } = sheetOf(spec, tilesProfileOf(profile).tileSize);
+      if (layout !== CORNER16_LAYOUT) return otherLayout(CLASS_UNIFORMITY_CHECK, layout);
       const base = { check: CLASS_UNIFORMITY_CHECK, source: "deterministic" } as const;
       const { rule } = styleOf(profile, bible).color;
       if (rule !== "palette")
@@ -295,8 +329,9 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     name: CORNERS_CHECK,
     mode: "exact",
     source: "deterministic",
-    run({ profile, output }: KindCheckInput): Reason[] {
-      const { grid } = sheetOf(tilesProfileOf(profile).tileSize);
+    run({ spec, profile, output }: KindCheckInput): Reason[] {
+      const { layout, grid } = sheetOf(spec, tilesProfileOf(profile).tileSize);
+      if (layout !== CORNER16_LAYOUT) return otherLayout(CORNERS_CHECK, layout);
       const base = { check: CORNERS_CHECK, source: "deterministic" } as const;
       const image = raster.decode(output.bytes);
       const { width, height } = sheetSize(grid);
@@ -335,13 +370,19 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     source: "decision",
     async run({ spec, profile, output }, call): Promise<Reason[]> {
       const { tileSize } = tilesProfileOf(profile);
-      const { grid } = sheetOf(tileSize);
+      const { layout, grid } = sheetOf(spec, tileSize);
       const { lower, upper } = terrainsOf(spec);
       const atlas = raster.decode(output.bytes);
-      // Each pure tile (0, all lower; 15, all upper) repeated 2 × 2, side by side.
-      const wrap = raster.create(4 * tileSize, 2 * tileSize);
-      [0, 15].forEach((index, n) => {
-        const tile = raster.crop(atlas, cellBox(grid, CORNER16_TABLE[index]!));
+      // Each pure tile (all lower, then all upper, where the layout has one) repeated 2 × 2, side by side.
+      const pure = [0, 1].flatMap((terrain) => {
+        const tile = autotileOf(layout)?.tiles.find(
+          (t) => t.terrain === terrain && Object.values(t.peering).every((bit) => bit === terrain),
+        );
+        return tile === undefined ? [] : [{ name: terrain === 0 ? lower : upper, cell: tile.cell }];
+      });
+      const wrap = raster.create(2 * pure.length * tileSize, 2 * tileSize);
+      pure.forEach(({ cell }, n) => {
+        const tile = raster.crop(atlas, cellBox(grid, parseCellAddress(cell, grid)!));
         for (let y = 0; y < 2 * tileSize; y++)
           for (let x = 0; x < 2 * tileSize; x++)
             raster.setPixel(
@@ -353,7 +394,7 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
       });
       const { result } = await call.decide(
         SEAMS_OPERATION,
-        `The first image is a corner-16 terrain tile set between ${lower} (lower) and ${upper} (upper): 16 tiles of ${tileSize}px in a 4 × 4 grid. The second shows the pure ${lower} tile and the pure ${upper} tile, each repeated 2 × 2.`,
+        `The first image is a ${layout} terrain tile set between ${lower} (lower) and ${upper} (upper): ${grid.columns * grid.rows} tiles of ${tileSize}px in a ${grid.columns} × ${grid.rows} grid. The second shows ${pure.map(({ name }) => `the pure ${name} tile`).join(" and ")}, ${pure.length > 1 ? "each " : ""}repeated 2 × 2.`,
         [
           reference("atlas", "atlas.png", output.bytes),
           reference("wrap", "wrap.png", raster.encodePng(wrap)),
@@ -383,13 +424,19 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
   return {
     kind: TILES_KIND,
     operations: {
-      [ATLAS_OPERATION]: "image",
+      [TEXTURE_OPERATION]: "image",
       [SEAMS_OPERATION]: "decisions",
       [LABELS_OPERATION]: "vision",
     },
     profileSchema,
     specSchema,
-    checks: [gridCheck, classUniformityCheck, cornersCheck, seamQualityCheck],
+    checks: [
+      gridCheck,
+      classUniformityCheck,
+      cornersCheck,
+      sheetPaletteCheck(raster),
+      seamQualityCheck,
+    ],
     planCandidate(spec, profile, routes) {
       tilesProfileOf(profile);
       terrainsOf(spec);
@@ -398,55 +445,80 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
         if (route === undefined) throw invalidInput(`no route for the ${operation} operation`);
         return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
       };
-      return [plan(ATLAS_OPERATION), plan(SEAMS_OPERATION), plan(LABELS_OPERATION)];
+      // Two texture calls, the lower terrain's then the upper's.
+      return [
+        plan(TEXTURE_OPERATION),
+        plan(TEXTURE_OPERATION),
+        plan(SEAMS_OPERATION),
+        plan(LABELS_OPERATION),
+      ];
     },
     ...generatedSheetLabels(z),
     async generate(ctx) {
       const { tileSize } = tilesProfileOf(ctx.profile);
-      const terrains = terrainsOf(ctx.spec);
+      const { terrains, layout, transition } = setOf(ctx.spec);
       const style = styleOf(ctx.profile, ctx.bible);
-      const sheet = sheetOf(tileSize);
-      const { width, height } = sheetSize(sheet.grid);
-      const template = templateAtlas(
-        flatTexture(tileSize, TEMPLATE_LOWER),
-        flatTexture(tileSize, TEMPLATE_UPPER),
-      );
-      const prompt = context.prompt.withNote(
-        [
-          `A corner-16 terrain tile set between ${terrains.lower} (the lower terrain) and ${terrains.upper} (the upper terrain), as one ${width} × ${height} image: 16 square tiles of ${tileSize}px in a 4 × 4 grid, no gaps, no borders.`,
-          `The reference image is the layout: dark grey marks ${terrains.lower}, light grey marks ${terrains.upper}. Each tile's four corners are ${terrains.lower} or ${terrains.upper} as the reference shows, so tiles placed by their corners join seamlessly.`,
-          `Tile 0 (top left) is all ${terrains.lower} and tile 15 (bottom right) all ${terrains.upper}; each must tile seamlessly with itself.`,
-          `Palette, use only these colours: ${ctx.bible.palette.join(", ")}.`,
-          ...context.prompt.styleNotes(ctx.spec, ctx.bible).map((n) => `Style note: ${n}`),
-        ].join("\n"),
-        ctx.note,
-      );
-      const image = await ctx.call.image(
-        ATLAS_OPERATION,
-        prompt,
-        [reference("layout", "corner-16-template.png", raster.encodePng(template))],
-        ctx.seed,
-      );
-      const source = raster.decode(image.bytes);
-      const scale = Math.min(width / source.width, height / source.height);
-      const fitted = raster.scale(
-        source,
-        scale,
-        { x: (width - source.width * scale) / 2, y: (height - source.height * scale) / 2 },
-        { width, height },
-        style.edges,
-      );
-      const atlas = raster.applyStyle(fitted, style);
+      const sheet = sheetOf(ctx.spec, tileSize);
+      /** One terrain's texture: one call, the image scaled to cover `tileSize` square, centred. */
+      const texture = async (terrain: string) => {
+        const prompt = context.prompt.withNote(
+          [
+            `A seamless, tileable texture of ${terrain} seen from above, for a ${tileSize}px game tile: ${terrain} fills the whole square image, edge to edge, and its left edge continues its right edge and its top edge its bottom edge, so copies placed side by side show no seam.`,
+            "No objects, no border, no frame, no shading toward the edges, no text.",
+            `Palette, use only these colours: ${ctx.bible.palette.join(", ")}.`,
+            ...context.prompt.styleNotes(ctx.spec, ctx.bible).map((n) => `Style note: ${n}`),
+          ].join("\n"),
+          ctx.note,
+        );
+        const image = await ctx.call.image(TEXTURE_OPERATION, prompt, [], ctx.seed);
+        const source = raster.decode(image.bytes);
+        const scale = Math.max(tileSize / source.width, tileSize / source.height);
+        const fitted = raster.scale(
+          source,
+          scale,
+          { x: (tileSize - source.width * scale) / 2, y: (tileSize - source.height * scale) / 2 },
+          { width: tileSize, height: tileSize },
+          style.edges,
+        );
+        return { prompt, fitted };
+      };
+      const lower = await texture(terrains.lower);
+      const upper = await texture(terrains.upper);
+      const composition: Composition = { layout, transition, seed: ctx.seed };
+      const atlas = raster.applyStyle(composeSheet(lower.fitted, upper.fitted, composition), style);
+      const autotile = autotileOf(layout);
       return {
         output: {
           mediaType: "image/png",
           extension: "png",
           bytes: raster.encodePng(atlas),
-          fields: { ...sheet, terrains, autotile: autotileOf(CORNER16_LAYOUT) },
+          fields: { ...sheet, terrains, autotile },
         },
         qa: { passed: true, reasons: [] },
-        prompt,
-        parameters: { ...sheet, terrains },
+        prompt: `${lower.prompt}\n\n${upper.prompt}`,
+        parameters: { ...sheet, terrains, transition },
+        // The record to compose the sheet again: the two textures (written beside the candidate),
+        // every composition parameter and the style applied after it.
+        steps: [
+          {
+            op: COMPOSE_STEP,
+            params: {
+              ...composition,
+              tileSize,
+              grid: sheet.grid,
+              masks: { mode: autotile!.mode, rows: layoutNamed(layout)!.autotile!.rows },
+              textures: { lower: "lower.png", upper: "upper.png" },
+              style,
+            },
+            engine: { name: "@clockgrove/assetgrove-tiles compose", version: COMPOSE_VERSION },
+            inputs: [pixelHash(lower.fitted), pixelHash(upper.fitted)],
+            outputs: [pixelHash(atlas)],
+          },
+        ],
+        artifacts: [
+          { name: "lower.png", bytes: raster.encodePng(lower.fitted) },
+          { name: "upper.png", bytes: raster.encodePng(upper.fitted) },
+        ],
       };
     },
   };

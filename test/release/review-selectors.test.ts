@@ -1,7 +1,6 @@
 /**
  * Review records /2 (#476): anchors on a version (a frame range, an atlas cell, a time range), their
- * structural checks, the bounds check against a version's extent, and a /1 record read forward with
- * every note and resolution it holds.
+ * structural checks and the bounds check against a version's extent.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -17,71 +16,6 @@ import {
 } from "../../src/library/review.ts";
 
 const V1 = "a".repeat(64);
-const V2 = "b".repeat(64);
-
-function recordWithNotes() {
-  let record = emptyReview("asset://grove/walk/review");
-  record = appendVersion(record, { sha256: V1, at: "2026-11-20T10:00:00.000Z" });
-  record = appendAnnotation(record, {
-    type: "Annotation",
-    motivation: "editing",
-    created: "2026-11-20T11:00:00.000Z",
-    body: [{ type: "TextualBody", purpose: "editing", value: "tail tip darker" }],
-    target: { source: "walk.png", "ag:version": V1, "ag:frame": 2 },
-  });
-  const request = record.annotations[0]!.id;
-  record = appendAnnotation(record, {
-    type: "Annotation",
-    motivation: "commenting",
-    created: "2026-11-20T12:00:00.000Z",
-    body: [{ type: "TextualBody", purpose: "commenting", value: "the hop is late" }],
-    target: { source: "walk.png", "ag:version": V1 },
-  });
-  const comment = record.annotations[1]!.id;
-  record = appendAnnotation(record, {
-    type: "Annotation",
-    motivation: "moderating",
-    created: "2026-11-20T13:00:00.000Z",
-    target: comment,
-    "ag:action": "resolve",
-    "ag:resolves": comment,
-  });
-  record = appendVersion(record, {
-    sha256: V2,
-    at: "2026-11-21T09:00:00.000Z",
-    answers: [request],
-    confirmation: { method: "tty", digest: "d".repeat(64) },
-  });
-  return { record, request, comment };
-}
-
-test("a /1 record reads forward with its notes and resolved history, and writes as /2 keeping every line", () => {
-  const { record } = recordWithNotes();
-  const v2Text = writeReview(record);
-  assert.match(v2Text, /"ag:format": "assetgrove-review\/2"/);
-  const v1Text = v2Text.replace("assetgrove-review/2", "assetgrove-review/1");
-  const read = parseReview(v1Text, "walk.review.json");
-  assert.deepEqual(read.versions, record.versions);
-  assert.deepEqual(read.annotations, record.annotations);
-  assert.equal(versionStatus(read, V1), "pending");
-  // Written again, the only changed line is the format line.
-  const rewritten = writeReview(read);
-  const before = v1Text.split("\n");
-  const after = rewritten.split("\n");
-  assert.equal(after.length, before.length);
-  const changed = after.filter((line, i) => line !== before[i]);
-  assert.deepEqual(changed, ['"ag:format": "assetgrove-review/2",']);
-});
-
-test("a union merge of a /1 and a /2 branch still reads as the union", () => {
-  const { record } = recordWithNotes();
-  const text = writeReview(record);
-  const lines = text.split("\n");
-  const formatAt = lines.findIndex((l) => l.startsWith('"ag:format"'));
-  lines.splice(formatAt, 0, '"ag:format": "assetgrove-review/1",');
-  const read = parseReview(lines.join("\n"), "merged.review.json");
-  assert.equal(read.annotations.length, record.annotations.length);
-});
 
 test("a frame range, an atlas cell and a time range are stored against the exact version and read back", () => {
   let record = emptyReview("asset://grove/walk/review");

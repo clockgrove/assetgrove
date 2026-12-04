@@ -61,16 +61,21 @@ function encoded(width: number, height: number, mark?: [number, number]): Uint8A
 
 const b64 = (bytes: Uint8Array) => JSON.stringify(Buffer.from(bytes).toString("base64"));
 
-/** A script answering the generation (no mask) with the atlas and the edit (the masked edit) with `edited`. */
+/**
+ * A script answering the two texture calls (no mask) with the lower and the upper terrain in turn,
+ * and the edit (the masked edit) with `edited`.
+ */
 function writeScript(name: string, edited: Uint8Array): string {
   const path = join(project.dir, `${name}.mjs`);
+  const textures = [LOWER, UPPER].map((rgba) => b64(raster.encodePng(texture(rgba))));
   writeFileSync(
     path,
-    `const generated = Buffer.from(${b64(encoded(32, 32))}, "base64");
+    `const textures = [${textures.join(", ")}].map((b) => Buffer.from(b, "base64"));
+let calls = 0;
 const edited = Buffer.from(${b64(edited)}, "base64");
 export default {
   image: (request) => ({
-    images: [{ mediaType: "image/png", bytes: request.mask ? edited : generated }],
+    images: [{ mediaType: "image/png", bytes: request.mask ? edited : textures[calls++ % 2] }],
   }),
   vision: () => ({ text: "{}" }),
   decide: () => ({ answer: { type: "boolean", probability: 0.9 } }),
@@ -180,6 +185,7 @@ test("an edited tile that keeps the atlas passes the exact checks", async () => 
         true,
         "every cell's corners are its corner-16 table entry's (U upper, L lower, each read at a share of 0.7 or more)",
       ],
+      ["tiles:palette", true, "every pixel at alpha 1 or above is one of the 4 palette colours"],
     ],
   );
 });

@@ -1,14 +1,14 @@
 # @clockgrove/assetgrove-icons
 
-The icons pack for Assetgrove: one icon per asset, at one size, checked against the backgrounds it will sit on.
-
-## Extension API
-
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `icons`, the kind `icons:family` with its operations `icons:still` and `icons:identify` and its two checks.
+The icons pack for Assetgrove: one icon per asset, at one size, checked against the backgrounds it will sit on. To use it, install it, list it in the developer settings, add a `kinds["icons:family"]` block to the target profile with the icon `size` and the `backgrounds`, then describe each icon as an `icons:family` asset and generate it as for any asset. The exact `icons:boundary-contrast` check filters an icon that does not stand out from a background.
 
 ## Install
 
-Install it beside core and list it in the developer settings:
+```sh
+npm install -D @clockgrove/assetgrove-icons@<v>
+```
+
+`<v>` is the version on npm, the same as `@clockgrove/assetgrove`. Then list the pack under `extensions` in the developer settings:
 
 ```json
 { "extensions": ["@clockgrove/assetgrove-icons"] }
@@ -73,8 +73,8 @@ A model check, advisory. For each background it makes one boolean decision (oper
 There is no new check. Audit the family as a folder:
 
 ```sh
-assetgrove audit asset://<game>/by-subject/<family>/
-assetgrove audit asset://<game>/by-subject/<family>/ --dry-run
+npx assetgrove audit asset://<game>/by-subject/<family>/
+npx assetgrove audit asset://<game>/by-subject/<family>/ --dry-run
 ```
 
 The audit scores each member's style against the bible and the other members, and reports the spread and the set-consistency bar. `--dry-run` prints the forecast.
@@ -82,6 +82,10 @@ The audit scores each member's style against the bible and the other members, an
 ## Routing
 
 Settings `routes["icons:still"]` and `routes["icons:identify"]` choose the route. Without them the roles `image` and `decisions` do.
+
+## Extension API
+
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `icons`, the kind `icons:family` with its operations `icons:still` and `icons:identify` and its two checks.
 
 ## Limits
 

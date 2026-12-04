@@ -285,6 +285,32 @@ test("a check on an empty library, a hand-edited resource and a deleted provenan
   assert.equal((await l.lib("check")).code, 0);
 });
 
+test("check reports an earlier review record and credits report instead of reading them forward, and rebuild rewrites only the credits report (#799)", async () => {
+  const l = await library(["lantern"]);
+  const review = join(dir(l), "lantern.review.json");
+  const reviewText = await text(review);
+  await writeFile(review, reviewText.replace('"assetgrove-review/2"', '"assetgrove-review/1"'));
+  const found = (await readdir(l.target, { recursive: true })).find((f) =>
+    f.endsWith("credits.report.json"),
+  );
+  assert.ok(found);
+  const credits = join(l.target, found);
+  const report = JSON.parse(await text(credits)) as Doc;
+  await writeFile(credits, JSON.stringify({ ...report, format: "assetgrove-credits/1" }));
+  const bad = await l.lib("check");
+  assert.equal(bad.code, 6, bad.stdout + bad.stderr);
+  assert.deepEqual(
+    doc(bad)["error"].problems.map((p: Doc) => [p.file, p.code]),
+    [
+      ["lantern.review.json", "review_invalid"],
+      ["credits.report.json", "credits_invalid"],
+    ],
+  );
+  await l.lib("rebuild");
+  assert.equal(JSON.parse(await text(credits)).format, "assetgrove-credits/2");
+  assert.match(await text(review), /"assetgrove-review\/1"/);
+});
+
 test("drift refuses a style bible that cannot be read", async () => {
   const l = await library(["lantern"]);
   const drift = await l.lib("drift", "--bible", join(l.world.dir, "absent.json"));

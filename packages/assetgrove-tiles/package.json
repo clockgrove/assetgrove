@@ -1,7 +1,7 @@
 {
   "name": "@clockgrove/assetgrove-tiles",
   "version": "0.3.5",
-  "description": "Terrain tile sets for Assetgrove: corner-16 sets between two terrains as one sheet, with exact grid and seam-class checks, and imported sheets in the corner-16, blob-47, side-16 and corner-16-2x2 autotile layouts.",
+  "description": "Terrain tile sets for Assetgrove: sets between two terrains composed from two generated textures in the corner-16, blob-47, side-16 and corner-16-2x2 layouts, with exact grid, corner and seam-class checks, and imported sheets in the corner-16, blob-47, side-16 and corner-16-2x2 autotile layouts.",
   "keywords": [
     "assetgrove",
     "tiles",

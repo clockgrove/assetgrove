@@ -398,26 +398,3 @@ test("an asset declared with a source type and no origin record lists what it wa
   const none = creditsAsset(root, root, "x", { origin: { kind: "unknown" } });
   assert.equal(none.sourceType, null);
 });
-
-test("library check rewrites a report in the format v0.3.1 wrote", async () => {
-  const t = await target();
-  await t.handOff("idle", "walk-right");
-  const { json } = await t.read();
-  await writeFile(
-    join(t.root, "assets", "credits.report.json"),
-    JSON.stringify({
-      format: "assetgrove-credits/1",
-      game: json.game,
-      credits: [],
-      assets: [],
-    }),
-  );
-  await writeFile(
-    join(t.root, "assets", "credits.report.md"),
-    "| Asset | Origin | Provider or supplier | Licence | Terms | Attribution | Storage |\n",
-  );
-  assert.deepEqual(await check(t), {
-    problems: [],
-    needsRebuild: ["credits.report.json", "credits.report.md"],
-  });
-});

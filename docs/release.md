@@ -20,7 +20,7 @@ The workflow is dispatched by hand on `main`; nothing triggers it otherwise.
 - **verify** installs and runs each tarball on Linux, macOS and Windows with `ASSETGROVE_TEST_TARBALL=<tgz> node --test test/package.test.ts` in the package's directory, the tarball downloaded into its `out/`: core's test reads the variable, a pack's reads `out/`.
 - **publish** runs only when the dispatch asks to publish, once for each package on the list that is already on the registry. It needs the `npm-release` environment, whose only reviewer is the owner (GitHub's mobile app shows the approval request), and publishes the verified tarball through npm trusted publishing: each package on npmjs.com trusts this repository's `release.yml` in the `npm-release` environment, so the run publishes with its own OIDC identity, npm adds provenance, and no npm token exists.
 
-- **quick-start** times [the quick start](#the-timed-quick-start) from core's and the Godot pack's tarballs, on every run.
+- **quick-start** times [the quick start](#the-timed-quick-start) from core's tarball, on every run.
 
 ## GitHub Releases
 
@@ -30,7 +30,7 @@ Every version is published to npm and gets a GitHub Release, tagged `v<version>`
 
 ### A 0.x release
 
-1. On `main`, raise `version` in every `package.json` (core's and each pack's) to the new version, and each pack's peer range on core to `^<version>`, the example pack's (`examples/assetgrove-local-style`) too when the minor version changes. Update the tarball names in [quick-start.md](quick-start.md) and [launch-guide.md](launch-guide.md) to match, since the timed quick start runs them as written.
+1. On `main`, raise `version` in every `package.json` (core's and each pack's) to the new version, and each pack's peer range on core to `^<version>`, the example pack's (`examples/assetgrove-local-style`) too when the minor version changes.
 2. Dispatch `release.yml` with publish: `gh workflow run release.yml -f publish=true`. Once **verify** and the release suite pass, **publish** waits for the owner's approval in the `npm-release` environment, then publishes each tarball.
 3. When the run succeeds, dispatch the Release: `gh workflow run github-release.yml -f run_id=<its run id>`.
 
@@ -123,8 +123,19 @@ A synthetic example, with every bar met:
 
 ## The timed quick start
 
-The bar is a first committed asset in 10 minutes ([PRD.md](PRD.md#success-measures-and-the-10-exit)), and it is measured, not estimated. The workflow `quick-start.yml` runs on every run of `release.yml` (its job **quick-start**), and on its own when dispatched. On a clean Linux runner it packs core and the Godot pack with `pnpm pack`, as **pack** does, puts Godot 4.7.2 on `PATH`, and runs `node scripts/quick-start.ts --release <tarballs>`. That script lays out what [quick-start.md](quick-start.md) lists under "You need": a fresh home folder, a Godot game repository and the tarballs in `assetgrove-release/` beside it. As the operator, outside the repository, it writes the developer settings `ASSETGROVE_CONFIG` names, with `headless.operator`, the scripted provider, the Godot pack and the approval of its provider script (`scripts/quick-start-provider.mjs`). Then it runs every line of the quick start's shell blocks in order, as written, in the game repository, from the `npm install` of the tarballs through `pick`, the commit and Godot's headless import. A line ending in `# timed-run: <id>` (one that needs a key, Claude Code or a run id) runs its scripted equivalent, `MARKS[id]` in `scripts/quick-start.ts`, instead. That list is the only place the run and the doc differ: a marker with no entry, or an entry no line carries, fails the run, and `test/release/quick-start.test.ts` checks both in the release suite.
+The bar is a first committed asset in 10 minutes ([PRD.md](PRD.md#success-measures-and-the-10-exit)), and it is measured, not estimated. The workflow `quick-start.yml` runs on every run of `release.yml` (its job **quick-start**), and on its own when dispatched. On a clean Linux runner it packs core and the Godot pack with `pnpm pack`, as **pack** does, puts Godot 4.7.2 on `PATH`, and runs `node scripts/quick-start.ts --release <tarballs>`. That script lays out what [quick-start.md](quick-start.md) lists under "You need": a fresh home folder, a Godot game repository and core's tarball in `assetgrove-release/` beside it. As the operator, outside the repository, it writes the developer settings `ASSETGROVE_CONFIG` names, with `headless.operator`, the scripted provider and the approval of its provider script (`scripts/quick-start-provider.mjs`). Then it runs every line of the quick start's shell blocks in order, in the game repository, from the install through `pick`, Godot's headless import and the commit. A line ending in `# timed-run: <id>` runs its scripted equivalent, `MARKS[id]` in `scripts/quick-start.ts`, instead: the npm install (`install`), which installs core's tarball from `assetgrove-release/` so the run times a release before it is published, and the lines that need a key, Claude Code or a run id (`register`, `plan`, `apply`, `pick`). That list is the only place the run and the doc differ: a marker with no entry, or an entry no line carries, fails the run, and `test/release/quick-start.test.ts` checks both in the release suite. The quick start's key step ids are those of the Claude Code recipe (`keyRecipe("claude-code")` in `src/keys.ts`), and `test/release/keys.test.ts` checks that they match.
 
 The job fails when a command exits non-zero or prints a Godot error line, or when the first command to the commit takes more than 10 minutes.
 
 **Where to read the timing:** the artifact `quick-start-timing` of the release run (or of a dispatched `quick-start.yml` run) holds `quick-start-timing.json`. In it, `toCommitMs` is the wall time from the first command to the commit, measured against `bar.ms` (600000). `providerWaitMs` and `providerShare` are the time spent waiting on the provider inside that span and its share. `commands` lists each command with its own time, its provider time, its exit code and, for a marked line, the scripted command that ran. `passed` and `failure` give the verdict. The run summary prints the same line. The run uses the scripted provider, so its provider wait is near zero. A real provider's generation time is reported beside the bar, not in it (`realProvider`).
+
+### A release's tarballs, before npm has them
+
+To try a release's files before they are on npm, as the timed run does, install the tarballs of its [GitHub release](https://github.com/clockgrove/assetgrove/releases) rather than the registry's. In a folder beside the game repository, download them with their `.sha256` files and check each (`sha256sum -c`, or `shasum -a 256 -c` on macOS):
+
+```sh
+gh release download v<v> --repo clockgrove/assetgrove --pattern 'clockgrove-assetgrove-<v>.tgz*' --pattern 'clockgrove-assetgrove-godot-<v>.tgz*'
+sha256sum -c clockgrove-assetgrove-<v>.tgz.sha256 clockgrove-assetgrove-godot-<v>.tgz.sha256
+```
+
+Then, in the game repository, `npm install -D ../<folder>/clockgrove-assetgrove-<v>.tgz ../<folder>/clockgrove-assetgrove-godot-<v>.tgz`. This records a `file:../…` dependency in `package.json` that resolves on this machine only: use it for a trial, and install from npm before committing.
