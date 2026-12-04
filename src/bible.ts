@@ -8,7 +8,13 @@ import { homeDir } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine, readFormat } from "./formats.ts";
 import { refuseSettingsBlocks } from "./shared-settings.ts";
-import type { BibleReference, ReferenceLicense, SubjectBounds, SubjectKind } from "./types.ts";
+import type {
+  BibleReference,
+  ReferenceLicense,
+  StyleReferenceEntry,
+  SubjectBounds,
+  SubjectKind,
+} from "./types.ts";
 import { SUBJECT_KINDS } from "./types.ts";
 
 /** The kinds of Markdown bible a file can be: the project's BIBLE.md or a style preset. */
@@ -73,6 +79,8 @@ export interface ArtBible {
    * (`kind`, a character when unset) and its declared size (`bounds`), both optional.
    */
   subjects?: Record<string, { description: string; kind?: SubjectKind; bounds?: SubjectBounds }>;
+  /** The game's approved art that may steer generation as style references. */
+  styleReferences?: StyleReferenceEntry[];
   [section: string]: unknown;
 }
 export interface BibleDocument {
@@ -434,6 +442,28 @@ export function validateBible(input: unknown): ArtBible {
       if (anchor["look"] !== undefined && !Object.hasOwn(looks, anchor["look"] as string))
         throw new InputError(`anchor ${anchor["path"]} names undeclared look ${anchor["look"]}`);
     }
+  }
+  if (b["styleReferences"] !== undefined) {
+    if (!Array.isArray(b["styleReferences"]))
+      throw new InputError("styleReferences must be an array");
+    const positive = new Set((anchors["positive"] as Obj[]).map((x) => x["path"]));
+    b["styleReferences"].forEach((value, i) => {
+      const label = `styleReferences[${i}]`;
+      const entry = object(value, label);
+      if ((entry["anchor"] === undefined) === (entry["asset"] === undefined))
+        throw new InputError(`${label} needs exactly one of anchor and asset`);
+      if (entry["anchor"] !== undefined) {
+        text(entry["anchor"], `${label}.anchor`);
+        if (!positive.has(entry["anchor"]))
+          throw new InputError(
+            `${label}.anchor ${entry["anchor"]} is not a listed positive anchor`,
+          );
+      } else text(entry["asset"], `${label}.asset`);
+      choice(entry["rights"], ["own", "licensed"], `${label}.rights`);
+      if (entry["kind"] !== undefined) text(entry["kind"], `${label}.kind`);
+      if (entry["look"] !== undefined && !Object.hasOwn(looks, entry["look"] as string))
+        throw new InputError(`${label} names undeclared look ${entry["look"]}`);
+    });
   }
   choice(b["colorRule"], ["full", "palette"], "colorRule");
   if (b["perspective"] !== undefined) text(b["perspective"], "perspective");

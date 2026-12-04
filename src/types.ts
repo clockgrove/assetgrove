@@ -70,6 +70,35 @@ export interface AssetSpec {
   tierClass?: string;
 }
 
+/** Whether the developer marks art as theirs (`own`) or licensed for use as a generation reference (`licensed`). */
+export type StyleReferenceRights = "own" | "licensed";
+
+/** One BIBLE.md `styleReferences` entry. */
+export interface StyleReferenceEntry {
+  /** Path of a listed positive anchor. Exactly one of `anchor` and `asset`. */
+  anchor?: string;
+  /** A library asset id. Exactly one of `anchor` and `asset`. */
+  asset?: string;
+  /** The developer's mark that the art is theirs or licensed for use as a generation reference. */
+  rights: StyleReferenceRights;
+  /** An asset kind such as `still`, or a subject kind such as `character`. */
+  kind?: string;
+  /** A declared look; the entry is then sent only for that look. */
+  look?: string;
+}
+
+/** A style reference of a bible: the game's approved art that steers generation. */
+export interface StyleReference {
+  source: "anchor" | "asset";
+  /** anchor: path relative to the bible; asset: the library asset id */
+  ref: string;
+  rights: StyleReferenceRights;
+  kind?: string;
+  look?: string;
+  /** anchor only: its licence, from the anchor or the bible's referenceLicense. */
+  license?: string;
+}
+
 export interface BibleReference {
   /** Path relative to the bible file. */
   path: string;
@@ -133,6 +162,8 @@ export interface StyleBible {
   /** How the perspective sample's view is described, for example `isometric, three-quarter view`. */
   perspectiveDescription?: string;
   subjects?: Record<string, StyleSubject>;
+  /** The game's approved art the bible marks as usable style references. */
+  styleReferences?: StyleReference[];
   mood?: string[];
   /** Style notes for every asset. */
   notes?: string[];
@@ -309,6 +340,8 @@ export interface CallRecord {
   prompt: string;
   parameters: Record<string, unknown>;
   referenceHashes: string[];
+  /** The style references this call sent, in order; absent when none. */
+  styleReferences?: Array<{ role: string; path: string; sha256: string }>;
   seed?: number;
   requestId: string;
   /** `provider` when the gateway reported the ID; `local` when Assetgrove had to generate one. */
