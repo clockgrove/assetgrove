@@ -28,7 +28,7 @@ Outputs are named after the source file. `slice` adds `-f001`, `-f002` and so on
 | `trim`        | each  | Cuts to the box of pixels whose alpha is at or above `threshold` (default: the style profile's threshold), keeping `margin` px.                                                                                                                                                                                                                                                                                                                                                               |
 | `pad`         | each  | Adds transparent `top`, `right`, `bottom` and `left` px.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `scale`       | each  | Resamples by exactly one of `factor`, `width` or `height` (the aspect is kept). `filter` defaults to the style's edges: `crisp` (nearest neighbour) or `antialiased` (premultiplied).                                                                                                                                                                                                                                                                                                         |
-| `slice`       | each  | Splits a sheet into figures, dropping labels, specks and background. Takes `grid`, `components`, `tolerance`, `labelFraction` and `padding`, as the sheet import does.                                                                                                                                                                                                                                                                                                                        |
+| `slice`       | each  | Splits a sheet into figures, dropping labels, specks and background. Takes `grid`, `count`, `components`, `tolerance`, `labelFraction`, `padding` and `blobs`, as the sheet import does.                                                                                                                                                                                                                                                                                                      |
 | `matte`       | each  | Removes the background to the style profile, unmixing a soft edge band and removing halo and fringe. It runs the halo and leftover-background checks (`maxHaloFraction`). A sliced figure is matted with its slice mask and cell background, and the step's `report.figure` records their hash. Any other image (not sliced, or changed since) is matted whole: every pixel farther than `sliceTolerance` from its border colour is kept, so no small or detached part is dropped as a label. |
 | `apply-style` | each  | Re-applies the style's binary alpha and palette snap, and clears the colour of transparent pixels.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `register`    | all   | Puts every image into one `frame` size (default: the profile's frames), with its feet baseline and its pin point on `anchor` (default: the bottom centre) at one common scale. `pins` gives one pin per image: `center` (the centre of mass, the default) or `footprint` (the centre of the pixels in the bottom 10% of the figure's height). `families` normalises scale within each family. The jitter is measured at each image's pin and recorded per image.                              |
@@ -152,7 +152,7 @@ path alone, because a new signature is not byte-stable. `deliver --preview` does
 the sidecar already at the destination.
 
 This workflow accepts deterministic raster and audio operations; material,
-model-assisted and external-tool operations remain available through their existing commands.
+model-assisted and external-tool operations run through their own commands.
 It writes build files only and does not select, approve or add a library version.
 
 ## Delivery sets from exact library versions
@@ -231,8 +231,7 @@ anything.
 `--preview` and `--draft` report the same `policy` findings but never refuse on them (the other
 problems still refuse). Neither is a release: the result's `release` is true only for a release
 delivery that passed and was written. A draft writes the delivery like a release does, and its
-`delivery.json` carries `"draft": true`; a release manifest has no `draft` member, so it is
-unchanged. The human output ends with the verdict: `release delivery: every release check passed`,
+`delivery.json` carries `"draft": true`; a release manifest has no `draft` member. The human output ends with the verdict: `release delivery: every release check passed`,
 or, for a preview or a draft, `not a release` with each failed check.
 
 ## Provenance
@@ -272,7 +271,7 @@ The metadata adapter also supports JSON glTF through [Khronos `KHR_xmp_json_ld`]
 
 ### Signed Content Credentials
 
-Digital Source Type is an unsigned disclosure. Hand-off adds a signed C2PA manifest to every PNG, JPEG and WebP it writes ([disclosure.md](disclosure.md#content-credentials)); transformation steps themselves do not sign. glTF, GLB and KTX2 keep the XMP mark only.
+Digital Source Type is an unsigned disclosure. Hand-off adds a signed C2PA manifest to every PNG, JPEG, WebP, WAV and M4A it writes, and a `.c2pa` sidecar beside an Ogg ([disclosure.md](disclosure.md#content-credentials)); transformation steps themselves do not sign. glTF, GLB and KTX2 keep the XMP mark only.
 
 ## Engines
 
