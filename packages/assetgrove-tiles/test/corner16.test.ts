@@ -108,3 +108,10 @@ test("at the corner share, the labelled set's correct sheets pass and its swappe
     assert.deepEqual(failing, wrong, name);
   }
 });
+
+test("a sheet drawn with the two terrains reversed everywhere is not caught: it reads as in table order", () => {
+  // The terrains are read from the sheet, so the one tile 0 holds is the lower, whichever the spec
+  // named: a wholly inverted sheet matches every entry.
+  const inverted = templateAtlas(flatTexture(8, UPPER), flatTexture(8, LOWER));
+  assert.equal(readCorners(inverted, GRID).filter((cell) => !cell.matches).length, 0);
+});
