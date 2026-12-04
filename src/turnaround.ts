@@ -824,6 +824,7 @@ async function commitTurnaroundPick(
     palette: existing?.palette ?? biblePalette(data),
     ...(existing?.kind !== undefined && { kind: existing.kind }),
     ...(existing?.bounds !== undefined && { bounds: existing.bounds }),
+    ...(existing?.sidedFeatures !== undefined && { sidedFeatures: existing.sidedFeatures }),
   };
   data.identities[subject] = lock;
   if (data.referenceLicense === undefined) data.referenceLicense = "NOASSERTION";

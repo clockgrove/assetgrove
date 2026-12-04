@@ -70,7 +70,7 @@ The [prompt policy](prompt-policy.md) runs on the request's text, as on every pa
 It then rewrites the bible's front matter (YAML comments there are not kept):
 
 - one positive anchor per view, with `role: turnaround <view>`, `subject`, `view` (`front`, `three-quarter`, `left` or `back`) and `license` from the route's output grant. They replace earlier anchors under `turnarounds/<subject>/`.
-- `identities.<subject>`: `turnaround` is the three-quarter view, `references` are the other three, `approved: true` and `version` is `<runId>/<candidate>`. `signatureFeatures`, `proportions`, `palette`, `kind` and `bounds` are kept from an existing lock, or else taken from `subjects.<subject>.description`, `axes.proportions` and the bible's palette. `referenceLicense` is `NOASSERTION` only when the bible has none.
+- `identities.<subject>`: `turnaround` is the three-quarter view, `references` are the other three, `approved: true` and `version` is `<runId>/<candidate>`. `signatureFeatures`, `proportions`, `palette`, `kind`, `bounds` and `sidedFeatures` are kept from an existing lock, or else taken from `subjects.<subject>.description`, `axes.proportions` and the bible's palette. `referenceLicense` is `NOASSERTION` only when the bible has none.
 
 ## Afterwards
 

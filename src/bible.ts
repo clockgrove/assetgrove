@@ -27,6 +27,8 @@ export interface IdentityLock {
   kind?: SubjectKind;
   /** The subject's declared size (`subjects.<subject>.bounds` wins where both are set). */
   bounds?: SubjectBounds;
+  /** Features that must stay on one side of the character, by the character's own left and right (#820). */
+  sidedFeatures?: { feature: string; side: "left" | "right" }[];
 }
 export interface ArtBible {
   /** `assetgrove-style-bible/<n>` (or `assetgrove-style-preset/<n>` in a preset file). */
@@ -521,6 +523,17 @@ export function validateBible(input: unknown): ArtBible {
     if (lock["references"] !== undefined)
       strings(lock["references"], `identity.${name}.references`);
     for (const colour of lock["palette"] as string[]) hex(colour, `identity.${name}.palette`);
+    if (lock["sidedFeatures"] !== undefined) {
+      const sided = lock["sidedFeatures"];
+      if (!Array.isArray(sided))
+        throw new InputError(`identity.${name}.sidedFeatures must be an array`);
+      for (const item of sided) {
+        const entry = object(item, `identity.${name}.sidedFeatures entry`);
+        text(entry["feature"], `identity.${name}.sidedFeatures.feature`);
+        if (entry["side"] !== "left" && entry["side"] !== "right")
+          throw new InputError(`identity.${name}.sidedFeatures.side must be "left" or "right"`);
+      }
+    }
     subjectShape(lock, `identity.${name}`);
   }
   const bible = b as unknown as ArtBible;

@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { facingRequirement } from "../animation/facing.ts";
 import type { Facing } from "../animation/facing.ts";
@@ -10,24 +10,34 @@ import {
   readSourceStrip,
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
+import { flipRaster, judgeHandedness, sidedLock } from "../animation/handedness.ts";
 import { templatesFor } from "../animation/templates.ts";
 import { knownTemplate } from "../animation/template-choice.ts";
-import { runCapParts } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
+import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
+import type { Raster } from "../image/raster.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
 import { lockFor, loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { libraryConfig } from "../library/write.ts";
 import { checkSpecValues } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
+import { applyStability, mergeFiltering } from "../qa/stability.ts";
+import type { FilteringState } from "../qa/stability.ts";
+import { ledgerFor } from "../spend.ts";
 import { sharedTexts, sha256, frameGrid, subjectOf, withSharedText } from "../request.ts";
-import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION } from "../routes.ts";
+import {
+  HANDEDNESS_OPERATION,
+  IDENTITY_CAST_OPERATION,
+  IDENTITY_CHECK_OPERATION,
+} from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { facingLines, generateSheet, motionLines, planSheet } from "../sheet/generate.ts";
 import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
-import type { AssetSpec, LoadedReference } from "../types.ts";
+import type { AssetSpec, LoadedReference, Reason } from "../types.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -133,10 +143,21 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
         estimatedCostUsd: (routes[operation] as Route).estimatedCostUsd,
       }))
     : [];
-  const perCall = directionSpecs.flatMap((d) => [
-    ...planSheet(d, profile.value, routes),
-    ...identityCalls,
-  ]);
+  const sided = lockBible === undefined ? undefined : await sidedLock(lockBible, subject);
+  const handednessRoute = routes[HANDEDNESS_OPERATION] as Route;
+  const handednessCalls = sided
+    ? steps.flatMap(() =>
+        sided.features.map(() => ({
+          operation: HANDEDNESS_OPERATION,
+          model: handednessRoute.model,
+          estimatedCostUsd: handednessRoute.estimatedCostUsd,
+        })),
+      )
+    : [];
+  const perCall = [
+    ...directionSpecs.flatMap((d) => [...planSheet(d, profile.value, routes), ...identityCalls]),
+    ...handednessCalls,
+  ];
   const jobs = jobsOf(perCall, routes);
   const templates = templatesFor(profile.value);
   const family = directionSpecs[0]?.animationFamily;
@@ -176,6 +197,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     routes,
     capUsd,
     lock,
+    sided,
     perCall,
     work,
     steps,
@@ -207,6 +229,16 @@ async function firstFrame(
     bytes,
     sha256: sha256(bytes),
   };
+}
+
+/** The family a direction's own frames are in: the grouping's non-mirror one for `facing`. */
+function ownFamily(grouping: Grouping, action: string, facing: string) {
+  const own = grouping.families.filter((f) => f.mirrorOf === undefined);
+  return (
+    own.find((f) => f.name === `${action}-${facing}`) ??
+    own.find((f) => f.facing === facing) ??
+    own[0]
+  );
 }
 
 const describe = (s: FillStep): string =>
@@ -333,6 +365,37 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
     const imports: Record<string, unknown>[] = [];
     let spentUsd = 0;
     const lines: string[] = [];
+    let filtering: FilteringState[] = [];
+    const frameOf = async (made: { importDir: string; record: ImportRecord }, id?: number) => {
+      const frame = made.record.frames.find((f) => f.id === id);
+      return frame
+        ? decodePng(new Uint8Array(await readFile(join(made.importDir, frame.file))))
+        : undefined;
+    };
+    // The handedness check of one candidate frame; a failing reason that filters is the failure.
+    const judge = async (facing: string, raster: Raster | undefined) => {
+      const { sided } = p;
+      if (!sided || !raster) return { reasons: undefined, failure: undefined };
+      const budget = new Budget(capUsd - spentUsd, ledgerFor(ledger, p.providers, profile.value));
+      const call = new Caller({ provider: p.providers, budget, routes: p.routes });
+      const asked = await judgeHandedness(call, {
+        subject: p.subject,
+        facing,
+        turnaround: sided.turnaround,
+        candidate: raster,
+        features: sided.features,
+      });
+      spentUsd += budget.spentUsd;
+      const stable = applyStability(asked, p.routes);
+      filtering = mergeFiltering(filtering, stable.filtering);
+      let failure: string | undefined;
+      for (const r of stable.reasons) {
+        if (r.passed) continue;
+        if (r.shadow) lines.push(`${facing}: handedness (advisory, not filtered): ${r.reason}`);
+        else failure ??= `handedness: ${r.reason}`;
+      }
+      return { reasons: stable.reasons as Reason[], failure };
+    };
     const fail = (facing: string, how: string, message: string, spent?: number) => {
       imports.push({
         facing,
@@ -362,7 +425,18 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           ...(p.spec.value.anchor && { anchor: p.spec.value.anchor }),
           ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
         });
-        imports.push({ facing, how: "mirror", importDir: made.importDir });
+        const family = made.grouping.families[0];
+        const judged = await judge(facing, await frameOf(made, family?.frames?.[0]));
+        if (judged.failure) {
+          fail(facing, "mirror", judged.failure);
+          continue;
+        }
+        imports.push({
+          facing,
+          how: "mirror",
+          importDir: made.importDir,
+          ...(judged.reasons && { handedness: judged.reasons }),
+        });
         lines.push(`${facing}: mirror of ${from.assetId}, import ${made.importDir}`);
       } catch (error) {
         if (!(error instanceof InputError || error instanceof SliceError)) throw error;
@@ -398,6 +472,14 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           }),
         });
         spentUsd += made.spentUsd;
+        const judged = await judge(
+          facing,
+          await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
+        );
+        if (judged.failure) {
+          fail(facing, "generate", judged.failure, made.spentUsd);
+          continue;
+        }
         result[facing] = {
           importDir: made.importDir,
           grouping: made.grouping,
@@ -408,6 +490,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           how: "generate",
           importDir: made.importDir,
           spentUsd: made.spentUsd,
+          ...(judged.reasons && { handedness: judged.reasons }),
         });
         lines.push(`${facing}: generated, import ${made.importDir}`);
       } catch (error) {
@@ -427,12 +510,17 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         fail(facing, "mirror", `its source ${from.facing} failed`);
         continue;
       }
-      const own = source.grouping.families.filter((f) => f.mirrorOf === undefined);
-      const of =
-        own.find((f) => f.name === `${p.action}-${from.facing}`) ??
-        own.find((f) => f.facing === from.facing) ??
-        own[0];
+      const of = ownFamily(source.grouping, p.action, from.facing);
       const ofName = of?.name ?? `${p.action}-${from.facing}`;
+      const first = await frameOf(
+        source as { importDir: string; record: ImportRecord },
+        of?.frames?.[0],
+      );
+      const judged = await judge(facing, first && flipRaster(first));
+      if (judged.failure) {
+        fail(facing, "mirror", judged.failure);
+        continue;
+      }
       // The mirror is judged by its source's motion template, as the source is: the family's own,
       // else the one the sheet's spec family declared or was decided.
       const { templates, judgedTemplates, spec: asked } = source.record;
@@ -451,11 +539,22 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         join(source.importDir, GROUPING_FILE),
         `${JSON.stringify(source.grouping, null, 2)}\n`,
       );
-      imports.push({ facing, how: "mirror", importDir: source.importDir });
+      imports.push({
+        facing,
+        how: "mirror",
+        importDir: source.importDir,
+        ...(judged.reasons && { handedness: judged.reasons }),
+      });
       lines.push(`${facing}: mirror of ${from.facing}, in import ${source.importDir}`);
     }
     const fields = withSharedText(
-      { steps, imports, spentUsd, ...(ctx.run && { runDir: ctx.run.dir }) },
+      {
+        steps,
+        imports,
+        spentUsd,
+        ...(filtering.length > 0 && { filtering }),
+        ...(ctx.run && { runDir: ctx.run.dir }),
+      },
       sharedTexts(p.bible.value),
     );
     const human = [

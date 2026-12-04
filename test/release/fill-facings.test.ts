@@ -207,3 +207,47 @@ test("fill-facings lists a direction whose sheet does not slice as failed with i
   assert.match(made[2]?.failed as string, /slicing found 4 figures/);
   assert.equal(typeof made[2]?.spentUsd, "number");
 });
+
+test("fill-facings judges each direction's handedness against the lock and names a swapped feature", async () => {
+  const { w, args } = await world(["east"]);
+  await syntheticBibleMd(w, (b) => {
+    b.identities = {
+      fern: {
+        version: "1",
+        approved: true,
+        turnaround: "refs/fern-turnaround.png",
+        signatureFeatures: ["long ears"],
+        proportions: "small body",
+        palette: ["#292433"],
+        sidedFeatures: [{ feature: "sword", side: "right" }],
+      },
+    };
+  });
+  const path = join(w.dir, "script.mjs");
+  await writeFile(
+    path,
+    `export default { image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from("${png}", "base64")) }] }),
+       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }),
+       decide: (r) => ({ answer: { type: "choice", choice: r.prompt.includes("facing west") ? "left" : "right" } }) };`,
+  );
+  approve(path);
+  const r = await cli([
+    ...args,
+    ...["--identity-mode", "off", "--provider-script", path, "--json"],
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  const judged = Object.fromEntries(
+    d.imports.map(
+      (i: { facing: string; handedness: { passed: boolean; shadow?: true; reason: string }[] }) => [
+        i.facing,
+        i.handedness[0],
+      ],
+    ),
+  );
+  assert.equal(judged.west.passed, false);
+  assert.equal(judged.west.shadow, true);
+  assert.match(judged.west.reason, /sword/);
+  assert.equal(judged.north.passed && judged.south.passed, true);
+  assert.deepEqual(d.filtering, [{ check: "handedness", state: "advisory", cause: "no-entry" }]);
+});

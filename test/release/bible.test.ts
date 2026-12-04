@@ -558,3 +558,17 @@ test("the project root stops below the home directory and falls back to the shar
   assert.doesNotThrow(() => requireInsideProject(["../refs/x.png"], art, "BIBLE.md", home));
   assert.match(projectRoot(art, home), /work$/);
 });
+
+test("bible refuses a sided feature whose side is neither left nor right", () => {
+  const b = base();
+  b.identities["synthetic"] = {
+    version: "1",
+    approved: true,
+    turnaround: "approved.png",
+    signatureFeatures: ["long ears"],
+    proportions: "small body",
+    palette: ["#292433"],
+    sidedFeatures: [{ feature: "sword", side: "up" as never }],
+  };
+  assert.throws(() => validateBible(b), /sidedFeatures/);
+});
