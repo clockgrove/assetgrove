@@ -35,7 +35,14 @@ import { frameGrid, sha256 } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
-import type { AssetSpec, EditableSource, Point, Provenance } from "../types.ts";
+import type {
+  AssetSpec,
+  EditableSource,
+  Point,
+  Provenance,
+  Size,
+  TargetProfile,
+} from "../types.ts";
 
 const DEFAULT_LIGHT = { direction: [-1, 1, 1] as [number, number, number], ambient: 0.35 };
 /** Samples per pixel edge for antialiased styles. */
@@ -62,17 +69,49 @@ export interface RenderedSprite {
   groundPoint: Point;
 }
 
-export async function renderSprite(options: RenderSpriteOptions): Promise<RenderedSprite> {
-  const now = (options.now ?? (() => new Date()))();
-  const spec = await readJson<AssetSpec>(options.spec);
-  const profile = await loadProfile(options.profile);
+export interface RenderFramesOptions {
+  spec: AssetSpec;
+  profile: TargetProfile;
+  /** The model's bytes and the path it is named by in messages and provenance. */
+  bytes: Uint8Array;
+  path: string;
+  traits: KindTraits;
+  /** Turns the profile camera's yaw by this many degrees (a facing's render yaw). */
+  yawOffsetDeg?: number;
+  /** The clip to render, over the spec's `animationFamily`. */
+  clip?: string;
+}
+
+export interface RenderedFrames {
+  strip: Raster;
+  count: number;
+  frame: Size;
+  durationMs: number | undefined;
+  groundPoint: Point;
+  camera: NonNullable<TargetProfile["camera"]> & {
+    light: { direction: [number, number, number]; ambient: number };
+  };
+  clipName: string | undefined;
+  modelSha: string;
+  editableSource: EditableSource;
+  style: ReturnType<typeof resolveStyle>;
+  bounds: NonNullable<ReturnType<typeof stripBounds>>;
+}
+
+/** Renders the model's still or clip at the profile's camera into a strip, with nothing written. */
+export async function renderFrames(options: RenderFramesOptions): Promise<RenderedFrames> {
+  const spec = { value: options.spec };
+  const profile = { value: options.profile };
   const declaredCamera = profile.value.camera;
   if (!declaredCamera)
     throw new InputError(
-      `target profile ${options.profile} declares no camera; render-sprite draws at the profile's camera`,
+      `target profile declares no camera; render-sprite draws at the profile's camera`,
     );
   const camera = {
     ...declaredCamera,
+    ...(options.yawOffsetDeg !== undefined && {
+      yawDeg: (((declaredCamera.yawDeg + options.yawOffsetDeg) % 360) + 360) % 360,
+    }),
     light: declaredCamera.light ?? DEFAULT_LIGHT,
   };
   const trait = framesOf(spec.value.kind, options.traits);
@@ -80,14 +119,14 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
     throw new InputError(
       `render-sprite needs a spec of a still or strip kind; "${spec.value.kind}" declares neither`,
     );
-  const bytes = await readBytes(options.model, "model");
+  const { bytes } = options;
   const modelSha = sha256(bytes);
   const glb = parseGlb(bytes);
   const style = resolveStyle(profile.value.style);
 
   const rest = posedPrimitives(glb);
   const restBounds = boundsOf(rest);
-  if (!restBounds) throw new InputError(`${options.model} has no geometry`);
+  if (!restBounds) throw new InputError(`${options.path} has no geometry`);
   const ground: [number, number, number] = [
     (restBounds.min[0] + restBounds.max[0]) / 2,
     restBounds.min[1],
@@ -99,14 +138,14 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
   let poses: Array<Pose | undefined> = [undefined];
   let durationMs = frameGrid(spec.value, profile.value, 1).durationMs;
   if (trait === "strip") {
-    const family = spec.value.animationFamily;
+    const family = options.clip ?? spec.value.animationFamily;
     if (family === undefined)
       throw new InputError("render-sprite needs a strip spec with an animationFamily");
     const all = clips(glb);
     const clip = all.find((c) => c.name === family);
     if (!clip)
       throw new InputError(
-        `${options.model} has no clip named "${family}" (the spec's animationFamily); its clips are ${all.map((c) => `"${c.name}"`).join(", ") || "none"}`,
+        `${options.path} has no clip named "${family}"${options.clip === undefined ? " (the spec's animationFamily)" : ""}; its clips are ${all.map((c) => `"${c.name}"`).join(", ") || "none"}`,
       );
     clipName = clip.name;
     const wanted =
@@ -183,7 +222,7 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
     const needW = Math.ceil(maxX - minX - EPSILON);
     const needH = Math.ceil(maxY - minY - EPSILON);
     throw new InputError(
-      `${options.model} does not fit a ${width}x${height} frame at ${camera.pixelsPerUnit} pixels per unit with its ground point at ${groundPoint.x},${groundPoint.y}; its outline needs ${needW}x${needH}`,
+      `${options.path} does not fit a ${width}x${height} frame at ${camera.pixelsPerUnit} pixels per unit with its ground point at ${groundPoint.x},${groundPoint.y}; its outline needs ${needW}x${needH}`,
     );
   }
 
@@ -228,8 +267,61 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
   });
   const strip = joinStrip(images);
   const bounds = stripBounds(strip, { width, height }, count, style.alpha.threshold);
-  if (!bounds)
-    throw new InputError(`${options.model} has no visible pixel at the profile's camera`);
+  if (!bounds) throw new InputError(`${options.path} has no visible pixel at the profile's camera`);
+
+  const frames = Array.from({ length: count }, (_, i) => i);
+  const editableSource: EditableSource = {
+    path: await realpath(options.path),
+    sha256: modelSha,
+    format: "glb",
+    ...(clipName !== undefined && { tag: clipName }),
+    frames,
+    durationsMs: frames.map(() => durationMs ?? 0),
+  };
+  return {
+    strip,
+    count,
+    frame,
+    durationMs,
+    groundPoint,
+    camera,
+    clipName,
+    modelSha,
+    editableSource,
+    style,
+    bounds,
+  };
+}
+
+export async function renderSprite(options: RenderSpriteOptions): Promise<RenderedSprite> {
+  const now = (options.now ?? (() => new Date()))();
+  const spec = await readJson<AssetSpec>(options.spec);
+  const profile = await loadProfile(options.profile);
+  if (!profile.value.camera)
+    throw new InputError(
+      `target profile ${options.profile} declares no camera; render-sprite draws at the profile's camera`,
+    );
+  const bytes = await readBytes(options.model, "model");
+  const rendered = await renderFrames({
+    spec: spec.value,
+    profile: profile.value,
+    bytes,
+    path: options.model,
+    traits: options.traits,
+  });
+  const {
+    strip,
+    count,
+    durationMs,
+    groundPoint,
+    camera,
+    clipName,
+    modelSha,
+    editableSource,
+    style,
+    bounds,
+  } = rendered;
+  const { width, height } = rendered.frame;
 
   const declaration =
     options.digitalSourceType === undefined
@@ -255,15 +347,6 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
   const runDir = resolve(options.runsDir, runId);
   await mkdir(runDir, { recursive: true });
 
-  const frames = Array.from({ length: count }, (_, i) => i);
-  const editableSource: EditableSource = {
-    path: await realpath(options.model),
-    sha256: modelSha,
-    format: "glb",
-    ...(clipName !== undefined && { tag: clipName }),
-    frames,
-    durationsMs: frames.map(() => durationMs ?? 0),
-  };
   const fieldFrames = {
     count,
     width,

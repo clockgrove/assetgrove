@@ -5,7 +5,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { flipRaster, handednessVerdict } from "../../src/animation/handedness.ts";
-import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, decodePng, encodePng, opaqueBox, setPixel } from "../../src/image/raster.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { Route } from "../../src/routes.ts";
@@ -13,6 +13,7 @@ import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
+import { syntheticCharacter } from "../fixtures/glb.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -319,4 +320,67 @@ test("a handedness reason fails its direction, naming the feature, once a stabil
   const filtered = handednessVerdict(swapped, defaultRoutes, [entry]);
   assert.match(filtered.failure as string, /^handedness: the sword/);
   assert.deepEqual(filtered.filtering, [{ check: "handedness", state: "filtering" }]);
+});
+
+test("fill-facings renders each generated direction from the rigged model at the camera turned to it, at no cost", async () => {
+  const { w, args } = await world([]);
+  const specPath = args[args.indexOf("--spec") + 1] as string;
+  const profilePath = args[args.indexOf("--profile") + 1] as string;
+  await writeFile(
+    join(w.dir, "fern.glb"),
+    syntheticCharacter({
+      extents: [2.1, 3, 1],
+      clips: [{ name: "walk", durationS: 0.4, loopClosed: true }],
+    }),
+  );
+  await writeFile(
+    specPath,
+    JSON.stringify({
+      kind: "sprite-strip",
+      assetId: "fern",
+      action: "walk",
+      template: "none",
+      model: "fern.glb",
+      frames: { count: 4 },
+      generateFacings: ["east", "west"],
+    }),
+  );
+  const profile = JSON.parse(await readFile(profilePath, "utf8"));
+  await writeFile(
+    profilePath,
+    JSON.stringify({
+      ...profile,
+      frames: { ...profile.frames, width: 32, height: 40 },
+      camera: { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 },
+    }),
+  );
+  approveProfile(
+    {
+      ...profile,
+      frames: { ...profile.frames, width: 32, height: 40 },
+      camera: { projection: "parallel", yawDeg: 0, elevationDeg: 0, pixelsPerUnit: 10 },
+    },
+    { targetDir: w.targetDir },
+  );
+  const r = await cli([...args, "--digital-source-type", "digitalCreation", "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const d = JSON.parse(r.stdout);
+  assert.equal(d.spentUsd, 0);
+  const made = d.imports as { facing: string; how: string; importDir: string }[];
+  assert.deepEqual(
+    made.map((i) => [i.facing, i.how]),
+    [
+      ["north", "render"],
+      ["east", "render"],
+      ["south", "render"],
+      ["west", "render"],
+    ],
+  );
+  const widths: number[] = [];
+  for (const i of made) {
+    const record = JSON.parse(await readFile(join(i.importDir, "import.json"), "utf8"));
+    const file = join(i.importDir, record.frames[0].file);
+    widths.push(opaqueBox(decodePng(new Uint8Array(await readFile(file))))?.width ?? 0);
+  }
+  assert.deepEqual(widths, [21, 11, 21, 11]);
 });

@@ -18,7 +18,10 @@ import { sha256 } from "../request.ts";
 import { GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
-import type { Point, Size, TargetProfile } from "../types.ts";
+import { renderFrames } from "../sprite/render.ts";
+import type { KindTraits } from "../frames.ts";
+import type { AssetSpec, Point, Size, TargetProfile } from "../types.ts";
+import { basename } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { FACINGS, FACING_SETS, checkGenerate, isFacing, mirrorFacing } from "./facing.ts";
 import type { Facing, FacingRequirement } from "./facing.ts";
@@ -266,6 +269,96 @@ export async function mirrorImport(options: {
         name: family,
         frames: made.record.frames.map((f) => f.id),
         reason: `The horizontal mirror of ${options.source.assetId} (${options.source.facing}, sha256 ${read.sha256}), each frame flipped in place.`,
+        action,
+        facing,
+        ...(options.template !== undefined && { template: options.template }),
+      },
+    ],
+    unassigned: [],
+  };
+  await writeFile(join(made.importDir, GROUPING_FILE), `${JSON.stringify(grouping, null, 2)}\n`);
+  return { importDir: made.importDir, record: made.record, grouping };
+}
+
+/**
+ * The yaw added to the profile camera's for each facing. Facings are screen-relative: the camera's
+ * own yaw shows the model's front (+z) as `south`, and at yaw 90 the eye is at +x with screen-right
+ * -z, so a +z-facing model faces screen-left (`west`).
+ */
+export const FACING_YAW_DEG: Readonly<Record<Facing, number>> = {
+  south: 0,
+  southwest: 45,
+  west: 90,
+  northwest: 135,
+  north: 180,
+  northeast: 225,
+  east: 270,
+  southeast: 315,
+};
+
+/**
+ * Imports a direction rendered from a rigged model at the profile camera turned to `facing`, as a
+ * proposed family `<action>-<facing>` of all its frames. Nothing is spent. The import names the
+ * model as its sheet and carries `digitalSourceType` in its strip.
+ */
+export async function renderedImport(options: {
+  spec: AssetSpec;
+  facing: Facing;
+  /** The clip to render. */
+  clip: string;
+  modelBytes: Uint8Array;
+  modelPath: string;
+  digitalSourceType: DigitalSourceType;
+  traits: KindTraits;
+  action: string;
+  subject: string;
+  profile: TargetProfile;
+  importsDir: string;
+  template?: string;
+  gait?: string;
+  now?: () => Date;
+}): Promise<{ importDir: string; record: ImportRecord; grouping: Grouping }> {
+  const { action, subject, facing } = options;
+  const yaw = FACING_YAW_DEG[facing];
+  const rendered = await renderFrames({
+    spec: options.spec,
+    profile: options.profile,
+    bytes: options.modelBytes,
+    path: options.modelPath,
+    traits: options.traits,
+    yawOffsetDeg: yaw,
+    clip: options.clip,
+  });
+  const family = `${action}-${facing}`;
+  const sheet = embedDigitalSourceType(
+    encodePng(rendered.strip),
+    "image/png",
+    options.digitalSourceType,
+  );
+  const made = await importSheet({
+    sheet,
+    sheetPath: options.modelPath,
+    tool: "assetgrove render",
+    assetId: subject,
+    subject,
+    spec: { animationFamily: family, action, facing },
+    ...(options.template !== undefined && { templates: { [family]: options.template } }),
+    ...(options.gait !== undefined && { gait: options.gait }),
+    profile: options.profile,
+    importsDir: options.importsDir,
+    slice: { grid: { columns: rendered.count, rows: 1 }, count: rendered.count },
+    frame: rendered.frame,
+    anchor: rendered.groundPoint,
+    ...(rendered.durationMs !== undefined && { durationMs: rendered.durationMs }),
+    ...(options.now && { now: options.now }),
+  });
+  const grouping: Grouping = {
+    status: "proposed",
+    families: [
+      {
+        name: family,
+        frames: made.record.frames.map((f) => f.id),
+        reason: `Rendered from the model ${basename(options.modelPath)} (sha256 ${rendered.modelSha}) at yaw ${rendered.camera.yawDeg} for the ${facing} facing, clip ${rendered.clipName}.`,
         action,
         facing,
         ...(options.template !== undefined && { template: options.template }),

@@ -38,6 +38,26 @@ The ground point is the centre of the base of the model's rest-pose bounding box
 
 The profile's `style` applies: `crisp` edges render one sample per pixel, `antialiased` edges render 4 x 4 samples per pixel and filter them down, then binary alpha and the palette are applied. A palette rule needs the palette in the profile.
 
+## Filling a character's directions
+
+`fill-facings` ([animation.md](animation.md#facing)) renders each facing it would generate from the model when its spec names one:
+
+```json
+{
+  "kind": "sprite-strip",
+  "subject": "fern",
+  "action": "walk",
+  "model": "fern.glb",
+  "frames": { "count": 6 }
+}
+```
+
+- The profile's camera shows the model's front (+z) as `south`. Each other facing turns the camera about the model by a fixed yaw, added to the camera's `yawDeg`: `southwest` 45, `west` 90, `northwest` 135, `north` 180, `northeast` 225, `east` 270, `southeast` 315. Elevation, scale and light stay the profile's; the light turns with the camera, so every direction is lit alike.
+- Every direction renders the same clip: the spec's `animationFamily` when it sets one, else the clip named the `action`. A model without it, or a profile without a `camera`, refuses the request in its plan step (and its dry run).
+- Each rendered direction is an import (`how: "render"`), its strip sliced on its frame grid with the ground point as its anchor and a proposed family `<action>-<facing>`: confirm it and run `write-families`, as for a generated direction. Mirroring stays the default where the opposite facing exists or is rendered in the same request, and every direction is judged for handedness as a generated one is.
+- The strips' source type is `--digital-source-type`, else the one the `.glb` embeds; with neither the request is refused before anything is written, since `write-families` would refuse the import.
+- A direction the model does not fit at the profile's scale is listed as failed and the others still render (exit 5). Nothing is spent.
+
 ## Provenance and hand-off
 
 The candidate is `c1` of a run directory, an ordinary PNG (a strip for a clip). Its provenance has no model (`models` is empty, `costUsd` 0) and an `editableSource` with `format: "glb"`, the model's path and sha256, the clip as `tag`, the sampled `frames` and their durations. The source type is `--digital-source-type`, else the one the `.glb` embeds, else undeclared (which `pick` refuses). `pick` writes the candidate like any other and keeps the model as its `derived-from` lineage; hand-off presets read the strip unchanged.
