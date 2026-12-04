@@ -412,6 +412,12 @@ test("an entry that names its kinds runs only for them, and a kind no entry appl
   assert.deepEqual(await names("walk", list), ["atlas-json"]);
   assert.deepEqual(await names("rock", list), ["atlas-pack"]);
   const before = await readdir(target, { recursive: true });
-  await assert.rejects(names("rock", [{ preset: "atlas-json" }]), /applies to the kind "still"/);
+  await assert.rejects(
+    names("rock", [{ preset: "atlas-json" }]),
+    (e) =>
+      failureOutcome(e).exitCode === 2 &&
+      failureOutcome(e).error?.code === "invalid_input" &&
+      String(e).includes('"still"'),
+  );
   assert.deepEqual(await readdir(target, { recursive: true }), before);
 });

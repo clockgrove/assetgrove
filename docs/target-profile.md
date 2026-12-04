@@ -253,6 +253,8 @@ An entry applies to a hand-off when its `kinds` lists the asset's kind. An entry
 | `prop-3d`, `character-3d`                       | `manifest`, `godot:gltf`                        |
 | `sfx`, `ambience`, `music`                      | `manifest`, `godot:audio`                       |
 
+A preset supports kinds by name and trait, not by what one output carries: `godot:tile-set` supports the tiles pack's kinds and `godot:gltf` the kinds that declare `media: "model"`, so another pack's sheet kind, or a kind that writes a `.glb` without declaring it, runs through them only from an entry whose `kinds` names it.
+
 A hand-off's result lists under `handoff` the presets that ran. `atlas check` compares an `atlas-pack` entry that names `kinds` only with the picked sprites of those kinds. Before any paid call, the manifest template is checked against a spec only when the `manifest` entry applies to its kind. `assetgrove doctor` and the replacement preview still ask every preset of the profile: they read the project, not one asset.
 
 ## Spend limits across runs

@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import { failureOutcome } from "../../src/commands/result.ts";
 import { InputError } from "../../src/errors.ts";
 import { CORE_ENTRY, CORE_REGISTRY, ExtensionRegistry } from "../../src/extensions/registry.ts";
 import type { Extension } from "../../src/extension/api.ts";
@@ -442,7 +443,9 @@ test("atlas-json: a strip kind's hand-off writes the atlas, a single kind's is r
     (e: unknown) =>
       e instanceof InputError &&
       // atlas-json supports strip kinds, so no entry of the profile applies to a single kind.
-      /applies to the kind "fx:single"/.test(e.message),
+      failureOutcome(e).exitCode === 2 &&
+      failureOutcome(e).error?.code === "invalid_input" &&
+      e.message.includes('"fx:single"'),
   );
 });
 

@@ -11,8 +11,8 @@ The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgro
 It declares, as extension `godot`:
 
 - the preset `godot:sprite-frames` (scope `families`), supporting strip kinds (`sprite-strip`);
-- the preset `godot:tile-set`, for any tile sheet with a layout and a grid (the tiles pack's sheet model), supporting the tiles pack's kinds (`tiles:terrain`, `tiles:sheet`, `tiles:objects`);
-- the preset `godot:gltf`, for a `character-3d` asset or any `.glb`, supporting model kinds (`prop-3d`, `character-3d`);
+- the preset `godot:tile-set`, for any tile sheet with a layout and a grid (the tiles pack's sheet model), supporting the tiles pack's kinds (`tiles:terrain`, `tiles:sheet`, `tiles:objects`): another pack's sheet kind is handed off by naming it in the entry's `kinds`;
+- the preset `godot:gltf`, for a `character-3d` asset or any `.glb`, supporting the kinds that declare `media: "model"` (`prop-3d`, `character-3d`): a kind that writes a `.glb` without declaring it is handed off by naming it in the entry's `kinds`;
 - the preset `godot:audio`, for an `sfx`, `ambience` or `music` asset (a WAV master), supporting audio kinds;
 - the tool `godot:engine`, the Godot executable at the pack setting `godot`;
 - a setup, `assetgrove extensions setup godot`;
