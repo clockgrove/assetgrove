@@ -173,7 +173,12 @@ test("portableText writes the rest of a swapped path with forward slashes, as on
   );
 });
 
-test("a hand-off writes its provenance's paths relative to the record, never the home path", async (t) => {
+/** Stages a strip whose spec names an absolute key pose under a fake home, picks it, checks no file under the target holds the home path, runs `library check`; returns the file at `record`'s JSON and its path relative to the key pose. */
+async function handOffUnderFakeHome(
+  t: { after: (fn: () => void) => void },
+  manifestExtra: Record<string, unknown>,
+  record: string,
+) {
   const world = await syntheticWorld();
   const real = os.userInfo();
   mock.method(os, "userInfo", () => ({ ...real, homedir: world.dir }));
@@ -188,12 +193,13 @@ test("a hand-off writes its provenance's paths relative to the record, never the
     frames: { width: 32, height: 32, durationMs: 100 },
     layout: {
       media: "assets/{{spec.assetId}}.{{output.extension}}",
-      manifest: "manifests/{{spec.assetId}}.json",
+      manifest: "manifests/sprites/{{spec.assetId}}.json",
     },
     manifest: {
       assetId: "{{spec.assetId}}",
       review: { status: "pending" },
       contentHash: "{{output.sha256}}",
+      ...manifestExtra,
     },
     review: { path: "review.status", pending: "pending" },
     library: { root: "assets", game: "test-grove" },
@@ -226,17 +232,28 @@ test("a hand-off writes its provenance's paths relative to the record, never the
   const runDir = JSON.parse(staged.stdout)["runDir"] as string;
   await run(["pick", "--run", runDir, "--candidate", "c1", "--target", target]);
 
-  let provenance: string | undefined;
+  let found: string | undefined;
   for await (const path of files(target)) {
     if (path.split(sep).includes(".git")) continue;
     assert.equal((await readFile(path)).includes(world.dir), false, `${path} holds the home path`);
-    if (path.endsWith("walker.png.provenance.json")) provenance = path;
+    if (path.endsWith(record)) found = path;
   }
-  assert.ok(provenance, "the hand-off wrote walker.png.provenance.json");
-  const record = JSON.parse(await readFile(provenance, "utf8"));
-  assert.equal(
-    record.parameters.keyPose.path,
-    relative(dirname(provenance), keyPose).split(sep).join("/"),
-  );
+  assert.ok(found, `the hand-off wrote ${record}`);
   await run(["library", "check", "--target", target, "--profile", profile]);
+  const json = JSON.parse(await readFile(found, "utf8"));
+  return { json, keyPose: relative(dirname(found), keyPose).split(sep).join("/") };
+}
+
+test("a hand-off writes its provenance's paths relative to the record, never the home path", async (t) => {
+  const { json, keyPose } = await handOffUnderFakeHome(t, {}, "walker.png.provenance.json");
+  assert.equal(json.parameters.keyPose.path, keyPose);
+});
+
+test("a manifest that embeds a hand-off's provenance names its paths relative to the manifest", async (t) => {
+  const { json, keyPose } = await handOffUnderFakeHome(
+    t,
+    { provenance: "{{provenance}}" },
+    join("manifests", "sprites", "walker.json"),
+  );
+  assert.equal(json.provenance.parameters.keyPose.path, keyPose);
 });
