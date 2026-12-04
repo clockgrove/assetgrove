@@ -145,14 +145,14 @@ export default {
 test("one wrong strip filters the candidate on a stage run under the palette profile", async () => {
   const outcome = await stage(oneWrongStrip(), TILE, PALETTE_STYLE, "runs-wrong-strip");
   assert.equal(outcome.error?.code, "qa_found_nothing", outcome.human);
-  assert.equal(outcome.fields["filtered"], 1);
+  assert.equal((outcome.fields["filtered"] as unknown[]).length, 1);
   assert.equal((outcome.fields["candidates"] as unknown[]).length, 0);
 });
 
 test("under a painted profile the same wrong strip is kept on a stage run, class-uniformity skipped", async () => {
   const outcome = await stage(oneWrongStrip(), TILE, undefined, "runs-painted");
   assert.equal(outcome.exitCode, 0, outcome.human);
-  assert.equal(outcome.fields["filtered"], 0);
+  assert.equal((outcome.fields["filtered"] as unknown[]).length, 0);
   const [kept] = outcome.fields["candidates"] as Array<{
     reasons: Array<{ check: string; passed: boolean; reason: string }>;
   }>;
@@ -165,7 +165,7 @@ test("a staged set keeps its candidate; seam-quality answering no stays advisory
   const tile = 16;
   const outcome = await stage(templateSet(tile), tile, PALETTE_STYLE, "runs");
   assert.equal(outcome.exitCode, 0, outcome.human);
-  assert.equal(outcome.fields["filtered"], 0);
+  assert.equal((outcome.fields["filtered"] as unknown[]).length, 0);
   assert.deepEqual(outcome.fields["filtering"], [
     { check: "tiles:seam-quality", state: "advisory", cause: "no-entry" },
   ]);

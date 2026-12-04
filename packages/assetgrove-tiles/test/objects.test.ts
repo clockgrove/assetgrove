@@ -198,7 +198,7 @@ test("nine objects stage as a 3 × 3 sheet on the profile's cell size, passing t
 test("an object the grid cuts is filtered by tiles:in-cell", async () => {
   const outcome = await stage(drawn({ wide: true }));
   assert.equal(outcome.error?.code, "qa_found_nothing", outcome.human);
-  assert.equal(outcome.fields["filtered"], 1);
+  assert.equal((outcome.fields["filtered"] as unknown[]).length, 1);
 });
 
 test("a missing object fails tiles:grid naming its cell", async () => {

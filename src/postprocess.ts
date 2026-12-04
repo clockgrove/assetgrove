@@ -15,6 +15,7 @@ import type { ResolvedStyle } from "./style.ts";
 import { resampleTo } from "./image/resample.ts";
 import { runOperation } from "./transform/run.ts";
 import type { ImageItem, TransformStep } from "./transform/types.ts";
+import { splitStrip } from "./animation/strip.ts";
 
 export interface PostprocessOptions {
   frame: Size;
@@ -302,7 +303,14 @@ export function styleFrames(
   frames: Raster[],
   options: { frame: Size; anchor: Point; style: ResolvedStyle; backgroundTolerance?: number },
 ):
-  | { strip: Raster; bounds: Box; step: TransformStep; backgrounds: Array<string | null> }
+  | {
+      strip: Raster;
+      bounds: Box;
+      step: TransformStep;
+      backgrounds: Array<string | null>;
+      /** Each frame as the matte left it, at the model's resolution, before scaling and the style. */
+      matted: Raster[];
+    }
   | undefined {
   const { frame, anchor, style, backgroundTolerance } = options;
   // Matte before measuring so an opaque plain background does not become the subject.
@@ -350,5 +358,20 @@ export function styleFrames(
   // In frame coordinates, at the style's threshold (#734).
   const bounds = stripBounds(strip, frame, frames.length, style.alpha.threshold);
   if (!bounds) return undefined;
-  return { strip, bounds, step: styled.step, backgrounds };
+  return { strip, bounds, step: styled.step, backgrounds, matted: cleaned };
+}
+
+/**
+ * The frames the edge-halo check's fringe measure reads from a styled strip (#548, #779). Under
+ * binary alpha these are the frames as the matte left them: scaled to a small frame, every edge
+ * pixel of binary-alpha art is a pixel of the drawing (its outline), not a blend with the
+ * background, so on the styled strip an outline darker than the figure fails whenever the matte's
+ * background is dark too. Otherwise the styled strip's frames, as before.
+ */
+export function fringeFrames(
+  styled: { strip: Raster; matted: Raster[] },
+  style: ResolvedStyle,
+  frame: Size,
+): Raster[] {
+  return style.alpha.mode === "binary" ? styled.matted : splitStrip(styled.strip, frame);
 }

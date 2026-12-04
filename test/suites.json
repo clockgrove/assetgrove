@@ -126,6 +126,7 @@
   { "file": "test/release/compare.test.ts", "suite": "release" },
   { "file": "test/release/confirm-binding.test.ts", "suite": "release" },
   { "file": "test/release/confirm.test.ts", "suite": "release" },
+  { "file": "test/release/contact-filtered.test.ts", "suite": "release" },
   { "file": "test/release/contact.test.ts", "suite": "release" },
   { "file": "test/release/content-credentials.test.ts", "suite": "release" },
   { "file": "test/release/core-boundary-lint.test.ts", "suite": "release" },

@@ -1,10 +1,11 @@
 /**
  * The contact sheet of a run (design section 10): `<run>/contact.png`, one numbered row per staged
- * candidate. A still sits beside its references, a sprite strip shows a row of key frames (every
+ * candidate (and per filtered one `stage` kept, tinted and labelled with its filtering check). A still sits beside its references, a sprite strip shows a row of key frames (every
  * frame QA flagged, then frames spread evenly), a 3D character its turntable frames and an audio
  * candidate its waveform, one lane per channel. Numbers only: no text from any shared file or
- * request input is drawn, so the sheet changes only when an image or a sample does. It reuses the
- * raster code of the sheet import (src/sheet/import.ts).
+ * request input is drawn (a filtered row's label is a check id fixed by code, in small type under
+ * the row), so the sheet changes only when an image or a sample does. It reuses the raster code of
+ * the sheet import (src/sheet/import.ts).
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import { frameLayoutOf, isStripKind } from "./frames.ts";
 import type { KindTraits } from "./frames.ts";
 import { waveformRaster } from "./audio/waveform.ts";
 import { decodeWav, mediaOf } from "./media.ts";
-import { drawDigits, textWidth } from "./image/digits.ts";
+import { drawDigits, drawText, textWidth } from "./image/digits.ts";
 import { createRaster, decodeImage, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { resampleTo } from "./image/resample.ts";
@@ -37,15 +38,19 @@ const BACKDROP = [236, 236, 236, 255];
 const CELL = [248, 248, 248, 255];
 const REFERENCE_CELL = [214, 220, 232, 255];
 const INK = [30, 30, 36, 255];
+const FILTERED_CELL = [246, 214, 214, 255];
+const FILTERED_INK = [150, 30, 30, 255];
 
 /** One candidate's row: its number, its images (the candidate, key frames or turntable frames). */
 export interface ContactRow {
   number: number;
   images: Raster[];
+  /** The check id of the candidate's first filtering reason; set for a filtered candidate. */
+  filteredBy?: string;
 }
 
 export interface ContactCellBox {
-  kind: "number" | "image" | "reference";
+  kind: "number" | "image" | "reference" | "filtered";
   /** The row's candidate number (0 for a reference row). */
   number: number;
   x: number;
@@ -96,8 +101,9 @@ export function renderContact(rows: ContactRow[], references: Raster[]): Contact
     number: number,
     x: number,
     y: number,
+    tint = CELL,
   ) => {
-    fill(out, x, y, CELL_PX, CELL_PX, kind === "image" ? CELL : REFERENCE_CELL);
+    fill(out, x, y, CELL_PX, CELL_PX, kind === "image" ? tint : REFERENCE_CELL);
     const scaled = fit(image);
     blit(
       out,
@@ -121,8 +127,29 @@ export function renderContact(rows: ContactRow[], references: Raster[]): Contact
       height: labelH,
     });
     row.images.forEach((image, i) =>
-      place(image, "image", row.number, imageX + i * (CELL_PX + PAD), y),
+      place(
+        image,
+        "image",
+        row.number,
+        imageX + i * (CELL_PX + PAD),
+        y,
+        row.filteredBy === undefined ? CELL : FILTERED_CELL,
+      ),
     );
+    if (row.filteredBy !== undefined) {
+      const fits = Math.max(0, Math.floor((out.width - imageX + 1) / 4));
+      const text = row.filteredBy.slice(0, fits);
+      const ty = y + CELL_PX + 1;
+      drawText(out, text, imageX, ty, 1, FILTERED_INK);
+      cells.push({
+        kind: "filtered",
+        number: row.number,
+        x: imageX,
+        y: ty,
+        width: textWidth(text, 1),
+        height: 5,
+      });
+    }
     references.forEach((reference, i) =>
       place(reference, "reference", row.number, referenceX + i * (CELL_PX + PAD), y),
     );
@@ -216,6 +243,8 @@ export interface ContactCandidate {
   artifacts?: string[];
   /** The candidate's QA reasons; a failing one's 1-based `frames` are always shown for a strip. */
   reasons?: Array<{ passed: boolean; frames?: number[] }>;
+  /** The check id of the first reason that filtered the candidate; marks its row. */
+  filteredBy?: string;
 }
 
 /** A candidate's number: the digits of its id (`c3` is 3). */
@@ -299,7 +328,12 @@ export async function writeContact(
   const rows: ContactRow[] = [];
   for (const [index, candidate] of candidates.entries()) {
     const images = await candidateImages(runDir, spec, candidate, profile, traits);
-    if (images.length > 0) rows.push({ number: candidateNumber(candidate.id, index + 1), images });
+    if (images.length > 0)
+      rows.push({
+        number: candidateNumber(candidate.id, index + 1),
+        images,
+        ...(candidate.filteredBy !== undefined && { filteredBy: candidate.filteredBy }),
+      });
   }
   const refs = references.map(tryDecode).filter((r): r is Raster => r !== undefined);
   return (await writeContactRows(runDir, rows, refs))?.file;

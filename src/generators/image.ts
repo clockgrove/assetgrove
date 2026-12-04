@@ -6,6 +6,7 @@ import { edgeHaloReasons } from "../animation/halo.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { thresholdsFor } from "../animation/templates.ts";
 import {
+  fringeFrames,
   overContrast,
   postprocessFrames,
   sideBySide,
@@ -156,6 +157,7 @@ async function finish(
   let style: ResolvedStyle | undefined;
   let step: TransformStep | undefined;
   let backgrounds: Array<string | null>;
+  let fringe: Raster[] | undefined;
   if (styles) {
     style = resolveStyle(profileStyle, bible.palette);
     const styled = styleFrames(frames, {
@@ -166,6 +168,7 @@ async function finish(
     });
     if (!styled) throw new Error("a frame has no subject after background removal");
     ({ strip, bounds, step, backgrounds } = styled);
+    fringe = fringeFrames(styled, style, grid.frame);
     const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
@@ -197,7 +200,7 @@ async function finish(
   deterministic = [
     ...deterministic,
     ...edgeHaloReasons(
-      splitStrip(strip, grid.frame),
+      fringe ?? splitStrip(strip, grid.frame),
       thresholdsFor(ctx.profile),
       recorded.matteBackgrounds.map((b) => b ?? undefined),
       { fringeOnly: true },

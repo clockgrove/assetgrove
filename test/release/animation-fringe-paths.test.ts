@@ -9,13 +9,16 @@ import { importTargets, runAnimationQa } from "../../src/animation/commands.ts";
 import { matteBackground } from "../../src/animation/halo.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { decodePng, encodePng, parseHex } from "../../src/image/raster.ts";
+import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { GeneratedCandidate, Generator } from "../../src/generators/generator.ts";
-import type { AssetSpec, TargetProfile } from "../../src/types.ts";
-import { fringeCases, fringedStill } from "../fixtures/fringe.ts";
+import type { AssetSpec, Reason, TargetProfile } from "../../src/types.ts";
+import { stageOutcome } from "../../src/commands/stage.ts";
+import { sha256Hex } from "../../src/library/canonical.ts";
+import { fringeCases, fringedStill, outlinedSprite } from "../fixtures/fringe.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { scriptedProvider, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -129,6 +132,81 @@ test("stage records each still's matte background in its provenance and checks t
     assert.equal(halo[0]!.source, "deterministic");
     assert.ok(halo[0]!.reason.includes(`closer to the matte's background ${recorded[0]}`));
   }
+});
+
+test("a filtered candidate keeps its image and reasons in run.json, stage's JSON and the contact sheet", async () => {
+  const w = await syntheticWorld();
+  const styled: TargetProfile = { ...w.profile, style: profile().style! };
+  approveProfile(styled, { targetDir: w.targetDir });
+  const { run, runDir } = await stage({
+    spec: { kind: "still", assetId: "den", animationFamily: "idle" },
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.bibleDir,
+    profile: styled,
+    routes: defaultRoutes,
+    provider: scriptedProvider({ drawFrame: () => fringedStill(96) }),
+    providerName: "scripted",
+    generators: imageGenerators,
+    runsDir: w.runsDir,
+    candidates: 1,
+  });
+  const recorded = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+  const [kept] = recorded.rejections;
+  assert.deepEqual([kept.id, kept.file, recorded.contactSheet], ["c1", "c1.png", "contact.png"]);
+  assert.equal(sha256Hex(await readFile(join(runDir, kept.file))), kept.sha256);
+  const failing = (r: { reasons: Reason[] }) =>
+    r.reasons.filter((x) => !x.passed && !x.shadow).map((x) => [x.check, x.reason]);
+  const fringe =
+    /^frame 1: \d+ of \d+ edge pixels are closer to the matte's background #[0-9a-f]{6} than to the figure's interior within 4 px \(\d+\.\d%, limit 8\.0%\)$/;
+  const [[check, reason]] = failing(kept) as [[string, string]];
+  assert.deepEqual(failing(kept), [["edge-halo", reason]]);
+  assert.match(reason, fringe);
+  const out = stageOutcome(run, runDir, w.bible);
+  assert.equal(out.error?.code, "qa_found_nothing");
+  assert.match(out.error?.message ?? "", /1 filtered: edge-halo 1/);
+  const listed = (out.fields["filtered"] as Array<{ id: string; reasons: Reason[] }>)[0]!;
+  assert.deepEqual([listed.id, failing(listed)], ["c1", [[check, reason]]]);
+  // The contact sheet's row for the filtered candidate is tinted and labelled (src/contact.ts).
+  const sheet = decodePng(await readFile(join(runDir, "contact.png")));
+  const has = (rgba: number[]) =>
+    Array.from({ length: sheet.width * sheet.height }).some((_, i) =>
+      rgba.every((v, k) => sheet.data[i * 4 + k] === v),
+    );
+  assert.ok(has([246, 214, 214, 255]), "the filtered row's cell tint");
+  assert.ok(has([150, 30, 30, 255]), "the filtered row's label ink");
+});
+
+test("under binary alpha a drawn outline on a dark backdrop is not a fringe; a backdrop rim still is", async () => {
+  const w = await syntheticWorld();
+  const pixelArt: TargetProfile = {
+    ...w.profile,
+    style: {
+      alpha: { mode: "binary" },
+      edges: "crisp",
+      color: { rule: "palette", palette: ["#1a1c2c", "#ef7d57", "#b13e53", "#48362a", "#d6d2cb"] },
+    },
+  };
+  approveProfile(pixelArt, { targetDir: w.targetDir });
+  const failing = async (drawFrame: () => Raster) => {
+    const { run } = await stage({
+      spec: { kind: "still", assetId: "den", animationFamily: "idle" },
+      specDir: w.dir,
+      bible: w.bible,
+      bibleDir: w.bibleDir,
+      profile: pixelArt,
+      routes: defaultRoutes,
+      provider: scriptedProvider({ drawFrame }),
+      providerName: "scripted",
+      generators: imageGenerators,
+      runsDir: w.runsDir,
+      candidates: 1,
+    });
+    const all = [...run.candidates, ...(run.rejections ?? [])].flatMap((c) => c.reasons);
+    return all.filter((r) => r.check === "edge-halo" && !r.passed).length;
+  };
+  assert.equal(await failing(() => outlinedSprite(16, [40, 40, 40])), 0);
+  assert.equal(await failing(() => fringedStill(256)), 1);
 });
 
 test("stage rejects a still whose matte left a fringe of its backdrop, naming the share and limit", async () => {

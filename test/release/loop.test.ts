@@ -150,13 +150,18 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
     assert.deepEqual(Buffer.from(edit.references[0]!.bytes), keyPoseBytes);
   }
 
-  // Only passing candidates are staged and shown, each with the reason it passed.
+  // Only passing candidates are staged, each with the reason it passed.
   assert.deepEqual(
     run.candidates.map((c) => c.id),
     ["c1", "c3", "c4"],
   );
   assert.equal(run.filtered, 1);
-  assert.equal(await exists(join(runDir, "c2.png")), false);
+  // The filtered candidate is not staged, but the run keeps its strip and reasons (#779).
+  assert.deepEqual(
+    run.rejections?.map((r) => [r.id, r.file]),
+    [["c2", "c2.png"]],
+  );
+  assert.equal(await exists(join(runDir, "c2.png")), true);
   for (const c of run.candidates) {
     assert.ok(await exists(join(runDir, c.file)));
     const checks = c.reasons.map((r) => r.check);
