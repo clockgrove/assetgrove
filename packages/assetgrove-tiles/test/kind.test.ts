@@ -36,6 +36,7 @@ const TILE = 8;
 const palette = profileOf(TILE, PALETTE_STYLE);
 const GRID = "tiles:grid";
 const CLASSES = "tiles:class-uniformity";
+const CORNERS = "tiles:corners";
 const PAINTED_SKIP =
   'skipped: the profile\'s colour rule is "full", not palette-indexed, so edge strips are not compared exactly';
 
@@ -45,7 +46,21 @@ const oneWrongStrip = () => {
   return withPixel(templateSet(TILE), x + 3, y, [1, 2, 3, 255]);
 };
 
-test("a template-built set passes the grid and the class-uniformity checks", async () => {
+/** The template set with the cells of tiles `a` and `b` swapped. */
+const swapped = (a: number, b: number) => {
+  const atlas = templateSet(TILE);
+  const out = { ...atlas, data: new Uint8Array(atlas.data) };
+  const [boxA, boxB] = [a, b].map((i) => cellBox(corner16Grid(TILE), CORNER16_TABLE[i]!));
+  for (let dy = 0; dy < TILE; dy++) {
+    const rowA = ((boxA!.y + dy) * atlas.width + boxA!.x) * 4;
+    const rowB = ((boxB!.y + dy) * atlas.width + boxB!.x) * 4;
+    out.data.set(atlas.data.subarray(rowB, rowB + TILE * 4), rowA);
+    out.data.set(atlas.data.subarray(rowA, rowA + TILE * 4), rowB);
+  }
+  return out;
+};
+
+test("a template-built set passes the grid, class-uniformity and corners checks", async () => {
   const output = atlasOutput(templateSet(TILE), TILE);
   const grid = await checkReasons(GRID, output, palette);
   assert.deepEqual(
@@ -56,6 +71,29 @@ test("a template-built set passes the grid and the class-uniformity checks", asy
   assert.deepEqual(
     classes.map((r) => [r.check, r.passed]),
     [[CLASSES, true]],
+  );
+  const corners = await checkReasons(CORNERS, output, profileOf(TILE));
+  assert.deepEqual(
+    corners.map((r) => [r.check, r.passed]),
+    [[CORNERS, true]],
+  );
+});
+
+test("cells out of table order fail tiles:corners, each named with the corners expected and found", async () => {
+  const reasons = await checkReasons(CORNERS, atlasOutput(swapped(1, 2), TILE), profileOf(TILE));
+  const legend = "(U upper, L lower, ? mixed, - empty)";
+  assert.deepEqual(
+    reasons.map((r) => [r.passed, r.reason]),
+    [
+      [
+        false,
+        `cell r0c1 (tile 1): corners expected NW U, NE L, SW L, SE L; found NW L, NE U, SW L, SE L ${legend}`,
+      ],
+      [
+        false,
+        `cell r0c2 (tile 2): corners expected NW L, NE U, SW L, SE L; found NW U, NE L, SW L, SE L ${legend}`,
+      ],
+    ],
   );
 });
 
@@ -103,12 +141,14 @@ test("a painted profile skips class-uniformity with its reason, even on a wrong 
 
 /** Stages `image` under the profile with `style`, answered by a provider script. */
 async function stage(
-  image: Pixels,
+  images: Pixels | Pixels[],
   tile: number,
   style: TargetProfile["style"] | undefined,
   runs: string,
 ) {
-  const bytes = atlasOutput(image, tile).bytes;
+  const answers = (Array.isArray(images) ? images : [images]).map((image) =>
+    Buffer.from(atlasOutput(image, tile).bytes).toString("base64"),
+  );
   const write = (name: string, content: string) => {
     const path = join(project.dir, name);
     writeFileSync(path, content);
@@ -116,9 +156,10 @@ async function stage(
   };
   const providerScript = write(
     `script-${runs}.mjs`,
-    `const bytes = Buffer.from(${JSON.stringify(Buffer.from(bytes).toString("base64"))}, "base64");
+    `const answers = ${JSON.stringify(answers)}.map((b) => Buffer.from(b, "base64"));
+let calls = 0;
 export default {
-  image: () => ({ images: [{ mediaType: "image/png", bytes }] }),
+  image: () => ({ images: [{ mediaType: "image/png", bytes: answers[calls++ % answers.length] }] }),
   vision: () => ({ text: "{}" }),
   decide: () => ({ answer: { type: "boolean", probability: 0.1 } }),
 };
@@ -136,7 +177,7 @@ export default {
       profile: write(`profile-${runs}.json`, JSON.stringify(profileOf(tile, style))),
       runs: join(project.dir, runs),
       providerScript,
-      candidates: 1,
+      candidates: answers.length,
     },
     { extensions: [entry], confirm: () => true },
   );
@@ -147,6 +188,27 @@ test("one wrong strip filters the candidate on a stage run under the palette pro
   assert.equal(outcome.error?.code, "qa_found_nothing", outcome.human);
   assert.equal((outcome.fields["filtered"] as unknown[]).length, 1);
   assert.equal((outcome.fields["candidates"] as unknown[]).length, 0);
+});
+
+test("a run whose first sheet is out of table order is filtered by tiles:corners and stages its next", async () => {
+  const outcome = await stage([swapped(1, 2), templateSet(TILE)], TILE, undefined, "runs-retry");
+  assert.equal(outcome.exitCode, 0, outcome.human);
+  const [rejection] = outcome.fields["rejections"] as Array<{
+    candidate: number;
+    reasons: Array<{ check: string; passed: boolean }>;
+  }>;
+  assert.equal(rejection?.candidate, 1);
+  assert.deepEqual(
+    rejection?.reasons
+      .filter((r) => !r.passed && r.check !== "tiles:seam-quality")
+      .map((r) => r.check),
+    [CORNERS, CORNERS],
+  );
+  const staged = outcome.fields["candidates"] as Array<{ id: string }>;
+  assert.deepEqual(
+    staged.map((c) => c.id),
+    ["c2"],
+  );
 });
 
 test("under a painted profile the same wrong strip is kept on a stage run, class-uniformity skipped", async () => {

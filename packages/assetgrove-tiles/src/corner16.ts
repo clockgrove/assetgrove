@@ -165,3 +165,151 @@ export function templateAtlas(lower: Pixels, upper: Pixels): Pixels {
   }
   return out;
 }
+
+/** A cell's corners, in the order reasons name them. */
+export const CORNER_NAMES = ["nw", "ne", "sw", "se"] as const;
+export type CornerName = (typeof CORNER_NAMES)[number];
+
+/**
+ * The share of a corner patch's counted pixels that must be one terrain for the corner to be read
+ * as that terrain; below it on both sides the corner is mixed (`?`). Set from the labelled synthetic
+ * set (test/helpers/corner-set.ts, docs/decisions.md): its correct sheets read every expected corner
+ * at a share of 0.875 or more, and its swapped or turned cells read each wrong corner's expected
+ * terrain at 0.0625 or less. It sits midway between 0.5, below which a corner could read as both
+ * terrains, and 0.875.
+ */
+export const CORNER_SHARE = 0.7;
+
+/** Pixels below this alpha are not counted in a corner patch. */
+const COUNTED_ALPHA = 128;
+
+/** What a corner reads as: a terrain, mixed (`?`, neither reaches the share) or empty (`-`). */
+export type FoundLabel = Label | "?" | "-";
+
+/** One cell's corners as the table expects them and as the sheet draws them. */
+export interface CornerReading {
+  index: number;
+  address: string;
+  expected: Corners;
+  found: Record<CornerName, FoundLabel>;
+  /** Per corner, the share of its counted pixels nearer the expected terrain (0 when none). */
+  shares: Record<CornerName, number>;
+  /** Every corner found as expected. */
+  matches: boolean;
+}
+
+type Rgb = [number, number, number];
+const distance = (a: Rgb, b: Rgb) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+/** The counted pixels of each of a cell's corner patches: the square of a quarter tile at each corner. */
+function cornerPatches(image: Pixels, grid: SheetGrid, cell: Cell): Record<CornerName, Rgb[]> {
+  const { x, y, width, height } = cellBox(grid, cell);
+  const side = Math.max(1, Math.floor(Math.min(width, height) / 4));
+  const origins: Record<CornerName, [number, number]> = {
+    nw: [x, y],
+    ne: [x + width - side, y],
+    sw: [x, y + height - side],
+    se: [x + width - side, y + height - side],
+  };
+  const patch = ([px, py]: [number, number]): Rgb[] => {
+    const out: Rgb[] = [];
+    for (let dy = 0; dy < side; dy++)
+      for (let dx = 0; dx < side; dx++) {
+        const at = ((py + dy) * image.width + px + dx) * 4;
+        if ((image.data[at + 3] ?? 0) < COUNTED_ALPHA) continue;
+        out.push([image.data[at]!, image.data[at + 1]!, image.data[at + 2]!]);
+      }
+    return out;
+  };
+  return {
+    nw: patch(origins.nw),
+    ne: patch(origins.ne),
+    sw: patch(origins.sw),
+    se: patch(origins.se),
+  };
+}
+
+const mean = (pixels: Rgb[]): Rgb => {
+  const sum: Rgb = [0, 0, 0];
+  for (const p of pixels) for (let c = 0; c < 3; c++) sum[c]! += p[c]!;
+  return sum.map((s) => s / pixels.length) as Rgb;
+};
+
+/**
+ * The two terrains as the sheet draws them: two colour clusters of the corner patches' mean
+ * colours (2-means, seeded with the farthest pair). The lower terrain is the cluster tile 0 (all
+ * lower) holds more of, and tile 15 (all upper) less of; on a tie, the one that agrees with more of
+ * the table.
+ */
+function readTerrains(patches: Record<CornerName, Rgb[]>[]): { lower: Rgb; upper: Rgb } {
+  const points: Array<{ cell: number; corner: CornerName; colour: Rgb }> = [];
+  patches.forEach((cell, index) => {
+    for (const corner of CORNER_NAMES)
+      if (cell[corner].length > 0) points.push({ cell: index, corner, colour: mean(cell[corner]) });
+  });
+  if (points.length === 0) return { lower: [0, 0, 0], upper: [0, 0, 0] };
+  let seeds: [Rgb, Rgb] = [points[0]!.colour, points[0]!.colour];
+  let far = -1;
+  for (let i = 0; i < points.length; i++)
+    for (let j = i + 1; j < points.length; j++) {
+      const d = distance(points[i]!.colour, points[j]!.colour);
+      if (d > far) [far, seeds] = [d, [points[i]!.colour, points[j]!.colour]];
+    }
+  let centres = seeds;
+  let side: number[] = [];
+  for (let round = 0; round < 16; round++) {
+    const next = points.map(({ colour }) =>
+      distance(colour, centres[0]) <= distance(colour, centres[1]) ? 0 : 1,
+    );
+    if (next.every((s, i) => s === side[i])) break;
+    side = next;
+    centres = [0, 1].map((k) => {
+      const members = points.filter((_, i) => side[i] === k).map((p) => p.colour);
+      return members.length > 0 ? mean(members) : centres[k]!;
+    }) as [Rgb, Rgb];
+  }
+  // Votes for "cluster 0 is the lower terrain": tile 0's corners in it, tile 15's in the other.
+  let pure = 0;
+  let table = 0;
+  points.forEach(({ cell, corner }, i) => {
+    const lowerHere = side[i] === 0 ? 1 : -1;
+    if (cell === 0) pure += lowerHere;
+    if (cell === 15) pure -= lowerHere;
+    table += CORNER16_TABLE[cell]!.corners[corner] === "L" ? lowerHere : -lowerHere;
+  });
+  const zeroIsLower = pure !== 0 ? pure > 0 : table >= 0;
+  return zeroIsLower
+    ? { lower: centres[0], upper: centres[1] }
+    : { lower: centres[1], upper: centres[0] };
+}
+
+/**
+ * Each cell's corners against its table entry, in index order. The two terrains are read from the
+ * sheet (`readTerrains`); each counted pixel of a corner patch goes to the nearer terrain, and the
+ * corner is a terrain when at least `share` of its pixels are.
+ */
+export function readCorners(
+  image: Pixels,
+  grid: SheetGrid,
+  share: number = CORNER_SHARE,
+): CornerReading[] {
+  const patches = CORNER16_TABLE.map((cell) => cornerPatches(image, grid, cell));
+  const { lower, upper } = readTerrains(patches);
+  return CORNER16_TABLE.map(({ index, address, corners }) => {
+    const found = {} as Record<CornerName, FoundLabel>;
+    const shares = {} as Record<CornerName, number>;
+    for (const corner of CORNER_NAMES) {
+      const pixels = patches[index]![corner];
+      const upperShare =
+        pixels.length === 0
+          ? 0
+          : pixels.filter((p) => distance(p, upper) < distance(p, lower)).length / pixels.length;
+      found[corner] =
+        pixels.length === 0 ? "-" : upperShare >= share ? "U" : 1 - upperShare >= share ? "L" : "?";
+      shares[corner] =
+        pixels.length === 0 ? 0 : corners[corner] === "U" ? upperShare : 1 - upperShare;
+    }
+    const matches = CORNER_NAMES.every((c) => found[c] === corners[c]);
+    return { index, address, expected: corners, found, shares, matches };
+  });
+}
