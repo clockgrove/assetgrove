@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import { approveProfile, HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import jpeg from "jpeg-js";
 import assert from "node:assert/strict";
-import { portablePaths } from "../../src/machine-identity.ts";
+import { targetPaths } from "../../src/machine-identity.ts";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -185,9 +185,10 @@ test("generated Fern strip and model-edited human prop disclose origin through s
     // (assetgrove#286) and signed C2PA credentials over exactly those.
     const handed = await readFile(picked.mediaPath);
     const credentials = await readCredentials(handed, "image/png");
-    // The mark hashes the calls as the written provenance records them, its paths relative (#789).
+    // The mark hashes the calls as the written provenance records them, its paths relative (#789)
+    // and a file outside the target by its name (#802).
     const recordDir = dirname(picked.provenancePath ?? picked.manifestPath);
-    const written = portablePaths(candidate.provenance, recordDir);
+    const written = targetPaths(candidate.provenance, recordDir, world.targetDir);
     const marked = embedDigitalSourceType(staged, "image/png", expected, {
       models: candidate.provenance.models,
       callsSha256: callsSha256(written),

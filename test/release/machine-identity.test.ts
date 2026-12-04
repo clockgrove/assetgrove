@@ -4,7 +4,7 @@
  */
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import { dirname, join, relative, sep } from "node:path";
@@ -208,7 +208,10 @@ async function handOffUnderFakeHome(
   await writeFile(profile, JSON.stringify(world.profile));
   const bible = join(world.bibleDir, "BIBLE.md");
   await writeStyleBible(bible, world.bible);
-  const keyPose = join(world.dir, "key-pose.png");
+  // Inside the target, so the record names it by a path (#789); one outside is named by its file
+  // name (#802).
+  const keyPose = join(target, "refs", "key-pose.png");
+  await mkdir(dirname(keyPose), { recursive: true });
   await writeFile(keyPose, encodePng(drawSubject(96, 0)));
   const spec = join(world.dir, "walker.spec.json");
   await writeFile(
