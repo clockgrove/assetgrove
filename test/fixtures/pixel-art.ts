@@ -73,3 +73,22 @@ export function unevenUpscale(art: Raster, size: number, jitter = 2, noise = 8, 
     }
   return out;
 }
+
+/** A painted, not pixel-drawn, subject: a shaded disc on the background, colours varying smoothly. */
+export function paintedDisc(size: number): Raster {
+  const out = createRaster(size, size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x - size / 2, y - size / 2) / (size * 0.4);
+      const colour =
+        d > 1
+          ? BACKGROUND
+          : [
+              Math.round(200 - 120 * d),
+              Math.round(90 + (60 * x) / size),
+              Math.round(60 + (100 * y) / size),
+            ];
+      out.data.set([...colour, 255], (y * size + x) * 4);
+    }
+  return out;
+}

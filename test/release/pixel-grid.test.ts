@@ -15,8 +15,8 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { resolveStyle } from "../../src/style.ts";
 import { runOperation } from "../../src/transform/run.ts";
 import type { TargetProfile } from "../../src/types.ts";
-import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
-import { drawSubject, scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
+import { BACKGROUND, paintedDisc, pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
+import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const item = (raster: ReturnType<typeof pixelSprite>) => ({
   name: "art",
@@ -83,8 +83,10 @@ test("stage under pixel rendering regrids before apply-style and places the art 
   assert.equal(check?.passed, true, JSON.stringify(check));
   // The sprite's body (the art less its background) keeps its width in art pixels in the frame.
   const bounds = candidate.fields["bounds"] as { width: number };
-  const row = Array.from({ length: 24 }, (_, x) => art.data[(12 * 24 + x) * 4]);
-  assert.equal(bounds.width, row.filter((v) => v !== 245).length);
+  const xs = Array.from({ length: 24 * 24 }, (_, i) => i)
+    .filter((i) => art.data[i * 4] !== BACKGROUND[0])
+    .map((i) => i % 24);
+  assert.equal(bounds.width, Math.max(...xs) - Math.min(...xs) + 1);
 });
 
 test("pixel-grid fails a frame left off its grid, and art no grid was found for, naming why", () => {
@@ -100,8 +102,8 @@ test("pixel-grid fails a frame left off its grid, and art no grid was found for,
   const left = pixelGridReason(unrecovered!.grid!);
   assert.equal(left.passed, false);
   assert.ok(left.reason.includes("not resampled onto its grid"), left.reason);
-  // A smooth drawing at 96 px has no art-pixel grid: unchanged, then shrunk into the frame.
-  const smooth = styleFrames([drawSubject(96)], { frame, anchor, style, pixel: {} });
+  // A painted subject has no art-pixel grid: unchanged, then shrunk into the frame.
+  const smooth = styleFrames([paintedDisc(96)], { frame, anchor, style, pixel: {} });
   const none = pixelGridReason(smooth!.grid!);
   assert.equal(none.passed, false);
   assert.equal(smooth!.grid!.frames[0]!.recovered, false);

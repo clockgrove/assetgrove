@@ -1,6 +1,6 @@
 import type { Box, Point, Reason, Rgb, Size } from "./types.ts";
 import { detectPixelGrid } from "./image/pixel-grid.ts";
-import type { GridDetection, PixelGrid } from "./image/pixel-grid.ts";
+import type { PixelGrid } from "./image/pixel-grid.ts";
 import {
   createRaster,
   getPixel,
@@ -332,7 +332,7 @@ export function styleFrames(
   const { frame, anchor, style, backgroundTolerance, pixel } = options;
   let sources = frames;
   let gridStep: TransformStep | undefined;
-  let detections: GridDetection[] = [];
+  let detections: Array<{ grid?: PixelGrid; reason?: string }> = [];
   if (pixel && pixel.recover !== false) {
     const run = runOperation(
       frames.map((raster, f) => ({

@@ -10,10 +10,12 @@ export interface ResolvedStyle {
 
 /**
  * The alpha at or above which a pixel is visible under a style profile: its `alpha.threshold`, else
- * 128 for binary alpha and 1 (any non-zero alpha) for soft. Bounds measure at it.
+ * 128 for binary alpha (the default under pixel rendering) and 1 (any non-zero alpha) for soft.
+ * Bounds measure at it.
  */
 export function alphaThreshold(style: StyleProfile | undefined): number {
-  return style?.alpha?.threshold ?? (style?.alpha?.mode === "binary" ? 128 : 1);
+  const mode = style?.alpha?.mode ?? (style?.rendering === "pixel" ? "binary" : "soft");
+  return style?.alpha?.threshold ?? (mode === "binary" ? 128 : 1);
 }
 
 const RENDERINGS = ["painterly", "naturalistic", "flat-cartoon", "pixel", "stylised-3d"];
@@ -31,15 +33,16 @@ export function pixelRendering(style: StyleProfile | undefined): boolean {
 }
 
 /**
- * Fills the style profile's defaults: soft alpha, full colour, antialiased edges (crisp under
- * binary alpha or pixel rendering). Binary alpha thresholds at 128 unless told otherwise; soft alpha counts any non-zero alpha as visible. A
+ * Fills the style profile's defaults: soft alpha, full colour, antialiased edges; under pixel
+ * rendering, binary alpha and crisp edges. Binary alpha thresholds at 128 unless told otherwise; soft alpha counts any non-zero alpha as visible. A
  * palette rule takes the profile's palette, else the bible's, and refuses when neither has one.
  */
 export function resolveStyle(
   style: StyleProfile | undefined,
   biblePalette?: string[],
 ): ResolvedStyle {
-  const mode = style?.alpha?.mode ?? "soft";
+  const pixel = pixelRendering(style);
+  const mode = style?.alpha?.mode ?? (pixel ? "binary" : "soft");
   if (mode !== "soft" && mode !== "binary")
     throw new InputError(`unknown style alpha mode "${mode}"`);
   const threshold = alphaThreshold(style);
@@ -55,8 +58,7 @@ export function resolveStyle(
       "the style profile's palette rule needs a palette (in the profile or the bible)",
     );
   }
-  const edges =
-    style?.edges ?? (mode === "binary" || pixelRendering(style) ? "crisp" : "antialiased");
+  const edges = style?.edges ?? (mode === "binary" || pixel ? "crisp" : "antialiased");
   if (edges !== "antialiased" && edges !== "crisp")
     throw new InputError(`unknown style edges "${edges}"`);
   return { alpha: { mode, threshold }, color: { rule, palette }, edges };
