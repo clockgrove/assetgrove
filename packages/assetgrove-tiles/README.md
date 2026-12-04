@@ -1,14 +1,14 @@
 # @clockgrove/assetgrove-tiles
 
-The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record and its cells labelled (kind, walkable, draw order) from a model's proposal a person confirms.
-
-## Extension API
-
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its four checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
+The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record and its cells labelled (kind, walkable, draw order) from a model's proposal a person confirms. To use it, install it, list it in the developer settings, then describe a sheet in a spec: generate it with `plan` and `stage`, or import a bought sheet with `npx assetgrove import`, and `pick` the result.
 
 ## Install
 
-Install it beside core and list it in the developer settings:
+```sh
+npm install -D @clockgrove/assetgrove-tiles@<v>
+```
+
+`<v>` is the version on npm, the same as `@clockgrove/assetgrove`. Then list the pack under `extensions` in the developer settings:
 
 ```json
 { "extensions": ["@clockgrove/assetgrove-tiles"] }
@@ -61,7 +61,7 @@ A sheet someone bought or drew is imported, not generated: `assetgrove import --
 ```
 
 ```sh
-assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.json \
+npx assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile profile.json \
   --origin origin.json --tool "the shop's download" --digital-source-type digitalCreation --asset meadow
 ```
 
@@ -129,7 +129,7 @@ The target profile carries a `kinds["tiles:objects"]` block with the cell size:
 - Generation: one `tiles:objects` call (role `image`). The prompt names the objects, the 3 × 3 cells, a flat `#ff00ff` background, the bible's palette and its style notes. Pixels within RGB distance 64 of the image border's median colour become transparent. The image is scaled to fit `3 * tileSize` square, centred, and the profile's alpha and colour rule are applied.
 - Checks, all exact, free and filtering: `tiles:grid` (the size, and no cell empty: every object drawn), `tiles:palette` and `tiles:in-cell`.
 
-This is the one shape the qualification run held to its grid (on `openai/gpt-image-2`, the `image` role's default, and `bfl/flux-2-pro`), at 16 px cells ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)). No route held a larger autotile layout, so none is generated.
+This is the one generated shape held to its grid on `openai/gpt-image-2` (the `image` role's default) and `bfl/flux-2-pro`, at 16 px cells. No tested route holds a larger autotile layout to its grid, so none is generated ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)).
 
 ## The sheet
 
@@ -220,7 +220,7 @@ The outermost 1-px strip of each tile on a side is compared byte-exact as RGBA w
 
 It applies only when the profile's resolved colour rule is `palette`, since only then are colours exact. Otherwise it passes with a reason starting `skipped:` that says why. On a sheet of the wrong size it also passes as `skipped:`, because `tiles:grid` reports that.
 
-The pixel-art spike ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)) held the 47-tile blob layout to this rule on real routes, and no route kept it: most edge strips of every sheet were off their class. Here it is proven on the scripted provider.
+On real routes no tested model keeps the 47-tile blob layout to this rule, so this pack does not generate it ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)).
 
 ### `tiles:corners`
 
@@ -247,7 +247,7 @@ A model check, advisory. One boolean decision (operation `tiles:seams`, role `de
 Mark the tile's cell with `request-change`, using `cellBox(grid, cell)` (`x = margin + column * (cellWidth + spacing)`, `y = margin + row * (cellHeight + spacing)`, `w = cellWidth`, `h = cellHeight`). Tile 5 is cell `r1c1`; at `tileSize` 16 its box is `16,16,16,16`:
 
 ```sh
-assetgrove request-change <address> --region "16,16,16,16 : the dirt looks too green at the corners"
+npx assetgrove request-change <address> --region "16,16,16,16 : the dirt looks too green at the corners"
 ```
 
 The edit runs the kind's exact checks, and a failing edit is filtered.
@@ -255,6 +255,10 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 ## Routing
 
 Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]` choose the route. Without them the roles `image`, `decisions` and `vision` do; a generated sheet's stage is refused without a route for `tiles:labels`. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
+
+## Extension API
+
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its four checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
 
 ## Limits
 

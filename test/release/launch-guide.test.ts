@@ -30,7 +30,7 @@ function guideCommands(guide: string): Array<{ words: string[]; flags: string[] 
   for (const block of guide.matchAll(/```sh\n([\s\S]*?)```/g)) {
     const lines = block[1]!.replace(/\\\n/g, " ").split("\n");
     for (const line of lines) {
-      const match = /^assetgrove\s+(.*)$/.exec(line.trim());
+      const match = /^npx assetgrove\s+(.*)$/.exec(line.trim());
       if (!match) continue;
       const tokens = match[1]!.split(/\s+/);
       const words = [tokens[0]!];
@@ -129,13 +129,17 @@ test("the example files parse as the guide says", async () => {
   assert.equal(typeof mole["animationFamily"], "string");
 });
 
-/** The guide's shell lines, continuations joined, each split into words (double quotes kept together). */
+/** The guide's shell lines, continuations joined, a leading `npx` dropped, each split into words (double quotes kept together). */
 function guideLines(guide: string): string[][] {
   const lines: string[][] = [];
   for (const block of guide.matchAll(/```sh\n([\s\S]*?)```/g))
     for (const line of block[1]!.replace(/\\\n\s*/g, " ").split("\n"))
       if (line.trim() !== "")
-        lines.push([...line.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2]!));
+        lines.push(
+          [...line.replace(/^npx /, "").matchAll(/"([^"]*)"|(\S+)/g)].map(
+            (match) => match[1] ?? match[2]!,
+          ),
+        );
   return lines;
 }
 
