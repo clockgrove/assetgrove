@@ -4,11 +4,11 @@
  * subjects, nothing from any game. Steps, each paid one through the product's spend controls
  * (test/real/budget.ts), each its own process:
  *
- * - `node bench/style-references/run.ts seed` makes the sample game's "approved art": one image of
+ * - `node scripts/style-references-bench.ts seed` makes the sample game's "approved art": one image of
  *   six small objects in the look, cut into six cells (three are the style references, three are
  *   held out as the judge's anchors), and one plain grey clay render per subject as the subject's
  *   own reference, deliberately in another style.
- * - `node bench/style-references/run.ts measure <character|prop>` stages `CANDIDATES` stills per
+ * - `node scripts/style-references-bench.ts measure <character|prop>` stages `CANDIDATES` stills per
  *   subject of that kind through the product's stage loop (src/loop.ts) twice, without and with
  *   style references chosen by `chooseStyleReferences`, and scores every candidate made with the set
  *   audit's style check (src/commands/audit.ts: the vision model scores image 1's style against the
@@ -26,20 +26,20 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseStyleAnswer, stylePrompt } from "../../src/commands/audit.ts";
-import { stillGenerator } from "../../src/generators/image.ts";
-import { decodeImage, encodePng } from "../../src/image/raster.ts";
-import { resampleTo } from "../../src/image/resample.ts";
-import { stage } from "../../src/loop.ts";
-import { loadReference, sha256 } from "../../src/request.ts";
-import { defaultRoutes } from "../../src/routes.ts";
-import type { Routes } from "../../src/routes.ts";
-import { chooseStyleReferences } from "../../src/style-references.ts";
-import { sampleProfile } from "../../src/testing/samples.ts";
-import type { AssetSpec, LoadedReference, StyleBible } from "../../src/types.ts";
-import { realBudget } from "../../test/real/budget.ts";
+import { parseStyleAnswer, stylePrompt } from "../src/commands/audit.ts";
+import { stillGenerator } from "../src/generators/image.ts";
+import { decodeImage, encodePng } from "../src/image/raster.ts";
+import { resampleTo } from "../src/image/resample.ts";
+import { stage } from "../src/loop.ts";
+import { loadReference, sha256 } from "../src/request.ts";
+import { defaultRoutes } from "../src/routes.ts";
+import type { Routes } from "../src/routes.ts";
+import { chooseStyleReferences } from "../src/style-references.ts";
+import { sampleProfile } from "../src/testing/samples.ts";
+import type { AssetSpec, LoadedReference, StyleBible } from "../src/types.ts";
+import { realBudget } from "../test/real/budget.ts";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RESULTS = join(ROOT, "bench/style-references/results.json");
 const CANDIDATES = 4;
 const PASS_SCORE = 0.7;
@@ -329,7 +329,7 @@ if (step === "seed") await seed();
 else if (step === "measure" && (arg === "character" || arg === "prop")) await measure(arg);
 else {
   console.error(
-    "usage: node bench/style-references/run.ts seed | measure <character|prop> [--work <dir>]",
+    "usage: node scripts/style-references-bench.ts seed | measure <character|prop> [--work <dir>]",
   );
   process.exit(2);
 }
