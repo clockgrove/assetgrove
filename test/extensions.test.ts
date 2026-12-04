@@ -84,7 +84,13 @@ test("core registers its kinds, presets and adapters through the extension contr
     "ambience",
     "music",
   ]);
-  assert.deepEqual(core?.presets, ["manifest", "atlas-json", "aseprite-json", "atlas-pack"]);
+  assert.deepEqual(core?.presets, [
+    "manifest",
+    "atlas-json",
+    "aseprite-json",
+    "atlas-pack",
+    "unity",
+  ]);
   assert.deepEqual(
     [...(core?.adapters ?? [])].sort(),
     [
