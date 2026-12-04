@@ -4,7 +4,7 @@
 
 Assetgrove 1.0 is an open-source AI-art tool that lets a solo or indie developer produce a game's art at a consistent, high quality without outside art expertise, working from inside their coding agent.
 
-- **Who it is for:** solo developers and small teams who build with an agent harness (Claude Code, Cursor, Codex, VS Code with Copilot). 1.0 serves Godot, any engine that reads standard sprite-atlas files, and any engine that imports glTF. Unity follows.
+- **Who it is for:** solo developers and small teams who build with an agent harness (Claude Code, Cursor, Codex, VS Code with Copilot). 1.0 serves Godot, any engine that reads standard sprite-atlas files, and any engine that imports glTF, and Unity.
 - **What it does:** the developer describes the game's look once, as a style bible. Then they ask for assets in plain words: characters, animations, tiles and icons. Assetgrove generates candidates with the developer's own keys and models, rejects the ones that miss the spec, and shows the rest as contact sheets and preview files in the harness. The pick lands in the game's repository in the engine's own import format, with a record of how it was made.
 - **Why this and not a hosted tool:** hosted tools sell their own credits and models, one vendor at a time. Assetgrove is the vendor-neutral layer around generation: your keys and models, theirs included; one style across all of them; automatic rejection of off-spec candidates; and the result committed to your repository with its record.
 - **Positioning:** we say plainly that this is AI art. It is for developers who chose AI art and want it to be good, consistent and honest: disclosed, traceable and with its terms recorded. It doesn't pretend to be an artist, and it doesn't replace one where a team has one.
@@ -158,6 +158,7 @@ The rest of the core belongs here too, so later phases only add:
 - **The extension contract:** engine presets, asset kinds and provider routes plug in as their own packages through a small, versioned interface. Core ships the generic ones.
 - **Core routes:** the Vercel AI Gateway, an Anthropic key and an OpenAI key as the top-level choices at `init`, and any OpenAI-compatible endpoint, which covers most local servers. A local-only setup makes 2D assets with no network.
 - **Generic hand-off:** standard sprite-atlas JSON and Aseprite JSON, read by Phaser, PixiJS, Defold and others, checked by reading back what was written.
+- **Unity hand-off:** each sprite, still and tile sheet with its `.meta` (sliced, filtered and pivoted, with sprite IDs that stay stable when an asset is replaced), and 3D through glTFast; checked by parsing the YAML and GUIDs, with no Unity licence.
 - **Runs that hold up:** asking the same thing twice doesn't pay twice, a stopped run resumes, and checks filter only once they give the same answer on repeated runs.
 - **Shared files:** style bibles and presets travel as plain files. Each format carries a version: older files migrate forward and newer ones are refused. A bible carries a licence field for its references.
 - **`init` and the bible:** set up from the harness, with the style bible drafted with the developer, and an art-direction skill written where Claude Code, Codex and Copilot read skills.
@@ -240,7 +241,6 @@ Added to 1.0 by the owner on 2026-12-02, knowingly widening its scope. Top-down 
 
 These are real, but not needed for the north star:
 
-- Unity: sliced sprite sheets and glTF. Its sprite IDs are the least stable format to write, and its CI needs a licence;
 - synchronized music stems and adaptive scoring;
 - effects and flipbooks, portraits and expressions;
 - character turnarounds from a description alone, with no photos;

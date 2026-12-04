@@ -496,6 +496,10 @@ The `atlas-json` and `aseprite-json` presets (`src/handoff/presets`) write their
 
 The `atlas-pack` preset (#699) does repack, so its rectangles come from a library: `maxrects-packer` (MIT, pure JavaScript, no install script or native binary). It adds the frames one at a time in a fixed order, so the placement is the same for the same input. The packers that write a sheet's JSON too (`free-tex-packer-core`, `spritesmith`) do not fit: they encode the page images themselves, which breaks the hand-off's IPTC mark and byte-for-byte determinism, and neither guarantees frame order. They also trim or rotate unless configured not to. The multi-pack index is a few fixed-shape objects, so it is written by hand like the other two, and its check reads it back.
 
+## Unity `.meta` files are written with `yaml`, and 3D goes through glTFast (#824)
+
+The `unity` preset writes and reads a TextureImporter `.meta` with `yaml`, which core already uses; no maintained library writes Unity's importer settings, and Unity's own `AssetDatabase` needs the editor and a licence, which a game's CI and ours do not have. The preset sets only the keys it owns and leaves every other key of an existing file as Unity wrote it, so a newer Unity's added keys survive. IDs are derived from the media path and sprite names rather than random, so a re-hand-off and a lost `.meta` give the same GUID and sprite IDs, and a replaced asset keeps its references. For 3D, glTFast reads `.glb` with its own importer and Unity writes the `.meta`; writing that `.meta` ourselves would mean pinning the importer script's GUID of one glTFast release, so the preset writes nothing and warns when the package is missing.
+
 ## Search bars (design section 7.9)
 
 The owner confirmed these bars, and they are committed here before the measuring run. Quality bars are the search spike's measured values minus two standard errors, rounded down to 0.05. Speed bars are measured on the 24-thread reference box. `bench/search/bars.ts` reads the table below at run time; `packages/assetgrove-search/test/bench-bars.test.ts` fails when this table and the design's values disagree.
