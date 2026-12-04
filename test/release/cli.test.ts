@@ -620,7 +620,7 @@ test("the test kit's cli() runs a call in another working directory as a child p
   const settings = join(dir, "settings.json");
   await writeFile(
     settings,
-    JSON.stringify({ format: "assetgrove-settings/1", providers: { "vercel-ai-gateway": {} } }),
+    JSON.stringify({ format: "assetgrove-settings/2", providers: { "vercel-ai-gateway": {} } }),
   );
   const env = { ...process.env, ASSETGROVE_CONFIG: settings };
   const cwd = process.cwd();

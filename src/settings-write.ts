@@ -316,7 +316,6 @@ export function setInPlace(text: string, path: string[], value: unknown): string
 function current(text: string): Pick<Settings, "providers"> & {
   acknowledgedHolds: string[];
   acknowledgedBlobs: string[];
-  format: unknown;
 } {
   const doc = parse(text) as unknown;
   const object = (v: unknown): Record<string, unknown> =>
@@ -324,7 +323,6 @@ function current(text: string): Pick<Settings, "providers"> & {
   const holds = object(object(doc)["spend"])["acknowledgedHolds"];
   const blobs = object(object(doc)["keyGuard"])["acknowledgedBlobs"];
   return {
-    format: object(doc)["format"],
     providers: object(object(doc)["providers"]) as Settings["providers"],
     acknowledgedHolds: Array.isArray(holds)
       ? holds.filter((id): id is string => typeof id === "string")
@@ -418,7 +416,6 @@ export async function applySettingsChange(
     written.push("keyGuard.acknowledgedBlobs");
   }
   if (written.length === 0) return { path, written, notWritten };
-  if (now.format !== FORMAT) set(["format"], FORMAT);
   for (const field of written) set(["confirmedBy", field], confirmedBy);
 
   // Check the result as the settings would load it before it replaces the file.

@@ -1,6 +1,6 @@
 /**
  * `library worklist`: review notes with their source version and recorded resolution, read from
- * a review record that is still in the older /1 layout, through the real CLI.
+ * a review record, through the real CLI.
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -47,7 +47,7 @@ function cli(args: string[]): Promise<Doc> {
   });
 }
 
-test("the work list links each note to its source version and its recorded resolution, and reads a /1 record without changing it", async () => {
+test("the work list links each note to its source version and its recorded resolution", async () => {
   const lib = fixtureLibrary();
   const path = join(lib.root, "walk.review.json");
   const first = lib.versions["walk"]![0]!;
@@ -104,9 +104,8 @@ test("the work list links each note to its source version and its recorded resol
     record,
     note("2099-01-05T09:00:00Z", { motivation: "commenting", body: body("still open") }),
   );
-  const older = writeReview(record).replace('"assetgrove-review/2"', '"assetgrove-review/1"');
-  assert.notEqual(older, writeReview(record));
-  writeFileSync(path, older);
+  const written = writeReview(record);
+  writeFileSync(path, written);
 
   const all = await worklist(lib);
   const walk = (doc: Doc) => (doc["notes"] as Doc[]).filter((n) => n["asset"] === "walk");
@@ -159,23 +158,13 @@ test("the work list links each note to its source version and its recorded resol
     [open["id"]],
   );
 
-  assert.equal(readFileSync(path, "utf8"), older);
+  assert.equal(readFileSync(path, "utf8"), written);
   const shared = (all["sharedText"] as Doc[]).map((t) => t["text"]).sort();
   assert.deepEqual(shared, ["lift the paw", "still open", "too slow here"]);
   assert.equal(JSON.stringify(all["notes"]).includes("lift the paw"), false);
 
-  // A review action on the older record writes it as /2 and keeps every earlier line.
   const reviewed = await cli(["review", join(lib.root, "walk.md"), "--comment", "one more"]);
   assert.equal(reviewed["annotation"]?.motivation, "commenting", JSON.stringify(reviewed));
-  const now = readFileSync(path, "utf8");
-  assert.match(now, /"ag:format": "assetgrove-review\/2"/);
-  const items = (text: string) =>
-    text
-      .split("\n")
-      .filter((line) => line.startsWith('{"'))
-      .map((line) => line.replace(/,$/, ""));
-  for (const line of items(older)) assert.ok(items(now).includes(line), line);
-  assert.equal(items(now).length, items(older).length + 1);
   const after = await worklist(lib);
   assert.deepEqual(
     walk(after).map((n) => [n["id"], n["state"], n["resolution"]]),

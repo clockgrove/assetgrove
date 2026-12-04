@@ -261,8 +261,6 @@ export interface Settings {
   configDir: string;
   /** False when no file exists and these are the defaults. */
   exists: boolean;
-  /** The settings file's format version before an in-memory migration. */
-  migratedFrom?: number;
   stateDir: string;
   mode: "attended" | "headless";
   headless?: { operator: string };
@@ -433,9 +431,9 @@ export function loadSettings(options: LoadOptions = {}): Settings {
     );
   }
 
-  let migrated;
+  let loaded;
   try {
-    migrated = readFormat("settings", raw, path);
+    loaded = readFormat("settings", raw, path);
   } catch (error) {
     if (error instanceof FormatError) throw new SettingsError(error.message, { cause: error });
     throw error;
@@ -443,7 +441,7 @@ export function loadSettings(options: LoadOptions = {}): Settings {
 
   // A pack adapter's entry may carry fields beyond core's; they are set aside here and checked by
   // the adapter's own schema when the providers are made. A core adapter's entry stays strict.
-  const { value: core, extras } = setAsideProviderExtras(migrated.value);
+  const { value: core, extras } = setAsideProviderExtras(loaded.value);
   const parsed = settingsSchema.safeParse(core);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => {
@@ -479,9 +477,7 @@ export function loadSettings(options: LoadOptions = {}): Settings {
     }
   }
 
-  const settings = complete(file, path, configDir, true, defaultStateDir);
-  if (migrated.migratedFrom !== undefined) settings.migratedFrom = migrated.migratedFrom;
-  return settings;
+  return complete(file, path, configDir, true, defaultStateDir);
 }
 
 /**

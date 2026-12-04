@@ -44,7 +44,7 @@ import { KTX2_ENCODER, ktx2Texture, texturesOf } from "./image/ktx2.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { InputError } from "./errors.ts";
-import { portablePaths } from "./machine-identity.ts";
+import { targetPaths } from "./machine-identity.ts";
 import { checkFacing } from "./animation/facing.ts";
 import { commandIdentity, defaultGate, requireApproval, resolveProgram } from "./approvals.ts";
 import type { ApprovalGate, CommandStep } from "./approvals.ts";
@@ -920,10 +920,11 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,
     );
   }
-  // The record names each absolute path relative to its own directory (#789), before the mark's
-  // calls sha256 and the binding are taken of it, so both describe the record as written.
+  // The record names each absolute path relative to its own directory (#789), and a file outside
+  // the target by its name and sha256 (#802), before the mark's calls sha256 and the binding are
+  // taken of it, so both describe the record as written.
   const recordDir = handoffRecordDir(write);
-  const portable = portablePaths(write.provenance, recordDir);
+  const portable = targetPaths(write.provenance, recordDir, resolve(write.targetDir));
   // Before anything is written: the output must be declarable under a licence the target takes.
   const licensed = requireLicensable(profile, portable, write.registry?.operations);
   if (write.provenance.digitalSourceType === "undeclared") requireDeclared("undeclared");

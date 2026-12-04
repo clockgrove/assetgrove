@@ -108,7 +108,7 @@ async function importBySpec(
     specDir: spec.dir,
     profile,
     sheet: await readBytes(args.sheet, "sheet"),
-    sheetPath: args.sheet,
+    sheetPath: resolve(args.sheet),
     tool: args.tool,
     origin,
     ...(declared !== undefined && { digitalSourceType: declared }),
@@ -591,7 +591,7 @@ strip. --asset must be the spec's assetId.`,
     }
     const { record, importDir, grouping } = await importSheet({
       sheet,
-      sheetPath: args.sheet,
+      sheetPath: resolve(args.sheet),
       ...(origin && { origin }),
       tool: args.tool,
       ...(digitalSourceType !== undefined && { digitalSourceType }),

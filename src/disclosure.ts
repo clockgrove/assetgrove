@@ -114,14 +114,6 @@ function findProvenance(value: unknown, depth: number): Record<string, unknown> 
   return undefined;
 }
 
-/**
- * The date a record made before routes carried `providerTermsAsOf` wrote into its terms text as
- * `(as of YYYY-MM-DD)`; read only when no call of the library records the date as a field.
- */
-function legacyTermsAsOf(text: string): string | undefined {
-  return /\(as of (\d{4}-\d{2}-\d{2})\)/.exec(text)?.[1];
-}
-
 /** The sound entry of an audio asset: what its provenance's route record says, and no more. */
 function soundOf(
   asset: string,
@@ -381,7 +373,7 @@ export async function disclose(
   };
   const termList = [...terms]
     .map(([text, assets]): DisclosureTerms => {
-      const asOf = termDates.get(text) ?? legacyTermsAsOf(text);
+      const asOf = termDates.get(text);
       return { terms: text, ...(asOf !== undefined && { asOf }), assets };
     })
     .sort((a, b) => compare(a.terms, b.terms));

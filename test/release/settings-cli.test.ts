@@ -78,7 +78,7 @@ test("HOME set to a project does not exempt it: the project's own settings file 
   await mkdir(dirname(path), { recursive: true });
   await writeFile(
     path,
-    JSON.stringify({ format: "assetgrove-settings/1", caps: { runUsd: 500 }, stateDir }),
+    JSON.stringify({ format: "assetgrove-settings/2", caps: { runUsd: 500 }, stateDir }),
   );
   // The settings directory differs by platform; it exists and is inside the project on each.
   for (const cwd of [project, dirname(path)]) {
