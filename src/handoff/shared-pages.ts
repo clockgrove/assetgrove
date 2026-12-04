@@ -68,10 +68,11 @@ export function writeOrder(writer: readonly number[]): number[] {
 }
 
 /**
- * When entry `i` fails after the entry that writes its atlas pages, those pages hold the sprites
- * of every sharing entry not yet written (#755): the `writer`, the `unwritten` entries and the
- * `files` the writer wrote with them. Undefined when `i` is its own writer or its writer is not
- * committed. Indexes are from 0.
+ * When entry `i` fails after the entry that writes its atlas pages is committed (the writer
+ * itself, failing after its own commit, included), those pages hold the sprites of every sharing
+ * entry not yet written (#755): the `writer`, the `unwritten` entries and the `files` the writer
+ * wrote with them. Undefined when the writer is not committed or no sharing entry is left
+ * unwritten. Indexes are from 0.
  */
 export function unwrittenInPages(
   i: number,
@@ -81,10 +82,8 @@ export function unwrittenInPages(
 ): { writer: number; unwritten: number[]; files: string[] } | undefined {
   const w = writer[i]!;
   const p = prepared[w];
-  if (w === i || !committed.has(w) || p === undefined) return undefined;
-  return {
-    writer: w,
-    unwritten: writer.flatMap((v, j) => (v === w && j !== w && !committed.has(j) ? [j] : [])),
-    files: atlasFiles(p).flatMap(([, paths]) => paths),
-  };
+  if (!committed.has(w) || p === undefined) return undefined;
+  const unwritten = writer.flatMap((v, j) => (v === w && j !== w && !committed.has(j) ? [j] : []));
+  if (unwritten.length === 0) return undefined;
+  return { writer: w, unwritten, files: atlasFiles(p).flatMap(([, paths]) => paths) };
 }

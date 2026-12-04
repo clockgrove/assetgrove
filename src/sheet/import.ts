@@ -1212,9 +1212,63 @@ export async function writeFamilies(
   const order: number[] = [];
   for (const i of writeOrder(writer)) {
     const { s, count, bytes, strip, digitalSourceType, write } = pending[i] as (typeof pending)[0];
-    let result: Awaited<ReturnType<typeof commitTargetWrite>>;
+    // A failure anywhere in a family's write, its previews after its commit included, names the
+    // families whose sprites the written atlas pages hold unwritten.
     try {
-      result = await commitTargetWrite(preparedWrites[i] as PreparedTargetWrite);
+      const result = await commitTargetWrite(preparedWrites[i] as PreparedTargetWrite);
+      committed.add(i);
+      order.push(i);
+      const previewFile = `preview/${s.family.name}.png`;
+      await writeFile(join(options.importDir, previewFile), bytes);
+      const { frame, anchor } = s.layout;
+      const durationMs = s.layout.durationMs ?? DEFAULT_DURATION_MS;
+      const stripFrames = splitStrip(strip, frame);
+      const animation = animationQa(
+        {
+          frames: stripFrames,
+          frame,
+          anchor,
+          family: s.family.name,
+          durationMs,
+          ...(record.gait !== undefined && { gait: record.gait }),
+          // The edge-halo check measures each frame's fringe against the background its matte removed.
+          backgrounds: (write.provenance.frames ?? []).map((f) => matteBackground(f.transforms)),
+        },
+        record.profile,
+        style,
+        choices.get(s.family.name),
+      );
+      const rendered = renderPreviews(stripFrames, {
+        anchor,
+        loop: choiceLoops(choices.get(s.family.name) ?? UNDECIDED),
+        durationMs,
+        report: animation,
+        digitalSourceType,
+      });
+      const onionPath = join(options.importDir, "preview", `${s.family.name}.onion.png`);
+      const loopPreviewPath = join(options.importDir, "preview", `${s.family.name}.webp`);
+      await writeFile(onionPath, rendered.onion);
+      await writeFile(loopPreviewPath, rendered.preview);
+      previews.push({
+        name: s.family.name,
+        file: previewFile,
+        count,
+        jitterPx: s.jitterPx,
+        frame,
+        durationMs: s.layout.durationMs ?? 120,
+      });
+      written.push({
+        name: s.family.name,
+        frames: s.frames,
+        mirrored: s.mirrored,
+        jitterPx: s.jitterPx,
+        ...(specFamily?.note !== undefined &&
+          specFamily.name === s.family.name && { fieldsNote: specFamily.note }),
+        result,
+        animation,
+        onionPath,
+        loopPreviewPath,
+      });
     } catch (error) {
       const left = unwrittenInPages(i, writer, committed, preparedWrites);
       if (left === undefined || typeof error !== "object" || error === null) throw error;
@@ -1231,59 +1285,6 @@ export async function writeFamilies(
           "write them again; each repacks its own sprite in place";
       throw Object.assign(error, { unwrittenInAtlas });
     }
-    committed.add(i);
-    order.push(i);
-    const previewFile = `preview/${s.family.name}.png`;
-    await writeFile(join(options.importDir, previewFile), bytes);
-    const { frame, anchor } = s.layout;
-    const durationMs = s.layout.durationMs ?? DEFAULT_DURATION_MS;
-    const stripFrames = splitStrip(strip, frame);
-    const animation = animationQa(
-      {
-        frames: stripFrames,
-        frame,
-        anchor,
-        family: s.family.name,
-        durationMs,
-        ...(record.gait !== undefined && { gait: record.gait }),
-        // The edge-halo check measures each frame's fringe against the background its matte removed.
-        backgrounds: (write.provenance.frames ?? []).map((f) => matteBackground(f.transforms)),
-      },
-      record.profile,
-      style,
-      choices.get(s.family.name),
-    );
-    const rendered = renderPreviews(stripFrames, {
-      anchor,
-      loop: choiceLoops(choices.get(s.family.name) ?? UNDECIDED),
-      durationMs,
-      report: animation,
-      digitalSourceType,
-    });
-    const onionPath = join(options.importDir, "preview", `${s.family.name}.onion.png`);
-    const loopPreviewPath = join(options.importDir, "preview", `${s.family.name}.webp`);
-    await writeFile(onionPath, rendered.onion);
-    await writeFile(loopPreviewPath, rendered.preview);
-    previews.push({
-      name: s.family.name,
-      file: previewFile,
-      count,
-      jitterPx: s.jitterPx,
-      frame,
-      durationMs: s.layout.durationMs ?? 120,
-    });
-    written.push({
-      name: s.family.name,
-      frames: s.frames,
-      mirrored: s.mirrored,
-      jitterPx: s.jitterPx,
-      ...(specFamily?.note !== undefined &&
-        specFamily.name === s.family.name && { fieldsNote: specFamily.note }),
-      result,
-      animation,
-      onionPath,
-      loopPreviewPath,
-    });
   }
 
   // Back to the grouping's order, whatever order the families were committed in.

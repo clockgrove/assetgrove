@@ -1065,7 +1065,8 @@ test("a family that states its frame size and frame time keeps its pixels and ha
   });
 });
 
-test("three families into an atlas-pack target pack onto shared pages in one call, and atlas check passes", async () => {
+/** Three families imported for an `atlas-pack` target, confirmed and not yet written. */
+async function threeAtlasFamilies() {
   const sheet = syntheticSheet({
     cell: 16,
     columns: 6,
@@ -1102,6 +1103,11 @@ test("three families into an atlas-pack target pack onto shared pages in one cal
     ],
     unassigned: [],
   };
+  return { importsDir, targetDir, importDir, confirmed, profile };
+}
+
+test("three families into an atlas-pack target pack onto shared pages in one call, and atlas check passes", async () => {
+  const { importsDir, targetDir, importDir, confirmed, profile } = await threeAtlasFamilies();
   const { families } = await writeFamilies({ importDir, grouping: confirmed, targetDir });
   assert.deepEqual(
     families.map((f) => f.name),
@@ -1126,6 +1132,19 @@ test("three families into an atlas-pack target pack onto shared pages in one cal
   assert.equal(result.code, 0);
   assert.deepEqual(doc.problems, []);
   assert.deepEqual(doc.sprites, ["mote-idle", "mote-jump", "mote-walk"]);
+});
+
+test("a family failing after its commit wrote the shared atlas pages lists the families to write again", async () => {
+  const { targetDir, importDir, confirmed } = await threeAtlasFamilies();
+  // jump writes the pages; its preview cannot be written once it is committed.
+  await mkdir(join(importDir, "preview", "jump.png"), { recursive: true });
+  await assert.rejects(writeFamilies({ importDir, grouping: confirmed, targetDir }), (error) => {
+    const left = (error as { unwrittenInAtlas?: { writer: string; families: string[] } })
+      .unwrittenInAtlas;
+    assert.equal(left?.writer, "jump");
+    assert.deepEqual(left?.families, ["idle", "walk"]);
+    return true;
+  });
 });
 
 test("a family whose cells are already its stated frame keeps every figure where it was drawn", async () => {
