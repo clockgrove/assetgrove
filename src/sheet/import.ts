@@ -255,7 +255,7 @@ export interface ImportOptions {
   sheet: Uint8Array;
   /** Recorded as the sheet's path in provenance. */
   sheetPath: string;
-  /** The model or tool that made the sheet, for example "ChatGPT image generation". */
+  /** The model or tool that made the sheet, for example "image generator". */
   tool: string;
   assetId: string;
   subject?: string;

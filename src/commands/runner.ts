@@ -225,7 +225,7 @@ async function planned(spec: CommandSpec, args: Args, ctx: RunContext): Promise<
   const own = args["providerScript"];
   const script = typeof own === "string" ? own : ctx.providerScript;
   const prior = spec.priorConfirmation;
-  return executeRun({
+  const outcome = await executeRun({
     command: spec.name,
     plan,
     ctx,
@@ -237,6 +237,9 @@ async function planned(spec: CommandSpec, args: Args, ctx: RunContext): Promise<
     ...(spec.replayFinished === false && { replayFinished: false }),
     ...(script !== undefined && { providerScript: script }),
   });
+  if (spec.replayed && outcome.exitCode === 0 && outcome.fields["reused"] === true)
+    await spec.replayed(args, outcome.fields);
+  return outcome;
 }
 
 /** The outcome of a thrown error; a settings refusal keeps its own code, `settings_invalid`. */

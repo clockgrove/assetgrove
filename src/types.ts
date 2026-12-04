@@ -395,7 +395,7 @@ export interface FrameProvenance {
   frame: number;
   /** The grid cell (or, without a grid, the row and column in reading order) and its box. */
   cell: { row: number; column: number; box: Box };
-  /** The model or tool that made the sheet, for example "ChatGPT image generation". */
+  /** The model or tool that made the sheet, for example "image generator". */
   tool: string;
   sheetSha256: string;
   transforms: Transform[];
