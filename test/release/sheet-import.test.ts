@@ -15,7 +15,13 @@ import { ProviderError } from "../../src/errors.ts";
 import type { IdentityRecord } from "../../src/identity.ts";
 import { loadBibleInputs, sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
-import { generateSheet, motionLines, sheetBrief } from "../../src/sheet/generate.ts";
+import {
+  buildSheetPrompt,
+  facingLines,
+  generateSheet,
+  motionLines,
+  sheetBrief,
+} from "../../src/sheet/generate.ts";
 import { templateFor, templatesFor } from "../../src/animation/templates.ts";
 import { SliceError } from "../../src/sheet/slice.ts";
 import {
@@ -1227,4 +1233,56 @@ test("a family whose cells have a bottom gutter is written with its feet on the 
     const placed = gutters[Math.floor(x / width)]! - 4;
     assert.equal(strip.data[p * 4 + 3]! > 0, figure(x % width, y, placed), `${x},${y}`);
   }
+});
+
+test("a faced sheet spec adds its direction to the prompt and sends the existing directions before the perspective sample", async () => {
+  const world = await syntheticWorld();
+  const { importsDir } = await dirs();
+  const sheet = syntheticSheet({
+    families: [{ name: "walk-right", count: 6, facing: 1, walk: true }],
+    columns: 3,
+  });
+  const spec: AssetSpec = {
+    kind: "sprite-sheet",
+    assetId: "fern",
+    animationFamily: "walk",
+    frames: { count: 6 },
+    action: "walk",
+    facing: "north",
+  };
+  const inputs = await loadBibleInputs(spec, world.bible, world.bibleDir);
+  const directions = ["east", "west"].map((d) => ({
+    ...inputs.palette,
+    role: `existing direction ${d}`,
+    sha256: sha256(new TextEncoder().encode(d)),
+    bytes: new TextEncoder().encode(d),
+  }));
+  const provider = groupingProvider(sheet.png);
+  await generateSheet({
+    spec,
+    specDir: world.dir,
+    bible: world.bible,
+    bibleDir: world.bibleDir,
+    profile: painterlyProfile(),
+    routes: defaultRoutes,
+    providerName: "scripted",
+    importsDir,
+    provider,
+    directions,
+  });
+  const request = provider.calls.find((c) => c.kind === "image")!.request as ImageRequest;
+  assert.deepEqual(
+    request.references.map((r) => sha256(r.bytes)),
+    [...inputs.subject, ...directions, inputs.perspective, inputs.palette].map((r) => r.sha256),
+  );
+  assert.ok(request.prompt.includes("north"));
+  const grid = { count: 6, frame: { width: 64, height: 64 } } as Parameters<
+    typeof buildSheetPrompt
+  >[2];
+  const plain = buildSheetPrompt({ ...spec, facing: undefined }, world.bible, grid, inputs, false);
+  const faced = buildSheetPrompt(spec, world.bible, grid, inputs, false);
+  assert.deepEqual(
+    faced.split("\n").filter((l) => !plain.split("\n").includes(l)),
+    facingLines(spec),
+  );
 });
