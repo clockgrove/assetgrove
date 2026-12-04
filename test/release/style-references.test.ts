@@ -2,12 +2,14 @@ import "../fixtures/env.ts";
 import { approveProfile, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { validateBible, BIBLE_PRESETS } from "../../src/bible.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import type { RunContext } from "../../src/commands/types.ts";
 import { InputError } from "../../src/errors.ts";
+import type { SearchSlot } from "../../src/extension/api.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
@@ -104,6 +106,62 @@ test("choose: a route that takes none sends none and is reported unsupported", a
   assert.deepEqual(plan?.unsupported, [{ operation: "still", model: routes.still.model }]);
   assert.equal(plan?.calls[0]?.sends, 0);
   assert.equal(references.length, 0);
+});
+
+test("choose: more matches than the route takes are ranked by image search; a failing search keeps the listed order", async () => {
+  const lib = fixtureLibrary();
+  const bibleDir = join(lib.dir, ".assetgrove", "art-direction");
+  const refs = writeRefs(bibleDir, 3);
+  const bible = bibleOf(
+    refs.map((ref) => ({ source: "anchor" as const, ref, rights: "own" as const })),
+  );
+  const near = [refs[2]!, refs[0]!].map((r) => relative(lib.dir, join(bibleDir, r)));
+  const ctx = (find: SearchSlot["find"]) => {
+    const search = { find } as SearchSlot;
+    return {
+      settings: { stateDir, search: { embedder: "scripted", model: "siglip2-base", folders: [] } },
+      extensions: { search, requireSearch: () => search },
+      log: () => undefined,
+      env: {},
+    } as unknown as RunContext;
+  };
+  const choose = (find: SearchSlot["find"]) =>
+    chooseStyleReferences({
+      bible,
+      bibleDir,
+      spec,
+      operations: ["still"],
+      routes: still(2),
+      stateDir,
+      queryPaths: [join(bibleDir, refs[1]!)],
+      ctx: ctx(find),
+    });
+  const cwd = process.cwd();
+  process.chdir(lib.dir);
+  try {
+    const nearest = await choose(
+      async () =>
+        ({
+          hits: near.map((path, n) => ({ path, rank: n + 1 })),
+        }) as unknown as Awaited<ReturnType<SearchSlot["find"]>>,
+    );
+    assert.equal(nearest.plan?.ranking, "nearest");
+    assert.deepEqual(
+      nearest.plan?.references.map((r) => r.path),
+      [join(bibleDir, refs[2]!), join(bibleDir, refs[0]!)],
+    );
+    const failed = await choose(async () => {
+      throw new Error("index unreadable");
+    });
+    assert.equal(failed.plan?.ranking, "listed");
+    assert.match(failed.plan?.searchError ?? "", /index unreadable/);
+    assert.deepEqual(
+      failed.plan?.references.map((r) => r.path),
+      [join(bibleDir, refs[0]!), join(bibleDir, refs[1]!)],
+    );
+  } finally {
+    process.chdir(cwd);
+  }
 });
 
 test("choose: an asset must be approved and, when third-party, carry reference terms", async () => {
