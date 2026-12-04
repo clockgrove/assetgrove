@@ -2,7 +2,8 @@ import "../fixtures/env.ts";
 import { SCRIPTED_LIMIT, approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -20,14 +21,14 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const fixture = fileURLToPath(new URL("../fixtures/synthetic.ts", import.meta.url));
 const raster = fileURLToPath(new URL("../../src/image/raster.ts", import.meta.url));
 
-async function cli(args: string[]) {
+async function cli(args: string[], cwd = root) {
   return new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
     const env = { ...process.env };
     delete env["AI_GATEWAY_API_KEY"];
     const child = execFile(
       process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env, timeout: 20_000 },
+      [join(root, "src/cli.ts"), ...args],
+      { cwd, env, timeout: 20_000 },
       (error, stdout, stderr) => {
         resolve({ code: error ? Number(error.code) : 0, stdout, stderr });
       },
@@ -303,13 +304,20 @@ test("plan keeps the compiler call's record in its run directory, which the save
 test("plan again after its --out file is deleted returns the finished run and writes the saved plan again", async () => {
   const f = await setup();
   const runs = join(f.dir, "plan-runs");
-  const first = await cli(["plan", ...f.args, "--runs", runs]);
+  // A relative --out, repeated from another directory, replays the same run: the plan
+  // must come back at the planPath the result reports.
+  const args = f.args.map((arg) => (arg === f.plan ? "plan.json" : arg));
+  const first = await cli(["plan", ...args, "--runs", runs], f.dir);
   assert.equal(first.code, 0, first.stderr);
   const saved = JSON.parse(await readFile(f.plan, "utf8"));
   await rm(f.plan);
-  const again = await cli(["plan", ...f.args, "--runs", runs]);
+  const elsewhere = join(f.dir, "elsewhere");
+  await mkdir(elsewhere);
+  const again = await cli(["plan", ...args, "--runs", runs], elsewhere);
   assert.equal(again.code, 0, again.stderr);
-  assert.equal(JSON.parse(again.stdout).reused, true);
+  const result = JSON.parse(again.stdout);
+  assert.equal(result.reused, true);
+  assert.equal(realpathSync(result.planPath), realpathSync(f.plan));
   assert.deepEqual(JSON.parse(await readFile(f.plan, "utf8")), saved);
 });
 

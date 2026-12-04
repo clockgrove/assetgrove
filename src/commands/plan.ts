@@ -151,9 +151,13 @@ Review the saved plan before apply; this command never generates images.`,
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async replayed(args, fields) {
+    // The replayed result reports the first run's planPath: write that file, not this
+    // run's --out, which a relative --out from another directory resolves elsewhere.
     const plan = fields["plan"];
-    if (typeof plan === "object" && plan !== null && !existsSync(resolve(args.out)))
-      await savePlan(plan as SavedPlan, resolve(args.out));
+    const planPath =
+      typeof fields["planPath"] === "string" ? fields["planPath"] : resolve(args.out);
+    if (typeof plan === "object" && plan !== null && !existsSync(planPath))
+      await savePlan(plan as SavedPlan, planPath);
   },
   async run(args, ctx) {
     if (args.dryRun) {
