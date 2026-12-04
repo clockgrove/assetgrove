@@ -129,6 +129,9 @@ pnpm assetgrove fill-facings --target ../my-game --spec fern-walk.json \
 pnpm assetgrove fill-facings ... # AI_GATEWAY_API_KEY when a direction is generated
 # Review each import's grouping.json, confirm it, then:
 pnpm assetgrove write-families --import .assetgrove/imports/<import> --target ../my-game
+# Then check the whole set, every direction against the others:
+pnpm assetgrove animation-qa --target ../my-game --subject fern --action walk --profile profile.json \
+  --bible .assetgrove/art-direction/BIBLE.md
 ```
 
 One request fills every facing a character lacks for one action. The spec is a sheet spec (`generate-sheet`'s) that names the character (`subject`, else `assetId`), the `action` and the strip (`frames`, and optionally `template` and `gait`); a `facing` it names is ignored, since each direction gets its own. The profile must set `animation.facings`. The command reads the target's library for the character's families of that action, finds the facings of the set it lacks, and fills each one:
@@ -137,6 +140,18 @@ One request fills every facing a character lacks for one action. The spec is a s
 - **Generated** when nothing can be mirrored (north and south always are), or when the facing is listed as generated: the spec's `generateFacings`, else the profile's `animation.facings.generate`, for a character that is not symmetric (a sword hand, an eye patch, a one-sided cape). Each listed facing must be one of the set's (exit 2 otherwise). Each generated direction is one sheet through `generate-sheet`'s path, its family `<action>-<facing>`: the prompt states the facing (these lines are `fill-facings`'s only; a plain `generate-sheet` prompt does not change with a spec's `facing`) (north is the back view, south the front, east toward the right of the image) and asks that any one-sided feature stay on the same side of the body as in the references, and the references are the identity lock's views followed by the first frame of each direction the library already has, each named `existing direction <facing>`. The sheet is scored against the identity lock as `generate-sheet` scores it (`--lock-bible`, `--identity-mode`).
 
 A character whose identity lock lists `sidedFeatures` (`{feature, side}`, the character's own left or right) has each direction `fill-facings` fills judged against the lock's approved turnaround: one `handedness` decision per feature and facing, on the first frame of each generated direction and of each mirror, library or generated. A feature seen on the opposite side is a failing `handedness` reason naming the feature and the facing, and the direction fails (exit 5). The check is model-backed, so it is advisory until a stability entry lands: the reason is kept, marked `shadow`, and printed as advisory. A mirror it flags puts a one-sided feature on the wrong side: list that facing in `generateFacings` to generate it instead. Each judgement is forecast and reserved like any model call. A direction the check could not judge (no frame found, or its decision call failed) keeps its import, with `handedness: {notJudged}` saying why.
+
+#### Consistency across the set
+
+`animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` checks every direction of one action the library holds (one per facing, read as `fill-facings` reads them, each cut at the frame size and count its provenance records). Each direction's strip gets the per-strip QA above (the spec's `template` and `gait` apply to every direction), and then the directions are compared with each other, in compass order (north, northeast, east, … northwest):
+
+- `direction-frame-size`: every direction has the set's most common frame size and frame count; each one that differs fails, named.
+- `direction-figure-height`: each direction's figure height (the median over its frames, as a strip's own QA measures it) is within 10% of the set's median.
+- `direction-footprint`: each direction's ground line is within `groundTolerance` × the set's figure height of the set's median ground line, and its planted footprint centre within 10% of the figure height of the set's median centre, so the character does not jump when it turns.
+- `direction-flicker` (with vision): one typed Boolean `flicker` decision per pair of neighbouring directions around the compass (a closed ring of three or more), on the first frame of each: does the identity change, setting aside the view direction and the pose?
+- `direction-identity` (with vision and `--bible`): the first frame of each direction scored against the subject's identity lock, in shadow mode, as `audit` scores a member.
+
+The 10% tolerances are fixed: two views of one figure differ more than two frames of one strip. `direction-flicker` and `direction-identity` are model-backed, so they are advisory until a stability entry lands ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)): their reasons are kept, marked `shadow`, and never fail the run. Every call is forecast (`--dry-run`) and reserved against the cap before the first one is made. The report, with each direction's measures, every reason (each naming its `facings`), the decisions and `filtering`, is written to `<subject>-<action>.directions.json` in `--out`; a failing deterministic check exits 5 naming the directions. `fill-facings` prints this command as the step after `write-families`.
 
 ```json
 {
