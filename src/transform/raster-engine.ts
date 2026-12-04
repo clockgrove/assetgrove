@@ -222,12 +222,17 @@ const style: OperationImpl = ([item], _p, context) => {
 /**
  * Detects the art-pixel grid (src/image/pixel-grid.ts, `@xprite/pixelate`) and samples one colour
  * per cell. The report
- * holds the grid (size, offset, cells) or, for an image passed on unchanged, the reason.
+ * holds the grid (size, offset, cells) or, for an image passed on unchanged, the reason and whether
+ * a grid was found but refused (or the detector failed) rather than none found.
  */
 const regridOp: OperationImpl = ([item]) => {
   const it = item as ImageItem;
   const found = detectPixelGrid(it.raster);
-  if (!found.grid) return { items: [it], report: { grid: null, reason: found.reason } };
+  if (!found.grid)
+    return {
+      items: [it],
+      report: { grid: null, reason: found.reason, rejected: found.rejected },
+    };
   return {
     items: [derive(it, found.art, { grid: found.grid })],
     report: { grid: found.grid },

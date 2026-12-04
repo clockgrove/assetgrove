@@ -332,7 +332,7 @@ export function styleFrames(
   const { frame, anchor, style, backgroundTolerance, pixel } = options;
   let sources = frames;
   let gridStep: TransformStep | undefined;
-  let detections: Array<{ grid?: PixelGrid; reason?: string }> = [];
+  let detections: Array<{ grid?: PixelGrid; reason?: string; rejected?: boolean }> = [];
   if (pixel && pixel.recover !== false) {
     const run = runOperation(
       frames.map((raster, f) => ({
@@ -349,7 +349,9 @@ export function styleFrames(
     const report = run.step.report ?? {};
     const perInput = (report["perInput"] as Record<string, unknown>[] | undefined) ?? [report];
     detections = perInput.map((r) =>
-      r["grid"] ? { grid: r["grid"] as PixelGrid } : { reason: String(r["reason"]) },
+      r["grid"]
+        ? { grid: r["grid"] as PixelGrid }
+        : { reason: String(r["reason"]), rejected: r["rejected"] === true },
     );
   } else if (pixel) detections = frames.map((f) => detectPixelGrid(f));
   // Matte before measuring so an opaque plain background does not become the subject.
@@ -408,6 +410,7 @@ export function styleFrames(
       grid: {
         frames: detections.map((d) => ({
           ...(d.grid ? { grid: d.grid } : { reason: d.reason }),
+          ...(d.rejected && { rejected: true as const }),
           recovered: d.grid !== undefined && pixel.recover !== false,
         })),
         scale,
@@ -425,7 +428,7 @@ export function styleFrames(
 /** What the `pixel-grid` check reads of a pixel-rendered strip ({@link styleFrames}). */
 export interface PixelGridOutcome {
   /** Per frame: the grid found (and whether it was resampled onto), or why none was. */
-  frames: Array<{ grid?: PixelGrid; reason?: string; recovered: boolean }>;
+  frames: Array<{ grid?: PixelGrid; reason?: string; rejected?: true; recovered: boolean }>;
   /** The common scale the frames were placed at: 1 is one art pixel per frame pixel. */
   scale: number;
   /** The largest subject box before scaling, in image pixels. */
@@ -434,8 +437,9 @@ export interface PixelGridOutcome {
 
 /**
  * The `pixel-grid` check (#823): a pixel-rendered strip passes when every frame's art reached it at
- * one art pixel per strip pixel: no frame keeps a grid of 2 or more image pixels per art pixel, and
- * the art was placed at scale 1. Exact: no model call.
+ * one art pixel per strip pixel: no frame keeps a grid of 2 or more image pixels per art pixel, no
+ * frame's grid was found and refused (or the detector failed on it), and the art was placed at scale
+ * 1. A frame with no grid found passes with its reason named. Exact: no model call.
  */
 export function pixelGridReason(outcome: PixelGridOutcome): Reason {
   const failures: string[] = [];
@@ -444,6 +448,7 @@ export function pixelGridReason(outcome: PixelGridOutcome): Reason {
       failures.push(
         `frame ${i + 1} has art pixels of ${f.grid.size.width}x${f.grid.size.height} image pixels, not resampled onto its grid`,
       );
+    if (f.rejected) failures.push(`frame ${i + 1} was not resampled: ${f.reason}`);
   });
   if (outcome.scale < 1) {
     const why = outcome.frames
@@ -454,13 +459,16 @@ export function pixelGridReason(outcome: PixelGridOutcome): Reason {
     );
   }
   const recovered = outcome.frames.filter((f) => f.recovered).length;
+  const unfound = outcome.frames
+    .map((f, i) => (f.reason ? `frame ${i + 1}: ${f.reason}` : undefined))
+    .filter((r) => r !== undefined);
   return {
     check: "pixel-grid",
     passed: failures.length === 0,
     reason:
       failures.length > 0
         ? failures.join("; ")
-        : `every frame's art is one art pixel per strip pixel (${recovered} of ${outcome.frames.length} resampled onto a detected grid, the rest already on theirs)`,
+        : `every frame's art is one art pixel per strip pixel (${recovered} of ${outcome.frames.length} resampled onto a detected grid${unfound.length > 0 ? `; left as drawn: ${unfound.join("; ")}` : ""})`,
     source: "deterministic",
   };
 }

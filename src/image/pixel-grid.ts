@@ -32,7 +32,13 @@ export interface PixelGrid {
 
 export type GridDetection =
   | { grid: PixelGrid; art: Raster }
-  | { grid?: undefined; art?: undefined; reason: string };
+  | {
+      grid?: undefined;
+      art?: undefined;
+      reason: string;
+      /** A grid was found but refused, or the detector failed: the art is not on a grid we trust. */
+      rejected: boolean;
+    };
 
 /** Width and height of an art pixel may differ by this share. */
 const MAX_ASPECT = 0.15;
@@ -138,18 +144,20 @@ export function detectPixelGrid(src: Raster): GridDetection {
   try {
     found = detectWithAlgorithm(image, PixelationAlgorithm.Auto);
   } catch (error) {
-    return { reason: `the grid detector failed: ${(error as Error).message}` };
+    return { reason: `the grid detector failed: ${(error as Error).message}`, rejected: true };
   }
   if (!found.reliable)
     return {
       reason:
         "no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art)",
+      rejected: false,
     };
   const w = found.cellWidth;
   const h = found.cellHeight;
   if (Math.abs(w - h) > MAX_ASPECT * Math.max(w, h))
     return {
       reason: `the grid found has cells ${round(w)} image pixels wide but ${round(h)} tall, not square art pixels`,
+      rejected: true,
     };
   const out = pixelateImage(image, {
     mode: PixelationMode.RecoverGrid,
@@ -163,6 +171,7 @@ export function detectPixelGrid(src: Raster): GridDetection {
   if (share < MIN_MATCH)
     return {
       reason: `the grid found (${round(w)}x${round(h)} image pixels per art pixel) leaves only ${Math.round(share * 100)}% of the image's pixels matching their art pixel's colour`,
+      rejected: true,
     };
   // The recorded size and offset come from the cuts where the detector gives them: most of its
   // methods return cuts and leave its offset at 0, wherever the grid starts.

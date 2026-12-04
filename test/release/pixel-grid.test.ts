@@ -123,3 +123,30 @@ test("pixel-grid fails a frame left off its grid, and art no grid was found for,
   assert.equal(smooth!.grid!.frames[0]!.recovered, false);
   assert.ok(none.reason.includes(smooth!.grid!.frames[0]!.reason!), none.reason);
 });
+
+test("pixel-grid fails a frame whose grid was found and refused, and names why a frame with no grid passed", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  // A painted subject that fits the frame: left as drawn, and the passing verdict says why.
+  const fits = styleFrames([paintedDisc(40)], {
+    frame: { width: 64, height: 64 },
+    anchor: { x: 32, y: 63 },
+    style,
+    pixel: {},
+  });
+  const passed = pixelGridReason(fits!.grid!);
+  assert.equal(passed.passed, true);
+  assert.ok(passed.reason.includes(fits!.grid!.frames[0]!.reason!), passed.reason);
+  const refused = pixelGridReason({
+    frames: [
+      {
+        reason: "the grid found has cells 12 image pixels wide but 20 tall",
+        rejected: true,
+        recovered: false,
+      },
+    ],
+    scale: 1,
+    art: { width: 40, height: 40 },
+  });
+  assert.equal(refused.passed, false);
+  assert.ok(refused.reason.includes("12 image pixels wide but 20 tall"), refused.reason);
+});
