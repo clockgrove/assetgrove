@@ -98,6 +98,8 @@ export interface MirrorSourceStrip {
   /** The source family's frame size and count: its provenance's, else the request's frame width. */
   frame: Size;
   frameCount: number;
+  /** The ground point the source was registered at, when its provenance records one. */
+  anchor?: Point;
   /** The strip's embedded digital source type, else its provenance's. Never undeclared. */
   digitalSourceType: DigitalSourceType;
   sha256: string;
@@ -130,6 +132,7 @@ export async function readMirrorSource(
   return {
     frame: rest.frame,
     frameCount: rest.frameCount,
+    ...(rest.anchor && { anchor: rest.anchor }),
     digitalSourceType,
     sha256: rest.sha256,
   };
@@ -138,7 +141,7 @@ export async function readMirrorSource(
 /**
  * A library strip and what its provenance (`<strip>.provenance.json`, when there is one) says of
  * it: the frame size and count it was written at (else the fallback frame and the count that
- * fits) and its declared digital source type, if any. Refuses a strip that is not a PNG.
+ * fits), the ground point it was registered at (when whole and inside the frame) and its declared digital source type, if any. Refuses a strip that is not a PNG.
  */
 export async function readSourceStrip(
   source: { assetId: string; strip: string },
@@ -149,6 +152,7 @@ export async function readSourceStrip(
   width: number;
   frame: Size;
   frameCount: number;
+  anchor?: Point;
   digitalSourceType?: DigitalSourceType;
   sha256: string;
 }> {
@@ -185,6 +189,16 @@ export async function readSourceStrip(
     typeof parameters["frameCount"] === "number"
       ? (parameters["frameCount"] as number)
       : Math.round(width / frame.width);
+  const at = parameters["anchor"] as Partial<Point> | undefined;
+  const anchor =
+    Number.isInteger(at?.x) &&
+    Number.isInteger(at?.y) &&
+    (at?.x as number) >= 0 &&
+    (at?.x as number) < frame.width &&
+    (at?.y as number) >= 0 &&
+    (at?.y as number) < frame.height
+      ? (at as Point)
+      : undefined;
   const declared = (provenance["sourceDeclaration"] ?? {}) as Record<string, unknown>;
   const digitalSourceType = [
     readDigitalSourceType(bytes, "image/png"),
@@ -197,6 +211,7 @@ export async function readSourceStrip(
     width,
     frame,
     frameCount,
+    ...(anchor && { anchor: { x: anchor.x, y: anchor.y } }),
     ...(digitalSourceType !== undefined && { digitalSourceType }),
     sha256: sha256(bytes),
   };
@@ -208,7 +223,9 @@ export async function readSourceStrip(
  * digital source type, names its path as the sheet, records the source asset, facing and sha256 as
  * its `mirrorSource` (and so in each written family's provenance), and the spec's motion template
  * and gait, as a generated direction does. It declares no origin, as none would be true of a
- * derived strip.
+ * derived strip. A source that recorded its ground point is mirrored as drawn: the family states
+ * its frame and the mirrored point, so write-families keeps each frame at scale 1; otherwise the
+ * frames are registered together.
  */
 export async function mirrorImport(options: {
   strip: string;
@@ -228,6 +245,10 @@ export async function mirrorImport(options: {
 }): Promise<{ importDir: string; record: ImportRecord; grouping: Grouping }> {
   const { read, action, subject } = options;
   const { frameCount } = read;
+  const anchor = read.anchor && {
+    x: read.frame.width - 1 - read.anchor.x,
+    y: read.anchor.y,
+  };
   const bytes = new Uint8Array(await readFile(options.strip));
   const strip = decodePng(bytes);
   if (sha256(bytes) !== read.sha256)
@@ -258,7 +279,7 @@ export async function mirrorImport(options: {
     importsDir: options.importsDir,
     slice: { grid: { columns: frameCount, rows: 1 }, count: frameCount },
     frame: read.frame,
-    ...(options.anchor && { anchor: options.anchor }),
+    ...((anchor ?? options.anchor) && { anchor: anchor ?? options.anchor }),
     ...(options.durationMs !== undefined && { durationMs: options.durationMs }),
     ...(options.now && { now: options.now }),
   });
@@ -268,6 +289,7 @@ export async function mirrorImport(options: {
       {
         name: family,
         frames: made.record.frames.map((f) => f.id),
+        ...(anchor && { frame: read.frame, anchor }),
         reason: `The horizontal mirror of ${options.source.assetId} (${options.source.facing}, sha256 ${read.sha256}), each frame flipped in place.`,
         action,
         facing,

@@ -93,7 +93,11 @@ test("a mirror import flips each frame in place, keeps the frame order and recor
     `${path}.provenance.json`,
     JSON.stringify({
       digitalSourceType: DIGITAL_SOURCE_TYPES.human,
-      parameters: { frame: { width: frame, height: frame }, frameCount: 3 },
+      parameters: {
+        frame: { width: frame, height: frame },
+        frameCount: 3,
+        anchor: { x: 15, y: 27 },
+      },
     }),
   );
   const read = await readMirrorSource(source, { width: 48, height: 48 });
@@ -115,6 +119,8 @@ test("a mirror import flips each frame in place, keeps the frame order and recor
     sha256: read.sha256,
   });
   assert.equal(grouping.status, "proposed");
+  assert.deepEqual(grouping.families[0]?.anchor, { x: frame - 1 - 15, y: 27 });
+  assert.deepEqual(grouping.families[0]?.frame, { width: frame, height: frame });
   const written = JSON.parse(await readFile(join(importDir, "grouping.json"), "utf8"));
   assert.deepEqual(
     written.families.map(
@@ -144,6 +150,19 @@ test("a mirror import flips each frame in place, keeps the frame order and recor
     grouping: { ...written, status: "confirmed" },
     targetDir: join(dir, "game"),
   });
+  // Written as drawn: each frame of the written strip is the source's, flipped in place.
+  const writtenStrip = decodePng(
+    new Uint8Array(await readFile(out.families[0]?.result.mediaPath as string)),
+  );
+  assert.equal(writtenStrip.width, strip.width);
+  for (let y = 0; y < frame; y++)
+    for (let x = 0; x < strip.width; x++) {
+      const base = x - (x % frame);
+      assert.deepEqual(
+        getPixel(writtenStrip, x, y),
+        getPixel(strip, base + frame - 1 - (x - base), y),
+      );
+    }
   // The provenance, in its own file or in the manifest, names the mirrored source and its type.
   const { provenancePath, manifestPath } = out.families[0]?.result ?? {};
   const provenance = await readFile((provenancePath ?? manifestPath) as string, "utf8");
