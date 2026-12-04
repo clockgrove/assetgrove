@@ -178,6 +178,16 @@ function capFrom(work: WorkPlan): string {
   return capFromClause(work.capSource);
 }
 
+/** The plan's style references as dry-run lines: how many are sent and which routes take none. */
+export function formatStyleReferences(work: WorkPlan): string[] {
+  const refs = work.styleReferences;
+  if (refs === undefined) return [];
+  return [
+    `style references: ${refs.references.length} of ${refs.matched} (${refs.ranking})`,
+    ...refs.unsupported.map((u) => `  ${u.operation}  ${u.model}  takes no style references`),
+  ];
+}
+
 /** A WorkPlan's jobs as dry-run text, for a command with no plan text of its own. */
 export function formatWork(command: string, work: WorkPlan): string {
   const calls = work.jobs.reduce((n, j) => n + j.count, 0);
@@ -188,6 +198,7 @@ export function formatWork(command: string, work: WorkPlan): string {
     ),
     `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap${capFrom(work)}` +
       (work.forecastUsd <= work.capUsd + 1e-9 ? "" : " (over the cap)"),
+    ...formatStyleReferences(work),
   ].join("\n");
 }
 

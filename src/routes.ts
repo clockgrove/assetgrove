@@ -131,6 +131,11 @@ export interface Route {
   /** Whether the model accepts a seed; only then is one sent and recorded. */
   supportsSeed?: boolean;
   /**
+   * How many style reference images, the game's approved art, the route's model takes per call
+   * beside the request's own references. Unset or 0: none, and the plan reports the route.
+   */
+  styleReferences?: number;
+  /**
    * The vendor's training opt-out as the developer declared it in settings for this route, with
    * the date it was set; recorded on each call as declared by the developer.
    */
@@ -177,6 +182,8 @@ export const routeOptionsFieldsSchema = z.strictObject({
     .optional(),
   /** Whether the model accepts a seed; only then is one sent and recorded. */
   supportsSeed: z.boolean().optional(),
+  /** How many style reference images the route's model takes per call. */
+  styleReferences: z.number().int().min(0).max(16).optional(),
   /** 3D routes: the axis the provider's models face. */
   forward: z.enum(["+x", "-x", "+z", "-z"]).optional(),
   /** 3D clip routes: the provider's animation library, by gait then family. */
@@ -191,7 +198,14 @@ export const routeOptionsFieldsSchema = z.strictObject({
 });
 
 /** The route fields a settings route or role may set (`routeOptionsFieldsSchema`). */
-export const ROUTE_FIELDS = ["size", "supportsSeed", "forward", "library", "rigTypes"] as const;
+export const ROUTE_FIELDS = [
+  "size",
+  "supportsSeed",
+  "styleReferences",
+  "forward",
+  "library",
+  "rigTypes",
+] as const;
 
 /** The settable route fields of a route. */
 export type RouteOptions = Partial<Pick<Route, (typeof ROUTE_FIELDS)[number]>>;
@@ -371,6 +385,7 @@ export const defaultRoutes: Routes = {
     model: "openai/gpt-image-2",
     estimatedCostUsd: 0.25,
     size: "1024x1024",
+    styleReferences: 4,
     outputGrant: {
       license: "LicenseRef-openai-api",
       plan: "api",
@@ -399,6 +414,7 @@ export const defaultRoutes: Routes = {
     model: "openai/gpt-image-2",
     estimatedCostUsd: 0.3,
     size: "1536x1024",
+    styleReferences: 4,
     outputGrant: {
       license: "LicenseRef-openai-api",
       plan: "api",

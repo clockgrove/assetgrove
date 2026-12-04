@@ -3,9 +3,16 @@ import { readFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { loadBible } from "../bible.ts";
 import { readJson } from "../inputs.ts";
+import { isStripKind } from "../frames.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { styleBibleOf } from "../bible-view.ts";
+import type { Route } from "../routes.ts";
+import { chooseStyleReferences } from "../style-references.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import type { AssetSpec } from "../types.ts";
-import { applyJobs, applyPlan, planDigest } from "../planning.ts";
+import type { Routes } from "../routes.ts";
+import type { StyleReferenceChoice } from "../style-references.ts";
+import { applyJobs, applyPlan, planDigest, plannedReferenceHashes } from "../planning.ts";
 import type { GenerationBrief, SavedPlan } from "../planning.ts";
 import { bindingAllows, readConfirmation, writeConfirmation } from "../confirm/records.ts";
 import { sharedTexts, withSharedText } from "../request.ts";
@@ -50,6 +57,47 @@ async function savedPlanNearMatches(planPath: string, ctx: RunContext) {
   }
 }
 
+/**
+ * The style references of the spec a saved plan names, chosen as the plan step chose them. A plan
+ * whose files cannot be read has none: the saved-plan check reports it.
+ */
+async function savedPlanStyleReferences(
+  planPath: string,
+  routes: Routes,
+  ctx: RunContext,
+): Promise<StyleReferenceChoice> {
+  const none = { references: [], reads: {} };
+  let spec: Awaited<ReturnType<typeof readJson<AssetSpec>>>;
+  let doc: Awaited<ReturnType<typeof loadBible>>;
+  let queryPaths: string[];
+  let own: string[];
+  try {
+    const saved = JSON.parse(await readFile(planPath, "utf8")) as SavedPlan;
+    const specPath = saved.inputs["spec"]?.path;
+    const biblePath = saved.inputs["bible"]?.path;
+    if (specPath === undefined || biblePath === undefined) return none;
+    spec = await readJson<AssetSpec>(specPath);
+    doc = await loadBible(biblePath);
+    queryPaths = await subjectReferencePaths(spec, biblePath);
+    own = await plannedReferenceHashes(doc, spec.value, spec.dir);
+  } catch {
+    return none;
+  }
+  // A strip's planned call edits the approved key pose, which takes no style references.
+  if (isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY)) return none;
+  return chooseStyleReferences({
+    bible: styleBibleOf(doc),
+    bibleDir: doc.dir,
+    spec: spec.value,
+    operations: ["planned"],
+    routes: { planned: routes.still as Route },
+    stateDir: ctx.settings.stateDir,
+    queryPaths,
+    ctx,
+    own,
+  });
+}
+
 /** The plan step: the saved plan checked as apply checks it, and the calls apply would make. */
 async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
   const providers = await providerSet(args.providerScript, ctx);
@@ -60,8 +108,11 @@ async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
     ...(ctx.extensions && { kinds: ctx.extensions }),
   });
   const near = await savedPlanNearMatches(plan, ctx);
+  const choice = await savedPlanStyleReferences(plan, providers.routes, ctx);
   const work: WorkPlan = await buildWorkPlan(applyCommand, args, {
     near,
+    ...(choice.plan !== undefined && { styleReferences: choice.plan }),
+    ...(Object.keys(choice.reads).length > 0 && { reads: choice.reads }),
     inputs: ["plan"],
     jobs: forecast.jobs,
     capUsd: forecast.capUsd,
@@ -74,7 +125,7 @@ async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
     ...(forecast.promptParts && { promptParts: forecast.promptParts }),
     promptText: args.note !== undefined ? [args.note] : [],
   });
-  return { providers, work };
+  return { providers, work, choice };
 }
 
 /**
@@ -170,7 +221,7 @@ confirmation authorizes this generation spend; resulting assets remain pending r
       : planConfirmation(args.plan, work, ctx.settings.configDir, args.round),
   async run(args, ctx) {
     if (args.plan === undefined) throw new InputError("apply requires exactly one plan file");
-    const { providers, work } = await prepare(args.plan, args, ctx);
+    const { providers, work, choice } = await prepare(args.plan, args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) return dryRunOutcome(work, formatWork("apply", work), ledger);
     const dir = ctx.run?.dir ?? work.runDir;
@@ -185,6 +236,9 @@ confirmation authorizes this generation spend; resulting assets remain pending r
       ...(ctx.run?.promptPolicy !== undefined && { promptPolicy: ctx.run.promptPolicy }),
       runId: basename(dir),
       ...(ctx.extensions && { kinds: ctx.extensions }),
+      ...(choice.references.length > 0 && {
+        styleReferences: { operations: ["planned"], references: choice.references },
+      }),
     });
     const bible = await loadBible(
       (JSON.parse(await readFile(args.plan, "utf8")) as SavedPlan).inputs["bible"]!.path,

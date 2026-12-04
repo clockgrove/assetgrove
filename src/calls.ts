@@ -64,6 +64,9 @@ export class Caller {
   private readonly index: number | undefined;
   private readonly polling: Required<JobPolling>;
   private readonly plannedCalls: Map<string, number> | undefined;
+  private readonly styleReferences:
+    | { operations: readonly string[]; references: readonly LoadedReference[] }
+    | undefined;
 
   constructor(options: {
     /** A `ProviderSet` serves each call on its route's provider; any other provider serves all. */
@@ -81,7 +84,10 @@ export class Caller {
     plannedCalls?: ReadonlyMap<string, number>;
     /** How a queued job is polled; tests shorten it. */
     jobPolling?: JobPolling;
+    /** The request's chosen style references, ranked; sent on `image` calls of these operations only. */
+    styleReferences?: { operations: readonly string[]; references: readonly LoadedReference[] };
   }) {
+    this.styleReferences = options.styleReferences;
     this.provider = options.provider;
     this.providerName = options.providerName;
     this.budget = options.budget;
@@ -127,6 +133,7 @@ export class Caller {
     direct: (provider: GenerationProvider, request: CallTypes[K][0]) => Promise<CallTypes[K][1]>,
     keyedParameters?: KeyedCallParameters | AudioParameters,
     accept?: (result: CallTypes[K][1]) => boolean,
+    styleSent?: LoadedReference[],
   ): Promise<CallTypes[K][1]> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
@@ -279,6 +286,10 @@ export class Caller {
       prompt,
       parameters,
       referenceHashes: references.map((r) => r.sha256),
+      ...(styleSent !== undefined &&
+        styleSent.length > 0 && {
+          styleReferences: styleSent.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
+        }),
       ...(usedSeed !== undefined && { seed: usedSeed }),
       requestId: result.requestId,
       requestIdSource: result.requestIdSource ?? "provider",
@@ -557,6 +568,24 @@ export class Caller {
   ): Promise<ImageInput> {
     const { mask } = options;
     const route = this.route(operation);
+    const used = new Set([...references, ...(mask ? [mask] : [])].map((r) => r.sha256));
+    const styleSent: LoadedReference[] = [];
+    if (this.styleReferences?.operations.includes(operation) && (route.styleReferences ?? 0) > 0) {
+      for (const ref of this.styleReferences.references) {
+        if (styleSent.length >= (route.styleReferences ?? 0)) break;
+        if (used.has(ref.sha256)) continue;
+        used.add(ref.sha256);
+        styleSent.push(ref);
+      }
+    }
+    if (styleSent.length > 0) {
+      const first = references.length + 1;
+      const last = references.length + styleSent.length;
+      const which =
+        first === last ? `Reference image ${first} is` : `Reference images ${first} to ${last} are`;
+      prompt = `${prompt}\n${which} the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.`;
+      references = [...references, ...styleSent];
+    }
     const output = await this.output(operation, route, options.parameters);
     const sendSeed = route.supportsSeed ? seed : undefined;
     const parameters: Record<string, unknown> = {
@@ -587,6 +616,8 @@ export class Caller {
       }),
       (provider, request) => provider.generateImage(request),
       output?.keyed,
+      undefined,
+      styleSent,
     );
     const image = result.images[0];
     if (!image) throw new ProviderError(`the ${operation} call returned no image`);

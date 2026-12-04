@@ -6,7 +6,7 @@
  */
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import { biblePalette } from "./bible.ts";
-import type { BibleReference, StyleBible, StyleSubject } from "./types.ts";
+import type { BibleReference, StyleBible, StyleReference, StyleSubject } from "./types.ts";
 
 type Axes = ArtBible["axes"];
 type AxisKey = keyof Axes;
@@ -123,6 +123,34 @@ function subjectsOf(bible: ArtBible): StyleBible["subjects"] {
   return subjects;
 }
 
+/** The bible's style references; an anchor's look and licence default to its anchor's. */
+function styleReferencesOf(bible: ArtBible): StyleReference[] {
+  return (bible.styleReferences ?? []).map((entry) => {
+    const common = {
+      rights: entry.rights,
+      ...(entry.kind !== undefined && { kind: entry.kind }),
+    };
+    if (entry.asset !== undefined) {
+      return {
+        source: "asset" as const,
+        ref: entry.asset,
+        ...common,
+        ...(entry.look !== undefined && { look: entry.look }),
+      };
+    }
+    const anchor = bible.anchors.positive.find((a) => a.path === entry.anchor);
+    const look = entry.look ?? anchor?.look;
+    const license = anchor?.license ?? bible.referenceLicense;
+    return {
+      source: "anchor" as const,
+      ref: entry.anchor as string,
+      ...common,
+      ...(look !== undefined && { look }),
+      ...(license !== undefined && { license }),
+    };
+  });
+}
+
 /** The style view of a loaded BIBLE.md (see the module comment). */
 export function styleBibleOf(doc: BibleDocument): StyleBible {
   const bible = doc.data;
@@ -138,6 +166,7 @@ export function styleBibleOf(doc: BibleDocument): StyleBible {
       perspectiveDescription: bible.perspectiveDescription,
     }),
     subjects: subjectsOf(bible),
+    ...((bible.styleReferences?.length ?? 0) > 0 && { styleReferences: styleReferencesOf(bible) }),
     mood: bible.tone.moodRange,
     notes,
     ...(characterNotes.length > 0 && { characterNotes }),

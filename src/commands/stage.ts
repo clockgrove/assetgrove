@@ -17,7 +17,9 @@ import type { StagePlan } from "../loop.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
-import { dryRunOutcome, formatPlan, formatRun, refusal } from "./result.ts";
+import type { Route } from "../routes.ts";
+import { chooseStyleReferences, fileHashes } from "../style-references.ts";
+import { dryRunOutcome, formatPlan, formatRun, formatStyleReferences, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext, WorkPlan } from "./types.ts";
 import {
@@ -93,13 +95,26 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     ...jobsOf(plan.perRequest, routes),
   ]);
   const bibleFiles = styleBibleReads("bible", bible);
-  const near = await nearMatchesFor(
-    spec.value,
-    await subjectReferencePaths(spec, undefined, bible),
+  const queryPaths = await subjectReferencePaths(spec, undefined, bible);
+  const near = await nearMatchesFor(spec.value, queryPaths, ctx);
+  const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
+  const operations = Object.entries(generator?.operations ?? {})
+    .filter(([, role]) => role === "image")
+    .map(([operation]) => operation);
+  const choice = await chooseStyleReferences({
+    bible: bible.value,
+    bibleDir: bible.dir,
+    spec: spec.value,
+    operations,
+    routes: routes as unknown as Record<string, Route>,
+    stateDir: ctx.settings.stateDir,
+    queryPaths,
     ctx,
-  );
+    own: await fileHashes(queryPaths),
+  });
   const work: WorkPlan = await buildWorkPlan(stageCommand, args, {
     near,
+    ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile"],
     // The effective loudness block (the profile's, else the developer settings') sets the master's
@@ -115,6 +130,7 @@ async function prepare(args: StageArgs, ctx: RunContext) {
       ...specReads("spec", spec),
       ...rigReads("profile", profile),
       ...paletteReads([...plan.perCandidate, ...plan.perRequest]),
+      ...choice.reads,
     },
     jobs,
     capUsd,
@@ -134,6 +150,8 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     routes,
     plan,
     work,
+    choice,
+    operations,
   };
 }
 
@@ -215,12 +233,14 @@ of its staged candidates, and name that file as keyPose in the strip spec.`,
       routes,
       plan,
       work,
+      choice,
+      operations,
     } = await prepare(args, ctx);
 
     if (args.dryRun) {
       return dryRunOutcome(
         work,
-        formatPlan(plan),
+        [formatPlan(plan), ...formatStyleReferences(work)].join("\n"),
         ledger.forProfile(profile.value),
         plan as unknown as Record<string, unknown>,
       );
@@ -245,6 +265,9 @@ of its staged candidates, and name that file as keyPose in the strip spec.`,
       ledger,
       stateDir: ctx.settings.stateDir,
       ...(args.note !== undefined && { note: args.note }),
+      ...(choice.references.length > 0 && {
+        styleReferences: { operations, references: choice.references },
+      }),
       log: ctx.log,
       ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
     });

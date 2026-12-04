@@ -1,3 +1,4 @@
+import { chooseStyleReferences, fileHashes } from "../style-references.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { resolve } from "node:path";
 import type { GenerationBrief } from "../planning.ts";
@@ -20,7 +21,7 @@ import { loadBible } from "../bible.ts";
 import { loadIdentity } from "../identity.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import { formatImport } from "./import.ts";
-import { dryRunOutcome, refusal, usd } from "./result.ts";
+import { dryRunOutcome, formatStyleReferences, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 import {
@@ -118,18 +119,33 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : { source: "undecided" as const };
   const motionTemplates = known ? [known.template] : templates;
   const bibleFiles = styleBibleReads("bible", bible);
+  const styleQuery = await subjectReferencePaths(spec, lockBible, bible);
   const near = await nearMatchesFor(
     spec.value,
-    await subjectReferencePaths(spec, lockBible, bible),
+    styleQuery,
     ctx,
     args.brief === undefined ? undefined : (await readJson<GenerationBrief>(args.brief)).value,
   );
+  // Style references steer a new image; the video route animates from given frames and sends none.
+  const choice = await chooseStyleReferences({
+    bible: bible.value,
+    bibleDir: bible.dir,
+    spec: spec.value,
+    operations: video ? [] : ["sheet"],
+    routes: routes as unknown as Record<string, Route>,
+    stateDir: ctx.settings.stateDir,
+    queryPaths: styleQuery,
+    ctx,
+    own: await fileHashes(styleQuery),
+  });
   const work = await buildWorkPlan(generateSheetCommand, args, {
     near,
+    ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile", "brief", "lockBible", "firstFrame", "lastFrame"],
     reads: {
       ...bibleFiles,
+      ...choice.reads,
       ...specReads("spec", spec),
       ...(lock && lockBible !== undefined
         ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
@@ -167,6 +183,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     perCall,
     work,
     video,
+    choice,
   };
 }
 
@@ -288,6 +305,7 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       perCall,
       work,
       video,
+      choice,
     } = await prepare(args, ctx);
     if (args.dryRun) {
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
@@ -304,6 +322,7 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
         ...perCall.map((c) => `  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)}`),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
+        ...formatStyleReferences(work),
       ].join("\n");
       return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
     }
@@ -317,6 +336,9 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
         bibleDir: bible.dir,
         profile: profile.value,
         routes,
+        ...(choice.references.length > 0 && {
+          styleReferences: { operations: ["sheet"], references: choice.references },
+        }),
         provider: providers,
         importsDir: resolve(args.imports ?? ".assetgrove/imports"),
         ...(ctx.run && { runDir: ctx.run.dir }),
