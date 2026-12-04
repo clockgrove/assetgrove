@@ -302,8 +302,9 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       generated = video
         ? await generateVideoCycle({
             ...options,
-            ...(args.firstFrame !== undefined && { firstFrame: args.firstFrame }),
-            ...(args.lastFrame !== undefined && { lastFrame: args.lastFrame }),
+            // Paths on the command line are the caller's, not the spec folder's.
+            ...(args.firstFrame !== undefined && { firstFrame: resolve(args.firstFrame) }),
+            ...(args.lastFrame !== undefined && { lastFrame: resolve(args.lastFrame) }),
             decode: { gate: gateOf(ctx), projectDir: process.cwd() },
           })
         : await generateSheet(options);
