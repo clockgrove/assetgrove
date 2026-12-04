@@ -5,7 +5,7 @@ description: Load when an Assetgrove project makes a corner-16 terrain tile set,
 
 # Assetgrove for tiles
 
-`@clockgrove/assetgrove-tiles` is a pack: it loads only once a person lists it under `extensions` in the developer settings. It adds the kind `tiles:terrain`: a corner-16 terrain tile set between two terrains, as one atlas image; the kind `tiles:objects`: nine generated object tiles on a 3 × 3 grid; and the kind `tiles:sheet`: a bought or hand-drawn sheet, imported by cell.
+`@clockgrove/assetgrove-tiles` is a pack: it loads only once a person lists it under `extensions` in the developer settings. It adds the kind `tiles:terrain`: a corner-16 terrain tile set between two terrains, as one atlas image, whose generation is refused until a route qualifies ([below](#get-a-terrain-set)); the kind `tiles:objects`: nine generated object tiles on a 3 × 3 grid; and the kind `tiles:sheet`: a bought or hand-drawn sheet, imported by cell.
 
 ## Set it up
 
@@ -18,9 +18,17 @@ description: Load when an Assetgrove project makes a corner-16 terrain tile set,
 
 A profile without the block exits 2 `invalid_input` at plan, as does a spec without both terrains.
 
-## Make a set
+## Get a terrain set
 
-Name the two terrains in the spec, `lower` and `upper`:
+Do not generate a terrain set today. No image route draws a corner-16 sheet in table order, so every generated sheet fails `tiles:corners` and its spend buys nothing. A `tiles:terrain` `stage` (with `--dry-run` or not), its `estimate` and `plan` are refused before any call or reservation: exit 2 `route_unavailable`, whose message names the `tiles:atlas` route's model and the ways that work. Do not retry it, and do not switch models to get past it. Offer the person these instead:
+
+- Import a bought or hand-drawn corner-16 sheet as `tiles:sheet` with `fields.layout` `corner-16` ([below](#import-a-bought-or-hand-drawn-sheet)).
+- Render one from 3D (core's rendered sprites) and import it the same way.
+- If the scene can do with objects instead of a terrain blend, generate `tiles:objects` ([below](#make-object-tiles)).
+
+Generation comes back on its own once a route qualifies: a stability entry for `tiles:corner16-order` (version 1) on the `tiles:atlas` route's model that passes core's stability rule, shipped with the pack or listed by a person in the pack's settings (`extensionSettings["@clockgrove/assetgrove-tiles"].terrainStability`). Never write such an entry yourself: it records a measurement. Changing a tile of a set already picked (`request-change`, [below](#change-one-tile)) is not refused.
+
+On a route that qualifies, name the two terrains in the spec, `lower` and `upper`:
 
 ```json
 {
@@ -44,7 +52,7 @@ Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.
 
 - Nine objects, no other count: another is refused at plan (exit 2 `invalid_input`). For more, make more sheets.
 - This shape is the one qualified on real routes: `openai/gpt-image-2` (the `image` default) and `bfl/flux-2-pro`, at 16 px cells. On another model or cell size it is unmeasured; the checks still filter what misses the grid.
-- Do not ask for a larger autotile layout (a 47-tile blob or similar): no route held one. Make terrain as `tiles:terrain`, render from 3D, or import a bought sheet.
+- Do not ask for a larger autotile layout (a 47-tile blob or similar): no route held one. Render terrain from 3D or import a bought sheet; `tiles:terrain` is refused until a route qualifies.
 
 ## Import a bought or hand-drawn sheet
 
@@ -143,4 +151,4 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 ## Limits
 
-The pack generates the corner-16 terrain set and nine object tiles on 3 × 3; no larger autotile layout. The other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles.
+The pack generates nine object tiles on 3 × 3, and the corner-16 terrain set only on a route that qualifies; no larger autotile layout. The other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles.

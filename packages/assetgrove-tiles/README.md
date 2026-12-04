@@ -4,7 +4,7 @@ The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile s
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its four checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels`, its four checks and the declaration `tiles:corner16-order`, whose stability entries decide whether it generates; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
 
 ## Install
 
@@ -43,6 +43,18 @@ The target profile carries a `kinds["tiles:terrain"]` block:
 - `layout`: optional, as for any kind (`kinds.<kind>.layout`).
 
 A profile without the block, or a spec without both terrains, is refused at plan: exit 2 `invalid_input`.
+
+### Generation is refused until a route qualifies
+
+No image route draws a corner-16 sheet in table order today: on the `image` role's default, 1 to 3 cells of 16 were right across 8 candidates, and every one failed [`tiles:corners`](#tilescorners) ([decisions](../../docs/decisions.md#a-corner-16-sheet-is-held-to-its-table-787)). So a `tiles:terrain` `stage` (with `--dry-run` or not), `estimate` of it, and `plan` are refused before any provider call or reservation: exit 2 `route_unavailable`. The reason names the `tiles:atlas` route's model and the ways to a terrain set that work:
+
+- import a bought or hand-drawn corner-16 sheet as [`tiles:sheet`](#the-tilessheet-kind-a-bought-or-hand-drawn-sheet), with `fields.layout` `corner-16`;
+- render one from 3D ([rendered sprites](../../docs/rendered-sprites.md)) and import it the same way;
+- or generate object tiles as [`tiles:objects`](#the-tilesobjects-kind-generated-object-tiles).
+
+Generation comes back on its own for a route whose model has a qualifying stability entry ([QA checks](../../docs/extensions.md#qa-checks), core's `qualifies` rule) for `tiles:corner16-order`, version 1: a model check the kind declares on operation `tiles:atlas` that carries no reasons, whose entries record a measurement of the model drawing corner-16 in table order. The pack ships none. A developer who measured their own route lists its entry in the pack's settings, `extensionSettings["@clockgrove/assetgrove-tiles"].terrainStability`: an array of stability entries (`checkId` `tiles:corner16-order`, `version` `1`, `model` the `tiles:atlas` route's model, and the counts, `measuredAt`, `measuredBy` and `labelledSetSha256` every entry carries). Core refuses a malformed entry when the pack loads (exit 2 `settings_invalid`); an entry that does not qualify leaves generation refused.
+
+`request-change` on a terrain set already picked is not refused: an edit draws no new sheet.
 
 ## The `tiles:sheet` kind: a bought or hand-drawn sheet
 
@@ -190,7 +202,7 @@ The pack exports `cornersOf(index)`, `CORNER16_TABLE` and `corner16Grid(tileSize
 
 ## Generation
 
-One `tiles:atlas` call (role `image`) with a template reference: the table above drawn in flat dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. The prompt names both terrains and the profile's palette. The image is scaled to fit `4 * tileSize` square, centred, and the profile's alpha and colour rule are applied.
+Only on a route that qualifies ([above](#generation-is-refused-until-a-route-qualifies)). One `tiles:atlas` call (role `image`) with a template reference: the table above drawn in flat dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. The prompt names both terrains and the profile's palette. The image is scaled to fit `4 * tileSize` square, centred, and the profile's alpha and colour rule are applied.
 
 ## Checks
 
@@ -258,7 +270,7 @@ Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]`, `routes["tiles:seam
 
 ## Limits
 
-This pack generates two shapes: the corner-16 terrain set and nine object tiles on a 3 × 3 grid. No larger autotile layout is generated, since no route holds one; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
+This pack generates two shapes: the corner-16 terrain set, refused until a route qualifies, and nine object tiles on a 3 × 3 grid. No larger autotile layout is generated, since no route holds one; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
 
 ## Development
 
