@@ -748,6 +748,7 @@ one path segment, a missing run or a run without the version's candidate exits 2
         lines.push(`warning: project rule ${f.rule}: ${f.asset} (${f.evidence})`);
     for (const { preset, warnings } of result.handoff ?? [])
       for (const warning of warnings ?? []) lines.push(`warning: ${preset}: ${warning}`);
+    for (const warning of result.handoffWarnings ?? []) lines.push(`warning: ${warning}`);
     for (const warning of result.audioWarnings ?? []) lines.push(`warning: ${warning}`);
     const human = lines.join("\n");
     if (result.validator?.accepted === false) {

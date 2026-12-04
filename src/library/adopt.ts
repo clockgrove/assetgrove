@@ -711,6 +711,8 @@ export interface AdoptResult {
   /** Every file written, relative to the target. */
   files: string[];
   handoff: PresetResult[];
+  /** Each entry of the profile's `handoff` the kind once ran that did not run (`TargetWriteResult`). */
+  handoffWarnings?: string[];
   library?: LibraryResult;
   contentCredentials?: CredentialsResult;
   validator?: ValidatorResult;
@@ -823,6 +825,7 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
     digitalSourceType: composite,
     files: [...written.files, ...(written.library?.files ?? [])],
     handoff: written.handoff,
+    ...(written.handoffWarnings && { handoffWarnings: written.handoffWarnings }),
     ...(written.library && { library: written.library }),
     ...(written.contentCredentials && { contentCredentials: written.contentCredentials }),
     ...(written.validator && { validator: written.validator }),

@@ -376,6 +376,27 @@ export function presetsFor(
   );
 }
 
+/**
+ * A warning for each entry that names no `kinds` and was left out of a hand-off of `kind` because
+ * its preset does not support it, when none of the entries that run (`applied`) chose the kind:
+ * only presets that support every kind, such as `manifest`, hand it off. Such a profile handed the
+ * kind to that preset before presets declared what they support (#771).
+ */
+export function skippedWarnings(
+  resolved: readonly ResolvedPreset[],
+  applied: readonly ResolvedPreset[],
+  kind: string,
+): string[] {
+  if (applied.some(({ preset, kinds }) => kinds !== undefined || preset.supports !== undefined))
+    return [];
+  return resolved
+    .filter((entry) => entry.kinds === undefined && !applied.includes(entry))
+    .map(
+      ({ preset }) =>
+        `${preset.name} does not support the kind "${kind}" and did not run: name the kind in its entry's kinds to hand it off through ${preset.name}`,
+    );
+}
+
 /** One problem a preset's check found. */
 export interface HandoffProblem {
   preset: string;

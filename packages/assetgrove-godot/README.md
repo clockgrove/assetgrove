@@ -42,7 +42,7 @@ Each preset supports the kinds listed above, so one target profile lists all fou
 }
 ```
 
-A still runs `manifest` and `atlas-pack` alone. The sections below show each preset's options. `test/one-profile.test.ts` checks which presets this profile runs for each kind, and picks a sound through it with core's `pick`.
+A still runs `manifest` and `atlas-pack` alone. A profile that lists only `manifest` beside a Godot preset, and hands it a kind the preset does not support, writes the manifest and warns that the preset did not run. The sections below show each preset's options. `test/one-profile.test.ts` checks which presets this profile runs for each kind, and picks a sound through it with core's `pick`.
 
 ## Install
 

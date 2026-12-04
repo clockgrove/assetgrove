@@ -86,7 +86,12 @@ import {
 import type { CandidateReview, LibraryPlan, LibraryVersionInput } from "./library/write.ts";
 import { WriteJournal } from "./library/undo.ts";
 import type { VersionStatus } from "./library/review.ts";
-import { HandoffCheckError, presetsFor, resolveHandoff } from "./handoff/presets/index.ts";
+import {
+  HandoffCheckError,
+  presetsFor,
+  resolveHandoff,
+  skippedWarnings,
+} from "./handoff/presets/index.ts";
 import type {
   FamiliesContext,
   HandedOffFamily,
@@ -140,6 +145,8 @@ export interface PickResult {
   provenancePath?: string;
   /** Each hand-off preset that ran, with the files it wrote. */
   handoff?: PresetResult[];
+  /** Each entry of the profile's `handoff` the kind once ran that did not run (`TargetWriteResult`). */
+  handoffWarnings?: string[];
   /** The C2PA content credentials signed into the images, and which certificate signed. */
   contentCredentials?: CredentialsResult;
   /** The card, review record, indexes and log the pick wrote. */
@@ -463,6 +470,11 @@ export interface TargetWriteResult {
   files: string[];
   /** Each hand-off preset of the profile's `handoff` list, in order, with the files it wrote. */
   handoff: PresetResult[];
+  /**
+   * Each entry of the profile's `handoff` that does not support the kind and did not run, when
+   * only presets that support every kind (such as `manifest`) ran; absent when there are none.
+   */
+  handoffWarnings?: string[];
   /** The C2PA content credentials signed into the images, and which certificate signed. */
   contentCredentials?: CredentialsResult;
   /** The card, review record, indexes and log the hand-off wrote. */
@@ -500,6 +512,8 @@ export interface PreparedTargetWrite {
   gate: ApprovalGate;
   guard: TargetGuard;
   presets: ResolvedPreset[];
+  /** Each profile entry the kind once ran that this hand-off left out (`skippedWarnings`). */
+  handoffWarnings: string[];
   presetContext: PresetContext;
   presetFiles: PresetFile[][];
   /**
@@ -849,7 +863,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   checkFacing("the spec", spec);
   // Then: the profile's hand-off presets and their options, and those that apply to this kind.
   const kinds = write.registry?.kinds ?? CORE_REGISTRY.kinds;
-  const presets = presetsFor(resolveHandoff(profile, write.registry), spec.kind, { kinds });
+  const resolved = resolveHandoff(profile, write.registry);
+  const presets = presetsFor(resolved, spec.kind, { kinds });
   if (presets.length === 0) {
     throw new InputError(
       `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,
@@ -1229,6 +1244,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     gate,
     guard,
     presets,
+    handoffWarnings: skippedWarnings(resolved, presets, spec.kind),
     presetContext,
     presetFiles,
     familyContexts: presets.map(() => undefined),
@@ -1429,6 +1445,7 @@ async function commitWritten(
         relativeRecordPath(targetDir, inside(targetDir, file.path)),
       ),
     })),
+    ...(prepared.handoffWarnings.length > 0 && { handoffWarnings: prepared.handoffWarnings }),
   };
   if (prepared.credentials && prepared.credentials.rels.length > 0) {
     const { signer, rels } = prepared.credentials;
