@@ -55,8 +55,8 @@ env:
   PENDULUM_NODE_VERSION: 24.21.0 # the Node.js your CI uses
   PENDULUM_TIME_ZONE: America/Los_Angeles # the IANA zone visible times are written in (America/Los_Angeles); empty: the machine's own in local mode, UTC on Actions and in the cloud sandbox
   PENDULUM_REVIEW_POLICY: safety-only # one review round; only security, data-safety and state-safety findings hold a merge, the rest go to a follow-up issue (Pendulum owner, 2026-12-02)
-  PENDULUM_ALLOWED_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com # the Godot pack downloads its pinned Godot; every stage, on Actions and the cloud sandbox
-  PENDULUM_LOCAL_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com # the same hosts for local serve; a machine's launcher adds its own (v0.10.36+ joins the two lists)
+  PENDULUM_ALLOWED_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com v16-kling-fdl.klingai.com # the Godot pack downloads its pinned Godot; the video route downloads rendered Kling clips; every stage, on Actions and the cloud sandbox
+  PENDULUM_LOCAL_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com v16-kling-fdl.klingai.com # the same hosts for local serve; a machine's launcher adds its own (v0.10.36+ joins the two lists)
   PENDULUM_LOCAL_MAX_CONCURRENT: 8 # local runs on the 24-thread box
   PENDULUM_SIBLING_HOLD: "off" # reviews of Objectives that share files run side by side; each rebases after a sibling merges
   PENDULUM_WORKER_SECRETS: AI_GATEWAY_API_KEY=WORKER_AI_GATEWAY_API_KEY # the worker's own capped gateway key (assetforge-worker, $25/month); values in the PENDULUM_WORKER_SECRET_VALUES secret, or the local shell
