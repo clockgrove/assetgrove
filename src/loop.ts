@@ -1,5 +1,4 @@
 import { ConfirmationError } from "./approvals.ts";
-import { CHARACTER_3D_KIND } from "./model3d/profile.ts";
 import type { BudgetKey } from "./model3d/profile.ts";
 import { ReferenceViewCache } from "./model3d/views.ts";
 import { ClipMapCache } from "./model3d/clip-map.ts";
@@ -40,7 +39,8 @@ import { runKindChecks } from "./generators/generator.ts";
 import { mediaCheckContext } from "./media.ts";
 import type { Generator, PlannedCall } from "./generators/generator.ts";
 import { loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
-import { writeContact } from "./contact.ts";
+import { candidateNumber, writeContact } from "./contact.ts";
+import type { ContactCandidate } from "./contact.ts";
 import type { Routes } from "./routes.ts";
 import type { CandidateSummary } from "./library/summary.ts";
 import type {
@@ -243,7 +243,10 @@ export interface RunRecord {
   estimateUsd: number;
   spentUsd: number;
   requested: number;
-  /** Only candidates that passed QA. Failing candidates are never staged or shown. */
+  /**
+   * Only candidates that passed QA. A filtered candidate is never staged: `stage` keeps its media
+   * and reasons under `rejections`, and the contact sheet shows it marked.
+   */
   candidates: StagedCandidate[];
   /** How many candidates were filtered out by QA or failed to generate. */
   filtered: number;
@@ -263,8 +266,9 @@ export interface RunRecord {
      */
     artifactNames?: Array<{ file: string; original: string }>;
     /**
-     * The candidate id, `c<n>`. This and the five fields below are kept only for a `character-3d`
-     * candidate generated and filtered by QA, so `rig` can re-rig it (docs/characters-3d.md).
+     * The candidate id, `c<n>`. This and the five fields below are kept for a candidate `stage`
+     * generated and QA filtered: its media is written as `file` in the run, so a person can see it
+     * and `rig` can re-rig a `character-3d` one (docs/characters-3d.md). `pick` never takes it.
      */
     id?: string;
     /** The model's file name inside the run directory. */
@@ -304,7 +308,10 @@ export interface RunRecord {
    * with cause `undeclared`. Absent when no model-backed or undeclared check ran.
    */
   filtering?: FilteringState[];
-  /** The numbered contact sheet in the run directory (`contact.png`), when a candidate has an image. */
+  /**
+   * The numbered contact sheet in the run directory (`contact.png`), when a candidate has an image:
+   * staged candidates and, marked with their first filtering check, filtered ones.
+   */
   contactSheet?: string;
   /** Why candidate generation stopped early, when it did (for example the cost cap). */
   stopped?: string;
@@ -435,6 +442,8 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   const referenceViews = new ReferenceViewCache(options.stateDir);
   // Which library clip a requested family is, likewise decided once per family for the run.
   const clipMaps = new ClipMapCache();
+  // The filtered candidates' rows of the contact sheet, each marked with its first filtering check.
+  const filteredRows: ContactCandidate[] = [];
   for (let index = 0; index < requested; index++) {
     const call = new Caller({
       provider: options.provider,
@@ -598,28 +607,34 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       };
       if (!passed) {
         run.filtered++;
-        // A rejected 3D character keeps its model and provenance so `rig` can re-rig it.
-        const keeps = generator.kind === CHARACTER_3D_KIND;
-        if (generated.artifacts || keeps) {
-          const kept = keeps ? await finish() : undefined;
-          if (kept) await writeFile(join(runDir, file), kept.bytes);
-          // Recorded per candidate, with what it cost, so the filtered ones can be reviewed too.
-          (run.rejections ??= []).push({
-            candidate: index + 1,
-            reasons: qa.reasons,
-            costUsd: call.records.reduce((sum, r) => sum + r.costUsd, 0),
-            artifacts,
-            ...(artifactNames.length > 0 && { artifactNames }),
-            ...(kept && {
-              id,
-              file,
-              mediaType: generated.output.mediaType,
-              extension: generated.output.extension,
-              sha256: sha256(kept.bytes),
-              provenance: kept.provenance,
-            }),
-          });
-        }
+        // A filtered candidate keeps its media, provenance and reasons as a staged one does, so a
+        // person can see what failed and why (#779), and `rig` can re-rig a rejected 3D character.
+        // `pick` still takes only staged candidates.
+        const kept = await finish();
+        await writeFile(join(runDir, file), kept.bytes);
+        (run.rejections ??= []).push({
+          candidate: index + 1,
+          reasons: qa.reasons,
+          costUsd: call.records.reduce((sum, r) => sum + r.costUsd, 0),
+          artifacts,
+          ...(artifactNames.length > 0 && { artifactNames }),
+          id,
+          file,
+          mediaType: generated.output.mediaType,
+          extension: generated.output.extension,
+          sha256: sha256(kept.bytes),
+          provenance: kept.provenance,
+        });
+        const first = qa.reasons.find((r) => !r.passed && r.shadow !== true);
+        filteredRows.push({
+          id,
+          file,
+          mediaType: generated.output.mediaType,
+          fields: generated.output.fields,
+          reasons: qa.reasons,
+          ...(artifacts.length > 0 && { artifacts }),
+          ...(first !== undefined && { filteredBy: first.check }),
+        });
         log(`candidate ${index + 1}/${requested}: filtered by QA`);
         continue;
       }
@@ -683,7 +698,10 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   } catch {
     // A spec with no bible references (a 3D character from its turnaround) has none to show.
   }
-  const contact = await writeContact(runDir, spec, run.candidates, references, profile, {
+  const shown = [...run.candidates, ...filteredRows].sort(
+    (a, b) => candidateNumber(a.id, 0) - candidateNumber(b.id, 0),
+  );
+  const contact = await writeContact(runDir, spec, shown, references, profile, {
     kinds: options.generators,
   });
   if (contact !== undefined) run.contactSheet = contact;

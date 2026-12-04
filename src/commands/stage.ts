@@ -270,7 +270,11 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
       summaries.push({ source: `candidates.${candidate.id}.summary.tags`, text: tag });
     return { ...candidate, summary: { operation: summary.operation, model: summary.model } };
   });
-  const masked = withSharedText({ runDir, ...run, candidates }, sharedTexts(bible));
+  // `filtered` lists the candidates QA filtered (their media, cost and every reason; #779) in place
+  // of run.json's count, as run.json's `rejections` (still returned) does; a candidate that failed
+  // to generate is in `errors`.
+  const filtered = run.rejections ?? [];
+  const masked = withSharedText({ runDir, ...run, candidates, filtered }, sharedTexts(bible));
   const fields = { ...masked, sharedText: [...masked.sharedText, ...summaries] };
   const human = formatRun(run, runDir);
   if (run.candidates.length > 0) return { exitCode: 0, fields, human };
@@ -283,5 +287,29 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
       human,
     );
   }
-  return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
+  return refusal(
+    "qa_found_nothing",
+    `no candidate passed QA (${filteredBy(filtered)})`,
+    fields,
+    human,
+  );
+}
+
+/**
+ * How many candidates QA filtered and by which checks, each with the number of candidates it
+ * filtered, most first: "4 filtered: edge-halo 4, palette 1".
+ */
+function filteredBy(rejections: NonNullable<RunRecord["rejections"]>): string {
+  const counts = new Map<string, number>();
+  for (const rejection of rejections) {
+    const checks = new Set(
+      rejection.reasons.filter((r) => !r.passed && !r.shadow).map((r) => r.check),
+    );
+    for (const check of checks) counts.set(check, (counts.get(check) ?? 0) + 1);
+  }
+  const named = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
+  return (
+    `${rejections.length} filtered` +
+    (named.length > 0 ? `: ${named.map(([c, n]) => `${c} ${n}`).join(", ")}` : "")
+  );
 }

@@ -34,7 +34,7 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
 import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng } from "./image/raster.ts";
-import { styleFrames } from "./postprocess.ts";
+import { fringeFrames, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { thresholdsFor } from "./animation/templates.ts";
@@ -1630,7 +1630,7 @@ export async function applyPlan(
       // The fringe the matte left, measured against the background it removed (#548): exact, so a
       // fringed candidate is rejected before the paid style verdict.
       const haloReasons: Reason[] = edgeHaloReasons(
-        splitStrip(strip, frameSize),
+        fringeFrames(styled, style, frameSize),
         fringeThresholds,
         styled.backgrounds.map((b) => b ?? undefined),
         { fringeOnly: true },

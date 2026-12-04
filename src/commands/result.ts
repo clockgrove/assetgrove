@@ -238,6 +238,8 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
       );
     if (rejection.costUsd !== undefined)
       lines.push(`candidate ${rejection.candidate} cost ${usd(rejection.costUsd)}`);
+    if (rejection.file !== undefined)
+      lines.push(`candidate ${rejection.candidate} kept: ${join(runDir, rejection.file)}`);
     if (rejection.artifacts?.length)
       lines.push(
         `candidate ${rejection.candidate} renders: ${join(runDir, dirname(rejection.artifacts[0]!))}`,

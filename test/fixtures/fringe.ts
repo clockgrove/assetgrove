@@ -197,3 +197,30 @@ export function fringedStill(size: number, withRim = true): Raster {
   }
   return r;
 }
+
+/**
+ * Pixel art as a model draws it for a binary-alpha, palette profile: a 32-pixel figure, each art
+ * pixel `cell` px square, with a one-pixel outline darker than its body, on an opaque `backdrop`
+ * (#779). Nothing of the backdrop is left on the figure; on a dark backdrop the outline is closer
+ * to it than to the body, as a drawn outline is.
+ */
+export function outlinedSprite(cell: number, backdrop: Rgb): Raster {
+  const inside = (x: number, y: number) => ((x - 16) / 9) ** 2 + ((y - 18) / 12) ** 2 <= 1;
+  const size = 32 * cell;
+  const r = createRaster(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const [ax, ay] = [Math.floor(x / cell), Math.floor(y / cell)];
+      const edge = [-1, 1].some((d) => !inside(ax + d, ay) || !inside(ax, ay + d));
+      const c: Rgb = !inside(ax, ay)
+        ? backdrop
+        : edge
+          ? [26, 28, 44]
+          : ay < 14
+            ? [239, 125, 87]
+            : [177, 62, 83];
+      r.data.set([...c, 255], (y * size + x) * 4);
+    }
+  }
+  return r;
+}
