@@ -12,6 +12,7 @@ import type {
   KindCheckInput,
   LoadedReference,
   Reason,
+  StabilityEntry,
   StyleBible,
   TargetProfile,
 } from "@clockgrove/assetgrove/extension";
@@ -34,6 +35,11 @@ export const SEAMS_OPERATION = "tiles:seams";
 export const GRID_CHECK = "tiles:grid";
 export const CLASS_UNIFORMITY_CHECK = "tiles:class-uniformity";
 export const CORNERS_CHECK = "tiles:corners";
+/**
+ * Whether the `tiles:atlas` route's model draws a corner-16 sheet in table order. A declaration
+ * only: it carries no reasons, and its stability entries decide whether the kind generates at all.
+ */
+export const CORNER16_ORDER_CHECK = "tiles:corner16-order";
 export const SEAM_QUALITY_CHECK = "tiles:seam-quality";
 export const PALETTE_CHECK = "tiles:palette";
 
@@ -193,7 +199,10 @@ export function sheetPaletteCheck(raster: ExtensionContext["raster"]): KindCheck
   };
 }
 
-export function tilesTerrainKind(context: ExtensionContext): AssetKind {
+export function tilesTerrainKind(
+  context: ExtensionContext,
+  stability: StabilityEntry[] = [],
+): AssetKind {
   const { z, raster } = context;
   const profileSchema = z.strictObject({ tileSize: z.number().int().positive() });
   const specSchema = z.looseObject({
@@ -389,7 +398,38 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
     },
     profileSchema,
     specSchema,
-    checks: [gridCheck, classUniformityCheck, cornersCheck, seamQualityCheck],
+    checks: [
+      gridCheck,
+      classUniformityCheck,
+      cornersCheck,
+      seamQualityCheck,
+      { name: CORNER16_ORDER_CHECK, mode: "model", version: "1", operation: ATLAS_OPERATION },
+    ],
+    stability,
+    refuseGeneration(_spec, _profile, routes) {
+      const model = routes[ATLAS_OPERATION]?.model;
+      if (model === undefined) return;
+      const measured = [
+        ...stability,
+        ...((context.settings as { terrainStability?: StabilityEntry[] }).terrainStability ?? []),
+      ];
+      if (
+        measured.some(
+          (e) =>
+            e.checkId === CORNER16_ORDER_CHECK &&
+            e.version === "1" &&
+            e.model === model &&
+            context.qa.qualifies(e),
+        )
+      )
+        return;
+      throw Object.assign(
+        new Error(
+          `${TILES_KIND} generation is refused on ${model} (operation ${ATLAS_OPERATION}): no image route draws a corner-16 sheet in table order yet (docs/decisions.md, #787), so every candidate would fail ${CORNERS_CHECK} and the spend would buy nothing. A terrain set comes another way: import a bought or hand-drawn corner-16 sheet as tiles:sheet (assetgrove import --spec, fields.layout "corner-16"); render one from 3D (docs/rendered-sprites.md) and import it so; or generate tiles:objects. Generation comes back on a route once a qualifying stability entry for ${CORNER16_ORDER_CHECK} on its model ships with the pack or is listed in the pack settings' terrainStability.`,
+        ),
+        { code: "route_unavailable" },
+      );
+    },
     planCandidate(spec, profile, routes) {
       tilesProfileOf(profile);
       terrainsOf(spec);

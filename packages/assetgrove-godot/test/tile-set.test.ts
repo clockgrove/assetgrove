@@ -70,7 +70,29 @@ const route = {
 function settings() {
   project.writeSettings({
     extensions: [GODOT_PACK, TILES_PACK],
-    extensionSettings: { [GODOT_PACK]: { godot: GODOT } },
+    extensionSettings: {
+      [GODOT_PACK]: { godot: GODOT },
+      // Terrain generation needs a qualifying tiles:corner16-order entry for the route's model.
+      [TILES_PACK]: {
+        terrainStability: [
+          {
+            checkId: "tiles:corner16-order",
+            version: "1",
+            model: route.model,
+            cases: 30,
+            passCases: 15,
+            failCases: 15,
+            falsePasses: 0,
+            falseFails: 0,
+            repeats: 3,
+            agreement: 1,
+            measuredAt: "2026-01-01T00:00:00.000Z",
+            measuredBy: "synthetic test entry",
+            labelledSetSha256: "0".repeat(64),
+          },
+        ],
+      },
+    },
     roles: { image: route, decisions: route, vision: route },
     commands: { approved },
   });

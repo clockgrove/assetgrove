@@ -15,10 +15,10 @@ import {
 } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import { tempProject } from "@clockgrove/assetgrove/testing";
-import entry from "../src/extension.ts";
 import { CORNER16_TABLE, corner16Grid, templateAtlas } from "../src/corner16.ts";
 import { cellBox } from "../src/sheet.ts";
 import type { Pixels } from "../src/sheet.ts";
+import { terrainEntry } from "./helpers/tiles.ts";
 
 const route = {
   provider: "scripted",
@@ -94,7 +94,8 @@ async function change(name: string, edited: Uint8Array) {
   const runs = join(project.dir, `runs-${name}`);
   mkdirSync(runs, { recursive: true });
   const script = writeScript(name, edited);
-  const options = { extensions: [entry], confirm: () => true };
+  // Terrain generation is refused unless the route's model qualifies for tiles:corner16-order.
+  const options = { extensions: [terrainEntry(route.model)], confirm: () => true };
   const staged = await project.run(
     "stage",
     {

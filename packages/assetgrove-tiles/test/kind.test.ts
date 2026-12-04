@@ -4,7 +4,7 @@
  * `tiles:seam-quality` answering no stays advisory, as no stability entry qualifies it.
  */
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { bibleMarkdown, tempProject } from "@clockgrove/assetgrove/testing";
@@ -21,6 +21,7 @@ import {
   profileOf,
   spec,
   templateSet,
+  terrainEntry,
   withPixel,
 } from "./helpers/tiles.ts";
 
@@ -179,7 +180,8 @@ export default {
       providerScript,
       candidates: answers.length,
     },
-    { extensions: [entry], confirm: () => true },
+    // Terrain generation is refused unless the route's model qualifies for tiles:corner16-order.
+    { extensions: [terrainEntry(route.model)], confirm: () => true },
   );
 }
 
@@ -278,4 +280,38 @@ test("a profile without the kind's block and a spec without terrains are refused
   assert.notEqual(noTerrains.exitCode, 0);
   assert.equal(noTerrains.error?.code, "invalid_input");
   assert.match(noTerrains.error?.message ?? "", /fields/);
+});
+
+test("a scripted terrain stage is refused before any provider call and spends nothing", async () => {
+  project.writeSettings(
+    { roles: { image: route, decisions: route, vision: route } },
+    { attended: true },
+  );
+  const write = (name: string, content: string) => {
+    writeFileSync(join(project.dir, name), content);
+    return join(project.dir, name);
+  };
+  const calls = join(project.dir, "calls.log");
+  const script = `import { appendFileSync } from "node:fs";
+const hit = (role) => { appendFileSync(${JSON.stringify(calls)}, role + "\\n"); throw new Error(role); };
+export default { image: () => hit("image"), vision: () => hit("vision"), decide: () => hit("decide") };
+`;
+  const runs = join(project.dir, "runs-refused");
+  const outcome = await project.run(
+    "stage",
+    {
+      spec: write("spec-refused.json", JSON.stringify(spec)),
+      bible: write("BIBLE.md", bibleMarkdown()),
+      profile: write("profile-refused.json", JSON.stringify(profileOf(TILE))),
+      runs,
+      providerScript: write("script-refused.mjs", script),
+      candidates: 1,
+    },
+    { extensions: [entry], confirm: () => true },
+  );
+  assert.equal(outcome.exitCode, 2, outcome.human);
+  assert.equal(outcome.error?.code, "route_unavailable");
+  assert.equal(existsSync(calls), false);
+  assert.equal(existsSync(join(project.stateDir, "spend.jsonl")), false);
+  assert.deepEqual(existsSync(runs) ? readdirSync(runs) : [], []);
 });

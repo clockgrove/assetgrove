@@ -1,8 +1,16 @@
-import type { KindCheck, MediaOutput, TargetProfile } from "@clockgrove/assetgrove/extension";
+import type {
+  Extension,
+  ExtensionContext,
+  KindCheck,
+  MediaOutput,
+  StabilityEntry,
+  TargetProfile,
+} from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleBible, sampleProfile } from "@clockgrove/assetgrove/testing";
 import { corner16Grid, templateAtlas } from "../../src/corner16.ts";
 import type { Pixels } from "../../src/sheet.ts";
-import { flatTexture, tilesTerrainKind } from "../../src/kind.ts";
+import entry from "../../src/extension.ts";
+import { CORNER16_ORDER_CHECK, TILES_KIND, flatTexture, tilesTerrainKind } from "../../src/kind.ts";
 
 export const context = extensionContext("tiles");
 export const kind = tilesTerrainKind(context);
@@ -58,6 +66,38 @@ export function withPixel(image: Pixels, x: number, y: number, rgba: readonly nu
 export async function checkReasons(name: string, output: MediaOutput, profile: TargetProfile) {
   const check = kind.checks?.find((c) => c.name === name) as KindCheck;
   return check.run!({ spec, profile, bible: sampleBible(), output }, undefined as never);
+}
+
+/** A synthetic stability entry for `tiles:corner16-order` on `model` that core's `qualifies` accepts. */
+export function qualifyingEntry(model: string): StabilityEntry {
+  return {
+    checkId: CORNER16_ORDER_CHECK,
+    version: "1",
+    model,
+    cases: 30,
+    passCases: 15,
+    failCases: 15,
+    falsePasses: 0,
+    falseFails: 0,
+    repeats: 3,
+    agreement: 1,
+    measuredAt: "2026-01-01T00:00:00.000Z",
+    measuredBy: "synthetic test entry",
+    labelledSetSha256: "0".repeat(64),
+  };
+}
+
+/** The shipped pack with terrain generation qualified on `model`. */
+export function terrainEntry(model: string) {
+  return (ctx: ExtensionContext): Extension => {
+    const ext = entry(ctx);
+    return {
+      ...ext,
+      kinds: ext.kinds!.map((k) =>
+        k.kind === TILES_KIND ? tilesTerrainKind(ctx, [qualifyingEntry(model)]) : k,
+      ),
+    };
+  };
 }
 
 /**
