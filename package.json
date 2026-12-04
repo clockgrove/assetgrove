@@ -87,6 +87,7 @@
     "ajv-formats": "3.0.1",
     "ase-parser": "0.0.19",
     "asn1js": "4.1.0",
+    "fast-xml-parser": "5.12.1",
     "gltf-validator": "2.0.0-dev.3.10",
     "jpeg-js": "0.4.4",
     "jsonc-parser": "3.3.1",

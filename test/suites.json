@@ -296,6 +296,7 @@
   { "file": "test/release/transform.test.ts", "suite": "release" },
   { "file": "test/release/three-load.test.ts", "suite": "release" },
   { "file": "test/release/unity-preset.test.ts", "suite": "release" },
+  { "file": "test/release/tiled-preset.test.ts", "suite": "release" },
   { "file": "test/release/tree-mcp.test.ts", "suite": "release" },
   { "file": "test/release/tree.test.ts", "suite": "release" },
   { "file": "test/release/tripo.test.ts", "suite": "release" },

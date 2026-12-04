@@ -90,6 +90,7 @@ test("core registers its kinds, presets and adapters through the extension contr
     "aseprite-json",
     "atlas-pack",
     "unity",
+    "tiled",
   ]);
   assert.deepEqual(
     [...(core?.adapters ?? [])].sort(),

@@ -159,6 +159,7 @@ The rest of the core belongs here too, so later phases only add:
 - **Core routes:** the Vercel AI Gateway, an Anthropic key and an OpenAI key as the top-level choices at `init`, and any OpenAI-compatible endpoint, which covers most local servers. A local-only setup makes 2D assets with no network.
 - **Generic hand-off:** standard sprite-atlas JSON and Aseprite JSON, read by Phaser, PixiJS, Defold and others, checked by reading back what was written.
 - **Unity hand-off:** each sprite, still and tile sheet with its `.meta` (sliced, filtered and pivoted, with sprite IDs that stay stable when an asset is replaced), and 3D through glTFast; checked by parsing the YAML and GUIDs, with no Unity licence.
+- **Tiled hand-off:** a `.tsx` tileset for any tile sheet, with its grid, animated tiles and, for a terrain sheet, a Wang set matching its autotile layout; checked against Tiled's tileset rules.
 - **Runs that hold up:** asking the same thing twice doesn't pay twice, a stopped run resumes, and checks filter only once they give the same answer on repeated runs.
 - **Shared files:** style bibles and presets travel as plain files. Each format carries a version: older files migrate forward and newer ones are refused. A bible carries a licence field for its references.
 - **`init` and the bible:** set up from the harness, with the style bible drafted with the developer, and an art-direction skill written where Claude Code, Codex and Copilot read skills.
@@ -244,7 +245,7 @@ These are real, but not needed for the north star:
 - synchronized music stems and adaptive scoring;
 - effects and flipbooks, portraits and expressions;
 - character turnarounds from a description alone, with no photos;
-- for 2D tile games: variants of one asset that share size and ground point, a rendered set packed into one sheet, Tiled and LDtk export, and matching a bought pack's palette and cell size;
+- for 2D tile games: variants of one asset that share size and ground point, a rendered set packed into one sheet, LDtk export, and matching a bought pack's palette and cell size;
 - route packs: ComfyUI, whose graphs are treated as code; image-to-3D through fal beside Tripo; a free local pre-check for vision QA;
 - confirmation proven in more harnesses: Codex, GitHub Copilot CLI and Cursor;
 - walkthrough videos;
