@@ -519,7 +519,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
   assert.deepEqual(manifest.semantic, { role: "actor", entity: "grove.fern" });
 });
 
-test("sheet generation decides a family no template names before the sheet, and the import keeps the answer as judged for write-families and animation-qa --import", async () => {
+test("sheet generation decides a family no template names before the sheet, and the import keeps the answer as judged for write-families and animation-qa --import, with the spec's frame time over the profile's", async () => {
   const world = await syntheticWorld();
   const { importsDir, targetDir } = await dirs();
   const sheet = syntheticSheet({
@@ -530,7 +530,7 @@ test("sheet generation decides a family no template names before the sheet, and 
     kind: "sprite-sheet",
     assetId: "fern",
     animationFamily: "trot",
-    frames: { count: 6 },
+    frames: { count: 6, durationMs: 150 },
   };
   const asked: string[] = [];
   const provider = new ScriptedProvider({
@@ -582,6 +582,7 @@ test("sheet generation decides a family no template names before the sheet, and 
   assert.equal(family.animation.template, "walk");
   assert.equal(family.animation.templateSource, "judged");
   const manifest = JSON.parse(await readFile(family.result.manifestPath, "utf8"));
+  assert.equal(manifest.frames.durationMs, 150); // the profile's is 250
   assert.ok(
     manifest.provenance.generated.calls.some(
       (c: { operation: string }) => c.operation === "motion-template",
@@ -1064,12 +1065,8 @@ test("a family that states its frame size and frame time keeps its pixels and ha
 });
 
 test("a family whose cells are already its stated frame keeps every figure where it was drawn", async () => {
-  const sheet = syntheticSheet({
-    cell: 16,
-    columns: 3,
-    drift: false,
-    families: [{ name: "idle", count: 3, facing: 1, walk: false }],
-  });
+  const idle = { name: "idle", count: 3, facing: 1 as const, walk: false };
+  const sheet = syntheticSheet({ cell: 16, columns: 3, drift: false, families: [idle] });
   // Figures that fill their frame, or sit off its bottom centre, as existing art may draw them.
   const figures: Record<string, (x: number, y: number, h: number) => boolean> = {
     full: () => true,
@@ -1080,90 +1077,28 @@ test("a family whose cells are already its stated frame keeps every figure where
     for (const [shape, inside] of Object.entries(figures)) {
       const { importsDir, targetDir } = await dirs();
       const { record, importDir, grouping } = await importSheet({
-        sheet: sheet.png,
-        sheetPath: "sheets/full.png",
-        tool: "hand",
-        assetId: "mote",
-        profile,
+        ...{ sheet: sheet.png, sheetPath: "s.png", tool: "hand", assetId: "mote", profile },
         importsDir,
-        importId: `imp-${shape}`,
         digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
       });
-      const first = decodePng(await readFile(join(importDir, record.frames[0]!.file)));
-      const frame = { width: first.width, height: first.height };
-      const cell = createRaster(frame.width, frame.height);
-      for (let y = 0; y < frame.height; y++) {
-        for (let x = 0; x < frame.width; x++) {
-          if (inside(x, y, frame.height)) setPixel(cell, x, y, [0x26, 0x24, 0x2c, 255]);
-        }
+      const { width, height } = decodePng(await readFile(join(importDir, record.frames[0]!.file)));
+      const cell = createRaster(width, height);
+      const at = (x: number, y: number) => inside(x, y, height);
+      for (let p = 0; p < width * height; p++) {
+        if (at(p % width, Math.floor(p / width))) cell.data.set([38, 36, 44, 255], p * 4);
       }
       for (const f of record.frames) await writeFile(join(importDir, f.file), encodePng(cell));
-      const confirmed: Grouping = {
-        ...grouping,
-        status: "confirmed",
-        families: [{ name: "idle", frames: [1, 2, 3], reason: "idle", frame }],
-      };
-      const { families } = await writeFamilies({ importDir, grouping: confirmed, targetDir });
-      const strip = decodePng(await readFile(families[0]!.result.mediaPath));
-      assert.deepEqual([strip.width, strip.height], [frame.width * 3, frame.height], shape);
-      for (let i = 0; i < 3; i++) {
-        for (let y = 0; y < frame.height; y++) {
-          for (let x = 0; x < frame.width; x++) {
-            assert.equal(
-              getPixel(strip, i * frame.width + x, y)[3]! > 0,
-              inside(x, y, frame.height),
-              `${shape}: frame ${i + 1} pixel ${x},${y}`,
-            );
-          }
-        }
+      const families = [
+        { name: "idle", frames: [1, 2, 3], reason: "idle", frame: { width, height } },
+      ];
+      const confirmed: Grouping = { ...grouping, status: "confirmed", families };
+      const written = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+      const strip = decodePng(await readFile(written.families[0]!.result.mediaPath));
+      assert.deepEqual([strip.width, strip.height], [width * 3, height], shape);
+      for (let p = 0; p < strip.width * height; p++) {
+        const [x, y] = [p % strip.width, Math.floor(p / strip.width)];
+        assert.equal(strip.data[p * 4 + 3]! > 0, at(x % width, y), `${shape}: ${x},${y}`);
       }
     }
   }
-});
-
-test("a generated sheet's spec frame time, other than the profile's, reaches the written family", async () => {
-  const world = await syntheticWorld();
-  const { importsDir, targetDir } = await dirs();
-  const sheet = syntheticSheet({
-    families: [{ name: "idle", count: 4, facing: 1, walk: false }],
-    columns: 2,
-  });
-  const profile = painterlyProfile();
-  assert.notEqual(profile.frames.durationMs, 150);
-  const spec: AssetSpec = {
-    kind: "sprite-sheet",
-    assetId: "fern",
-    animationFamily: "idle",
-    frames: { count: 4, durationMs: 150 },
-  };
-  const provider = new ScriptedProvider({
-    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet.png }], costUsd: 0.2 }),
-    vision: () => ({
-      text: JSON.stringify({
-        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "one idle cycle" }],
-        unassigned: [],
-      }),
-      costUsd: 0.01,
-    }),
-    motionTemplate: () => ({ answer: { type: "choice", choice: "idle" }, costUsd: 0.001 }),
-  });
-  const { record, importDir, grouping } = await generateSheet({
-    spec,
-    specDir: world.dir,
-    bible: world.bible,
-    bibleDir: world.bibleDir,
-    profile,
-    routes: defaultRoutes,
-    providerName: "scripted",
-    importsDir,
-    provider,
-  });
-  assert.equal(record.durationMs, 150);
-  const { families } = await writeFamilies({
-    importDir,
-    grouping: { ...grouping, status: "confirmed" },
-    targetDir,
-  });
-  const manifest = JSON.parse(await readFile(families[0]!.result.manifestPath, "utf8"));
-  assert.equal(manifest.frames.durationMs, 150);
 });
