@@ -1,0 +1,149 @@
+import { InputError } from "../errors.ts";
+import { createRaster } from "../image/raster.ts";
+import type { Raster } from "../image/raster.ts";
+
+export interface CycleChoice {
+  sourceFrames: number;
+  period: number;
+  bounded: boolean;
+  seamDistance: number;
+  /** 0-based source indices, ascending. */
+  frames: number[];
+}
+
+const THUMB = 32;
+/** How much farther from the first frame than the closest repeat a shorter repeat may be. */
+const SEAM_SLACK = 0.01;
+
+function thumbnail(frame: Raster): Float64Array {
+  const out = new Float64Array(THUMB * THUMB);
+  for (let ty = 0; ty < THUMB; ty++) {
+    const y0 = Math.floor((ty * frame.height) / THUMB);
+    const y1 = Math.max(y0 + 1, Math.floor(((ty + 1) * frame.height) / THUMB));
+    for (let tx = 0; tx < THUMB; tx++) {
+      const x0 = Math.floor((tx * frame.width) / THUMB);
+      const x1 = Math.max(x0 + 1, Math.floor(((tx + 1) * frame.width) / THUMB));
+      let sum = 0;
+      let n = 0;
+      for (let y = y0; y < y1 && y < frame.height; y++) {
+        for (let x = x0; x < x1 && x < frame.width; x++) {
+          const i = (y * frame.width + x) * 4;
+          sum +=
+            0.2126 * (frame.data[i] ?? 0) +
+            0.7152 * (frame.data[i + 1] ?? 0) +
+            0.0722 * (frame.data[i + 2] ?? 0);
+          n++;
+        }
+      }
+      out[ty * THUMB + tx] = n === 0 ? 0 : sum / n;
+    }
+  }
+  return out;
+}
+
+function distance(a: Float64Array, b: Float64Array): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
+  return sum / a.length / 255;
+}
+
+/** Picks `count` frames from a decoded clip so that the cycle loops back to its first frame. */
+export function chooseCycleFrames(
+  frames: Raster[],
+  count: number,
+  options: { bounded: boolean },
+): CycleChoice {
+  const n = frames.length;
+  if (!Number.isInteger(count) || count < 2) {
+    throw new InputError(`A cycle needs at least 2 frames, got ${count}.`);
+  }
+  if (n < count + 1) {
+    throw new InputError(
+      `The clip has ${n} frames; a ${count}-frame cycle needs at least ${count + 1}.`,
+    );
+  }
+  const thumbs = frames.map(thumbnail);
+  const first = thumbs[0] as Float64Array;
+  let period: number;
+  let seamDistance: number;
+  if (options.bounded) {
+    period = n - 1;
+    seamDistance = distance(first, thumbs[n - 1] as Float64Array);
+  } else {
+    // The shortest repeat of the first pose: of the frames from `count` on, the earliest local
+    // minimum of the distance to the first frame within SEAM_SLACK of the best, so a clip that
+    // holds several strides yields one stride, not two.
+    const d = thumbs.map((t) => distance(first, t));
+    const from = count;
+    let best = Number.POSITIVE_INFINITY;
+    for (let k = from; k <= n - 1; k++) best = Math.min(best, d[k] as number);
+    period = n - 1;
+    for (let k = from; k <= n - 1; k++) {
+      const here = d[k] as number;
+      const isMinimum =
+        here <= (d[k - 1] as number) && (k === n - 1 || here <= (d[k + 1] as number));
+      if (isMinimum && here <= best + SEAM_SLACK) {
+        period = k;
+        break;
+      }
+    }
+    seamDistance = d[period] as number;
+  }
+  const chosen = Array.from({ length: count }, (_, i) => Math.round((i * period) / count));
+  return { sourceFrames: n, period, bounded: options.bounded, seamDistance, frames: chosen };
+}
+
+/** Lays equal-size frames out in reading order on a grid with an opaque background gutter. */
+export function joinSheet(
+  frames: Raster[],
+  columns: number,
+  gutter: number,
+  background: [number, number, number],
+): Raster {
+  const first = frames[0];
+  if (!first) throw new InputError("A sheet needs at least one frame.");
+  if (frames.some((f) => f.width !== first.width || f.height !== first.height)) {
+    throw new InputError("All frames in a sheet must have the same size.");
+  }
+  const rows = Math.ceil(frames.length / columns);
+  const sheet = createRaster(
+    columns * first.width + (columns + 1) * gutter,
+    rows * first.height + (rows + 1) * gutter,
+  );
+  for (let i = 0; i < sheet.data.length; i += 4) {
+    sheet.data[i] = background[0];
+    sheet.data[i + 1] = background[1];
+    sheet.data[i + 2] = background[2];
+    sheet.data[i + 3] = 255;
+  }
+  frames.forEach((frame, index) => {
+    const ox = gutter + (index % columns) * (first.width + gutter);
+    const oy = gutter + Math.floor(index / columns) * (first.height + gutter);
+    for (let y = 0; y < frame.height; y++) {
+      const src = y * frame.width * 4;
+      sheet.data.set(
+        frame.data.subarray(src, src + frame.width * 4),
+        ((oy + y) * sheet.width + ox) * 4,
+      );
+    }
+  });
+  return sheet;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+
+/** The per-channel median of the frame's 1-px border. */
+export function borderColour(frame: Raster): [number, number, number] {
+  const channels: number[][] = [[], [], []];
+  for (let y = 0; y < frame.height; y++) {
+    for (let x = 0; x < frame.width; x++) {
+      if (x !== 0 && y !== 0 && x !== frame.width - 1 && y !== frame.height - 1) continue;
+      const i = (y * frame.width + x) * 4;
+      for (let c = 0; c < 3; c++) channels[c]?.push(frame.data[i + c] ?? 0);
+    }
+  }
+  return [median(channels[0] ?? []), median(channels[1] ?? []), median(channels[2] ?? [])];
+}
