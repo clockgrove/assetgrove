@@ -53,6 +53,12 @@ export const STYLE_OUTLIER_OPERATION = "style-outlier";
  */
 export const CUTOUT_OPERATION = "cutout";
 /**
+ * Which side of the character a one-sided feature (a sword hand, an eye patch) is on in a
+ * candidate direction (#820): one choice decision per sided feature of the identity lock and per
+ * filled facing, shown the approved turnaround and the candidate frame.
+ */
+export const HANDEDNESS_OPERATION = "handedness";
+/**
  * What an ambiguous blob on a contact sheet is (#364): a figure, part of the figure next to it, a
  * label or a speck. One choice decision per blob the slicer cannot tell by area, at sheet import.
  */
@@ -554,6 +560,20 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
+  // Which side of the character a sided feature is on in a filled facing (#820): one choice
+  // decision per feature and facing, on the same typed decision model and bound.
+  [HANDEDNESS_OPERATION]: {
+    model: "perplexity/pplx-decider-v1.2",
+    estimatedCostUsd: 0.001,
+    outputGrant: {
+      license: "LicenseRef-perplexity-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-12-04)",
+    providerTermsAsOf: "2026-12-04",
+  },
   // What an ambiguous blob on a sheet is (#364): one choice decision per blob slicing cannot tell
   // by area, at most 24 per sheet (SHEET_BLOB_LIMIT), on the same typed decision model and bound.
   [SHEET_BLOB_OPERATION]: {
@@ -936,6 +956,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [MOTION_TEMPLATE_OPERATION]: "decisions",
   [STYLE_OUTLIER_OPERATION]: "decisions",
   [CUTOUT_OPERATION]: "decisions",
+  [HANDEDNESS_OPERATION]: "decisions",
   [SHEET_BLOB_OPERATION]: "decisions",
   [STYLE_VERDICT_OPERATION]: "decisions",
   [BRIEF_CLAMP_OPERATION]: "decisions",

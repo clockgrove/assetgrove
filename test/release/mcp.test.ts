@@ -876,6 +876,42 @@ export default {
     },
   },
   {
+    tool: "fill_facings",
+    // An empty library of a four-facing profile: north, east and south are generated (the script
+    // draws one six-figure strip each) and west is the mirror of the generated east.
+    script: () =>
+      moduleScript(
+        "facings-provider.mjs",
+        `const png = ${JSON.stringify(Buffer.from(syntheticSheet({ families: [{ name: "walk", count: 6, facing: 1, walk: false }] }).png).toString("base64"))};
+export default {
+  image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(png, "base64")) }], costUsd: 0.2 }),
+  vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }), costUsd: 0.01 }),
+};`,
+      ),
+    prepare: async () => {
+      const dir = paths.world();
+      const facingProfile = {
+        ...syntheticProfile(),
+        animation: { facings: { set: "four" } },
+      } as TargetProfile;
+      await writeFile(join(dir, "facings-profile.json"), JSON.stringify(facingProfile));
+      const target = join(dir, "facings-target");
+      await mkdir(target, { recursive: true });
+      approveProfile(facingProfile, { targetDir: target });
+      await writeFile(
+        join(dir, "facings-spec.json"),
+        JSON.stringify({ ...shelterSpec, action: "walk", template: "none", frames: { count: 6 } }),
+      );
+      return {
+        target,
+        spec: join(dir, "facings-spec.json"),
+        bible: join(dir, "bible", "BIBLE.md"),
+        profile: join(dir, "facings-profile.json"),
+        imports: join(dir, "facings-imports"),
+      };
+    },
+  },
+  {
     tool: "turnaround",
     // One candidate: the script draws a clean 2 x 2 sheet for "Candidate 1 of".
     script: async () => TURNAROUND_SCRIPT,

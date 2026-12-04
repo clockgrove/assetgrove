@@ -11,7 +11,12 @@
  * as in identity evaluation (src/identity-eval.ts). Otherwise its reasons are advisory: marked
  * `shadow` (recorded beside QA, never used to filter), and the result's `filtering` field says why.
  */
-import { MODEL3D_FACING_OPERATION, STYLE_VERDICT_OPERATION, defaultRoutes } from "../routes.ts";
+import {
+  HANDEDNESS_OPERATION,
+  MODEL3D_FACING_OPERATION,
+  STYLE_VERDICT_OPERATION,
+  defaultRoutes,
+} from "../routes.ts";
 import type { Route } from "../routes.ts";
 import type { Reason } from "../types.ts";
 import shipped from "./stability.json" with { type: "json" };
@@ -138,6 +143,18 @@ export const CUTOUT_CHECK: QaCheck = {
 };
 
 /**
+ * `fill-facings`' handedness check (src/animation/handedness.ts, #820): a typed choice decision on
+ * which side of the character a locked one-sided feature is on in a filled facing.
+ */
+export const HANDEDNESS_CHECK: QaCheck = {
+  id: "handedness",
+  version: "1",
+  modelBacked: true,
+  source: "decision",
+  operation: HANDEDNESS_OPERATION,
+};
+
+/**
  * Turnaround's subject check (src/turnaround.ts, #627): a typed choice decision on whether a view
  * shows its subject alone, or what else it shows, asked of each of a candidate's views on its own
  * (version 2, #638; version 1 asked once of all four views together).
@@ -227,6 +244,7 @@ export const QA_CHECKS: readonly QaCheck[] = [
   ...IMAGE_QA_CHECKS,
   ...ANIMATION_VISION_CHECKS,
   CUTOUT_CHECK,
+  HANDEDNESS_CHECK,
   TURNAROUND_SUBJECT_CHECK,
   PROP_FACING_CHECK,
   LOOKDEV_MARKINGS_CHECK,
