@@ -214,6 +214,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
+      '@xprite/pixelate':
+        specifier: 0.2.3
+        version: 0.2.3
       ai:
         specifier: 7.0.183
         version: 7.0.183(zod@4.6.7)
@@ -721,6 +724,10 @@ packages:
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
+
+  '@xprite/pixelate@0.2.3':
+    resolution: {integrity: sha512-7kByHDyr9MnwMHX7P85M4TmJL+cji/N9qnEuWMcAXz4Vnbe3j5o90+s6vdbwfVzhUot7zUBufJxNS6atIq/1Og==}
+    engines: {node: '>=20'}
 
   ai@7.0.183:
     resolution: {integrity: sha512-rrPZNiuOKr8L6j9acxrWpE/lKWgR+rYNHDYr9bOvfMLM8RlsX75WMJsMw4LBPZkX6tdjFL8fiLXhTKN29wkkYQ==}
@@ -1423,6 +1430,8 @@ snapshots:
       codec-parser: 2.5.0
 
   '@workflow/serde@4.1.0': {}
+
+  '@xprite/pixelate@0.2.3': {}
 
   ai@7.0.183(zod@4.6.7):
     dependencies:

@@ -175,6 +175,12 @@ export interface StyleProfile {
   color?: { rule: "full" | "palette"; palette?: string[] };
   /** `crisp` resamples nearest-neighbour (pixel art); `antialiased` filters. */
   edges?: "antialiased" | "crisp";
+  /**
+   * How the world is drawn, as the bible's `axes.rendering`. `pixel` has `stage` recover each image
+   * candidate's art-pixel grid (`regrid`), place the art one art pixel per frame pixel and run the
+   * `pixel-grid` check (docs/target-profile.md); the other values change nothing.
+   */
+  rendering?: "painterly" | "naturalistic" | "flat-cartoon" | "pixel" | "stylised-3d";
 }
 
 /** A parallel camera and its light, declared by a target profile (docs/rendered-sprites.md). */

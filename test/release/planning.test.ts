@@ -28,6 +28,7 @@ import {
 } from "../../src/routes.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 import { fringedStill } from "../fixtures/fringe.ts";
+import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { briefPolicyAsked } from "../../src/policy/brief.ts";
 import type { BriefPolicyField, BriefPolicyTarget } from "../../src/policy/brief.ts";
@@ -1388,4 +1389,23 @@ test("a planned still whose matte left a fringe of its backdrop is rejected befo
   assert.equal(halo.length, 1);
   assert.equal(halo[0]!.passed, true);
   assert.match(halo[0]!.reason, /closer to the matte's background #f5f3ee than/);
+});
+
+test("apply under pixel rendering regrids each planned frame and records the pixel-grid check, as stage does", async () => {
+  const f = await fixture();
+  const { plan } = await create(f, {
+    spec: { ...spec, frames: { width: 32, height: 32 } },
+    profile: syntheticProfile({ style: { rendering: "pixel" } }),
+  });
+  const provider = scripted({ image: unevenUpscale(pixelSprite(24, 3), 21.33) });
+  const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  const candidate = run.candidates[0]!;
+  const regrid = candidate.provenance.steps![0]!;
+  assert.equal(regrid.op, "regrid");
+  assert.deepEqual((regrid.report!["grid"] as { cells: unknown }).cells, {
+    columns: 24,
+    rows: 24,
+  });
+  const check = candidate.reasons.find((r) => r.check === "pixel-grid");
+  assert.equal(check?.passed, true, JSON.stringify(candidate.reasons));
 });

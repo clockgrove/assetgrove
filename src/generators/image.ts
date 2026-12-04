@@ -8,6 +8,7 @@ import { thresholdsFor } from "../animation/templates.ts";
 import {
   fringeFrames,
   overContrast,
+  pixelGridReason,
   postprocessFrames,
   sideBySide,
   STAGE_BACKGROUND_TOLERANCE,
@@ -29,7 +30,7 @@ import {
 } from "../request.ts";
 import type { FrameGrid } from "../request.ts";
 import { requireInsideProject } from "../bible.ts";
-import { resolveStyle } from "../style.ts";
+import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
 import { CUTOUT_OPERATION } from "../routes.ts";
@@ -146,16 +147,18 @@ async function finish(
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
   const profileStyle = ctx.profile.style;
+  const pixel = pixelRendering(profileStyle);
   const styles =
     profileStyle?.alpha !== undefined ||
     profileStyle?.color !== undefined ||
-    profileStyle?.edges !== undefined;
+    profileStyle?.edges !== undefined ||
+    pixel;
   let strip: Raster;
   let bounds: Box;
   let palette: string[];
   let deterministic: Reason[];
   let style: ResolvedStyle | undefined;
-  let step: TransformStep | undefined;
+  let steps: TransformStep[] = [];
   let backgrounds: Array<string | null>;
   let fringe: Raster[] | undefined;
   if (styles) {
@@ -165,9 +168,11 @@ async function finish(
       anchor,
       style,
       backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
+      ...(pixel && { pixel: {} }),
     });
     if (!styled) throw new Error("a frame has no subject after background removal");
-    ({ strip, bounds, step, backgrounds } = styled);
+    ({ strip, bounds, backgrounds } = styled);
+    steps = styled.gridStep ? [styled.gridStep, styled.step] : [styled.step];
     fringe = fringeFrames(styled, style, grid.frame);
     const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
@@ -178,6 +183,7 @@ async function finish(
     });
     if (style.color.rule === "full")
       deterministic = deterministic.filter((r) => r.check !== "palette");
+    if (styled.grid) deterministic.push(pixelGridReason(styled.grid));
     palette = usedPalette(strip, rule);
   } else {
     const processed = postprocessFrames(frames, {
@@ -254,7 +260,7 @@ async function finish(
       anchor,
       ...(style && { style }),
     },
-    ...(step && { steps: [step] }),
+    ...(steps.length > 0 && { steps }),
     ...(summary !== undefined && { summary }),
   };
 }
