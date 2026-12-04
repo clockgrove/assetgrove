@@ -55,7 +55,8 @@ export type Capability =
   | "animate"
   | "mask"
   | "embed"
-  | "audio";
+  | "audio"
+  | "video";
 
 /** What an adapter is given to make one provider instance. */
 export interface AdapterContext {
@@ -143,7 +144,7 @@ function billingFrom(c: AdapterContext): Pick<Billing, "providerId" | "limit"> {
 
 export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
-  capabilities: ["image", "edit", "vision", "decide", "embed"],
+  capabilities: ["image", "edit", "vision", "decide", "embed", "video"],
   defaultKeyEnv: "AI_GATEWAY_API_KEY",
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
@@ -353,6 +354,7 @@ export const scriptedAdapter: ProviderAdapter = {
     "mask",
     "embed",
     "audio",
+    "video",
   ],
   fixedHosts: [],
   endpointFromSettings: false,

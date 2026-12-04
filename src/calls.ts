@@ -15,6 +15,7 @@ import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
 import type {
   AudioResult,
+  VideoResult,
   CallKind,
   CallTypes,
   DecisionQuestion,
@@ -139,7 +140,7 @@ export class Caller {
     }
     const route = this.route(operation);
     if (
-      (kind === "image" || kind === "model" || kind === "audio") &&
+      (kind === "image" || kind === "model" || kind === "audio" || kind === "video") &&
       this.provider instanceof ProviderSet
     )
       this.provider.checkPrompt(prompt, operation);
@@ -663,6 +664,54 @@ export class Caller {
         `refused at intake: the ${operation} call's route ${served.id}:${operation}:${route.model} returned ${audio.mediaType || "an unnamed media type"}, not a WAV; every audio route is asked for WAV and nothing is decoded from another format`,
       );
     return audio;
+  }
+
+  /**
+   * One image-to-video generation (#821) from a first frame and, optionally, the frame the clip
+   * ends on. `seed` is sent only on a route that has one. Returns the clip as the provider made it.
+   */
+  async video(
+    operation: string,
+    prompt: string,
+    frames: { first: LoadedReference; last?: LoadedReference },
+    options: { durationS?: number; seed?: number } = {},
+  ): Promise<ImageInput> {
+    const route = this.route(operation);
+    const sendSeed = route.supportsSeed ? options.seed : undefined;
+    const { first, last } = frames;
+    const frame = (f: LoadedReference) => ({ role: f.role, path: f.path, sha256: f.sha256 });
+    const parameters: Record<string, unknown> = {
+      ...(options.durationS !== undefined && { durationS: options.durationS }),
+      ...(sendSeed !== undefined && { seed: sendSeed }),
+      ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
+      frames: { first: frame(first), ...(last !== undefined && { last: frame(last) }) },
+    };
+    const result: VideoResult = await this.record(
+      "video",
+      operation,
+      prompt,
+      last === undefined ? [first] : [first, last],
+      parameters,
+      sendSeed,
+      (r) => ({
+        model: r.model,
+        prompt,
+        firstFrame: { mediaType: first.mediaType, bytes: first.bytes },
+        ...(last !== undefined && { lastFrame: { mediaType: last.mediaType, bytes: last.bytes } }),
+        ...(options.durationS !== undefined && { durationS: options.durationS }),
+        ...(sendSeed !== undefined && { seed: sendSeed }),
+        ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
+      }),
+      (provider, request) => {
+        const generate = provider.generateVideo?.bind(provider);
+        if (!generate) throw new ProviderError(`the provider cannot make video (${operation})`);
+        return generate(request);
+      },
+      options.durationS === undefined ? undefined : { durationS: options.durationS },
+    );
+    const video = result.video as ImageInput | undefined;
+    if (video === undefined) throw new ProviderError(`the ${operation} call returned no video`);
+    return video;
   }
 
   /**

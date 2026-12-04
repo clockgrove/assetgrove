@@ -98,6 +98,8 @@ export const CLIP_MAP_OPERATION = "clip-map";
  * route. A kind's own audio operation (role `audio`) takes this default when it has none.
  */
 export const AUDIO_OPERATION = "audio";
+/** Image-to-video for animation cycles (#821): the operation that holds the video default route. */
+export const VIDEO_OPERATION = "video";
 
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
@@ -872,6 +874,22 @@ export const defaultRoutes: Routes = {
   },
   // Audio (docs/PRD-audio.md): Stability's default, served by the Stability adapter.
   [AUDIO_OPERATION]: stableAudio25Route,
+  // Image-to-video for animation cycles (#821): a 5 s clip; the estimate is the upper bound at the
+  // pro rate without audio ($0.07/s). The mode is pinned here and the gateway adapter never asks
+  // for audio, so the request is the one the estimate prices.
+  [VIDEO_OPERATION]: {
+    model: "klingai/kling-v2.6-i2v",
+    estimatedCostUsd: 0.35,
+    providerOptions: { klingai: { mode: "pro" } },
+    outputGrant: {
+      license: "LicenseRef-klingai-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms: "Kling AI API Terms of Service, via Vercel AI Gateway (as of 2026-12-04)",
+    providerTermsAsOf: "2026-12-04",
+  },
 };
 
 /** The 3D operations, served by Tripo; every other core default is a gateway route. */
@@ -931,6 +949,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   clips3d: "clips3d",
   [EMBED_OPERATION]: "embeddings",
   [AUDIO_OPERATION]: "audio",
+  [VIDEO_OPERATION]: "video",
 };
 
 /** The adapter capability each role needs. */
@@ -945,6 +964,7 @@ export const ROLE_CAPABILITY: Readonly<Record<string, string>> = {
   clips3d: "animate",
   embeddings: "embed",
   audio: "audio",
+  video: "video",
 };
 
 /**
@@ -962,6 +982,7 @@ export const ROLE_DEFAULT_OPERATION: Readonly<Record<string, string>> = {
   clips3d: "clips3d",
   embeddings: EMBED_OPERATION,
   audio: AUDIO_OPERATION,
+  video: VIDEO_OPERATION,
 };
 
 /**

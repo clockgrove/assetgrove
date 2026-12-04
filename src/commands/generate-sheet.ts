@@ -7,6 +7,8 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { generateSheet, motionLines, planSheet, sheetBrief } from "../sheet/generate.ts";
+import { ClipError, generateVideoCycle, planVideoCycle } from "../sheet/video.ts";
+import { gateOf } from "../confirm/index.ts";
 import { templatesFor } from "../animation/templates.ts";
 import { InputError } from "../errors.ts";
 import { knownTemplate } from "../animation/template-choice.ts";
@@ -14,6 +16,8 @@ import { SliceError } from "../sheet/slice.ts";
 import { familyHandoffStandIn } from "../sheet/import.ts";
 import { checkSpecValues } from "../paths.ts";
 import type { AssetSpec } from "../types.ts";
+import { loadBible } from "../bible.ts";
+import { loadIdentity } from "../identity.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import { formatImport } from "./import.ts";
 import { dryRunOutcome, refusal, usd } from "./result.ts";
@@ -48,6 +52,9 @@ interface GenerateSheetArgs {
   round?: number;
   runs?: string;
   note?: string;
+  technique?: "sheet" | "video";
+  firstFrame?: string;
+  lastFrame?: string;
 }
 
 /** Generate-sheet's plan step: its inputs, providers, planned calls and WorkPlan, with no call. */
@@ -58,6 +65,11 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     throw new InputError(
       `the matte limit --max-halo must be a fraction from 0 to 1, not ${args.maxHalo}`,
     );
+  if (args.technique !== undefined && args.technique !== "sheet" && args.technique !== "video")
+    throw new InputError(`--technique is sheet or video, not ${args.technique}`);
+  const video = args.technique === "video";
+  if (!video && (args.firstFrame !== undefined || args.lastFrame !== undefined))
+    throw new InputError("--first-frame and --last-frame belong to --technique video");
   const spec = await readJson<AssetSpec>(args.spec);
   const bible = await loadStyleBible(args.bible);
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.
@@ -71,15 +83,19 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : sheetBrief((await readJson<unknown>(args.brief)).value, ctx.settings.promptPolicy.allow);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const lock = await lockFor(
-    lockBible,
-    args.identityMode,
-    spec.value.subject ?? spec.value.assetId,
-    profile.value,
-    routes,
-  );
+  const subject = spec.value.subject ?? spec.value.assetId;
+  const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
+  // The video route starts from the subject's identity lock when the spec gives no first frame,
+  // whatever the scoring mode: an `off` mode turns off the scoring, not the lock.
+  const startLock =
+    video &&
+    spec.value.keyPose === undefined &&
+    args.firstFrame === undefined &&
+    lockBible !== undefined
+      ? (lock ?? (await loadIdentity(await loadBible(lockBible), subject)))
+      : undefined;
   const perCall = [
-    ...planSheet(spec.value, profile.value, routes),
+    ...(video ? planVideoCycle : planSheet)(spec.value, profile.value, routes),
     ...(lock
       ? [
           lock.settings.question === "cast" ? IDENTITY_CAST_OPERATION : "identity",
@@ -111,12 +127,15 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
   const work = await buildWorkPlan(generateSheetCommand, args, {
     near,
     promptAllow: ctx.settings.promptPolicy.allow,
-    inputs: ["spec", "bible", "profile", "brief", "lockBible"],
+    inputs: ["spec", "bible", "profile", "brief", "lockBible", "firstFrame", "lastFrame"],
     reads: {
       ...bibleFiles,
       ...specReads("spec", spec),
       ...(lock && lockBible !== undefined
         ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
+        : {}),
+      ...(startLock && !lock && lockBible !== undefined
+        ? await bibleReads("lockBible", lockBible, [subject])
         : {}),
       // The recorded threshold decides which candidates enforce mode drops.
       ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
@@ -135,7 +154,20 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     providers,
     candidates: 1,
   });
-  return { spec, bible, profile, brief, providers, routes, capUsd, lock, perCall, work };
+  return {
+    spec,
+    bible,
+    profile,
+    brief,
+    providers,
+    routes,
+    capUsd,
+    lock,
+    startLock,
+    perCall,
+    work,
+    video,
+  };
 }
 
 export const generateSheetCommand = defineCommand<GenerateSheetArgs>({
@@ -153,6 +185,10 @@ work-item limits, writes nothing and needs no key.
 sheet against the subject's identity lock as the import command does; the scoring call is part of the forecast and the cap.
 The prompt states the family's motion template (its beats, a held pose, the loop). --brief adds
 the author's brief (purpose, setting, what happens), checked as plan checks it.
+--technique video asks an image-to-video model (the video route) for the cycle instead, starting from
+the spec's keyPose (else --first-frame, else the subject's identity lock), optionally ending on
+--last-frame; the approved FFmpeg (audio.ffmpeg) decodes the clip, one loop of frames.count frames
+is chosen and imported as a generated sheet is. The plan prices the video call.
 --note adds the author's note to the sheet prompt (policy-checked, part of the request's digest); with
 --round it asks for another round.`,
   input: {
@@ -209,6 +245,23 @@ the author's brief (purpose, setting, what happens), checked as plan checks it.
         description: "answer every model call from this module instead of a provider",
         placeholder: "<module>",
       },
+      technique: {
+        type: "string",
+        default: "sheet",
+        description:
+          "how the cycle is made: one generated sheet, or frames of an image-to-video clip",
+        placeholder: "<sheet|video>",
+      },
+      firstFrame: {
+        type: "string",
+        description: "with --technique video: the clip's first frame when the spec has no keyPose",
+        placeholder: "<image>",
+      },
+      lastFrame: {
+        type: "string",
+        description: "with --technique video: the frame the clip ends on (in-betweening)",
+        placeholder: "<image>",
+      },
       runs: RUNS_PROPERTY,
       note: NOTE_PROPERTY,
       round: ROUND_PROPERTY,
@@ -222,12 +275,24 @@ the author's brief (purpose, setting, what happens), checked as plan checks it.
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
     const ledger = spendLedger(ctx, args.workItem);
-    const { spec, bible, profile, brief, providers, routes, capUsd, lock, perCall, work } =
-      await prepare(args, ctx);
+    const {
+      spec,
+      bible,
+      profile,
+      brief,
+      providers,
+      routes,
+      capUsd,
+      lock,
+      startLock,
+      perCall,
+      work,
+      video,
+    } = await prepare(args, ctx);
     if (args.dryRun) {
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
       const plan = {
-        kind: "sheet",
+        kind: video ? "video" : "sheet",
         calls: perCall.length,
         perCall,
         estimateUsd,
@@ -235,7 +300,7 @@ the author's brief (purpose, setting, what happens), checked as plan checks it.
         withinCap: estimateUsd <= capUsd + 1e-9,
       };
       const human = [
-        `dry run: one generated sheet, ${perCall.length} planned call(s), nothing spent`,
+        `dry run: one generated ${video ? "video cycle" : "sheet"}, ${perCall.length} planned call(s), nothing spent`,
         ...perCall.map((c) => `  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)}`),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
@@ -244,7 +309,7 @@ the author's brief (purpose, setting, what happens), checked as plan checks it.
     }
     let generated: Awaited<ReturnType<typeof generateSheet>>;
     try {
-      generated = await generateSheet({
+      const options = {
         spec: spec.value,
         ...(brief !== undefined && { brief }),
         specDir: spec.dir,
@@ -267,8 +332,26 @@ the author's brief (purpose, setting, what happens), checked as plan checks it.
             ...(lock.cast && { cast: lock.cast }),
           },
         }),
-      });
+      };
+      generated = video
+        ? await generateVideoCycle({
+            ...options,
+            // Paths on the command line are the caller's, not the spec folder's.
+            ...(args.firstFrame !== undefined && { firstFrame: resolve(args.firstFrame) }),
+            ...(args.lastFrame !== undefined && { lastFrame: resolve(args.lastFrame) }),
+            ...(startLock && { lockReferences: startLock.references }),
+            decode: { gate: gateOf(ctx), projectDir: process.cwd() },
+          })
+        : await generateSheet(options);
     } catch (error) {
+      // A paid clip gave no frames (undecodable, too short): it failed QA, and is kept.
+      if (error instanceof ClipError)
+        return refusal(
+          "qa_found_nothing",
+          error.message,
+          { spentUsd: error.spentUsd, kept: error.kept },
+          "",
+        );
       // The model drew another number of figures than the spec asks for: the sheet failed QA.
       if (!(error instanceof SliceError)) throw error;
       const fields = {

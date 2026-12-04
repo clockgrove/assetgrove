@@ -21,6 +21,8 @@ import type {
   GenerationProvider,
   ImageRequest,
   ImageResult,
+  VideoRequest,
+  VideoResult,
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
@@ -195,6 +197,8 @@ export interface Script {
   animate?(request: AnimateRequest, index: number): Scripted<ModelResult>;
   /** Answers audio calls; a script without it cannot answer one. */
   audio?(request: AudioRequest, index: number): Scripted<AudioResult>;
+  /** Answers video calls; a script without it cannot answer one. */
+  video?(request: VideoRequest, index: number): Scripted<VideoResult>;
   /** Test only: the account check a real adapter makes (`GenerationProvider.checkAccount`). */
   account?(route?: AccountRoute): AccountReading | Promise<AccountReading>;
   /**
@@ -264,8 +268,10 @@ export class ScriptedProvider implements GenerationProvider {
     | { kind: "animate"; request: AnimateRequest }
     | { kind: "embed"; request: EmbedRequest }
     | { kind: "audio"; request: AudioRequest }
+    | { kind: "video"; request: VideoRequest }
   > = [];
   private audioCount = 0;
+  private videoCount = 0;
   private embedCount = 0;
   private modelCount = 0;
   private rigCount = 0;
@@ -477,6 +483,13 @@ export class ScriptedProvider implements GenerationProvider {
     const index = this.animateCount++;
     if (!this.script.animate) throw new Error("the provider script has no animate answer");
     return { requestId: `scripted-animate-${index}`, ...this.script.animate(request, index) };
+  }
+
+  async generateVideo(request: VideoRequest): Promise<VideoResult> {
+    this.calls.push({ kind: "video", request });
+    const index = this.videoCount++;
+    if (!this.script.video) throw new Error("the provider script has no video answer");
+    return { requestId: `scripted-video-${index}`, ...this.script.video(request, index) };
   }
 
   async generateAudio(request: AudioRequest): Promise<AudioResult> {

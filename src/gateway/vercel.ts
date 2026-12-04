@@ -14,6 +14,9 @@ import type {
   GenerationProvider,
   ImageRequest,
   ImageResult,
+  ProviderJobs,
+  VideoRequest,
+  VideoResult,
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
@@ -200,6 +203,108 @@ export class VercelGateway implements GenerationProvider {
       ...(cost !== undefined && { costUsd: cost }),
       ...(seed !== undefined && { seed }),
     };
+  }
+
+  /**
+   * The gateway's video call, as the SDK takes it. Audio is never asked for: the frames are all
+   * that is kept, and the route's estimate is the price without audio.
+   */
+  #videoArgs(req: VideoRequest) {
+    return {
+      // One request per reservation: an SDK retry would resend a paid call.
+      maxRetries: 0,
+      prompt: req.prompt,
+      frameImages: [
+        { image: req.firstFrame.bytes, frameType: "first_frame" as const },
+        ...(req.lastFrame !== undefined
+          ? [{ image: req.lastFrame.bytes, frameType: "last_frame" as const }]
+          : []),
+      ],
+      generateAudio: false,
+      ...(req.durationS !== undefined && { duration: req.durationS }),
+      ...(req.seed !== undefined && { seed: req.seed }),
+      ...(req.providerOptions !== undefined && {
+        providerOptions: req.providerOptions as Record<string, never>,
+      }),
+    };
+  }
+
+  /** One clip, submitted and awaited in this process. Core serves video through `jobs.video`. */
+  async generateVideo(req: VideoRequest): Promise<VideoResult> {
+    const result = await this.#guard("video", (gateway, ai) =>
+      ai.experimental_generateVideo({
+        model: gateway.videoModel(req.model),
+        ...this.#videoArgs(req),
+      }),
+    );
+    const gw = gatewayMeta(result.providerMetadata as Metadata);
+    const cost = toNumber(gw["cost"]);
+    return {
+      video: { mediaType: result.video.mediaType, bytes: result.video.uint8Array },
+      ...requestId(gw["generationId"], result.responses[0]?.headers?.["x-vercel-id"]),
+      ...(cost !== undefined && { costUsd: cost }),
+    };
+  }
+
+  /**
+   * Video as a queued job (design section 9): the SDK's start returns an operation reference that
+   * any process can ask about, so core journals it before the wait and a resumed run collects the
+   * same clip instead of paying for another. The handle is the model and that reference, as JSON.
+   * The gateway takes no idempotency key and cannot find a job by one.
+   */
+  readonly jobs: ProviderJobs = {
+    video: {
+      submit: async (request) => {
+        const started = await this.#guard("video", (gateway, ai) =>
+          ai.experimental_startVideo({
+            model: gateway.videoModel(request.model),
+            ...this.#videoArgs(request),
+          }),
+        );
+        return JSON.stringify({ model: request.model, operation: started.operation });
+      },
+      status: async (handle) => {
+        const status = await this.#videoStatus(handle);
+        return status.status === "completed"
+          ? "done"
+          : status.status === "error"
+            ? "failed"
+            : "running";
+      },
+      result: async (handle) => {
+        const status = await this.#videoStatus(handle);
+        if (status.status !== "completed")
+          throw new ProviderError(
+            `gateway video: the job is ${status.status}${status.status === "error" ? `: ${status.error}` : ""}`,
+          );
+        const clip = status.videos[0];
+        if (clip === undefined) throw new ProviderError("gateway video: the job returned no clip");
+        let bytes: Uint8Array;
+        if (clip.type === "base64") bytes = new Uint8Array(Buffer.from(clip.data, "base64"));
+        else if (clip.type === "binary") bytes = clip.data;
+        else if (clip.type === "url") {
+          const response = await fetch(clip.url);
+          if (!response.ok)
+            throw new ProviderError(`gateway video: the clip download answered ${response.status}`);
+          bytes = new Uint8Array(await response.arrayBuffer());
+        } else throw new ProviderError("gateway video: the clip was delivered elsewhere, not here");
+        const gw = gatewayMeta(status.providerMetadata as Metadata);
+        const cost = toNumber(gw["cost"]);
+        return {
+          video: { mediaType: clip.mediaType, bytes },
+          ...requestId(gw["generationId"], status.response.headers?.["x-vercel-id"]),
+          ...(cost !== undefined && { costUsd: cost }),
+        };
+      },
+    },
+  };
+
+  /** One status read of a video job; spends nothing. */
+  async #videoStatus(handle: string) {
+    const { model, operation } = JSON.parse(handle) as { model: string; operation: Ai.JSONValue };
+    return this.#guard("video", (gateway, ai) =>
+      ai.experimental_getVideoStatus(gateway.videoModel(model), { operation, maxRetries: 0 }),
+    );
   }
 
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
