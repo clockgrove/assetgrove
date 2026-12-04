@@ -5,9 +5,15 @@ import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { checkTrackedKeys } from "../guard.ts";
-import { checkBatchWrites, dropPresetFiles, preparePick } from "../handoff.ts";
+import { checkBatchWrites, preparePick } from "../handoff.ts";
 import { ProfileChangedError, readCurrentProfile } from "../handoff/current-profile.ts";
-import type { PickResult, PreparedPick, PreparedTargetWrite } from "../handoff.ts";
+import type { PickResult, PreparedPick } from "../handoff.ts";
+import {
+  SharedPages,
+  shareAtlasPages,
+  unwrittenInPages,
+  writeOrder,
+} from "../handoff/shared-pages.ts";
 import { readRun } from "../loop.ts";
 import { readRecordPath } from "../paths.ts";
 import { sha256 } from "../request.ts";
@@ -233,46 +239,6 @@ type Prepared =
   | { turnaround: true; commit(): Promise<TurnaroundPickResult> }
   | { turnaround: false; pick: PreparedPick; commit(): Promise<PickResult> };
 
-/** The `atlas-pack` preset's files of a prepared hand-off, by the preset's index. */
-function atlasFiles(p: PreparedTargetWrite): Array<[number, string[]]> {
-  return p.presets.flatMap(
-    ({ preset }, i): Array<[number, string[]]> =>
-      preset.name === "atlas-pack" ? [[i, (p.presetFiles[i] ?? []).map((f) => f.path)]] : [],
-  );
-}
-
-/**
- * Entries of one target that write the same `atlas-pack` pages share them (#755): each entry is
- * prepared reading the earlier entries' pages (`overlay`), so the last one packs every entry's
- * sprite and writes the pages once; each earlier one drops its own and is checked after it.
- * Returns, by entry, the entry that writes its pages (itself when none).
- */
-function shareAtlasPages(prepared: readonly Prepared[], targets: readonly string[]): number[] {
-  const writer = prepared.map((_, i) => i);
-  for (let i = prepared.length - 1; i >= 0; i--) {
-    const p = prepared[i]!;
-    if (p.turnaround) continue;
-    for (const [preset, paths] of atlasFiles(p.pick.prepared)) {
-      const later = prepared.findIndex(
-        (q, j) =>
-          j > i &&
-          !q.turnaround &&
-          targets[j] === targets[i] &&
-          atlasFiles(q.pick.prepared).some(([, theirs]) => theirs.some((f) => paths.includes(f))),
-      );
-      if (later !== -1 && dropPresetFiles(p.pick.prepared, preset)) writer[i] = writer[later]!;
-    }
-  }
-  return writer;
-}
-
-/** The order entries are written in: each after the entry that writes its atlas pages. */
-function writeOrder(writer: readonly number[]): number[] {
-  return writer.flatMap((w, i) =>
-    w === i ? [i, ...writer.flatMap((v, j) => (v === i && j !== i ? [j] : []))] : [],
-  );
-}
-
 /** The whole batch: plan, one confirmation, every entry checked, then every write in order. */
 async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome> {
   const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
@@ -318,8 +284,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     choice: choices[i] ?? entries[i]!.candidate ?? "",
   });
   const prepared: Prepared[] = [];
-  // The atlas-pack files each target gets from the entries prepared so far.
-  const packed = new Map<string, Map<string, Uint8Array>>();
+  const packed = new SharedPages();
   const targets = entries.map((e) => (e.target === undefined ? "" : resolve(e.target)));
   try {
     for (const [i, entry] of entries.entries()) {
@@ -348,16 +313,9 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
             confirmation: own(i),
             requireLfs: true,
             replaces: typeof replaces === "string" ? replaces : null,
-            overlay: new Map(packed.get(targets[i]!)),
+            overlay: packed.overlay(targets[i]!),
           });
-          const overlay = packed.get(targets[i]!) ?? new Map<string, Uint8Array>();
-          for (const [preset] of atlasFiles(pick.prepared))
-            for (const f of pick.prepared.presetFiles[preset] ?? [])
-              overlay.set(
-                f.path,
-                typeof f.content === "string" ? Buffer.from(f.content) : f.content,
-              );
-          packed.set(targets[i]!, overlay);
+          packed.add(targets[i]!, pick.prepared);
           return { turnaround: false, pick, commit: () => pick.commit() };
         }),
       );
@@ -366,7 +324,8 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     if (error instanceof EntryError) return entryRefusal(error);
     throw error;
   }
-  const writer = shareAtlasPages(prepared, targets);
+  const preparedWrites = prepared.map((p) => (p.turnaround ? undefined : p.pick.prepared));
+  const writer = shareAtlasPages(preparedWrites, targets);
   const collision = checkBatchWrites(
     prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
   );
@@ -389,16 +348,13 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const committed = new Set<number>();
   const byEntry = (a: Record<string, unknown>, b: Record<string, unknown>) =>
     (a["entry"] as number) - (b["entry"] as number);
-  // When entry `i` fails after the entry that writes its atlas pages, those pages hold the sprites
-  // of every sharing entry not yet written.
   const leftover = (i: number): Leftover | undefined => {
-    const w = writer[i]!;
-    const p = prepared[w]!;
-    if (w === i || !committed.has(w) || p.turnaround) return undefined;
+    const left = unwrittenInPages(i, writer, committed, preparedWrites);
+    if (left === undefined) return undefined;
     return {
-      writer: w + 1,
-      entries: writer.flatMap((v, j) => (v === w && j !== w && !committed.has(j) ? [j + 1] : [])),
-      files: atlasFiles(p.pick.prepared).flatMap(([, paths]) => paths),
+      writer: left.writer + 1,
+      entries: left.unwritten.map((j) => j + 1),
+      files: left.files,
     };
   };
   // An entry whose atlas pages another entry writes is written, and its pages checked, after it.
