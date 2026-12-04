@@ -19,7 +19,13 @@ import { createRaster, decodeImage, encodePng } from "../../src/image/raster.ts"
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { ClipError, generateVideoCycle, REFUSED_CLIP_RECORD } from "../../src/sheet/video.ts";
+import {
+  ClipError,
+  generateVideoCycle,
+  REFUSED_CLIP_RECORD,
+  sentFrame,
+  VIDEO_INLINE_LIMIT,
+} from "../../src/sheet/video.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import { cli } from "../../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
@@ -121,6 +127,22 @@ async function videoRun(dir: string, base: string[], clip: Uint8Array, extra: st
       .map((line) => JSON.parse(line) as { first: string; last?: string });
   return { r, sent };
 }
+
+test("a frame too large to go inline is sent as JPEG, shrunk until it fits the gateway's limit", () => {
+  // Noise, which no encoding compresses: 1024 px, then 768, 576, ... until the base64 fits.
+  const big = createRaster(1024, 1024);
+  for (let i = 0; i < big.data.length; i++) big.data[i] = (i * 2654435761) >>> 24;
+  const bytes = encodePng(big);
+  const sent = sentFrame(
+    { role: "first frame", path: "big.png", mediaType: "image/png", bytes, sha256: hashOf(bytes) },
+    "first frame",
+    VIDEO_INLINE_LIMIT,
+  );
+  assert.equal(sent.mediaType, "image/jpeg");
+  assert.ok(Math.ceil(sent.bytes.length / 3) * 4 <= VIDEO_INLINE_LIMIT);
+  assert.deepEqual(sent.encoding, { format: "jpeg", width: 432, height: 432, quality: 90 });
+  assert.equal(sent.sha256, hashOf(sent.bytes));
+});
 
 test("generate-sheet --technique video --dry-run prices the video call in place of the sheet", async () => {
   const { base } = await files();
@@ -232,6 +254,7 @@ test("--last-frame bounds the clip: the request ends on the flattened frame and 
   assert.equal(parameters.lastFrame.sha256, hashOf(encodePng(last)));
   assert.equal(parameters.lastFrame.sent.sha256, requests[0]!.last);
   assert.equal(parameters.lastFrame.sent.flattenedOnto, "#e8e8e8");
+  assert.deepEqual(parameters.lastFrame.sent.encoding, { format: "png", width: 40, height: 40 });
   const flattened = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
   assert.deepEqual([...flattened.data.subarray(0, 4)], [0xe8, 0xe8, 0xe8, 255]);
   assert.deepEqual(
