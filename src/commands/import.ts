@@ -375,8 +375,8 @@ export const importCommand = defineCommand<ImportArgs>({
   name: "import",
   tool: "import",
   summary: "slice a contact sheet into frames and propose animation families",
-  details: `Slices a contact sheet (from any tool; --tool names it, for example "ChatGPT image
-generation"), removes the background to the profile's style, and has a vision model propose
+  details: `Slices a contact sheet (from any tool; --tool names it, for example "image
+generator"), removes the background to the profile's style, and has a vision model propose
 families in <import>/grouping.json with status "proposed" (--no-propose skips the grouping
 model; it needs no key unless --lock-bible names a locked subject, whose identity score is a
 model call in shadow and enforce modes: add --identity-mode off to skip it, or the sheet holds
