@@ -1,0 +1,51 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://b15h52l6qih45"]
+
+[ext_resource type="Texture2D" uid="uid://bjduentc0p35b" path="res://assets/source/ball/ball.png" id="1_s866i"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_26o6g"]
+atlas = ExtResource("1_s866i")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ymfre"]
+atlas = ExtResource("1_s866i")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mh0e7"]
+atlas = ExtResource("1_s866i")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nnnbq"]
+atlas = ExtResource("1_s866i")
+region = Rect2(96, 0, 32, 32)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_26o6g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ymfre")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mh0e7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nnnbq")
+}],
+"loop": 1,
+"name": &"bounce",
+"speed": 6.666666666666667
+}]
+metadata/assetgrove_godot = {
+"animations": {
+"bounce": {
+"frames": 4,
+"height": 32,
+"loop": true,
+"speed": 6.666666666666667,
+"texture": "res://assets/source/ball/ball.png",
+"width": 32
+}
+}
+}

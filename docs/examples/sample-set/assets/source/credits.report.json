@@ -1,0 +1,275 @@
+{
+  "format": "assetgrove-credits/2",
+  "game": "assetgrove-sample-set",
+  "credits": [],
+  "licenses": [
+    {
+      "license": "MIT",
+      "assets": 5
+    }
+  ],
+  "assets": [
+    {
+      "asset": "ball-bounce",
+      "card": "ball/ball-bounce.md",
+      "origin": "generated",
+      "sourceType": "trainedAlgorithmicMedia",
+      "provider": "gateway",
+      "models": [
+        "bfl/flux-kontext-pro",
+        "google/gemini-3-flash",
+        "perplexity/pplx-decider-v1.2"
+      ],
+      "license": "MIT",
+      "grants": [
+        {
+          "license": "LicenseRef-bfl-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        {
+          "license": "LicenseRef-perplexity-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        }
+      ],
+      "supplierTerms": null,
+      "attribution": [],
+      "storage": "public",
+      "creator": {
+        "type": "model",
+        "provider": "gateway",
+        "models": [
+          "bfl/flux-kontext-pro",
+          "google/gemini-3-flash",
+          "perplexity/pplx-decider-v1.2"
+        ]
+      },
+      "tool": {
+        "assetgrove": "0.3.5",
+        "route": "gateway:edit:bfl/flux-kontext-pro + gateway:cutout:perplexity/pplx-decider-v1.2 + gateway:vision:google/gemini-3-flash"
+      },
+      "review": {
+        "status": "pending",
+        "reviewers": [
+          {
+            "by": "process:headless:local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)",
+            "method": null,
+            "delegated": false
+          }
+        ]
+      },
+      "sha256": "4c4b3db126541aadcb0acd035c3b37885b5d8a0846417794ed129272c3a15826",
+      "animationFamily": "bounce"
+    },
+    {
+      "asset": "chime",
+      "card": "chime/chime.md",
+      "origin": "unknown",
+      "sourceType": "algorithmicMedia",
+      "provider": "source",
+      "models": [],
+      "license": "MIT",
+      "grants": [],
+      "supplierTerms": null,
+      "attribution": [],
+      "storage": "public",
+      "creator": null,
+      "tool": {
+        "assetgrove": "0.3.5",
+        "route": "source:file"
+      },
+      "review": {
+        "status": "pending",
+        "reviewers": [
+          {
+            "by": "process:headless:local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)",
+            "method": null,
+            "delegated": false
+          }
+        ]
+      },
+      "sha256": "cb3f82377d1a5bb4c8ecd62610528927b6d55b879dd429f5834a1392904c8a4d",
+      "animationFamily": null
+    },
+    {
+      "asset": "crate",
+      "card": "crate/crate.md",
+      "origin": "generated",
+      "sourceType": "trainedAlgorithmicMedia",
+      "provider": "tripo",
+      "models": [
+        "perplexity/pplx-decider-v1.2",
+        "tripo/v2.5-20250123"
+      ],
+      "license": "MIT",
+      "grants": [
+        {
+          "license": "LicenseRef-perplexity-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        {
+          "license": "LicenseRef-tripo-paid",
+          "plan": "paid",
+          "commercial": true,
+          "relabel": true
+        }
+      ],
+      "supplierTerms": null,
+      "attribution": [],
+      "storage": "public",
+      "creator": {
+        "type": "model",
+        "provider": "tripo",
+        "models": [
+          "perplexity/pplx-decider-v1.2",
+          "tripo/v2.5-20250123"
+        ]
+      },
+      "tool": {
+        "assetgrove": "0.3.5",
+        "route": "tripo:model3d:tripo/v2.5-20250123 + gateway:model3d-facing:perplexity/pplx-decider-v1.2 + gateway:identity:perplexity/pplx-decider-v1.2"
+      },
+      "review": {
+        "status": "pending",
+        "reviewers": [
+          {
+            "by": "process:headless:local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)",
+            "method": null,
+            "delegated": false
+          }
+        ]
+      },
+      "sha256": "e4a318f875b54752c9f12a84b9d1447adf21485de65e0e6433c556dfe047809a",
+      "animationFamily": null
+    },
+    {
+      "asset": "grass-dirt",
+      "card": "grass-dirt/grass-dirt.md",
+      "origin": "generated",
+      "sourceType": "trainedAlgorithmicMedia",
+      "provider": "gateway",
+      "models": [
+        "google/gemini-3-flash",
+        "openai/gpt-image-2",
+        "perplexity/pplx-decider-v1.2"
+      ],
+      "license": "MIT",
+      "grants": [
+        {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        {
+          "license": "LicenseRef-perplexity-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        }
+      ],
+      "supplierTerms": null,
+      "attribution": [],
+      "storage": "public",
+      "creator": {
+        "type": "model",
+        "provider": "gateway",
+        "models": [
+          "google/gemini-3-flash",
+          "openai/gpt-image-2",
+          "perplexity/pplx-decider-v1.2"
+        ]
+      },
+      "tool": {
+        "assetgrove": "0.3.5",
+        "route": "gateway:tiles:atlas:openai/gpt-image-2 + gateway:tiles:seams:perplexity/pplx-decider-v1.2 + gateway:tiles:labels:google/gemini-3-flash"
+      },
+      "review": {
+        "status": "pending",
+        "reviewers": [
+          {
+            "by": "process:headless:local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)",
+            "method": null,
+            "delegated": false
+          }
+        ]
+      },
+      "sha256": "63159997dfe3b13df100153a7e134c002e354e93b2918e272bb1dcb804d05357",
+      "animationFamily": null
+    },
+    {
+      "asset": "robot",
+      "card": "robot/robot.md",
+      "origin": "generated",
+      "sourceType": "trainedAlgorithmicMedia",
+      "provider": "tripo",
+      "models": [
+        "perplexity/pplx-decider-v1.2",
+        "tripo/animate-retarget-v2.5-20260210",
+        "tripo/animate-rig",
+        "tripo/v2.5-20250123"
+      ],
+      "license": "MIT",
+      "grants": [
+        {
+          "license": "LicenseRef-perplexity-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        {
+          "license": "LicenseRef-tripo-paid",
+          "plan": "paid",
+          "commercial": true,
+          "relabel": true
+        }
+      ],
+      "supplierTerms": null,
+      "attribution": [],
+      "storage": "public",
+      "creator": {
+        "type": "model",
+        "provider": "tripo",
+        "models": [
+          "perplexity/pplx-decider-v1.2",
+          "tripo/animate-retarget-v2.5-20260210",
+          "tripo/animate-rig",
+          "tripo/v2.5-20250123"
+        ]
+      },
+      "tool": {
+        "assetgrove": "0.3.5",
+        "route": "tripo:model3d:tripo/v2.5-20250123 + gateway:model3d-facing:perplexity/pplx-decider-v1.2 + tripo:rig3d:tripo/animate-rig + tripo:clips3d:tripo/animate-retarget-v2.5-20260210 + gateway:identity:perplexity/pplx-decider-v1.2"
+      },
+      "review": {
+        "status": "pending",
+        "reviewers": [
+          {
+            "by": "process:headless:local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)",
+            "method": null,
+            "delegated": false
+          }
+        ]
+      },
+      "sha256": "f42f1e7998cfeeeb099ed15b13d7435b667292bc8e1bc6c4d723e0f81c899681",
+      "animationFamily": null
+    }
+  ]
+}

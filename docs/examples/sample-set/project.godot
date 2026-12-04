@@ -1,0 +1,13 @@
+; Engine configuration file.
+; A neutral Godot 4 project that the Assetgrove sample set hands off into.
+
+config_version=5
+
+[application]
+
+config/name="Assetgrove sample set"
+config/features=PackedStringArray("4.7")
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0

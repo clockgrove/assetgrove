@@ -1,0 +1,12 @@
+{
+"@context": ["http://www.w3.org/ns/anno.jsonld",{"ag":"https://github.com/clockgrove/assetgrove/ns/review#"}],
+"id": "asset://assetgrove-sample-set/ball-bounce/review",
+"type": "AnnotationCollection",
+"ag:format": "assetgrove-review/2",
+"ag:versions": [
+{"sha256":"4c4b3db126541aadcb0acd035c3b37885b5d8a0846417794ed129272c3a15826","at":"2026-12-04T06:35:35.498Z","candidate":"c1","confirmation":{"digest":"bebb67cd54e14b11cc0671aa92fa60f03bb79854152b41dd68e625226e35a24b","method":"headless","operator":"local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)"},"contentSha256":"fd6cca86a4471c496ccc3bb59340a329f74df518d51ef27910187d901f93c3ea","provenanceSha256":"2fc723b64442ac339e02e713b05f3d3ef5d21afd92b9a86b8f200bfed603532e","run":"r-d1d0de45fb91a10d"}
+],
+"first": { "type": "AnnotationPage", "items": [
+{"id":"#5f8cec961fdc5b54","ag:action":"pick","created":"2026-12-04T06:35:35.498Z","motivation":"moderating","target":{"ag:version":"4c4b3db126541aadcb0acd035c3b37885b5d8a0846417794ed129272c3a15826","source":"ball.png"},"type":"Annotation"}
+] }
+}

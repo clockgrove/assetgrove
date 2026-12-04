@@ -1,0 +1,8 @@
+{
+  "kind": "still",
+  "assetId": "crate",
+  "subject": "crate",
+  "animationFamily": "reference",
+  "description": "a small square wooden crate of light planks with darker corner battens and no markings, seen straight from the front at eye level, its front face square to the viewer",
+  "frames": { "width": 512, "height": 512 }
+}

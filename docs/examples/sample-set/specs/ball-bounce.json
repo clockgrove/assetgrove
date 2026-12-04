@@ -1,0 +1,9 @@
+{
+  "kind": "sprite-strip",
+  "assetId": "ball",
+  "subject": "ball",
+  "animationFamily": "bounce",
+  "description": "the red ball bouncing in place: frame 1 high in the air, frame 2 falling, frame 3 squashed flat on the ground, frame 4 rising again",
+  "frames": { "count": 4 },
+  "keyPose": "../refs/ball.png"
+}

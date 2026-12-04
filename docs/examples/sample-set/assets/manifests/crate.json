@@ -1,0 +1,31 @@
+{
+  "assetManifestVersion": 1,
+  "assetId": "crate",
+  "kind": "prop-3d",
+  "source": {
+    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    "path": "assets/source/crate/crate.glb",
+    "mediaType": "model/gltf-binary",
+    "creator": "Assetgrove sample set",
+    "tool": "assetgrove"
+  },
+  "license": "MIT",
+  "review": {
+    "status": "pending"
+  },
+  "bounds": {
+    "min": [
+      -0.29837815124500716,
+      0,
+      -0.29999999999999993
+    ],
+    "max": [
+      0.29837815124500716,
+      0.5943000120821063,
+      0.29999999999999993
+    ]
+  },
+  "triangles": 8000,
+  "bones": 0,
+  "contentHash": "e4a318f875b54752c9f12a84b9d1447adf21485de65e0e6433c556dfe047809a"
+}

@@ -1,0 +1,286 @@
+{
+  "generator": "tiles:terrain",
+  "route": "gateway:tiles:atlas:openai/gpt-image-2 + gateway:tiles:seams:perplexity/pplx-decider-v1.2 + gateway:tiles:labels:google/gemini-3-flash",
+  "models": [
+    "openai/gpt-image-2",
+    "perplexity/pplx-decider-v1.2",
+    "google/gemini-3-flash"
+  ],
+  "prompt": "A corner-16 terrain tile set between dirt (the lower terrain) and grass (the upper terrain), as one 128 × 128 image: 16 square tiles of 32px in a 4 × 4 grid, no gaps, no borders.\nThe reference image is the layout: dark grey marks dirt, light grey marks grass. Each tile's four corners are dirt or grass as the reference shows, so tiles placed by their corners join seamlessly.\nTile 0 (top left) is all dirt and tile 15 (bottom right) all grass; each must tile seamlessly with itself.\nPalette, use only these colours: #29243a, #fff3dc, #6aa84f, #3d7a3a, #9c6b43, #6b4a32, #c49a6c, #7c8a99, #c9d1da, #3fa7d6, #d94f3d.\nStyle note: rendering: flat-cartoon\nStyle note: realism: clearly stylised, original generic forms\nStyle note: proportions: compact, chunky silhouettes that read at small sizes\nStyle note: outline: thin\nStyle note: shading: soft\nStyle note: detail: low\nStyle note: texture: smooth flat colour regions with light surface detail\nStyle note: lighting: even soft daylight from the upper left\nStyle note: audience: all-ages\nStyle note: no graphic violence\nStyle note: no sexual content\nStyle note: no hateful imagery\nStyle note: no text, logos or brand marks",
+  "parameters": {
+    "layout": "corner-16",
+    "grid": {
+      "cellWidth": 32,
+      "cellHeight": 32,
+      "columns": 4,
+      "rows": 4,
+      "margin": 0,
+      "spacing": 0
+    },
+    "terrains": {
+      "lower": "dirt",
+      "upper": "grass"
+    }
+  },
+  "requestIds": [
+    "gen_01M8ZRMJB7ARJ32K3J4FHFHVH3",
+    "gen_01M8ZRN0MYV20WP1KFX94DEBBW",
+    "gen_01M8ZRN12GXKG5J7YEZV79FXBJ"
+  ],
+  "referenceHashes": [
+    "8098f03634e23153720c2c80f41922a4d37f565bc7e54e536136af110cf29220",
+    "5bddcd9db793543f2f89cccc34d5653094f6624cb589c18f9a2fa8149b61b49c",
+    "fcdb490d5c1d6f90c339ee2498eb825196082ba7ec87453166d40b4794c0cefc"
+  ],
+  "bibleVersion": "1",
+  "referenceLicenses": [
+    {
+      "path": "../../refs/ball.png",
+      "role": "generated reference and key pose of the ball",
+      "license": "NOASSERTION"
+    },
+    {
+      "path": "../../refs/crate-front.png",
+      "role": "generated front reference of the crate",
+      "license": "NOASSERTION"
+    },
+    {
+      "path": "../../refs/robot-front.png",
+      "role": "generated front reference of the robot",
+      "license": "NOASSERTION"
+    }
+  ],
+  "license": "MIT",
+  "providerTerms": [
+    "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+    "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-08)",
+    "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)"
+  ],
+  "startedAt": "2026-12-04T05:32:35.960Z",
+  "finishedAt": "2026-12-04T05:33:02.521Z",
+  "costUsd": 0.01620602,
+  "calls": [
+    {
+      "modelDeclarations": {
+        "source": {
+          "status": "unknown"
+        },
+        "trainingData": {
+          "status": "unknown"
+        }
+      },
+      "operation": "tiles:atlas",
+      "model": "openai/gpt-image-2",
+      "route": "gateway:tiles:atlas:openai/gpt-image-2",
+      "prompt": "A corner-16 terrain tile set between dirt (the lower terrain) and grass (the upper terrain), as one 128 × 128 image: 16 square tiles of 32px in a 4 × 4 grid, no gaps, no borders.\nThe reference image is the layout: dark grey marks dirt, light grey marks grass. Each tile's four corners are dirt or grass as the reference shows, so tiles placed by their corners join seamlessly.\nTile 0 (top left) is all dirt and tile 15 (bottom right) all grass; each must tile seamlessly with itself.\nPalette, use only these colours: #29243a, #fff3dc, #6aa84f, #3d7a3a, #9c6b43, #6b4a32, #c49a6c, #7c8a99, #c9d1da, #3fa7d6, #d94f3d.\nStyle note: rendering: flat-cartoon\nStyle note: realism: clearly stylised, original generic forms\nStyle note: proportions: compact, chunky silhouettes that read at small sizes\nStyle note: outline: thin\nStyle note: shading: soft\nStyle note: detail: low\nStyle note: texture: smooth flat colour regions with light surface detail\nStyle note: lighting: even soft daylight from the upper left\nStyle note: audience: all-ages\nStyle note: no graphic violence\nStyle note: no sexual content\nStyle note: no hateful imagery\nStyle note: no text, logos or brand marks",
+      "parameters": {
+        "size": "1024x1024",
+        "references": [
+          {
+            "role": "layout",
+            "path": "corner-16-template.png",
+            "sha256": "8098f03634e23153720c2c80f41922a4d37f565bc7e54e536136af110cf29220"
+          }
+        ]
+      },
+      "referenceHashes": [
+        "8098f03634e23153720c2c80f41922a4d37f565bc7e54e536136af110cf29220"
+      ],
+      "requestId": "gen_01M8ZRMJB7ARJ32K3J4FHFHVH3",
+      "requestIdSource": "provider",
+      "startedAt": "2026-12-04T05:32:35.960Z",
+      "finishedAt": "2026-12-04T05:32:50.530Z",
+      "costUsd": 0.008052,
+      "costSource": "provider",
+      "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+      "providerTermsAsOf": "2026-11-07",
+      "outputGrant": {
+        "license": "LicenseRef-openai-api",
+        "plan": "api",
+        "commercial": true,
+        "relabel": true
+      }
+    },
+    {
+      "modelDeclarations": {
+        "source": {
+          "status": "unknown"
+        },
+        "trainingData": {
+          "status": "unknown"
+        }
+      },
+      "operation": "tiles:seams",
+      "model": "perplexity/pplx-decider-v1.2",
+      "route": "gateway:tiles:seams:perplexity/pplx-decider-v1.2",
+      "prompt": "The first image is a corner-16 terrain tile set between dirt (lower) and grass (upper): 16 tiles of 32px in a 4 × 4 grid. The second shows the pure dirt tile and the pure grass tile, each repeated 2 × 2.",
+      "parameters": {
+        "question": {
+          "type": "boolean",
+          "instructions": "Placed by their corner labels, does each seam between neighbouring tiles look continuous, and does each pure tile wrap with itself without a visible edge?",
+          "whenTrue": "the seams look continuous and each pure tile wraps",
+          "whenFalse": "a seam or a pure tile's wrap shows a visible break"
+        },
+        "images": [
+          {
+            "role": "atlas",
+            "path": "atlas.png",
+            "sha256": "5bddcd9db793543f2f89cccc34d5653094f6624cb589c18f9a2fa8149b61b49c"
+          },
+          {
+            "role": "wrap",
+            "path": "wrap.png",
+            "sha256": "fcdb490d5c1d6f90c339ee2498eb825196082ba7ec87453166d40b4794c0cefc"
+          }
+        ]
+      },
+      "referenceHashes": [
+        "5bddcd9db793543f2f89cccc34d5653094f6624cb589c18f9a2fa8149b61b49c",
+        "fcdb490d5c1d6f90c339ee2498eb825196082ba7ec87453166d40b4794c0cefc"
+      ],
+      "requestId": "gen_01M8ZRN0MYV20WP1KFX94DEBBW",
+      "requestIdSource": "provider",
+      "startedAt": "2026-12-04T05:32:50.593Z",
+      "finishedAt": "2026-12-04T05:32:51.041Z",
+      "costUsd": 0.00000652,
+      "costSource": "provider",
+      "providerTerms": "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-08)",
+      "providerTermsAsOf": "2026-11-08",
+      "outputGrant": {
+        "license": "LicenseRef-perplexity-api",
+        "plan": "api",
+        "commercial": true,
+        "relabel": true
+      },
+      "decision": {
+        "question": "boolean",
+        "label": "true",
+        "value": 0.6928857645475452,
+        "raw": 0.6928857645475452,
+        "decisionSource": "decision-model",
+        "latencyMs": 448
+      }
+    },
+    {
+      "modelDeclarations": {
+        "source": {
+          "status": "unknown"
+        },
+        "trainingData": {
+          "status": "unknown"
+        }
+      },
+      "operation": "tiles:labels",
+      "model": "google/gemini-3-flash",
+      "route": "gateway:tiles:labels:google/gemini-3-flash",
+      "prompt": "The image is a tile sheet cut into a grid of cells.\nGrid: 4 columns × 4 rows of 32 × 32 px, margin 0 px, spacing 0 px.\nA cell's address is r<row>c<column>, zero-based from the top left: r0c0 is the top left cell, r1c2 is row 1, column 2.\nLabel these drawn cells: r0c0, r0c1, r0c2, r0c3, r1c0, r1c1, r1c2, r1c3, r2c0, r2c1, r2c2, r2c3, r3c0, r3c1, r3c2, r3c3.\nThe allowed kinds (JSON): [\"ground\",\"wall\",\"object\",\"water\"].\nFor each cell give its kind, whether a character can walk on it (walkable), and whether it draws above or below characters (draw: \"above\" or \"below\").\nReply with ONLY JSON, no other text: {\"cells\":{\"r0c0\":{\"kind\":\"...\",\"walkable\":true,\"draw\":\"below\"}}}",
+      "parameters": {
+        "images": [
+          {
+            "role": "sheet",
+            "path": "sheet.png",
+            "sha256": "5bddcd9db793543f2f89cccc34d5653094f6624cb589c18f9a2fa8149b61b49c"
+          }
+        ]
+      },
+      "referenceHashes": [
+        "5bddcd9db793543f2f89cccc34d5653094f6624cb589c18f9a2fa8149b61b49c"
+      ],
+      "requestId": "gen_01M8ZRN12GXKG5J7YEZV79FXBJ",
+      "requestIdSource": "provider",
+      "startedAt": "2026-12-04T05:32:51.042Z",
+      "finishedAt": "2026-12-04T05:33:02.521Z",
+      "costUsd": 0.0081475,
+      "costSource": "provider",
+      "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+      "providerTermsAsOf": "2026-11-07",
+      "outputGrant": {
+        "license": "LicenseRef-google-api",
+        "plan": "api",
+        "commercial": true,
+        "relabel": true
+      }
+    }
+  ],
+  "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  "promptPolicy": {
+    "blocklistSha256": "79d2a5edede8ee84a60bb9d98eabdf2d53c998d68d54ffffc3558299fd2b055e",
+    "textSha256": "8827e6fc132093342db6eb16854400452e2f9eaa2a6957734bd82fb0145a5e21",
+    "verdict": "allowed",
+    "allowedBy": [],
+    "cut": {
+      "confirmAt": 0.5,
+      "refuseAt": 0.8
+    },
+    "model": "gateway:prompt-policy:perplexity/pplx-decider-v1.2",
+    "probability": 0.005633261169042743,
+    "checks": [
+      {
+        "scope": "all",
+        "model": "gateway:prompt-policy:perplexity/pplx-decider-v1.2",
+        "probability": 0.005633261169042743,
+        "refused": false,
+        "decided": true
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "embed-digital-source-type",
+      "params": {
+        "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+      },
+      "engine": {
+        "name": "assetgrove-xmp",
+        "version": "1"
+      },
+      "inputs": [
+        "09ace14f994ac2d4105fea39b27c4a27d52c2130baae3adaf093b6beee663a8f"
+      ],
+      "outputs": [
+        "09ace14f994ac2d4105fea39b27c4a27d52c2130baae3adaf093b6beee663a8f"
+      ]
+    }
+  ],
+  "confirmation": {
+    "kind": "pick",
+    "digest": "c68bb8df312864e6939ddeaa58f02947d2de76a6898f7046ff5779767e1a7c44",
+    "method": "headless",
+    "at": "2026-12-04T06:35:29.188Z",
+    "forecastUsd": 0,
+    "capUsd": 0,
+    "inputs": {
+      "candidates": "9cb29ccbb167eb3784682916ccf4f176e7af31209bf9771522d7af18933b4eb1"
+    },
+    "choice": "c1",
+    "toolMarkedRequiresUser": false,
+    "operator": "local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)",
+    "selfReported": true
+  },
+  "outputGrant": {
+    "license": "LicenseRef-google-api AND LicenseRef-openai-api AND LicenseRef-perplexity-api",
+    "plan": "api",
+    "commercial": true,
+    "relabel": true
+  },
+  "contentCredentials": {
+    "development": true,
+    "certificateSha256": "9ddd47e2d41667703377d979bf517a7b9a6007d1db8aec8c525429bfee898146",
+    "subject": "CN=Assetgrove development signer (not trusted)",
+    "issuer": "CN=Assetgrove development CA (not trusted)",
+    "serialNumber": "02",
+    "alg": "es256"
+  },
+  "binding": {
+    "mediaSha256": "63159997dfe3b13df100153a7e134c002e354e93b2918e272bb1dcb804d05357",
+    "recordSha256": "4d04c560af8e1021f8f9d794116573363ae8105d21a4d250a2500019820e05f3"
+  },
+  "commands": [
+    {
+      "kind": "tool",
+      "tool": "godot:engine",
+      "hash": "f3104cd83f538fa8fb9874705c755cf97a3699eacd1a07b2966bbf3fc7f53a2a",
+      "method": "settings"
+    }
+  ]
+}

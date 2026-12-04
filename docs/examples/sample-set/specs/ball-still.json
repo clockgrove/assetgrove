@@ -1,0 +1,8 @@
+{
+  "kind": "still",
+  "assetId": "ball",
+  "subject": "ball",
+  "animationFamily": "key",
+  "description": "a small round red rubber ball with one white band around its middle, seen from the side",
+  "frames": { "width": 256, "height": 256 }
+}

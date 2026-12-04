@@ -18,6 +18,7 @@
       "!docs/PRD.md",
       "!docs/PLAN.md",
       "!!packages",
+      "!!docs/examples/sample-set/assets",
       "!!.pendulum"
     ]
   },

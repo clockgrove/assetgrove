@@ -1,0 +1,30 @@
+{
+  "assetManifestVersion": 1,
+  "assetId": "grass-dirt",
+  "kind": "tiles:terrain",
+  "source": {
+    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    "path": "assets/source/grass-dirt/grass-dirt.png",
+    "mediaType": "image/png",
+    "creator": "Assetgrove sample set",
+    "tool": "assetgrove"
+  },
+  "license": "MIT",
+  "review": {
+    "status": "pending"
+  },
+  "layout": "corner-16",
+  "grid": {
+    "cellWidth": 32,
+    "cellHeight": 32,
+    "columns": 4,
+    "rows": 4,
+    "margin": 0,
+    "spacing": 0
+  },
+  "terrains": {
+    "lower": "dirt",
+    "upper": "grass"
+  },
+  "contentHash": "63159997dfe3b13df100153a7e134c002e354e93b2918e272bb1dcb804d05357"
+}

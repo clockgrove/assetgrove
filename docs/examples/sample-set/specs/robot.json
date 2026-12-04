@@ -1,0 +1,9 @@
+{
+  "kind": "character-3d",
+  "assetId": "robot",
+  "subject": "robot",
+  "gait": "biped",
+  "clips": ["walk"],
+  "heightM": 1.0,
+  "fields": { "semantic": { "role": "actor", "entity": "sample.robot" } }
+}
