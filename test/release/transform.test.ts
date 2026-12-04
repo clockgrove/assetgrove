@@ -60,6 +60,7 @@ test("every declared operation is implemented by a default engine", () => {
     "matte",
     "pad",
     "register",
+    "regrid",
     "renditions",
     "scale",
     "slice",

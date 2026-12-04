@@ -102,6 +102,7 @@ export const IMAGE_QA_CHECKS: readonly QaCheck[] = [
   image("frame-count"),
   image("palette"),
   image("edge-halo"),
+  image("pixel-grid"),
   vision("transparency", "vision"),
   vision("frame-count", "vision"),
   vision("identity", "vision"),

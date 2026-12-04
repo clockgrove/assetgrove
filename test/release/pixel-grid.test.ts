@@ -1,0 +1,109 @@
+/**
+ * Generated pixel art is resampled onto its true pixel grid before the checks (#823): `regrid`
+ * detects the art-pixel size and offset and samples one colour per art pixel, an image with no grid
+ * passes unchanged with the reason recorded, and `stage` under `style.rendering: "pixel"` runs it
+ * before `apply-style`, records it, and judges the strip with the `pixel-grid` check.
+ */
+import "../fixtures/env.ts";
+import { approveProfile } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { imageGenerators } from "../../src/generators/image.ts";
+import { stage } from "../../src/loop.ts";
+import { pixelGridReason, styleFrames } from "../../src/postprocess.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { resolveStyle } from "../../src/style.ts";
+import { runOperation } from "../../src/transform/run.ts";
+import type { TargetProfile } from "../../src/types.ts";
+import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
+import { drawSubject, scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
+
+const item = (raster: ReturnType<typeof pixelSprite>) => ({
+  name: "art",
+  raster,
+  mediaType: "image/png",
+  meta: {},
+});
+
+test("regrid recovers art drawn in uneven blocks: one colour per art pixel, size and offset recorded", () => {
+  const art = pixelSprite(32);
+  const { items, step } = runOperation([item(unevenUpscale(art, 21.33))], { op: "regrid" });
+  const grid = step.report?.["grid"] as {
+    size: { width: number; height: number };
+    offset: { x: number; y: number };
+    cells: { columns: number; rows: number };
+  };
+  assert.deepEqual(grid.cells, { columns: 32, rows: 32 });
+  assert.ok(Math.abs(grid.size.width - 21.33) < 0.2, JSON.stringify(grid));
+  assert.ok(Math.abs(grid.size.height - 21.33) < 0.2, JSON.stringify(grid));
+  assert.ok(grid.offset.x >= 0 && grid.offset.x < grid.size.width);
+  const out = items[0]!.raster;
+  assert.deepEqual([out.width, out.height], [32, 32]);
+  // Within the fixture's colour noise of the art, art pixel by art pixel.
+  for (let i = 0; i < art.data.length; i++)
+    assert.ok(Math.abs(out.data[i]! - art.data[i]!) <= 8, `byte ${i}`);
+});
+
+test("an image already on its grid passes regrid unchanged, and the step records why", () => {
+  const art = pixelSprite(48);
+  const { items, step } = runOperation([item(art)], { op: "regrid" });
+  assert.equal(items[0]!.raster, art);
+  assert.equal(step.report?.["grid"], null);
+  assert.equal(typeof step.report?.["reason"], "string");
+  assert.deepEqual(step.inputs, step.outputs);
+});
+
+test("stage under pixel rendering regrids before apply-style and places the art one art pixel per frame pixel", async () => {
+  const w = await syntheticWorld();
+  const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
+  approveProfile(profile, { targetDir: w.targetDir });
+  const art = pixelSprite(24, 3);
+  const { run } = await stage({
+    spec: { kind: "still", assetId: "den", animationFamily: "idle" },
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.bibleDir,
+    profile,
+    routes: defaultRoutes,
+    provider: scriptedProvider({ drawFrame: () => unevenUpscale(art, 21.33) }),
+    providerName: "scripted",
+    generators: imageGenerators,
+    runsDir: w.runsDir,
+    candidates: 1,
+  });
+  const candidate = run.candidates[0]!;
+  const steps = candidate.provenance.steps ?? [];
+  assert.deepEqual(
+    steps.slice(0, 2).map((s) => s.op),
+    ["regrid", "apply-style"],
+  );
+  const grid = steps[0]!.report?.["grid"] as { cells: { columns: number; rows: number } };
+  assert.deepEqual(grid.cells, { columns: 24, rows: 24 });
+  const check = candidate.reasons.find((r) => r.check === "pixel-grid");
+  assert.equal(check?.passed, true, JSON.stringify(check));
+  // The sprite's body (the art less its background) keeps its width in art pixels in the frame.
+  const bounds = candidate.fields["bounds"] as { width: number };
+  const row = Array.from({ length: 24 }, (_, x) => art.data[(12 * 24 + x) * 4]);
+  assert.equal(bounds.width, row.filter((v) => v !== 245).length);
+});
+
+test("pixel-grid fails a frame left off its grid, and art no grid was found for, naming why", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  const frame = { width: 32, height: 32 };
+  const anchor = { x: 16, y: 31 };
+  const unrecovered = styleFrames([unevenUpscale(pixelSprite(24, 3), 21.33)], {
+    frame,
+    anchor,
+    style,
+    pixel: { recover: false },
+  });
+  const left = pixelGridReason(unrecovered!.grid!);
+  assert.equal(left.passed, false);
+  assert.ok(left.reason.includes("not resampled onto its grid"), left.reason);
+  // A smooth drawing at 96 px has no art-pixel grid: unchanged, then shrunk into the frame.
+  const smooth = styleFrames([drawSubject(96)], { frame, anchor, style, pixel: {} });
+  const none = pixelGridReason(smooth!.grid!);
+  assert.equal(none.passed, false);
+  assert.equal(smooth!.grid!.frames[0]!.recovered, false);
+  assert.ok(none.reason.includes(smooth!.grid!.frames[0]!.reason!), none.reason);
+});

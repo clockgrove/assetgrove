@@ -206,6 +206,13 @@ export const OPERATIONS: OperationSpec[] = [
     },
   },
   {
+    name: "regrid",
+    summary:
+      "resample generated pixel art onto its detected art-pixel grid, one colour per art pixel; an image with no grid is passed on unchanged",
+    scope: "each",
+    params: { type: "object", properties: {} },
+  },
+  {
     name: "apply-style",
     summary:
       "re-apply the style profile's alpha and colour rule (binary alpha, palette snap) and clear transparent colour",

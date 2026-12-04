@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { combineDigitalSourceTypes, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { InputError } from "../errors.ts";
 import { applyStyle } from "../image/apply-style.ts";
+import { detectPixelGrid, regrid } from "../image/pixel-grid.ts";
 import { createRaster, decodeImage, encodePng, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
@@ -218,6 +219,20 @@ const style: OperationImpl = ([item], _p, context) => {
   return { items: [derive(it, applyStyle(it.raster, context.style))] };
 };
 
+/**
+ * Detects the art-pixel grid (src/image/pixel-grid.ts) and samples one colour per cell. The report
+ * holds the grid (size, offset, cells) or, for an image passed on unchanged, the reason.
+ */
+const regridOp: OperationImpl = ([item]) => {
+  const it = item as ImageItem;
+  const found = detectPixelGrid(it.raster);
+  if (!found.grid) return { items: [it], report: { grid: null, reason: found.reason } };
+  return {
+    items: [derive(it, regrid(it.raster, found.grid), { grid: found.grid })],
+    report: { grid: found.grid },
+  };
+};
+
 const register: OperationImpl = (items, p) => {
   const frame = p["frame"] as Size | undefined;
   if (!frame)
@@ -342,6 +357,7 @@ export const rasterEngine: ImageEngine = {
     scale,
     slice,
     matte,
+    regrid: regridOp,
     "apply-style": style,
     register,
     join,

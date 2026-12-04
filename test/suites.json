@@ -228,6 +228,7 @@
   { "file": "test/release/near-match-commands.test.ts", "suite": "release" },
   { "file": "test/release/near-match.test.ts", "suite": "release" },
   { "file": "test/release/pack-qa-checks.test.ts", "suite": "release" },
+  { "file": "test/release/pixel-grid.test.ts", "suite": "release" },
   { "file": "test/release/pack-settings.test.ts", "suite": "release" },
   { "file": "test/release/paths.test.ts", "suite": "release" },
   { "file": "test/release/pick-answers.test.ts", "suite": "release" },
