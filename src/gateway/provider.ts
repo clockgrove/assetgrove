@@ -83,7 +83,8 @@ export type CallKind =
   | "rig"
   | "animate"
   | "embed"
-  | "audio";
+  | "audio"
+  | "video";
 
 /**
  * One audio generation (design: docs/PRD-audio.md). The typed parameters are the closed set a kind
@@ -104,6 +105,22 @@ export interface AudioRequest {
 export interface AudioResult extends ProviderResult {
   /** The audio file, which core accepts only as WAV. */
   audio: ImageInput;
+}
+
+/** One image-to-video generation: the first frame, and the last when the clip must end on it. */
+export interface VideoRequest {
+  model: string;
+  prompt: string;
+  firstFrame: ImageInput;
+  lastFrame?: ImageInput;
+  durationS?: number;
+  seed?: number;
+  providerOptions?: Record<string, Record<string, unknown>>;
+}
+
+export interface VideoResult extends ProviderResult {
+  /** The clip's bytes and media type, for example video/mp4. */
+  video: ImageInput;
 }
 
 /** The route a provider's account is checked for: the operation, its model and options. */
@@ -225,6 +242,7 @@ export interface CallTypes {
   rig: [RigRequest, ModelResult];
   animate: [AnimateRequest, ModelResult];
   audio: [AudioRequest, AudioResult];
+  video: [VideoRequest, VideoResult];
 }
 
 /** The call kinds a provider serves as jobs. */
@@ -273,6 +291,8 @@ export interface GenerationProvider {
   animateModel?(request: AnimateRequest): Promise<ModelResult>;
   /** One audio generation. Providers without the `audio` capability leave it out. */
   generateAudio?(request: AudioRequest): Promise<AudioResult>;
+  /** One image-to-video generation. Providers without the `video` capability leave it out. */
+  generateVideo?(request: VideoRequest): Promise<VideoResult>;
   /**
    * Reads the account's plan and checks that it allows the route (with no route: that it allows
    * any of the adapter's calls); spends nothing. A refusal is a reading with `refused` set.

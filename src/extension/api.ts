@@ -448,6 +448,8 @@ export type {
   ProviderJobs,
   ProviderResult,
   RigRequest,
+  VideoRequest,
+  VideoResult,
   VisionRequest,
   VisionResult,
 } from "../gateway/provider.ts";

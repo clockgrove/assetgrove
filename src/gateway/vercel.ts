@@ -14,6 +14,8 @@ import type {
   GenerationProvider,
   ImageRequest,
   ImageResult,
+  VideoRequest,
+  VideoResult,
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
@@ -199,6 +201,35 @@ export class VercelGateway implements GenerationProvider {
       ...requestId(gw["generationId"], result.responses[0]?.headers?.["x-vercel-id"]),
       ...(cost !== undefined && { costUsd: cost }),
       ...(seed !== undefined && { seed }),
+    };
+  }
+
+  async generateVideo(req: VideoRequest): Promise<VideoResult> {
+    const result = await this.#guard("video", (gateway, ai) =>
+      ai.experimental_generateVideo({
+        model: gateway.videoModel(req.model),
+        // One request per reservation: an SDK retry would resend a paid call.
+        maxRetries: 0,
+        prompt: req.prompt,
+        frameImages: [
+          { image: req.firstFrame.bytes, frameType: "first_frame" },
+          ...(req.lastFrame !== undefined
+            ? [{ image: req.lastFrame.bytes, frameType: "last_frame" as const }]
+            : []),
+        ],
+        ...(req.durationS !== undefined && { duration: req.durationS }),
+        ...(req.seed !== undefined && { seed: req.seed }),
+        ...(req.providerOptions !== undefined && {
+          providerOptions: req.providerOptions as Record<string, never>,
+        }),
+      }),
+    );
+    const gw = gatewayMeta(result.providerMetadata as Metadata);
+    const cost = toNumber(gw["cost"]);
+    return {
+      video: { mediaType: result.video.mediaType, bytes: result.video.uint8Array },
+      ...requestId(gw["generationId"], result.responses[0]?.headers?.["x-vercel-id"]),
+      ...(cost !== undefined && { costUsd: cost }),
     };
   }
 
