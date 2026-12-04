@@ -1067,11 +1067,10 @@ test("a family that states its frame size and frame time keeps its pixels and ha
 test("a family whose cells are already its stated frame keeps every figure where it was drawn", async () => {
   const idle = { name: "idle", count: 3, facing: 1 as const, walk: false };
   const sheet = syntheticSheet({ cell: 16, columns: 3, drift: false, families: [idle] });
-  // Figures that fill their frame, or sit off its bottom centre, as existing art may draw them.
+  // Figures that fill their frame, or sit off its centre, as existing art may draw them.
   const figures: Record<string, (x: number, y: number, h: number) => boolean> = {
     full: () => true,
     "L-shaped": (x, y, h) => x < 3 || y >= h - 3,
-    floating: (x, y, h) => x >= 2 && x < 7 && y >= h / 2 - 3 && y < h / 2 + 2,
   };
   for (const profile of [pixelArtProfile(), painterlyProfile()]) {
     for (const [shape, inside] of Object.entries(figures)) {
@@ -1100,5 +1099,40 @@ test("a family whose cells are already its stated frame keeps every figure where
         assert.equal(strip.data[p * 4 + 3]! > 0, at(x % width, y), `${shape}: ${x},${y}`);
       }
     }
+  }
+});
+
+test("a family whose cells have a bottom gutter is written with its feet on the anchor", async () => {
+  const idle = { name: "idle", count: 3, facing: 1 as const, walk: false };
+  const sheet = syntheticSheet({ cell: 16, columns: 3, drift: false, families: [idle] });
+  const { importsDir, targetDir } = await dirs();
+  const { record, importDir, grouping } = await importSheet({
+    ...{
+      sheet: sheet.png,
+      sheetPath: "s.png",
+      tool: "hand",
+      assetId: "mote",
+      profile: pixelArtProfile(),
+    },
+    importsDir,
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  });
+  const { width, height } = decodePng(await readFile(join(importDir, record.frames[0]!.file)));
+  // A figure off the cell's centre whose lowest opaque row is 4 px above the cell's bottom.
+  const figure = (x: number, y: number, gutter: number) =>
+    x >= 2 && x < 7 && y >= height - gutter - 6 && y < height - gutter;
+  const cell = createRaster(width, height);
+  for (let p = 0; p < width * height; p++) {
+    if (figure(p % width, Math.floor(p / width), 4)) cell.data.set([38, 36, 44, 255], p * 4);
+  }
+  for (const f of record.frames) await writeFile(join(importDir, f.file), encodePng(cell));
+  const families = [{ name: "idle", frames: [1, 2, 3], reason: "idle", frame: { width, height } }];
+  const confirmed: Grouping = { ...grouping, status: "confirmed", families };
+  const written = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+  const strip = decodePng(await readFile(written.families[0]!.result.mediaPath));
+  // The anchor is the frame's bottom row: the figure moves down onto it, its shape and column kept.
+  for (let p = 0; p < strip.width * height; p++) {
+    const [x, y] = [p % strip.width, Math.floor(p / strip.width)];
+    assert.equal(strip.data[p * 4 + 3]! > 0, figure(x % width, y, 0), `${x},${y}`);
   }
 });

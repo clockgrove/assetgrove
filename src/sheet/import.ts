@@ -59,6 +59,7 @@ import { checkConfirmed, familyFrames, proposeGrouping } from "./group.ts";
 import { judgeBlobs } from "./blobs.ts";
 import type { JudgedBlobs } from "./blobs.ts";
 import { SliceError } from "./slice.ts";
+import { measureFrame } from "./register.ts";
 import { matteBackground } from "../animation/halo.ts";
 import { animationQa } from "../animation/qa.ts";
 import { choiceLoops, DEFAULT_DURATION_MS, renderPreviews } from "../animation/run.ts";
@@ -979,9 +980,11 @@ export async function writeFamilies(
         );
   const commonScale =
     sharedRegistration && (sharedRegistration.step.report as { scale: number }).scale;
-  const visiblePixels = (r: Raster) => {
+  // Visible pixels of a raster, in its rows from `from` down.
+  const visiblePixels = (r: Raster, from = 0) => {
     let n = 0;
-    for (let i = 3; i < r.data.length; i += 4) if ((r.data[i] as number) > 0) n++;
+    for (let i = from * r.width * 4 + 3; i < r.data.length; i += 4)
+      if ((r.data[i] as number) > 0) n++;
     return n;
   };
 
@@ -996,8 +999,10 @@ export async function writeFamilies(
     let result = sharedRegistration;
     let offset = cursor;
     if (sized) {
-      // A strip whose cells are already its stated frame is kept as drawn; any other is pinned to
-      // the anchor, and kept as drawn instead when the pinning's whole-pixel shift would clip it.
+      // A strip whose cells are already its stated frame is kept as drawn, its feet moved onto the
+      // anchor; any other is pinned to the anchor, and kept as drawn instead when the pinning's
+      // whole-pixel shift would clip it. Kept as drawn, only faint rows under the feet may leave
+      // the frame, so that placement is judged by its opaque pixels.
       const register = (asDrawn: boolean) =>
         runOperation(
           p.items,
@@ -1013,16 +1018,30 @@ export async function writeFamilies(
           },
           { style },
         );
-      const drawn = p.items.reduce((n, i) => n + visiblePixels(i.raster), 0);
-      const kept = (r: ReturnType<typeof register>) =>
-        r.items.reduce((n, i) => n + visiblePixels(i.raster), 0) >= drawn;
+      // Kept as drawn, the family moves down by its smallest gutter under the feet, so those faint
+      // rows of each cell may leave the frame; every other visible pixel must stay.
+      const gutter = Math.min(
+        ...p.items.map((i) => i.raster.height - 1 - (measureFrame(i.raster)?.baseline ?? -1)),
+      );
+      const visible = (items: ImageItem[]) =>
+        items.reduce((n, i) => n + visiblePixels(i.raster), 0);
+      const underFeet = p.items.reduce(
+        (n, i) => n + visiblePixels(i.raster, i.raster.height - gutter),
+        0,
+      );
+      const kept = (r: ReturnType<typeof register>, asDrawn: boolean) =>
+        visible(r.items) >= visible(p.items) - (asDrawn ? underFeet : 0);
       const cellsAreFrame = p.items.every(
         (i) => i.raster.width === sized.width && i.raster.height === sized.height,
       );
-      result = register(cellsAreFrame);
-      if (!cellsAreFrame && !kept(result)) result = register(true);
+      let asDrawn = cellsAreFrame;
+      result = register(asDrawn);
+      if (!asDrawn && !kept(result, false)) {
+        asDrawn = true;
+        result = register(true);
+      }
       offset = 0;
-      if (!kept(result)) {
+      if (!kept(result, asDrawn)) {
         throw new InputError(
           `refused: family "${p.family.name}" does not fit its ${sized.width}x${sized.height} frame at scale 1`,
         );
