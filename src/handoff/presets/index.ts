@@ -18,6 +18,7 @@ import { asepriteJsonPreset } from "./aseprite-json.ts";
 import { atlasJsonPreset } from "./atlas-json.ts";
 import { atlasPackPreset } from "./atlas-pack.ts";
 import { manifestPreset } from "./manifest.ts";
+import { unityPreset } from "./unity.ts";
 
 /** What a preset reads: the template context and the rendered paths of the hand-off. */
 export interface PresetContext {
@@ -273,9 +274,15 @@ export type HandoffPreset<Options = unknown> = AssetPreset<Options> | FamiliesPr
 
 /** Core's presets by name; the registry (src/extensions/registry.ts) adds the extensions'. */
 export const PRESETS: ReadonlyMap<string, HandoffPreset> = new Map<string, HandoffPreset>(
-  ([manifestPreset, atlasJsonPreset, asepriteJsonPreset, atlasPackPreset] as HandoffPreset[]).map(
-    (preset) => [preset.name, preset],
-  ),
+  (
+    [
+      manifestPreset,
+      atlasJsonPreset,
+      asepriteJsonPreset,
+      atlasPackPreset,
+      unityPreset,
+    ] as HandoffPreset[]
+  ).map((preset) => [preset.name, preset]),
 );
 
 /** The hand-off a profile declares when it names none. */
@@ -397,25 +404,4 @@ export function skippedWarnings(
     );
 }
 
-/** One problem a preset's check found. */
-export interface HandoffProblem {
-  preset: string;
-  problem: string;
-  /** The written file the problem is in, relative to the target, when it is one file's. */
-  file?: string;
-  /** What is wrong with that file: `mark_missing`, `credentials_missing`, `credentials_invalid` or `credentials_mismatch`. */
-  code?: string;
-}
-
-/** A preset's check found problems in what was written; the validator did not run. Exit 6. */
-export class HandoffCheckError extends Error {
-  readonly code = "handoff_check_failed";
-  readonly problems: HandoffProblem[];
-  constructor(problems: HandoffProblem[]) {
-    super(
-      `the hand-off check failed: ${problems.map((p) => `${p.preset}: ${p.problem}`).join("; ")}`,
-    );
-    this.name = "HandoffCheckError";
-    this.problems = problems;
-  }
-}
+export { HandoffCheckError, type HandoffProblem } from "./check-error.ts";

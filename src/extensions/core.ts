@@ -9,6 +9,7 @@ import { imageGenerators } from "../generators/image.ts";
 import { asepriteJsonPreset } from "../handoff/presets/aseprite-json.ts";
 import { atlasJsonPreset } from "../handoff/presets/atlas-json.ts";
 import { atlasPackPreset } from "../handoff/presets/atlas-pack.ts";
+import { unityPreset } from "../handoff/presets/unity.ts";
 import { manifestPreset } from "../handoff/presets/manifest.ts";
 import { character3dGenerator } from "../model3d/generator.ts";
 import { prop3dGenerator } from "../model3d/prop.ts";
@@ -20,6 +21,12 @@ export const coreExtension: Extension = {
   api: EXTENSION_API,
   name: CORE_EXTENSION_NAME,
   kinds: [...imageGenerators, character3dGenerator, prop3dGenerator, ...audioGenerators],
-  presets: [manifestPreset, atlasJsonPreset, asepriteJsonPreset, atlasPackPreset] as EnginePreset[],
+  presets: [
+    manifestPreset,
+    atlasJsonPreset,
+    asepriteJsonPreset,
+    atlasPackPreset,
+    unityPreset,
+  ] as EnginePreset[],
   adapters: [...CORE_ADAPTERS],
 };
