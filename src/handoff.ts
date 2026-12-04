@@ -44,6 +44,7 @@ import { KTX2_ENCODER, ktx2Texture, texturesOf } from "./image/ktx2.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { InputError } from "./errors.ts";
+import { portablePaths } from "./machine-identity.ts";
 import { checkFacing } from "./animation/facing.ts";
 import { commandIdentity, defaultGate, requireApproval, resolveProgram } from "./approvals.ts";
 import type { ApprovalGate, CommandStep } from "./approvals.ts";
@@ -639,6 +640,28 @@ export function provenanceLayout(write: TargetWrite, mediaRel: string): string |
   }
 }
 
+/**
+ * The absolute directory of the record a hand-off of `write` keeps (`provenanceLayout`), rendered
+ * from the media as given, before it is marked; the target when the layout cannot be rendered,
+ * which the hand-off then refuses.
+ */
+function handoffRecordDir(write: TargetWrite): string {
+  const targetDir = resolve(write.targetDir);
+  let rel: string | undefined;
+  try {
+    const context = layoutContext(write, write.provenance, write.output);
+    const mediaRel = renderString(
+      layoutFor(write.profile, write.spec.kind).media,
+      context,
+      "layout.media",
+    );
+    rel = provenanceLayout(write, mediaRel);
+  } catch {
+    rel = undefined;
+  }
+  return rel === undefined ? targetDir : dirname(resolve(targetDir, rel));
+}
+
 /** Everything `writeToTarget` checks and renders before its first write; writes nothing. */
 export async function prepareTargetWrite(write: TargetWrite): Promise<PreparedTargetWrite> {
   return (await prepareTargetWrites([write]))[0] as PreparedTargetWrite;
@@ -870,8 +893,12 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,
     );
   }
+  // The record names each absolute path relative to its own directory (#789), before the mark's
+  // calls sha256 and the binding are taken of it, so both describe the record as written.
+  const recordDir = handoffRecordDir(write);
+  const portable = portablePaths(write.provenance, recordDir);
   // Before anything is written: the output must be declarable under a licence the target takes.
-  const licensed = requireLicensable(profile, write.provenance, write.registry?.operations);
+  const licensed = requireLicensable(profile, portable, write.registry?.operations);
   if (write.provenance.digitalSourceType === "undeclared") requireDeclared("undeclared");
   const known = [
     write.provenance.digitalSourceType,
@@ -881,7 +908,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   requireDeclared(digitalSourceType);
   // The mark carries the sha256 of the record's calls: evidence outside the provenance file that
   // it is the record of these bytes (src/provenance-binding.ts).
-  const marks = callsSha256(write.provenance);
+  const marks = callsSha256(portable);
   const output = {
     ...write.output,
     bytes: embedDigitalSourceType(write.output.bytes, write.output.mediaType, digitalSourceType, {
@@ -981,6 +1008,12 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   if (sign && canCarryCredentials(output.mediaType)) signed.push(mediaRel);
   const manifestRel = renderString(layout.manifest, context, "layout.manifest");
   const provenanceRel = ownProvenanceRel(profile, context, mediaRel);
+  if (dirname(resolve(targetDir, provenanceRel ?? manifestRel)) !== recordDir) {
+    // The mark already carries the sha256 of calls whose paths are relative to recordDir.
+    throw new InputError(
+      "the profile's layout puts the provenance in a folder named by the media's bytes: name its folder from the spec",
+    );
+  }
   (context["output"] as Record<string, unknown>)["path"] = mediaRel;
   const textures = texturesOf(profile);
   if (textures.formats.includes("ktx2") && ["image/png", "image/jpeg"].includes(output.mediaType)) {
