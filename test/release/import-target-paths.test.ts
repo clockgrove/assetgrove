@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cli } from "../../src/testing/cli.ts";
-import { leavingPaths } from "../../src/machine-identity.ts";
+import { leavingPaths, targetPaths } from "../../src/machine-identity.ts";
 import { sha256 } from "../../src/request.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -103,4 +103,30 @@ test("library check reports a committed provenance whose source path leaves the 
   record.sheet = { ...sheet, path: `../../../../${name}` };
   await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
   assert.deepEqual(await codes(), ["path_leaves_target"]);
+});
+
+test("a hand-off names a bible reference from the record's folder, and a source path of unknown base by name", () => {
+  const target = join(tmpdir(), "assetgrove-802-target");
+  const dir = join(target, "assets");
+  const written = targetPaths(
+    {
+      // A bible reference inside the target, resolved against the bible's folder.
+      referenceLicenses: [
+        { path: join(target, "art/refs/hero.png"), role: "turnaround", license: "CC0-1.0" },
+        // Records from before #802: relative to the bible's folder, or the working directory.
+        { path: "../../../shared/hero.png", role: "anchor", license: "CC0-1.0" },
+      ],
+      sheet: { path: "../sheets/sheet.png", sha256: "ab", mediaType: "image/png", tool: "pen" },
+    },
+    dir,
+    target,
+  );
+  assert.deepEqual(written, {
+    referenceLicenses: [
+      { path: "../art/refs/hero.png", role: "turnaround", license: "CC0-1.0" },
+      { name: "hero.png", role: "anchor", license: "CC0-1.0" },
+    ],
+    sheet: { name: "sheet.png", sha256: "ab", mediaType: "image/png", tool: "pen" },
+  });
+  assert.deepEqual(leavingPaths(written, dir, target), []);
 });

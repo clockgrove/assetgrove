@@ -123,20 +123,26 @@ function outside(path: string, root: string): boolean {
   return climbs(relative(root, path)) && climbs(relative(real(root), real(path)));
 }
 
+/** Keys whose relative `path` has a base a hand-off cannot place: a legacy import's working directory, a bible's folder. */
+const UNPLACED = new Set(["sheet", "referenceLicenses"]);
+
 /**
  * A record as written into a target (#802): each absolute `path` inside `root` relative to `dir`,
  * the record's own directory, as `portablePaths` does; one outside `root` would climb out of the
  * target and spell the machine's folders, so its object names the file by `name` instead, beside
- * the `sha256` it carries, as `stage-source` records a file. Relative values are kept.
+ * the `sha256` it carries, as `stage-source` records a file. A relative `path` under `sheet` or
+ * `referenceLicenses` was written relative to a folder the record does not name, so it is named
+ * by file name too; other relative values are kept.
  */
-export function targetPaths<T>(value: T, dir: string, root: string): T {
-  if (Array.isArray(value)) return value.map((item) => targetPaths(item, dir, root)) as T;
+export function targetPaths<T>(value: T, dir: string, root: string, unplaced = false): T {
+  if (Array.isArray(value)) return value.map((item) => targetPaths(item, dir, root, unplaced)) as T;
   if (value === null || typeof value !== "object") return value;
   const path = (value as Record<string, unknown>)["path"];
-  const leaves = typeof path === "string" && isAbsolute(path) && outside(path, root);
+  const leaves = typeof path === "string" && (isAbsolute(path) ? outside(path, root) : unplaced);
   return Object.fromEntries(
     Object.entries(value).map(([key, item]): [string, unknown] => {
-      if (key !== "path" || typeof item !== "string") return [key, targetPaths(item, dir, root)];
+      if (key !== "path" || typeof item !== "string")
+        return [key, targetPaths(item, dir, root, UNPLACED.has(key))];
       if (leaves) return ["name", basename(item)];
       // A path typed through a link to the target is named from the target's real folder.
       const typed = portablePath(item, dir);
