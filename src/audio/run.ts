@@ -3,6 +3,7 @@
  * memory; `transformAudioFiles` reads WAV files, runs a recipe and writes the outputs with their
  * provenance record, as `transformFiles` does for images.
  */
+import { declarer, portablePaths } from "../machine-identity.ts";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
@@ -255,7 +256,7 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
   const record: AudioTransformRecord = {
     generator: "transform",
     ...(options.digitalSourceType !== undefined && {
-      sourceDeclaration: sourceDeclaration(options.digitalSourceType),
+      sourceDeclaration: sourceDeclaration(options.digitalSourceType, declarer()),
     }),
     ...((options.recipe.name !== undefined || options.recipe.description !== undefined) && {
       recipe: {
@@ -269,6 +270,11 @@ export async function transformAudioFiles(options: TransformAudioFilesOptions): 
     steps,
     outputs,
   };
-  if (!options.dryRun) await writeFile(provenancePath, `${JSON.stringify(record, null, 2)}\n`);
+  // Typed source paths resolve from the working directory; the written record names each from its own.
+  const written = portablePaths(
+    { ...record, sources: record.sources.map((s) => ({ ...s, path: resolve(s.path) })) },
+    dirname(provenancePath),
+  );
+  if (!options.dryRun) await writeFile(provenancePath, `${JSON.stringify(written, null, 2)}\n`);
   return { record, provenancePath, plannedFiles };
 }

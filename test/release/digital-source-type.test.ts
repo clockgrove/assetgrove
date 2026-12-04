@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approveProfile } from "../fixtures/env.ts";
+import { approveProfile, HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import jpeg from "jpeg-js";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -319,7 +319,7 @@ test("undeclared imports stage previews but refuse target export until an identi
   assert.equal(declared.record.sourceDeclaration?.value, types.human);
   assert.equal(
     declared.record.sourceDeclaration?.declaredBy,
-    (await import("node:os")).userInfo().username,
+    `process:headless:${HEADLESS_OPERATOR}`,
   );
   const exported = await writeFamilies({
     importDir: declared.importDir,

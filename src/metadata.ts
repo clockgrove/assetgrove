@@ -1,4 +1,3 @@
-import { userInfo } from "node:os";
 import { InputError } from "./errors.ts";
 import { inflateSync } from "node:zlib";
 import { read as readKtx2, write as writeKtx2 } from "ktx-parse";
@@ -55,10 +54,11 @@ export function parseDigitalSourceType(value: string): IptcDigitalSourceType | u
 function sourceType(value: unknown): IptcDigitalSourceType | undefined {
   return typeof value === "string" ? parseDigitalSourceType(value) : undefined;
 }
-export function sourceDeclaration(value: DigitalSourceType): SourceDeclaration {
+/** `declaredBy` names who declared it the way records name a person or process (`declarer()`). */
+export function sourceDeclaration(value: DigitalSourceType, declaredBy: string): SourceDeclaration {
   const parsed = parseDigitalSourceType(value);
   if (!parsed) throw new InputError(`invalid --digital-source-type: ${value}`);
-  return { value: parsed, declaredBy: userInfo().username };
+  return { value: parsed, declaredBy };
 }
 export function requireDeclared(value: DigitalSourceType | undefined): void {
   if (!value || value === "undeclared")

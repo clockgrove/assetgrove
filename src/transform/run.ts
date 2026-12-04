@@ -4,6 +4,7 @@
  * record. The CLI's `op` and `recipe` commands call `transformFiles`, and agents (MCP) and
  * campaigns call the same functions.
  */
+import { declarer, portablePaths } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -433,7 +434,7 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
     generator: "transform",
     ...(origin !== undefined && { origin }),
     ...(options.digitalSourceType !== undefined && {
-      sourceDeclaration: sourceDeclaration(options.digitalSourceType),
+      sourceDeclaration: sourceDeclaration(options.digitalSourceType, declarer()),
     }),
     ...((options.recipe.name !== undefined || options.recipe.description !== undefined) && {
       recipe: {
@@ -448,7 +449,12 @@ export async function transformFiles(options: TransformFilesOptions): Promise<{
     steps,
     outputs,
   };
-  if (!options.dryRun) await writeFile(provenancePath, `${JSON.stringify(record, null, 2)}\n`);
+  // Typed source paths resolve from the working directory; the written record names each from its own.
+  const written = portablePaths(
+    { ...record, sources: record.sources.map((s) => ({ ...s, path: resolve(s.path) })) },
+    dirname(provenancePath),
+  );
+  if (!options.dryRun) await writeFile(provenancePath, `${JSON.stringify(written, null, 2)}\n`);
   return { record, provenancePath, plannedFiles };
 }
 

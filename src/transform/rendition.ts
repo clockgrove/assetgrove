@@ -3,6 +3,7 @@
  * calls or target activation. An audio recipe ending in `encode` makes an Ogg Vorbis rendition,
  * which carries the AI mark as Vorbis comments and a C2PA sidecar manifest (docs/PRD-audio.md).
  */
+import { declarer, portablePaths } from "../machine-identity.ts";
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { transformAudioFiles } from "../audio/run.ts";
@@ -238,7 +239,7 @@ export async function buildRendition(options: RenditionOptions) {
     throw new InputError("source SHA-256 changed during planning");
   for (const output of plan.record.outputs) requireDeclared(output.digitalSourceType);
   if (options.digitalSourceType === undefined) delete plan.record.sourceDeclaration;
-  else plan.record.sourceDeclaration = sourceDeclaration(options.digitalSourceType);
+  else plan.record.sourceDeclaration = sourceDeclaration(options.digitalSourceType, declarer());
   const markedModels = readMarkedModels(sourceBytes, sniffMediaType(sourceBytes));
   const models = markedModels
     ?.split(";")
@@ -398,7 +399,10 @@ export async function buildRendition(options: RenditionOptions) {
     // A sidecar is replaced when it no longer held for these bytes; `sidecarCredentialed` kept it
     // otherwise, so an unchanged rendition keeps its bytes.
     for (const sidecar of sidecars) await writeFile(sidecar.path, sidecar.bytes!);
-    await writeFile(provenancePath, `${JSON.stringify(record, null, 2)}\n`);
+    await writeFile(
+      provenancePath,
+      `${JSON.stringify(portablePaths(record, directory), null, 2)}\n`,
+    );
   }
   return {
     record,

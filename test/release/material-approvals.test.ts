@@ -217,3 +217,20 @@ test("a material command runs without any key variable, and its output and failu
     else process.env[gateway] = saved;
   }
 });
+
+test("a command run outside its profile's directory runs the approved program and resolves its directories from the profile", {
+  skip: process.platform === "win32",
+}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-material-program-"));
+  const work = await mkdtemp(join(tmpdir(), "assetgrove-material-work-"));
+  // A file named after the program the approved argv shows must not run in its place (#768 review).
+  await writeFile(join(dir, "node"), "#!/bin/sh\necho planted\n", { mode: 0o755 });
+  const ran = await targetCommand(
+    ["node", "-e", "console.log(process.argv[1])", "."],
+    {},
+    dir,
+    work,
+  );
+  assert.equal(ran.argv[0], "node");
+  assert.equal(ran.stdout.trim(), dir, "the PATH's node ran, given the profile's directory");
+});

@@ -15,6 +15,7 @@ import { validateKindProfile, validateKindSpec } from "../kind-schemas.ts";
 import { licenseFields } from "../license.ts";
 import { writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
+import { declarer } from "../machine-identity.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType, sourceDeclaration } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
 import type { OriginRecord } from "../origin.ts";
@@ -121,7 +122,7 @@ export async function importMedia(
   const declaration =
     options.digitalSourceType === undefined
       ? undefined
-      : sourceDeclaration(options.digitalSourceType);
+      : sourceDeclaration(options.digitalSourceType, declarer());
   const digitalSourceType =
     readDigitalSourceType(bytes, mediaType) ??
     declaration?.value ??
