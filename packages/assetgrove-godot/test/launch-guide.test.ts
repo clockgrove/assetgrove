@@ -1,7 +1,7 @@
 /**
  * The launch guide (issue #484, docs/launch-guide.md) with this pack loaded: `init`, the example's
  * profile fragment merged as the guide says (its `godot:sprite-frames` hand-off kept), the guide's
- * LFS step, its install of the pack and the pack's settings as each of its two settings blocks has
+ * LFS step, its npm install line and the pack's settings as each of its two settings blocks has
  * them, and its `extensions setup godot` line run before and after the install. Then `doctor` on
  * that profile, which needs no Godot, and, with Godot 4.7.2 on PATH (CI's setup-godot puts it
  * there), the guide's `stage-source` and `pick` of the human-made mole, which build its
@@ -34,8 +34,6 @@ const NAME = "@clockgrove/assetgrove-godot";
 const { godot: GODOT, skip: SKIP } = findGodot();
 const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
 const example = join(docs, "examples", "launch");
-const packRoot = fileURLToPath(new URL("..", import.meta.url));
-const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const guide = readFileSync(join(docs, "launch-guide.md"), "utf8").replace(/\r\n/g, "\n");
 
 /** The guide's shell lines, continuations joined, each split into words (double quotes kept together). */
@@ -43,7 +41,9 @@ const lines: string[][] = [];
 for (const block of guide.matchAll(/```sh\n([\s\S]*?)```/g))
   for (const line of block[1]!.replace(/\\\n\s*/g, " ").split("\n"))
     if (line.trim() !== "")
-      lines.push([...line.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2]!));
+      lines.push(
+        [...line.replace(/^npx /, "").matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!),
+      );
 
 function guideLine(...words: string[]): string[] {
   const found = lines.filter((line) => words.every((word, i) => line[i] === word));
@@ -170,20 +170,10 @@ before(async () => {
   git("commit", "--quiet", "-m", "the guide's setup");
 });
 
-test("the guide installs this pack's own tarball from the checkout, without fetching core", () => {
-  const manifest = JSON.parse(readFileSync(join(packRoot, "package.json"), "utf8")) as {
-    name: string;
-    version: string;
-  };
-  const tarball = `${manifest.name.replace("@", "").replace("/", "-")}-${manifest.version}.tgz`;
-  const pack = lines.find((line) => line.includes("pack"))!;
-  assert.ok(pack, "the guide has no pack line");
-  assert.equal(pack[pack.indexOf("--dir") + 1], "packages/assetgrove-godot");
-  assert.ok(existsSync(join(repoRoot, "packages", "assetgrove-godot", "package.json")));
-  assert.equal(pack[pack.indexOf("--pack-destination") + 1]!.replace(/\)$/, ""), "$OLDPWD/vendor");
+test("the guide installs core and this pack from npm, saved exactly", () => {
   const install = guideLine("npm", "install");
-  assert.ok(install.includes("--legacy-peer-deps"), "npm would fetch the unpublished core");
-  assert.equal(install.at(-1), `./vendor/${tarball}`);
+  for (const flag of ["-D", "--save-exact", "@clockgrove/assetgrove@<v>", `${NAME}@<v>`])
+    assert.ok(install.includes(flag), `the install line lacks ${flag}`);
 });
 
 test("the guide's setup line refuses before the install and downloads Godot after it", () => {

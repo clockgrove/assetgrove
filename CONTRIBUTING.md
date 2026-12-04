@@ -23,6 +23,21 @@ Search the existing issues first, then open one with the bug or feature form; bl
 - Report the commands you ran and their results.
 - Never include credentials, secrets, personal data or private source in an issue, a pull request or a commit.
 
+## Develop
+
+Node 24 with pnpm ([docs/decisions.md](docs/decisions.md#language-and-tooling)). `corepack enable && pnpm install`, then:
+
+- `pnpm assetgrove …` runs the TypeScript sources directly; `pnpm build` compiles to `dist/` for the package.
+- `pnpm check` runs Biome (format and lint) and the type check; `pnpm format` applies Biome's formatting.
+- `pnpm test` runs the change suite offline with a scripted provider and calls no real model. `pnpm test:release` runs the release files under `test/release/`, and `pnpm test:all` runs both, as the release suite does.
+- `pnpm test:real` runs the opt-in real-provider checks, which skip without a key.
+
+Docs whose commands a test runs:
+
+- [docs/quick-start.md](docs/quick-start.md) is timed on every release from the packed release ([docs/release.md](docs/release.md#the-timed-quick-start)): its shell blocks run in order, as written, and a line ending in `# timed-run: <id>` runs its scripted equivalent in `scripts/quick-start.ts`.
+- The key steps in [docs/keys.md](docs/keys.md), [docs/quick-start.md](docs/quick-start.md) and [docs/testing-hosts.md](docs/testing-hosts.md) carry the ids of `keyRecipe` in `src/keys.ts`, and `test/release/keys.test.ts` checks that they agree.
+- [docs/launch-guide.md](docs/launch-guide.md) runs in `test/release/launch-guide.test.ts` (its `init`, the example's profile merge, its LFS step, `stage-source`, `pick` and `import`, on the files in `docs/examples/launch/`) and in the Godot pack's `test/launch-guide.test.ts`, with the pack loaded.
+
 ## Security
 
 Report a suspected vulnerability privately, as [SECURITY.md](SECURITY.md) describes, never in a public issue or pull request.

@@ -4,24 +4,28 @@ The Godot pack for Assetgrove: Godot builds or imports the hand-off's resources 
 
 The [launch guide](../../docs/launch-guide.md) walks the whole workflow on a synthetic game: generated, hand-drawn and third-party art into a Godot project, with review, provenance, licence records, where data goes and what disclosure cannot promise. The pack is an independent project, not affiliated with or endorsed by the Godot Engine project or the Godot Foundation.
 
-## Extension API
+## Install
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It imports only core's public exports: its types from `@clockgrove/assetgrove/extension` and, in its tests, the pack test kit `@clockgrove/assetgrove/testing` (a temporary project, core's CLI and the conformance suite in `test/conformance.test.ts`). The tests run with `node --conditions=assetgrove-source`, which resolves the linked core to its TypeScript source.
+```sh
+npm install -D @clockgrove/assetgrove-godot@<v>
+```
 
-It declares, as extension `godot`:
+`<v>` is the version on npm, the same as `@clockgrove/assetgrove`. Then list the package under `extensions` in the developer settings and name the Godot it runs:
 
-- the preset `godot:sprite-frames` (scope `families`), supporting strip kinds (`sprite-strip`);
-- the preset `godot:tile-set`, for any tile sheet with a layout and a grid (the tiles pack's sheet model), supporting the tiles pack's kinds (`tiles:terrain`, `tiles:sheet`, `tiles:objects`): another pack's sheet kind is handed off by naming it in the entry's `kinds`;
-- the preset `godot:gltf`, for a `character-3d` asset or any `.glb`, supporting the kinds that declare `media: "model"` (`prop-3d`, `character-3d`): a kind that writes a `.glb` without declaring it is handed off by naming it in the entry's `kinds`;
-- the preset `godot:audio`, for an `sfx`, `ambience` or `music` asset (a WAV master), supporting audio kinds;
-- the tool `godot:engine`, the Godot executable at the pack setting `godot`;
-- a setup, `assetgrove extensions setup godot`;
-- on each of the four presets, the read-only `usage` hook: where the project's scenes and resources use an asset a pick is about to replace ([Usage before a replacement](#usage-before-a-replacement));
-- on each of the four presets, the read-only `doctor` hook: `assetgrove doctor` reports orphan and duplicate UIDs, a tracked `.godot/` cache and text resources stored as LFS objects ([The doctor](#the-doctor)).
+```json
+{
+  "extensions": ["@clockgrove/assetgrove-godot"],
+  "extensionSettings": {
+    "@clockgrove/assetgrove-godot": { "godot": "/opt/godot/Godot_v4.7.2-stable_linux.x86_64" }
+  }
+}
+```
+
+Run the setup once, with `npx assetgrove extensions setup godot`. It uses the binary that setting names; it does not run it, so it reports no `version` for it, and each hand-off's build script fails (`this is Godot …, not the pinned 4.7.2-stable`) unless `Engine.get_version_info()` says 4.7.2-stable. Without one, it downloads Godot 4.7.2 for this system from Godot's GitHub release (Linux x86_64 and arm64, macOS universal, Windows x86_64 and arm64, the console executable on Windows) through core's pinned download, checks it against the SHA512 the pack ships (`src/godot-release.json`, copied from the release's `SHA512-SUMS.txt`), unpacks it under `<stateDir>/models/godot/4.7.2-stable/<system>/` and returns its path under `godot`. Setup writes no settings: put that path in `extensionSettings["@clockgrove/assetgrove-godot"].godot`.
 
 ## One profile for a whole game
 
-Each preset supports the kinds listed above, so one target profile lists all four, and each asset is handed off through the presets for its kind only: a strip to `godot:sprite-frames`, a tile sheet to `godot:tile-set`, a model to `godot:gltf` and a sound to `godot:audio`. An entry may name its own `kinds` instead ([target-profile.md](../../docs/target-profile.md#one-profile-for-a-whole-game)); here `atlas-pack` packs strips and stills onto shared pages but not the tile sheets:
+The pack has four presets, each supporting its own kinds (listed under [Extension API](#extension-api)), so one target profile lists all four, and each asset is handed off through the presets for its kind only: a strip to `godot:sprite-frames`, a tile sheet to `godot:tile-set`, a model to `godot:gltf` and a sound to `godot:audio`. An entry may name its own `kinds` instead ([target-profile.md](../../docs/target-profile.md#one-profile-for-a-whole-game)); here `atlas-pack` packs strips and stills onto shared pages but not the tile sheets:
 
 ```json
 {
@@ -42,22 +46,7 @@ Each preset supports the kinds listed above, so one target profile lists all fou
 }
 ```
 
-A still runs `manifest` and `atlas-pack` alone. A profile that lists only `manifest` beside a Godot preset, and hands it a kind the preset does not support, writes the manifest and warns that the preset did not run. The sections below show each preset's options. `test/one-profile.test.ts` checks which presets this profile runs for each kind, and picks a sound through it with core's `pick`.
-
-## Install
-
-List the package in the developer settings and name the Godot it runs:
-
-```json
-{
-  "extensions": ["@clockgrove/assetgrove-godot"],
-  "extensionSettings": {
-    "@clockgrove/assetgrove-godot": { "godot": "/opt/godot/Godot_v4.7.2-stable_linux.x86_64" }
-  }
-}
-```
-
-`assetgrove extensions setup godot` uses the binary that setting names; it does not run it, so it reports no `version` for it, and each hand-off's build script fails (`this is Godot …, not the pinned 4.7.2-stable`) unless `Engine.get_version_info()` says 4.7.2-stable. Without one, it downloads Godot 4.7.2 for this system from Godot's GitHub release (Linux x86_64 and arm64, macOS universal, Windows x86_64 and arm64, the console executable on Windows) through core's pinned download, checks it against the SHA512 the pack ships (`src/godot-release.json`, copied from the release's `SHA512-SUMS.txt`), unpacks it under `<stateDir>/models/godot/4.7.2-stable/<system>/` and returns its path under `godot`. Setup writes no settings: put that path in `extensionSettings["@clockgrove/assetgrove-godot"].godot`.
+A still runs `manifest` and `atlas-pack` alone. A profile that lists only `manifest` beside a Godot preset, and hands it a kind the preset does not support, writes the manifest and warns that the preset did not run. The sections below show each preset's options.
 
 ## The `godot:sprite-frames` preset
 
@@ -246,7 +235,7 @@ One hand-off of an `sfx`, `ambience` or `music` version, whose media is a WAV ma
 
 ## Usage before a replacement
 
-Before a person confirms a `pick` that replaces an asset's current version, core asks each preset of the profile for its usage of that asset and lists it in the confirmation: the TTY or MCP form, the exit 8 `confirmation_required` record and `assetgrove confirm` show it under `details.usage` and in the summary. The three Godot presets answer with one scan of the preset's `project`, which needs no Godot:
+Before a person confirms a `pick` that replaces an asset's current version, core asks each preset of the profile for its usage of that asset and lists it in the confirmation: the TTY or MCP form, the exit 8 `confirmation_required` record and `npx assetgrove confirm` show it under `details.usage` and in the summary. The four Godot presets answer with one scan of the preset's `project`, which needs no Godot:
 
 - **The asset.** Its `res://` path is the media's path inside the project, and its UID is the `uid` under `[remap]` in the media's `.import`, when it has one.
 - **What is read.** Every `.tscn` and `.tres` under the project, outside Godot's `.godot/` folder, as text, and every `.import`, `.uid` sidecar (a script's or shader's, Godot 4.4+) and scene or resource header for the project's UIDs. A reference is the asset's when it names its UID, or its `res://` path with no UID or a UID the project does not know. Godot resolves a UID before a path, so a UID that names another file makes the reference that file's. Both `[ext_resource]` lines and quoted `"res://…"` or `"uid://…"` values count. A path to one of the project's folders resolves, and a `res://file::SubResource` path resolves as its file does. Only direct references are listed: a scene that reaches the asset only through another resource is not.
@@ -255,11 +244,11 @@ Before a person confirms a `pick` that replaces an asset's current version, core
 
 ## The doctor
 
-```
-assetgrove doctor --profile profile.json --target .
+```sh
+npx assetgrove doctor --profile profile.json --target .
 ```
 
-Each of the three presets checks its `project` folder (where `project.godot` is; nothing is reported when it is missing) and core merges identical findings, so a profile with several Godot presets on one project lists each problem once. Every finding has an exact path (and line), what is wrong and a safe correction:
+Each of the four presets checks its `project` folder (where `project.godot` is; nothing is reported when it is missing) and core merges identical findings, so a profile with several Godot presets on one project lists each problem once. Every finding has an exact path (and line), what is wrong and a safe correction:
 
 - **`orphan-uid`**: a `.uid` sidecar or `.import` whose source file is missing (delete it, or move it beside the source if the source was moved, so the UID stays); an `[ext_resource]` in a `.tscn` or `.tres` whose `uid` no file of the project defines, with its line (change it to the UID the file at its `path` really has, remove the attribute so Godot loads by path, or fix the broken path). A source that is a link to a file still counts as present, and a reference to a file whose UID the doctor cannot read (a binary `.res` or `.scn`, an LFS pointer, an unreadable file) is not reported.
 - **`duplicate-uid`**: one UID defined by several `.import`, `.uid`, scene or resource files. Each file after the first (by path) is reported with how to give it a new UID: for a `.import`, remove only its `uid=` line and reimport, so its other import options stay.
@@ -280,23 +269,34 @@ The doctor is read-only and needs no Godot. It reads only the presets' project f
 
 **Install.** Copy the folder into the Godot project as `res://addons/assetgrove_review/` and turn on _Assetgrove Review_ under Project Settings > Plugins. The dock reads two settings:
 
-| Setting                                    | Default          | What                                                                                                                                       |
-| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Editor setting `assetgrove/review/command` | `["assetgrove"]` | The command that runs Assetgrove's CLI, as an argv prefix (for example `["node", "/path/to/assetgrove/dist/cli.js"]`). Kept per developer. |
-| Project setting `assetgrove/review/target` | `res://`         | The Assetgrove target, whose `.assetgrove/runs/` holds the runs: `res://..` when the Godot project is a folder below the Git top level.    |
+| Setting                                    | Default          | What                                                                                                                                                                 |
+| ------------------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor setting `assetgrove/review/command` | `["assetgrove"]` | The command that runs Assetgrove's CLI, as an argv prefix. With Assetgrove installed from npm in the project, set it to `["npx", "assetgrove"]`. Kept per developer. |
+| Project setting `assetgrove/review/target` | `res://`         | The Assetgrove target, whose `.assetgrove/runs/` holds the runs: `res://..` when the Godot project is a folder below the Git top level.                              |
 
 **What it shows.** For each run under `<target>/.assetgrove/runs/`, the candidates of its `run.json`. For the selected candidate it shows its media as a preview, its provenance (route, models, prompt, parameters, cost), its QA reasons and its review state. The state is `picked` when the run's pick named it, else what its `reviews/<candidate>.review.json` says ([Review records](../../docs/library.md#review-records)): `rejected` or `approved` by its latest decision, `changes-requested` while a change request is open, else `pending`. Text from records is shown as plain text, never rendered. The dock reads nothing outside the runs folder, and it reads a candidate's file only when the file is inside its run folder.
 
-**What its buttons run.** Each button asks in the dock's own dialog first. Cancel runs nothing and changes nothing. Confirming in that dialog runs Assetgrove's own command, with its own confirmations, on a worker thread:
+**What its buttons run.** Each button asks in the dock's own dialog first. Cancel runs nothing and changes nothing. Confirming in that dialog runs Assetgrove's own command, with its own confirmations, on a worker thread. `<command>` is the `assetgrove/review/command` setting above:
 
-| Button     | Runs                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------- |
-| Accept     | `assetgrove pick --run <run> --candidate <c> --target <target> --json`                |
-| Reject     | `assetgrove review <run> --candidate <c> --reject <reason> --json`                    |
-| Regenerate | `assetgrove vary --run <run> --candidate <c> --runs <target>/.assetgrove/runs --json` |
+| Button     | Runs                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------ |
+| Accept     | `<command> pick --run <run> --candidate <c> --target <target> --json`                |
+| Reject     | `<command> review <run> --candidate <c> --reject <reason> --json`                    |
+| Regenerate | `<command> vary --run <run> --candidate <c> --runs <target>/.assetgrove/runs --json` |
 
-The dock never confirms or approves anything. When the developer settings or an earlier confirmation do not already cover a pick or a spend, the command exits 8 `confirmation_required` and writes nothing. The dock then shows the request's summary and its `assetgrove confirm <id>` command, with a button that copies it. A person runs that command at a terminal and presses the button again, and the command then completes. When no command is set, or it cannot be run, the dock still shows candidates but runs nothing.
+The dock never confirms or approves anything. When the developer settings or an earlier confirmation do not already cover a pick or a spend, the command exits 8 `confirmation_required` and writes nothing. The dock then shows the request's summary and its `assetgrove confirm <id>` command, with a button that copies it. A person runs that command at a terminal in the project, as `npx assetgrove confirm <id>` when Assetgrove is installed from npm, and presses the button again, and the command then completes. When no command is set, or it cannot be run, the dock still shows candidates but runs nothing.
 
-## Tests
+## Extension API
 
-`pnpm test` runs the conformance suite (with a scripted tool run), setup, the output readers, what `godot:sprite-frames` hands Godot for an existing resource and a reported conflict (`test/sprite-frames-input.test.ts`) and what `godot:tile-set` hands Godot (`test/tile-set-input.test.ts`) anywhere. `test/round-trip.test.ts` covers the round trip with Godot: a re-export keeps the developer's animations, scene, UIDs and `.import` files, and a developer-edited family animation is refused. `test/gltf.test.ts` hands a synthetic skinned `.glb` (built with glTF Transform) off with `godot:gltf`, its `write` and `check` run with a tool runner that does what core's does: two animations imported with both and the options in the new `.import`, a declared animation the file lacks failing and named, a re-hand-off keeping the UID and the existing `.import` byte for byte, a GLB with no declared facts checked against its own, clips shaped without a `name` read from the file, an unskinned GLB handed off, and more meshes than declared failing. `test/audio-input.test.ts` holds what `godot:audio` hands Godot and what its check reports, with a scripted tool run. `test/audio.test.ts` hands an ambience loop and a music loop off as WAV and as Ogg and a variant set's members off with Godot; then Godot imports each delivered file in the project, reads the loop points and tempo back, loads the randomizer with every member, and plays each loop from just before its end until its playback position has wrapped past the boundary. `test/usage.test.ts` scans a fixture project of `.tscn` and `.tres` files for an asset's path and UID references, their locations and the unresolved and unreadable ones, and shows a source edit and a new revision invalidating the cache while the project stays unchanged. `test/usage-preview.test.ts` runs core's `pick` with the pack and reads the usage in its replacement confirmation and in `assetgrove confirm`'s, and shows a second real preview taking an unchanged file from the cache in `<stateDir>/cache/usage/` and reading it again after an edit or a new commit. `test/doctor.test.ts` runs `assetgrove doctor` on a synthetic project with each kind of finding (exact paths, lines and corrections, merged across two presets), a healthy project with none, files outside the project folder left unreported, every file of the target, `.git` included, byte for byte unchanged, and the corrections, applied as written, clearing their findings. `test/texture-filter.test.ts` reads `project.godot` files and checks when the filter warning is given. `test/godot.test.ts` hands strips off to a fixture Godot project through core's CLI, with `import` options that each new strip's `.import` carries and that leave the existing `.import` files byte for byte, and `test/tile-set.test.ts` hands corner-16 atlases off with the tiles pack, built from `packages/assetgrove-tiles` and installed beside this one: a new TileSet from a fixture atlas, a re-hand-off that keeps a developer-added physics layer, custom-data layer, second source and alternative tile, a replaced atlas keeping its UID, a bit Godot cannot hold failing the read-back, a blob-47 sheet reading back in Match Corners and Sides mode, the new atlas's `.import` carrying the `import` options, the filter warning for a pixel-art profile with a Linear project and none with Nearest or a profile that is not pixel art (with `project.godot` left as it was), an existing TileSet whose own terrain sets (a Match Sides set and an unrelated Match Corners set) are kept while the preset adds its own, a re-hand-off whose smaller grid leaves owned tiles outside it refused with a conflict naming each, an animated tile read back with its frame count and frame times, a re-hand-off that adds an animation over earlier tiles or drops one refused until the developer edits the tiles in Godot, an imported sheet's cell labels picked onto a TileSet whose developer drew polygons on physics layer 0 (the labels land on the preset's own layer 1, the developer's polygons are kept, and a re-hand-off without labels clears them), a labelled re-hand-off refused for a developer's polygon on the preset's layer, a custom data layer of another type, or a developer's own `kind` layer, and one finding the preset's stamped layer after a developer inserted a layer before it, a generated `tiles:terrain` sheet's labels, corrected and confirmed by a person at pick, read back from the TileSet, while the same sheet picked without them carries none, and the paint test. The paint test has Godot paint, with `TileMapLayer.set_cells_terrain_connect`, a map holding every neighbour pair Godot's terrain painting can make (every pair whose shared corners agree and each of whose upper corners belongs to a cell that can be all upper; the test enumerates them) and compares `get_cell_atlas_coords` of every cell with the expected map, where a corner is upper exactly where a painted cell touches it. `test/review-dock.test.ts` makes a scratch Godot project that is also an Assetgrove target, with a run staged by the scripted provider (no key). It turns on the review dock beside a test driver plugin and runs the headless editor once per step. The steps: the dock opens and shows a candidate's provenance, preview and `pending` state; cancelling each action runs nothing and leaves every record byte for byte; a reject records the decision and shows `rejected`; an accept stops at exit 8 with its `assetgrove confirm` command and, once a person confirms it, picks and shows `picked`; and a regenerate stops at the spend confirmation, then makes a new run. Every file the dock read is in the runs folder, and a decoy file elsewhere in the project is never read. `test/review-dock-reads.test.ts`, which needs no Godot, holds that list to every read: it scans the addon's GDScript and fails on any file-system read outside the store's helpers that record their path first. When a confirmed request's status shows, it names the button to press again (Refresh only re-reads the runs). These tests need Godot: they run the first Godot 4.7.2 on `PATH` (as `godot`, or by the release's own executable name; on Windows only an `.exe`), which CI's `chickensoft-games/setup-godot` step puts there, and skip with the reason without one. The tests read no environment variable of their own: core allows a fixed list (`test/env-names.test.ts`).
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It imports only core's public exports: its types from `@clockgrove/assetgrove/extension` and, in its tests, the pack test kit `@clockgrove/assetgrove/testing` (a temporary project, core's CLI and the conformance suite in `test/conformance.test.ts`). The tests run with `node --conditions=assetgrove-source`, which resolves the linked core to its TypeScript source.
+
+It declares, as extension `godot`:
+
+- the preset `godot:sprite-frames` (scope `families`), supporting strip kinds (`sprite-strip`);
+- the preset `godot:tile-set`, for any tile sheet with a layout and a grid (the tiles pack's sheet model), supporting the tiles pack's kinds (`tiles:terrain`, `tiles:sheet`, `tiles:objects`): another pack's sheet kind is handed off by naming it in the entry's `kinds`;
+- the preset `godot:gltf`, for a `character-3d` asset or any `.glb`, supporting the kinds that declare `media: "model"` (`prop-3d`, `character-3d`): a kind that writes a `.glb` without declaring it is handed off by naming it in the entry's `kinds`;
+- the preset `godot:audio`, for an `sfx`, `ambience` or `music` asset (a WAV master), supporting audio kinds;
+- the tool `godot:engine`, the Godot executable at the pack setting `godot`;
+- a setup, `npx assetgrove extensions setup godot`;
+- on each of the four presets, the read-only `usage` hook: where the project's scenes and resources use an asset a pick is about to replace ([Usage before a replacement](#usage-before-a-replacement));
+- on each of the four presets, the read-only `doctor` hook: `npx assetgrove doctor` reports orphan and duplicate UIDs, a tracked `.godot/` cache and text resources stored as LFS objects ([The doctor](#the-doctor)).
