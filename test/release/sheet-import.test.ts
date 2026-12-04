@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { access, mkdtemp, mkdir, readFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -1061,4 +1061,109 @@ test("a family that states its frame size and frame time keeps its pixels and ha
     anchor: { x: 12, y: 11 },
     durationMs: 150,
   });
+});
+
+test("a family whose cells are already its stated frame keeps every figure where it was drawn", async () => {
+  const sheet = syntheticSheet({
+    cell: 16,
+    columns: 3,
+    drift: false,
+    families: [{ name: "idle", count: 3, facing: 1, walk: false }],
+  });
+  // Figures that fill their frame, or sit off its bottom centre, as existing art may draw them.
+  const figures: Record<string, (x: number, y: number, h: number) => boolean> = {
+    full: () => true,
+    "L-shaped": (x, y, h) => x < 3 || y >= h - 3,
+    floating: (x, y, h) => x >= 2 && x < 7 && y >= h / 2 - 3 && y < h / 2 + 2,
+  };
+  for (const profile of [pixelArtProfile(), painterlyProfile()]) {
+    for (const [shape, inside] of Object.entries(figures)) {
+      const { importsDir, targetDir } = await dirs();
+      const { record, importDir, grouping } = await importSheet({
+        sheet: sheet.png,
+        sheetPath: "sheets/full.png",
+        tool: "hand",
+        assetId: "mote",
+        profile,
+        importsDir,
+        importId: `imp-${shape}`,
+        digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+      });
+      const first = decodePng(await readFile(join(importDir, record.frames[0]!.file)));
+      const frame = { width: first.width, height: first.height };
+      const cell = createRaster(frame.width, frame.height);
+      for (let y = 0; y < frame.height; y++) {
+        for (let x = 0; x < frame.width; x++) {
+          if (inside(x, y, frame.height)) setPixel(cell, x, y, [0x26, 0x24, 0x2c, 255]);
+        }
+      }
+      for (const f of record.frames) await writeFile(join(importDir, f.file), encodePng(cell));
+      const confirmed: Grouping = {
+        ...grouping,
+        status: "confirmed",
+        families: [{ name: "idle", frames: [1, 2, 3], reason: "idle", frame }],
+      };
+      const { families } = await writeFamilies({ importDir, grouping: confirmed, targetDir });
+      const strip = decodePng(await readFile(families[0]!.result.mediaPath));
+      assert.deepEqual([strip.width, strip.height], [frame.width * 3, frame.height], shape);
+      for (let i = 0; i < 3; i++) {
+        for (let y = 0; y < frame.height; y++) {
+          for (let x = 0; x < frame.width; x++) {
+            assert.equal(
+              getPixel(strip, i * frame.width + x, y)[3]! > 0,
+              inside(x, y, frame.height),
+              `${shape}: frame ${i + 1} pixel ${x},${y}`,
+            );
+          }
+        }
+      }
+    }
+  }
+});
+
+test("a generated sheet's spec frame time, other than the profile's, reaches the written family", async () => {
+  const world = await syntheticWorld();
+  const { importsDir, targetDir } = await dirs();
+  const sheet = syntheticSheet({
+    families: [{ name: "idle", count: 4, facing: 1, walk: false }],
+    columns: 2,
+  });
+  const profile = painterlyProfile();
+  assert.notEqual(profile.frames.durationMs, 150);
+  const spec: AssetSpec = {
+    kind: "sprite-sheet",
+    assetId: "fern",
+    animationFamily: "idle",
+    frames: { count: 4, durationMs: 150 },
+  };
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [{ mediaType: "image/png", bytes: sheet.png }], costUsd: 0.2 }),
+    vision: () => ({
+      text: JSON.stringify({
+        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "one idle cycle" }],
+        unassigned: [],
+      }),
+      costUsd: 0.01,
+    }),
+    motionTemplate: () => ({ answer: { type: "choice", choice: "idle" }, costUsd: 0.001 }),
+  });
+  const { record, importDir, grouping } = await generateSheet({
+    spec,
+    specDir: world.dir,
+    bible: world.bible,
+    bibleDir: world.bibleDir,
+    profile,
+    routes: defaultRoutes,
+    providerName: "scripted",
+    importsDir,
+    provider,
+  });
+  assert.equal(record.durationMs, 150);
+  const { families } = await writeFamilies({
+    importDir,
+    grouping: { ...grouping, status: "confirmed" },
+    targetDir,
+  });
+  const manifest = JSON.parse(await readFile(families[0]!.result.manifestPath, "utf8"));
+  assert.equal(manifest.frames.durationMs, 150);
 });

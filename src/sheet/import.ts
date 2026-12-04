@@ -968,19 +968,33 @@ export async function writeFamilies(
     let result = sharedRegistration;
     let offset = cursor;
     if (sized) {
-      result = runOperation(
-        p.items,
-        {
-          op: "register",
-          params: { frame: sized, anchor: layout.anchor, pins: p.items.map(() => p.pin), scale: 1 },
-        },
-        { style },
+      // A strip whose cells are already its stated frame is kept as drawn; any other is pinned to
+      // the anchor, and kept as drawn instead when the pinning's whole-pixel shift would clip it.
+      const register = (asDrawn: boolean) =>
+        runOperation(
+          p.items,
+          {
+            op: "register",
+            params: {
+              frame: sized,
+              anchor: layout.anchor,
+              pins: p.items.map(() => p.pin),
+              scale: 1,
+              ...(asDrawn && { asDrawn }),
+            },
+          },
+          { style },
+        );
+      const drawn = p.items.reduce((n, i) => n + visiblePixels(i.raster), 0);
+      const kept = (r: ReturnType<typeof register>) =>
+        r.items.reduce((n, i) => n + visiblePixels(i.raster), 0) >= drawn;
+      const cellsAreFrame = p.items.every(
+        (i) => i.raster.width === sized.width && i.raster.height === sized.height,
       );
+      result = register(cellsAreFrame);
+      if (!cellsAreFrame && !kept(result)) result = register(true);
       offset = 0;
-      const lost =
-        p.items.reduce((n, i) => n + visiblePixels(i.raster), 0) >
-        result.items.reduce((n, i) => n + visiblePixels(i.raster), 0);
-      if (lost) {
+      if (!kept(result)) {
         throw new InputError(
           `refused: family "${p.family.name}" does not fit its ${sized.width}x${sized.height} frame at scale 1`,
         );

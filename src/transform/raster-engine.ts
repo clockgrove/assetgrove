@@ -235,6 +235,7 @@ const register: OperationImpl = (items, p) => {
     ...(families !== undefined && { families }),
     ...(pins !== undefined && { pins }),
     ...(p["scale"] !== undefined && { scale: p["scale"] as number }),
+    ...(p["asDrawn"] === true && { asDrawn: true }),
   };
   const registration = registerFrames(
     items.map((i) => i.raster),

@@ -170,6 +170,11 @@ export interface RegisterOptions {
   clamp?: [number, number];
   /** Use this common scale instead of fitting one. */
   scale?: number;
+  /**
+   * Place each figure as drawn at scale 1 (its cell bottom-centred in the frame) instead of pinning
+   * it to the anchor; jitter is then measured against the figures' own median placement.
+   */
+  asDrawn?: boolean;
 }
 
 export interface RegisteredFrame {
