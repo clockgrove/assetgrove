@@ -37,6 +37,26 @@ export function templateSet(tileSize: number): Pixels {
   return templateAtlas(flatTexture(tileSize, LOWER), flatTexture(tileSize, UPPER));
 }
 
+/**
+ * Two textured terrains, `size` square: each pixel of the lower and the upper terrain's colour
+ * moved by up to ±24 per channel, from `seed`.
+ */
+export function texturePair(size: number, seed: number): { lower: Pixels; upper: Pixels } {
+  let state = seed;
+  const next = () => {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    return state / 2 ** 32;
+  };
+  const textured = (rgba: readonly number[]): Pixels => {
+    const image = flatTexture(size, rgba);
+    for (let i = 0; i < image.data.length; i++)
+      if (i % 4 !== 3)
+        image.data[i] = Math.max(0, Math.min(255, image.data[i]! + Math.round(48 * next() - 24)));
+    return image;
+  };
+  return { lower: textured(LOWER), upper: textured(UPPER) };
+}
+
 /** Pixels as candidate media. */
 export function atlasOutput(image: Pixels, tileSize: number): MediaOutput {
   return {
@@ -55,9 +75,15 @@ export function withPixel(image: Pixels, x: number, y: number, rgba: readonly nu
 }
 
 /** The reasons of one of the kind's exact checks on an atlas. */
-export async function checkReasons(name: string, output: MediaOutput, profile: TargetProfile) {
+export async function checkReasons(
+  name: string,
+  output: MediaOutput,
+  profile: TargetProfile,
+  fields: Record<string, unknown> = {},
+) {
   const check = kind.checks?.find((c) => c.name === name) as KindCheck;
-  return check.run!({ spec, profile, bible: sampleBible(), output }, undefined as never);
+  const asked = { ...spec, fields: { ...spec.fields, ...fields } };
+  return check.run!({ spec: asked, profile, bible: sampleBible(), output }, undefined as never);
 }
 
 /**
