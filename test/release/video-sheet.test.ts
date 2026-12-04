@@ -129,7 +129,7 @@ async function videoRun(dir: string, base: string[], clip: Uint8Array, extra: st
 }
 
 test("a frame too large to go inline is sent as JPEG, shrunk until it fits the gateway's limit", () => {
-  // Noise, which no encoding compresses: 1024 px, then 768, 576, ... until the base64 fits.
+  // Noise, which no encoding compresses: 1024 px, then 768, 576, 432, 324, 243 until the base64 fits.
   const big = createRaster(1024, 1024);
   for (let i = 0; i < big.data.length; i++) big.data[i] = (i * 2654435761) >>> 24;
   const bytes = encodePng(big);
@@ -140,7 +140,7 @@ test("a frame too large to go inline is sent as JPEG, shrunk until it fits the g
   );
   assert.equal(sent.mediaType, "image/jpeg");
   assert.ok(Math.ceil(sent.bytes.length / 3) * 4 <= VIDEO_INLINE_LIMIT);
-  assert.deepEqual(sent.encoding, { format: "jpeg", width: 432, height: 432, quality: 90 });
+  assert.deepEqual(sent.encoding, { format: "jpeg", width: 243, height: 243, quality: 90 });
   assert.equal(sent.sha256, hashOf(sent.bytes));
 });
 

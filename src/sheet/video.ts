@@ -65,9 +65,10 @@ export const VIDEO_BACKGROUND: [number, number, number] = [0xe8, 0xe8, 0xe8];
 /**
  * The base64 the frames of one request may take inline, in bytes: the AI Gateway refuses an async
  * video job over 300 KB ("too large to persist", HTTP 413), and the frames go inline, as no hosted
- * URL is at hand. The rest is room for the prompt and options.
+ * URL is at hand. Measured live (2026-12-04): a 160 KB frame was still refused, as the job keeps
+ * the frame more than once; 120 KB leaves room for two copies, the prompt and the options.
  */
-export const VIDEO_INLINE_LIMIT = 280_000;
+export const VIDEO_INLINE_LIMIT = 120_000;
 /** The JPEG quality of a frame too large to go inline as PNG. */
 const SENT_JPEG_QUALITY = 90;
 /** The gutter, in px, between the chosen frames on the sheet handed to the import. */
