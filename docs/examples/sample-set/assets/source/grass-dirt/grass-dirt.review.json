@@ -1,0 +1,12 @@
+{
+"@context": ["http://www.w3.org/ns/anno.jsonld",{"ag":"https://github.com/clockgrove/assetgrove/ns/review#"}],
+"id": "asset://assetgrove-sample-set/grass-dirt/review",
+"type": "AnnotationCollection",
+"ag:format": "assetgrove-review/2",
+"ag:versions": [
+{"sha256":"63159997dfe3b13df100153a7e134c002e354e93b2918e272bb1dcb804d05357","at":"2026-12-04T06:35:31.531Z","candidate":"c1","confirmation":{"digest":"c68bb8df312864e6939ddeaa58f02947d2de76a6898f7046ff5779767e1a7c44","method":"headless","operator":"local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)"},"contentSha256":"7088adc053cd88db7b5a893385a3d062ec389d78c0466eb6c9dd886e3356279c","provenanceSha256":"52e8e32f6c082240182140102e35e8d49998f58036dabb644d78020c57916e8f","run":"r-57c5d8e605d8351d"}
+],
+"first": { "type": "AnnotationPage", "items": [
+{"id":"#be086c141d407939","ag:action":"pick","created":"2026-12-04T06:35:31.531Z","motivation":"moderating","target":{"ag:version":"63159997dfe3b13df100153a7e134c002e354e93b2918e272bb1dcb804d05357","source":"grass-dirt.png"},"type":"Annotation"}
+] }
+}

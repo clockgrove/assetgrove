@@ -1,0 +1,5 @@
+{
+  "kind": "tiles:terrain",
+  "assetId": "grass-dirt",
+  "fields": { "terrains": { "lower": "dirt", "upper": "grass" } }
+}

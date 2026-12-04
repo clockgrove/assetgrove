@@ -1,0 +1,163 @@
+{
+  "format": "assetgrove-target-profile/2",
+  "name": "assetgrove-sample-set",
+  "license": "MIT",
+  "style": {
+    "alpha": {
+      "mode": "binary",
+      "threshold": 128
+    },
+    "color": {
+      "rule": "full"
+    },
+    "edges": "crisp"
+  },
+  "values": {
+    "creator": "Assetgrove sample set"
+  },
+  "frames": {
+    "width": 32,
+    "height": 32,
+    "maxEdge": 1024,
+    "durationMs": 150
+  },
+  "review": {
+    "path": "review.status",
+    "pending": "pending"
+  },
+  "layout": {
+    "media": "assets/source/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+    "manifest": "assets/manifests/{{spec.assetId}}.json"
+  },
+  "manifest": {
+    "assetManifestVersion": 1,
+    "assetId": "{{spec.assetId}}",
+    "kind": "{{spec.kind}}",
+    "animationFamily": "{{spec.animationFamily?}}",
+    "source": {
+      "digitalSourceType": "{{provenance.digitalSourceType}}",
+      "path": "{{output.path}}",
+      "mediaType": "{{output.mediaType}}",
+      "creator": "{{profile.creator}}",
+      "tool": "assetgrove"
+    },
+    "license": "{{profile.license}}",
+    "review": {
+      "status": "pending"
+    },
+    "frames": "{{output.frames?}}",
+    "anchor": "{{output.anchor?}}",
+    "bounds": "{{output.bounds?}}",
+    "layout": "{{output.layout?}}",
+    "grid": "{{output.grid?}}",
+    "terrains": "{{output.terrains?}}",
+    "triangles": "{{output.triangles?}}",
+    "clips": "{{output.clips?}}",
+    "bones": "{{output.bones?}}",
+    "durationS": "{{output.durationS?}}",
+    "sampleRate": "{{output.sampleRate?}}",
+    "channels": "{{output.channels?}}",
+    "loudness": "{{output.loudness?}}",
+    "contentHash": "{{output.sha256}}"
+  },
+  "textures": {
+    "formats": ["png"],
+    "ktx2": {
+      "mode": "uastc",
+      "mipmaps": false,
+      "colorSpace": "srgb",
+      "maxRmse": 8
+    }
+  },
+  "audio": {
+    "loudness": {
+      "target": -23,
+      "tolerance": 1,
+      "truePeakCeiling": -1,
+      "encoderHeadroom": 1
+    }
+  },
+  "kinds": {
+    "tiles:terrain": {
+      "tileSize": 32
+    }
+  },
+  "model3d": {
+    "format": "glb",
+    "units": "m",
+    "forward": "+z",
+    "budgets": {
+      "character": {
+        "triangles": 20000,
+        "textureMaxPx": 2048,
+        "materials": 4,
+        "bones": 80,
+        "lods": 1
+      },
+      "prop": {
+        "triangles": 8000,
+        "textureMaxPx": 2048,
+        "materials": 2,
+        "bones": 0,
+        "lods": 1
+      }
+    },
+    "turntable": {
+      "sizePx": 512
+    }
+  },
+  "handoff": [
+    {
+      "preset": "manifest"
+    },
+    {
+      "preset": "atlas-pack",
+      "kinds": ["sprite-strip"],
+      "options": {
+        "index": "assets/atlas/sprites.json",
+        "maxSize": 2048,
+        "padding": 2,
+        "formats": ["png", "ktx2"]
+      }
+    },
+    {
+      "preset": "godot:sprite-frames",
+      "kinds": ["sprite-strip"],
+      "options": {
+        "project": "",
+        "resource": "assets/godot/{assetId}.tres",
+        "import": {
+          "compress/mode": 0,
+          "mipmaps/generate": false
+        }
+      }
+    },
+    {
+      "preset": "godot:tile-set",
+      "kinds": ["tiles:terrain"],
+      "options": {
+        "project": "",
+        "resource": "assets/godot/{assetId}.tres",
+        "import": {
+          "compress/mode": 0,
+          "mipmaps/generate": false
+        }
+      }
+    },
+    {
+      "preset": "godot:gltf",
+      "kinds": ["prop-3d", "character-3d"],
+      "options": {
+        "project": ""
+      }
+    },
+    {
+      "preset": "godot:audio",
+      "kinds": ["sfx"],
+      "options": {
+        "project": "",
+        "format": "wav"
+      }
+    }
+  ]
+}

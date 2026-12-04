@@ -1,0 +1,8 @@
+{
+  "kind": "still",
+  "assetId": "robot",
+  "subject": "robot",
+  "animationFamily": "reference",
+  "description": "a small friendly two-legged robot standing upright, seen straight from the front, full body from head to feet, arms relaxed at its sides slightly away from the body, legs apart: a boxy slate-grey body, a rounded steel head with one wide blue visor, two simple arms and two short legs with flat feet",
+  "frames": { "width": 512, "height": 512 }
+}

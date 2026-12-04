@@ -1,0 +1,7 @@
+{
+  "kind": "prop-3d",
+  "assetId": "crate",
+  "subject": "crate",
+  "bounds": { "widthM": 0.6, "heightM": 0.6, "depthM": 0.6 },
+  "fields": { "semantic": { "role": "prop", "entity": "sample.crate" } }
+}

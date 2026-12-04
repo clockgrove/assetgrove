@@ -1,0 +1,38 @@
+{
+  "assetManifestVersion": 1,
+  "assetId": "robot",
+  "kind": "character-3d",
+  "source": {
+    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    "path": "assets/source/robot/robot.glb",
+    "mediaType": "model/gltf-binary",
+    "creator": "Assetgrove sample set",
+    "tool": "assetgrove"
+  },
+  "license": "MIT",
+  "review": {
+    "status": "pending"
+  },
+  "bounds": {
+    "min": [
+      -0.37115022500998057,
+      -4.652988552923062e-18,
+      -0.23958778870007694
+    ],
+    "max": [
+      0.37115022501003336,
+      0.9999999999999994,
+      0.2395877887000764
+    ]
+  },
+  "triangles": 19994,
+  "clips": [
+    {
+      "name": "walk",
+      "durationMs": 2366.6666666666665,
+      "loop": true
+    }
+  ],
+  "bones": 41,
+  "contentHash": "f42f1e7998cfeeeb099ed15b13d7435b667292bc8e1bc6c4d723e0f81c899681"
+}

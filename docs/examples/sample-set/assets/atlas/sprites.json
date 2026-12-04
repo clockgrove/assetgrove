@@ -1,0 +1,142 @@
+{
+  "textures": [
+    {
+      "image": "sprites-0.png",
+      "ktx2": "sprites-0.ktx2",
+      "format": "RGBA8888",
+      "size": {
+        "w": 66,
+        "h": 66
+      },
+      "scale": 1,
+      "frames": [
+        {
+          "filename": "ball-bounce_000",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32
+          },
+          "sourceSize": {
+            "w": 32,
+            "h": 32
+          },
+          "duration": 150,
+          "sha256": "ff2c4fe7cdecf1bfa7056744cfa40dac3368b32b10b0ad5934cc7c6abb4713d8"
+        },
+        {
+          "filename": "ball-bounce_001",
+          "frame": {
+            "x": 34,
+            "y": 0,
+            "w": 32,
+            "h": 32
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32
+          },
+          "sourceSize": {
+            "w": 32,
+            "h": 32
+          },
+          "duration": 150,
+          "sha256": "7ae84072b2e928b4e6a5ace2fb15c9123be707296e3fac3845c5a360757de46e"
+        },
+        {
+          "filename": "ball-bounce_002",
+          "frame": {
+            "x": 0,
+            "y": 34,
+            "w": 32,
+            "h": 32
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32
+          },
+          "sourceSize": {
+            "w": 32,
+            "h": 32
+          },
+          "duration": 150,
+          "sha256": "a846484acf9c429d37cf9cdcc4fcafcb0d7aecc9cab0f7bd47f7c6418af641bc"
+        },
+        {
+          "filename": "ball-bounce_003",
+          "frame": {
+            "x": 34,
+            "y": 34,
+            "w": 32,
+            "h": 32
+          },
+          "rotated": false,
+          "trimmed": false,
+          "spriteSourceSize": {
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 32
+          },
+          "sourceSize": {
+            "w": 32,
+            "h": 32
+          },
+          "duration": 150,
+          "sha256": "24a5476515359a6ba6b22de512267c95565ec6d9ba6163ded1b9e5b62ee5e75b"
+        }
+      ],
+      "checksums": {
+        "sprites-0.png": "f66fcbf53fe4221fd8c90e5944647f529edd4d8e04b68818145cd90484cd9b27",
+        "sprites-0.ktx2": "e0a1f453b11d5da588b304554be0f63b7cf7aef4c1005f837610eabc752016a7"
+      }
+    }
+  ],
+  "animations": {
+    "ball-bounce": [
+      "ball-bounce_000",
+      "ball-bounce_001",
+      "ball-bounce_002",
+      "ball-bounce_003"
+    ]
+  },
+  "meta": {
+    "app": "assetgrove",
+    "version": "1.0",
+    "maxSize": 2048,
+    "padding": 2,
+    "sources": {
+      "ball-bounce": {
+        "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+        "models": [
+          "bfl/flux-kontext-pro",
+          "perplexity/pplx-decider-v1.2",
+          "google/gemini-3-flash"
+        ]
+      }
+    },
+    "sprites": {
+      "ball-bounce": {
+        "assetId": "ball",
+        "animationFamily": "bounce"
+      }
+    }
+  }
+}

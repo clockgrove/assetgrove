@@ -1,0 +1,17 @@
+# The example keeps its profiles and bible, which the repository's .gitignore leaves out
+!.assetgrove/
+# Assetgrove output
+.assetgrove/runs/
+.assetgrove/imports/
+.assetgrove/animation/
+# Godot's import cache and what its import of the whole project adds beside the hand-off
+.godot/
+node_modules/
+# The script-made source of the sound; sources/make-chime.py writes it again
+sources/*.wav
+# Files Godot's own import of the whole project writes that no hand-off wrote: the .import of
+# inputs, the WAV master's (godot:audio leaves it to the developer) and a .glb's extracted textures
+refs/*.import
+sources/*.import
+assets/source/chime/chime.wav.import
+assets/source/crate/crate_*

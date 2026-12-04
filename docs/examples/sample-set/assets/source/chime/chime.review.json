@@ -1,0 +1,12 @@
+{
+"@context": ["http://www.w3.org/ns/anno.jsonld",{"ag":"https://github.com/clockgrove/assetgrove/ns/review#"}],
+"id": "asset://assetgrove-sample-set/chime/review",
+"type": "AnnotationCollection",
+"ag:format": "assetgrove-review/2",
+"ag:versions": [
+{"sha256":"cb3f82377d1a5bb4c8ecd62610528927b6d55b879dd429f5834a1392904c8a4d","at":"2026-12-04T05:32:09.806Z","candidate":"c1","confirmation":{"digest":"b0da36da86d395654c11e6ad46c2911b253113f41b3f80fd2baf5ab46c417f72","method":"headless","operator":"local:assetgrove-owner:sample-set (owner's standing instruction 2026-12-03)"},"contentSha256":"dc48779223aca8f50c41018bbae581e5fc508a29266518460ee3455bee6d3d9d","provenanceSha256":"bf3f07ce3ec22df6d63645a28e99c51420ef1ceb93f5e3e92e148dc6944481b7","run":"r-a8dbb6dafb60ab10"}
+],
+"first": { "type": "AnnotationPage", "items": [
+{"id":"#88e5178602649db5","ag:action":"pick","created":"2026-12-04T05:32:09.806Z","motivation":"moderating","target":{"ag:version":"cb3f82377d1a5bb4c8ecd62610528927b6d55b879dd429f5834a1392904c8a4d","source":"chime.wav"},"type":"Annotation"}
+] }
+}

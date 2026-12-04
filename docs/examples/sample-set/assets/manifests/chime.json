@@ -1,0 +1,26 @@
+{
+  "assetManifestVersion": 1,
+  "assetId": "chime",
+  "kind": "sfx",
+  "source": {
+    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+    "path": "assets/source/chime/chime.wav",
+    "mediaType": "audio/wav",
+    "creator": "Assetgrove sample set",
+    "tool": "assetgrove"
+  },
+  "license": "MIT",
+  "review": {
+    "status": "pending"
+  },
+  "frames": 52919,
+  "durationS": 1.1999773242630385,
+  "sampleRate": 44100,
+  "channels": 1,
+  "loudness": {
+    "measure": "momentary-max",
+    "lufs": -23.00000183094156,
+    "truePeak": -13.678914491592968
+  },
+  "contentHash": "cb3f82377d1a5bb4c8ecd62610528927b6d55b879dd429f5834a1392904c8a4d"
+}

@@ -1,0 +1,34 @@
+{
+  "assetManifestVersion": 1,
+  "assetId": "ball",
+  "kind": "sprite-strip",
+  "animationFamily": "bounce",
+  "source": {
+    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+    "path": "assets/source/ball/ball.png",
+    "mediaType": "image/png",
+    "creator": "Assetgrove sample set",
+    "tool": "assetgrove"
+  },
+  "license": "MIT",
+  "review": {
+    "status": "pending"
+  },
+  "frames": {
+    "width": 32,
+    "height": 32,
+    "count": 4,
+    "durationMs": 150
+  },
+  "anchor": {
+    "x": 16,
+    "y": 31
+  },
+  "bounds": {
+    "x": 2,
+    "y": 2,
+    "width": 28,
+    "height": 30
+  },
+  "contentHash": "4c4b3db126541aadcb0acd035c3b37885b5d8a0846417794ed129272c3a15826"
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "sfx",
+  "assetId": "chime",
+  "brief": "a short, soft two-note chime, synthesized by a script",
+  "maxDurationS": 2
+}
