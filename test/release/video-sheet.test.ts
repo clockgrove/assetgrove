@@ -8,12 +8,19 @@ import "../fixtures/env.ts";
 import { approve, approveCommand, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
-import { createRaster, encodePng } from "../../src/image/raster.ts";
+import type { IdentityRecord } from "../../src/identity.ts";
+import { createRaster, decodeImage, encodePng } from "../../src/image/raster.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { ClipError, generateVideoCycle, REFUSED_CLIP_RECORD } from "../../src/sheet/video.ts";
+import type { LoadedReference } from "../../src/types.ts";
 import { cli } from "../../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -66,6 +73,49 @@ async function syntheticClip(dir: string): Promise<Uint8Array> {
   return readFile(out);
 }
 
+const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * Runs generate-sheet --technique video with a scripted provider whose video call answers `clip`
+ * (at $0.21) and logs each request's frames: their hashes, and the last frame's bytes as a file.
+ */
+async function videoRun(dir: string, base: string[], clip: Uint8Array, extra: string[] = []) {
+  const log = join(dir, "video-requests.jsonl");
+  const scriptPath = join(dir, "script.mjs");
+  const encoded = Buffer.from(clip).toString("base64");
+  await writeFile(
+    scriptPath,
+    `import { appendFileSync, writeFileSync } from "node:fs";
+    import { createHash } from "node:crypto";
+    const sha = (b) => createHash("sha256").update(b).digest("hex");
+    export default {
+      image: () => { throw new Error("no image call on the video route"); },
+      video: (request) => {
+        appendFileSync(${JSON.stringify(log)}, JSON.stringify({ first: sha(request.firstFrame.bytes), last: request.lastFrame && sha(request.lastFrame.bytes) }) + "\\n");
+        if (request.lastFrame) writeFileSync(${JSON.stringify(join(dir, "sent-last.png"))}, request.lastFrame.bytes);
+        return { video: { mediaType: "video/mp4", bytes: Uint8Array.from(Buffer.from("${encoded}", "base64")) }, costUsd: 0.21 };
+      },
+      vision: () => ({ text: JSON.stringify({ families: [{ name: "shelter", frames: [1, 2, 3, 4, 5, 6] }] }) }),
+    };`,
+  );
+  writeSettings({ audio: { ffmpeg: executable! } });
+  approve(scriptPath);
+  const { hash, kind, argv } = videoDecodeToolIdentity(executable!, process.cwd());
+  approveCommand({ hash, kind, argv });
+  const r = await cli([
+    "generate-sheet",
+    ...base,
+    ...["--technique", "video", "--imports", join(dir, "imports")],
+    ...["--provider-script", scriptPath, "--json", ...extra],
+  ]);
+  const sent = async () =>
+    (await readFile(log, "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { first: string; last?: string });
+  return { r, sent };
+}
+
 test("generate-sheet --technique video --dry-run prices the video call in place of the sheet", async () => {
   const { base } = await files();
   const r = await cli(["generate-sheet", ...base, "--technique", "video", "--dry-run", "--json"]);
@@ -84,39 +134,41 @@ test("a video cycle is decoded, looped to the spec's frame count and imported wi
   skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
 }, async () => {
   const { world, base } = await files();
-  const clip = Buffer.from(await syntheticClip(world.dir)).toString("base64");
-  const scriptPath = join(world.dir, "script.mjs");
-  await writeFile(
-    scriptPath,
-    `export default {
-      image: () => { throw new Error("no image call on the video route"); },
-      video: () => ({ video: { mediaType: "video/mp4", bytes: Uint8Array.from(Buffer.from("${clip}", "base64")) }, costUsd: 0.21 }),
-      vision: () => ({ text: JSON.stringify({ families: [{ name: "shelter", frames: [1, 2, 3, 4, 5, 6] }] }) }),
-    };`,
-  );
-  writeSettings({ audio: { ffmpeg: executable! } });
-  approve(scriptPath);
-  const { hash, kind, argv } = videoDecodeToolIdentity(executable!, process.cwd());
-  approveCommand({ hash, kind, argv });
-  const r = await cli([
-    "generate-sheet",
-    ...base,
-    ...["--technique", "video", "--imports", join(world.dir, "imports")],
-    ...["--provider-script", scriptPath, "--json"],
-  ]);
+  const clip = await syntheticClip(world.dir);
+  const { r, sent } = await videoRun(world.dir, base, clip);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
   assert.equal(d.frames.length, shelterSpec.frames!.count);
   const parameters = d.generation.parameters;
   assert.equal(parameters.technique, "video");
-  assert.equal(parameters.cycle.period, 8);
-  assert.equal(parameters.cycle.frames.length, 6);
+  // One period of the 8-frame motion, 6 frames at round(i × 8 / 6), the repeat at 8 not taken.
+  assert.deepEqual(parameters.cycle, {
+    sourceFrames: 24,
+    period: 8,
+    bounded: false,
+    loop: true,
+    seamDistance: parameters.cycle.seamDistance,
+    frames: [0, 1, 3, 4, 5, 7],
+  });
+  // The clip kept beside the import is the one the call returned, and its record names it.
+  const kept = await readFile(join(d.importDir, parameters.video.file));
+  assert.equal(parameters.video.sha256, hashOf(kept));
+  assert.equal(parameters.video.sha256, hashOf(clip));
+  assert.deepEqual(parameters.decode.frames, 24);
+  assert.equal(parameters.decode.name, "ffmpeg");
+  assert.equal(parameters.decode.tool.kind, "tool");
+  assert.equal(parameters.decode.tool.tool, "video:ffmpeg");
+  // The frame sent is the one the call received.
+  const requests = await sent();
+  assert.equal(requests.length, 1);
+  assert.equal(parameters.firstFrame.path, "key-pose.png");
+  assert.equal(parameters.firstFrame.sent.sha256, requests[0]!.first);
+  assert.equal(requests[0]!.last, undefined);
   assert.deepEqual(
-    d.generation.calls.map((c: { operation: string }) => c.operation),
-    ["video"],
+    d.generation.calls.map((c: { operation: string; costUsd: number }) => [c.operation, c.costUsd]),
+    [["video", 0.21]],
   );
-  assert.ok(existsSync(join(d.importDir, parameters.video.file)));
-  assert.ok(d.spentUsd > 0);
+  assert.ok(d.spentUsd >= 0.21);
   // Written as any sheet's frames are: registered, styled and judged by animation QA.
   const grouping = join(world.dir, "confirmed.json");
   await writeFile(
@@ -136,4 +188,108 @@ test("a video cycle is decoded, looped to the spec's frame count and imported wi
   assert.equal(family.animation.frameCount, 6);
   assert.equal(family.animation.template, "shelter");
   assert.ok(existsSync(family.onionPath));
+});
+
+test("--last-frame bounds the clip: the request ends on the flattened frame and the whole clip is the period", {
+  skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
+}, async () => {
+  const { world, base } = await files();
+  const clip = await syntheticClip(world.dir);
+  // A last frame with a transparent margin, which is flattened onto #e8e8e8 before it is sent.
+  const last = createRaster(40, 40);
+  for (let y = 10; y < 30; y++)
+    for (let x = 10; x < 30; x++) last.data.set([48, 80, 128, 255], (y * 40 + x) * 4);
+  const lastPath = join(world.dir, "last.png");
+  await writeFile(lastPath, encodePng(last));
+  const { r, sent } = await videoRun(world.dir, base, clip, ["--last-frame", lastPath]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const parameters = JSON.parse(r.stdout).generation.parameters;
+  const requests = await sent();
+  assert.equal(requests.length, 1);
+  assert.equal(parameters.lastFrame.sha256, hashOf(encodePng(last)));
+  assert.equal(parameters.lastFrame.sent.sha256, requests[0]!.last);
+  const flattened = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
+  assert.deepEqual([...flattened.data.subarray(0, 4)], [0xe8, 0xe8, 0xe8, 255]);
+  assert.deepEqual(
+    [...flattened.data.subarray((20 * 40 + 20) * 4, (20 * 40 + 20) * 4 + 4)],
+    [48, 80, 128, 255],
+  );
+  // Bounded: the clip's last frame is the loop's seam, so the period is the clip less its last frame.
+  assert.equal(parameters.cycle.bounded, true);
+  assert.equal(parameters.cycle.period, 23);
+  assert.deepEqual(parameters.cycle.frames, [0, 4, 8, 12, 15, 19]);
+});
+
+test("without a key pose the clip starts from the identity lock's first reference, and an undecodable paid clip is kept with its record and spend", {
+  skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
+}, async () => {
+  const world = await syntheticWorld();
+  writeSettings({ audio: { ffmpeg: executable! } });
+  const { hash, kind, argv } = videoDecodeToolIdentity(executable!, process.cwd());
+  approveCommand({ hash, kind, argv });
+  const lockRef = createRaster(24, 24);
+  lockRef.data.set([180, 90, 40, 255], (12 * 24 + 12) * 4);
+  const lockBytes = encodePng(lockRef);
+  const reference: LoadedReference = {
+    role: "turnaround",
+    path: "refs/fern-turnaround.png",
+    mediaType: "image/png",
+    bytes: lockBytes,
+    sha256: hashOf(lockBytes),
+  };
+  const provider = new ScriptedProvider({
+    image: () => {
+      throw new Error("no image call on the video route");
+    },
+    vision: () => ({ text: "" }),
+    // Not a video: FFmpeg cannot decode it, after it was paid for.
+    video: () => ({
+      video: { mediaType: "video/mp4", bytes: new Uint8Array([1, 2, 3]) },
+      costUsd: 0.21,
+    }),
+  });
+  const { keyPose: _keyPose, ...spec } = shelterSpec;
+  const importsDir = join(world.dir, "imports");
+  const error = await generateVideoCycle({
+    spec,
+    specDir: world.dir,
+    bible: world.bible,
+    bibleDir: world.bibleDir,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider,
+    importsDir,
+    capUsd: 5,
+    identity: {
+      record: { subject: "fern", version: "fern-1" } as unknown as IdentityRecord,
+      references: [reference],
+      settings: { mode: "off", threshold: 0.5, question: "score" },
+    },
+    decode: { gate: { settings: loadSettings() }, projectDir: process.cwd() },
+  }).then(
+    () => assert.fail("an undecodable clip is refused"),
+    (e: unknown) => e,
+  );
+  // The lock's reference, flattened, is the first frame sent.
+  const video = provider.calls.find((c) => c.kind === "video");
+  assert.ok(video?.kind === "video");
+  const sent = decodeImage(video.request.firstFrame.bytes);
+  assert.deepEqual([...sent.data.subarray(0, 4)], [0xe8, 0xe8, 0xe8, 255]);
+  assert.deepEqual(
+    [...sent.data.subarray((12 * 24 + 12) * 4, (12 * 24 + 12) * 4 + 4)],
+    [180, 90, 40, 255],
+  );
+  assert.equal(video.request.lastFrame, undefined);
+  // The paid clip is kept with its generation record, and the spend is reported.
+  assert.ok(error instanceof ClipError, String(error));
+  assert.match(error.message, /FFmpeg could not decode/);
+  assert.equal(error.spentUsd, 0.21);
+  assert.deepEqual([...(await readFile(error.kept))], [1, 2, 3]);
+  const record = JSON.parse(await readFile(join(dirname(error.kept), REFUSED_CLIP_RECORD), "utf8"));
+  assert.equal(record.costUsd, 0.21);
+  assert.equal(record.generation.parameters.video.sha256, hashOf(new Uint8Array([1, 2, 3])));
+  assert.deepEqual(
+    record.generation.calls.map((c: { operation: string }) => c.operation),
+    ["video"],
+  );
 });

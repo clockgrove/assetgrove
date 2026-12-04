@@ -7,7 +7,7 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { generateSheet, motionLines, planSheet, sheetBrief } from "../sheet/generate.ts";
-import { generateVideoCycle, planVideoCycle } from "../sheet/video.ts";
+import { ClipError, generateVideoCycle, planVideoCycle } from "../sheet/video.ts";
 import { gateOf } from "../confirm/index.ts";
 import { templatesFor } from "../animation/templates.ts";
 import { InputError } from "../errors.ts";
@@ -309,6 +309,14 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
           })
         : await generateSheet(options);
     } catch (error) {
+      // A paid clip gave no frames (undecodable, too short): it failed QA, and is kept.
+      if (error instanceof ClipError)
+        return refusal(
+          "qa_found_nothing",
+          error.message,
+          { spentUsd: error.spentUsd, kept: error.kept },
+          "",
+        );
       // The model drew another number of figures than the spec asks for: the sheet failed QA.
       if (!(error instanceof SliceError)) throw error;
       const fields = {

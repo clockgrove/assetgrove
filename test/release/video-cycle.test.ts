@@ -32,6 +32,17 @@ test("a bounded clip drops its last frame, which is the first pose again", () =>
   assert.equal(choice.seamDistance, 0);
 });
 
+test("a one-shot action takes its frames across the whole clip, its last frame included", () => {
+  // 20 frames of a periodic motion: a loop would stop at the repeat at 8 and drop the end.
+  const choice = chooseCycleFrames(clip(20, 8), 5, { bounded: false, loop: false });
+  assert.equal(choice.loop, false);
+  assert.equal(choice.period, 19);
+  assert.deepEqual(choice.frames, [0, 5, 10, 14, 19]);
+  // Bounded by a last frame that is not the first pose, the last frame is the action's end.
+  const ending = chooseCycleFrames(clip(12, 30), 4, { bounded: true, loop: false });
+  assert.deepEqual(ending.frames, [0, 4, 7, 11]);
+});
+
 test("a count the clip cannot supply is refused", () => {
   assert.throws(() => chooseCycleFrames(clip(5, 4), 5, { bounded: false }), InputError);
 });

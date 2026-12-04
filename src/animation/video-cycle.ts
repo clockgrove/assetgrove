@@ -6,6 +6,8 @@ export interface CycleChoice {
   sourceFrames: number;
   period: number;
   bounded: boolean;
+  /** False for a one-shot action: the frames span the whole clip, its last frame included. */
+  loop: boolean;
   seamDistance: number;
   /** 0-based source indices, ascending. */
   frames: number[];
@@ -47,23 +49,34 @@ function distance(a: Float64Array, b: Float64Array): number {
   return sum / a.length / 255;
 }
 
-/** Picks `count` frames from a decoded clip so that the cycle loops back to its first frame. */
+/**
+ * Picks `count` frames from a decoded clip. A looping cycle loops back to its first frame, which is
+ * not taken twice; a one-shot action (`loop: false`) is taken evenly over the whole clip, from its
+ * first frame to its last.
+ */
 export function chooseCycleFrames(
   frames: Raster[],
   count: number,
-  options: { bounded: boolean },
+  options: { bounded: boolean; loop?: boolean },
 ): CycleChoice {
   const n = frames.length;
+  const loop = options.loop !== false;
   if (!Number.isInteger(count) || count < 2) {
     throw new InputError(`A cycle needs at least 2 frames, got ${count}.`);
   }
-  if (n < count + 1) {
+  const needed = loop ? count + 1 : count;
+  if (n < needed) {
     throw new InputError(
-      `The clip has ${n} frames; a ${count}-frame cycle needs at least ${count + 1}.`,
+      `The clip has ${n} frames; a ${count}-frame ${loop ? "cycle" : "action"} needs at least ${needed}.`,
     );
   }
   const thumbs = frames.map(thumbnail);
   const first = thumbs[0] as Float64Array;
+  if (!loop) {
+    const frames = Array.from({ length: count }, (_, i) => Math.round((i * (n - 1)) / (count - 1)));
+    const seamDistance = distance(first, thumbs[n - 1] as Float64Array);
+    return { sourceFrames: n, period: n - 1, bounded: options.bounded, loop, seamDistance, frames };
+  }
   let period: number;
   let seamDistance: number;
   if (options.bounded) {
@@ -90,7 +103,7 @@ export function chooseCycleFrames(
     seamDistance = d[period] as number;
   }
   const chosen = Array.from({ length: count }, (_, i) => Math.round((i * period) / count));
-  return { sourceFrames: n, period, bounded: options.bounded, seamDistance, frames: chosen };
+  return { sourceFrames: n, period, bounded: options.bounded, loop, seamDistance, frames: chosen };
 }
 
 /** Lays equal-size frames out in reading order on a grid with an opaque background gutter. */

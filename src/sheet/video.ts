@@ -7,8 +7,9 @@
  * generated sheet does: slicing, background removal to the style profile, the grouping proposal,
  * then registration, style and animation QA when the families are written.
  */
-import { writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { chooseCycleFrames, borderColour, joinSheet } from "../animation/video-cycle.ts";
 import { decodeVideo, requireVideoDecodeApproval } from "../animation/video-decode.ts";
 import { templatesFor } from "../animation/templates.ts";
@@ -43,7 +44,13 @@ import {
 import type { Routes } from "../routes.ts";
 import { ledgerFor } from "../spend.ts";
 import { resolveStyle } from "../style.ts";
-import type { AssetSpec, LoadedReference, StyleBible, TargetProfile } from "../types.ts";
+import type {
+  AssetSpec,
+  CallRecord,
+  LoadedReference,
+  StyleBible,
+  TargetProfile,
+} from "../types.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
 import { SliceError } from "./slice.ts";
 import { importGenerated, motionLines, sheetColumns, templateRequest } from "./generate.ts";
@@ -98,16 +105,21 @@ export function buildVideoPrompt(
   grid: FrameGrid,
   bounded: boolean,
   motion: string[] = [],
+  loop = true,
 ): string {
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   return [
     description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
-    `Animate the character in the first frame through a "${spec.animationFamily}" animation cycle, performed in place.`,
+    loop
+      ? `Animate the character in the first frame through a "${spec.animationFamily}" animation cycle, performed in place.`
+      : `Animate the character in the first frame through one "${spec.animationFamily}" action, performed in place, once over the whole clip.`,
     "The same character throughout: identical design, colours, proportions and scale. The whole figure stays in view, uncropped, with the feet on one ground line.",
     bounded
       ? "The clip ends on the given last frame."
-      : "Repeat the cycle steadily so that the character returns to the first frame's pose.",
+      : loop
+        ? "Repeat the cycle steadily so that the character returns to the first frame's pose."
+        : "The action ends in its final pose at the end of the clip; it does not repeat.",
     ...motion,
     `Frames will be cut into ${grid.count}-frame game sprites of ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette readable.`,
     "Static camera: no camera motion, pan, zoom or cut.",
@@ -138,6 +150,56 @@ function videoExtension(mediaType: string): string {
       ? "webm"
       : "mov"
     : "mp4";
+}
+
+/** The record kept beside a paid clip that gave no frames to import. */
+export const REFUSED_CLIP_RECORD = "clip.json";
+
+/**
+ * A paid clip that FFmpeg could not decode, or that holds too few frames for the strip. The clip
+ * and its generation record are kept in the imports directory; `spentUsd` is what the run spent.
+ */
+export class ClipError extends InputError {
+  readonly kept: string;
+  readonly spentUsd: number;
+  constructor(message: string, kept: string, spentUsd: number) {
+    super(message);
+    this.name = "ClipError";
+    this.kept = kept;
+    this.spentUsd = spentUsd;
+  }
+}
+
+async function keepRefusedClip(
+  options: GenerateVideoCycleOptions,
+  bytes: Uint8Array,
+  reason: string,
+  spentUsd: number,
+  generation: { prompt: string; parameters: Record<string, unknown>; calls: CallRecord[] },
+): Promise<ClipError> {
+  const now = options.now?.() ?? new Date();
+  const importDir = resolve(
+    options.importsDir,
+    `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`,
+  );
+  await mkdir(importDir, { recursive: true });
+  const file = (generation.parameters["video"] as { file: string }).file;
+  await writeFile(join(importDir, file), bytes);
+  const record = {
+    createdAt: now.toISOString(),
+    assetId: options.spec.assetId,
+    file,
+    refused: reason,
+    generation,
+    costUsd: generation.calls.reduce((sum, c) => sum + c.costUsd, 0),
+  };
+  await writeFile(join(importDir, REFUSED_CLIP_RECORD), `${JSON.stringify(record, null, 2)}\n`);
+  const kept = join(importDir, file);
+  return new ClipError(
+    `${reason}. The generated clip is kept at ${kept}, with its generation record in ${join(importDir, REFUSED_CLIP_RECORD)}`,
+    kept,
+    spentUsd,
+  );
 }
 
 /**
@@ -205,8 +267,10 @@ export async function generateVideoCycle(
   const choice = await new TemplateChooser(templatesFor(profile), call).choose(
     templateRequest(spec),
   );
+  // A one-shot action, or a family no template describes, is not looped: its frames span the clip.
+  const loop = choice.template?.loop === true;
   const prompt = withNote(
-    buildVideoPrompt(spec, bible, grid, bounded, motionLines(choice.template, options.brief)),
+    buildVideoPrompt(spec, bible, grid, bounded, motionLines(choice.template, options.brief), loop),
     options.note,
   );
   const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
@@ -227,17 +291,31 @@ export async function generateVideoCycle(
   });
   const generationCalls = [...call.records];
   const videoSha = sha256(video.bytes);
-  const decoded = await decodeVideo(
-    video.bytes,
-    `the ${VIDEO_OPERATION} call's clip`,
-    options.decode,
-  );
-  const cycle = chooseCycleFrames(decoded.frames, grid.count, { bounded });
+  const file = `video.${videoExtension(video.mediaType)}`;
+  const videoRecord = {
+    file,
+    sha256: videoSha,
+    mediaType: video.mediaType,
+    durationS: VIDEO_DURATION_S,
+  };
+  let decoded: Awaited<ReturnType<typeof decodeVideo>>;
+  let cycle: ReturnType<typeof chooseCycleFrames>;
+  try {
+    decoded = await decodeVideo(video.bytes, `the ${VIDEO_OPERATION} call's clip`, options.decode);
+    cycle = chooseCycleFrames(decoded.frames, grid.count, { bounded, loop });
+  } catch (error) {
+    if (!(error instanceof InputError)) throw error;
+    // The clip was paid for: keep it and how it was made, as a refused sheet is kept.
+    throw await keepRefusedClip(options, video.bytes, error.message, budget.spentUsd, {
+      prompt,
+      parameters: { technique: "video", animationFamily: spec.animationFamily, video: videoRecord },
+      calls: generationCalls,
+    });
+  }
   const chosen = cycle.frames.map((i) => decoded.frames[i] as Raster);
   const columns = sheetColumns(grid.count);
   const sheet = encodePng(joinSheet(chosen, columns, GUTTER, borderColour(chosen[0] as Raster)));
   const model = routes[VIDEO_OPERATION]!.model;
-  const file = `video.${videoExtension(video.mediaType)}`;
   const ref = (r: LoadedReference) => ({ path: r.path, sha256: r.sha256 });
 
   let result: Awaited<ReturnType<typeof importGenerated>>;
@@ -265,12 +343,7 @@ export async function generateVideoCycle(
           firstFrame: { ...ref(start), sent: ref(frames.first) },
           ...(end !== undefined &&
             frames.last && { lastFrame: { ...ref(end), sent: ref(frames.last) } }),
-          video: {
-            file,
-            sha256: videoSha,
-            mediaType: video.mediaType,
-            durationS: VIDEO_DURATION_S,
-          },
+          video: videoRecord,
           decode: {
             ...decoded.decodedBy,
             ...(decoded.fps !== undefined && { fps: decoded.fps }),

@@ -875,10 +875,12 @@ export const defaultRoutes: Routes = {
   // Audio (docs/PRD-audio.md): Stability's default, served by the Stability adapter.
   [AUDIO_OPERATION]: stableAudio25Route,
   // Image-to-video for animation cycles (#821): a 5 s clip; the estimate is the upper bound at the
-  // pro rate without audio ($0.07/s).
+  // pro rate without audio ($0.07/s). The mode is pinned here and the gateway adapter never asks
+  // for audio, so the request is the one the estimate prices.
   [VIDEO_OPERATION]: {
     model: "klingai/kling-v2.6-i2v",
     estimatedCostUsd: 0.35,
+    providerOptions: { klingai: { mode: "pro" } },
     outputGrant: {
       license: "LicenseRef-klingai-api",
       plan: "api",
