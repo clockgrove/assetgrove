@@ -18,7 +18,7 @@
  */
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { Document, isMap, isSeq, parseDocument } from "yaml";
+import { Document, isMap, isSeq, parseDocument, type YAMLMap, YAMLSeq } from "yaml";
 import { z } from "zod";
 import { InputError } from "../../errors.ts";
 import { decodeImage } from "../../image/raster.ts";
@@ -73,7 +73,8 @@ function pivotOf(anchor: unknown, width: number, height: number): UnitySprite["p
   const { x, y } = record(anchor);
   const ax = typeof x === "number" && Number.isFinite(x) ? x : width / 2;
   const ay = typeof y === "number" && Number.isFinite(y) ? y : height;
-  return { x: ax / width, y: 1 - ay / height };
+  // Unity stores a pivot as a float32: write that value, so its re-serialised text reads back alike.
+  return { x: Math.fround(ax / width), y: Math.fround(1 - ay / height) };
 }
 
 /** The tile sheet's grid: `output.grid`, or for a corner-16 sheet without one its tile size. */
@@ -196,8 +197,9 @@ export function ownedSettings(ctx: PresetContext, options: UnityOptions, sheet: 
   return {
     textureType: 8,
     spriteMode: 2,
-    spritePixelsToUnits:
+    spritePixelsToUnits: Math.fround(
       options.pixelsPerUnit ?? ctx.profile.camera?.pixelsPerUnit ?? UNITY_DEFAULT_PPU,
+    ),
     filterMode: pixelArt ? 0 : 1,
     enableMipMap: 0,
     nPOTScale: 0,
@@ -207,10 +209,24 @@ export function ownedSettings(ctx: PresetContext, options: UnityOptions, sheet: 
   };
 }
 
+/** A number as YAML read it: a safe bigint becomes a number; a wider one (a 64-bit ID) stays. */
 const num = (v: unknown): unknown => {
   if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  if (typeof v === "bigint" && Number.isSafeInteger(Number(v))) return Number(v);
   return v;
 };
+/** JSON of what a `.meta` read, a 64-bit integer as its digits. */
+const json = (v: unknown) =>
+  JSON.stringify(v, (_, x: unknown) => (typeof x === "bigint" ? x.toString() : x));
+/** A float Unity stores as a float32, at that precision. */
+const f32 = (v: unknown): unknown => {
+  const n = num(v);
+  return typeof n === "number" ? Math.fround(n) : n;
+};
+/** A sprite's `internalID`: a non-zero integer, a bigint when beyond 2^53. */
+const isInternalId = (v: unknown): v is number | bigint =>
+  (typeof v === "number" && Number.isSafeInteger(v) && v !== 0) ||
+  (typeof v === "bigint" && v !== 0n);
 
 /** The owned settings as a `.meta`'s `TextureImporter` holds them; a missing one reads undefined. */
 function readOwned(importer: Record<string, unknown>): Record<keyof Owned, unknown> {
@@ -221,7 +237,7 @@ function readOwned(importer: Record<string, unknown>): Record<keyof Owned, unkno
   return {
     textureType: num(importer["textureType"]),
     spriteMode: num(importer["spriteMode"]),
-    spritePixelsToUnits: num(importer["spritePixelsToUnits"]),
+    spritePixelsToUnits: f32(importer["spritePixelsToUnits"]),
     filterMode: num(record(importer["textureSettings"])["filterMode"]),
     enableMipMap: num(record(importer["mipmaps"])["enableMipMap"]),
     nPOTScale: num(importer["nPOTScale"]),
@@ -242,7 +258,7 @@ function readOwned(importer: Record<string, unknown>): Record<keyof Owned, unkno
               height: num(r["height"]),
             },
             alignment: num(record(s)["alignment"]),
-            pivot: { x: num(p["x"]), y: num(p["y"]) },
+            pivot: { x: f32(p["x"]), y: f32(p["y"]) },
           };
         })
       : undefined,
@@ -251,10 +267,15 @@ function readOwned(importer: Record<string, unknown>): Record<keyof Owned, unkno
 
 /** The hash the preset records of its owned settings. */
 const ownedHash = (owned: Record<keyof Owned, unknown>) =>
-  `${RECORD}${sha(JSON.stringify(owned)).toString("hex")}`;
+  `${RECORD}${sha(json(owned)).toString("hex")}`;
+
+interface SpriteIds {
+  internalID: number | bigint;
+  spriteID: string;
+}
 
 /** Unity's YAML of one sprite of the sheet. */
-function spriteEntry(s: UnitySprite, ids: { internalID: number; spriteID: string }) {
+function spriteEntry(s: UnitySprite, ids: SpriteIds) {
   return {
     serializedVersion: 2,
     name: s.name,
@@ -351,9 +372,12 @@ function freshMeta(guid: string): Record<string, unknown> {
 const metaPath = (media: string) => `${media}.meta`;
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
-/** Parses a `.meta`; a file that is not YAML of one mapping is undefined. */
+/**
+ * Parses a `.meta`; a file that is not YAML of one mapping is undefined. Integers are bigints, so
+ * Unity's signed 64-bit IDs round-trip exactly.
+ */
 function parseMeta(text: string): Document | undefined {
-  const doc = parseDocument(text, { uniqueKeys: false });
+  const doc = parseDocument(text, { uniqueKeys: false, intAsBigInt: true });
   return doc.errors.length === 0 && isMap(doc.contents) ? doc : undefined;
 }
 
@@ -370,19 +394,32 @@ export function unityMeta(
   const importer = doc.get("TextureImporter");
   if (!isMap(importer))
     return { text: "", conflicts: [`${metaPath(media)} is not a TextureImporter's .meta`] };
-  const before = readOwned(importer.toJSON() as Record<string, unknown>);
+  const before = readOwned(importer.toJS(doc) as Record<string, unknown>);
   const conflicts: string[] = [];
-  if (existing !== undefined && importer.get("userData") !== ownedHash(before)) {
+  // `userData` is the developer's own field for their editor tools: the preset writes its record
+  // there only when it is empty or holds an earlier record, and refuses rather than replace it.
+  const userData = importer.get("userData");
+  if (
+    existing !== undefined &&
+    userData !== null &&
+    userData !== undefined &&
+    userData !== "" &&
+    !(typeof userData === "string" && userData.startsWith(RECORD))
+  )
+    conflicts.push(
+      `${metaPath(media)}: userData holds the developer's own data, which the preset's record would replace`,
+    );
+  if (existing !== undefined && userData !== ownedHash(before)) {
     const want: Record<string, unknown> = { ...owned };
     for (const key of Object.keys(before) as (keyof Owned)[]) {
       if (key === "sprites") {
-        if (JSON.stringify(before.sprites ?? []) !== JSON.stringify(owned.sprites))
+        if (json(before.sprites ?? []) !== json(owned.sprites))
           conflicts.push(
             `${metaPath(media)}: its sprite sheet (spriteSheet.sprites) was changed since Assetgrove wrote it`,
           );
       } else if (before[key] !== want[key])
         conflicts.push(
-          `${metaPath(media)}: ${key} is ${JSON.stringify(before[key])}, changed since Assetgrove wrote it (it writes ${JSON.stringify(want[key])})`,
+          `${metaPath(media)}: ${key} is ${json(before[key])}, changed since Assetgrove wrote it (it writes ${json(want[key])})`,
         );
     }
   }
@@ -394,22 +431,25 @@ export function unityMeta(
   const sheet = importer.get("spriteSheet");
   const oldSprites = isMap(sheet) ? sheet.get("sprites") : undefined;
   const table = record(
-    isMap(sheet) ? (sheet.toJSON() as Record<string, unknown>)["nameFileIdTable"] : undefined,
+    isMap(sheet) ? (sheet.toJS(doc) as Record<string, unknown>)["nameFileIdTable"] : undefined,
   );
   const kept = new Map<string, { internalID?: unknown; spriteID?: unknown }>();
+  // Each existing sprite entry by name: the preset sets only the keys it owns in it, so the
+  // developer's border, outline, physics shape and other Sprite Editor data stay.
+  const keptNodes = new Map<string, YAMLMap>();
   if (isSeq(oldSprites))
-    for (const entry of oldSprites.toJSON() as unknown[]) {
-      const e = record(entry);
-      if (typeof e["name"] === "string") kept.set(e["name"], e);
+    for (const node of oldSprites.items) {
+      if (!isMap(node)) continue;
+      const e = record(node.toJS(doc));
+      if (typeof e["name"] !== "string") continue;
+      kept.set(e["name"], e);
+      keptNodes.set(e["name"], node);
     }
-  const ids = owned.sprites.map((s) => {
+  const ids = owned.sprites.map((s): SpriteIds => {
     const old = kept.get(s.name);
     const internal = num(old?.internalID ?? table[s.name]);
     return {
-      internalID:
-        typeof internal === "number" && Number.isSafeInteger(internal) && internal !== 0
-          ? internal
-          : spriteInternalId(s.name),
+      internalID: isInternalId(internal) ? internal : spriteInternalId(s.name),
       spriteID:
         typeof old?.spriteID === "string" && /^[0-9a-f]{32}$/.test(old.spriteID)
           ? old.spriteID
@@ -428,7 +468,7 @@ export function unityMeta(
   set(["alphaIsTransparency"], owned.alphaIsTransparency);
   const platforms = importer.get("platformSettings");
   const index = isSeq(platforms)
-    ? (platforms.toJSON() as unknown[]).findIndex(
+    ? (platforms.toJS(doc) as unknown[]).findIndex(
         (p) => record(p)["buildTarget"] === DEFAULT_PLATFORM,
       )
     : -1;
@@ -436,7 +476,7 @@ export function unityMeta(
     set(
       ["platformSettings"],
       [
-        ...(isSeq(platforms) ? (platforms.toJSON() as unknown[]) : []),
+        ...(isSeq(platforms) ? (platforms.toJS(doc) as unknown[]) : []),
         {
           serializedVersion: 3,
           buildTarget: DEFAULT_PLATFORM,
@@ -446,37 +486,61 @@ export function unityMeta(
       ],
     );
   else set(["platformSettings", index, "textureCompression"], owned.textureCompression);
-  set(
-    ["spriteSheet", "sprites"],
-    owned.sprites.map((s, i) => spriteEntry(s, ids[i]!)),
-  );
+  const entries = owned.sprites.map((s, i) => {
+    const fresh = spriteEntry(s, ids[i]!);
+    const node = keptNodes.get(s.name);
+    if (node === undefined) return doc.createNode(fresh);
+    for (const key of ["name", "rect", "alignment", "pivot", "spriteID", "internalID"] as const)
+      node.set(key, doc.createNode(fresh[key]));
+    return node;
+  });
+  const seq = new YAMLSeq();
+  seq.items = entries;
+  importer.setIn(["spriteSheet", "sprites"], seq);
   set(
     ["spriteSheet", "nameFileIdTable"],
     Object.fromEntries(owned.sprites.map((s, i) => [s.name, ids[i]!.internalID])),
   );
-  set(["userData"], ownedHash(readOwned(importer.toJSON() as Record<string, unknown>)));
+  set(["userData"], ownedHash(readOwned(importer.toJS(doc) as Record<string, unknown>)));
   return { text: doc.toString({ indentSeq: false, lineWidth: 0 }), conflicts: [] };
 }
 
+/** What a written `.meta` gets wrong: the key at fault, and the problem the check reports. */
+export interface MetaProblem {
+  key:
+    | "yaml"
+    | "fileFormatVersion"
+    | "guid"
+    | keyof Owned
+    | "userData"
+    | "internalID"
+    | "spriteID"
+    | "nameFileIdTable";
+  problem: string;
+}
+
 /** Problems of a written `.meta` against the sheet and settings it should hold. */
-export function metaProblems(file: string, text: string, owned: Owned): string[] {
+export function metaProblems(file: string, text: string, owned: Owned): MetaProblem[] {
   const doc = parseMeta(text);
-  if (doc === undefined) return [`${file} is not YAML of one mapping`];
-  const meta = doc.toJSON() as Record<string, unknown>;
-  const problems: string[] = [];
-  if (num(meta["fileFormatVersion"]) !== 2) problems.push(`${file} has no fileFormatVersion 2`);
+  if (doc === undefined) return [{ key: "yaml", problem: `${file} is not YAML of one mapping` }];
+  const meta = doc.toJS() as Record<string, unknown>;
+  const problems: MetaProblem[] = [];
+  const add = (key: MetaProblem["key"], problem: string) => problems.push({ key, problem });
+  if (num(meta["fileFormatVersion"]) !== 2)
+    add("fileFormatVersion", `${file} has no fileFormatVersion 2`);
   const guid = meta["guid"];
   if (typeof guid !== "string" || !/^[0-9a-f]{32}$/.test(guid) || /^0+$/.test(guid))
-    problems.push(`${file} has no GUID of 32 lowercase hex digits`);
+    add("guid", `${file} has no GUID of 32 lowercase hex digits`);
   const importer = record(meta["TextureImporter"]);
   const got = readOwned(importer);
   for (const key of Object.keys(owned) as (keyof Owned)[])
     if (key !== "sprites" && got[key] !== owned[key])
-      problems.push(`${file} has ${key} ${JSON.stringify(got[key])}, not ${owned[key]}`);
+      add(key, `${file} has ${key} ${json(got[key])}, not ${owned[key]}`);
   if (importer["userData"] !== ownedHash(got))
-    problems.push(`${file} does not record its settings' hash in userData`);
-  if (JSON.stringify(got.sprites) !== JSON.stringify(owned.sprites))
-    problems.push(
+    add("userData", `${file} does not record its settings' hash in userData`);
+  if (json(got.sprites) !== json(owned.sprites))
+    add(
+      "sprites",
       `${file}'s sprites are not the sheet's ${owned.sprites.length}, by name, rect and pivot`,
     );
   const sheet = record(importer["spriteSheet"]);
@@ -487,22 +551,20 @@ export function metaProblems(file: string, text: string, owned: Owned): string[]
   const internal = new Set<unknown>();
   const spriteIds = new Set<unknown>();
   for (const s of sprites) {
+    const name = String(s["name"]);
     const id = num(s["internalID"]);
-    if (typeof id !== "number" || !Number.isSafeInteger(id) || id === 0 || internal.has(id))
-      problems.push(`${file}: sprite ${String(s["name"])} has no unique non-zero internalID`);
+    if (!isInternalId(id) || internal.has(id))
+      add("internalID", `${file}: sprite ${name} has no unique non-zero internalID`);
     internal.add(id);
-    if (
-      typeof s["spriteID"] !== "string" ||
-      !/^[0-9a-f]{32}$/.test(s["spriteID"]) ||
-      spriteIds.has(s["spriteID"])
-    )
-      problems.push(`${file}: sprite ${String(s["name"])} has no unique spriteID of 32 hex digits`);
-    spriteIds.add(s["spriteID"]);
-    if (num(table[String(s["name"])]) !== id)
-      problems.push(`${file}: nameFileIdTable does not map ${String(s["name"])} to its internalID`);
+    const spriteId = s["spriteID"];
+    if (typeof spriteId !== "string" || !/^[0-9a-f]{32}$/.test(spriteId) || spriteIds.has(spriteId))
+      add("spriteID", `${file}: sprite ${name} has no unique spriteID of 32 hex digits`);
+    spriteIds.add(spriteId);
+    if (num(table[name]) !== id)
+      add("nameFileIdTable", `${file}: nameFileIdTable does not map ${name} to its internalID`);
   }
   if (Object.keys(table).length !== sprites.length)
-    problems.push(`${file}: nameFileIdTable names other sprites than spriteSheet.sprites`);
+    add("nameFileIdTable", `${file}: nameFileIdTable names other sprites than spriteSheet.sprites`);
   return problems;
 }
 
@@ -550,7 +612,9 @@ async function check(
   const file = metaPath(sheet.media);
   const bytes = await read(file);
   if (bytes === undefined) return [`${file} is missing`];
-  return metaProblems(file, decode(bytes), ownedSettings(ctx, options, sheet));
+  return metaProblems(file, decode(bytes), ownedSettings(ctx, options, sheet)).map(
+    (p) => p.problem,
+  );
 }
 
 /** The glTFast and project-layout warnings. */

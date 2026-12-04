@@ -183,16 +183,65 @@ test("the check refuses a .meta whose GUID or sprite IDs are broken", async () =
     })),
   };
   assert.deepEqual(metaProblems(META, text, owned), []);
-  const id = doc.TextureImporter.spriteSheet.sprites[1].internalID;
-  const broken = text
-    .replace(/guid: [0-9a-f]{32}/, "guid: 1234")
-    .replace(
-      `internalID: ${id}\n`,
-      `internalID: ${doc.TextureImporter.spriteSheet.sprites[0].internalID}\n`,
-    );
-  const problems = metaProblems(META, broken, owned);
-  assert.ok(problems.some((p) => p.includes("GUID")));
-  assert.ok(problems.some((p) => p.includes("internalID")));
+  const sprites: Doc[] = doc.TextureImporter.spriteSheet.sprites;
+  const keys = (t: string) => metaProblems(META, t, owned).map((p) => p.key);
+  assert.deepEqual(keys(text.replace(/guid: [0-9a-f]{32}/, "guid: 1234")), ["guid"]);
+  const twice = text.replace(
+    `spriteID: ${sprites[1].spriteID}`,
+    `spriteID: ${sprites[0].spriteID}`,
+  );
+  assert.deepEqual(keys(twice), ["spriteID"]);
+});
+
+/** Hands off a 4-frame strip, edits its .meta with `edit`, then hands off `count` frames. */
+async function rehandoff(edit: (text: string) => string, count = 6) {
+  const dir = await target();
+  await writeToTarget(handoff(dir, { width: 64, height: 8 }, strip(4)));
+  await writeFile(join(dir, META), edit(await readFile(join(dir, META), "utf8")));
+  await writeToTarget(handoff(dir, { width: count * 16, height: 8 }, strip(count)));
+  return readFile(join(dir, META), "utf8");
+}
+
+test("a re-hand-off keeps a sprite's Sprite Editor data", async () => {
+  const text = await rehandoff((t) =>
+    t.replace("      border:\n        x: 0", "      border:\n        x: 3"),
+  );
+  assert.equal(parse(text).TextureImporter.spriteSheet.sprites[0].border.x, 3);
+});
+
+test("a re-hand-off keeps 64-bit IDs exactly", async () => {
+  const wide = "-1284718393412879713";
+  const text = await rehandoff((t) =>
+    t
+      .replace("internalIDToNameTable: []", `internalIDToNameTable:\n  - first: { 213: ${wide} }`)
+      .replace(/(name: fern_000\n(?:.*\n)*?\s+internalID: )\d+/, `$1${wide}`)
+      .replace(/(fern_000: )\d+/, `$1${wide}`),
+  );
+  const importer = parse(text, { intAsBigInt: true }).TextureImporter;
+  assert.equal(importer.spriteSheet.sprites[0].internalID, BigInt(wide));
+  assert.equal(importer.internalIDToNameTable[0].first[213], BigInt(wide));
+});
+
+test("a re-hand-off refuses to replace the developer's own userData", async () => {
+  await assert.rejects(
+    rehandoff((t) => t.replace(/userData: .*/, "userData: my-tool-data"), 4),
+    (e: unknown) =>
+      e instanceof HandoffCheckError &&
+      e.problems.length === 1 &&
+      e.problems[0]!.problem.startsWith("conflict:"),
+  );
+});
+
+test("a pivot Unity re-serialises as a float32 is no conflict", async () => {
+  const tall = (count: number) => ({
+    frames: { width: 16, height: 24, count, durationMs: 120 },
+    anchor: { x: 8, y: 20 },
+  });
+  const dir = await target();
+  await writeToTarget(handoff(dir, { width: 64, height: 24 }, tall(4)));
+  const text = await readFile(join(dir, META), "utf8");
+  await writeFile(join(dir, META), text.replace(/y: 0\.16666\d+/g, "y: 0.16666667"));
+  await writeToTarget(handoff(dir, { width: 64, height: 24 }, tall(4)));
 });
 
 test("a model writes nothing and warns when the Unity project lacks glTFast", async () => {
