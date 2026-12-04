@@ -6,8 +6,12 @@
  * A cell's mask is the upper terrain's weight at each pixel. It is interpolated bilinearly, piece by
  * piece, over a 3 × 3 grid of control values (the corners, the side midpoints and the centre of the
  * tile, each 0 for the lower terrain and 1 for the upper), so the values along a side depend only on
- * that side's three control values: tiles that share a side's labels share that edge, and a tile
- * placed by its labels continues its neighbour. The transition style then shapes the weight.
+ * that side's three control values. In the corner layouts (corner-16, corner-16-2x2) and blob-47
+ * those are the side's own labels (for blob-47 its two corner bits and its side bit), so tiles that
+ * share them share that edge, and a tile placed by its labels continues its neighbour. side-16 is
+ * the exception: a corner there is upper only when both of its sides are, so a side's edge also
+ * depends on the two sides beside it, and edges with the same side label differ at concave corners
+ * (8 px, `hard`, label 1: `LLUUUULL` to `UUUUUUUU`). The transition style then shapes the weight.
  */
 
 import type { AutotileMode, AutotileTile, Pixels, SheetGrid } from "./sheet.ts";
