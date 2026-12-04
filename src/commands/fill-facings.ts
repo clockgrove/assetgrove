@@ -17,6 +17,8 @@ import { InputError } from "../errors.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
 import { lockFor, loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { libraryConfig } from "../library/write.ts";
+import { subjectReferencePaths } from "../search/near-match.ts";
+import { chooseStyleReferences, fileHashes } from "../style-references.ts";
 import { checkSpecValues } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { sharedTexts, sha256, frameGrid, subjectOf, withSharedText } from "../request.ts";
@@ -39,7 +41,7 @@ import {
   specReads,
   styleBibleReads,
 } from "../runs/plan.ts";
-import { dryRunOutcome, refusal, usd } from "./result.ts";
+import { dryRunOutcome, formatStyleReferences, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 
@@ -142,11 +144,26 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const family = directionSpecs[0]?.animationFamily;
   const known = family ? knownTemplate(family, templates, spec.value.template) : undefined;
   const motionTemplates = known ? [known.template] : templates;
+  // Each generated facing is a new sheet image, so it takes the style references chosen once here.
+  const queryPaths = await subjectReferencePaths(spec, lockBible, bible);
+  const choice = await chooseStyleReferences({
+    bible: bible.value,
+    bibleDir: bible.dir,
+    spec: spec.value,
+    operations: directionSpecs.length > 0 ? ["sheet"] : [],
+    routes: routes as unknown as Record<string, Route>,
+    stateDir: ctx.settings.stateDir,
+    queryPaths,
+    ctx,
+    own: await fileHashes(queryPaths),
+  });
   const work = await buildWorkPlan(fillFacingsCommand, args, {
+    ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile", "lockBible"],
     reads: {
       ...styleBibleReads("bible", bible),
+      ...choice.reads,
       ...specReads("spec", spec),
       ...Object.fromEntries(existing.map((e) => [`existing/${e.facing}/${e.assetId}`, e.strip])),
       ...(lock && lockBible !== undefined
@@ -185,6 +202,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     action,
     grid,
     mirrorSources,
+    choice,
   };
 }
 
@@ -316,6 +334,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         ...steps.map((s) => `  ${describe(s)}`),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
+        ...formatStyleReferences(work),
       ].join("\n");
       const outcome = dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
       return { ...outcome, fields: { ...outcome.fields, steps } };
@@ -382,6 +401,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
           provider: p.providers,
           importsDir,
           directions,
+          styleReferences: { operations: ["sheet"], references: p.choice.references },
           ...(ctx.run && { runDir: ctx.run.dir }),
           ...(args.maxHalo !== undefined && {
             matte: { maxHaloFraction: args.maxHalo },

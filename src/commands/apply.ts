@@ -12,7 +12,7 @@ import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import type { AssetSpec } from "../types.ts";
 import type { Routes } from "../routes.ts";
 import type { StyleReferenceChoice } from "../style-references.ts";
-import { applyJobs, applyPlan, planDigest } from "../planning.ts";
+import { applyJobs, applyPlan, planDigest, plannedReferenceHashes } from "../planning.ts";
 import type { GenerationBrief, SavedPlan } from "../planning.ts";
 import { bindingAllows, readConfirmation, writeConfirmation } from "../confirm/records.ts";
 import { sharedTexts, withSharedText } from "../request.ts";
@@ -70,6 +70,7 @@ async function savedPlanStyleReferences(
   let spec: Awaited<ReturnType<typeof readJson<AssetSpec>>>;
   let doc: Awaited<ReturnType<typeof loadBible>>;
   let queryPaths: string[];
+  let own: string[];
   try {
     const saved = JSON.parse(await readFile(planPath, "utf8")) as SavedPlan;
     const specPath = saved.inputs["spec"]?.path;
@@ -78,6 +79,7 @@ async function savedPlanStyleReferences(
     spec = await readJson<AssetSpec>(specPath);
     doc = await loadBible(biblePath);
     queryPaths = await subjectReferencePaths(spec, biblePath);
+    own = await plannedReferenceHashes(doc, spec.value, spec.dir);
   } catch {
     return none;
   }
@@ -92,6 +94,7 @@ async function savedPlanStyleReferences(
     stateDir: ctx.settings.stateDir,
     queryPaths,
     ctx,
+    own,
   });
 }
 

@@ -1,9 +1,10 @@
 import "../fixtures/env.ts";
-import { approveProfile, stateDir } from "../fixtures/env.ts";
+import { approve, approveProfile, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { validateBible, BIBLE_PRESETS } from "../../src/bible.ts";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
@@ -18,8 +19,15 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { chooseStyleReferences } from "../../src/style-references.ts";
 import type { AssetSpec, StyleBible, StyleReference } from "../../src/types.ts";
 import { fixtureLibrary, sha256 } from "../fixtures/library.ts";
-import { drawSubject, scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
+import { cli } from "../../src/testing/cli.ts";
+import {
+  drawSubject,
+  scriptedProvider,
+  syntheticBibleMd,
+  syntheticWorld,
+} from "../fixtures/synthetic.ts";
 
+const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const still = (count: number) => ({
   ...defaultRoutes,
   still: { ...defaultRoutes.still, styleReferences: count },
@@ -60,7 +68,7 @@ test("bible: a styleReferences anchor must be a listed positive anchor and an en
   );
 });
 
-test("choose: a look other than the spec's is excluded, the route's count caps them and a matching kind goes first", async () => {
+test("choose: a look other than the spec's is excluded, the route's count caps them, a matching kind goes first and the call's own are left out before the cut", async () => {
   const w = await syntheticWorld();
   const [a, b, c] = writeRefs(w.bibleDir, 3) as [string, string, string];
   const bible = bibleOf([
@@ -68,14 +76,15 @@ test("choose: a look other than the spec's is excluded, the route's count caps t
     { source: "anchor", ref: b, rights: "own", kind: "still" },
     { source: "anchor", ref: c, rights: "own", look: "other" },
   ]);
-  const choose = (routes: typeof defaultRoutes) =>
+  const choose = (routes: typeof defaultRoutes, own: string[] = [], look?: string) =>
     chooseStyleReferences({
       bible,
       bibleDir: w.bibleDir,
-      spec,
+      spec: { ...spec, ...(look !== undefined && { look }) },
       operations: ["still"],
       routes,
       stateDir,
+      own,
     });
   const two = await choose(still(2));
   assert.equal(two.plan?.matched, 2);
@@ -88,6 +97,18 @@ test("choose: a look other than the spec's is excluded, the route's count caps t
   assert.equal(one.plan?.calls[0]?.sends, 1);
   assert.equal(one.references.length, 1);
   assert.deepEqual(Object.keys(one.reads), ["styleReference/1"]);
+  // An entry already among the call's own references gives its place to the next.
+  const ownB = await choose(still(1), [sha256(readFileSync(join(w.bibleDir, b)))]);
+  assert.deepEqual(
+    ownB.plan?.references.map((r) => r.path),
+    [join(w.bibleDir, a)],
+  );
+  // Strict look: an entry with no look is not sent for a declared look.
+  const other = await choose(still(4), [], "other");
+  assert.deepEqual(
+    other.plan?.references.map((r) => r.path),
+    [join(w.bibleDir, c)],
+  );
 });
 
 test("choose: a route that takes none sends none and is reported unsupported", async () => {
@@ -248,5 +269,44 @@ test("stage: the still call's provenance records the style references it sent", 
   assert.deepEqual(
     sent?.styleReferences?.map((r) => r.sha256),
     references.map((r) => r.sha256),
+  );
+});
+
+test("cli: stage reads the bible's styleReferences, records the choice in its dry run and the still call's provenance", async () => {
+  const w = await syntheticWorld();
+  const [style] = writeRefs(join(w.bibleDir, "anchors"), 1);
+  const anchor = `anchors/${style}`;
+  const bible = await syntheticBibleMd(w, (b) => {
+    b.anchors.positive.push({ path: anchor, role: "style" });
+    b.styleReferences = [{ anchor, rights: "own" }];
+  });
+  const specPath = join(w.dir, "spec.json");
+  const profilePath = join(w.dir, "profile.json");
+  writeFileSync(specPath, JSON.stringify(spec));
+  writeFileSync(profilePath, JSON.stringify(w.profile));
+  approveProfile(w.profile, { targetDir: w.targetDir });
+  const args = ["stage", "--spec", specPath, "--bible", bible, "--profile", profilePath];
+  const flags = [...args, "--runs", w.runsDir, "--candidates", "1"];
+  const dry = await cli([...flags, "--dry-run", "--json"]);
+  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+  const planned = JSON.parse(dry.stdout).styleReferences;
+  const hash = sha256(readFileSync(join(w.bibleDir, anchor)));
+  assert.deepEqual(
+    planned.references.map((r: { sha256: string }) => r.sha256),
+    [hash],
+  );
+  assert.equal(planned.calls[0].sends, 1);
+  const human = await cli([...flags, "--dry-run"]);
+  assert.match(human.stdout, /style references: 1 of 1 \(listed\)/);
+  approve(passingScript);
+  const run = await cli([...flags, "--provider-script", passingScript, "--json"]);
+  assert.equal(run.code, 0, run.stdout + run.stderr);
+  const record = JSON.parse(readFileSync(join(JSON.parse(run.stdout).runDir, "run.json"), "utf8"));
+  const sent = record.candidates[0].provenance.calls.find(
+    (c: { operation: string }) => c.operation === "still",
+  );
+  assert.deepEqual(
+    sent.styleReferences.map((r: { sha256: string }) => r.sha256),
+    [hash],
   );
 });

@@ -10,7 +10,7 @@ import { styleBibleOf } from "../bible-view.ts";
 import type { Route } from "../routes.ts";
 import { chooseStyleReferences } from "../style-references.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
-import { planJobs, savePlan } from "../planning.ts";
+import { planJobs, plannedReferenceHashes, savePlan } from "../planning.ts";
 import type { GenerationBrief, SavedPlan } from "../planning.ts";
 import { planningContext, providerSet, spendLedger } from "../providers/index.ts";
 import {
@@ -82,6 +82,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     stateDir: ctx.settings.stateDir,
     queryPaths,
     ctx,
+    own: strip ? [] : await plannedReferenceHashes(doc, spec.value, spec.dir),
   });
   const reads = {
     ...(await bibleReads("bible", args.bible)),

@@ -1,4 +1,4 @@
-import { chooseStyleReferences } from "../style-references.ts";
+import { chooseStyleReferences, fileHashes } from "../style-references.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { resolve } from "node:path";
 import type { GenerationBrief } from "../planning.ts";
@@ -136,6 +136,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     stateDir: ctx.settings.stateDir,
     queryPaths: styleQuery,
     ctx,
+    own: await fileHashes(styleQuery),
   });
   const work = await buildWorkPlan(generateSheetCommand, args, {
     near,

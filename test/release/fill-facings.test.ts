@@ -155,8 +155,14 @@ test("fill-facings generates each missing direction and imports the west as a mi
   );
 });
 
-test("fill-facings mirrors a direction it generates in the same request, and sends the existing directions as references", async () => {
+test("fill-facings mirrors a direction it generates in the same request, and sends the existing directions and the style references", async () => {
   const { w, args } = await world(["north", "south"]);
+  // A style reference in the bible goes on each generated facing's sheet call.
+  await writeFile(join(w.bibleDir, "style.png"), encodePng(createRaster(16, 16)));
+  await syntheticBibleMd(w, (b) => {
+    b.anchors.positive.push({ path: "style.png", role: "style" });
+    b.styleReferences = [{ anchor: "style.png", rights: "own" }];
+  });
   const log = join(w.dir, "image-calls.jsonl");
   const r = await cli([...args, "--provider-script", await script(w.dir, [png], log), "--json"]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -186,6 +192,7 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
     .map((l) => JSON.parse(l));
   assert.match(call.prompt, /existing direction north, existing direction south/);
   assert.match(call.prompt, /facing east/);
+  assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
 });
 
 test("fill-facings lists a direction whose sheet does not slice as failed with its spend, runs the others and exits 5", async () => {

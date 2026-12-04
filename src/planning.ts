@@ -2011,6 +2011,15 @@ function familyOf(model: string): string {
   return model.split("/").at(-1) ?? model;
 }
 
+/** The sha256 of each reference a planned call sends as its own, for the style-reference choice. */
+export async function plannedReferenceHashes(
+  doc: BibleDocument,
+  spec: AssetSpec,
+  specDir: string,
+): Promise<string[]> {
+  return (await referencesFor(doc, spec, specDir)).references.map((r) => r.sha256);
+}
+
 async function referencesFor(
   doc: BibleDocument,
   spec: AssetSpec,

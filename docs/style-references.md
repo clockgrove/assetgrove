@@ -16,13 +16,13 @@ styleReferences:
   - { asset: hero-idle, rights: own, kind: character }
 ```
 
-| Field    | Required | Meaning                                                                                                                   |
-| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `anchor` | one of   | The path of a positive anchor, as written in `anchors.positive`.                                                          |
-| `asset`  | one of   | A library asset id, as on its card.                                                                                       |
-| `rights` | yes      | `own` (the art is the developer's) or `licensed` (licensed for use as a generation reference).                            |
-| `kind`   | no       | An asset kind such as `still`, or a subject kind: `character`, `prop`, `structure`.                                       |
-| `look`   | no       | A declared look. The entry is sent only for assets of that look. An anchor's own `look` applies when the entry sets none. |
+| Field    | Required | Meaning                                                                                                                                                               |
+| -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anchor` | one of   | The path of a positive anchor, as written in `anchors.positive`.                                                                                                      |
+| `asset`  | one of   | A library asset id, as on its card.                                                                                                                                   |
+| `rights` | yes      | `own` (the art is the developer's) or `licensed` (licensed for use as a generation reference).                                                                        |
+| `kind`   | no       | An asset kind such as `still`, or a subject kind: `character`, `prop`, `structure`.                                                                                   |
+| `look`   | no       | A declared look. The entry is sent only for assets of that look; one with no look only for assets with none. An anchor's own `look` applies when the entry sets none. |
 
 `bible describe` validates the list. The `rights` mark is the developer's statement; Assetgrove does not check it.
 
@@ -38,11 +38,11 @@ A refusal exits 2 `invalid_input` at the plan step, before any spend.
 
 ## What is sent and how many
 
-Every new-image generation takes them: `stage` of a `still` (and of any pack kind whose operation has the `image` role), `generate-sheet`, and `apply` of a plan. They follow the request's own references (subject references, perspective sample, palette swatch). The prompt gets one line saying the images are the game's approved art whose style, not subjects, to match.
+Every new-image generation takes them: `stage` of a `still` (and of any pack kind whose operation has the `image` role), `generate-sheet`, each facing `fill-facings` generates, and `apply` of a plan. They follow the request's own references (subject references, perspective sample, palette swatch). The prompt gets one line saying the images are the game's approved art whose style, not subjects, to match.
 
 These calls do not take them: edits of an existing image (sprite-strip frames from the approved key pose, `request-change`, `vary`, `fix-frame`, look-dev) and turnarounds.
 
-A reference already among the call's own references is sent once. `plan` and `apply` already send every positive anchor of the look, so there only library assets are added.
+An entry already among the request's own references (its subject references and key pose; for `plan` and `apply` also every positive anchor of the look) is left out before the choice is cut to the route's count, so the next entry takes its place and the recorded choice is what is sent. On `plan` and `apply` only library assets are therefore added.
 
 The route field `styleReferences` (integer 0 to 16) says how many the route's model takes per call. The default `still` and `sheet` routes (`openai/gpt-image-2`) take 4. Any other route takes none until settings set it on the route or role:
 
@@ -56,7 +56,7 @@ See [settings.md](settings.md#route-options).
 
 The choice is made per request at the plan step.
 
-1. Entries whose look matches the spec's look (strict).
+1. Entries whose look matches the spec's look (strict: an entry with no look matches only a spec with none), less those already among the request's own references.
 2. Among those, entries whose `kind` matches the spec's kind or its subject's kind come first, entries with no `kind` next, the others last.
 3. When more match than the largest route takes, they are ranked by image search: the search pack's `find` with the subject's first reference image, as for near matches. Without that, they keep the listed order.
 

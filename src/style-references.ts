@@ -13,7 +13,7 @@ import { InputError } from "./errors.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
-import { loadReference, subjectOf } from "./request.ts";
+import { loadReference, sha256, subjectOf } from "./request.ts";
 
 import type { Route } from "./routes.ts";
 import { loadAssets, mediaPath, openProject, projectDir } from "./tree/project.ts";
@@ -69,6 +69,12 @@ export async function chooseStyleReferences(input: {
   queryPaths?: readonly string[];
   /** For the search slot; absent, the listed order. */
   ctx?: RunContext;
+  /**
+   * The sha256 of each reference the request's calls already send as their own (anchors, subject
+   * references, key pose): such an entry is left out before the cut, so the recorded choice is what
+   * the calls send and a library asset takes its place.
+   */
+  own?: readonly string[];
 }): Promise<StyleReferenceChoice> {
   const entries = input.bible.styleReferences ?? [];
   if (entries.length === 0 || input.operations.length === 0) return { references: [], reads: {} };
@@ -143,14 +149,17 @@ export async function chooseStyleReferences(input: {
   }
 
   const look = input.spec.look;
-  const matching = resolved.filter((r) => r.entry.look === undefined || r.entry.look === look);
+  // Strict: an entry with no look goes only to a spec with none, never to a declared look.
+  const matching = resolved.filter((r) => r.entry.look === look);
+  const own = new Set(input.own ?? []);
+  const sendable = matching.filter((r) => !own.has(r.planned.sha256));
   const subjectKind = input.bible.subjects?.[subjectOf(input.spec)]?.kind ?? "character";
   const group = (r: Resolved): number => {
     const kind = r.planned.kind;
     if (kind === undefined) return 1;
     return kind === input.spec.kind || kind === subjectKind ? 0 : 2;
   };
-  const grouped = [0, 1, 2].map((g) => matching.filter((r) => group(r) === g));
+  const grouped = [0, 1, 2].map((g) => sendable.filter((r) => group(r) === g));
 
   const limit = Math.max(
     0,
@@ -162,7 +171,7 @@ export async function chooseStyleReferences(input: {
   const slot = (input.ctx?.extensions ?? CORE_REGISTRY).search;
   const queryPath = input.queryPaths?.[0];
   if (
-    matching.length > limit &&
+    sendable.length > limit &&
     limit > 0 &&
     input.ctx !== undefined &&
     slot?.find !== undefined &&
@@ -216,6 +225,19 @@ export async function chooseStyleReferences(input: {
     references: chosen.map((r) => r.loaded),
     reads: Object.fromEntries(chosen.map((r, i) => [`styleReference/${i + 1}`, r.planned.path])),
   };
+}
+
+/** The sha256 of each file, for `chooseStyleReferences`' `own`; a file that cannot be read is skipped. */
+export async function fileHashes(paths: readonly string[]): Promise<string[]> {
+  const hashes: string[] = [];
+  for (const path of paths) {
+    try {
+      hashes.push(sha256(new Uint8Array(await readFile(path))));
+    } catch {
+      // A missing subject file is the plan step's own refusal, reported where it is loaded.
+    }
+  }
+  return hashes;
 }
 
 function realOf(path: string): string | undefined {

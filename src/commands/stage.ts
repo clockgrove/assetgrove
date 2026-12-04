@@ -18,7 +18,7 @@ import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
 import type { Route } from "../routes.ts";
-import { chooseStyleReferences } from "../style-references.ts";
+import { chooseStyleReferences, fileHashes } from "../style-references.ts";
 import { dryRunOutcome, formatPlan, formatRun, formatStyleReferences, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext, WorkPlan } from "./types.ts";
@@ -110,6 +110,7 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     stateDir: ctx.settings.stateDir,
     queryPaths,
     ctx,
+    own: await fileHashes(queryPaths),
   });
   const work: WorkPlan = await buildWorkPlan(stageCommand, args, {
     near,
