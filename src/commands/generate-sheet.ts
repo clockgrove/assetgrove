@@ -16,6 +16,8 @@ import { SliceError } from "../sheet/slice.ts";
 import { familyHandoffStandIn } from "../sheet/import.ts";
 import { checkSpecValues } from "../paths.ts";
 import type { AssetSpec } from "../types.ts";
+import { loadBible } from "../bible.ts";
+import { loadIdentity } from "../identity.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import { formatImport } from "./import.ts";
 import { dryRunOutcome, refusal, usd } from "./result.ts";
@@ -81,13 +83,17 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : sheetBrief((await readJson<unknown>(args.brief)).value, ctx.settings.promptPolicy.allow);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const lock = await lockFor(
-    lockBible,
-    args.identityMode,
-    spec.value.subject ?? spec.value.assetId,
-    profile.value,
-    routes,
-  );
+  const subject = spec.value.subject ?? spec.value.assetId;
+  const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
+  // The video route starts from the subject's identity lock when the spec gives no first frame,
+  // whatever the scoring mode: an `off` mode turns off the scoring, not the lock.
+  const startLock =
+    video &&
+    spec.value.keyPose === undefined &&
+    args.firstFrame === undefined &&
+    lockBible !== undefined
+      ? (lock ?? (await loadIdentity(await loadBible(lockBible), subject)))
+      : undefined;
   const perCall = [
     ...(video ? planVideoCycle : planSheet)(spec.value, profile.value, routes),
     ...(lock
@@ -128,6 +134,9 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       ...(lock && lockBible !== undefined
         ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
         : {}),
+      ...(startLock && !lock && lockBible !== undefined
+        ? await bibleReads("lockBible", lockBible, [subject])
+        : {}),
       // The recorded threshold decides which candidates enforce mode drops.
       ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
     },
@@ -145,7 +154,20 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     providers,
     candidates: 1,
   });
-  return { spec, bible, profile, brief, providers, routes, capUsd, lock, perCall, work, video };
+  return {
+    spec,
+    bible,
+    profile,
+    brief,
+    providers,
+    routes,
+    capUsd,
+    lock,
+    startLock,
+    perCall,
+    work,
+    video,
+  };
 }
 
 export const generateSheetCommand = defineCommand<GenerateSheetArgs>({
@@ -253,8 +275,20 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
     const ledger = spendLedger(ctx, args.workItem);
-    const { spec, bible, profile, brief, providers, routes, capUsd, lock, perCall, work, video } =
-      await prepare(args, ctx);
+    const {
+      spec,
+      bible,
+      profile,
+      brief,
+      providers,
+      routes,
+      capUsd,
+      lock,
+      startLock,
+      perCall,
+      work,
+      video,
+    } = await prepare(args, ctx);
     if (args.dryRun) {
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
       const plan = {
@@ -305,6 +339,7 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
             // Paths on the command line are the caller's, not the spec folder's.
             ...(args.firstFrame !== undefined && { firstFrame: resolve(args.firstFrame) }),
             ...(args.lastFrame !== undefined && { lastFrame: resolve(args.lastFrame) }),
+            ...(startLock && { lockReferences: startLock.references }),
             decode: { gate: gateOf(ctx), projectDir: process.cwd() },
           })
         : await generateSheet(options);

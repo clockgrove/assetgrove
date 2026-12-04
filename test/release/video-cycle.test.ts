@@ -38,7 +38,10 @@ test("a one-shot action takes its frames across the whole clip, its last frame i
   assert.equal(choice.loop, false);
   assert.equal(choice.period, 19);
   assert.deepEqual(choice.frames, [0, 5, 10, 14, 19]);
-  // Bounded by a last frame that is not the first pose, the last frame is the action's end.
+});
+
+test("a one-shot action bounded by a last frame ends on that frame", () => {
+  // The last frame is not the first pose: it is the action's end, not a loop's seam.
   const ending = chooseCycleFrames(clip(12, 30), 4, { bounded: true, loop: false });
   assert.deepEqual(ending.frames, [0, 4, 7, 11]);
 });

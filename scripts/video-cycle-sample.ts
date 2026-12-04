@@ -35,6 +35,7 @@ import { digestOf } from "../src/confirm/records.ts";
 import { videoDecodeToolIdentity } from "../src/animation/video-decode.ts";
 import { Budget } from "../src/budget.ts";
 import { Caller } from "../src/calls.ts";
+import { currentRunScope, Journal, withRunScope } from "../src/runs/journal.ts";
 import { VercelGateway } from "../src/gateway/vercel.ts";
 import { decodeImage, encodePng } from "../src/image/raster.ts";
 import { defaultRoutes } from "../src/routes.ts";
@@ -180,7 +181,13 @@ async function main(): Promise<void> {
   await withConfirmedSpend(
     { kind: "spend", id: digestOf(request), summary: request.what, details: {}, body: request },
     gate,
-    () => sample(dir, gate, ledger, todo, done),
+    // A journal in the sample's folder: a video job submitted before an interruption (a job stopped
+    // at its deadline, say) is collected on the next invocation instead of paid for again.
+    () =>
+      withRunScope(
+        { ...currentRunScope(), journal: new Journal(join(dir, "run"), "video-cycle-sample") },
+        () => sample(dir, gate, ledger, todo, done),
+      ),
   );
 }
 
@@ -271,11 +278,13 @@ async function sample(
       row["failed"] = family.animation.reasons.filter((r) => !r.passed).map((r) => r.check);
       if (route === "video") row["cycle"] = made.record.generation?.parameters["cycle"];
     } catch (error) {
-      // A refused slice or clip is a strip that failed QA; its spend counts.
+      // Only a refused slice or clip is a strip that failed QA, its spend counted. Any other error
+      // (a provider refusal, the cap, a job stopped at its deadline) is no QA outcome: it stops the
+      // sample without a row, so the next invocation runs that strip again.
+      if (!(error instanceof SliceError || error instanceof ClipError)) throw error;
       row["passed"] = false;
-      row["error"] = (error as Error).message.slice(0, 300);
-      if (error instanceof SliceError || error instanceof ClipError)
-        row["spentUsd"] = error.spentUsd;
+      row["error"] = error.message.slice(0, 300);
+      row["spentUsd"] = error.spentUsd;
     }
     runs.push(row);
     // Each finished strip is kept, so an interrupted sample does not pay for it again.

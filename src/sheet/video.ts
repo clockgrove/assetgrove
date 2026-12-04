@@ -68,6 +68,11 @@ export interface GenerateVideoCycleOptions extends GenerateSheetOptions {
   firstFrame?: string;
   /** The frame the clip ends on, which bounds the motion (in-betweening). */
   lastFrame?: string;
+  /**
+   * The subject's identity-lock references, loaded whatever the identity scoring mode: the first
+   * is the clip's first frame when neither a keyPose nor a firstFrame is given.
+   */
+  lockReferences?: LoadedReference[];
   /** The approval gate the FFmpeg decode runs under, checked before the video is paid for. */
   decode: { gate: ApprovalGate; projectDir: string };
 }
@@ -142,6 +147,10 @@ function flattened(reference: LoadedReference, role: string): LoadedReference {
   }
   const bytes = encodePng(raster);
   return { role, path: reference.path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
+}
+
+function hex(colour: readonly number[]): string {
+  return `#${colour.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function videoExtension(mediaType: string): string {
@@ -249,7 +258,7 @@ export async function generateVideoCycle(
     keyPose[0] ??
     (options.firstFrame !== undefined
       ? await loadReference(options.firstFrame, "first frame", options.specDir)
-      : identity?.references[0]);
+      : (options.lockReferences ?? identity?.references)?.[0]);
   if (start === undefined)
     throw new InputError(
       "the video route starts from a key pose: give the spec a keyPose, give --first-frame, or give a subject with an identity lock",
@@ -267,8 +276,9 @@ export async function generateVideoCycle(
   const choice = await new TemplateChooser(templatesFor(profile), call).choose(
     templateRequest(spec),
   );
-  // A one-shot action, or a family no template describes, is not looped: its frames span the clip.
-  const loop = choice.template?.loop === true;
+  // Only a template with loop: false is a one-shot action, whose frames span the clip; a family
+  // no template describes is a cycle like any animation family, its loop closed.
+  const loop = choice.template?.loop !== false;
   const prompt = withNote(
     buildVideoPrompt(spec, bible, grid, bounded, motionLines(choice.template, options.brief), loop),
     options.note,
@@ -317,6 +327,8 @@ export async function generateVideoCycle(
   const sheet = encodePng(joinSheet(chosen, columns, GUTTER, borderColour(chosen[0] as Raster)));
   const model = routes[VIDEO_OPERATION]!.model;
   const ref = (r: LoadedReference) => ({ path: r.path, sha256: r.sha256 });
+  // The transform between the frame given and the frame sent: composited onto the flat colour, as PNG.
+  const sent = (r: LoadedReference) => ({ ...ref(r), flattenedOnto: hex(VIDEO_BACKGROUND) });
 
   let result: Awaited<ReturnType<typeof importGenerated>>;
   try {
@@ -340,9 +352,9 @@ export async function generateVideoCycle(
           requestedFrames: grid.count,
           columns,
           ...(keyPose[0] && { keyPose: ref(keyPose[0]) }),
-          firstFrame: { ...ref(start), sent: ref(frames.first) },
+          firstFrame: { ...ref(start), sent: sent(frames.first) },
           ...(end !== undefined &&
-            frames.last && { lastFrame: { ...ref(end), sent: ref(frames.last) } }),
+            frames.last && { lastFrame: { ...ref(end), sent: sent(frames.last) } }),
           video: videoRecord,
           decode: {
             ...decoded.decodedBy,
@@ -353,9 +365,7 @@ export async function generateVideoCycle(
           cycle,
           sheet: {
             gutter: GUTTER,
-            background: `#${borderColour(chosen[0] as Raster)
-              .map((c) => c.toString(16).padStart(2, "0"))
-              .join("")}`,
+            background: hex(borderColour(chosen[0] as Raster)),
           },
         },
         calls: generationCalls,

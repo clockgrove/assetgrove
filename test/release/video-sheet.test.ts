@@ -14,13 +14,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
-import type { IdentityRecord } from "../../src/identity.ts";
+import type { ArtBible } from "../../src/bible.ts";
 import { createRaster, decodeImage, encodePng } from "../../src/image/raster.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { ClipError, generateVideoCycle, REFUSED_CLIP_RECORD } from "../../src/sheet/video.ts";
-import type { LoadedReference } from "../../src/types.ts";
+import type { AssetSpec } from "../../src/types.ts";
 import { cli } from "../../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -30,13 +30,13 @@ const found = (process.env["PATH"] ?? "")
   .find((path) => existsSync(path));
 const executable = found === undefined ? undefined : realpathSync(found);
 
-async function files() {
+async function files(assetSpec: AssetSpec = shelterSpec, edit?: (bible: ArtBible) => void) {
   const world = await syntheticWorld();
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   const profile = join(world.dir, "profile.json");
-  await writeFile(spec, JSON.stringify(shelterSpec));
-  await writeStyleBible(bible, world.bible);
+  await writeFile(spec, JSON.stringify(assetSpec));
+  await writeStyleBible(bible, world.bible, edit);
   // A painterly target: soft alpha, full colour, as a video's frames are.
   const manifest = {
     ...(world.profile.manifest as Record<string, unknown>),
@@ -72,6 +72,12 @@ async function syntheticClip(dir: string): Promise<Uint8Array> {
   ]);
   return readFile(out);
 }
+
+/** The animation QA checks write-families judges every written family by, as for a sheet's. */
+const CHECKS = [
+  ...["template", "beats", "ground-contact", "footprint-drift"],
+  ...["silhouette", "loop-seam", "edge-halo"],
+];
 
 const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -169,6 +175,8 @@ test("a video cycle is decoded, looped to the spec's frame count and imported wi
     [["video", 0.21]],
   );
   assert.ok(d.spentUsd >= 0.21);
+  // The contact sheet the person picks from, as a generated sheet's.
+  assert.equal(d.contactSheet, "contact.png");
   // Written as any sheet's frames are: registered, styled and judged by animation QA.
   const grouping = join(world.dir, "confirmed.json");
   await writeFile(
@@ -187,7 +195,22 @@ test("a video cycle is decoded, looped to the spec's frame count and imported wi
   const family = JSON.parse(written.stdout).families[0];
   assert.equal(family.animation.frameCount, 6);
   assert.equal(family.animation.template, "shelter");
+  assert.deepEqual(
+    [...new Set(family.animation.reasons.map((reason: { check: string }) => reason.check))],
+    CHECKS,
+  );
   assert.ok(existsSync(family.onionPath));
+});
+
+test("a family no motion template describes is looped as a cycle", {
+  skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
+}, async () => {
+  const { world, base } = await files({ ...shelterSpec, template: "none" });
+  const { r } = await videoRun(world.dir, base, await syntheticClip(world.dir));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const cycle = JSON.parse(r.stdout).generation.parameters.cycle;
+  assert.equal(cycle.loop, true);
+  assert.deepEqual(cycle.frames, [0, 1, 3, 4, 5, 7]);
 });
 
 test("--last-frame bounds the clip: the request ends on the flattened frame and the whole clip is the period", {
@@ -208,6 +231,7 @@ test("--last-frame bounds the clip: the request ends on the flattened frame and 
   assert.equal(requests.length, 1);
   assert.equal(parameters.lastFrame.sha256, hashOf(encodePng(last)));
   assert.equal(parameters.lastFrame.sent.sha256, requests[0]!.last);
+  assert.equal(parameters.lastFrame.sent.flattenedOnto, "#e8e8e8");
   const flattened = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
   assert.deepEqual([...flattened.data.subarray(0, 4)], [0xe8, 0xe8, 0xe8, 255]);
   assert.deepEqual(
@@ -220,23 +244,33 @@ test("--last-frame bounds the clip: the request ends on the flattened frame and 
   assert.deepEqual(parameters.cycle.frames, [0, 4, 8, 12, 15, 19]);
 });
 
-test("without a key pose the clip starts from the identity lock's first reference, and an undecodable paid clip is kept with its record and spend", {
+test("without a key pose the clip starts from the identity lock's first reference, with identity scoring off", {
+  skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
+}, async () => {
+  const { keyPose: _keyPose, ...spec } = shelterSpec;
+  const { world, base } = await files(spec, (bible) => {
+    bible.identities = {
+      fern: {
+        ...{ version: "fern-1", approved: true, turnaround: "refs/fern-turnaround.png" },
+        ...{ signatureFeatures: ["a dark mask"], proportions: "long", palette: ["#808080"] },
+      },
+    };
+  });
+  const clip = await syntheticClip(world.dir);
+  const { r, sent } = await videoRun(world.dir, base, clip, ["--identity-mode", "off"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const firstFrame = JSON.parse(r.stdout).generation.parameters.firstFrame;
+  assert.equal(firstFrame.path, "refs/fern-turnaround.png");
+  assert.equal(firstFrame.sent.sha256, (await sent())[0]!.first);
+});
+
+test("an undecodable paid clip is kept with its record and spend", {
   skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
 }, async () => {
   const world = await syntheticWorld();
   writeSettings({ audio: { ffmpeg: executable! } });
   const { hash, kind, argv } = videoDecodeToolIdentity(executable!, process.cwd());
   approveCommand({ hash, kind, argv });
-  const lockRef = createRaster(24, 24);
-  lockRef.data.set([180, 90, 40, 255], (12 * 24 + 12) * 4);
-  const lockBytes = encodePng(lockRef);
-  const reference: LoadedReference = {
-    role: "turnaround",
-    path: "refs/fern-turnaround.png",
-    mediaType: "image/png",
-    bytes: lockBytes,
-    sha256: hashOf(lockBytes),
-  };
   const provider = new ScriptedProvider({
     image: () => {
       throw new Error("no image call on the video route");
@@ -248,41 +282,22 @@ test("without a key pose the clip starts from the identity lock's first referenc
       costUsd: 0.21,
     }),
   });
-  const { keyPose: _keyPose, ...spec } = shelterSpec;
-  const importsDir = join(world.dir, "imports");
   const error = await generateVideoCycle({
-    spec,
+    spec: shelterSpec,
     specDir: world.dir,
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
     routes: defaultRoutes,
     provider,
-    importsDir,
+    importsDir: join(world.dir, "imports"),
     capUsd: 5,
-    identity: {
-      record: { subject: "fern", version: "fern-1" } as unknown as IdentityRecord,
-      references: [reference],
-      settings: { mode: "off", threshold: 0.5, question: "score" },
-    },
     decode: { gate: { settings: loadSettings() }, projectDir: process.cwd() },
   }).then(
     () => assert.fail("an undecodable clip is refused"),
     (e: unknown) => e,
   );
-  // The lock's reference, flattened, is the first frame sent.
-  const video = provider.calls.find((c) => c.kind === "video");
-  assert.ok(video?.kind === "video");
-  const sent = decodeImage(video.request.firstFrame.bytes);
-  assert.deepEqual([...sent.data.subarray(0, 4)], [0xe8, 0xe8, 0xe8, 255]);
-  assert.deepEqual(
-    [...sent.data.subarray((12 * 24 + 12) * 4, (12 * 24 + 12) * 4 + 4)],
-    [180, 90, 40, 255],
-  );
-  assert.equal(video.request.lastFrame, undefined);
-  // The paid clip is kept with its generation record, and the spend is reported.
   assert.ok(error instanceof ClipError, String(error));
-  assert.match(error.message, /FFmpeg could not decode/);
   assert.equal(error.spentUsd, 0.21);
   assert.deepEqual([...(await readFile(error.kept))], [1, 2, 3]);
   const record = JSON.parse(await readFile(join(dirname(error.kept), REFUSED_CLIP_RECORD), "utf8"));
