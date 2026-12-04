@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { declarer } from "../machine-identity.ts";
-import { join, resolve } from "node:path";
+import { declarer, portablePaths } from "../machine-identity.ts";
+import { dirname, join, resolve } from "node:path";
 import type { Caller } from "../calls.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -335,7 +335,10 @@ export async function runMaterials(options: {
       await writeFile(
         path,
         JSON.stringify(
-          { ...record, ...licensing, calls: call.records, finishedAt, costUsd },
+          portablePaths(
+            { ...record, ...licensing, calls: call.records, finishedAt, costUsd },
+            dirname(path),
+          ),
           null,
           2,
         ) + "\n",

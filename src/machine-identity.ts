@@ -3,6 +3,7 @@
  * names (#768): records are committed beside the media, often in a public repository.
  */
 import { hostname, userInfo } from "node:os";
+import { isAbsolute, relative, sep } from "node:path";
 import { loadSettings } from "./settings.ts";
 
 /** The declarer a record names: the settings' headless operator, else `human:unknown`. */
@@ -54,4 +55,21 @@ export function holdsMachineIdentity(value: unknown, identity: MachineIdentity):
       ([key, item]) => holdsMachineIdentity(key, identity) || holdsMachineIdentity(item, identity),
     );
   return false;
+}
+
+/**
+ * A record as written beside its files: each absolute `path` value made relative to `dir`, the
+ * record's own directory, so a committed record carries no home path. Relative values are kept.
+ */
+export function portablePaths<T>(value: T, dir: string): T {
+  if (Array.isArray(value)) return value.map((item) => portablePaths(item, dir)) as T;
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      key === "path" && typeof item === "string" && isAbsolute(item)
+        ? relative(dir, item).split(sep).join("/") || "."
+        : portablePaths(item, dir),
+    ]),
+  ) as T;
 }

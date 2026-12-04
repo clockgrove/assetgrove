@@ -63,7 +63,7 @@ test("stage-source and pick write no OS user name, home path or host name; libra
         "--runs",
         join(project.dir, "runs"),
         "--digital-source-type",
-        "algorithmicMedia",
+        "digitalCreation",
       ],
       "--json",
     ]);
@@ -80,15 +80,17 @@ test("stage-source and pick write no OS user name, home path or host name; libra
     assert.equal(picked.code, 0, picked.stdout + picked.stderr);
 
     let provenance: string | undefined;
+    let card: string | undefined;
     for await (const path of files(project.dir)) {
       const bytes = await readFile(path);
       for (const held of [USER, HOME, HOST])
         assert.equal(bytes.includes(held), false, `${path} holds ${held}`);
       if (path.endsWith(".provenance.json") && !path.startsWith(join(project.dir, "runs")))
         provenance ??= path;
+      if (path.endsWith("crate.md")) card = path;
     }
 
-    const check = async () => {
+    const flagged = async () => {
       const r = await cli([
         "library",
         "check",
@@ -98,15 +100,50 @@ test("stage-source and pick write no OS user name, home path or host name; libra
         profile,
         "--json",
       ]);
-      const problems = (JSON.parse(r.stdout)["error"]?.["problems"] ?? []) as { code: string }[];
-      return problems.filter((p) => p.code === "machine_identity").length;
+      const problems = (JSON.parse(r.stdout)["error"]?.["problems"] ?? []) as {
+        code: string;
+        file?: string;
+      }[];
+      return problems.filter((p) => p.code === "machine_identity").map((p) => p.file);
     };
+    const check = async () => (await flagged()).length;
     assert.equal(await check(), 0);
     assert.ok(provenance, "pick wrote a provenance into the target");
     const record = JSON.parse(await readFile(provenance, "utf8"));
+    const kept = record.sourceDeclaration.declaredBy;
     record.sourceDeclaration.declaredBy = USER;
     await writeFile(provenance, JSON.stringify(record));
     assert.equal(await check(), 1);
+    record.sourceDeclaration.declaredBy = `${HOME}/declarer`;
+    await writeFile(provenance, JSON.stringify(record));
+    assert.equal(await check(), 1);
+    record.sourceDeclaration.declaredBy = kept;
+    await writeFile(provenance, JSON.stringify(record));
+    // A card written before #768 holds the name in its evidence, `Declared <type> by <name>`.
+    assert.ok(card, "pick wrote a card into the target");
+    const text = await readFile(card, "utf8");
+    assert.ok(text.includes(` by ${kept}`), text);
+    await writeFile(card, text.replace(` by ${kept}`, ` by ${USER}`));
+    assert.deepEqual(await flagged(), ["crate.md"]);
+  } finally {
+    project.close();
+  }
+});
+
+test("op writes its provenance with paths from the record's directory, not absolute ones", async () => {
+  const project = tempProject();
+  try {
+    const raster = createRaster(4, 4);
+    setPixel(raster, 1, 1, [200, 40, 40, 255]);
+    await writeFile(join(project.dir, "in.png"), encodePng(raster));
+    const out = join(project.dir, "out");
+    const run = await cli(["op", "trim", join(project.dir, "in.png"), "--out", out, "--json"]);
+    assert.equal(run.code, 0, run.stdout + run.stderr);
+    const text = await readFile(join(out, "provenance.json"), "utf8");
+    assert.equal(text.includes(project.dir), false, text);
+    const record = JSON.parse(text);
+    assert.equal(record.sources[0].path, "../in.png");
+    assert.equal(record.outputs[0].path, "in.png");
   } finally {
     project.close();
   }
