@@ -119,7 +119,36 @@ The target profile says which facings every character needs:
 { "animation": { "facings": { "set": "four", "actions": ["idle", "walk"] } } }
 ```
 
-`set` is `four` or `eight`; `actions` lists the actions that need every facing of the set (unset: every action a character has a facing of). A character is a card `subject` with at least one animation family. `library check` reports each facing one lacks as a `facing_missing` problem on its first family's card, with the subject, action and facing in its message, and fails ([library.md](library.md)). Generating a missing direction is separate work.
+`set` is `four` or `eight`; `actions` lists the actions that need every facing of the set (unset: every action a character has a facing of). A character is a card `subject` with at least one animation family. `library check` reports each facing one lacks as a `facing_missing` problem on its first family's card, with the subject, action and facing in its message, and fails ([library.md](library.md)). `fill-facings` fills them (below).
+
+### Filling a direction set
+
+```sh
+pnpm assetgrove fill-facings --target ../my-game --spec fern-walk.json \
+  --bible .assetgrove/art-direction/BIBLE.md --profile profile.json --dry-run
+pnpm assetgrove fill-facings ... # AI_GATEWAY_API_KEY when a direction is generated
+# Review each import's grouping.json, confirm it, then:
+pnpm assetgrove write-families --import .assetgrove/imports/<import> --target ../my-game
+```
+
+One request fills every facing a character lacks for one action. The spec is a sheet spec (`generate-sheet`'s) that names the character (`subject`, else `assetId`), the `action` and the strip (`frames`, and optionally `template` and `gait`); a `facing` it names is ignored, since each direction gets its own. The profile must set `animation.facings`. The command reads the target's library for the character's families of that action, finds the facings of the set it lacks, and fills each one:
+
+- **Mirrored**, by default, when the opposite facing (east and west, the diagonals likewise) exists in the library or is generated in the same request. A library family's strip is flipped horizontally, each frame in place and in the same order, into an import of its own: no model call, nothing spent, the source asset and its sha256 named in the proposed family's reason. A mirror of a direction generated in the same request is a `mirrorOf` family in that direction's grouping. Mirrors never chain. Where both sides are missing, the first in the order `east`, `northeast`, `southeast` (then `west` …) is generated and the other mirrors it.
+- **Generated** when nothing can be mirrored (north and south always are), or when the facing is listed as generated: the spec's `generateFacings`, else the profile's `animation.facings.generate`, for a character that is not symmetric (a sword hand, an eye patch, a one-sided cape). Each listed facing must be one of the set's (exit 2 otherwise). Each generated direction is one sheet through `generate-sheet`'s path, its family `<action>-<facing>`: the prompt states the facing (north is the back view, south the front, east toward the right of the image) and asks that any one-sided feature stay on the same side of the body as in the references, and the references are the identity lock's views followed by the first frame of each direction the library already has, each named `existing direction <facing>`. The sheet is scored against the identity lock as `generate-sheet` scores it (`--lock-bible`, `--identity-mode`).
+
+```json
+{
+  "animation": {
+    "facings": {
+      "set": "eight",
+      "actions": ["walk"],
+      "generate": ["west", "northwest", "southwest"]
+    }
+  }
+}
+```
+
+`--dry-run` lists each facing and how it is filled, and forecasts one sheet per generated direction, spending nothing. A run reserves every sheet against the one cap and the spend ledger. A direction whose sheet does not slice into the spec's frame count is reported as failed with what it spent, the others still run, and the command exits 5. It writes nothing into the target: each direction is an import with a proposed grouping, and a person confirms it and writes it with `write-families`, which runs the strip's checks as for any import.
 
 An engine animation of a faced family is named `<action>_<facing>`, one pattern for every character (`walk_north`, `idle_southwest`); a family with no facing keeps its family name. The Godot pack's `godot:sprite-frames` names its animations so ([handoff.md](handoff.md)).
 

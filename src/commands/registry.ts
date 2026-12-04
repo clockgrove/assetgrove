@@ -14,6 +14,7 @@ import { disclosureCommand } from "./disclosure.ts";
 import { estimateCommand } from "./estimate.ts";
 import { extensionsCommand, extensionsSetupCommand } from "./extensions.ts";
 import { fixFrameCommand } from "./fix-frame.ts";
+import { fillFacingsCommand } from "./fill-facings.ts";
 import { generateSheetCommand } from "./generate-sheet.ts";
 import { turnaroundCommand } from "./turnaround.ts";
 import { identityCheckCommand } from "./identity-check.ts";
@@ -83,6 +84,7 @@ export const commands: readonly CommandSpec[] = [
   lookDevCommand,
   importCommand,
   generateSheetCommand,
+  fillFacingsCommand,
   turnaroundCommand,
   writeFamiliesCommand,
   identityEvalCommand,
