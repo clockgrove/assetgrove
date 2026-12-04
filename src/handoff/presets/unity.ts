@@ -78,14 +78,18 @@ function pivotOf(anchor: unknown, width: number, height: number): UnitySprite["p
 }
 
 /** The tile sheet's grid: `output.grid`, or for a corner-16 sheet without one its tile size. */
-function gridOf(ctx: PresetContext, output: Record<string, unknown>) {
+export function gridOf(
+  ctx: PresetContext,
+  output: Record<string, unknown>,
+  preset: string = UNITY_PRESET,
+) {
   if (output["grid"] === undefined) {
     const size = posInt(output["tileSize"])
       ? output["tileSize"]
       : record(ctx.profile.kinds?.[TERRAIN_KIND])["tileSize"];
     if (output["layout"] !== "corner-16" || !posInt(size))
       throw new InputError(
-        `preset "${UNITY_PRESET}": the tile sheet declares no grid (output.fields.grid, or for corner-16 a tile size)`,
+        `preset "${preset}": the tile sheet declares no grid (output.fields.grid, or for corner-16 a tile size)`,
       );
     return { cellWidth: size, cellHeight: size, columns: 4, rows: 4, margin: 0, spacing: 0 };
   }
@@ -93,11 +97,11 @@ function gridOf(ctx: PresetContext, output: Record<string, unknown>) {
   const { cellWidth, cellHeight, columns, rows, margin, spacing } = grid;
   if (!posInt(cellWidth) || !posInt(cellHeight) || !posInt(columns) || !posInt(rows))
     throw new InputError(
-      `preset "${UNITY_PRESET}": output.fields.grid needs positive integer cellWidth, cellHeight, columns and rows`,
+      `preset "${preset}": output.fields.grid needs positive integer cellWidth, cellHeight, columns and rows`,
     );
   if (!whole(margin ?? 0) || !whole(spacing ?? 0))
     throw new InputError(
-      `preset "${UNITY_PRESET}": output.fields.grid needs non-negative integer margin and spacing`,
+      `preset "${preset}": output.fields.grid needs non-negative integer margin and spacing`,
     );
   return {
     cellWidth,

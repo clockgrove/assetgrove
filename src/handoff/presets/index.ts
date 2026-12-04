@@ -18,6 +18,7 @@ import { asepriteJsonPreset } from "./aseprite-json.ts";
 import { atlasJsonPreset } from "./atlas-json.ts";
 import { atlasPackPreset } from "./atlas-pack.ts";
 import { manifestPreset } from "./manifest.ts";
+import { tiledPreset } from "./tiled.ts";
 import { unityPreset } from "./unity.ts";
 
 /** What a preset reads: the template context and the rendered paths of the hand-off. */
@@ -281,6 +282,7 @@ export const PRESETS: ReadonlyMap<string, HandoffPreset> = new Map<string, Hando
       asepriteJsonPreset,
       atlasPackPreset,
       unityPreset,
+      tiledPreset,
     ] as HandoffPreset[]
   ).map((preset) => [preset.name, preset]),
 );
