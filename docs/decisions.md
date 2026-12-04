@@ -232,6 +232,28 @@ A live `prop-3d` run declared a fence panel 2.4 × 1.8 × 0.1 m. The image-to-3D
 
 **Measured.** `scripts/flat-prop-sample.ts` sent the neutral synthetic garden-gate three-view sheet (#638's labelled set, declared 2.4 × 1.2 × 0.1 m) to the default `model3d` route (Tripo `v2.5-20250123`) on 2026-11-29. It fitted each model with the product's `normalize` after the product's facing decision. All 5 models came back as flat gate panels, judged by eye from their front, three-quarter and side renders. Their smallest fitted share was 71%, 73% and 80% (lock views, 3 models) and 80% and 91% (front view alone, 2 models). The crate's was 5–6%. The floor sits at about the geometric middle of 6% and 71%, so each side has a margin of about 3.5×. At 20% a model that meets one bound must be at least a fifth of every other bound, which a crate fitted to a panel's depth is not. The non-flat neutral props (a bench, a cabinet, a bookshelf, an armchair) and the sign were not measured: the Tripo account ran out of credit after these 5 models. Re-measure when a correct prop is rejected by the floor, or once those props are run.
 
+## A flat subject is sent its whole lock (#658)
+
+#654's shape floor rejects a flat prop that the image-to-3D model builds as a crate, but the call is still paid for. #658 looked for an input that makes the `model3d` route build a flat subject flat more often.
+
+**Variants.** `scripts/flat-prop-sample.ts` sent each of these inputs to the default `model3d` route (Tripo `v2.5-20250123`):
+
+- `lock`: every approved lock view, as `prop-3d` sends them today. Tripo's `multiview_to_model` takes the front and back.
+- `front`: the front view alone, as `image_to_model`.
+- `edges`: the lock views plus a left and a right view drawn from the bounds, so all four `multiview_to_model` slots are filled. Each drawn view is an edge-on strip in the figure's median colour, as tall as the front figure and depth ÷ height as wide.
+
+Tripo's documented task options have none that sets a model's thickness, so no option was sampled.
+
+**Measured.** The run was on 2026-12-03, with 2 candidates per variant. The subjects were #638's neutral synthetic three-view sheets: the garden gate panel, declared 2.4 × 1.2 × 0.1 m, and the shop sign, declared 1.2 × 0.5 × 0.05 m. Tripo was paid through the real checks' ledger, and the prop facing decision went through the gateway relay. Each model was fitted with the product's facing decision and `normalize`. A candidate counts as shape-correct when #654's floor passes it: every fitted extent is at least 20% of its bound. The table gives each candidate's smallest share.
+
+| Variant          | Gate panel        | Sign               | Shape-correct |
+| ---------------- | ----------------- | ------------------ | ------------- |
+| `lock` (today's) | 2 of 2 (68%, 69%) | 2 of 2 (79%, 85%)  | **4 of 4**    |
+| `front`          | 2 of 2 (87%, 89%) | 1 of 2 (4.6%, 35%) | 3 of 4        |
+| `edges`          | 2 of 2 (73%, 75%) | 2 of 2 (74%, 87%)  | **4 of 4**    |
+
+The `front` failure is a crate: the sign came back 0.06 × 0.02 × 0.05 m once fitted to its depth. The `lock` and `edges` variants tie, and the drawn edge views add an input the product would have to make, so today's input stays. A flat subject is sent its whole lock, and nothing is added. The sample is small, so re-measure if a flat subject's lock comes back as a crate in practice.
+
 ## Generated tile sheets: object tiles qualify, a larger autotile layout does not (#691)
 
 The tile-sheet track needed to know whether any image route Assetgrove calls today draws a tile sheet that holds a grid and a palette. This was also the pixel-art spike that had been cut to after 1.0. `scripts/tile-sheet-qualify.ts` ran it on 2026-12-03 through the gateway relay, with the bar fixed before any call.

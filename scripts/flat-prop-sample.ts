@@ -1,5 +1,6 @@
 /**
- * The live sample behind `bounds`' shape floor and the flat-subject input (#654). Each step is paid
+ * The live sample behind `bounds`' shape floor (#654) and the flat-subject input (#658, measured in
+ * docs/decisions.md: today's `lock` input stays). Each step is paid
  * through the product's spend controls (test/real/budget.ts): every Tripo call and every facing
  * decision reserves against the real checks' ledger.
  *
