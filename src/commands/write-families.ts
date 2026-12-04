@@ -13,7 +13,7 @@ import {
   readImport,
   writeFamilies,
 } from "../sheet/import.ts";
-import { refusal } from "./result.ts";
+import { classify, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
 interface WriteFamiliesArgs {
@@ -131,7 +131,11 @@ or exit 8 confirmation_required and \`assetgrove confirm <hex>\`. Agents never c
 It spends nothing, so it asks no motion-template question: a family no grouping or spec declares a
 template for, that no template is named for and no recorded decision chose one for, is written as
 undecided, its ground-contact, footprint-drift and loop-seam checks pending ("not run: template
-undecided") until \`animation-qa --import\` decides the template and runs them.`,
+undecided") until \`animation-qa --import\` decides the template and runs them.
+Several families into a target whose profile lists atlas-pack share its pages, as pick --batch
+entries do: the last family writes the index and pages once with every family's sprite, and the
+others are written after it and checked against them. A write that fails after those pages stops
+and lists, in unwrittenInAtlas, the families whose sprites they hold unwritten: write those again.`,
   input: {
     type: "object",
     properties: {
@@ -170,15 +174,23 @@ undecided") until \`animation-qa --import\` decides the template and runs them.`
       await writeRequest({ importDir, grouping, targetDir: args.target, jitterBoundPx }),
       gateOf(ctx),
     );
-    const result = await writeFamilies({
-      importDir,
-      grouping,
-      targetDir: args.target,
-      jitterBoundPx,
-      gate: gateOf(ctx),
-      ...(ctx.extensions && { registry: ctx.extensions }),
-      confirmation,
-    });
+    let result: Awaited<ReturnType<typeof writeFamilies>>;
+    try {
+      result = await writeFamilies({
+        importDir,
+        grouping,
+        targetDir: args.target,
+        jitterBoundPx,
+        gate: gateOf(ctx),
+        ...(ctx.extensions && { registry: ctx.extensions }),
+        confirmation,
+      });
+    } catch (error) {
+      const unwrittenInAtlas = (error as { unwrittenInAtlas?: unknown } | null)?.unwrittenInAtlas;
+      if (unwrittenInAtlas === undefined) throw error;
+      const failure = classify(error);
+      return refusal(failure.code, failure.message, { unwrittenInAtlas }, "");
+    }
     const lines: string[] = [];
     for (const f of result.families) {
       lines.push(
