@@ -127,6 +127,23 @@ The sound is then made the kind's master exactly as a generated one is: the kind
 
 `--digital-source-type` and `--origin` declare what made it and who, as for a still (above). `pick` the run, or several with one confirmation through `pick --batch`: the sound goes through the audio hand-off (`output.loudness`, loop points, the renditions `audio.delivery` asks for) and the library like a generated one, and the credits report lists its origin and declared source type.
 
+## The video route
+
+`generate-sheet --technique video` makes the cycle from an image-to-video clip instead of one generated sheet. Image models drift from frame to frame; an image-to-video model keeps a character's identity across motion much better, so the video route suits a character whose sheets keep drifting (a changing face, markings or proportions between frames) and a motion with many in-between poses, such as a walk or a run. The sheet route stays the default: it is one image call, draws poses the template names directly and needs no FFmpeg.
+
+```sh
+pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible .assetgrove/art-direction/BIBLE.md --profile profile.json
+# In-betweening: the clip ends on a given frame (the key pose again closes a loop).
+pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible BIBLE.md --profile profile.json --last-frame pip-key.png
+```
+
+1. **The clip.** One `video` call (default `klingai/kling-v2.6-i2v`, [models.md](models.md)) asks for 5 s starting from the spec's `keyPose`, else `--first-frame`, else the first reference of the subject's identity lock; `--last-frame` gives the frame it ends on. A frame's transparency is flattened onto flat light grey (`#e8e8e8`) first, since video has no alpha. The prompt states the subject, the family's motion template (its beats and the loop, as the sheet prompt does), a static camera, the whole figure in view on one ground line, and a plain flat background.
+2. **Frames, not footage.** The developer's FFmpeg (`audio.ffmpeg` in the developer settings) decodes the clip, as the core tool `video:ffmpeg` with a fixed argv, approved once ([docs/settings.md](settings.md)); its approval is checked before the clip is paid for. Frames come out 512 px tall.
+3. **The loop.** The frames are compared as 32x32 grey thumbnails. Without a last frame, one loop is the shortest repeat of the first frame from `frames.count` frames on (the earliest frame whose distance to the first is within 0.01 of the closest repeat), so a clip of several strides yields one stride. With a last frame, the loop is the whole clip less that last frame. `frames.count` frames are taken evenly over the loop, never its end, so no first frame repeats and the last leads into the first.
+4. **The same path as a sheet.** The chosen frames are laid out as a grid sheet (16 px gutters of the first frame's border colour) and imported exactly as a generated sheet: slicing on that grid with the exact frame count, `sheet-blob` decisions, background removal to the style profile, the grouping proposal, identity scoring and the run's contact sheet. `write-families` then registers each frame to the profile's frame size, feet baseline and pin point, applies the style and runs animation QA (flicker, frame size, holes, facing, footprint drift), as for any sheet.
+
+The plan step (`--dry-run`, `estimate generate-sheet`) lists the `video` job in place of `sheet`, and the cap, the spend ledger and the confirmation apply as for an image. The generation record (`import.json` and every strip's provenance) holds the `video` call (prompt, frames sent, duration, seed, request ID, cost), `technique: "video"`, the clip (`video.mp4` beside the import, with its sha256), the decode (FFmpeg version, frame rate, frames decoded, the tool step), the loop (`cycle`: source frames, loop period, seam distance and the chosen frames) and the sheet's gutter and background, so the strip replays from its record; the import records its own steps as for any sheet.
+
 ## Cost
 
 The sheet prompt states the family's motion template: its description and beats, a held pose when the template allows only a small silhouette change (`shelter`, `idle`), and the loop. `--brief <brief.json>` adds the author's brief (purpose, where it appears, what happens), checked as `plan` checks a brief, so the model draws the motion the author asked for rather than its own idea of the family.
