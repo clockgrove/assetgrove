@@ -862,9 +862,9 @@ Image models draw "pixel art" at high resolution with uneven pixel sizes: each a
 
 **Measured.** `scripts/pixel-grid-sample.ts` (an operator run, not a test) generated still candidates of neutral subjects on the default `still` route (`openai/gpt-image-2`, 1024 x 1024, a prompt asking for a pixel-art sprite about 48 px tall on a white background), then ran `stage`'s post-process under `style.rendering: "pixel"` on each, without `regrid` and with it, at two frame sizes. 13 candidates were made before the AI Gateway account ran out of credits (the planned 20 were not reached); each image's sha256 is in the script's output.
 
-| Frame     | `pixel-grid` passed before | after   | failing after                                                   |
-| --------- | -------------------------- | ------- | --------------------------------------------------------------- |
-| 64 x 64   | 0 of 13                    | 9 of 13 | 4: art drawn 59 to 96 art pixels across, larger than the frame |
-| 128 x 128 | 0 of 13                    | 13 of 13 |                                                                 |
+| Frame     | `pixel-grid` passed before | after    | failing after                                                  |
+| --------- | -------------------------- | -------- | -------------------------------------------------------------- |
+| 64 x 64   | 0 of 13                    | 9 of 13  | 4: art drawn 59 to 96 art pixels across, larger than the frame |
+| 128 x 128 | 0 of 13                    | 13 of 13 |                                                                |
 
 Before, every candidate fails: its grid is never recovered and the 1024 px image is shrunk into the frame. The grids found ran from 8 to 24.4 image pixels per art pixel, 41 to 129 art pixels across. The model drew more art pixels than the prompt asked for, so a profile's frame should be sized for the art its model draws. Re-measure when the default `still` model changes.
