@@ -1,10 +1,10 @@
 # @clockgrove/assetgrove-tiles
 
-The tiles pack for Assetgrove: tile sheets as assets. A corner-16 terrain tile set between two terrains, made as one atlas image and checked for its grid and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record and its cells labelled (kind, walkable, draw order) from a model's proposal a person confirms.
+The tiles pack for Assetgrove: tile sheets as assets. A terrain tile set between two terrains, composed from two generated seamless textures into a corner-16 (or blob-47, side-16, corner-16-2x2) sheet and checked for its grid, its corners and its seams; a generated sheet of object tiles held to its grid and the palette; and a bought or hand-drawn sheet in a published autotile layout (corner-16, blob-47, side-16, corner-16-2x2) imported by cell with its origin on record and its cells labelled (kind, walkable, draw order) from a model's proposal a person confirms.
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:atlas`, `tiles:seams` and `tiles:labels` and its four checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares, as extension `tiles`, the kind `tiles:terrain` with its operations `tiles:texture`, `tiles:seams` and `tiles:labels` and its five checks; the kind `tiles:objects` with its operations `tiles:objects` and `tiles:labels` and its checks `tiles:grid`, `tiles:palette` and `tiles:in-cell`; and the kind `tiles:sheet`, which is imported, has the operation `tiles:labels` and the checks `tiles:grid` and `tiles:animation`.
 
 ## Install
 
@@ -16,7 +16,7 @@ Install it beside core and list it in the developer settings:
 
 ## The `tiles:terrain` kind
 
-A set is one atlas asset: an image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` and `autotile` its table (see [Autotile layouts](#autotile-layouts)). The spec names the two terrains as `fields.terrains`, `lower` and `upper`:
+A set is one atlas asset: an image whose `output.fields` are `{ layout, grid, terrains, autotile }`, with `layout` `corner-16` by default and `autotile` its table (see [Autotile layouts](#autotile-layouts)). The spec names the two terrains as `fields.terrains`, `lower` and `upper`:
 
 ```json
 {
@@ -39,10 +39,15 @@ The target profile carries a `kinds["tiles:terrain"]` block:
 }
 ```
 
-- `tileSize`: whole pixels, the side of one square tile. The grid is 4 × 4 cells of `tileSize` with no margin or spacing, so the sheet is `4 * tileSize` square.
+- `tileSize`: whole pixels, the side of one square tile. The grid is the layout's cells of `tileSize` with no margin or spacing: for `corner-16`, 4 × 4, so the sheet is `4 * tileSize` square.
 - `layout`: optional, as for any kind (`kinds.<kind>.layout`).
 
-A profile without the block, or a spec without both terrains, is refused at plan: exit 2 `invalid_input`.
+The spec may also name:
+
+- `fields.layout`: the autotile layout the set is composed in, `corner-16` (the default), `blob-47` (12 × 4), `side-16` or `corner-16-2x2` (4 × 4).
+- `fields.transition`: how the boundary between the terrains is drawn, `hard` (the default: each pixel one terrain), `soft` (the two blend across the boundary) or `ragged` (as `hard`, the boundary wobbling, the same in every tile and continuing across each seam, from the candidate's seed).
+
+A profile without the block, or a spec without both terrains (or with another layout or transition), is refused at plan: exit 2 `invalid_input`.
 
 ## The `tiles:sheet` kind: a bought or hand-drawn sheet
 
@@ -129,7 +134,7 @@ The target profile carries a `kinds["tiles:objects"]` block with the cell size:
 - Generation: one `tiles:objects` call (role `image`). The prompt names the objects, the 3 × 3 cells, a flat `#ff00ff` background, the bible's palette and its style notes. Pixels within RGB distance 64 of the image border's median colour become transparent. The image is scaled to fit `3 * tileSize` square, centred, and the profile's alpha and colour rule are applied.
 - Checks, all exact, free and filtering: `tiles:grid` (the size, and no cell empty: every object drawn), `tiles:palette` and `tiles:in-cell`.
 
-This is the one shape the qualification run held to its grid (on `openai/gpt-image-2`, the `image` role's default, and `bfl/flux-2-pro`), at 16 px cells ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)). No route held a larger autotile layout, so none is generated.
+This is the one shape the qualification run held to its grid (on `openai/gpt-image-2`, the `image` role's default, and `bfl/flux-2-pro`), at 16 px cells ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)). No route held a larger autotile layout drawn whole; terrain sets in those layouts are composed instead ([Generation](#generation)).
 
 ## The sheet
 
@@ -190,7 +195,15 @@ The pack exports `cornersOf(index)`, `CORNER16_TABLE` and `corner16Grid(tileSize
 
 ## Generation
 
-One `tiles:atlas` call (role `image`) with a template reference: the table above drawn in flat dark grey `#404040` for the lower terrain and light grey `#c0c0c0` for the upper. The prompt names both terrains and the profile's palette. The image is scaled to fit `4 * tileSize` square, centred, and the profile's alpha and colour rule are applied.
+The model paints the textures; the pack composes the tiles. No model is asked for the whole sheet: none draws a corner-16 sheet in table order ([decisions](../../docs/decisions.md#a-corner-16-sheet-is-held-to-its-table-787)), and image models paint seamless textures well.
+
+1. Two `tiles:texture` calls (role `image`), the lower terrain's then the upper's, each a seamless, tileable texture of that one terrain seen from above. The prompt names the terrain, the bible's palette and its style notes; the call has no reference image. Each image is scaled to cover `tileSize` square, centred, with the profile's edge rule.
+2. The composition (`composeSheet`, exported): each cell of the layout is the two textures blended through the cell's mask, in table order. A mask is the upper terrain's weight at each pixel, interpolated piece by piece over a 3 × 3 grid of control values taken from the cell's autotile entry: its corners, the midpoints of its sides and its centre, each `0` (lower) or `1` (upper). In the `corners` mode the corners are the entry's and the rest their means (plain bilinear); in the `sides` mode the sides and centre are the entry's and a corner is upper only when both its sides are; in `corners-and-sides` all nine are the entry's. The outermost pixels sit on the tile's edge, so a side's edge depends only on that side's labels: tiles sharing a side's labels share that edge exactly, and a tile placed by its labels continues its neighbour. The transition shapes the weight (`hard`: upper above one half; `soft`: smoothstep from 0.3 to 0.7; `ragged`: as `hard` with the half moved by up to 0.12 by a seeded wobble that repeats every tile). A texture fills every cell at the same place, so a seamless texture stays seamless across cells.
+3. The profile's alpha and colour rule are applied to the composed sheet.
+
+So a composed corner-16 sheet passes `tiles:corners` and, under a palette rule, `tiles:class-uniformity` by construction; the pack's tests prove it for every transition at 4, 16 and 32 px. A live sample of three terrain pairs, two candidates each, had every cell right ([decisions](../../docs/decisions.md#terrain-sets-are-composed-from-two-generated-textures-798)).
+
+**Provenance.** The candidate's record holds both texture calls and a `tiles:compose` step: its parameters are the layout, the grid, the tile size, the transition and seed, the masks (the layout's autotile table) and the style applied after it; its inputs are the pixel hashes of the two fitted textures and its output the sheet's. The two textures are written beside the candidate as `c<n>-tiles-terrain/lower.png` and `upper.png`, so composing them again with the step's parameters and applying its style gives the sheet, byte for byte.
 
 ## Checks
 
@@ -205,7 +218,7 @@ One `tiles:atlas` call (role `image`) with a template reference: the table above
 
 ### `tiles:grid`
 
-Exact, free, and it filters. One check for every kind: a `tiles:terrain` sheet is held to 4 × 4 cells of `tileSize`, a `tiles:objects` sheet to 3 × 3, a `tiles:sheet` to the grid its `output.fields` record. The sheet must be exactly its grid's size, no cell its layout's autotile table needs may be empty, and on a `tiles:objects` sheet no cell may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
+Exact, free, and it filters. One check for every kind: a `tiles:terrain` sheet is held to its layout's cells of `tileSize` (4 × 4 for `corner-16`), a `tiles:objects` sheet to 3 × 3, a `tiles:sheet` to the grid its `output.fields` record. The sheet must be exactly its grid's size, no cell its layout's autotile table needs may be empty, and on a `tiles:objects` sheet no cell may be empty. A cell is empty when no pixel has alpha at or above the profile's alpha threshold. Reasons:
 
 - a wrong size: `the sheet is 60 × 60, not 64 × 64 (4 × 4 cells of 16 × 16 px)`;
 - an empty cell, one reason each: `cell r1c1 is empty: no pixel at alpha 1 or above`;
@@ -220,11 +233,11 @@ The outermost 1-px strip of each tile on a side is compared byte-exact as RGBA w
 
 It applies only when the profile's resolved colour rule is `palette`, since only then are colours exact. Otherwise it passes with a reason starting `skipped:` that says why. On a sheet of the wrong size it also passes as `skipped:`, because `tiles:grid` reports that.
 
-The pixel-art spike ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)) held the 47-tile blob layout to this rule on real routes, and no route kept it: most edge strips of every sheet were off their class. Here it is proven on the scripted provider.
+The pixel-art spike ([decisions](../../docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)) held the 47-tile blob layout to this rule on real routes, and no route kept it: most edge strips of every sheet were off their class. A composed sheet keeps it by construction, which the pack's tests prove. On a set of another layout than `corner-16` it passes as `skipped:`, as does `tiles:corners`: both judge the corner-16 table.
 
 ### `tiles:corners`
 
-Exact, free, and it filters, under every colour rule. Each cell of a `tiles:terrain` sheet must draw the corners its table entry gives it ([the table](#autotile-layouts)): tile 1, cell `r0c1`, is the upper terrain in its NW corner only. Without it a sheet whose cells are in the wrong places passes, and a Godot tile set built from it paints the wrong tile at each terrain boundary.
+Exact, free, and it filters, under every colour rule. Each cell of a `tiles:terrain` sheet must draw the corners its table entry gives it ([the table](#autotile-layouts)): tile 1, cell `r0c1`, is the upper terrain in its NW corner only. A composed sheet does by construction; the check stays for a sheet changed by hand or by `request-change`. Without it a sheet whose cells are in the wrong places passes, and a Godot tile set built from it paints the wrong tile at each terrain boundary.
 
 The two terrains are read from the sheet, with no model call. Each cell has four corner patches, squares of a quarter tile (`max(1, floor(tileSize / 4))` px) at its corners; pixels below alpha 128 are not counted. The patches' mean colours fall into two clusters (2-means, seeded with the farthest pair), and the lower terrain is the cluster that tile 0 (all lower) holds more of and tile 15 (all upper) less of. So a sheet drawn with the two terrains reversed everywhere is not caught: the check cannot tell which colour the spec named the upper, and such a sheet reads as in table order. Each counted pixel of a patch goes to the nearer terrain, and the corner is that terrain when at least 0.7 of its pixels are (`CORNER_SHARE`); otherwise it is mixed (`?`), or empty (`-`) when no pixel counts. The share was set from a labelled synthetic set built in code: correct sheets of textured terrains with uneven boundaries pass, and sheets with two cells swapped or one cell turned fail ([decisions](../../docs/decisions.md#a-corner-16-sheet-is-held-to-its-table-787)).
 
@@ -232,7 +245,7 @@ One reason per cell whose corners differ, naming it with the corners expected an
 
 ### `tiles:palette`
 
-Exact, free, and it filters, on generated kinds (`tiles:objects`), not on `tiles:sheet` imports, whose colours are kept as the supplier made them. Under a palette colour rule, every pixel at or above the profile's alpha threshold must be one of the palette's colours: the profile's `style.color.palette`, else the bible's. A failing reason counts the pixels and colours off it: `12 px in 3 colours are off the palette, for example #ff0000, ...`. Under the full colour rule, or with no palette, it passes with a reason starting `skipped:`. A generated sheet is snapped to the palette, so it fails only when the profile's palette and the one it was snapped to differ.
+Exact, free, and it filters, on generated kinds (`tiles:terrain` and `tiles:objects`), not on `tiles:sheet` imports, whose colours are kept as the supplier made them. Under a palette colour rule, every pixel at or above the profile's alpha threshold must be one of the palette's colours: the profile's `style.color.palette`, else the bible's. A failing reason counts the pixels and colours off it: `12 px in 3 colours are off the palette, for example #ff0000, ...`. Under the full colour rule, or with no palette, it passes with a reason starting `skipped:`. A generated sheet is snapped to the palette, so it fails only when the profile's palette and the one it was snapped to differ.
 
 ### `tiles:in-cell`
 
@@ -240,7 +253,7 @@ Exact, free, and it filters, on `tiles:objects`. No pixel at or above the alpha 
 
 ### `tiles:seam-quality`
 
-A model check, advisory. One boolean decision (operation `tiles:seams`, role `decisions`) over two images: the atlas, and a wrap preview of the two pure tiles (0, all lower; 15, all upper) each repeated 2 × 2. The pack ships no stability entry, so its reasons are advisory (`shadow`) and never filter, until a measured stability entry qualifies it ([QA checks](../../docs/extensions.md#qa-checks)).
+A model check, advisory. One boolean decision (operation `tiles:seams`, role `decisions`) over two images: the atlas, and a wrap preview of the layout's pure tiles (all lower, then all upper, where the layout has one: on `corner-16` tiles 0 and 15) each repeated 2 × 2. The pack ships no stability entry, so its reasons are advisory (`shadow`) and never filter, until a measured stability entry qualifies it ([QA checks](../../docs/extensions.md#qa-checks)).
 
 ## Changing one tile
 
@@ -254,11 +267,11 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 ## Routing
 
-Settings `routes["tiles:atlas"]`, `routes["tiles:objects"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]` choose the route. Without them the roles `image`, `decisions` and `vision` do; a generated sheet's stage is refused without a route for `tiles:labels`. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
+Settings `routes["tiles:texture"]`, `routes["tiles:objects"]`, `routes["tiles:seams"]` and `routes["tiles:labels"]` choose the route. Without them the roles `image`, `decisions` and `vision` do; a generated sheet's stage is refused without a route for `tiles:labels`. `tiles:objects` is qualified on `openai/gpt-image-2` and `bfl/flux-2-pro` at 1024x1024; on another model it runs, and its exact checks filter what does not hold the grid.
 
 ## Limits
 
-This pack generates two shapes: the corner-16 terrain set and nine object tiles on a 3 × 3 grid. No larger autotile layout is generated, since no route holds one; the other layouts, `none` and any margin or spacing are imported, recorded and addressed but not generated. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
+This pack generates terrain sets, composed in any of the four autotile layouts, and nine object tiles on a 3 × 3 grid. No sheet is drawn whole by a model in an autotile layout, since no route holds one; `none` and any margin or spacing are imported, recorded and addressed but not generated. `tiles:corners` and `tiles:class-uniformity` judge only the corner-16 table. Two terrains per set. Square tiles. Sets of more than two terrains are not made by this pack.
 
 ## Development
 
