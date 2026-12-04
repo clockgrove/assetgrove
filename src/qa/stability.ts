@@ -155,6 +155,26 @@ export const HANDEDNESS_CHECK: QaCheck = {
 };
 
 /**
+ * The across-directions checks (src/animation/across.ts, #820): a typed Boolean decision on
+ * whether neighbouring directions of one action keep the character's identity, and the identity
+ * lock's score of each direction's first frame.
+ */
+export const DIRECTION_FLICKER_CHECK: QaCheck = {
+  id: "direction-flicker",
+  version: "1",
+  modelBacked: true,
+  source: "decision",
+  operation: "flicker",
+};
+export const DIRECTION_IDENTITY_CHECK: QaCheck = {
+  id: "direction-identity",
+  version: "1",
+  modelBacked: true,
+  source: "decision",
+  operation: "identity",
+};
+
+/**
  * Turnaround's subject check (src/turnaround.ts, #627): a typed choice decision on whether a view
  * shows its subject alone, or what else it shows, asked of each of a candidate's views on its own
  * (version 2, #638; version 1 asked once of all four views together).
@@ -245,6 +265,8 @@ export const QA_CHECKS: readonly QaCheck[] = [
   ...ANIMATION_VISION_CHECKS,
   CUTOUT_CHECK,
   HANDEDNESS_CHECK,
+  DIRECTION_FLICKER_CHECK,
+  DIRECTION_IDENTITY_CHECK,
   TURNAROUND_SUBJECT_CHECK,
   PROP_FACING_CHECK,
   LOOKDEV_MARKINGS_CHECK,

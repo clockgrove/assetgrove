@@ -1,4 +1,17 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { planAcrossDirections, runAcrossDirections } from "../animation/across.ts";
+import type { AcrossReport, DirectionStrip } from "../animation/across.ts";
+import { libraryFamilies, readSourceStrip } from "../animation/fill.ts";
+import { measureThreshold, splitStrip } from "../animation/strip.ts";
+import { thresholdsFor } from "../animation/templates.ts";
+import { loadBible } from "../bible.ts";
+import { Budget } from "../budget.ts";
+import { Caller } from "../calls.ts";
+import { decodeImage } from "../image/raster.ts";
+import { loadIdentity } from "../identity.ts";
+import { libraryConfig } from "../library/write.ts";
+import { ledgerFor } from "../spend.ts";
 import {
   importTargets,
   parseAnchor,
@@ -7,7 +20,8 @@ import {
   stripTarget,
   TEMPLATE_LOG,
 } from "../animation/commands.ts";
-import { FLICKER_LOG, formatReport } from "../animation/run.ts";
+import type { StripTarget } from "../animation/commands.ts";
+import { defaultAnchor, FLICKER_LOG, formatReport, profileFrame } from "../animation/run.ts";
 import { InputError } from "../errors.ts";
 import { specForQa, loadProfile } from "../inputs.ts";
 import { runCapParts } from "../budget.ts";
@@ -22,6 +36,7 @@ import {
   ROUND_PROPERTY,
   RUNS_PROPERTY,
   buildWorkPlan,
+  bibleReads,
   jobOf,
   paidBy,
 } from "../runs/plan.ts";
@@ -43,6 +58,68 @@ interface AnimationQaArgs {
   dryRun?: boolean;
   round?: number;
   runs?: string;
+  target?: string;
+  action?: string;
+  bible?: string;
+}
+
+/** The action's directions in the library: one strip target each, and the strips' frames. */
+async function actionTargets(args: AnimationQaArgs, subject: string | undefined) {
+  const conflict = (["strip", "import", "family"] as const).filter((n) => args[n] !== undefined);
+  if (conflict.length > 0)
+    throw new InputError(`--action checks a library action: do not give --${conflict[0]}`);
+  const missing = [
+    ...(args.target ? [] : ["--target"]),
+    ...(subject ? [] : ["--subject"]),
+    ...(args.profile ? [] : ["--profile"]),
+  ];
+  if (missing.length > 0) throw new InputError(`missing required option ${missing.join(", ")}`);
+  const action = args.action as string;
+  const profile = (await loadProfile(args.profile as string)).value;
+  const anchor = parseAnchor(args.anchor);
+  const root = libraryConfig(profile, resolve(args.target as string)).root;
+  const found = libraryFamilies(root, subject as string, action);
+  // One family per facing, the first by asset id; the others are named in the report, not dropped
+  // without a word.
+  const families = found.filter((f, i) => found.findIndex((g) => g.facing === f.facing) === i);
+  const skipped = found
+    .filter((f) => !families.includes(f))
+    .map((f) => ({
+      facing: f.facing,
+      assetId: f.assetId,
+      strip: f.strip,
+      reason: `a second ${f.facing} family; ${families.find((g) => g.facing === f.facing)?.assetId} is checked`,
+    }));
+  if (families.length < 1)
+    throw new InputError(`no facing of ${subject} ${action} in the library under ${root}`);
+  const targets: StripTarget[] = [];
+  const directions: DirectionStrip[] = [];
+  for (const f of families) {
+    const read = await readSourceStrip(f, profileFrame(profile));
+    const family = `${action}-${f.facing}`;
+    const t = {
+      ...stripTarget({ path: f.strip, family, profile, subject: subject as string }),
+      frame: read.frame,
+      anchor: anchor ?? defaultAnchor(read.frame),
+    };
+    targets.push(t);
+    directions.push({
+      facing: f.facing,
+      family,
+      assetId: f.assetId,
+      frames: splitStrip(decodeImage(read.bytes), read.frame),
+      frame: read.frame,
+      anchor: t.anchor,
+    });
+  }
+  return { targets, directions, profile, families, skipped };
+}
+
+async function lockOf(bible: string, subject: string) {
+  const doc = await loadBible(bible);
+  const lock = await loadIdentity(doc, subject);
+  if (!lock) throw new InputError(`"${subject}" has no identity lock in ${doc.path}`);
+  return lock;
 }
 
 /** The plan step: the strips, their flicker and holes calls and the WorkPlan, with no call made. */
@@ -52,8 +129,15 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   const routes = providers.routes;
   const vision = !args.noVision;
   const spec = await specForQa(args.spec);
-  let targets;
-  if (typeof args.import === "string") {
+  let targets: StripTarget[];
+  let across: Omit<Awaited<ReturnType<typeof actionTargets>>, "targets"> | undefined;
+  const subject = args.subject ?? spec.subject;
+  if (args.action !== undefined) {
+    const found = await actionTargets(args, subject);
+    targets = found.targets;
+    const { targets: _, ...rest } = found;
+    across = rest;
+  } else if (typeof args.import === "string") {
     if (args.strip !== undefined) throw new InputError("give --strip or --import, not both");
     targets = await importTargets(args.import);
   } else {
@@ -73,7 +157,6 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
       }),
     ];
   }
-  const subject = args.subject ?? spec.subject;
   for (const t of targets) {
     if (subject !== undefined) t.subject = subject;
     if (spec.gait !== undefined) t.gait = spec.gait;
@@ -81,14 +164,27 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     // the spec's name.
     if (
       spec.template !== undefined &&
-      (spec.family === undefined ? targets.length === 1 : t.family === spec.family)
+      (across !== undefined ||
+        (spec.family === undefined ? targets.length === 1 : t.family === spec.family))
     )
       t.template = spec.template;
   }
   // --no-vision makes no call at all: a family whose template needs a decision stays undecided,
   // its template checks pending.
   const plan = await planAnimationQa(targets, routes, capUsd, vision, vision);
-  const flickers = plan.perFamily.reduce((sum, f) => sum + f.flickerCalls, 0);
+  const lock =
+    across !== undefined && args.bible !== undefined
+      ? await lockOf(args.bible, subject as string)
+      : undefined;
+  const acrossPlan = across
+    ? planAcrossDirections(
+        across.directions.map((d) => d.facing),
+        routes,
+        { vision, identity: vision && lock !== undefined },
+      )
+    : undefined;
+  const flickers =
+    plan.perFamily.reduce((sum, f) => sum + f.flickerCalls, 0) + (acrossPlan?.flickerCalls ?? 0);
   const holes = plan.perFamily.reduce((sum, f) => sum + f.holeCalls, 0);
   const decisions = plan.perFamily.reduce((sum, f) => sum + f.templateCalls, 0);
   const jobs: PlanJob[] = [];
@@ -98,11 +194,29 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     );
   if (flickers > 0) jobs.push(jobOf("flicker", routes.flicker, flickers));
   if (holes > 0) jobs.push(jobOf("holes", routes.holes, holes));
+  if (acrossPlan && acrossPlan.identityCalls > 0)
+    jobs.push(jobOf("identity", routes.identity, acrossPlan.identityCalls));
   const work = await buildWorkPlan(animationQaCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
-    inputs: ["spec", "strip", "profile", "import"],
+    inputs: ["spec", "strip", "profile", "import", "bible"],
+    // Each library strip the run reads, and its provenance sidecar, so a changed set is a new run.
+    ...(across && {
+      reads: {
+        ...Object.fromEntries(
+          [...across.families, ...across.skipped].flatMap((f) => [
+            [`existing/${f.facing}/${f.assetId}`, f.strip],
+            [`existing/${f.facing}/${f.assetId}/provenance`, `${f.strip}.provenance.json`],
+          ]),
+        ),
+        ...(args.bible !== undefined &&
+          (await bibleReads("bible", args.bible, [subject as string]))),
+      },
+    }),
     // The motion-template, flicker and holes prompts name the family and the subject.
-    promptText: jobs.length > 0 ? [args.family, args.subject].filter((t) => t !== undefined) : [],
+    promptText:
+      jobs.length > 0
+        ? [args.action ?? args.family, args.subject].filter((t) => t !== undefined)
+        : [],
     jobs,
     capUsd,
     capSource,
@@ -110,7 +224,19 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
     providers,
     candidates: 0,
   });
-  return { capUsd, providers, routes, vision, targets, plan, work };
+  return {
+    capUsd,
+    providers,
+    routes,
+    vision,
+    targets,
+    plan,
+    work,
+    across,
+    acrossPlan,
+    lock,
+    subjectName: subject,
+  };
 }
 
 export const animationQaCommand = defineCommand<AnimationQaArgs>({
@@ -137,6 +263,12 @@ With none chosen, ground contact, footprint drift and the loop seam are not appl
 --dry-run prints the planned calls, the cost forecast and the spend left under the daily and
 work-item limits, writes nothing and needs no key.
 Give --strip, --family and --profile for one strip, or --import for every family of an import.
+--action checks every direction of a library action (--target, --subject or a spec's, --profile):
+each strip as above, then consistency across the directions: frame size, figure height, ground
+line and footprint centre on pixels and, with vision, identity flicker between neighbouring
+directions and, with --bible, identity against the subject's lock (both advisory until measured
+stable). Writes <subject>-<action>.directions.json into --out; a failed deterministic check
+exits 5 naming the directions.
 Exits 5 when any check fails; every failed check names its frame.`,
   input: {
     type: "object",
@@ -172,6 +304,22 @@ Exits 5 when any check fails; every failed check names its frame.`,
         description: "the asset spec; supplies the gait, template and subject",
         placeholder: "<spec.json>",
       },
+      target: {
+        type: "string",
+        description: "the library's target directory, for --action",
+        placeholder: "<dir>",
+      },
+      action: {
+        type: "string",
+        description: "check every direction of this action of --subject in the library",
+        placeholder: "<action>",
+      },
+      bible: {
+        type: "string",
+        description:
+          "with --action, the bible whose identity lock the directions are checked against",
+        placeholder: "<bible.md>",
+      },
       anchor: { type: "string", description: "the anchor point of the frames", placeholder: "x,y" },
       noVision: {
         type: "boolean",
@@ -203,10 +351,23 @@ Exits 5 when any check fails; every failed check names its frame.`,
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
-    const { capUsd, providers, routes, vision, targets, plan, work } = await prepare(args, ctx);
+    const {
+      capUsd,
+      providers,
+      routes,
+      vision,
+      targets,
+      plan,
+      work,
+      across,
+      acrossPlan,
+      lock,
+      subjectName,
+    } = await prepare(args, ctx);
+    const acrossUsd = acrossPlan?.estimatedCostUsd ?? 0;
     if (args.dryRun) {
       const human = [
-        `dry run: ${targets.length} strip(s), ${plan.calls} planned call(s), nothing spent`,
+        `dry run: ${targets.length} strip(s), ${plan.calls + (acrossPlan ? acrossPlan.flickerCalls + acrossPlan.identityCalls : 0)} planned call(s), nothing spent`,
         ...plan.perFamily.map(
           (f) =>
             `  ${f.family}: ${f.flickerCalls} flicker call(s)  ${plan.model}; ${f.holeCalls} holes call(s)  ${plan.holesModel}` +
@@ -214,26 +375,77 @@ Exits 5 when any check fails; every failed check names its frame.`,
               ? `; ${f.templateCalls} motion-template call  ${plan.templateModel}`
               : ""),
         ),
-        `forecast ${usd(plan.estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
-          (plan.withinCap ? "" : " (over the cap)"),
+        ...(acrossPlan
+          ? [
+              `  across directions: ${acrossPlan.flickerCalls} flicker call(s); ${acrossPlan.identityCalls} identity call(s)`,
+            ]
+          : []),
+        `forecast ${usd(plan.estimateUsd + acrossUsd)} against a $${capUsd.toFixed(2)} cap` +
+          (plan.estimateUsd + acrossUsd <= capUsd + 1e-9 ? "" : " (over the cap)"),
       ].join("\n");
       const ledger = targets.reduce(
         (l, t) => l.forProfile(t.profile),
         spendLedger(ctx, args.workItem),
       );
-      return dryRunOutcome(work, human, ledger, plan as unknown as Record<string, unknown>);
+      return dryRunOutcome(work, human, ledger, {
+        ...plan,
+        ...(acrossPlan && { across: acrossPlan }),
+      } as unknown as Record<string, unknown>);
     }
     const outDir = resolve(args.out ?? ".assetgrove/animation");
-    const { results, spentUsd, templateDecisions } = await runAnimationQa({
+    const provider = { provider: providers, name: providers.billing.providerId };
+    const acrossLedger = across
+      ? ledgerFor(spendLedger(ctx, args.workItem), providers)?.forProfile(across.profile)
+      : undefined;
+    // The per-strip run checks only its own forecast: the whole forecast must fit before any call.
+    const sumBudget = new Budget(capUsd, acrossLedger);
+    const priorUsd = sumBudget.spentUsd;
+    if (acrossPlan)
+      sumBudget.check(
+        plan.estimateUsd + acrossUsd,
+        "the per-strip calls and the calls across directions",
+      );
+    const qa = await runAnimationQa({
       targets,
       outDir,
       routes,
       capUsd,
       ledger: spendLedger(ctx, args.workItem),
-      provider: { provider: providers, name: providers.billing.providerId },
+      provider,
       vision,
       decide: vision,
     });
+    const { results, templateDecisions } = qa;
+    let spentUsd = qa.spentUsd;
+    let directions: AcrossReport | undefined;
+    let directionsReport: string | undefined;
+    if (across) {
+      const subject = subjectName as string;
+      const budget = new Budget(Math.max(0, capUsd - (qa.spentUsd - priorUsd)), acrossLedger);
+      const first = targets[0] as StripTarget;
+      directions = await runAcrossDirections({
+        subject,
+        action: args.action as string,
+        directions: across.directions,
+        thresholds: thresholdsFor(across.profile),
+        threshold: measureThreshold(first.style),
+        ...(vision && {
+          call: new Caller({
+            provider: providers,
+            providerName: provider.name,
+            budget,
+            routes,
+          }),
+        }),
+        ...(vision && lock !== undefined && { identity: lock }),
+        routes,
+      });
+      spentUsd += budget.spentUsd - priorUsd;
+      directionsReport = join(outDir, `${subject}-${args.action}.directions.json`);
+      await mkdir(outDir, { recursive: true });
+      if (across.skipped.length > 0) directions = { ...directions, skipped: across.skipped };
+      await writeFile(directionsReport, `${JSON.stringify(directions, null, 2)}\n`);
+    }
     const lines: string[] = [];
     for (const r of results) {
       lines.push(...formatReport(r.report));
@@ -249,6 +461,16 @@ Exits 5 when any check fails; every failed check names its frame.`,
         `$${spentUsd.toFixed(4)} spent` +
           (logs.length > 0 ? `; decisions in ${logs.join(" and ")}` : ""),
       );
+    const acrossFailed = (directions?.reasons ?? []).filter((r) => !r.passed && !r.shadow);
+    if (directions) {
+      for (const r of directions.reasons)
+        if (!r.passed) lines.push(`  ${r.check}: ${r.reason}${r.shadow ? " (advisory)" : ""}`);
+      for (const s of directions.skipped ?? [])
+        lines.push(`  not checked: ${s.assetId} (${s.strip}), ${s.reason}`);
+      lines.push(
+        `directions ${directions.directions.map((d) => d.facing).join(", ")}: ${directions.passed ? "passed" : "failed"}`,
+      );
+    }
     const fields = {
       outDir,
       spentUsd,
@@ -259,6 +481,7 @@ Exits 5 when any check fails; every failed check names its frame.`,
         holeDecisions: r.holeDecisions,
         files: r.files,
       })),
+      ...(directions && { directions, directionsReport }),
     };
     const human = lines.join("\n");
     const failed = results
@@ -267,9 +490,14 @@ Exits 5 when any check fails; every failed check names its frame.`,
     const pending = results
       .filter((r) => !r.report.passed && !failed.includes(r.report.family))
       .map((r) => r.report.family);
-    if (failed.length > 0 || pending.length > 0) {
+    if (failed.length > 0 || pending.length > 0 || acrossFailed.length > 0) {
       const message = [
         ...(failed.length > 0 ? [`animation QA failed for ${failed.join(", ")}`] : []),
+        ...(acrossFailed.length > 0
+          ? [
+              `consistency across directions failed: ${[...new Set(acrossFailed.map((r) => r.check))].join(", ")}`,
+            ]
+          : []),
         ...(pending.length > 0
           ? [
               `checks pending for ${pending.join(", ")} (template undecided: run without ` +

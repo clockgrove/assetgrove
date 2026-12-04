@@ -72,6 +72,7 @@
   { "file": "test/sheet-cli.test.ts", "suite": "change", "reason": "spine:sheet-animation" },
   { "file": "test/card-summary-pick.test.ts", "suite": "change", "reason": "spine:still-pick" },
   { "file": "test/release/adapters.test.ts", "suite": "release" },
+  { "file": "test/release/animation-across.test.ts", "suite": "release" },
   { "file": "test/release/animation-cli.test.ts", "suite": "release" },
   { "file": "test/release/animation-fix.test.ts", "suite": "release" },
   { "file": "test/release/fill-facings.test.ts", "suite": "release" },
