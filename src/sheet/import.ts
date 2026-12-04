@@ -21,7 +21,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Caller } from "../calls.ts";
 import type { ApprovalGate } from "../approvals.ts";
-import { commitTargetWrite, prepareTargetWrites } from "../handoff.ts";
+import { commitTargetWrite, prepareSharedWrites } from "../handoff.ts";
+import { unwrittenInPages, writeOrder } from "../handoff/shared-pages.ts";
 import type { PreparedTargetWrite, TargetWrite, TargetWriteResult } from "../handoff.ts";
 import type { PresetRegistry } from "../handoff/presets/index.ts";
 import { drawDigits, textWidth } from "../image/digits.ts";
@@ -1202,10 +1203,36 @@ export async function writeFamilies(
   }
   // Before the first family is written: no two families' writes name or reach one file, and each
   // families-scope preset runs once, over every family of the asset (the library's and these).
-  const preparedWrites = await prepareTargetWrites(pending.map((p) => p.write));
+  const { prepared: preparedWrites, writer } = await prepareSharedWrites(
+    pending.map((p) => p.write),
+  );
 
-  for (const [i, { s, count, bytes, strip, digitalSourceType, write }] of pending.entries()) {
-    const result = await commitTargetWrite(preparedWrites[i] as PreparedTargetWrite);
+  // Families sharing atlas pages are written after the family that writes the pages.
+  const committed = new Set<number>();
+  const order: number[] = [];
+  for (const i of writeOrder(writer)) {
+    const { s, count, bytes, strip, digitalSourceType, write } = pending[i] as (typeof pending)[0];
+    let result: Awaited<ReturnType<typeof commitTargetWrite>>;
+    try {
+      result = await commitTargetWrite(preparedWrites[i] as PreparedTargetWrite);
+    } catch (error) {
+      const left = unwrittenInPages(i, writer, committed, preparedWrites);
+      if (left === undefined || typeof error !== "object" || error === null) throw error;
+      const name = (j: number) => pending[j]?.s.family.name as string;
+      const unwrittenInAtlas = {
+        writer: name(left.writer),
+        families: left.unwritten.map(name),
+        files: left.files,
+      };
+      if (error instanceof Error)
+        error.message +=
+          `. Families ${unwrittenInAtlas.families.join(", ")} were not written, yet family ` +
+          `${unwrittenInAtlas.writer} wrote their sprites into ${left.files.join(", ")}: ` +
+          "write them again; each repacks its own sprite in place";
+      throw Object.assign(error, { unwrittenInAtlas });
+    }
+    committed.add(i);
+    order.push(i);
     const previewFile = `preview/${s.family.name}.png`;
     await writeFile(join(options.importDir, previewFile), bytes);
     const { frame, anchor } = s.layout;
@@ -1258,6 +1285,15 @@ export async function writeFamilies(
       loopPreviewPath,
     });
   }
+
+  // Back to the grouping's order, whatever order the families were committed in.
+  const byGrouping = <T>(items: T[]) =>
+    order
+      .map((at, k) => [at, items[k] as T] as const)
+      .sort(([a], [b]) => a - b)
+      .map(([, item]) => item);
+  written.splice(0, written.length, ...byGrouping(written));
+  previews.splice(0, previews.length, ...byGrouping(previews));
 
   const previewPath = join(options.importDir, PREVIEW_FILE);
   await writeFile(previewPath, previewHtml(previews, record.frame, record.durationMs ?? 120));
