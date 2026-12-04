@@ -261,7 +261,7 @@ export const OPERATIONS: OperationSpec[] = [
         asDrawn: {
           type: "boolean",
           description:
-            "place each image as drawn at scale 1, its cell bottom-centred in the frame, instead of pinning it to the anchor",
+            "place each image as drawn at scale 1, its cell centred across the frame, instead of pinning each to the anchor; the cells move as one so the lowest feet baseline across them sits on anchor.y",
         },
         filter,
       },

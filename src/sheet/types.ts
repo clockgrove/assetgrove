@@ -171,8 +171,9 @@ export interface RegisterOptions {
   /** Use this common scale instead of fitting one. */
   scale?: number;
   /**
-   * Place each figure as drawn at scale 1 (its cell bottom-centred in the frame) instead of pinning
-   * it to the anchor; jitter is then measured against the figures' own median placement.
+   * Place each figure as drawn at scale 1 (its cell centred across the frame) instead of pinning
+   * each to the anchor: the cells move as one so the lowest baseline across them sits on anchor.y.
+   * Jitter is then measured against the figures' own median placement.
    */
   asDrawn?: boolean;
 }

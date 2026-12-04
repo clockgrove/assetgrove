@@ -205,8 +205,12 @@ export function registerFrames(figures: Raster[], options: RegisterOptions): Reg
 }
 
 /**
- * Places each figure as drawn: at scale 1, its cell bottom-centred in the frame and nothing moved
- * within it, so a strip already registered by its artist keeps every pixel where it was drawn.
+ * Places each figure as drawn: at scale 1, its cell centred across the frame and nothing moved
+ * within it, so a strip already registered by its artist keeps its frames where they were drawn
+ * relative to each other. The cells move down or up as one so that the lowest row at the measure
+ * threshold across all of them (the family's feet baseline) sits on anchor.y; a cell's transparent
+ * bottom gutter does not lift the feet off the anchor. Rows below that baseline are faint and may
+ * leave the frame's bottom, as in the anchored registration.
  * Its jitter is each frame's deviation from the family's median baseline and pin point.
  */
 function placeAsDrawn(
@@ -216,9 +220,16 @@ function placeAsDrawn(
   threshold: number,
 ): Registration {
   const { frame, anchor } = options;
+  // With the cells' bottoms aligned, the family's baseline is the one over the smallest gutter (the
+  // rows under a cell's baseline); moving every cell down by that gutter, and by the anchor's height
+  // above the frame's last row, puts it on anchor.y.
+  const gutter = Math.min(
+    ...figures.map((f) => f.height - 1 - (measureFrame(f, threshold) as FrameMeasure).baseline),
+  );
+  const seat = gutter - (frame.height - 1 - anchor.y);
   const placed = figures.map((f, i) => {
     const x = Math.floor((frame.width - f.width) / 2);
-    const y = frame.height - f.height;
+    const y = frame.height - f.height + seat;
     const image = resampleTo(f, 1, { x, y }, frame, "crisp");
     const measure = measureFrame(image, threshold);
     if (!measure) throw new InputError(`figure ${i + 1} has no pixel inside the frame`);
