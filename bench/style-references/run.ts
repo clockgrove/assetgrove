@@ -1,0 +1,335 @@
+/**
+ * The live measure of style references (#822): does sending the game's own approved art with each
+ * still raise the style check's pass rate? Neutral and synthetic throughout: a made-up look, generic
+ * subjects, nothing from any game. Steps, each paid one through the product's spend controls
+ * (test/real/budget.ts), each its own process:
+ *
+ * - `node bench/style-references/run.ts seed` makes the sample game's "approved art": one image of
+ *   six small objects in the look, cut into six cells (three are the style references, three are
+ *   held out as the judge's anchors), and one plain grey clay render per subject as the subject's
+ *   own reference, deliberately in another style.
+ * - `node bench/style-references/run.ts measure <character|prop>` stages `CANDIDATES` stills per
+ *   subject of that kind through the product's stage loop (src/loop.ts) twice, without and with
+ *   style references chosen by `chooseStyleReferences`, and scores every candidate made with the set
+ *   audit's style check (src/commands/audit.ts: the vision model scores image 1's style against the
+ *   held-out anchors from 0 to 1). A candidate passes at `PASS_SCORE` or above, fixed before the
+ *   first measure. Results are merged into bench/style-references/results.json.
+ *
+ * The images stay in the work directory (`--work <dir>`, default `<tmpdir>/assetgrove-style-references`);
+ * only their hashes and the scores are committed.
+ *
+ * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
+ * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
+ */
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseStyleAnswer, stylePrompt } from "../../src/commands/audit.ts";
+import { stillGenerator } from "../../src/generators/image.ts";
+import { decodeImage, encodePng } from "../../src/image/raster.ts";
+import { resampleTo } from "../../src/image/resample.ts";
+import { stage } from "../../src/loop.ts";
+import { loadReference, sha256 } from "../../src/request.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import type { Routes } from "../../src/routes.ts";
+import { chooseStyleReferences } from "../../src/style-references.ts";
+import { sampleProfile } from "../../src/testing/samples.ts";
+import type { AssetSpec, LoadedReference, StyleBible } from "../../src/types.ts";
+import { realBudget } from "../../test/real/budget.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const RESULTS = join(ROOT, "bench/style-references/results.json");
+const CANDIDATES = 4;
+const PASS_SCORE = 0.7;
+const BUDGET_USD = 5;
+/** gpt-image-2's cost per 1024 px image is about $0.024 (#638); reserve a little above it. */
+const IMAGE_ESTIMATE_USD = 0.06;
+const CELL = 512;
+
+/** The sample game's look, as a bible's axes would state it. */
+const LOOK =
+  "a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients";
+const NOTES = [
+  "rendering: flat-cartoon",
+  "outline: bold",
+  "shading: flat",
+  "texture: carved print texture",
+  "lighting: none, flat",
+  "audience: all-ages",
+];
+const PALETTE = ["#2b2a33", "#c2562b", "#1f6f6b", "#f1e6cf", "#e2a54a"];
+const ART_OBJECTS = [
+  "a round clay pot",
+  "a small wooden stool",
+  "a leafy potted plant",
+  "a little round robot",
+  "a teapot",
+  "a hooded traveller",
+];
+/** The first three cells steer generation; the other three only judge it. */
+const STYLE_CELLS = [0, 1, 3];
+const JUDGE_CELLS = [2, 4, 5];
+
+const SUBJECTS: Record<"character" | "prop", Array<{ id: string; description: string }>> = {
+  character: [
+    { id: "gardener", description: "a short gardener with a wide straw hat and a watering can" },
+    { id: "owl", description: "a plump owl with big round eyes standing upright" },
+  ],
+  prop: [
+    { id: "lantern", description: "a small hanging lantern with a metal frame" },
+    { id: "bucket", description: "a wooden bucket with a rope handle" },
+  ],
+};
+
+function workDir(): string {
+  const i = process.argv.indexOf("--work");
+  return i > 0 && process.argv[i + 1]
+    ? process.argv[i + 1]!
+    : join(tmpdir(), "assetgrove-style-references");
+}
+
+function budgetFor() {
+  const baseURL = process.env["AI_GATEWAY_BASE_URL"];
+  return realBudget({
+    providers: {
+      "vercel-ai-gateway": {
+        limit: { kind: "key-budget", usd: BUDGET_USD },
+        ...(baseURL !== undefined && baseURL !== "" && { baseURL }),
+      },
+    },
+  });
+}
+
+const routes: Routes = {
+  ...defaultRoutes,
+  still: { ...defaultRoutes.still, estimatedCostUsd: IMAGE_ESTIMATE_USD },
+};
+
+function png(bytes: Uint8Array, role: string, path: string): LoadedReference {
+  return { role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
+}
+
+async function seed(): Promise<void> {
+  const dir = workDir();
+  await mkdir(dir, { recursive: true });
+  const rb = budgetFor();
+  const gateway = rb.provider("vercel-ai-gateway");
+  const subjects = [...SUBJECTS.character, ...SUBJECTS.prop];
+  const sheetRoutes: Routes = { ...routes, still: { ...routes.still, size: "1536x1024" } };
+  const { caller } = rb.caller(
+    gateway,
+    (1 + subjects.length) * IMAGE_ESTIMATE_USD * 1.5,
+    "style references sample",
+    sheetRoutes,
+  );
+  await rb.cleared("style references sample", async () => {
+    if (!existsSync(join(dir, "art-6.png"))) {
+      const sheet = await caller.image(
+        "still",
+        `Six separate small game sprites on a plain white background, in a 3 by 2 grid with wide white gaps, each centred in its cell: ${ART_OBJECTS.join("; ")}. All six in one consistent art style: ${LOOK}. No text, no borders, no grid lines.`,
+        [],
+      );
+      const raster = decodeImage(sheet.bytes);
+      const cw = raster.width / 3;
+      const ch = raster.height / 2;
+      for (let i = 0; i < 6; i++) {
+        const scale = CELL / Math.min(cw, ch);
+        const x = (i % 3) * cw + (cw - Math.min(cw, ch)) / 2;
+        const y = Math.floor(i / 3) * ch + (ch - Math.min(cw, ch)) / 2;
+        const cell = resampleTo(
+          raster,
+          scale,
+          { x: -x * scale, y: -y * scale },
+          { width: CELL, height: CELL },
+          "antialiased",
+        );
+        await writeFile(join(dir, `art-${i + 1}.png`), encodePng(cell));
+      }
+    }
+    for (const subject of subjects) {
+      const file = join(dir, `${subject.id}-clay.png`);
+      if (existsSync(file)) continue;
+      const image = await caller.image(
+        "still",
+        `A plain untextured light grey clay 3D render of ${subject.description}, front three-quarter view, on a plain white background, soft studio light. No colour, no outlines, no texture.`,
+        [],
+      );
+      await writeFile(file, encodePng(decodeImage(image.bytes)));
+    }
+  });
+  console.log(`sample written to ${dir}`);
+}
+
+function bibleOf(withStyle: boolean, subjects: Array<{ id: string; description: string }>) {
+  const bible: StyleBible = {
+    version: "1",
+    referenceLicense: "CC0-1.0",
+    palette: PALETTE,
+    references: subjects.map((s) => ({
+      path: `${s.id}-clay.png`,
+      role: "subject reference",
+      subject: s.id,
+    })),
+    perspective: `${subjects[0]!.id}-clay.png`,
+    perspectiveDescription: "a front three-quarter view at eye level",
+    subjects: Object.fromEntries(
+      subjects.map((s) => [
+        s.id,
+        { description: s.description, kind: SUBJECTS.character.includes(s) ? "character" : "prop" },
+      ]),
+    ) as StyleBible["subjects"],
+    notes: NOTES,
+    ...(withStyle && {
+      styleReferences: STYLE_CELLS.map((i) => ({
+        source: "anchor" as const,
+        ref: `art-${i + 1}.png`,
+        rights: "own" as const,
+      })),
+    }),
+  };
+  return bible;
+}
+
+interface Score {
+  subject: string;
+  candidate: string;
+  score: number;
+  passed: boolean;
+}
+
+async function measure(kind: "character" | "prop"): Promise<void> {
+  const dir = workDir();
+  const subjects = SUBJECTS[kind];
+  const rb = budgetFor();
+  const gateway = rb.provider("vercel-ai-gateway");
+  const judges = await Promise.all(
+    JUDGE_CELLS.map((i) => loadReference(`art-${i + 1}.png`, `anchor ${i + 1}`, dir)),
+  );
+  const profile = sampleProfile({ frames: { width: 256, height: 256, maxEdge: 512 } });
+  const arms: Record<string, Score[]> = {};
+  const styleSent: Record<string, string[]> = {};
+  for (const withStyle of [false, true]) {
+    const arm = withStyle ? "with" : "without";
+    arms[arm] = [];
+    for (const subject of subjects) {
+      const bible = bibleOf(withStyle, subjects);
+      const spec: AssetSpec = { kind: "still", assetId: subject.id, subject: subject.id };
+      const choice = await chooseStyleReferences({
+        bible,
+        bibleDir: dir,
+        spec,
+        operations: ["still"],
+        routes,
+        stateDir: rb.settings.stateDir,
+      });
+      styleSent[`${arm}/${subject.id}`] = choice.references.map((r) => r.path);
+      const what = `style references ${kind} ${arm} ${subject.id}`;
+      const { run, runDir } = await rb.cleared(what, () =>
+        stage({
+          spec,
+          specDir: dir,
+          bible,
+          bibleDir: dir,
+          profile,
+          routes,
+          provider: gateway.provider,
+          providerName: gateway.id,
+          ledger: rb.ledger,
+          generators: [stillGenerator],
+          runsDir: join(dir, "runs"),
+          runId: `${kind}-${arm}-${subject.id}-${Date.now()}`,
+          candidates: CANDIDATES,
+          capUsd: 1.5,
+          stateDir: rb.settings.stateDir,
+          ...(choice.references.length > 0 && {
+            styleReferences: { operations: ["still"], references: choice.references },
+          }),
+          log: (line) => console.log(line),
+        }),
+      );
+      const made = [
+        ...run.candidates.map((c) => ({ n: c.id, file: c.file })),
+        ...(run.rejections ?? [])
+          .filter((r) => r.file !== undefined)
+          .map((r) => ({ n: r.id ?? String(r.candidate), file: r.file! })),
+      ];
+      const { caller } = rb.caller(gateway, made.length * 0.03, `${what} judge`, routes);
+      await rb.cleared(`${what} judge`, async () => {
+        for (const m of made) {
+          const bytes = new Uint8Array(await readFile(join(runDir, m.file)));
+          const answer = await caller.vision("vision", stylePrompt(undefined, judges.length, 0), [
+            png(bytes, "member", m.file),
+            ...judges,
+          ]);
+          const { score } = parseStyleAnswer(answer);
+          arms[arm]!.push({
+            subject: subject.id,
+            candidate: m.n,
+            score,
+            passed: score >= PASS_SCORE,
+          });
+          console.log(`${kind} ${arm} ${subject.id} #${m.n}: ${score.toFixed(2)}`);
+        }
+      });
+    }
+  }
+  const summary = Object.fromEntries(
+    Object.entries(arms).map(([arm, scores]) => [
+      arm,
+      {
+        candidates: scores.length,
+        passed: scores.filter((s) => s.passed).length,
+        passRate: scores.length ? scores.filter((s) => s.passed).length / scores.length : 0,
+        meanScore: scores.length ? scores.reduce((a, s) => a + s.score, 0) / scores.length : 0,
+        scores,
+      },
+    ]),
+  );
+  const results = existsSync(RESULTS)
+    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
+    : {};
+  const art = await Promise.all(
+    [1, 2, 3, 4, 5, 6].map(async (n) => ({
+      file: `art-${n}.png`,
+      sha256: sha256(new Uint8Array(await readFile(join(dir, `art-${n}.png`)))),
+      use: STYLE_CELLS.includes(n - 1) ? "style reference" : "judge anchor",
+    })),
+  );
+  const out = {
+    ...results,
+    method: {
+      look: LOOK,
+      notes: NOTES,
+      passScore: PASS_SCORE,
+      candidatesPerSubject: CANDIDATES,
+      imageModel: routes.still.model,
+      judgeModel: routes.vision.model,
+      judge:
+        "the set audit's style prompt (src/commands/audit.ts stylePrompt), image 1 against the three held-out anchors",
+      art,
+    },
+    [kind]: {
+      subjects: subjects.map((s) => s.id),
+      styleSent,
+      ...summary,
+      at: new Date().toISOString(),
+    },
+  };
+  await writeFile(RESULTS, `${JSON.stringify(out, null, 2)}\n`);
+  for (const [arm, s] of Object.entries(summary))
+    console.log(
+      `${kind} ${arm}: ${s.passed}/${s.candidates} passed (${(s.passRate * 100).toFixed(0)}%), mean ${s.meanScore.toFixed(2)}`,
+    );
+}
+
+const [step, arg] = process.argv.slice(2);
+if (step === "seed") await seed();
+else if (step === "measure" && (arg === "character" || arg === "prop")) await measure(arg);
+else {
+  console.error(
+    "usage: node bench/style-references/run.ts seed | measure <character|prop> [--work <dir>]",
+  );
+  process.exit(2);
+}
