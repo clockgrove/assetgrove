@@ -2,18 +2,24 @@
  * No record names the machine's account (#768): `stage-source` and `pick` write the declarer as the
  * settings name it, and `library check` flags a record written before that holds the user name.
  */
-import "../fixtures/env.ts";
+import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { mock, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { BLOCK } from "../../src/gitlfs.ts";
 import { portableText } from "../../src/machine-identity.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli, sampleProfile, tempProject } from "../../src/testing/index.ts";
 import { TEST_OPERATOR } from "../../src/testing/project.ts";
+import { gitTarget } from "../fixtures/git.ts";
+import { drawSubject, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+
+const SCRIPT = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
+approve(SCRIPT);
 
 const USER = "zq-machine-user-768";
 const HOME = "/zq-machine-home-768";
@@ -165,4 +171,72 @@ test("portableText writes the rest of a swapped path with forward slashes, as on
     portableText("node /work/target/toolsmith/x.mjs", base, dirs),
     "node /work/target/toolsmith/x.mjs",
   );
+});
+
+test("a hand-off writes its provenance's paths relative to the record, never the home path", async (t) => {
+  const world = await syntheticWorld();
+  const real = os.userInfo();
+  mock.method(os, "userInfo", () => ({ ...real, homedir: world.dir }));
+  syncBuiltinESMExports();
+  t.after(() => {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  const target = gitTarget(world.targetDir);
+  const profile = join(world.dir, "profile.json");
+  Object.assign(world.profile, {
+    frames: { width: 32, height: 32, durationMs: 100 },
+    layout: {
+      media: "assets/{{spec.assetId}}.{{output.extension}}",
+      manifest: "manifests/{{spec.assetId}}.json",
+    },
+    manifest: {
+      assetId: "{{spec.assetId}}",
+      review: { status: "pending" },
+      contentHash: "{{output.sha256}}",
+    },
+    review: { path: "review.status", pending: "pending" },
+    library: { root: "assets", game: "test-grove" },
+  });
+  delete world.profile.validator;
+  await writeFile(profile, JSON.stringify(world.profile));
+  const bible = join(world.bibleDir, "BIBLE.md");
+  await writeStyleBible(bible, world.bible);
+  const keyPose = join(world.dir, "key-pose.png");
+  await writeFile(keyPose, encodePng(drawSubject(96, 0)));
+  const spec = join(world.dir, "walker.spec.json");
+  await writeFile(
+    spec,
+    JSON.stringify({
+      ...{ kind: "sprite-strip", assetId: "walker", subject: "fern", animationFamily: "walk" },
+      ...{ frames: { count: 4 }, keyPose },
+    }),
+  );
+  const env = { ...process.env };
+  delete env["AI_GATEWAY_API_KEY"];
+  const run = async (args: string[], code = 0) => {
+    const r = await cli([...args, "--json"], { cwd: target, env });
+    assert.equal(r.code, code, args.join(" ") + r.stdout + r.stderr);
+    return r;
+  };
+  const staged = await run([
+    ...["stage", "--spec", spec, "--bible", bible, "--profile", profile],
+    ...["--runs", world.runsDir, "--candidates", "1", "--provider-script", SCRIPT],
+  ]);
+  const runDir = JSON.parse(staged.stdout)["runDir"] as string;
+  await run(["pick", "--run", runDir, "--candidate", "c1", "--target", target]);
+
+  let provenance: string | undefined;
+  for await (const path of files(target)) {
+    if (path.split(sep).includes(".git")) continue;
+    assert.equal((await readFile(path)).includes(world.dir), false, `${path} holds the home path`);
+    if (path.endsWith("walker.png.provenance.json")) provenance = path;
+  }
+  assert.ok(provenance, "the hand-off wrote walker.png.provenance.json");
+  const record = JSON.parse(await readFile(provenance, "utf8"));
+  assert.equal(
+    record.parameters.keyPose.path,
+    relative(dirname(provenance), keyPose).split(sep).join("/"),
+  );
+  await run(["library", "check", "--target", target, "--profile", profile]);
 });
