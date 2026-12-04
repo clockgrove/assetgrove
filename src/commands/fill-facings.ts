@@ -707,6 +707,11 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       const template = [ofName, asked?.animationFamily]
         .flatMap((n) => (n === undefined ? [] : [templates?.[n], judgedTemplates?.[n]]))
         .reduce((t, n) => t ?? n, of?.template);
+      // A mirror of the same family the grouping model proposed would be a second family of this
+      // facing (or of the same name), which write-families refuses: this one replaces it.
+      source.grouping.families = source.grouping.families.filter(
+        (f) => f.mirrorOf !== ofName && f.name !== `${p.action}-${facing}`,
+      );
       source.grouping.families.push({
         name: `${p.action}-${facing}`,
         mirrorOf: ofName,

@@ -80,7 +80,12 @@ const png = sheet(6);
  * A provider script whose image calls answer with `sheets` in turn (base64 PNGs) and log each
  * prompt and reference count to `log`; its grouping names the six frames.
  */
-async function script(dir: string, sheets: string[], log: string) {
+async function script(
+  dir: string,
+  sheets: string[],
+  log: string,
+  families: object[] = [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }],
+) {
   const path = join(dir, "script.mjs");
   await writeFile(
     path,
@@ -91,7 +96,7 @@ async function script(dir: string, sheets: string[], log: string) {
          appendFileSync(${JSON.stringify(log)}, JSON.stringify({ prompt: r.prompt, references: r.references.length }) + "\\n");
          return { images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(sheets[n++ % sheets.length], "base64")) }] };
        },
-       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
+       vision: () => ({ text: ${JSON.stringify(JSON.stringify({ families }))} }) };`,
   );
   approve(path);
   return path;
@@ -198,6 +203,33 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
   assert.match(call.prompt, /existing direction north, existing direction south/);
   assert.match(call.prompt, /facing east/);
   assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
+});
+
+test("a mirror the grouping model proposed for a generated direction is replaced by the one fill-facings adds", async () => {
+  const { w, args } = await world(["north", "south"]);
+  const families = [
+    { name: "walk", frames: [1, 2, 3, 4, 5, 6] },
+    { name: "walk-left", mirrorOf: "walk" },
+  ];
+  const log = join(w.dir, "image-calls.jsonl");
+  const r = await cli([
+    ...args,
+    "--provider-script",
+    await script(w.dir, [png], log, families),
+    "--json",
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
+  const grouping = JSON.parse(
+    await readFile(join(made?.importDir as string, "grouping.json"), "utf8"),
+  );
+  assert.deepEqual(
+    grouping.families.map((f: { name: string; mirrorOf?: string }) => [f.name, f.mirrorOf]),
+    [
+      ["walk", undefined],
+      ["walk-west", "walk"],
+    ],
+  );
 });
 
 test("fill-facings lists a direction whose sheet does not slice as failed with its spend, runs the others and exits 5", async () => {
