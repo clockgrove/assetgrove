@@ -41,6 +41,8 @@ export interface AssetSpec {
    * template's rule for it (docs/animation.md). Overrides the profile's `animation.gait`.
    */
   gait?: string;
+  /** The rigged .glb `fill-facings` renders generated facings from, relative to the spec's directory. */
+  model?: string;
   /** The facings to generate rather than mirror when filling a character's set; over the profile's `animation.facings.generate`. */
   generateFacings?: string[];
   /**

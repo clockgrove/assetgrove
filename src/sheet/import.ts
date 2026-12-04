@@ -47,6 +47,7 @@ import type {
   AssetSpec,
   Box,
   CallRecord,
+  EditableSource,
   FrameProvenance,
   Point,
   Provenance,
@@ -143,6 +144,16 @@ export interface MirrorSource {
   sha256: string;
 }
 
+/** The rigged model a rendered sheet was drawn from, as `render-sprite` records it. */
+export interface RenderSource {
+  route: string;
+  prompt: string;
+  editableSource: EditableSource;
+  camera: unknown;
+  clip?: string;
+  groundPoint: Point;
+}
+
 export interface ImportRecord {
   origin?: import("../origin.ts").OriginRecord;
   digitalSourceType?: DigitalSourceType;
@@ -188,6 +199,13 @@ export interface ImportRecord {
    * provenance (`parameters.mirrorSource`).
    */
   mirrorSource?: MirrorSource;
+  /**
+   * Set by `fill-facings` when the sheet is a strip rendered from a rigged model: what
+   * `render-sprite`'s provenance records. `writeFamilies` writes it into each written family's
+   * provenance (no model, the route, the prompt, `editableSource`, and the camera, clip and ground
+   * point as parameters).
+   */
+  render?: RenderSource;
   sheet: SheetSource;
   profile: TargetProfile;
   bibleVersion: string;
@@ -286,6 +304,8 @@ export interface ImportOptions {
   fields?: Record<string, unknown>;
   /** The library family the sheet mirrors, recorded as the import's `mirrorSource`. */
   mirrorSource?: MirrorSource;
+  /** The model the sheet was rendered from, recorded as the import's `render`. */
+  render?: RenderSource;
   profile: TargetProfile;
   /** The bible's palette backs a palette colour rule that names none; its version is recorded. */
   bible?: { version: string; palette?: string[] };
@@ -549,6 +569,7 @@ export async function importSheet(
     ...(options.spec !== undefined && { spec: options.spec }),
     ...(options.fields !== undefined && { fields: options.fields }),
     ...(options.mirrorSource !== undefined && { mirrorSource: options.mirrorSource }),
+    ...(options.render !== undefined && { render: options.render }),
     sheet: {
       path: options.sheetPath,
       sha256: sheetSha,
@@ -954,10 +975,40 @@ export async function writeFamilies(
   const style = record.style;
   const flipSteps = new Map<string, TransformStep>();
   const prepared = plan.map((p) => {
+    // A family that states its anchor was registered on its sheet: each crop goes back where its
+    // cell drew it, the cell being the family's frame, so nothing is moved or rescaled.
+    const stated = p.family.frame && p.family.anchor ? p.family.frame : undefined;
+    const placed: Transform[][] = [];
+    const cellImage = (id: number): Raster => {
+      const raster = images.get(id) as Raster;
+      if (!stated) return raster;
+      const { cell, box } = byId.get(id) as ImportedFrame;
+      if (cell.box.width !== stated.width || cell.box.height !== stated.height)
+        throw new InputError(
+          `refused: family "${p.family.name}" states an anchor, so its cells must be its ${stated.width}x${stated.height} frame; frame ${id}'s cell is ${cell.box.width}x${cell.box.height}`,
+        );
+      const offset = { x: box.x - cell.box.x, y: box.y - cell.box.y };
+      const out = createRaster(stated.width, stated.height);
+      for (let y = 0; y < raster.height; y++)
+        for (let x = 0; x < raster.width; x++) {
+          const at = { x: x + offset.x, y: y + offset.y };
+          if (at.x >= 0 && at.y >= 0 && at.x < out.width && at.y < out.height)
+            setPixel(out, at.x, at.y, getPixel(raster, x, y));
+        }
+      placed.push([
+        {
+          op: "place",
+          offset,
+          frame: { ...stated },
+          anchor: { ...(p.family.anchor as Point) },
+        },
+      ]);
+      return out;
+    };
     let items = p.frames.map(
       (id): ImageItem => ({
         name: `f${String(id).padStart(3, "0")}`,
-        raster: images.get(id) as Raster,
+        raster: cellImage(id),
         mediaType: "image/png",
         meta: {},
         digitalSourceType:
@@ -972,7 +1023,7 @@ export async function writeFamilies(
     // Each family is pinned by the point its footprint rule keeps still: a planted family's feet, a
     // moving family's centre of mass.
     const pin = registrationPin(choices.get(p.family.name)?.template, record.profile, record.gait);
-    return { ...p, items, pin };
+    return { ...p, items, pin, placed };
   });
 
   // Families whose frame the grouping states are registered alone at scale 1; the rest share one
@@ -1010,7 +1061,7 @@ export async function writeFamilies(
     const sized = p.family.frame;
     const layout = {
       frame: sized ?? record.frame,
-      anchor: sized ? defaultAnchor(sized) : record.anchor,
+      anchor: sized ? (p.family.anchor ?? defaultAnchor(sized)) : record.anchor,
       durationMs: p.family.durationMs ?? record.durationMs,
     };
     let result = sharedRegistration;
@@ -1052,7 +1103,24 @@ export async function writeFamilies(
         (i) => i.raster.width === sized.width && i.raster.height === sized.height,
       );
       let asDrawn = cellsAreFrame;
-      result = register(asDrawn);
+      // A family registered on its sheet keeps its feet where they were drawn: the seat is its own
+      // baseline, so the placement moves nothing.
+      if (p.family.anchor && cellsAreFrame) {
+        result = runOperation(
+          p.items,
+          {
+            op: "register",
+            params: {
+              frame: sized,
+              anchor: { x: layout.anchor.x, y: sized.height - 1 - gutter },
+              pins: p.items.map(() => p.pin),
+              scale: 1,
+              asDrawn: true,
+            },
+          },
+          { style },
+        );
+      } else result = register(asDrawn);
       if (!asDrawn && !kept(result, false)) {
         asDrawn = true;
         result = register(true);
@@ -1075,7 +1143,9 @@ export async function writeFamilies(
     const jitterPx = Math.max(...registered.map((r) => r.jitterPx));
     return { ...p, registered, jitterPx, layout, step: registration.step };
   });
-  const jittery = staged.filter((s) => s.jitterPx > bound);
+  // A family on its stated anchor is kept as its sheet drew it: nothing registered it, so its
+  // jitter is the drawn motion, recorded but not held to the bound.
+  const jittery = staged.filter((s) => s.jitterPx > bound && !s.family.anchor);
   if (jittery.length > 0) {
     throw new InputError(
       `refused: registration jitter over the ${bound} px bound in ` +
@@ -1136,6 +1206,7 @@ export async function writeFamilies(
         sheetSha256: record.sheet.sha256,
         transforms: [
           ...source.transforms,
+          ...(s.placed[i] ?? []),
           ...(s.mirrored ? [{ op: "mirror", axis: "vertical", of: s.family.mirrorOf }] : []),
           ...r.transforms,
           ...styleSteps,
@@ -1163,15 +1234,19 @@ export async function writeFamilies(
 
     const prompt =
       record.generation?.prompt ??
+      record.render?.prompt ??
       `Imported from a contact sheet made with ${record.sheet.tool}; that tool's own prompt is not recorded.`;
     const provenance: Provenance = {
       ...(record.origin && { origin: parseOrigin(record.origin) }),
       digitalSourceType,
       ...(record.sourceDeclaration && { sourceDeclaration: record.sourceDeclaration }),
       generator: "sheet-import",
-      route: unique(calls.map((c) => c.route)).join(" + ") || `import:${record.sheet.tool}`,
+      route:
+        unique(calls.map((c) => c.route)).join(" + ") ||
+        record.render?.route ||
+        `import:${record.sheet.tool}`,
       models: unique([
-        ...(record.generation ? [] : [record.sheet.tool]),
+        ...(record.generation || record.render ? [] : [record.sheet.tool]),
         ...calls.map((c) => c.model),
       ]),
       prompt,
@@ -1184,6 +1259,11 @@ export async function writeFamilies(
         frames: s.frames,
         ...(s.family.mirrorOf !== undefined && { mirrorOf: s.family.mirrorOf }),
         ...(record.mirrorSource !== undefined && { mirrorSource: record.mirrorSource }),
+        ...(record.render && {
+          camera: record.render.camera,
+          ...(record.render.clip !== undefined && { clip: record.render.clip }),
+          groundPoint: record.render.groundPoint,
+        }),
         familyReason: s.family.reason,
         commonScale: s.family.frame ? 1 : commonScale,
         jitterPx: s.jitterPx,
@@ -1205,6 +1285,7 @@ export async function writeFamilies(
       costUsd: calls.reduce((sum, c) => sum + c.costUsd, 0),
       calls,
       sheet: record.sheet,
+      ...(record.render && { editableSource: record.render.editableSource }),
       ...(record.identity && { identity: record.identity }),
       frames: frameProvenance,
       steps: [

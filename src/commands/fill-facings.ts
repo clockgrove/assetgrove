@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { facingRequirement } from "../animation/facing.ts";
 import type { Facing } from "../animation/facing.ts";
 import {
@@ -8,6 +8,7 @@ import {
   mirrorImport,
   readMirrorSource,
   readSourceStrip,
+  renderedImport,
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
 import {
@@ -23,8 +24,21 @@ import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import type { Raster } from "../image/raster.ts";
 import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
-import { lockFor, loadProfile, loadStyleBible, readJson } from "../inputs.ts";
-import { libraryConfig } from "../library/write.ts";
+import {
+  declarationOption,
+  lockFor,
+  loadProfile,
+  loadStyleBible,
+  readBytes,
+  readJson,
+} from "../inputs.ts";
+import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { readDigitalSourceType, sourceDeclaration, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
+import type { DigitalSourceType } from "../metadata.ts";
+import { declarer } from "../machine-identity.ts";
+import { parseGlb } from "../model3d/glb.ts";
+import { clips } from "../model3d/scene.ts";
+import { libraryConfig, libraryFile } from "../library/write.ts";
 import { subjectReferencePaths } from "../search/near-match.ts";
 import { chooseStyleReferences, fileHashes } from "../style-references.ts";
 import { checkSpecValues } from "../paths.ts";
@@ -44,7 +58,7 @@ import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
-import type { AssetSpec, LoadedReference, Reason } from "../types.ts";
+import type { AssetSpec, LoadedReference, Reason, TargetProfile } from "../types.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -72,9 +86,49 @@ interface FillFacingsArgs {
   maxHalo?: number;
   workItem?: string;
   providerScript?: string;
+  digitalSourceType?: string;
   dryRun?: boolean;
   round?: number;
   runs?: string;
+}
+
+/**
+ * The rigged model the spec renders generated facings from, read once, with the clip and the
+ * digital source type its imports carry; undefined when the spec names no model or nothing is generated.
+ */
+async function modelOf(
+  args: FillFacingsArgs,
+  ctx: RunContext,
+  spec: { value: AssetSpec; dir: string },
+  profile: TargetProfile,
+  action: string,
+  generates: boolean,
+) {
+  const model = spec.value.model;
+  if (model === undefined || !generates) return undefined;
+  if (!profile.camera)
+    throw new InputError(
+      `target profile ${args.profile} declares no camera; fill-facings renders from ${model} at the profile's camera`,
+    );
+  const path = resolve(spec.dir, model);
+  const bytes = await readBytes(path, "model");
+  // write-families records the model as each family's editable source, which must be in the library.
+  libraryFile(profile, resolve(args.target), path);
+  const clip = spec.value.animationFamily ?? action;
+  const all = clips(parseGlb(bytes));
+  if (!all.some((c) => c.name === clip))
+    throw new InputError(
+      `${path} has no clip named "${clip}"; its clips are ${all.map((c) => `"${c.name}"`).join(", ") || "none"}`,
+    );
+  const declared = declarationOption(args.digitalSourceType);
+  const digitalSourceType: DigitalSourceType | undefined = declared
+    ? sourceDeclaration(declared, declarer()).value
+    : readDigitalSourceType(bytes, "model/gltf-binary");
+  if (digitalSourceType === undefined || digitalSourceType === DIGITAL_SOURCE_TYPES.undeclared)
+    throw new InputError(
+      `${path} declares no digital source type, so its rendered facings would have none; pass --digital-source-type`,
+    );
+  return { path, bytes, clip, digitalSourceType, traits: ctx.extensions ?? CORE_REGISTRY };
 }
 
 /** The plan step: the steps, one sheet's calls per generated facing, and the WorkPlan, with no call. */
@@ -137,6 +191,14 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
           grid.frame,
         ),
       );
+  const rendering = await modelOf(
+    args,
+    ctx,
+    spec,
+    profile.value,
+    action,
+    directionSpecs.length > 0,
+  );
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
@@ -162,7 +224,9 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       )
     : [];
   const perCall = [
-    ...directionSpecs.flatMap((d) => [...planSheet(d, profile.value, routes), ...identityCalls]),
+    ...(rendering
+      ? []
+      : directionSpecs.flatMap((d) => [...planSheet(d, profile.value, routes), ...identityCalls])),
     ...handednessCalls,
   ];
   const jobs = jobsOf(perCall, routes);
@@ -176,7 +240,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     bible: bible.value,
     bibleDir: bible.dir,
     spec: spec.value,
-    operations: directionSpecs.length > 0 ? ["sheet"] : [],
+    operations: directionSpecs.length > 0 && !rendering ? ["sheet"] : [],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
     queryPaths,
@@ -191,6 +255,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...styleBibleReads("bible", bible),
       ...choice.reads,
       ...specReads("spec", spec),
+      ...(rendering && { model: rendering.path }),
       ...Object.fromEntries(existing.map((e) => [`existing/${e.facing}/${e.assetId}`, e.strip])),
       ...(lock && lockBible !== undefined
         ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
@@ -213,7 +278,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     capSource,
     paid: paidBy(providers, jobs),
     providers,
-    candidates: directionSpecs.length,
+    candidates: rendering ? 0 : directionSpecs.length,
   });
   return {
     spec,
@@ -234,6 +299,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     grid,
     mirrorSources,
     choice,
+    rendering,
   };
 }
 
@@ -268,10 +334,15 @@ function ownFamily(grouping: Grouping, action: string, facing: string) {
   );
 }
 
-const describe = (s: FillStep): string =>
+/** A plan step as shown: `render` is a direction to generate that the spec's model renders. */
+type ShownStep = FillStep | { facing: Facing; how: "render" };
+
+const describe = (s: ShownStep): string =>
   s.how === "generate"
     ? `${s.facing}: generate`
-    : `${s.facing}: mirror ${s.from.facing}${s.from.assetId ? ` of ${s.from.assetId}` : " (generated in this request)"}`;
+    : s.how === "render"
+      ? `${s.facing}: render from the model`
+      : `${s.facing}: mirror ${s.from.facing}${s.from.assetId ? ` of ${s.from.assetId}` : " (generated in this request)"}`;
 
 export const fillFacingsCommand = defineCommand<FillFacingsArgs>({
   name: "fill-facings",
@@ -282,7 +353,9 @@ whose opposite exists, or is generated in the request, is its horizontal mirror,
 spends nothing; the others are generated as sheets of one facing each, with the character's
 existing directions as references. The spec's generateFacings (over the profile's) forces a
 facing to be generated. Each import's grouping is proposed: review it, set its status to
-confirmed and run write-families. --dry-run prints the steps and the forecast and writes nothing.`,
+confirmed and run write-families. When the spec names a rigged .glb (model, relative to the spec),
+the generated facings are rendered from it at the profile camera turned to each facing, from the
+clip named by animationFamily or else the action, at no cost. --dry-run prints the steps and the forecast and writes nothing.`,
   input: {
     type: "object",
     properties: {
@@ -345,6 +418,11 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         description: "answer every model call from this module instead of a provider",
         placeholder: "<module>",
       },
+      digitalSourceType: {
+        type: "string",
+        description: "the IPTC digital source type to declare",
+        placeholder: "<IPTC code or URI>",
+      },
       runs: RUNS_PROPERTY,
       round: ROUND_PROPERTY,
       dryRun: DRY_RUN_PROPERTY,
@@ -359,11 +437,16 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
     const ledger = spendLedger(ctx, args.workItem);
     const p = await prepare(args, ctx);
     const { profile, steps, capUsd, work, perCall } = p;
+    // With a model, each direction to generate is rendered instead: the plan says so.
+    const shown: ShownStep[] = steps.map((s) =>
+      s.how === "generate" && p.rendering ? { facing: s.facing, how: "render" } : s,
+    );
     if (args.dryRun) {
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
       const plan = {
         kind: "fill-facings",
-        sheets: p.directionSpecs.length,
+        sheets: p.rendering ? 0 : p.directionSpecs.length,
+        ...(p.rendering && { renders: p.directionSpecs.length }),
         calls: perCall.length,
         perCall,
         estimateUsd,
@@ -371,14 +454,14 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         withinCap: estimateUsd <= capUsd + 1e-9,
       };
       const human = [
-        `dry run: ${steps.length} facing(s) to fill, ${p.directionSpecs.length} generated sheet(s), nothing spent`,
-        ...steps.map((s) => `  ${describe(s)}`),
+        `dry run: ${steps.length} facing(s) to fill, ${p.rendering ? `${p.directionSpecs.length} rendered from the model` : `${p.directionSpecs.length} generated sheet(s)`}, nothing spent`,
+        ...shown.map((s) => `  ${describe(s)}`),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
         ...formatStyleReferences(work),
       ].join("\n");
       const outcome = dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
-      return { ...outcome, fields: { ...outcome.fields, steps } };
+      return { ...outcome, fields: { ...outcome.fields, steps: shown } };
     }
     const importsDir = resolve(args.imports ?? ".assetgrove/imports");
     const { grid } = p;
@@ -492,6 +575,53 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
     }
     for (const dir of p.directionSpecs) {
       const facing = dir.facing as string;
+      if (p.rendering) {
+        const { rendering } = p;
+        try {
+          const made = await renderedImport({
+            spec: dir,
+            facing: facing as Facing,
+            clip: rendering.clip,
+            modelBytes: rendering.bytes,
+            modelPath: rendering.path,
+            digitalSourceType: rendering.digitalSourceType,
+            traits: rendering.traits,
+            action: p.action,
+            subject: p.subject,
+            profile: profile.value,
+            importsDir,
+            ...(p.spec.value.template !== undefined && { template: p.spec.value.template }),
+            ...(p.spec.value.gait !== undefined && { gait: p.spec.value.gait }),
+          });
+          const judged = await judge(
+            facing,
+            await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
+          );
+          if (judged.failure) {
+            fail(facing, "render", judged.failure);
+            continue;
+          }
+          result[facing] = {
+            importDir: made.importDir,
+            grouping: made.grouping,
+            record: made.record,
+          };
+          imports.push({
+            facing,
+            how: "render",
+            importDir: made.importDir,
+            spentUsd: 0,
+            ...(judged.handedness && { handedness: judged.handedness }),
+          });
+          lines.push(
+            `${facing}: rendered from ${basename(rendering.path)} at yaw ${made.yawDeg}, import ${made.importDir}`,
+          );
+        } catch (error) {
+          if (!(error instanceof InputError || error instanceof SliceError)) throw error;
+          fail(facing, "render", error.message);
+        }
+        continue;
+      }
       const before = budgetFor(capUsd).spentUsd;
       try {
         const made = await generateSheet({
@@ -582,8 +712,13 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
         mirrorOf: ofName,
         action: p.action,
         facing,
-        reason: `The horizontal mirror of the generated ${p.action} facing ${from.facing}, each frame flipped in place.`,
+        reason: `The horizontal mirror of the ${p.rendering ? "rendered" : "generated"} ${p.action} facing ${from.facing}, each frame flipped in place.`,
         ...(template !== undefined && { template }),
+        // A rendered source is written as drawn on its own frame: its mirror is too, on the
+        // mirrored ground point.
+        ...(of?.frame && { frame: of.frame }),
+        ...(of?.frame &&
+          of.anchor && { anchor: { x: of.frame.width - 1 - of.anchor.x, y: of.anchor.y } }),
       });
       await writeFile(
         join(source.importDir, GROUPING_FILE),
@@ -599,7 +734,7 @@ confirmed and run write-families. --dry-run prints the steps and the forecast an
     }
     const fields = withSharedText(
       {
-        steps,
+        steps: shown,
         imports,
         spentUsd,
         ...(filtering.length > 0 && { filtering }),

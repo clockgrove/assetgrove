@@ -16,6 +16,11 @@ export interface SyntheticCharacterOptions {
   /** The box's full x, y and z sizes; its y size replaces `heightUnits`. */
   extents?: [number, number, number];
   forward?: "+z";
+  /**
+   * A second box joined to the body (a one-sided feature), by its centre and full sizes in model
+   * units, with the body's bottom at y = 0.5 and its centre at x = 0.3, z = 0.
+   */
+  marker?: { centre: [number, number, number]; extents: [number, number, number] };
 }
 
 const FLOAT = 5126;
@@ -133,39 +138,51 @@ export function syntheticCharacter(options: SyntheticCharacterOptions = {}): Uin
     { normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },
     { normal: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
   ];
-  for (const face of faces) {
-    const base = positions.length / 3;
-    for (let j = 0; j <= n; j++) {
-      for (let i = 0; i <= n; i++) {
-        const a = (i / n) * 2 - 1;
-        const b = (j / n) * 2 - 1;
-        const p = [0, 1, 2].map(
-          (c) => centre[c]! + half[c]! * (face.normal[c]! + a * face.u[c]! + b * face.v[c]!),
-        );
-        positions.push(p[0]!, p[1]!, p[2]!);
-        normals.push(...face.normal);
-        uvs.push(i / n, 1 - j / n);
-        const along = Math.min(Math.max((p[1]! - bottom) / height, 0), 1) * (jointCount - 1);
-        const lower = Math.min(Math.floor(along), jointCount - 1);
-        const upper = Math.min(lower + 1, jointCount - 1);
-        const w = upper === lower ? 0 : along - lower;
-        jointIds.push(lower, upper, 0, 0);
-        weights.push(1 - w, w, 0, 0);
+  const boxes = [
+    { centre, half },
+    ...(options.marker
+      ? [
+          {
+            centre: options.marker.centre,
+            half: options.marker.extents.map((e) => e / 2) as [number, number, number],
+          },
+        ]
+      : []),
+  ];
+  for (const { centre, half } of boxes)
+    for (const face of faces) {
+      const base = positions.length / 3;
+      for (let j = 0; j <= n; j++) {
+        for (let i = 0; i <= n; i++) {
+          const a = (i / n) * 2 - 1;
+          const b = (j / n) * 2 - 1;
+          const p = [0, 1, 2].map(
+            (c) => centre[c]! + half[c]! * (face.normal[c]! + a * face.u[c]! + b * face.v[c]!),
+          );
+          positions.push(p[0]!, p[1]!, p[2]!);
+          normals.push(...face.normal);
+          uvs.push(i / n, 1 - j / n);
+          const along = Math.min(Math.max((p[1]! - bottom) / height, 0), 1) * (jointCount - 1);
+          const lower = Math.min(Math.floor(along), jointCount - 1);
+          const upper = Math.min(lower + 1, jointCount - 1);
+          const w = upper === lower ? 0 : along - lower;
+          jointIds.push(lower, upper, 0, 0);
+          weights.push(1 - w, w, 0, 0);
+        }
+      }
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+          const a = base + j * (n + 1) + i;
+          const b = a + 1;
+          const c = a + n + 1;
+          const d = c + 1;
+          // a→b runs along u and a→c along v, so (a, b, c) is counter-clockwise when u × v = normal.
+          const outward = cross3(face.u, face.v).every((value, k) => value === face.normal[k]);
+          if (outward) indices.push(a, b, c, b, d, c);
+          else indices.push(a, c, b, b, c, d);
+        }
       }
     }
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const a = base + j * (n + 1) + i;
-        const b = a + 1;
-        const c = a + n + 1;
-        const d = c + 1;
-        // a→b runs along u and a→c along v, so (a, b, c) is counter-clockwise when u × v = normal.
-        const outward = cross3(face.u, face.v).every((value, k) => value === face.normal[k]);
-        if (outward) indices.push(a, b, c, b, d, c);
-        else indices.push(a, c, b, b, c, d);
-      }
-    }
-  }
 
   const buffer = new Buffer3d();
   const count = positions.length / 3;

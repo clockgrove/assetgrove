@@ -1,7 +1,7 @@
 import { InputError, ProviderError } from "../errors.ts";
 import { FACINGS, checkFacing, isFacing, mirrorFacing } from "../animation/facing.ts";
 import type { Caller } from "../calls.ts";
-import type { LoadedReference } from "../types.ts";
+import type { LoadedReference, Size } from "../types.ts";
 import type { FamilyGroup, Grouping } from "./types.ts";
 
 export interface GroupingPromptInput {
@@ -225,6 +225,24 @@ function checkLayout(f: FamilyGroup): void {
     ) {
       throw new InputError(
         `family "${f.name}": frame must be {"width": n, "height": n}, positive whole pixels`,
+      );
+    }
+  }
+  const { anchor } = f as { anchor?: unknown };
+  if (anchor !== undefined) {
+    const { x, y } = (anchor ?? {}) as { x?: unknown; y?: unknown };
+    const sized = frame as Size | undefined;
+    if (
+      sized === undefined ||
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      (x as number) < 0 ||
+      (y as number) < 0 ||
+      (x as number) >= sized.width ||
+      (y as number) >= sized.height
+    ) {
+      throw new InputError(
+        `family "${f.name}": anchor must be {"x": n, "y": n}, a pixel of the family's own frame (set frame too)`,
       );
     }
   }
