@@ -92,3 +92,15 @@ export function paintedDisc(size: number): Raster {
     }
   return out;
 }
+
+/** `art` on a margin of the background: `left` px to its left and `top` px above it. */
+export function padded(art: Raster, left: number, top: number): Raster {
+  const out = createRaster(art.width + left, art.height + top);
+  for (let i = 0; i < out.width * out.height; i++) out.data.set([...BACKGROUND, 255], i * 4);
+  for (let y = 0; y < art.height; y++)
+    out.data.set(
+      art.data.subarray(y * art.width * 4, (y + 1) * art.width * 4),
+      ((y + top) * out.width + left) * 4,
+    );
+  return out;
+}

@@ -53,6 +53,44 @@ function cutsOf(size: number, offset: number, length: number, cuts?: readonly nu
 }
 
 /**
+ * The grid's size and offset along one axis, from the detector's cuts: the median step between
+ * inner cuts gives the size, the phase most cuts sit on gives the offset, and a least-squares line
+ * through the cuts on that phase refines both. The image's own edges are not cuts of the grid, and
+ * cuts a detector spaces evenly through a plain margin are outvoted by the art's. Without inner
+ * cuts, the detector's own size and offset.
+ */
+function axisGrid(cuts: readonly number[], size: number, offset: number): [number, number] {
+  const inner = cuts.slice(1, -1);
+  if (inner.length < 2) return [size, offset];
+  const steps = inner
+    .slice(1)
+    .map((c, i) => c - (inner[i] as number))
+    .sort((a, b) => a - b);
+  const step = steps[Math.floor(steps.length / 2)] as number;
+  const off = (c: number, o: number) => {
+    const r = (((c - o) % step) + step) % step;
+    return r > step / 2 ? r - step : r;
+  };
+  let phase = 0;
+  let best = Number.POSITIVE_INFINITY;
+  for (let o = 0; o < step; o += 0.25) {
+    const cost = inner.reduce((sum, c) => sum + Math.abs(off(c, o)), 0);
+    if (cost < best) [best, phase] = [cost, o];
+  }
+  const on = inner.filter((c) => Math.abs(off(c, phase)) <= step / 4);
+  const ks = on.map((c) => Math.round((c - phase) / step));
+  const n = on.length;
+  const mk = ks.reduce((a, b) => a + b, 0) / n;
+  const mc = on.reduce((a, b) => a + b, 0) / n;
+  const skk = ks.reduce((a, k) => a + (k - mk) ** 2, 0);
+  const fitted =
+    skk > 0 ? ks.reduce((a, k, i) => a + (k - mk) * ((on[i] as number) - mc), 0) / skk : step;
+  const start = (((mc - fitted * mk) % fitted) + fitted) % fitted;
+  // A grid starting a fraction of a pixel before the edge starts at it.
+  return [fitted, fitted - start < 0.5 ? 0 : start];
+}
+
+/**
  * Share of the source's pixels that match their cell's colour in `art`, counting only pixels at
  * least one pixel (or a tenth of the cell) inside their cell, so the soft line a model leaves
  * between two art pixels does not count against the grid. Pixels transparent in both are skipped.
@@ -126,10 +164,14 @@ export function detectPixelGrid(src: Raster): GridDetection {
     return {
       reason: `the grid found (${round(w)}x${round(h)} image pixels per art pixel) leaves only ${Math.round(share * 100)}% of the image's pixels matching their art pixel's colour`,
     };
+  // The recorded size and offset come from the cuts where the detector gives them: most of its
+  // methods return cuts and leave its offset at 0, wherever the grid starts.
+  const [width, x] = axisGrid(xs, w, found.offsetX);
+  const [height, y] = axisGrid(ys, h, found.offsetY);
   return {
     grid: {
-      size: { width: round(w), height: round(h) },
-      offset: { x: round(found.offsetX), y: round(found.offsetY) },
+      size: { width: round(width), height: round(height) },
+      offset: { x: round(x), y: round(y) },
       cells: { columns: art.width, rows: art.height },
     },
     art,

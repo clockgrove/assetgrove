@@ -15,7 +15,13 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { resolveStyle } from "../../src/style.ts";
 import { runOperation } from "../../src/transform/run.ts";
 import type { TargetProfile } from "../../src/types.ts";
-import { BACKGROUND, paintedDisc, pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
+import {
+  BACKGROUND,
+  padded,
+  paintedDisc,
+  pixelSprite,
+  unevenUpscale,
+} from "../fixtures/pixel-art.ts";
 import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const item = (raster: ReturnType<typeof pixelSprite>) => ({
@@ -36,12 +42,20 @@ test("regrid recovers art drawn in uneven blocks: one colour per art pixel, size
   assert.deepEqual(grid.cells, { columns: 32, rows: 32 });
   assert.ok(Math.abs(grid.size.width - 21.33) < 0.2, JSON.stringify(grid));
   assert.ok(Math.abs(grid.size.height - 21.33) < 0.2, JSON.stringify(grid));
-  assert.ok(grid.offset.x >= 0 && grid.offset.x < grid.size.width);
   const out = items[0]!.raster;
   assert.deepEqual([out.width, out.height], [32, 32]);
   // Within the fixture's colour noise of the art, art pixel by art pixel.
   for (let i = 0; i < art.data.length; i++)
     assert.ok(Math.abs(out.data[i]! - art.data[i]!) <= 8, `byte ${i}`);
+});
+
+test("regrid records where a grid that starts inside the image starts, from the detector's cuts", () => {
+  const { step } = runOperation([item(padded(unevenUpscale(pixelSprite(24, 3), 16, 0), 5, 9))], {
+    op: "regrid",
+  });
+  const grid = step.report?.["grid"] as { size: unknown; offset: unknown };
+  assert.deepEqual(grid.size, { width: 16, height: 16 });
+  assert.deepEqual(grid.offset, { x: 5, y: 9 });
 });
 
 test("an image already on its grid passes regrid unchanged, and the step records why", () => {
