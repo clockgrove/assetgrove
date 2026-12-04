@@ -9,8 +9,9 @@ import type { z } from "zod";
 import { InputError } from "../../errors.ts";
 import { extensionOf, unavailableId } from "../../extensions/errors.ts";
 import type { RegisteredTool } from "../../extensions/registry.ts";
-import type { FrameLayout, FramesTrait, KindTraits } from "../../frames.ts";
+import { framesOf, type FrameLayout, type FramesTrait, type KindTraits } from "../../frames.ts";
 import type { DigitalSourceType } from "../../metadata.ts";
+import { mediaOf, type MediaTrait } from "../../media.ts";
 import type { TargetProfile } from "../../types.ts";
 import type { ToolRunner } from "../../extension/tools.ts";
 import { asepriteJsonPreset } from "./aseprite-json.ts";
@@ -99,8 +100,23 @@ export interface FamiliesContext {
   run?: ToolRunner;
 }
 
+/** A kind as a preset's `supports` sees it: its name and the traits it declares. */
+export interface PresetKind {
+  kind: string;
+  /** Its media trait; `image` for a kind that declares none. */
+  media: MediaTrait;
+  /** Its frames trait; absent for a kind that declares none. */
+  frames?: FramesTrait;
+}
+
 interface PresetShape<Options, Context> {
   name: string;
+  /**
+   * Whether this preset hands off assets of the kind: a profile entry that names no `kinds` runs
+   * for the kinds it supports and is left out of every other kind's hand-off. Optional: a preset
+   * without it supports every kind.
+   */
+  supports?(kind: PresetKind): boolean;
   /** Validates the profile entry's `options`; anything it refuses is invalid input (exit 2). */
   optionsSchema: z.ZodType<Options>;
   /**
@@ -269,6 +285,8 @@ export const DEFAULT_HANDOFF = [{ preset: "manifest" }] as const;
 export interface ResolvedPreset {
   preset: HandoffPreset;
   options: unknown;
+  /** The kinds the profile entry names; absent when it names none. */
+  kinds?: string[];
 }
 
 /** The presets a profile chooses among, and the settings file that lists their extensions. */
@@ -302,7 +320,7 @@ export function resolveHandoff(
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
       throw new InputError(`handoff[${i}] must be an object with a preset`);
     }
-    const { preset: name, options, ...rest } = entry as Record<string, unknown>;
+    const { preset: name, options, kinds, ...rest } = entry as Record<string, unknown>;
     const extra = Object.keys(rest);
     if (extra.length > 0) {
       throw new InputError(`handoff[${i}] has unknown field(s) ${extra.join(", ")}`);
@@ -326,8 +344,57 @@ export function resolveHandoff(
         { cause: parsed.error },
       );
     }
-    return { preset, options: parsed.data };
+    if (
+      kinds !== undefined &&
+      (!Array.isArray(kinds) ||
+        kinds.length === 0 ||
+        !kinds.every((kind) => typeof kind === "string" && kind !== ""))
+    ) {
+      throw new InputError(`handoff[${i}].kinds must list at least one kind`);
+    }
+    return { preset, options: parsed.data, ...(kinds !== undefined && { kinds: [...kinds] }) };
   });
+}
+
+/**
+ * The presets that apply to a hand-off of `kind`, in the profile's order: each entry that names the
+ * kind in its `kinds`, and each entry that names none whose preset supports the kind.
+ */
+export function presetsFor(
+  resolved: readonly ResolvedPreset[],
+  kind: string,
+  traits: KindTraits,
+): ResolvedPreset[] {
+  const frames = framesOf(kind, traits);
+  const of: PresetKind = {
+    kind,
+    media: mediaOf(kind, traits) ?? "image",
+    ...(frames !== undefined && { frames }),
+  };
+  return resolved.filter(({ preset, kinds }) =>
+    kinds !== undefined ? kinds.includes(kind) : (preset.supports?.(of) ?? true),
+  );
+}
+
+/**
+ * A warning for each entry that names no `kinds` and was left out of a hand-off of `kind` because
+ * its preset does not support it, when none of the entries that run (`applied`) chose the kind:
+ * only presets that support every kind, such as `manifest`, hand it off. Such a profile handed the
+ * kind to that preset before presets declared what they support (#771).
+ */
+export function skippedWarnings(
+  resolved: readonly ResolvedPreset[],
+  applied: readonly ResolvedPreset[],
+  kind: string,
+): string[] {
+  if (applied.some(({ preset, kinds }) => kinds !== undefined || preset.supports !== undefined))
+    return [];
+  return resolved
+    .filter((entry) => entry.kinds === undefined && !applied.includes(entry))
+    .map(
+      ({ preset }) =>
+        `${preset.name} does not support the kind "${kind}" and did not run: name the kind in its entry's kinds to hand it off through ${preset.name}`,
+    );
 }
 
 /** One problem a preset's check found. */

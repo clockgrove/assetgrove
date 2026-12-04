@@ -466,6 +466,8 @@ export function tileSetPreset(context: ExtensionContext): EnginePreset<TileSetOp
   const { z } = context;
   return {
     name: TILE_SET_PRESET,
+    // The tiles pack's sheets: `tiles:terrain`, `tiles:sheet` and `tiles:objects`.
+    supports: (kind) => kind.kind.startsWith("tiles:"),
     optionsSchema: z.strictObject({
       project: z.string().default(""),
       resource: z.string().min(1).default("{assetId}.tres"),

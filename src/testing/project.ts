@@ -18,8 +18,10 @@ import { isolateForSettings, withConfigOverride } from "../env.ts";
 import type { Extension, ExtensionEntry } from "../extension/api.ts";
 import { CORE_ENTRY, CORE_REGISTRY, ExtensionRegistry } from "../extensions/registry.ts";
 import { formatLine } from "../formats.ts";
+import { presetsFor, resolveHandoff } from "../handoff/presets/index.ts";
 import { serveMcp } from "../mcp.ts";
 import { loadSettings } from "../settings.ts";
+import type { TargetProfile } from "../types.ts";
 import { resolveEntry } from "./conformance.ts";
 
 /** The operator the base settings' headless mode names, so a paid command spends unattended. */
@@ -102,6 +104,19 @@ async function registryOf(extensions: RunOptions["extensions"] = []): Promise<Ex
     });
   }
   return new ExtensionRegistry([CORE_ENTRY, ...loaded]);
+}
+
+/**
+ * The presets a hand-off of `kind` runs under the profile's `handoff`, by name in its order, with
+ * these extensions loaded beside core: what `pick` would run, decided without a target.
+ */
+export async function handoffPresets(
+  profile: TargetProfile,
+  kind: string,
+  extensions?: RunOptions["extensions"],
+): Promise<string[]> {
+  const registry = await registryOf(extensions);
+  return presetsFor(resolveHandoff(profile, registry), kind, registry).map((p) => p.preset.name);
 }
 
 function portOf(options: RunOptions): ConfirmPort | undefined {

@@ -213,13 +213,16 @@ export function checkSpecValues(profile: TargetProfile, spec: AssetSpec): void {
     }
   }
   const handoff: unknown = profile.handoff ?? DEFAULT_HANDOFF;
+  const appliesTo = (entry: { kinds?: unknown }, kind: string) =>
+    !Array.isArray(entry.kinds) || entry.kinds.includes(kind);
   const rendersManifest =
     Array.isArray(handoff) &&
     handoff.some(
       (entry: unknown) =>
         entry !== null &&
         typeof entry === "object" &&
-        (entry as { preset?: unknown }).preset === "manifest",
+        (entry as { preset?: unknown }).preset === "manifest" &&
+        appliesTo(entry as { kinds?: unknown }, spec.kind),
     );
   if (rendersManifest) check("manifest", profile.manifest);
 }

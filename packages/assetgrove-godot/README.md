@@ -10,14 +10,39 @@ The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgro
 
 It declares, as extension `godot`:
 
-- the preset `godot:sprite-frames` (scope `families`);
-- the preset `godot:tile-set`, for any tile sheet with a layout and a grid (the tiles pack's sheet model);
-- the preset `godot:gltf`, for a `character-3d` asset or any `.glb`;
-- the preset `godot:audio`, for an `sfx`, `ambience` or `music` asset (a WAV master);
+- the preset `godot:sprite-frames` (scope `families`), supporting strip kinds (`sprite-strip`);
+- the preset `godot:tile-set`, for any tile sheet with a layout and a grid (the tiles pack's sheet model), supporting the tiles pack's kinds (`tiles:terrain`, `tiles:sheet`, `tiles:objects`): another pack's sheet kind is handed off by naming it in the entry's `kinds`;
+- the preset `godot:gltf`, for a `character-3d` asset or any `.glb`, supporting the kinds that declare `media: "model"` (`prop-3d`, `character-3d`): a kind that writes a `.glb` without declaring it is handed off by naming it in the entry's `kinds`;
+- the preset `godot:audio`, for an `sfx`, `ambience` or `music` asset (a WAV master), supporting audio kinds;
 - the tool `godot:engine`, the Godot executable at the pack setting `godot`;
 - a setup, `assetgrove extensions setup godot`;
 - on each of the four presets, the read-only `usage` hook: where the project's scenes and resources use an asset a pick is about to replace ([Usage before a replacement](#usage-before-a-replacement));
 - on each of the four presets, the read-only `doctor` hook: `assetgrove doctor` reports orphan and duplicate UIDs, a tracked `.godot/` cache and text resources stored as LFS objects ([The doctor](#the-doctor)).
+
+## One profile for a whole game
+
+Each preset supports the kinds listed above, so one target profile lists all four, and each asset is handed off through the presets for its kind only: a strip to `godot:sprite-frames`, a tile sheet to `godot:tile-set`, a model to `godot:gltf` and a sound to `godot:audio`. An entry may name its own `kinds` instead ([target-profile.md](../../docs/target-profile.md#one-profile-for-a-whole-game)); here `atlas-pack` packs strips and stills onto shared pages but not the tile sheets:
+
+```json
+{
+  "handoff": [
+    { "preset": "manifest" },
+    { "preset": "atlas-pack", "kinds": ["sprite-strip", "still"] },
+    {
+      "preset": "godot:sprite-frames",
+      "options": { "project": "game", "resource": "game/characters/{assetId}.tres" }
+    },
+    {
+      "preset": "godot:tile-set",
+      "options": { "project": "game", "resource": "game/tiles/{assetId}.tres" }
+    },
+    { "preset": "godot:gltf", "options": { "project": "game" } },
+    { "preset": "godot:audio", "options": { "project": "game", "format": "ogg" } }
+  ]
+}
+```
+
+A still runs `manifest` and `atlas-pack` alone. A profile that lists only `manifest` beside a Godot preset, and hands it a kind the preset does not support, writes the manifest and warns that the preset did not run. The sections below show each preset's options. `test/one-profile.test.ts` checks which presets this profile runs for each kind, and picks a sound through it with core's `pick`.
 
 ## Install
 

@@ -399,3 +399,52 @@ test("the index records the sha256 of each PNG and KTX2 page as written, after s
     "sprites-0.ktx2": await sha("sprites-0.ktx2"),
   });
 });
+
+/** A hand-off of `which` into `target` through the profile's `handoff` list. */
+const handOffThrough = (target: string, which: keyof typeof SPECS, handoffList: unknown[]) => {
+  const write = handoff(target, which, 10, 16, {});
+  write.profile.handoff = handoffList as never;
+  // A manifest a still renders: the synthetic one reads a strip's frames.
+  write.profile.manifest = { assetId: "{{spec.assetId}}", path: "{{output.path}}" };
+  return writeToTarget(write);
+};
+
+test("an entry that names its kinds runs only for them", async () => {
+  const target = await dir();
+  const names = async (which: keyof typeof SPECS, list: unknown[]) =>
+    (await handOffThrough(target, which, list)).handoff.map((h) => h.preset);
+  // atlas-json supports strip kinds; this atlas-pack entry names the still alone.
+  const list = [{ preset: "atlas-json" }, { preset: "atlas-pack", kinds: ["still"] }];
+  assert.deepEqual(await names("walk", list), ["atlas-json"]);
+  assert.deepEqual(await names("rock", list), ["atlas-pack"]);
+});
+
+test("a kind no entry of the profile's handoff applies to is refused before anything is written", async () => {
+  const target = await dir();
+  const before = await readdir(target, { recursive: true });
+  await assert.rejects(
+    handOffThrough(target, "rock", [{ preset: "atlas-json" }]),
+    (e) =>
+      failureOutcome(e).exitCode === 2 &&
+      failureOutcome(e).error?.code === "invalid_input" &&
+      String(e).includes('"still"'),
+  );
+  assert.deepEqual(await readdir(target, { recursive: true }), before);
+});
+
+test("a hand-off warns of each entry it leaves out when only presets for every kind run", async () => {
+  const target = await dir();
+  const rock = await handOffThrough(target, "rock", [
+    { preset: "manifest" },
+    { preset: "atlas-json" },
+  ]);
+  assert.deepEqual(
+    rock.handoff.map((h) => h.preset),
+    ["manifest"],
+  );
+  assert.equal(rock.handoffWarnings?.length, 1);
+  assert.match(rock.handoffWarnings[0] ?? "", /^atlas-json .*"still".*kinds/);
+  // A preset that chose the kind ran: what it left out is the profile's choice, not a warning.
+  const list = [{ preset: "manifest" }, { preset: "atlas-pack" }, { preset: "atlas-json" }];
+  assert.equal((await handOffThrough(target, "rock", list)).handoffWarnings, undefined);
+});

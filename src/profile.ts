@@ -64,7 +64,15 @@ const profileSchema = z.strictObject({
       log: z.boolean().optional(),
     })
     .optional(),
-  handoff: z.array(z.strictObject({ preset: z.string(), options: section.optional() })).optional(),
+  handoff: z
+    .array(
+      z.strictObject({
+        preset: z.string(),
+        options: section.optional(),
+        kinds: z.array(z.string().min(1)).min(1).optional(),
+      }),
+    )
+    .optional(),
 });
 
 /** The top-level fields a target profile may carry. */
