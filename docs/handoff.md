@@ -84,7 +84,7 @@ For each `atlas-pack` preset of the profile, it reads the index and every page a
 | `sprite_missing`                            | A picked strip or still is missing from the index, or has fewer frames.           |
 | `source_unreadable`                         | A card's media leaves the target or reaches the settings or state.                |
 
-Media and pages left as Git LFS pointers are read from the local LFS objects. `--json` gives `atlases`, `sprites` and `problems`. A CI job:
+Media and pages left as Git LFS pointers are read from the local LFS objects. `--json` gives `atlases`, `sprites` and `problems`. A GitHub Actions job:
 
 ```yaml
 jobs:

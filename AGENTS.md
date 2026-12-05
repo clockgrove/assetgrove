@@ -50,7 +50,7 @@ Write tests by these rules:
 
 `biome.json` exempts exactly the allowlisted files from each rule; `test/suites.test.ts` fails when they disagree, an entry has no reason, or a listed file no longer spawns or sleeps. `test/release/` is outside both rules.
 
-`pnpm test:budget` fails when a change's net test lines (`test/`, `packages/*/test`) exceed half its net production lines (`src/`, `packages/*/src`) plus 150. It counts the working tree, untracked files included, against the merge-base with `origin/main`, or with the base commit the runner names. It runs no tests. An exception is an entry in `test-budget.json` naming the owner decision that allows it; never add one without that decision.
+`pnpm test:budget` fails when a change's net test lines (`test/`, `packages/*/test`) exceed half its net production lines (`src/`, `packages/*/src`) plus 150. It counts the working tree, untracked files included, against the merge-base with `origin/main`, or with `PENDULUM_BASE_SHA` when it is set. It runs no tests. An exception is an entry in `test-budget.json` naming the owner decision that allows it; never add one without that decision.
 
 Sentinel mutants keep the must-have behaviours tested. Each `test/sentinels/<name>.patch` breaks one behaviour in `src/`, and its `Must fail:` lines name the test files that must catch it. `pnpm test:sentinels` checks those files pass on the clean tree and fail with each patch applied; a patch that no longer applies fails. `test/pinned.json` names tests no sentinel exercises that must stay. When you move a guarded line, update its patch in the same change. Never delete a sentinel or a pinned test to make the command pass.
 
