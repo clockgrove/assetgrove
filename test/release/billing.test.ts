@@ -12,13 +12,15 @@ import { after, test } from "node:test";
 import { Budget, BudgetExceededError, EstimateAboveCeilingError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { errorOutcome } from "../../src/commands/runner.ts";
-import type { Billing, GenerationProvider } from "../../src/gateway/provider.ts";
+import type { Billing, GenerationProvider, VisionRequest } from "../../src/gateway/provider.ts";
 import type { Script } from "../../src/gateway/scripted.ts";
 import { CORE_ADAPTERS, corePaid, createProvider } from "../../src/providers/adapter.ts";
 import type { ProviderAdapter } from "../../src/providers/adapter.ts";
 import { finishRunReconcile } from "../../src/reconcile.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
+import { GROUPING_MAX_OUTPUT_TOKENS, proposeGrouping } from "../../src/sheet/group.ts";
 import type { Clearance } from "../../src/runs/journal.ts";
 import { HOLDS_FILE, SpendLedger, assertNoOpenHold, readHolds } from "../../src/spend.ts";
 
@@ -434,4 +436,70 @@ test("the estimate is asked only after the spend is confirmed", async () => {
     /no confirmed spend/,
   );
   assert.equal(script.estimates, 0);
+});
+
+/** One paid `vision` call on the gateway's default vision route, served by the scripted adapter. */
+async function visionCall(
+  costUsd: number,
+  w: Awaited<ReturnType<typeof world>>,
+  run: (caller: Caller) => Promise<unknown>,
+) {
+  const requests: VisionRequest[] = [];
+  const script = paidScript({
+    vision(request: VisionRequest) {
+      requests.push(request);
+      return { text: '{"families":[{"name":"walk","frames":[1,2,3,4,5,6]}]}', costUsd };
+    },
+  });
+  const configured = createProvider(
+    "scripted",
+    { limit: { kind: "prepaid", usd: 100 } },
+    { script },
+  );
+  const caller = new Caller({
+    provider: configured.provider,
+    providerName: "scripted",
+    budget: new Budget(5, w.ledger),
+    routes: { vision: { ...defaultRoutes.vision, provider: "scripted" } } as unknown as Routes,
+  });
+  await withRunScope({ journal: new Journal(w.runDir, RUN_ID), clearance }, () => run(caller));
+  return { request: requests[0]!, record: caller.records[0]! };
+}
+
+const contact = { role: "contact sheet", path: "c.png", ...PNG, sha256: "c" };
+const turnaround = { role: "turnaround", path: "t.png", ...PNG, sha256: "t" };
+
+test("a grouping proposal is capped and forecast from what it sends, so its measured cost holds nothing", async () => {
+  // The costliest grouping proposal #820's live run measured on a six-frame sheet.
+  const w = await world();
+  const { request, record } = await visionCall(0.022587, w, (caller) =>
+    proposeGrouping(caller, contact, [turnaround], {
+      frameIds: [1, 2, 3, 4, 5, 6],
+      subject: "courier",
+      hints: ["walk"],
+      referenceRoles: ["turnaround"],
+    }),
+  );
+  assert.equal(request.maxOutputTokens, GROUPING_MAX_OUTPUT_TOKENS);
+  assert.equal(record.parameters["maxOutputTokens"], GROUPING_MAX_OUTPUT_TOKENS);
+  assert.equal(record.costUsd, 0.022587);
+  assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false);
+  // Its forecast is what it sent and the most it can return, at the route's token prices.
+  const prices = defaultRoutes.vision.tokenPricing!;
+  const forecast =
+    ((Buffer.byteLength(request.prompt) + 2 * prices.imageTokens) * prices.inputUsdPerMillion +
+      GROUPING_MAX_OUTPUT_TOKENS * prices.outputUsdPerMillion) /
+    1e6;
+  assert.ok(Math.abs((w.ledger.runCalls(RUN_ID)[0]?.ceilingUsd ?? 0) - forecast) < 1e-9);
+});
+
+test("a vision QA call keeps its route's flat estimate and sends no output cap", async () => {
+  const w = await world();
+  const { request } = await visionCall(0.022587, w, (caller) =>
+    caller.vision("vision", "is it good?", [contact]),
+  );
+  assert.equal(request.maxOutputTokens, undefined);
+  const [hold] = readHolds(w.stateDir);
+  assert.equal(hold?.reason, "settle-above-ceiling");
+  assert.equal(hold?.ledgerUsd, defaultRoutes.vision.estimatedCostUsd);
 });

@@ -78,6 +78,7 @@ export class AnthropicProvider implements GenerationProvider {
         ...(req.providerOptions !== undefined && {
           providerOptions: req.providerOptions as Record<string, never>,
         }),
+        ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
       }),
     );
     return {

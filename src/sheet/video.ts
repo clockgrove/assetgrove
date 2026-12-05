@@ -54,6 +54,7 @@ import type {
   TargetProfile,
 } from "../types.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
+import { planGroupingCall } from "./group.ts";
 import { SliceError } from "./slice.ts";
 import { importGenerated, motionLines, sheetColumns, templateRequest } from "./generate.ts";
 import type { GenerateSheetOptions } from "./generate.ts";
@@ -102,15 +103,14 @@ export function planVideoCycle(
   if (grid.count < 2) throw new InputError("a video cycle spec needs frames.count of at least 2");
   return [
     ...planTemplateDecisions([templateRequest(spec)], templatesFor(profile), routes),
-    ...[
-      VIDEO_OPERATION,
-      ...Array<string>(SHEET_BLOB_LIMIT).fill(SHEET_BLOB_OPERATION),
-      "vision",
-    ].map((operation) => {
-      const route = routes[operation];
-      if (!route) throw new InputError(`no model route for operation "${operation}"`);
-      return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
-    }),
+    ...[VIDEO_OPERATION, ...Array<string>(SHEET_BLOB_LIMIT).fill(SHEET_BLOB_OPERATION)].map(
+      (operation) => {
+        const route = routes[operation];
+        if (!route) throw new InputError(`no model route for operation "${operation}"`);
+        return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
+      },
+    ),
+    planGroupingCall(routes),
   ];
 }
 

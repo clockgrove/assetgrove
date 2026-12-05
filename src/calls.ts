@@ -32,7 +32,7 @@ import type {
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
-import { RouteUnavailableError } from "./routes.ts";
+import { RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 
@@ -134,6 +134,8 @@ export class Caller {
     keyedParameters?: KeyedCallParameters | AudioParameters,
     accept?: (result: CallTypes[K][1]) => boolean,
     styleSent?: LoadedReference[],
+    /** The call's own forecast, in place of its route's estimate (`visionForecastUsd`). */
+    forecastUsd?: number,
   ): Promise<CallTypes[K][1]> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
@@ -192,8 +194,8 @@ export class Caller {
         "confirmation_required",
         `refused: the paid ${operation} call has no confirmed spend; run it through its command, which asks a person or reads their confirmation`,
       );
-    // The route's estimate is the ceiling: the most one call may cost.
-    const ceilingUsd = route.estimatedCostUsd;
+    // The route's estimate, or the call's own forecast, is the ceiling: the most one call may cost.
+    const ceilingUsd = forecastUsd ?? route.estimatedCostUsd;
     const sent = request(route);
     let estimated: number | undefined;
     // After confirmation and before reserving: the provider's own estimate may only lower it.
@@ -275,7 +277,7 @@ export class Caller {
     );
     if (hold !== undefined)
       this.log(
-        `spend hold ${hold.id}: the ${operation} call settled at $${costUsd.toFixed(4)}, above route ${name}'s $${ceilingUsd.toFixed(4)} estimate; paid runs are refused until it is acknowledged`,
+        `spend hold ${hold.id}: the ${operation} call settled at $${costUsd.toFixed(4)}, above ${forecastUsd === undefined ? `route ${name}'s $${ceilingUsd.toFixed(4)} estimate` : `its $${ceilingUsd.toFixed(4)} forecast on route ${name}`}; paid runs are refused until it is acknowledged`,
       );
     const usedSeed = result.seed ?? seed;
     const record: CallRecord = {
@@ -903,11 +905,30 @@ export class Caller {
     operation: string,
     prompt: string,
     images: LoadedReference[],
-    options?: { json?: true; accept?: (text: string) => boolean },
+    options?: {
+      json?: true;
+      accept?: (text: string) => boolean;
+      /**
+       * The most output tokens (thinking included) the call may return. On a route with token
+       * prices it is sent, and the call is forecast from what it sends and this cap rather than at
+       * the route's estimate (#839); on any other route it is not sent.
+       */
+      maxOutputTokens?: number;
+    },
   ): Promise<string> {
     const route = this.route(operation);
+    const forecastUsd =
+      options?.maxOutputTokens === undefined
+        ? undefined
+        : visionForecastUsd(route, {
+            promptBytes: Buffer.byteLength(prompt),
+            images: images.length,
+            maxOutputTokens: options.maxOutputTokens,
+          });
+    const maxOutputTokens = forecastUsd === undefined ? undefined : options?.maxOutputTokens;
     const parameters = {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
+      ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       images: images.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
     };
     const result = await this.record(
@@ -923,10 +944,13 @@ export class Caller {
         images: images.map((ref) => ({ mediaType: ref.mediaType, bytes: ref.bytes })),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
         ...(options?.json && { json: true as const }),
+        ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       }),
       (provider, request) => provider.analyzeImages(request),
       undefined,
       options?.accept && ((answer) => options.accept!(answer.text)),
+      undefined,
+      forecastUsd,
     );
     return result.text;
   }

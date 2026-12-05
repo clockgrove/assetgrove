@@ -31,6 +31,7 @@ import {
 } from "../routes.ts";
 import { decodeImage } from "../image/raster.ts";
 import { plannedBlobDecisions } from "../sheet/blobs.ts";
+import { planGroupingCall } from "../sheet/group.ts";
 import type { Route, Routes } from "../routes.ts";
 import type { ProviderSet } from "../providers/set.ts";
 import {
@@ -310,11 +311,15 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
       ? jobsOf(proposal, providers.routes)
       : operations.length > 0
         ? jobsOf(
-            operations.map((operation) => ({
-              operation,
-              model: (providers.routes[operation] as Route).model,
-              estimatedCostUsd: (providers.routes[operation] as Route).estimatedCostUsd,
-            })),
+            operations.map((operation) =>
+              operation === "vision"
+                ? planGroupingCall(providers.routes)
+                : {
+                    operation,
+                    model: (providers.routes[operation] as Route).model,
+                    estimatedCostUsd: (providers.routes[operation] as Route).estimatedCostUsd,
+                  },
+            ),
             providers.routes,
           )
         : [];

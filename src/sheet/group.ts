@@ -1,6 +1,9 @@
 import { InputError, ProviderError } from "../errors.ts";
 import { FACINGS, checkFacing, isFacing, mirrorFacing } from "../animation/facing.ts";
 import type { Caller } from "../calls.ts";
+import type { PlannedCall } from "../generators/generator.ts";
+import { visionForecastUsd } from "../routes.ts";
+import type { Routes } from "../routes.ts";
 import type { LoadedReference, Size } from "../types.ts";
 import type { FamilyGroup, Grouping } from "./types.ts";
 
@@ -122,6 +125,37 @@ export function parseGrouping(text: string, frameIds: number[]): Grouping {
   };
 }
 
+/**
+ * The most output tokens, thinking included, a grouping proposal may return (#839): about 1.5
+ * times the largest measured, 15,910 on a 16-frame sheet (the most frames a built-in template
+ * takes) at the model's default thinking. With the gateway's `vision` prices it is at most $0.0737.
+ */
+export const GROUPING_MAX_OUTPUT_TOKENS = 24_576;
+/** The plan's allowance for the grouping prompt, which the plan cannot write before the sheet. */
+export const GROUPING_PLAN_PROMPT_BYTES = 4096;
+/** The plan's allowance for the images the grouping call sends: the contact sheet and 3 references. */
+export const GROUPING_PLAN_IMAGES = 4;
+
+/**
+ * The grouping proposal as a plan forecasts it: on a route with token prices, the most a call
+ * within the plan's allowance can cost (the call itself reserves the bound for what it sends);
+ * on any other route, the route's estimate.
+ */
+export function planGroupingCall(routes: Routes): PlannedCall {
+  const route = routes.vision as Routes["vision"] | undefined;
+  if (!route) throw new InputError('no model route for operation "vision"');
+  return {
+    operation: "vision",
+    model: route.model,
+    estimatedCostUsd:
+      visionForecastUsd(route, {
+        promptBytes: GROUPING_PLAN_PROMPT_BYTES,
+        images: GROUPING_PLAN_IMAGES,
+        maxOutputTokens: GROUPING_MAX_OUTPUT_TOKENS,
+      }) ?? route.estimatedCostUsd,
+  };
+}
+
 export async function proposeGrouping(
   call: Caller,
   contact: LoadedReference,
@@ -129,7 +163,9 @@ export async function proposeGrouping(
   input: GroupingPromptInput,
 ): Promise<Grouping> {
   const prompt = buildGroupingPrompt(input);
-  const text = await call.vision("vision", prompt, [contact, ...references]);
+  const text = await call.vision("vision", prompt, [contact, ...references], {
+    maxOutputTokens: GROUPING_MAX_OUTPUT_TOKENS,
+  });
   const grouping = parseGrouping(text, input.frameIds);
   const record = call.records[call.records.length - 1];
   if (record) grouping.proposedBy = { model: record.model, requestId: record.requestId };
