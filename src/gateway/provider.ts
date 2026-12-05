@@ -68,6 +68,8 @@ export interface VisionRequest {
    * it; the openai-compatible adapter ignores it. The answer is still returned as text.
    */
   json?: true;
+  /** The most output tokens, thinking included, the model may return; unset leaves the model's own. */
+  maxOutputTokens?: number;
 }
 
 export interface VisionResult extends ProviderResult {

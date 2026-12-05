@@ -94,6 +94,7 @@ export class OpenAICompatibleProvider implements GenerationProvider {
         ...(req.providerOptions !== undefined && {
           providerOptions: req.providerOptions as Record<string, never>,
         }),
+        ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
       }),
     );
     return { text: result.text, ...requestId(result.response.id) };

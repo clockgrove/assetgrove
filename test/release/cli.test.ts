@@ -12,6 +12,12 @@ import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { run } from "../../src/cli/main.ts";
 import { loadExtensions } from "../../src/extensions/registry.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import {
+  GROUPING_MAX_OUTPUT_TOKENS,
+  GROUPING_PLAN_IMAGES,
+  GROUPING_PLAN_PROMPT_BYTES,
+} from "../../src/sheet/group.ts";
 import { cli as kitCli } from "../../src/testing/index.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import {
@@ -365,6 +371,16 @@ test("generate-sheet --dry-run forecasts the sheet and grouping calls without a 
     // Up to 24 sheet-blob decisions on blobs slicing cannot tell by area (#364): an upper bound.
     ["sheet", ...Array<string>(24).fill("sheet-blob"), "vision"],
   );
+  // The grouping proposal is forecast at the most a capped call within the plan's allowance can
+  // cost (#839), not at the vision route's flat estimate.
+  const prices = defaultRoutes.vision.tokenPricing!;
+  const grouping =
+    ((GROUPING_PLAN_PROMPT_BYTES + GROUPING_PLAN_IMAGES * prices.imageTokens) *
+      prices.inputUsdPerMillion +
+      GROUPING_MAX_OUTPUT_TOKENS * prices.outputUsdPerMillion) /
+    1e6;
+  const vision = d.plan.perCall.at(-1) as { estimatedCostUsd: number };
+  assert.ok(Math.abs(vision.estimatedCostUsd - grouping) < 1e-9, String(vision.estimatedCostUsd));
   assert.equal((await readdir(world.dir)).includes("imports"), false);
   const over = await cli([
     "generate-sheet",

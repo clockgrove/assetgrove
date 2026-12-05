@@ -167,6 +167,37 @@ export interface Route {
    * the call key and the request digest, so a route on default options keeps today's keys.
    */
   keyedRouteOptions?: RouteOptions;
+  /**
+   * The route model's token prices (#839), set on a default route only: a call that caps its
+   * output is forecast from what it sends and the most it can return (`visionForecastUsd`). Kept
+   * by an override of the same provider and model, dropped by one that changes either.
+   */
+  tokenPricing?: TokenPricing;
+}
+
+/** A model's token prices, and the most input tokens one image counts as. */
+export interface TokenPricing {
+  inputUsdPerMillion: number;
+  outputUsdPerMillion: number;
+  imageTokens: number;
+}
+
+/**
+ * The most a vision call can cost on a route with token prices (#839): each byte of its prompt
+ * counted as one input token (a prompt is never more tokens than bytes), each image as the model's
+ * per-image maximum, and its output at its cap. Undefined on a route without token prices, whose
+ * flat `estimatedCostUsd` stands.
+ */
+export function visionForecastUsd(
+  route: Route,
+  sent: { promptBytes: number; images: number; maxOutputTokens: number },
+): number | undefined {
+  const prices = route.tokenPricing;
+  if (prices === undefined) return undefined;
+  const input = sent.promptBytes + sent.images * prices.imageTokens;
+  return (
+    (input * prices.inputUsdPerMillion + sent.maxOutputTokens * prices.outputUsdPerMillion) / 1e6
+  );
 }
 
 /**
@@ -428,6 +459,9 @@ export const defaultRoutes: Routes = {
   vision: {
     model: "google/gemini-3-flash",
     estimatedCostUsd: 0.02,
+    // The gateway's prices (GET /v1/models, 2026-12-04); Gemini 3 counts an image at its default
+    // (high) media resolution as at most 1120 tokens. Only a call that caps its output uses them.
+    tokenPricing: { inputUsdPerMillion: 0.5, outputUsdPerMillion: 3, imageTokens: 1120 },
     outputGrant: {
       license: "LicenseRef-google-api",
       plan: "api",

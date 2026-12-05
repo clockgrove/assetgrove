@@ -40,6 +40,7 @@ import type { AssetSpec, LoadedReference, StyleBible, TargetProfile } from "../t
 import { importSheet } from "./import.ts";
 import { isFacing } from "../animation/facing.ts";
 import { SHEET_BLOB_LIMIT } from "./blobs.ts";
+import { planGroupingCall } from "./group.ts";
 import { SliceError } from "./slice.ts";
 import type { ImportIdentity, MatteLimits } from "./import.ts";
 import type { ImportRecord } from "./import.ts";
@@ -253,13 +254,12 @@ export function planSheet(spec: AssetSpec, profile: TargetProfile, routes: Route
   if (grid.count < 2) throw new InputError("a sheet spec needs frames.count of at least 2");
   return [
     ...planTemplateDecisions([templateRequest(spec)], templatesFor(profile), routes),
-    ...["sheet", ...Array<string>(SHEET_BLOB_LIMIT).fill(SHEET_BLOB_OPERATION), "vision"].map(
-      (operation) => {
-        const route = routes[operation];
-        if (!route) throw new InputError(`no model route for operation "${operation}"`);
-        return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
-      },
-    ),
+    ...["sheet", ...Array<string>(SHEET_BLOB_LIMIT).fill(SHEET_BLOB_OPERATION)].map((operation) => {
+      const route = routes[operation];
+      if (!route) throw new InputError(`no model route for operation "${operation}"`);
+      return { operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd };
+    }),
+    planGroupingCall(routes),
   ];
 }
 
