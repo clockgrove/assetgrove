@@ -18,9 +18,10 @@ function names(platform: string): string[] {
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 
 /**
- * Points this test process's per-user config, data and cache directories into a new directory of
- * its own, removed at exit: test files run as concurrent processes, and on Windows two Godot runs
- * sharing the user's editor_settings-4.7.tres fail to load it (#842). The pack's own runs get the
+ * Points this test process's per-user config directories (`APPDATA`, `LOCALAPPDATA`,
+ * `XDG_CONFIG_HOME`) into a new directory of its own, removed at exit: test files run as
+ * concurrent processes, and on Windows two Godot runs sharing the user's
+ * editor_settings-4.7.tres fail to load it (#842). The pack's own runs get the
  * same from core's `ownConfig`; this covers the tests that start Godot themselves.
  */
 let configured = false;
@@ -28,16 +29,10 @@ function ownConfig(): void {
   if (configured) return;
   configured = true;
   const dir = mkdtempSync(join(tmpdir(), "assetgrove-godot-test-config-"));
-  for (const [name, sub] of [
-    ["APPDATA", "config"],
-    ["LOCALAPPDATA", "local"],
-    ["XDG_CONFIG_HOME", "config"],
-    ["XDG_DATA_HOME", "data"],
-    ["XDG_CACHE_HOME", "cache"],
-  ] as const) {
-    mkdirSync(join(dir, sub), { recursive: true });
-    process.env[name] = join(dir, sub);
-  }
+  for (const sub of ["config", "local"]) mkdirSync(join(dir, sub), { recursive: true });
+  process.env.APPDATA = join(dir, "config");
+  process.env.LOCALAPPDATA = join(dir, "local");
+  process.env.XDG_CONFIG_HOME = join(dir, "config");
   process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
 }
 
