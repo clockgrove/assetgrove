@@ -4,10 +4,7 @@
     "frames": 6,
     "repeats": 2,
     "action": "walk",
-    "sets": [
-      "four",
-      "eight"
-    ],
+    "sets": ["four", "eight"],
     "characters": [
       {
         "id": "lamplighter",
@@ -351,9 +348,7 @@
             "passed": false,
             "reason": "south: 128x128 x 4 frames, the set is 128x128 x 6",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -371,10 +366,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "east"
-            ],
+            "facings": ["north", "east"],
             "reason": "north → east: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -382,10 +374,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "south"
-            ],
+            "facings": ["east", "south"],
             "reason": "east → south: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -393,10 +382,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "west"
-            ],
+            "facings": ["south", "west"],
             "reason": "south → west: the identity holds (probability 0.06 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -404,10 +390,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "north"
-            ],
+            "facings": ["west", "north"],
             "reason": "west → north: the identity holds (probability 0.03 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -415,9 +398,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.89 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.77); shadow mode, not filtered",
             "shadow": true
           },
@@ -425,9 +406,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.87 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.75); shadow mode, not filtered",
             "shadow": true
           },
@@ -435,9 +414,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.92 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.84); shadow mode, not filtered",
             "shadow": true
           },
@@ -445,9 +422,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.89 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.78); shadow mode, not filtered",
             "shadow": true
           }
@@ -1113,10 +1088,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "east"
-            ],
+            "facings": ["north", "east"],
             "reason": "north → east: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -1124,10 +1096,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "south"
-            ],
+            "facings": ["east", "south"],
             "reason": "east → south: the identity holds (probability 0.03 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -1135,10 +1104,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "west"
-            ],
+            "facings": ["south", "west"],
             "reason": "south → west: the identity holds (probability 0.06 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -1146,10 +1112,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "north"
-            ],
+            "facings": ["west", "north"],
             "reason": "west → north: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -1157,9 +1120,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.93 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.86); shadow mode, not filtered",
             "shadow": true
           },
@@ -1167,9 +1128,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.89 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.78); shadow mode, not filtered",
             "shadow": true
           },
@@ -1177,9 +1136,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.94 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.88); shadow mode, not filtered",
             "shadow": true
           },
@@ -1187,9 +1144,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.76); shadow mode, not filtered",
             "shadow": true
           }
@@ -1981,9 +1936,7 @@
             "passed": false,
             "reason": "south: 128x128 x 5 frames, the set is 128x128 x 6",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -1996,27 +1949,20 @@
             "passed": false,
             "reason": "southwest: footprint centre 73.5, the median is 59.24 (limit 12.53 px)",
             "source": "deterministic",
-            "facings": [
-              "southwest"
-            ]
+            "facings": ["southwest"]
           },
           {
             "check": "direction-footprint",
             "passed": false,
             "reason": "northwest: footprint centre 74.58, the median is 59.24 (limit 12.53 px)",
             "source": "deterministic",
-            "facings": [
-              "northwest"
-            ]
+            "facings": ["northwest"]
           },
           {
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "northeast"
-            ],
+            "facings": ["north", "northeast"],
             "reason": "north → northeast: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2024,10 +1970,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast",
-              "east"
-            ],
+            "facings": ["northeast", "east"],
             "reason": "northeast → east: the identity holds (probability 0.08 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2035,10 +1978,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "southeast"
-            ],
+            "facings": ["east", "southeast"],
             "reason": "east → southeast: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2046,10 +1986,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast",
-              "south"
-            ],
+            "facings": ["southeast", "south"],
             "reason": "southeast → south: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2057,10 +1994,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "southwest"
-            ],
+            "facings": ["south", "southwest"],
             "reason": "south → southwest: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2068,10 +2002,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest",
-              "west"
-            ],
+            "facings": ["southwest", "west"],
             "reason": "southwest → west: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2079,10 +2010,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "northwest"
-            ],
+            "facings": ["west", "northwest"],
             "reason": "west → northwest: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2090,10 +2018,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest",
-              "north"
-            ],
+            "facings": ["northwest", "north"],
             "reason": "northwest → north: the identity holds (probability 0.11 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -2101,9 +2026,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.93 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.86); shadow mode, not filtered",
             "shadow": true
           },
@@ -2111,9 +2034,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast"
-            ],
+            "facings": ["northeast"],
             "reason": "northeast: identity 0.90 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.80); shadow mode, not filtered",
             "shadow": true
           },
@@ -2121,9 +2042,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.76); shadow mode, not filtered",
             "shadow": true
           },
@@ -2131,9 +2050,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast"
-            ],
+            "facings": ["southeast"],
             "reason": "southeast: identity 0.89 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.79); shadow mode, not filtered",
             "shadow": true
           },
@@ -2141,9 +2058,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.92 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.83); shadow mode, not filtered",
             "shadow": true
           },
@@ -2151,9 +2066,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest"
-            ],
+            "facings": ["southwest"],
             "reason": "southwest: identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.81); shadow mode, not filtered",
             "shadow": true
           },
@@ -2161,9 +2074,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.82); shadow mode, not filtered",
             "shadow": true
           },
@@ -2171,9 +2082,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest"
-            ],
+            "facings": ["northwest"],
             "reason": "northwest: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.76); shadow mode, not filtered",
             "shadow": true
           }
@@ -3398,9 +3307,7 @@
             "passed": false,
             "reason": "south: 128x128 x 4 frames, the set is 128x128 x 6",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -3413,18 +3320,13 @@
             "passed": false,
             "reason": "northeast: footprint centre 52.92, the median is 66.21 (limit 12.45 px)",
             "source": "deterministic",
-            "facings": [
-              "northeast"
-            ]
+            "facings": ["northeast"]
           },
           {
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "northeast"
-            ],
+            "facings": ["north", "northeast"],
             "reason": "north → northeast: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3432,10 +3334,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast",
-              "east"
-            ],
+            "facings": ["northeast", "east"],
             "reason": "northeast → east: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3443,10 +3342,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "southeast"
-            ],
+            "facings": ["east", "southeast"],
             "reason": "east → southeast: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3454,10 +3350,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast",
-              "south"
-            ],
+            "facings": ["southeast", "south"],
             "reason": "southeast → south: the identity holds (probability 0.03 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3465,10 +3358,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "southwest"
-            ],
+            "facings": ["south", "southwest"],
             "reason": "south → southwest: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3476,10 +3366,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest",
-              "west"
-            ],
+            "facings": ["southwest", "west"],
             "reason": "southwest → west: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3487,10 +3374,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "northwest"
-            ],
+            "facings": ["west", "northwest"],
             "reason": "west → northwest: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3498,10 +3382,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest",
-              "north"
-            ],
+            "facings": ["northwest", "north"],
             "reason": "northwest → north: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -3509,9 +3390,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.95 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.89); shadow mode, not filtered",
             "shadow": true
           },
@@ -3519,9 +3398,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast"
-            ],
+            "facings": ["northeast"],
             "reason": "northeast: identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.81); shadow mode, not filtered",
             "shadow": true
           },
@@ -3529,9 +3406,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.84 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.68); shadow mode, not filtered",
             "shadow": true
           },
@@ -3539,9 +3414,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast"
-            ],
+            "facings": ["southeast"],
             "reason": "southeast: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.77); shadow mode, not filtered",
             "shadow": true
           },
@@ -3549,9 +3422,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.93 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.86); shadow mode, not filtered",
             "shadow": true
           },
@@ -3559,9 +3430,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest"
-            ],
+            "facings": ["southwest"],
             "reason": "southwest: identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.82); shadow mode, not filtered",
             "shadow": true
           },
@@ -3569,9 +3438,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.77); shadow mode, not filtered",
             "shadow": true
           },
@@ -3579,9 +3446,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest"
-            ],
+            "facings": ["northwest"],
             "reason": "northwest: identity 0.90 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.81); shadow mode, not filtered",
             "shadow": true
           }
@@ -4649,9 +4514,7 @@
           "written": true,
           "stripQa": {
             "passed": false,
-            "failing": [
-              "loop-seam"
-            ]
+            "failing": ["loop-seam"]
           },
           "stripSha256": "78b68d679d996759f575d66da9670195f742d0af653dfe084efeb71cc2535027"
         },
@@ -4691,9 +4554,7 @@
             "passed": false,
             "reason": "south: 128x128 x 4 frames, the set is 128x128 x 6",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -4711,10 +4572,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "east"
-            ],
+            "facings": ["north", "east"],
             "reason": "north → east: the identity holds (probability 0.21 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -4722,10 +4580,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "south"
-            ],
+            "facings": ["east", "south"],
             "reason": "east → south: the identity holds (probability 0.12 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -4733,10 +4588,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "west"
-            ],
+            "facings": ["south", "west"],
             "reason": "south → west: the identity holds (probability 0.08 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -4744,10 +4596,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "north"
-            ],
+            "facings": ["west", "north"],
             "reason": "west → north: the identity holds (probability 0.19 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -4755,9 +4604,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.77 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.58); shadow mode, not filtered",
             "shadow": true
           },
@@ -4765,9 +4612,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.78 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.63); shadow mode, not filtered",
             "shadow": true
           },
@@ -4775,9 +4620,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.82 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.64); shadow mode, not filtered",
             "shadow": true
           },
@@ -4785,9 +4628,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.78 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.63); shadow mode, not filtered",
             "shadow": true
           }
@@ -5331,18 +5172,14 @@
             "passed": false,
             "reason": "north: 128x128 x 6 frames, the set is 128x128 x 4",
             "source": "deterministic",
-            "facings": [
-              "north"
-            ]
+            "facings": ["north"]
           },
           {
             "check": "direction-frame-size",
             "passed": false,
             "reason": "south: 128x128 x 5 frames, the set is 128x128 x 4",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -5360,10 +5197,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "east"
-            ],
+            "facings": ["north", "east"],
             "reason": "north → east: the identity holds (probability 0.22 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -5371,10 +5205,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "south"
-            ],
+            "facings": ["east", "south"],
             "reason": "east → south: the identity holds (probability 0.08 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -5382,10 +5213,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "west"
-            ],
+            "facings": ["south", "west"],
             "reason": "south → west: the identity holds (probability 0.13 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -5393,10 +5221,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "north"
-            ],
+            "facings": ["west", "north"],
             "reason": "west → north: the identity holds (probability 0.09 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -5404,9 +5229,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.76 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.57); shadow mode, not filtered",
             "shadow": true
           },
@@ -5414,9 +5237,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.81 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.61); shadow mode, not filtered",
             "shadow": true
           },
@@ -5424,9 +5245,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.83 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.65); shadow mode, not filtered",
             "shadow": true
           },
@@ -5434,9 +5253,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.84 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.68); shadow mode, not filtered",
             "shadow": true
           }
@@ -6109,9 +5926,7 @@
             "passed": false,
             "reason": "south: 128x128 x 4 frames, the set is 128x128 x 6",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -6129,10 +5944,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "northeast"
-            ],
+            "facings": ["north", "northeast"],
             "reason": "north → northeast: the identity holds (probability 0.42 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6140,10 +5952,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast",
-              "east"
-            ],
+            "facings": ["northeast", "east"],
             "reason": "northeast → east: the identity holds (probability 0.11 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6151,10 +5960,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "southeast"
-            ],
+            "facings": ["east", "southeast"],
             "reason": "east → southeast: the identity holds (probability 0.06 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6162,10 +5968,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast",
-              "south"
-            ],
+            "facings": ["southeast", "south"],
             "reason": "southeast → south: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6173,10 +5976,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "southwest"
-            ],
+            "facings": ["south", "southwest"],
             "reason": "south → southwest: the identity holds (probability 0.14 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6184,10 +5984,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest",
-              "west"
-            ],
+            "facings": ["southwest", "west"],
             "reason": "southwest → west: the identity holds (probability 0.25 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6195,10 +5992,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "northwest"
-            ],
+            "facings": ["west", "northwest"],
             "reason": "west → northwest: the identity holds (probability 0.17 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6206,10 +6000,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest",
-              "north"
-            ],
+            "facings": ["northwest", "north"],
             "reason": "northwest → north: the identity holds (probability 0.06 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -6217,9 +6008,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.76 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.59); shadow mode, not filtered",
             "shadow": true
           },
@@ -6227,9 +6016,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast"
-            ],
+            "facings": ["northeast"],
             "reason": "northeast: identity 0.81 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.60); shadow mode, not filtered",
             "shadow": true
           },
@@ -6237,9 +6024,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.83 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.66); shadow mode, not filtered",
             "shadow": true
           },
@@ -6247,9 +6032,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast"
-            ],
+            "facings": ["southeast"],
             "reason": "southeast: identity 0.80 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.61); shadow mode, not filtered",
             "shadow": true
           },
@@ -6257,9 +6040,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.83 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.65); shadow mode, not filtered",
             "shadow": true
           },
@@ -6267,9 +6048,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest"
-            ],
+            "facings": ["southwest"],
             "reason": "southwest: identity 0.80 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.61); shadow mode, not filtered",
             "shadow": true
           },
@@ -6277,9 +6056,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.85 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.71); shadow mode, not filtered",
             "shadow": true
           },
@@ -6287,9 +6064,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest"
-            ],
+            "facings": ["northwest"],
             "reason": "northwest: identity 0.81 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.62); shadow mode, not filtered",
             "shadow": true
           }
@@ -7156,9 +6931,7 @@
           "written": true,
           "stripQa": {
             "passed": false,
-            "failing": [
-              "footprint-drift"
-            ]
+            "failing": ["footprint-drift"]
           },
           "stripSha256": "c1d875ad995a01ef4900ef685fc38f23fc98ed48deb5f51611edc555458ed4ef"
         },
@@ -7381,9 +7154,7 @@
             "passed": false,
             "reason": "south: 128x128 x 5 frames, the set is 128x128 x 6",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-figure-height",
@@ -7396,36 +7167,27 @@
             "passed": false,
             "reason": "northeast: footprint centre 72.08, the median is 57.46 (limit 12.4 px)",
             "source": "deterministic",
-            "facings": [
-              "northeast"
-            ]
+            "facings": ["northeast"]
           },
           {
             "check": "direction-footprint",
             "passed": false,
             "reason": "southeast: footprint centre 74.67, the median is 57.46 (limit 12.4 px)",
             "source": "deterministic",
-            "facings": [
-              "southeast"
-            ]
+            "facings": ["southeast"]
           },
           {
             "check": "direction-footprint",
             "passed": false,
             "reason": "south: footprint centre 69.9, the median is 57.46 (limit 12.4 px)",
             "source": "deterministic",
-            "facings": [
-              "south"
-            ]
+            "facings": ["south"]
           },
           {
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north",
-              "northeast"
-            ],
+            "facings": ["north", "northeast"],
             "reason": "north → northeast: the identity holds (probability 0.35 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7433,10 +7195,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast",
-              "east"
-            ],
+            "facings": ["northeast", "east"],
             "reason": "northeast → east: the identity holds (probability 0.03 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7444,10 +7203,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east",
-              "southeast"
-            ],
+            "facings": ["east", "southeast"],
             "reason": "east → southeast: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7455,10 +7211,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast",
-              "south"
-            ],
+            "facings": ["southeast", "south"],
             "reason": "southeast → south: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7466,10 +7219,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south",
-              "southwest"
-            ],
+            "facings": ["south", "southwest"],
             "reason": "south → southwest: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7477,10 +7227,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest",
-              "west"
-            ],
+            "facings": ["southwest", "west"],
             "reason": "southwest → west: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7488,10 +7235,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west",
-              "northwest"
-            ],
+            "facings": ["west", "northwest"],
             "reason": "west → northwest: the identity holds (probability 0.13 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7499,10 +7243,7 @@
             "check": "direction-flicker",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest",
-              "north"
-            ],
+            "facings": ["northwest", "north"],
             "reason": "northwest → north: the identity holds (probability 0.06 < cutoff 0.5), setting aside view direction and pose",
             "shadow": true
           },
@@ -7510,9 +7251,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "north"
-            ],
+            "facings": ["north"],
             "reason": "north: identity 0.77 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.61); shadow mode, not filtered",
             "shadow": true
           },
@@ -7520,9 +7259,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northeast"
-            ],
+            "facings": ["northeast"],
             "reason": "northeast: identity 0.80 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.63); shadow mode, not filtered",
             "shadow": true
           },
@@ -7530,9 +7267,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "east"
-            ],
+            "facings": ["east"],
             "reason": "east: identity 0.80 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.62); shadow mode, not filtered",
             "shadow": true
           },
@@ -7540,9 +7275,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southeast"
-            ],
+            "facings": ["southeast"],
             "reason": "southeast: identity 0.79 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.62); shadow mode, not filtered",
             "shadow": true
           },
@@ -7550,9 +7283,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "south"
-            ],
+            "facings": ["south"],
             "reason": "south: identity 0.85 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.70); shadow mode, not filtered",
             "shadow": true
           },
@@ -7560,9 +7291,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "southwest"
-            ],
+            "facings": ["southwest"],
             "reason": "southwest: identity 0.79 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.62); shadow mode, not filtered",
             "shadow": true
           },
@@ -7570,9 +7299,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "west"
-            ],
+            "facings": ["west"],
             "reason": "west: identity 0.83 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.65); shadow mode, not filtered",
             "shadow": true
           },
@@ -7580,9 +7307,7 @@
             "check": "direction-identity",
             "passed": true,
             "source": "decision",
-            "facings": [
-              "northwest"
-            ],
+            "facings": ["northwest"],
             "reason": "northwest: identity 0.80 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.60); shadow mode, not filtered",
             "shadow": true
           }
