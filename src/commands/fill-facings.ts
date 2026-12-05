@@ -12,9 +12,9 @@ import {
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
 import {
-  flipRaster,
   handednessVerdict,
   judgeHandedness,
+  mirrorHandedness,
   sidedLock,
 } from "../animation/handedness.ts";
 import { templatesFor } from "../animation/templates.ts";
@@ -526,12 +526,32 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         spentUsd += budget.spentUsd - before;
       }
     };
-    const fail = (facing: string, how: string, message: string, spent?: number) => {
+    // A mirror's handedness needs no model: with one-sided features in the lock, it swaps them.
+    const judgeMirror = (
+      facing: string,
+      from: string,
+    ): { handedness?: Reason[]; failure?: string } => {
+      if (!p.sided) return {};
+      const reasons = mirrorHandedness(facing, from, p.sided.features);
+      return {
+        handedness: reasons,
+        failure: `handedness: ${reasons.map((r) => r.reason).join("; ")}`,
+      };
+    };
+    const fail = (
+      facing: string,
+      how: string,
+      message: string,
+      spent?: number,
+      handedness?: unknown,
+    ) => {
       imports.push({
         facing,
         how,
         failed: message,
         ...(spent !== undefined && { spentUsd: spent }),
+        // A direction its handedness failed keeps the reasons that name each feature.
+        ...(handedness !== undefined && { handedness }),
       });
       lines.push(`${facing}: failed, ${message}`);
     };
@@ -539,6 +559,11 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
     for (const step of steps) {
       if (step.how !== "mirror" || step.from.assetId === undefined) continue;
       const { facing, from } = step;
+      const judged = judgeMirror(facing, from.facing);
+      if (judged.failure) {
+        fail(facing, "mirror", judged.failure, undefined, judged.handedness);
+        continue;
+      }
       try {
         const made = await mirrorImport({
           strip: from.strip as string,
@@ -555,12 +580,6 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
           ...(p.spec.value.anchor && { anchor: p.spec.value.anchor }),
           ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
         });
-        const family = made.grouping.families[0];
-        const judged = await judge(facing, await frameOf(made, family?.frames?.[0]));
-        if (judged.failure) {
-          fail(facing, "mirror", judged.failure);
-          continue;
-        }
         imports.push({
           facing,
           how: "mirror",
@@ -598,7 +617,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
             await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
           );
           if (judged.failure) {
-            fail(facing, "render", judged.failure);
+            fail(facing, "render", judged.failure, undefined, judged.handedness);
             continue;
           }
           result[facing] = {
@@ -657,7 +676,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
           await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
         );
         if (judged.failure) {
-          fail(facing, "generate", judged.failure, sheetUsd);
+          fail(facing, "generate", judged.failure, sheetUsd, judged.handedness);
           continue;
         }
         result[facing] = {
@@ -691,24 +710,43 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         continue;
       }
       const of = ownFamily(source.grouping, p.action, from.facing);
+      const mirrorName = `${p.action}-${facing}`;
+      // The name the grouping model gave the source's family (its templates are keyed by it).
+      const proposedName = of?.name;
+      // A source family the grouping model named for the mirror's facing is the source's own:
+      // renamed to its facing, so the mirror can take the name.
+      if (of && of.name === mirrorName) {
+        of.name = `${p.action}-${from.facing}`;
+        if (of.facing !== undefined) of.facing = from.facing;
+      }
       const ofName = of?.name ?? `${p.action}-${from.facing}`;
-      const first = await frameOf(
-        source as { importDir: string; record: ImportRecord },
-        of?.frames?.[0],
-      );
-      const judged = await judge(facing, first && flipRaster(first));
+      const judged = judgeMirror(facing, from.facing);
       if (judged.failure) {
-        fail(facing, "mirror", judged.failure);
+        fail(facing, "mirror", judged.failure, undefined, judged.handedness);
         continue;
       }
       // The mirror is judged by its source's motion template, as the source is: the family's own,
       // else the one the sheet's spec family declared or was decided.
       const { templates, judgedTemplates, spec: asked } = source.record;
-      const template = [ofName, asked?.animationFamily]
+      const template = [proposedName, ofName, asked?.animationFamily]
         .flatMap((n) => (n === undefined ? [] : [templates?.[n], judgedTemplates?.[n]]))
         .reduce((t, n) => t ?? n, of?.template);
+      // A mirror of the same family the grouping model proposed would be a second family of this
+      // facing (or of the same name), which write-families refuses: this one replaces it.
+      // A dropped family's own frames are left to the person reviewing the grouping, in
+      // `unassigned`; the source's family is never dropped.
+      const dropped = source.grouping.families.filter(
+        (f) =>
+          f !== of &&
+          (f.mirrorOf === ofName || f.mirrorOf === proposedName || f.name === mirrorName),
+      );
+      source.grouping.families = source.grouping.families.filter((f) => !dropped.includes(f));
+      const freed = dropped.flatMap((f) => (f.mirrorOf === undefined ? (f.frames ?? []) : []));
+      source.grouping.unassigned = [
+        ...new Set([...(source.grouping.unassigned ?? []), ...freed]),
+      ].sort((a, b) => a - b);
       source.grouping.families.push({
-        name: `${p.action}-${facing}`,
+        name: mirrorName,
         mirrorOf: ofName,
         action: p.action,
         facing,

@@ -80,7 +80,12 @@ const png = sheet(6);
  * A provider script whose image calls answer with `sheets` in turn (base64 PNGs) and log each
  * prompt and reference count to `log`; its grouping names the six frames.
  */
-async function script(dir: string, sheets: string[], log: string) {
+async function script(
+  dir: string,
+  sheets: string[],
+  log: string,
+  families: object[] = [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }],
+) {
   const path = join(dir, "script.mjs");
   await writeFile(
     path,
@@ -91,7 +96,7 @@ async function script(dir: string, sheets: string[], log: string) {
          appendFileSync(${JSON.stringify(log)}, JSON.stringify({ prompt: r.prompt, references: r.references.length }) + "\\n");
          return { images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(sheets[n++ % sheets.length], "base64")) }] };
        },
-       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
+       vision: () => ({ text: ${JSON.stringify(JSON.stringify({ families }))} }) };`,
   );
   approve(path);
   return path;
@@ -200,6 +205,75 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
   assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
 });
 
+test("a mirror the grouping model proposed for a generated direction is replaced by the one fill-facings adds", async () => {
+  const { w, args } = await world(["north", "south"]);
+  const families = [
+    { name: "walk", frames: [1, 2, 3, 4, 5, 6] },
+    { name: "walk-left", mirrorOf: "walk" },
+  ];
+  const log = join(w.dir, "image-calls.jsonl");
+  const r = await cli([
+    ...args,
+    "--provider-script",
+    await script(w.dir, [png], log, families),
+    "--json",
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
+  const grouping = JSON.parse(
+    await readFile(join(made?.importDir as string, "grouping.json"), "utf8"),
+  );
+  assert.deepEqual(
+    grouping.families.map((f: { name: string; mirrorOf?: string }) => [f.name, f.mirrorOf]),
+    [
+      ["walk", undefined],
+      ["walk-west", "walk"],
+    ],
+  );
+});
+
+test("a generated sheet's only family named for its mirror's facing is renamed to the source's, and a dropped family's frames are unassigned", async () => {
+  const fill = async (families: object[]) => {
+    const { w, args } = await world(["north", "south"]);
+    const log = join(w.dir, "image-calls.jsonl");
+    const path = await script(w.dir, [png], log, families);
+    const r = await cli([...args, "--provider-script", path, "--json"]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
+    const g = JSON.parse(await readFile(join(made?.importDir as string, "grouping.json"), "utf8"));
+    return {
+      families: g.families.map((f: { name: string; mirrorOf?: string; frames?: number[] }) => [
+        f.name,
+        f.mirrorOf,
+        f.frames,
+      ]),
+      unassigned: g.unassigned,
+    };
+  };
+  // The grouping model named the east sheet's only family for the mirror's facing.
+  assert.deepEqual(await fill([{ name: "walk-west", frames: [1, 2, 3, 4, 5, 6] }]), {
+    families: [
+      ["walk-east", undefined, [1, 2, 3, 4, 5, 6]],
+      ["walk-west", "walk-east", undefined],
+    ],
+    unassigned: [],
+  });
+  // A second family of its own named for the mirror's facing is dropped, its frames unassigned.
+  assert.deepEqual(
+    await fill([
+      { name: "walk", frames: [1, 2, 3, 4] },
+      { name: "walk-west", frames: [5, 6] },
+    ]),
+    {
+      families: [
+        ["walk", undefined, [1, 2, 3, 4]],
+        ["walk-west", "walk", undefined],
+      ],
+      unassigned: [5, 6],
+    },
+  );
+});
+
 test("fill-facings lists a direction whose sheet does not slice as failed with its spend, runs the others and exits 5", async () => {
   const { w, args } = await world();
   const log = join(w.dir, "image-calls.jsonl");
@@ -248,51 +322,75 @@ async function sidedWorld(facings: string[], decide: string) {
   return { w, args: [...args, ...["--identity-mode", "off", "--provider-script", path, "--json"]] };
 }
 
-test("fill-facings judges each direction's handedness against the lock and names a swapped feature", async () => {
-  const { args } = await sidedWorld(
+test("fill-facings judges each generated direction's handedness without saying the locked side, and fails a mirror naming the swapped feature", async () => {
+  const { w, args } = await sidedWorld(
     ["east"],
-    `(r) => ({ answer: { type: "choice", choice: r.prompt.includes("facing west") ? "left" : "right" } })`,
+    `(r) => { appendFileSync(new URL("decide.jsonl", import.meta.url), JSON.stringify({ prompt: r.prompt }) + "\\n");
+       return { answer: { type: "choice", choice: r.prompt.includes("facing north") ? "left" : "right" } }; }`,
   );
   const r = await cli(args);
-  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
-  const judged = Object.fromEntries(
-    d.imports.map(
-      (i: { facing: string; handedness: { passed: boolean; shadow?: true; reason: string }[] }) => [
-        i.facing,
-        i.handedness[0],
-      ],
-    ),
+  const made = Object.fromEntries(
+    d.imports.map((i: { facing: string }) => [i.facing, i]),
+  ) as Record<
+    string,
+    {
+      failed?: string;
+      handedness: { passed: boolean; shadow?: true; source: string; reason: string }[];
+    }
+  >;
+  // The mirror of east swaps fern's sides: it fails, naming the sword, with no model asked.
+  assert.match(made["west"]?.failed as string, /^handedness: .*sword.*generateFacings/);
+  assert.deepEqual(
+    made["west"]?.handedness.map((h) => [h.source, h.passed, h.shadow]),
+    [["deterministic", false, undefined]],
   );
-  assert.equal(judged.west.passed, false);
-  assert.equal(judged.west.shadow, true);
-  assert.match(judged.west.reason, /sword/);
-  assert.equal(judged.north.passed && judged.south.passed, true);
+  // A generated direction's swap is named too, advisory until a stability entry qualifies.
+  assert.equal(made["north"]?.failed, undefined);
+  assert.equal(made["north"]?.handedness[0]?.passed, false);
+  assert.equal(made["north"]?.handedness[0]?.shadow, true);
+  assert.match(made["north"]?.handedness[0]?.reason as string, /sword/);
+  assert.equal(made["south"]?.handedness[0]?.passed, true);
   assert.deepEqual(d.filtering, [{ check: "handedness", state: "advisory", cause: "no-entry" }]);
+  const prompts = (await readFile(join(w.dir, "decide.jsonl"), "utf8"))
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l).prompt as string);
+  assert.deepEqual(
+    prompts.map((p) => /facing (\w+)/.exec(p)?.[1]),
+    ["north", "south"],
+  );
+  // The prompt never says which side the lock expects.
+  for (const p of prompts) assert.doesNotMatch(p, /lock|right side|own right/);
 });
 
-test("fill-facings judges a mirror of a generated direction on the flipped frame and keeps a direction whose check failed", async () => {
+test("fill-facings fails a mirror of a direction it generates without asking a model, and keeps a direction whose check failed", async () => {
   const { w, args } = await sidedWorld(
     [],
-    `(r) => { const m = r.prompt.match(/facing (\\w+)/); appendFileSync(new URL("decide.jsonl", import.meta.url), JSON.stringify({ facing: m[1], png: Buffer.from(r.images[1].bytes).toString("base64") }) + "\\n");
+    `(r) => { const m = r.prompt.match(/facing (\\w+)/); appendFileSync(new URL("decide.jsonl", import.meta.url), JSON.stringify({ facing: m[1] }) + "\\n");
        if (m[1] === "north") throw new Error("decider down"); return { answer: { type: "choice", choice: "right" } }; }`,
   );
-  const log = join(w.dir, "decide.jsonl");
   const r = await cli(args);
-  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
   const north = d.imports.find((i: { facing: string }) => i.facing === "north");
   assert.equal(typeof north.importDir, "string");
   assert.match(north.handedness.notJudged, /decider down/);
-  const calls = (await readFile(log, "utf8"))
+  const west = d.imports.find((i: { facing: string }) => i.facing === "west");
+  assert.match(west.failed, /mirrors east.*sword the lock puts on its right would be on its left/);
+  const asked = (await readFile(join(w.dir, "decide.jsonl"), "utf8"))
     .trim()
     .split("\n")
-    .map((l) => JSON.parse(l));
-  const frame = (f: string) =>
-    decodePng(Buffer.from(calls.find((c) => c.facing === f).png, "base64"));
-  const east = frame("east");
-  assert.deepEqual(frame("west"), flipRaster(east));
-  assert.notDeepEqual(flipRaster(east), east);
+    .map((l) => JSON.parse(l).facing);
+  assert.deepEqual(asked.sort(), ["east", "north", "south"]);
+  // The east import keeps no mirror family for the failed west.
+  const east = d.imports.find((i: { facing: string }) => i.facing === "east");
+  const grouping = JSON.parse(await readFile(join(east.importDir, "grouping.json"), "utf8"));
+  assert.deepEqual(
+    grouping.families.map((f: { name: string }) => f.name),
+    ["walk"],
+  );
 });
 
 test("a handedness reason fails its direction, naming the feature, once a stability entry qualifies", () => {
@@ -306,7 +404,7 @@ test("a handedness reason fails its direction, naming the feature, once a stabil
   ];
   const entry: StabilityEntry = {
     checkId: "handedness",
-    version: "1",
+    version: "2",
     model: (defaultRoutes.handedness as Route).model,
     ...{ cases: 30, passCases: 15, failCases: 15, falsePasses: 0, falseFails: 0, repeats: 3 },
     ...{

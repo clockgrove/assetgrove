@@ -1,0 +1,245 @@
+{
+  "characters": [
+    {
+      "id": "lamplighter",
+      "description": "a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip",
+      "sided": [
+        {
+          "feature": "lantern pole",
+          "side": "right"
+        },
+        {
+          "feature": "yellow satchel",
+          "side": "left"
+        }
+      ],
+      "turnaround": {
+        "file": "lamplighter-turnaround.png",
+        "sha256": "0e93c0a4abbb47ca689cd19da0719e53aa7ee79852b3ff8662de5c5aba2d0f35"
+      },
+      "views": {
+        "file": "lamplighter-views.png",
+        "sha256": "e84972f9b989d34e849d5fe7415604519f7c95aab55e65b52ec13f781648f9e9"
+      },
+      "labels": {
+        "south": {
+          "lantern pole": "right",
+          "yellow satchel": "left"
+        },
+        "west": {
+          "lantern pole": "hidden",
+          "yellow satchel": "hidden"
+        },
+        "north": {
+          "lantern pole": "right",
+          "yellow satchel": "right"
+        },
+        "east": {
+          "lantern pole": "hidden",
+          "yellow satchel": "hidden"
+        }
+      }
+    },
+    {
+      "id": "courier",
+      "description": "a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye",
+      "sided": [
+        {
+          "feature": "red mailbag",
+          "side": "left"
+        },
+        {
+          "feature": "eye patch",
+          "side": "right"
+        }
+      ],
+      "turnaround": {
+        "file": "courier-turnaround.png",
+        "sha256": "b8fc4a7142114014688377d70ac392c9150456bfaceafeff32568d371e3fb066"
+      },
+      "views": {
+        "file": "courier-views.png",
+        "sha256": "8d549004e7b0f3abbee9a531a6fb78ec12907eaa87d193433074b6e8e382e6bd"
+      },
+      "labels": {
+        "south": {
+          "eye patch": "right",
+          "red mailbag": "right"
+        },
+        "west": {
+          "red mailbag": "left",
+          "eye patch": "hidden"
+        },
+        "north": {
+          "red mailbag": "right",
+          "eye patch": "hidden"
+        },
+        "east": {
+          "red mailbag": "right",
+          "eye patch": "hidden"
+        }
+      }
+    },
+    {
+      "id": "heron-knight",
+      "description": "a tall heron knight in grey armour with a round blue shield on the left arm and a sword in the right hand",
+      "sided": [
+        {
+          "feature": "blue shield",
+          "side": "left"
+        },
+        {
+          "feature": "sword",
+          "side": "right"
+        }
+      ],
+      "turnaround": {
+        "file": "heron-knight-turnaround.png",
+        "sha256": "93ffb0bb12a4267ccd397b0a08b111f47a331cb9d3ca9aa08675435786aff129"
+      },
+      "views": {
+        "file": "heron-knight-views.png",
+        "sha256": "1117a02dc891cdd68a6d2d7b35ed2dbac0c85393f5b4dfb757f4a055cb3d187e"
+      },
+      "labels": {
+        "south": {
+          "blue shield": "left",
+          "sword": "right"
+        },
+        "west": {
+          "blue shield": "left",
+          "sword": "hidden"
+        },
+        "north": {
+          "blue shield": "left",
+          "sword": "right"
+        },
+        "east": {
+          "sword": "right",
+          "blue shield": "left"
+        }
+      }
+    },
+    {
+      "id": "mole-miner",
+      "description": "a small mole miner in brown overalls holding a pickaxe in the right hand and a lit lantern in the left hand",
+      "sided": [
+        {
+          "feature": "pickaxe",
+          "side": "right"
+        },
+        {
+          "feature": "lantern",
+          "side": "left"
+        }
+      ],
+      "turnaround": {
+        "file": "mole-miner-turnaround.png",
+        "sha256": "7d60beab6fb661b70ad7b1259220693e9e62dab4e0f87bf0316f61f9de73a70d"
+      },
+      "views": {
+        "file": "mole-miner-views.png",
+        "sha256": "7998af9b7084b4ee21d8e12f048c58f7297822afb3018b9b7a3f4c3d57bc8407"
+      },
+      "labels": {
+        "south": {
+          "pickaxe": "right",
+          "lantern": "left"
+        },
+        "west": {
+          "lantern": "left",
+          "pickaxe": "hidden"
+        },
+        "north": {
+          "pickaxe": "right",
+          "lantern": "left"
+        },
+        "east": {
+          "pickaxe": "right",
+          "lantern": "hidden"
+        }
+      }
+    },
+    {
+      "id": "otter-gardener",
+      "description": "a young otter gardener in a yellow raincoat holding a green watering can in the left hand, a large white flower tucked behind the right ear",
+      "sided": [
+        {
+          "feature": "green watering can",
+          "side": "left"
+        },
+        {
+          "feature": "white flower",
+          "side": "right"
+        }
+      ],
+      "turnaround": {
+        "file": "otter-gardener-turnaround.png",
+        "sha256": "aed20d0185a63bd2056229b5ecfc37bf89912223a0795b10a70609dca112e147"
+      },
+      "views": {
+        "file": "otter-gardener-views.png",
+        "sha256": "e7ebd8bbcb526c44a366900492a959022b4eff697ff9abb5f2a0542716cbdc56"
+      },
+      "labels": {
+        "south": {
+          "green watering can": "right",
+          "white flower": "left"
+        },
+        "west": {
+          "green watering can": "left",
+          "white flower": "left"
+        },
+        "north": {
+          "green watering can": "right",
+          "white flower": "left"
+        },
+        "east": {
+          "green watering can": "right",
+          "white flower": "right"
+        }
+      }
+    },
+    {
+      "id": "goat-smith",
+      "description": "a stocky goat blacksmith in a leather apron holding a hammer in the right hand and wearing one long orange glove on the left hand only",
+      "sided": [
+        {
+          "feature": "hammer",
+          "side": "right"
+        },
+        {
+          "feature": "orange glove",
+          "side": "left"
+        }
+      ],
+      "turnaround": {
+        "file": "goat-smith-turnaround.png",
+        "sha256": "b52f4fd3598e58c192f29f2f6f872b7121cc775459c42883b69880f6933c67c3"
+      },
+      "views": {
+        "file": "goat-smith-views.png",
+        "sha256": "5af98f65db0e5663d11c7b32a934e8e165177fd0a0cdf63fb303717ac822136b"
+      },
+      "labels": {
+        "south": {
+          "hammer": "right",
+          "orange glove": "left"
+        },
+        "west": {
+          "orange glove": "left",
+          "hammer": "hidden"
+        },
+        "north": {
+          "hammer": "right",
+          "orange glove": "left"
+        },
+        "east": {
+          "hammer": "right",
+          "orange glove": "hidden"
+        }
+      }
+    }
+  ],
+  "labelling": "Each label is the side of the character's own body the feature is drawn on in that view, read by eye from the views sheet; hidden marks a feature the view does not show, or shows too ambiguously to label (held across the body, or behind it). The front view puts the character's right on the viewer's left, the back view on the viewer's right; a figure walking to the left of the picture shows its own left side, one walking to the right its own right side."
+}

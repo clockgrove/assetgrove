@@ -148,11 +148,16 @@ export const CUTOUT_CHECK: QaCheck = {
  */
 export const HANDEDNESS_CHECK: QaCheck = {
   id: "handedness",
-  version: "1",
+  version: "2",
   modelBacked: true,
   source: "decision",
   operation: HANDEDNESS_OPERATION,
 };
+/**
+ * Its deterministic twin: a horizontal mirror of a character whose lock names one-sided features
+ * swaps each of them, so the mirror fails with no model asked (`mirrorHandedness`).
+ */
+export const MIRROR_HANDEDNESS_CHECK: QaCheck = image("handedness");
 
 /**
  * The across-directions checks (src/animation/across.ts, #820): a typed Boolean decision on
@@ -265,6 +270,7 @@ export const QA_CHECKS: readonly QaCheck[] = [
   ...ANIMATION_VISION_CHECKS,
   CUTOUT_CHECK,
   HANDEDNESS_CHECK,
+  MIRROR_HANDEDNESS_CHECK,
   DIRECTION_FLICKER_CHECK,
   DIRECTION_IDENTITY_CHECK,
   TURNAROUND_SUBJECT_CHECK,
