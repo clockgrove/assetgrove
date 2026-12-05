@@ -103,7 +103,14 @@ export async function runGodot(
 ): Promise<{ result: BuildResult; ran: ToolResult }> {
   if (run === undefined)
     throw new GodotInputError(`the preset ${preset} needs core's tool runner to run Godot`);
-  const ran = await run(TOOL, { args: [...GODOT_ARGS], files, timeoutMs: RUN_TIMEOUT_MS });
+  // Godot's own editor settings per run: on Windows, overlapping runs sharing the user's
+  // editor_settings-4.7.tres fail to load it (#842), and a run never reads the user's settings.
+  const ran = await run(TOOL, {
+    args: [...GODOT_ARGS],
+    files,
+    timeoutMs: RUN_TIMEOUT_MS,
+    ownConfig: true,
+  });
   const problems: Problem[] = errorLines(`${ran.stdout}\n${ran.stderr}`).map((line) => ({
     preset,
     problem: `Godot: ${line}`,

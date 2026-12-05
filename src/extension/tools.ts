@@ -57,6 +57,12 @@ export interface ToolRunOptions {
   timeoutMs?: number;
   /** Bytes written to the tool's standard input, which is then closed. */
   stdin?: Uint8Array;
+  /**
+   * The tool's per-user config, data and cache directories (`APPDATA`, `LOCALAPPDATA`,
+   * `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`) point into a new directory of this run,
+   * removed after it: concurrent runs share no settings file, and the user's own are untouched.
+   */
+  ownConfig?: boolean;
 }
 
 /** A file the tool left in scratch, new or changed from what the pack passed in. */
@@ -269,12 +275,24 @@ function execute(
   cwd: string,
   timeout: number,
   stdin?: Uint8Array,
+  configDir?: string,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const env = keyFreeEnv();
+  if (configDir !== undefined) {
+    for (const [name, sub] of [
+      ["APPDATA", "config"],
+      ["LOCALAPPDATA", "local"],
+      ["XDG_CONFIG_HOME", "config"],
+      ["XDG_DATA_HOME", "data"],
+      ["XDG_CACHE_HOME", "cache"],
+    ] as const)
+      env[name] = join(configDir, sub);
+  }
   return new Promise((done, fail) => {
     const child = execFile(
       program,
       args,
-      { cwd, env: keyFreeEnv(), timeout, maxBuffer: MAX_BUFFER, windowsHide: true, shell: false },
+      { cwd, env, timeout, maxBuffer: MAX_BUFFER, windowsHide: true, shell: false },
       (error, stdout, stderr) => {
         if (error === null) return done({ exitCode: 0, stdout, stderr });
         const code = (error as { code?: unknown }).code;
@@ -310,6 +328,7 @@ export async function runTool(
   const executable = toolExecutable(tool);
   const project = projectOf(scope.projectDir);
   const scratch = realpathSync.native(await mkdtemp(join(tmpdir(), "assetgrove-tool-")));
+  let configDir: string | undefined;
   try {
     if (isInside(scratch, project))
       throw new CommandRefusedError(
@@ -334,12 +353,18 @@ export async function runTool(
     const { kind: _kind, tool: _tool, ...approved } = approval;
     const step: ToolStep = { kind: "tool", tool: tool.id, ...approved };
     scope.onStep?.(step);
+    if (options.ownConfig === true) {
+      configDir = realpathSync.native(await mkdtemp(join(tmpdir(), "assetgrove-tool-config-")));
+      for (const sub of ["config", "local", "data", "cache"])
+        await mkdir(join(configDir, sub), { recursive: true });
+    }
     const ran = await execute(
       executable,
       options.args,
       scratch,
       options.timeoutMs ?? TIMEOUT_MS,
       options.stdin,
+      configDir,
     );
     const files: ToolOutputFile[] = [];
     for (const path of await listFiles(scratch)) {
@@ -356,5 +381,6 @@ export async function runTool(
     };
   } finally {
     await rm(scratch, { recursive: true, force: true });
+    if (configDir !== undefined) await rm(configDir, { recursive: true, force: true });
   }
 }
