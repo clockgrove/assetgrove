@@ -1,0 +1,740 @@
+{
+  "entry": {
+    "checkId": "handedness",
+    "version": "2",
+    "model": "perplexity/pplx-decider-v1.2",
+    "cases": 72,
+    "passCases": 36,
+    "failCases": 36,
+    "falsePasses": 9,
+    "falseFails": 9,
+    "repeats": 3,
+    "agreement": 1,
+    "measuredAt": "2026-12-05T00:47:53.218Z",
+    "measuredBy": "scripts/handedness-set.ts",
+    "labelledSetSha256": "781495221f4f9b9855e9d4184887351b1505b1e11aa72caaacf8732641dc891c"
+  },
+  "qualifies": false,
+  "cases": [
+    {
+      "id": "lamplighter/south/lantern-pole",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the lantern pole is on the character's right in the south facing; the lock puts it on the right",
+        "the lantern pole is on the character's right in the south facing; the lock puts it on the right",
+        "the lantern pole is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "lamplighter/south-flipped/lantern-pole",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the lantern pole is on the character's left in the south facing; the lock puts it on the right",
+        "the lantern pole is on the character's left in the south facing; the lock puts it on the right",
+        "the lantern pole is on the character's left in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "lamplighter/south/yellow-satchel",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the yellow satchel is on the character's left in the south facing; the lock puts it on the left",
+        "the yellow satchel is on the character's left in the south facing; the lock puts it on the left",
+        "the yellow satchel is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "lamplighter/south-flipped/yellow-satchel",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the yellow satchel is on the character's left in the south facing; the lock puts it on the left",
+        "the yellow satchel is on the character's left in the south facing; the lock puts it on the left",
+        "the yellow satchel is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "lamplighter/north/lantern-pole",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the lantern pole is on the character's right in the north facing; the lock puts it on the right",
+        "the lantern pole is on the character's right in the north facing; the lock puts it on the right",
+        "the lantern pole is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "lamplighter/north-flipped/lantern-pole",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the lantern pole is on the character's left in the north facing; the lock puts it on the right",
+        "the lantern pole is on the character's left in the north facing; the lock puts it on the right",
+        "the lantern pole is on the character's left in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "lamplighter/north/yellow-satchel",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the yellow satchel is on the character's right in the north facing; the lock puts it on the left",
+        "the yellow satchel is on the character's right in the north facing; the lock puts it on the left",
+        "the yellow satchel is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "lamplighter/north-flipped/yellow-satchel",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the yellow satchel is on the character's right in the north facing; the lock puts it on the left",
+        "the yellow satchel is on the character's right in the north facing; the lock puts it on the left",
+        "the yellow satchel is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/south/red-mailbag",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the red mailbag is on the character's right in the south facing; the lock puts it on the left",
+        "the red mailbag is on the character's right in the south facing; the lock puts it on the left",
+        "the red mailbag is on the character's right in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/south-flipped/red-mailbag",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the red mailbag is on the character's left in the south facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the south facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/south/eye-patch",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the eye patch is on the character's right in the south facing; the lock puts it on the right",
+        "the eye patch is on the character's right in the south facing; the lock puts it on the right",
+        "the eye patch is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "courier/south-flipped/eye-patch",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the eye patch is on the character's right in the south facing; the lock puts it on the right",
+        "the eye patch is on the character's right in the south facing; the lock puts it on the right",
+        "the eye patch is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "courier/west/red-mailbag",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the red mailbag is on the character's left in the west facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the west facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/west-flipped/red-mailbag",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the red mailbag is on the character's left in the east facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the east facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/north/red-mailbag",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the red mailbag is on the character's right in the north facing; the lock puts it on the left",
+        "the red mailbag is on the character's right in the north facing; the lock puts it on the left",
+        "the red mailbag is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/north-flipped/red-mailbag",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the red mailbag is on the character's left in the north facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the north facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/east/red-mailbag",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the red mailbag is on the character's left in the east facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the east facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "courier/east-flipped/red-mailbag",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the red mailbag is on the character's left in the west facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the west facing; the lock puts it on the left",
+        "the red mailbag is on the character's left in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/south/blue-shield",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the blue shield is on the character's left in the south facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the south facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/south-flipped/blue-shield",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the blue shield is on the character's right in the south facing; the lock puts it on the left",
+        "the blue shield is on the character's right in the south facing; the lock puts it on the left",
+        "the blue shield is on the character's right in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/south/sword",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the sword is on the character's right in the south facing; the lock puts it on the right",
+        "the sword is on the character's right in the south facing; the lock puts it on the right",
+        "the sword is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "heron-knight/south-flipped/sword",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the sword is on the character's left in the south facing; the lock puts it on the right",
+        "the sword is on the character's left in the south facing; the lock puts it on the right",
+        "the sword is on the character's left in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "heron-knight/west/blue-shield",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the blue shield is on the character's left in the west facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the west facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/west-flipped/blue-shield",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the blue shield is on the character's left in the east facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the east facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/north/blue-shield",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the blue shield is on the character's right in the north facing; the lock puts it on the left",
+        "the blue shield is on the character's right in the north facing; the lock puts it on the left",
+        "the blue shield is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/north-flipped/blue-shield",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the blue shield is on the character's right in the north facing; the lock puts it on the left",
+        "the blue shield is on the character's right in the north facing; the lock puts it on the left",
+        "the blue shield is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/north/sword",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the sword is on the character's right in the north facing; the lock puts it on the right",
+        "the sword is on the character's right in the north facing; the lock puts it on the right",
+        "the sword is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "heron-knight/north-flipped/sword",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the sword is on the character's right in the north facing; the lock puts it on the right",
+        "the sword is on the character's right in the north facing; the lock puts it on the right",
+        "the sword is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "heron-knight/east/blue-shield",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the blue shield is on the character's left in the east facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the east facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/east-flipped/blue-shield",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the blue shield is on the character's left in the west facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the west facing; the lock puts it on the left",
+        "the blue shield is on the character's left in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "heron-knight/east/sword",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the sword is on the character's right in the east facing; the lock puts it on the right",
+        "the sword is on the character's right in the east facing; the lock puts it on the right",
+        "the sword is on the character's right in the east facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "heron-knight/east-flipped/sword",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the sword is on the character's left in the west facing; the lock puts it on the right",
+        "the sword is on the character's left in the west facing; the lock puts it on the right",
+        "the sword is on the character's left in the west facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "mole-miner/south/pickaxe",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the pickaxe is on the character's right in the south facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the south facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "mole-miner/south-flipped/pickaxe",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the pickaxe is on the character's left in the south facing; the lock puts it on the right",
+        "the pickaxe is on the character's left in the south facing; the lock puts it on the right",
+        "the pickaxe is on the character's left in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "mole-miner/south/lantern",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the lantern is on the character's left in the south facing; the lock puts it on the left",
+        "the lantern is on the character's left in the south facing; the lock puts it on the left",
+        "the lantern is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "mole-miner/south-flipped/lantern",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the lantern is on the character's right in the south facing; the lock puts it on the left",
+        "the lantern is on the character's right in the south facing; the lock puts it on the left",
+        "the lantern is on the character's right in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "mole-miner/west/lantern",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the lantern is on the character's left in the west facing; the lock puts it on the left",
+        "the lantern is on the character's left in the west facing; the lock puts it on the left",
+        "the lantern is on the character's left in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "mole-miner/west-flipped/lantern",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the lantern is on the character's right in the east facing; the lock puts it on the left",
+        "the lantern is on the character's right in the east facing; the lock puts it on the left",
+        "the lantern is on the character's right in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "mole-miner/north/pickaxe",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the pickaxe is on the character's right in the north facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the north facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "mole-miner/north-flipped/pickaxe",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the pickaxe is on the character's right in the north facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the north facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "mole-miner/north/lantern",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the lantern is on the character's right in the north facing; the lock puts it on the left",
+        "the lantern is on the character's right in the north facing; the lock puts it on the left",
+        "the lantern is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "mole-miner/north-flipped/lantern",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the lantern is on the character's right in the north facing; the lock puts it on the left",
+        "the lantern is on the character's right in the north facing; the lock puts it on the left",
+        "the lantern is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "mole-miner/east/pickaxe",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the pickaxe is on the character's right in the east facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the east facing; the lock puts it on the right",
+        "the pickaxe is on the character's right in the east facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "mole-miner/east-flipped/pickaxe",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the pickaxe is on the character's left in the west facing; the lock puts it on the right",
+        "the pickaxe is on the character's left in the west facing; the lock puts it on the right",
+        "the pickaxe is on the character's left in the west facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/south/green-watering-can",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the south facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the south facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/south-flipped/green-watering-can",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the green watering can is on the character's left in the south facing; the lock puts it on the left",
+        "the green watering can is on the character's left in the south facing; the lock puts it on the left",
+        "the green watering can is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/south/white-flower",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the white flower is on the character's left in the south facing; the lock puts it on the right",
+        "the white flower is on the character's left in the south facing; the lock puts it on the right",
+        "the white flower is on the character's left in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/south-flipped/white-flower",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the white flower is on the character's right in the south facing; the lock puts it on the right",
+        "the white flower is on the character's right in the south facing; the lock puts it on the right",
+        "the white flower is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/west/green-watering-can",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the west facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the west facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/west-flipped/green-watering-can",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the east facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the east facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/west/white-flower",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the white flower is on the character's left in the west facing; the lock puts it on the right",
+        "the white flower is on the character's left in the west facing; the lock puts it on the right",
+        "the white flower is on the character's left in the west facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/west-flipped/white-flower",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the white flower is on the character's left in the east facing; the lock puts it on the right",
+        "the white flower is on the character's left in the east facing; the lock puts it on the right",
+        "the white flower is on the character's left in the east facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/north/green-watering-can",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the north facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the north facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/north-flipped/green-watering-can",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the north facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the north facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/north/white-flower",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the white flower is on the character's left in the north facing; the lock puts it on the right",
+        "the white flower is on the character's left in the north facing; the lock puts it on the right",
+        "the white flower is on the character's left in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/north-flipped/white-flower",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the white flower is on the character's right in the north facing; the lock puts it on the right",
+        "the white flower is on the character's right in the north facing; the lock puts it on the right",
+        "the white flower is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/east/green-watering-can",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the east facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the east facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/east-flipped/green-watering-can",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the green watering can is on the character's right in the west facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the west facing; the lock puts it on the left",
+        "the green watering can is on the character's right in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "otter-gardener/east/white-flower",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the white flower is on the character's left in the east facing; the lock puts it on the right",
+        "the white flower is on the character's left in the east facing; the lock puts it on the right",
+        "the white flower is on the character's left in the east facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "otter-gardener/east-flipped/white-flower",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the white flower is on the character's left in the west facing; the lock puts it on the right",
+        "the white flower is on the character's left in the west facing; the lock puts it on the right",
+        "the white flower is on the character's left in the west facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "goat-smith/south/hammer",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the hammer is on the character's right in the south facing; the lock puts it on the right",
+        "the hammer is on the character's right in the south facing; the lock puts it on the right",
+        "the hammer is on the character's right in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "goat-smith/south-flipped/hammer",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the hammer is on the character's left in the south facing; the lock puts it on the right",
+        "the hammer is on the character's left in the south facing; the lock puts it on the right",
+        "the hammer is on the character's left in the south facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "goat-smith/south/orange-glove",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the orange glove is on the character's left in the south facing; the lock puts it on the left",
+        "the orange glove is on the character's left in the south facing; the lock puts it on the left",
+        "the orange glove is on the character's left in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "goat-smith/south-flipped/orange-glove",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the orange glove is on the character's right in the south facing; the lock puts it on the left",
+        "the orange glove is on the character's right in the south facing; the lock puts it on the left",
+        "the orange glove is on the character's right in the south facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "goat-smith/west/orange-glove",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the orange glove is on the character's left in the west facing; the lock puts it on the left",
+        "the orange glove is on the character's left in the west facing; the lock puts it on the left",
+        "the orange glove is on the character's left in the west facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "goat-smith/west-flipped/orange-glove",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the orange glove is on the character's right in the east facing; the lock puts it on the left",
+        "the orange glove is on the character's right in the east facing; the lock puts it on the left",
+        "the orange glove is on the character's right in the east facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "goat-smith/north/hammer",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the hammer is on the character's right in the north facing; the lock puts it on the right",
+        "the hammer is on the character's right in the north facing; the lock puts it on the right",
+        "the hammer is on the character's right in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "goat-smith/north-flipped/hammer",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the hammer is on the character's left in the north facing; the lock puts it on the right",
+        "the hammer is on the character's left in the north facing; the lock puts it on the right",
+        "the hammer is on the character's left in the north facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "goat-smith/north/orange-glove",
+      "shouldPass": true,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the orange glove is on the character's right in the north facing; the lock puts it on the left",
+        "the orange glove is on the character's right in the north facing; the lock puts it on the left",
+        "the orange glove is on the character's right in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "goat-smith/north-flipped/orange-glove",
+      "shouldPass": false,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the orange glove is on the character's left in the north facing; the lock puts it on the left",
+        "the orange glove is on the character's left in the north facing; the lock puts it on the left",
+        "the orange glove is on the character's left in the north facing; the lock puts it on the left"
+      ]
+    },
+    {
+      "id": "goat-smith/east/hammer",
+      "shouldPass": true,
+      "verdicts": [true, true, true],
+      "reasons": [
+        "the hammer is on the character's right in the east facing; the lock puts it on the right",
+        "the hammer is on the character's right in the east facing; the lock puts it on the right",
+        "the hammer is on the character's right in the east facing; the lock puts it on the right"
+      ]
+    },
+    {
+      "id": "goat-smith/east-flipped/hammer",
+      "shouldPass": false,
+      "verdicts": [false, false, false],
+      "reasons": [
+        "the hammer is on the character's left in the west facing; the lock puts it on the right",
+        "the hammer is on the character's left in the west facing; the lock puts it on the right",
+        "the hammer is on the character's left in the west facing; the lock puts it on the right"
+      ]
+    }
+  ]
+}

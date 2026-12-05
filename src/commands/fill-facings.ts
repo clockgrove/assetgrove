@@ -12,9 +12,9 @@ import {
 } from "../animation/fill.ts";
 import type { FillStep, MirrorSourceStrip } from "../animation/fill.ts";
 import {
-  flipRaster,
   handednessVerdict,
   judgeHandedness,
+  mirrorHandedness,
   sidedLock,
 } from "../animation/handedness.ts";
 import { templatesFor } from "../animation/templates.ts";
@@ -526,12 +526,32 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         spentUsd += budget.spentUsd - before;
       }
     };
-    const fail = (facing: string, how: string, message: string, spent?: number) => {
+    // A mirror's handedness needs no model: with one-sided features in the lock, it swaps them.
+    const judgeMirror = (
+      facing: string,
+      from: string,
+    ): { handedness?: Reason[]; failure?: string } => {
+      if (!p.sided) return {};
+      const reasons = mirrorHandedness(facing, from, p.sided.features);
+      return {
+        handedness: reasons,
+        failure: `handedness: ${reasons.map((r) => r.reason).join("; ")}`,
+      };
+    };
+    const fail = (
+      facing: string,
+      how: string,
+      message: string,
+      spent?: number,
+      handedness?: unknown,
+    ) => {
       imports.push({
         facing,
         how,
         failed: message,
         ...(spent !== undefined && { spentUsd: spent }),
+        // A direction its handedness failed keeps the reasons that name each feature.
+        ...(handedness !== undefined && { handedness }),
       });
       lines.push(`${facing}: failed, ${message}`);
     };
@@ -539,6 +559,11 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
     for (const step of steps) {
       if (step.how !== "mirror" || step.from.assetId === undefined) continue;
       const { facing, from } = step;
+      const judged = judgeMirror(facing, from.facing);
+      if (judged.failure) {
+        fail(facing, "mirror", judged.failure, undefined, judged.handedness);
+        continue;
+      }
       try {
         const made = await mirrorImport({
           strip: from.strip as string,
@@ -555,12 +580,6 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
           ...(p.spec.value.anchor && { anchor: p.spec.value.anchor }),
           ...(grid.durationMs !== undefined && { durationMs: grid.durationMs }),
         });
-        const family = made.grouping.families[0];
-        const judged = await judge(facing, await frameOf(made, family?.frames?.[0]));
-        if (judged.failure) {
-          fail(facing, "mirror", judged.failure);
-          continue;
-        }
         imports.push({
           facing,
           how: "mirror",
@@ -598,7 +617,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
             await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
           );
           if (judged.failure) {
-            fail(facing, "render", judged.failure);
+            fail(facing, "render", judged.failure, undefined, judged.handedness);
             continue;
           }
           result[facing] = {
@@ -657,7 +676,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
           await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
         );
         if (judged.failure) {
-          fail(facing, "generate", judged.failure, sheetUsd);
+          fail(facing, "generate", judged.failure, sheetUsd, judged.handedness);
           continue;
         }
         result[facing] = {
@@ -701,13 +720,9 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         if (of.facing !== undefined) of.facing = from.facing;
       }
       const ofName = of?.name ?? `${p.action}-${from.facing}`;
-      const first = await frameOf(
-        source as { importDir: string; record: ImportRecord },
-        of?.frames?.[0],
-      );
-      const judged = await judge(facing, first && flipRaster(first));
+      const judged = judgeMirror(facing, from.facing);
       if (judged.failure) {
-        fail(facing, "mirror", judged.failure);
+        fail(facing, "mirror", judged.failure, undefined, judged.handedness);
         continue;
       }
       // The mirror is judged by its source's motion template, as the source is: the family's own,
