@@ -22,7 +22,9 @@ import { InputError, ProviderError } from "../errors.ts";
 import type { PlannedCall } from "../generators/generator.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
+import jpeg from "jpeg-js";
 import { decodeImage, encodePng } from "../image/raster.ts";
+import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
 import {
@@ -60,6 +62,15 @@ import type { GenerateSheetOptions } from "./generate.ts";
 export const VIDEO_DURATION_S = 5;
 /** The flat colour a frame's transparency is flattened onto before it is sent: video has no alpha. */
 export const VIDEO_BACKGROUND: [number, number, number] = [0xe8, 0xe8, 0xe8];
+/**
+ * The base64 the frames of one request may take inline, in bytes: the AI Gateway refuses an async
+ * video job over 300 KB ("too large to persist", HTTP 413), and the frames go inline, as no hosted
+ * URL is at hand. Measured live (2026-12-04): a 160 KB frame was still refused, as the job keeps
+ * the frame more than once; 120 KB leaves room for two copies, the prompt and the options.
+ */
+export const VIDEO_INLINE_LIMIT = 120_000;
+/** The JPEG quality of a frame too large to go inline as PNG. */
+const SENT_JPEG_QUALITY = 90;
 /** The gutter, in px, between the chosen frames on the sheet handed to the import. */
 const GUTTER = 16;
 
@@ -134,9 +145,22 @@ export function buildVideoPrompt(
   ].join("\n");
 }
 
-/** A frame flattened onto the flat background, as PNG: video models take no transparency. */
-function flattened(reference: LoadedReference, role: string): LoadedReference {
-  const raster = decodeImage(reference.bytes);
+/** How a frame was turned into the frame sent: the flat colour, and the encoding and size it fits in. */
+export interface SentFrame extends LoadedReference {
+  encoding: { format: "png" | "jpeg"; width: number; height: number; quality?: number };
+}
+
+/**
+ * A frame flattened onto the flat background, since video models take no transparency, then fit
+ * into `inlineBytes` of base64: kept as PNG when it fits, else JPEG at SENT_JPEG_QUALITY, shrunk by
+ * 3/4 steps until it fits.
+ */
+export function sentFrame(
+  reference: LoadedReference,
+  role: string,
+  inlineBytes: number,
+): SentFrame {
+  let raster = decodeImage(reference.bytes);
   const [br, bg, bb] = VIDEO_BACKGROUND;
   for (let i = 0; i < raster.data.length; i += 4) {
     const a = (raster.data[i + 3] as number) / 255;
@@ -145,8 +169,42 @@ function flattened(reference: LoadedReference, role: string): LoadedReference {
     raster.data[i + 2] = Math.round((raster.data[i + 2] as number) * a + bb * (1 - a));
     raster.data[i + 3] = 255;
   }
-  const bytes = encodePng(raster);
-  return { role, path: reference.path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
+  const fits = (bytes: Uint8Array) => Math.ceil(bytes.length / 3) * 4 <= inlineBytes;
+  const frame = (bytes: Uint8Array, mediaType: string, encoding: SentFrame["encoding"]) => ({
+    role,
+    path: reference.path,
+    mediaType,
+    bytes,
+    sha256: sha256(bytes),
+    encoding,
+  });
+  const png = encodePng(raster);
+  if (fits(png))
+    return frame(png, "image/png", { format: "png", width: raster.width, height: raster.height });
+  const original = raster;
+  for (let scale = 1; ; scale *= 0.75) {
+    if (scale < 1) {
+      const size = {
+        width: Math.max(1, Math.round(original.width * scale)),
+        height: Math.max(1, Math.round(original.height * scale)),
+      };
+      raster = resampleTo(
+        original,
+        size.width / original.width,
+        { x: 0, y: 0 },
+        size,
+        "antialiased",
+      );
+    }
+    const bytes = new Uint8Array(jpeg.encode(raster, SENT_JPEG_QUALITY).data);
+    if (fits(bytes) || raster.width <= 16 || raster.height <= 16)
+      return frame(bytes, "image/jpeg", {
+        format: "jpeg",
+        width: raster.width,
+        height: raster.height,
+        quality: SENT_JPEG_QUALITY,
+      });
+  }
 }
 
 function hex(colour: readonly number[]): string {
@@ -267,9 +325,10 @@ export async function generateVideoCycle(
     options.lastFrame !== undefined
       ? await loadReference(options.lastFrame, "last frame", options.specDir)
       : undefined;
+  const inlineBytes = VIDEO_INLINE_LIMIT / (end !== undefined ? 2 : 1);
   const frames = {
-    first: flattened(start, "first frame"),
-    ...(end !== undefined && { last: flattened(end, "last frame") }),
+    first: sentFrame(start, "first frame", inlineBytes),
+    ...(end !== undefined && { last: sentFrame(end, "last frame", inlineBytes) }),
   };
   const bounded = end !== undefined;
 
@@ -327,8 +386,13 @@ export async function generateVideoCycle(
   const sheet = encodePng(joinSheet(chosen, columns, GUTTER, borderColour(chosen[0] as Raster)));
   const model = routes[VIDEO_OPERATION]!.model;
   const ref = (r: LoadedReference) => ({ path: r.path, sha256: r.sha256 });
-  // The transform between the frame given and the frame sent: composited onto the flat colour, as PNG.
-  const sent = (r: LoadedReference) => ({ ...ref(r), flattenedOnto: hex(VIDEO_BACKGROUND) });
+  // The transforms between the frame given and the frame sent: composited onto the flat colour,
+  // then encoded (and shrunk) to go inline.
+  const sent = (r: SentFrame) => ({
+    ...ref(r),
+    flattenedOnto: hex(VIDEO_BACKGROUND),
+    encoding: r.encoding,
+  });
 
   let result: Awaited<ReturnType<typeof importGenerated>>;
   try {

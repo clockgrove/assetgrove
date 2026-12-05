@@ -9,6 +9,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { ProviderError } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
 import { defaultRoutes, VIDEO_OPERATION } from "../../src/routes.ts";
@@ -117,6 +118,67 @@ test("the gateway serves video as a job that another process collects without st
     assert.equal(starts[0]!["generateAudio"], false);
     assert.deepEqual(starts[0]!["providerOptions"], { klingai: { mode: "pro" } });
     assert.equal(starts[0]!["duration"], 5);
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+});
+
+test("a clip served by URL that fails to download is a provider error naming its host", async () => {
+  // A port nothing listens on: the download is refused before any status.
+  const closed = createServer();
+  await new Promise<void>((done) => closed.listen(0, "127.0.0.1", done));
+  const deadPort = (closed.address() as AddressInfo).port;
+  await new Promise((done) => closed.close(done));
+  let clipUrl = "";
+  const server = createServer((req, res) => {
+    if (req.url === "/missing.mp4") {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          status: "completed",
+          videos: [{ type: "url", url: clipUrl, mediaType: "video/mp4" }],
+          providerMetadata: { gateway: {} },
+        }),
+      );
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+  const jobs = new VercelGateway({ apiKey: "test-key", baseURL: `http://127.0.0.1:${port}/v4/ai` })
+    .jobs.video!;
+  const route = defaultRoutes[VIDEO_OPERATION]!;
+  const request = {
+    model: route.model,
+    prompt: "a walk cycle",
+    firstFrame: { mediaType: "image/png", bytes },
+  };
+  const handle = JSON.stringify({ model: route.model, operation: { id: "op-1" } });
+  try {
+    clipUrl = `http://127.0.0.1:${deadPort}/clip.mp4`;
+    await assert.rejects(jobs.result(handle, request), (error: unknown) => {
+      assert.ok(error instanceof ProviderError);
+      assert.match(
+        error.message,
+        new RegExp(`clip download from 127\\.0\\.0\\.1:${deadPort} failed`),
+      );
+      assert.ok(error.cause !== undefined, "the fetch failure is kept as the cause");
+      return true;
+    });
+    clipUrl = `http://127.0.0.1:${port}/missing.mp4`;
+    await assert.rejects(jobs.result(handle, request), (error: unknown) => {
+      assert.ok(error instanceof ProviderError);
+      assert.match(
+        error.message,
+        new RegExp(`clip download from 127\\.0\\.0\\.1:${port} answered 404`),
+      );
+      return true;
+    });
   } finally {
     await new Promise((done) => server.close(done));
   }

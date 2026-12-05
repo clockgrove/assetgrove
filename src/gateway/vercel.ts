@@ -283,9 +283,18 @@ export class VercelGateway implements GenerationProvider {
         if (clip.type === "base64") bytes = new Uint8Array(Buffer.from(clip.data, "base64"));
         else if (clip.type === "binary") bytes = clip.data;
         else if (clip.type === "url") {
-          const response = await fetch(clip.url);
+          // The clip is served from the model's own CDN, not the gateway: name the host, which a
+          // sandbox or firewall has to allow.
+          const host = new URL(clip.url).host;
+          const response = await fetch(clip.url).catch((cause: unknown) => {
+            throw new ProviderError(`gateway video: the clip download from ${host} failed`, {
+              cause,
+            });
+          });
           if (!response.ok)
-            throw new ProviderError(`gateway video: the clip download answered ${response.status}`);
+            throw new ProviderError(
+              `gateway video: the clip download from ${host} answered ${response.status}`,
+            );
           bytes = new Uint8Array(await response.arrayBuffer());
         } else throw new ProviderError("gateway video: the clip was delivered elsewhere, not here");
         const gw = gatewayMeta(status.providerMetadata as Metadata);
