@@ -602,7 +602,7 @@ export function embedDigitalSourceType(
 }
 
 /**
- * The Vorbis comment fields of an Ogg's AI mark (docs/PRD-audio.md, "Marks"): the IPTC digital
+ * The Vorbis comment fields of an Ogg's AI mark (docs/disclosure.md, "The marks"): the IPTC digital
  * source type, IPTC's AI system used (the models) and Assetgrove's calls sha256, the properties
  * the XMP mark of the other formats carries.
  */

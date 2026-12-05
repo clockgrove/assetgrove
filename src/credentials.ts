@@ -751,7 +751,7 @@ export async function credentialed(
 
 /**
  * The media types whose C2PA manifest is a sidecar: c2pa-rs has no asset handler that embeds one
- * in an Ogg, so an Ogg rendition carries `<stem>.c2pa` beside it (docs/PRD-audio.md, "Marks").
+ * in an Ogg, so an Ogg rendition carries `<stem>.c2pa` beside it (docs/disclosure.md).
  */
 const SIDECAR = new Set(["audio/ogg"]);
 

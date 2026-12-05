@@ -100,7 +100,7 @@ export const TURNAROUND_SUBJECT_OPERATION = "turnaround-subject";
  */
 export const CLIP_MAP_OPERATION = "clip-map";
 /**
- * Audio generation (docs/PRD-audio.md): the operation that holds each audio adapter's default
+ * Audio generation (docs/settings.md): the operation that holds each audio adapter's default
  * route. A kind's own audio operation (role `audio`) takes this default when it has none.
  */
 export const AUDIO_OPERATION = "audio";
@@ -290,7 +290,7 @@ const googleTerms =
 const googleTermsAsOf = "2026-11-07";
 
 /**
- * Stability's terms for Stable Audio, read 2026-11-18 (docs/PRD-audio.md, "Routes"). Stability
+ * Stability's terms for Stable Audio, read 2026-11-18 (docs/settings.md, "Audio routes"). Stability
  * assigns its rights in output, so the target may declare its own licence.
  */
 const stabilityAudioGrant: OutputGrant = {
@@ -361,7 +361,7 @@ export const ELEVENLABS_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
 };
 
 /**
- * Audio routes the design refuses, each with its reason (docs/PRD-audio.md, "Routes"): a route of
+ * Audio routes the design refuses, each with its reason (docs/settings.md): a route of
  * the `audio` role that matches one is unavailable, naming the reason, before any reservation.
  */
 export const REFUSED_AUDIO_ROUTES: readonly {
@@ -942,7 +942,7 @@ export const defaultRoutes: Routes = {
     providerTerms: googleTerms,
     providerTermsAsOf: googleTermsAsOf,
   },
-  // Audio (docs/PRD-audio.md): Stability's default, served by the Stability adapter.
+  // Audio (docs/settings.md, "Audio routes"): Stability's default, served by the Stability adapter.
   [AUDIO_OPERATION]: stableAudio25Route,
   // Image-to-video for animation cycles (#821): a 5 s clip; the estimate is the upper bound at the
   // pro rate without audio ($0.07/s). The mode is pinned here and the gateway adapter never asks

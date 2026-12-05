@@ -1,7 +1,7 @@
 /**
- * Shared types of animation QA (PRD §5.2): motion templates, thresholds, per-frame measures,
- * check results, flicker decisions and per-frame fixes. Templates and thresholds are data: a
- * target adds or overrides them in its target profile's `animation` field.
+ * Shared types of animation QA (docs/animation.md): motion templates, thresholds, per-frame
+ * measures, check results, flicker decisions and per-frame fixes. Templates and thresholds are
+ * data: a target adds or overrides them in its target profile's `animation` field.
  */
 import type { Point, Reason, Size } from "../types.ts";
 

@@ -1,5 +1,5 @@
 /**
- * A kind's media trait (docs/PRD-audio.md, core change 1): what its output is, `image`, `model` or
+ * A kind's media trait (docs/extensions.md, "Media"): what its output is, `image`, `model` or
  * `audio`. Core features that need a raster (the contact sheet, the frames trait, plan, apply,
  * vary) and the check context ask the trait of a kind, never its name or its output's media type.
  * A registered kind that declares no trait is an image kind, what core assumed before the trait.

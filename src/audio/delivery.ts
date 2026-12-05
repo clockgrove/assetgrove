@@ -1,5 +1,5 @@
 /**
- * What a target ships of a picked sound (docs/audio.md, "Delivery"): the profile's
+ * What a target ships of a picked sound (docs/audio.md, "Contract"): the profile's
  * `audio.delivery` lists the formats, each made from the WAV master as a rendition whose recipe
  * and encoder are recorded. `wav` is the master itself, the default and today's behaviour;
  * `vorbis` is the Ogg Vorbis rendition `encode` makes; `opus` is Ogg Opus at 48 kHz; `aac` is

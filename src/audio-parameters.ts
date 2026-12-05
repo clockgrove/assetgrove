@@ -1,5 +1,5 @@
 /**
- * The typed parameters of an audio call (docs/PRD-audio.md, core change 4): a closed set. A kind
+ * The typed parameters of an audio call (docs/extensions.md, "Audio calls"): a closed set. A kind
  * passes `durationS`, `seed` and `promptInfluence`, and nothing else reaches a provider: any other
  * key is refused by name before anything is looked up, reserved or sent.
  */

@@ -120,7 +120,7 @@ async function prepare(args: AuditArgs, ctx: RunContext) {
   const addresses = await folderChildren(project, args.set, "audit");
   const members = await resolveMembers(project, addresses);
   const images = members.filter((m) => m.image !== undefined);
-  // A variant set is `sfx` assets sharing a subject (docs/PRD-audio.md "Kinds"); other audio is
+  // A variant set is `sfx` assets sharing a subject (docs/target-profile.md); other audio is
   // not judged by set loudness.
   const audio = members.filter((m) => m.audio !== undefined && m.kind === SFX_KIND);
   if (images.length === 0 && audio.length === 0)

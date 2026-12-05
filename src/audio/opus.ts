@@ -1,5 +1,5 @@
 /**
- * Ogg Opus renditions (docs/PRD-audio.md, the `encode` operation). Encoding is libopus through
+ * Ogg Opus renditions (docs/audio.md, "Contract"). Encoding is libopus through
  * `@audio/encode-opus` (MIT): its WebAssembly is libopus (BSD-3-Clause), with no native code
  * (docs/decisions.md). Opus runs at 48 kHz, so a master at another rate is resampled here with the
  * `resample` operation's libsamplerate converter and the package's own resampler passes through.

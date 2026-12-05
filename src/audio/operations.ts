@@ -1,5 +1,5 @@
 /**
- * The audio operations (docs/PRD-audio.md, core change 3): name, parameter schema and the
+ * The audio operations (docs/transform.md, "Audio"): name, parameter schema and the
  * implementations of the `assetgrove-audio` engine. Each is a recipe step that records one
  * provenance step (see `run.ts`). Samples are 64-bit floats from −1 to 1.
  */

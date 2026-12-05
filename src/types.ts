@@ -507,8 +507,8 @@ export interface Provenance {
   sheet?: SheetSource;
   frames?: FrameProvenance[];
   /**
-   * The transformation steps (PRD §5.11) that made the output, in order: operation, parameters,
-   * engine and version, and input and output pixel hashes.
+   * The transformation steps (docs/transform.md) that made the output, in order: operation,
+   * parameters, engine and version, and input and output pixel hashes.
    */
   steps?: TransformStep[];
   /** The identity score against the character's identity lock, when the character has one. */

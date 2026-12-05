@@ -1,16 +1,12 @@
 # Keys
 
-Assetgrove reads provider keys from the environment of the server process only. It never writes or prints a key.
+Assetgrove reads provider keys only from the server process's environment. It never writes or prints a key.
 
-The agent holds a shell. The controls below stop an over-eager or drifting agent, and text in shared files that tries to steer one. They do not stop an agent set on getting round them. The hard money limit is the provider's: set a spend limit with the provider (see [settings](settings.md)).
+The agent holds a shell. These steps stop an over-eager or drifting agent, and text in shared files that tries to steer one. They do not stop an agent set on getting round them. The hard money limit is the provider's: set a spend limit with the provider ([settings.md](settings.md#caps-and-ledger)).
 
-The command line and `NODE_OPTIONS` cannot be defended from inside the process, so a project-scope harness config is code the developer reviews. Register the server at user scope, with the key in the server's `env`, never in the project. The server is the installed bin, `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js`, where `<game>` is the absolute path of the game that installed Assetgrove (an install ships `dist`, not `src`; [testing-hosts.md](testing-hosts.md) runs it from a checkout instead). If a command has changed, check the harness's current docs.
+Register the server at user scope, with the key in the server's `env`, never in the project. The command line and `NODE_OPTIONS` cannot be defended from inside the process, so review any project-scope harness config as code. The server is the bin installed in the game repository ([quick-start.md](quick-start.md#1-install)): `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js`, where `<game>` is that repository's absolute path. If a harness command has changed, check the harness's docs.
 
-Each step has a stable id, marked `key:<id>`, and `init` returns the same steps with your own directories filled in.
-
-The commands below run the CLI installed in the game repository (`npm install -D --save-exact @clockgrove/assetgrove@<v>`; [quick-start.md](quick-start.md#1-install)): `<game>` is that repository's absolute path.
-
-`init` lists the adapters of every pack in the settings' `extensions` list with their declared hosts and key variable. A recipe includes them: the Claude Code recipe's provider hosts include a pack adapter's fixed hosts, and each harness's first step names the pack adapters' key variables to put in the server's env beside `AI_GATEWAY_API_KEY`. Put every other provider's key you use there the same way: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, and for sound `STABILITY_API_KEY` or `ELEVENLABS_API_KEY`.
+Each step below has a stable id, marked `key:<id>`. `init` returns the same steps with your directories filled in. With packs in `extensions`, each recipe's first step names their adapters' key variables, and the Claude Code recipe adds their fixed hosts. Put every key you use in the server's `env` the same way: `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
 ## Claude Code
 
@@ -33,7 +29,7 @@ The commands below run the CLI installed in the game repository (`npm install -D
   }
   ```
 
-- `key:claude-code.deny-edit`: deny edits to `<configDir>` and `<stateDir>` in `permissions.deny`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)`. Use the absolute paths of the directories `npx assetgrove settings path --json` prints (`configDir`, `stateDir`), or copy the rules from `init --json`'s deny rules, which have them filled in; `//` marks an absolute path.
+- `key:claude-code.deny-edit`: deny edits to `<configDir>` and `<stateDir>` in `permissions.deny`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)`. Use the absolute paths `npx assetgrove settings path --json` prints, or copy the filled-in rules from `init --json`; `//` marks an absolute path.
 - `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `api.anthropic.com`, `api.openai.com`, `api.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 

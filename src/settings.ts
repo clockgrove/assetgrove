@@ -298,7 +298,7 @@ export interface Settings {
   /** The `storage` block (docs/storage.md): the store's address and each repository's visibility. */
   storage?: StorageSettings;
   /**
-   * The `audio.loudness` block a headless setup sets (docs/PRD-audio.md, "Loudness"): audio kinds
+   * The `audio.loudness` block a headless setup sets (docs/target-profile.md, "Audio"): audio kinds
    * use it where the target profile has no `audio.loudness`; a profile's own block wins.
    */
   audio?: { loudness?: AudioLoudness; ffmpeg?: string };

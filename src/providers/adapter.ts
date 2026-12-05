@@ -239,7 +239,7 @@ export const tripoAdapter: ProviderAdapter = {
 };
 
 /**
- * Stability's REST API on its fixed endpoint (docs/PRD-audio.md, "Routes"): Stable Audio 2.5 by
+ * Stability's REST API on its fixed endpoint (docs/settings.md): Stable Audio 2.5 by
  * default, 3.0 as a model route served as a journaled job. Stability publishes no official
  * JavaScript SDK, so the provider speaks its REST API over the guarded `fetch`
  * (src/gateway/stability.ts, docs/decisions.md). Paid at 8 credits a successful generation through

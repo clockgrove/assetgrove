@@ -1,7 +1,7 @@
 /**
  * Project-owned, pinned, deterministic renditions of an image or an audio master. No provider
  * calls or target activation. An audio recipe ending in `encode` makes an Ogg Vorbis rendition,
- * which carries the AI mark as Vorbis comments and a C2PA sidecar manifest (docs/PRD-audio.md).
+ * which carries the AI mark as Vorbis comments and a C2PA sidecar manifest (docs/disclosure.md).
  */
 import { declarer, portablePaths } from "../machine-identity.ts";
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";

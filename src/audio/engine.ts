@@ -1,5 +1,5 @@
 /**
- * The audio engine of the transform core (docs/PRD-audio.md, core change 2), beside the raster
+ * The audio engine of the transform core (docs/transform.md, "Audio"), beside the raster
  * engine: it decodes and writes PCM WAV through `wavefile` and gives an exact sample hash. Samples
  * are held as 64-bit floats from −1 to 1, scaled from the file's integers by a power of two, so a
  * decoded file written back at its own bit depth has the same samples to the bit.

@@ -1,5 +1,5 @@
 /**
- * Loudness and true peak (docs/PRD-audio.md, "Loudness"), from the `@audio/loudness` family:
+ * Loudness and true peak (docs/transform.md, "Audio"), from the `@audio/loudness` family:
  * integrated loudness from `@audio/loudness-lufs` (ITU-R BS.1770-4, gated), true peak from
  * `@audio/loudness-truepeak` (4× oversampled, BS.1770 Annex 2), and maximum momentary loudness, the
  * loudest ungated 400 ms block, over the same K-weighting (`@audio/weighting-k`) and channel

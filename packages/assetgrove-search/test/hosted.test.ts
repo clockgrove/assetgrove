@@ -501,7 +501,7 @@ test("with the local model find and search index embed nothing and take no track
     // The server marks a tool at start from its settings. find --outliers asks style-outlier
     // decisions under every embedder (#366): it takes the guard, and the find tool is marked as
     // asking a spend confirmation, except under headless settings, so in Claude Code a paid
-    // --outliers goes to the person in every permission mode (docs/PRD.md).
+    // --outliers goes to the person in every permission mode (docs/testing-hosts.md).
     const local = await listTools();
     assert.equal(local.find((t) => t.name === "search_index")?.annotations?.openWorldHint, false);
     assert.equal(needsPerson(local.find((t) => t.name === "search_index")), undefined);

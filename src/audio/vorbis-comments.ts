@@ -1,6 +1,6 @@
 /**
  * The comment header of an Ogg Vorbis or Ogg Opus file, where the AI mark of an Ogg rendition
- * lives (docs/PRD-audio.md, "Marks"). Core never decodes an Ogg: this reads and rewrites only the
+ * lives (docs/disclosure.md). Core never decodes an Ogg: this reads and rewrites only the
  * header packets (Vorbis: identification, comment, setup; Opus: `OpusHead` and `OpusTags`, whose
  * comments share the Vorbis layout without the framing bit, RFC 7845 §5.2) and renumbers the audio
  * pages after them, leaving the audio untouched.

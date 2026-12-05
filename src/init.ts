@@ -199,7 +199,7 @@ export const BIBLE_QUESTIONS: readonly BibleQuestion[] = [
 ];
 
 /**
- * The questions for the audio block (docs/PRD-audio.md, "Loudness"). The loudness block has no
+ * The questions for the audio block (docs/target-profile.md, "Audio"). The loudness block has no
  * default: init offers the EBU R128 reference and writes nothing.
  */
 export const AUDIO_QUESTIONS: readonly AudioQuestion[] = [

@@ -1,7 +1,7 @@
 /**
- * The media transformation core (PRD §5.11), images first. An operation is declared once (name,
- * parameter schema) and implemented by one or more engines behind the `ImageEngine` adapter, so a
- * recipe names operations, never an engine's code. Every run of an operation appends one
+ * The media transformation core (docs/transform.md), images first. An operation is declared once
+ * (name, parameter schema) and implemented by one or more engines behind the `ImageEngine` adapter,
+ * so a recipe names operations, never an engine's code. Every run of an operation appends one
  * provenance step.
  */
 import type { DigitalSourceType } from "../metadata.ts";

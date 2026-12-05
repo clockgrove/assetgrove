@@ -1,7 +1,7 @@
 /**
- * Identity lock v1 (PRD §5.3): every candidate of a character with an identity lock is scored
- * against that character's identity record by a typed decision model, and in enforce mode a
- * candidate below the target profile's threshold is filtered out with the reason. Scoring filters
+ * Identity lock v1 (docs/generation-knobs.md): every candidate of a character with an identity lock
+ * is scored against that character's identity record by a typed decision model, and in enforce mode
+ * a candidate below the target profile's threshold is filtered out with the reason. Scoring filters
  * and explains; it never approves anything.
  */
 import { readFile, writeFile } from "node:fs/promises";
