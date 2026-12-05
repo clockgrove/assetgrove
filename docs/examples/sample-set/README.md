@@ -1,6 +1,6 @@
 # Sample set: one of each kind, made with Assetgrove
 
-A small Godot 4 project holding one finished asset of each kind Assetgrove makes, picked and handed off through one target profile ([`.assetgrove/profile.json`](.assetgrove/profile.json)) and checked to load in Godot and in Three.js. Every item is synthetic and neutral, and each one's records sit beside it: its provenance, its card, its review record, and the library's [credits report](assets/source/credits.report.md).
+This Godot 4 project holds one finished asset of each kind. All were handed off through one target profile ([`.assetgrove/profile.json`](.assetgrove/profile.json)) and load in Godot and Three.js. Every item is synthetic. Its provenance, card and review record sit beside it; the library's [credits report](assets/source/credits.report.md) covers all of them.
 
 | Item         | What it is                                                   | How it was made                                                                                                                                                                                                    |
 | ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -18,4 +18,4 @@ Where things are:
 - `assets/godot/`: the SpriteFrames and the TileSet Godot built.
 - `specs/`, `refs/`, `sources/`: the requests, the reference images, and the script that writes the sound's source.
 
-Every item's review is pending: picked, not approved. Its records name the operator that confirmed each pick under headless settings as `process:headless:local:assetgrove-owner:sample-set`. The records are signed and hashed as they were handed off, so that name stays until the set is next handed off, which records a neutral operator name instead.
+Every item's review is pending: picked, not approved. Each pick was confirmed under headless settings; its records name that operator.

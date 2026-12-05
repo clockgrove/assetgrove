@@ -1,5 +1,5 @@
 /**
- * The exact checks of the audio kinds (docs/PRD-audio.md, "Exact checks"): deterministic, free, and
+ * The exact checks of the audio kinds (docs/target-profile.md, "Audio"): deterministic, free, and
  * every one reads the decoded master, the spec and the profile's `audio` block. Each check returns
  * exactly one reason; a check that does not apply to the spec's kind returns a passing reason that
  * says so, so every candidate carries the same nine reasons.

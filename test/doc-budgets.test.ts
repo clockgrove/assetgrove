@@ -1,0 +1,68 @@
+// Word budgets for the docs: words split on whitespace, as `wc -w` counts them. A doc over its budget
+// fails, naming the file, its count and its budget. Raise a budget only with the owner's decision.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+const ROOT = join(import.meta.dirname, "..");
+
+const BUDGETS: Record<string, number> = {
+  "README.md": 800,
+  "docs/decisions.md": 17059,
+  "skills/assetgrove/SKILL.md": 2750,
+  "skills/assetgrove/references/commands.md": 7113,
+  "skills/art-direction/SKILL.md": 200,
+  "skills/art-direction/references/bible-format.md": 1000,
+  "docs/library.md": 5423,
+  "docs/storage.md": 750,
+  "docs/disclosure.md": 1100,
+  "docs/characters-3d.md": 4039,
+  "docs/props-3d.md": 1050,
+  "docs/look-dev.md": 1950,
+  "docs/materials.md": 1450,
+  "docs/examples/rig/README.md": 750,
+  "docs/extensions.md": 3956,
+  "docs/release.md": 1900,
+  "CONTRIBUTING.md": 500,
+  "SECURITY.md": 200,
+  "AGENTS.md": 1300,
+  "docs/testing-hosts.md": 1250,
+  "docs/settings.md": 3853,
+  "docs/keys.md": 750,
+  "docs/models.md": 1650,
+  "docs/local-style.md": 350,
+  "docs/prompt-policy.md": 1400,
+  "docs/sheet-import.md": 2902,
+  "docs/animation.md": 2809,
+  "docs/turnaround.md": 1300,
+  "docs/rendered-sprites.md": 850,
+  "docs/style-references.md": 850,
+  "docs/target-profile.md": 2802,
+  "docs/generation-knobs.md": 2669,
+  "docs/handoff.md": 2650,
+  "docs/transform.md": 2500,
+  "packages/assetgrove-godot/README.md": 2827,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md": 2650,
+  "packages/assetgrove-tiles/README.md": 2200,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md": 2500,
+  "packages/assetgrove-icons/README.md": 700,
+  "packages/assetgrove-icons/skills/assetgrove-icons/SKILL.md": 550,
+  "packages/assetgrove-search/README.md": 800,
+  "packages/assetgrove-search/skills/assetgrove-search/SKILL.md": 750,
+  "packages/assetgrove-search/skills/assetgrove-search/references/commands.md": 1150,
+  "docs/audio.md": 1500,
+  "docs/quick-start.md": 950,
+  "docs/launch-guide.md": 2550,
+  "docs/examples/launch/README.md": 200,
+  "docs/examples/sample-set/README.md": 400,
+  "assets/brand/assetgrove/README.md": 200,
+};
+
+test("each doc stays within its word budget", () => {
+  const over = Object.entries(BUDGETS).flatMap(([file, budget]) => {
+    const words = readFileSync(join(ROOT, file), "utf8").split(/\s+/).filter(Boolean).length;
+    return words > budget ? [`${file}: ${words} words, budget ${budget}`] : [];
+  });
+  assert.deepEqual(over, []);
+});

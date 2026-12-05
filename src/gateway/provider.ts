@@ -89,7 +89,7 @@ export type CallKind =
   | "video";
 
 /**
- * One audio generation (design: docs/PRD-audio.md). The typed parameters are the closed set a kind
+ * One audio generation (docs/extensions.md). The typed parameters are the closed set a kind
  * may pass (src/audio-parameters.ts); `seed` is sent only on a route that has one. Every route is
  * asked for WAV, and core refuses any other result at intake.
  */

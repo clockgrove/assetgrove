@@ -627,7 +627,7 @@ export class Caller {
   }
 
   /**
-   * One audio generation (docs/PRD-audio.md): the closed parameter set (`durationS`, `seed`,
+   * One audio generation (docs/extensions.md): the closed parameter set (`durationS`, `seed`,
    * `promptInfluence`), any other key refused by name; `seed` sent only on a route that has one,
    * and each other parameter only to an adapter that maps it, refused before any spend otherwise.
    * The prompt policy covers the prompt. The result must be a WAV: anything else is refused at

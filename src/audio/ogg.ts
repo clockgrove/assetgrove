@@ -1,5 +1,5 @@
 /**
- * Ogg Vorbis renditions (docs/PRD-audio.md, the `encode` operation). Encoding is libvorbis through
+ * Ogg Vorbis renditions (docs/transform.md, the `encode` operation). Encoding is libvorbis through
  * `@audio/encode-ogg` (MIT): its WebAssembly is wasm-media-encoders' Ogg build of libvorbis and
  * libogg (both BSD-3-Clause), with no LGPL code (LAME, wasm-media-encoders' LGPL part, is a
  * separate build this package does not ship) and no native code (docs/decisions.md).

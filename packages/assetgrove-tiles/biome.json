@@ -12,9 +12,7 @@
       "!!**/.claude",
       "!!**/.agents",
       "!!**/.codex",
-      "!**/.mcp.json",
-      "!docs/PRD.md",
-      "!docs/PLAN.md"
+      "!**/.mcp.json"
     ]
   },
   "formatter": {

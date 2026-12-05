@@ -1,6 +1,6 @@
 # @clockgrove/assetgrove-search
 
-The search pack for Assetgrove: it finds the assets a project has already picked, by words or by an image, and lists the near matches before a paid generation, so a person sees whether an asset they already own would serve. It indexes the library's picks, the style bible's references and run candidates with a local SigLIP2 model, so a search spends nothing. Core never imports it; it loads only when listed in the developer settings.
+The search pack for Assetgrove. It finds the assets a project already has, by words, by an image or by card fields. Before a paid generation it lists near matches, so a person sees whether an asset they own would serve. With the local SigLIP2 model, a search spends nothing.
 
 ## Install
 
@@ -8,19 +8,19 @@ The search pack for Assetgrove: it finds the assets a project has already picked
 npm install -D @clockgrove/assetgrove-search@<v>
 ```
 
-`<v>` is the version on npm, the same as `@clockgrove/assetgrove`. Then list the pack under `extensions` in the developer settings:
+`<v>` is the version of `@clockgrove/assetgrove` you use. List the pack under `extensions` in the developer settings; installed alone, it loads nothing:
 
 ```json
 { "extensions": ["@clockgrove/assetgrove-search"] }
 ```
 
-Installing it alone loads nothing. Then download the model once:
+Download the model once:
 
 ```sh
 npx assetgrove extensions setup search
 ```
 
-Setup downloads the pinned SigLIP2 model (about 655 MB) to the state directory and checks every file against hashes the pack ships. Queries run with remote models off, so a search exits 2 `invalid_input` until setup has run.
+Setup downloads the pinned SigLIP2 files to `<stateDir>/models` and checks each against the hashes in `src/model-manifest.json`. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run.
 
 ## Use
 
@@ -28,24 +28,50 @@ Setup downloads the pinned SigLIP2 model (about 655 MB) to the state directory a
 npx assetgrove find "red potion"
 npx assetgrove find --like asset://<game>/<asset>
 npx assetgrove find --where kind=music --where 'durationS<20' victory
+npx assetgrove find --outliers asset://<game>/by-subject/<subject>/
 npx assetgrove search index
 npx assetgrove search status
 ```
 
-- `find` ranks by words, by look (`--like`, an asset address or an image file) or by card fields (`--where`). Hits carry the address, rank, source and fields. `--source` limits it to picks, references, candidates or folders, and `--limit` caps the hits.
-- `search index` brings the index up to date (`--rebuild` starts afresh). A search does this first, so running it yourself is for checking or warming the index. Deleting the store is safe: the next query rebuilds it.
-- `search status` reports the local store, the embedder, whether the model is installed and what the index was built from.
+| Command           | What                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `find`            | Ranks by words, by look (`--like`, an asset address or an image file) or by card fields (`--where`). Hits carry the address, rank, source and fields.  |
+| `find --outliers` | Ranks a folder's members by how far their look is from the rest, then asks a model which of the most distant are in another art style. A paid request. |
+| `search index`    | Brings the index up to date (`--rebuild` starts afresh). A search does this first.                                                                     |
+| `search status`   | Reports the store, the embedder, whether the model is installed and what the index was built from.                                                     |
 
-The pack's [skill](skills/assetgrove-search/SKILL.md) lists every flag, what each command writes and its exit codes.
+- `--where origin=<kind>` filters by the card's origin: `ai-generated`, `human-made`, `third-party` or `unknown`. `declaredOrigin` matches a declared `human-made` or `third-party` origin even when an AI mark makes `origin` `ai-generated`. `originSource`, `originLicense` and `digitalSourceType` filter too.
+- The index is a projection of the library. Deleting the store is safe: the next query rebuilds it.
+
+The [skill's command reference](skills/assetgrove-search/references/commands.md) lists every flag, MCP tool argument and output field.
+
+## Settings
+
+The `search` block of the developer settings ([docs/settings.md](../../docs/settings.md)) configures the pack:
+
+| Key          | Default   | What                                                                                      |
+| ------------ | --------- | ----------------------------------------------------------------------------------------- |
+| `embedder`   | `"local"` | `local` (SigLIP2), `scripted` (tests) or `route` (a hosted embedder, paid per embedding). |
+| `candidates` | `true`    | Whether run candidates are indexed beside picks and the style bible's references.         |
+| `folders`    | `[]`      | Absolute paths whose images are indexed too.                                              |
+| `nearMatch`  | `true`    | Whether the plan step lists near matches.                                                 |
+| `store`      | none      | A shared remote store for the team, built only on the machine with `writer: true`.        |
 
 ## Near matches before paid generation
 
-`search.nearMatch` is in the `search` block of the developer settings ([docs/settings.md](../../docs/settings.md)), and its default is `true`.
+With the pack loaded and `search.nearMatch` on, the plan step of `plan`, `stage`, `apply` and `generate-sheet` lists up to three picked assets in `WorkPlan.nearMatches`, with a sheet. They are ranked closest to the request: its kind, subject and brief as words, fused with image similarity to its references. The references are the spec's key pose, its subject's identity turnaround and, for `stage` and `generate-sheet`, the bible's subject references for its subject; never the style anchors.
 
-With the package loaded and `search.nearMatch` on, the plan step of `plan`, `stage`, `apply` and `generate-sheet` lists up to three picked assets in `WorkPlan.nearMatches`, with a sheet, ranked closest to the request: its kind, subject and brief as words, fused with image similarity to its references (the spec's key pose, its subject's identity turnaround and, for `stage` and `generate-sheet`, the style bible's subject references tagged with the spec's subject and look; never the bible's style anchors). Only the kind filters. No similarity number cuts the list, because any number would be calibrated on one library's art; the person looking at the spend confirmation is the one who can judge whether one serves. The spend form names them; the request digest leaves them out.
+- Only the kind filters, and no similarity number cuts the list. The person at the spend confirmation judges whether one serves.
+- The spend form names them; the request digest leaves them out. A failed search never stops the plan.
+- With a hosted embedder nothing is embedded before the person confirms. The list then searches the index as it stands, by stored vectors and full text.
 
-With a paid (hosted) embedder nothing is embedded before the person confirms: neither the request nor library files not yet indexed. The list searches the index as it stands (reported not fresh), by stored vectors and full text only, and a reference counts only when an indexed file has the same bytes.
+## Limits
+
+- Search is unavailable on Intel Macs (exit 2 `extension_unavailable`): LanceDB and onnxruntime-node do not build for darwin-x64.
+- A shared index exposes embeddings to whoever can read its bucket.
 
 ## Extension API
 
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove` that the installed core must satisfy, or core refuses it. It imports only from core's public exports: the search types from `@clockgrove/assetgrove/extension` (type-only, so the built package needs nothing from core at runtime) and, in its tests, the pack test kit `@clockgrove/assetgrove/testing` (a temporary project, core's CLI and MCP server, and the conformance suite in `test/conformance.test.ts`). It keeps no copy of core's contract. The tests run with `node --conditions=assetgrove-source`, which resolves the linked core to its TypeScript source; the same condition is in `tsconfig.json` for `tsc`. The contract is described under [the search slot](../../docs/extensions.md#the-search-slot).
+The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`; core refuses it when the installed core is outside that range. It imports core's search types only as types, so the built package needs nothing from core at runtime. The contract is [the search slot](../../docs/extensions.md#the-search-slot).
+
+Tests import core's pack test kit, `@clockgrove/assetgrove/testing`, and run with `node --conditions=assetgrove-source`.

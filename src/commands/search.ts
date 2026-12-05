@@ -689,7 +689,7 @@ asks nothing.`,
       : (await findPlan(args, ctx)).work,
   planned: findPlanned,
   // --outliers asks style-outlier decisions under every embedder, so find can always spend, and
-  // its tool is marked as asking a spend confirmation under every embedder (docs/PRD.md).
+  // its tool is marked as asking a spend confirmation under every embedder (docs/testing-hosts.md).
   spendsWith: () => true,
   replayFinished: false,
   async run(args, ctx) {

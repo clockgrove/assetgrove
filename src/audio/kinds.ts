@@ -1,5 +1,5 @@
 /**
- * Core's audio kinds `sfx`, `ambience` and `music` (docs/PRD-audio.md, "Kinds"): one `audio` call
+ * Core's audio kinds `sfx`, `ambience` and `music` (docs/target-profile.md): one `audio` call
  * per candidate, then the kind's default recipe on the decoded WAV (resample, mono, trim, fade,
  * loop, gain) with every step recorded. The kinds declare the exact checks of `checks.ts`; core
  * runs them. A recipe step that refuses (gain at the true-peak ceiling) stops the recipe: the

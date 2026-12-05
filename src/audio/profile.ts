@@ -1,5 +1,5 @@
 /**
- * The target profile's `audio` block (docs/PRD-audio.md, "Media" and "Loudness"): the sample rate,
+ * The target profile's `audio` block (docs/target-profile.md, "Audio"): the sample rate,
  * bit depth and channel layout of each audio kind's master, the tolerances its exact checks use, and
  * the `loudness` block, which has no default. An audio kind on a profile without `audio.loudness`
  * is refused at plan, naming the block.

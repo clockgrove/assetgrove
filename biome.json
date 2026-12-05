@@ -15,8 +15,6 @@
       "!!**/.agents",
       "!!**/.codex",
       "!**/.mcp.json",
-      "!docs/PRD.md",
-      "!docs/PLAN.md",
       "!!packages",
       "!!docs/examples/sample-set/assets",
       "!!.pendulum"
@@ -191,7 +189,7 @@
       "plugins": ["./biome/no-real-sleep.grit"]
     },
     {
-      "includes": ["docs/PRD-search.md", "docs/library.md", "docs/settings.md", "skills/**/*.md"],
+      "includes": ["docs/library.md", "docs/settings.md", "skills/**/*.md"],
       "markdown": { "formatter": { "enabled": false } }
     }
   ]
