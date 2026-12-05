@@ -924,20 +924,20 @@ Each character was filled twice on a four-direction set and twice on an eight-di
 
 Handedness, flicker and identity ran on `perplexity/pplx-decider-v1.2` and grouping on `google/gemini-3-flash`. Per direction, summed over both characters:
 
-| Set | Direction | Candidates (generated + mirrored) | Handedness passed | Written | Strip QA passed | Cross-direction passed |
-| --- | --- | --- | --- | --- | --- | --- |
-| four | north | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 3/4 |
-| four | east | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 4/4 |
-| four | south | 4 (4 + 0) | 4/4 | 4/4 | 3/4 | 1/4 |
-| four | west | 5 (1 + 4) | 4/5 | 4/4 | 4/4 | 4/4 |
-| eight | north | 4 (4 + 0) | 4/4 | 4/4 | 3/4 | 4/4 |
-| eight | northeast | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 2/4 |
-| eight | east | 5 (5 + 0) | 5/5 | 4/4 | 4/4 | 4/4 |
-| eight | southeast | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 3/4 |
-| eight | south | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 0/4 |
-| eight | southwest | 5 (1 + 4) | 4/5 | 4/4 | 4/4 | 3/4 |
-| eight | west | 6 (1 + 5) | 5/6 | 4/4 | 4/4 | 4/4 |
-| eight | northwest | 4 (0 + 4) | 4/4 | 4/4 | 4/4 | 3/4 |
+| Set   | Direction | Candidates (generated + mirrored) | Handedness passed | Written | Strip QA passed | Cross-direction passed |
+| ----- | --------- | --------------------------------- | ----------------- | ------- | --------------- | ---------------------- |
+| four  | north     | 4 (4 + 0)                         | 4/4               | 4/4     | 4/4             | 3/4                    |
+| four  | east      | 4 (4 + 0)                         | 4/4               | 4/4     | 4/4             | 4/4                    |
+| four  | south     | 4 (4 + 0)                         | 4/4               | 4/4     | 3/4             | 1/4                    |
+| four  | west      | 5 (1 + 4)                         | 4/5               | 4/4     | 4/4             | 4/4                    |
+| eight | north     | 4 (4 + 0)                         | 4/4               | 4/4     | 3/4             | 4/4                    |
+| eight | northeast | 4 (4 + 0)                         | 4/4               | 4/4     | 4/4             | 2/4                    |
+| eight | east      | 5 (5 + 0)                         | 5/5               | 4/4     | 4/4             | 4/4                    |
+| eight | southeast | 4 (4 + 0)                         | 4/4               | 4/4     | 4/4             | 3/4                    |
+| eight | south     | 4 (4 + 0)                         | 4/4               | 4/4     | 4/4             | 0/4                    |
+| eight | southwest | 5 (1 + 4)                         | 4/5               | 4/4     | 4/4             | 3/4                    |
+| eight | west      | 6 (1 + 5)                         | 5/6               | 4/4     | 4/4             | 4/4                    |
+| eight | northwest | 4 (0 + 4)                         | 4/4               | 4/4     | 4/4             | 3/4                    |
 
 - **Cost, from the gateway's own records.** 724 calls cost $1.644 in total, as each settlement's request ID recorded them (`results.json` `runs[].calls`). That is about $0.21 per filled set and $0.034 per written direction. The 36 sheets cost $1.203 ($0.033 each), the 36 grouping calls $0.407, and every decision (handedness, identity, flicker, holes, prompt policy) $0.011 together. Earlier bench attempts brought the bench's ledger to $2.05: one stopped at the duplicate-mirror refusal fixed in this change, and one on a spend hold. The spend holds were three grouping calls that settled at $0.0216 to $0.0226, above the vision route's $0.02 estimate. The bench acknowledged them and recorded them in its results.
 - **Handedness misses most mirrors.** A mirror of a direction whose sided features are right puts each visible one on the wrong side, so for these characters every mirror is wrong where it shows the feature. The check flagged 3 of 17 mirrors. It flagged none of the 36 generated directions, and their sides were not hand-labelled. So `handedness` stays advisory, with no stability entry, and the way to fill a character with one-sided features is `generateFacings`, not a mirror the check passed.
