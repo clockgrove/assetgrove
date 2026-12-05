@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { GODOT_RELEASE } from "../../src/setup.ts";
 
@@ -17,10 +18,31 @@ function names(platform: string): string[] {
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 
 /**
+ * Points this test process's per-user config directories (`APPDATA`, `LOCALAPPDATA`,
+ * `XDG_CONFIG_HOME`) into a new directory of its own, removed at exit: test files run as
+ * concurrent processes, and on Windows two Godot runs sharing the user's
+ * editor_settings-4.7.tres fail to load it (#842). The pack's own runs get the
+ * same from core's `ownConfig`; this covers the tests that start Godot themselves.
+ */
+let configured = false;
+function ownConfig(): void {
+  if (configured) return;
+  configured = true;
+  const dir = mkdtempSync(join(tmpdir(), "assetgrove-godot-test-config-"));
+  for (const sub of ["config", "local"]) mkdirSync(join(dir, sub), { recursive: true });
+  process.env.APPDATA = join(dir, "config");
+  process.env.LOCALAPPDATA = join(dir, "local");
+  process.env.XDG_CONFIG_HOME = join(dir, "config");
+  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
+}
+
+/**
  * The Godot 4.7.2 the tests run: the first executable on PATH by one of its names whose
- * `--version` is 4.7.2. Otherwise `skip` says why the Godot tests do not run.
+ * `--version` is 4.7.2. Otherwise `skip` says why the Godot tests do not run. Gives the test
+ * process its own Godot settings first (`ownConfig`).
  */
 export function findGodot(): { godot?: string; skip?: string } {
+  ownConfig();
   const dirs = (process.env.PATH ?? "").split(delimiter).filter((d) => d !== "");
   const found: string[] = [];
   for (const dir of dirs)

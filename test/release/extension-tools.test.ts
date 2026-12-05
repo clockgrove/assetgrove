@@ -52,7 +52,9 @@ async function packScript(): Promise<{ script: string; marker: string }> {
       `fs.appendFileSync(${JSON.stringify(marker)}, "ran\\n");`,
       `const input = fs.existsSync("input.txt") ? fs.readFileSync("input.txt", "utf8") : "";`,
       `fs.mkdirSync("out", { recursive: true });`,
-      `fs.writeFileSync("out/seen.json", JSON.stringify({ cwd: process.cwd(), input, key: process.env.OPENAI_API_KEY ?? null }));`,
+      `const config = ["APPDATA", "XDG_CONFIG_HOME"].map((n) => process.env[n] ?? null);`,
+      `const configExists = config.map((d) => d !== null && fs.existsSync(d));`,
+      `fs.writeFileSync("out/seen.json", JSON.stringify({ cwd: process.cwd(), input, key: process.env.OPENAI_API_KEY ?? null, config, configExists }));`,
     ].join("\n"),
   );
   return { script, marker };
@@ -180,6 +182,43 @@ test("headless, a tool runs only with a settings approval; it runs in scratch wi
   assert.ok(rel.startsWith("..") || rel === cwd, `${cwd} is outside ${dir}`);
   assert.match(cwd, /assetgrove-tool-/);
   assert.equal(existsSync(cwd), false, "scratch is removed after the run");
+});
+
+test("with ownConfig, a tool's config directories are its run's own, outside scratch and removed after it", async () => {
+  const { script } = await packScript();
+  const dir = await project();
+  const runner = (): ToolRunner =>
+    toolRunner({ pack: "tooler", tools: tools(process.execPath), gate: gate(), projectDir: dir });
+  const id = await askedId(runner()("tooler:node", { args: [script] }));
+  approveCommand({ hash: id, kind: "tool", argv: [process.execPath, script] });
+  const seen = async (ownConfig?: boolean) => {
+    const result = await runner()("tooler:node", {
+      args: [script],
+      ...(ownConfig !== undefined && { ownConfig }),
+    });
+    assert.equal(result.exitCode, 0, result.stderr);
+    return JSON.parse(Buffer.from(result.files[0]!.content).toString("utf8")) as {
+      cwd: string;
+      config: [string | null, string | null];
+      configExists: [boolean, boolean];
+    };
+  };
+  const own = await seen(true);
+  const [appdata, xdg] = own.config;
+  assert.ok(appdata !== null && xdg !== null);
+  assert.equal(appdata, xdg, "APPDATA and XDG_CONFIG_HOME name the same directory");
+  assert.deepEqual(own.configExists, [true, true], "the directories exist while the tool runs");
+  assert.match(appdata, /assetgrove-tool-config-/);
+  assert.ok(!appdata.startsWith(own.cwd), "outside scratch, so nothing in it comes back as output");
+  assert.equal(existsSync(appdata), false, "removed after the run");
+  const again = await seen(true);
+  assert.notEqual(again.config[0], appdata, "each run has its own");
+  const inherited = await seen();
+  assert.deepEqual(
+    inherited.config,
+    [process.env["APPDATA"] ?? null, process.env["XDG_CONFIG_HOME"] ?? null],
+    "without it the tool keeps the user's",
+  );
 });
 
 test("a delegated tool run records method delegated, its argv, who delegated it and the client", async () => {
