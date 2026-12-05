@@ -188,6 +188,33 @@ test("an override of the default's pair with new terms text and no date does not
   assert.equal(kept.providerTermsAsOf, defaultRoutes.edit.providerTermsAsOf);
 });
 
+test("a vision override keeps the default's token prices on the same pair and drops them on a changed one", () => {
+  const gateway = [
+    {
+      id: "gateway",
+      adapter: {
+        id: "vercel-ai-gateway",
+        capabilities: ["vision"],
+        defaultRoutes: GATEWAY_DEFAULT_ROUTES,
+      },
+    },
+  ];
+  const providers = { gateway: { adapter: "vercel-ai-gateway" } };
+  const vision = (model: string) =>
+    resolveRoute(
+      settingsOf(providers, {
+        routes: { vision: { provider: "gateway", model, estimatedCostUsd: 0.03 } },
+      }),
+      "vision",
+      gateway,
+    );
+  const same = vision(defaultRoutes.vision.model);
+  assert.ok(defaultRoutes.vision.tokenPricing !== undefined);
+  assert.deepEqual(same.tokenPricing, defaultRoutes.vision.tokenPricing);
+  assert.equal(same.estimatedCostUsd, 0.03);
+  assert.equal(vision("openai/gpt-5-mini").tokenPricing, undefined);
+});
+
 test("a route to a provider whose adapter lacks the capability is route_unavailable", () => {
   const routes = ProviderSet.fromSettings(
     settingsOf(

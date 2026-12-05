@@ -443,6 +443,7 @@ async function visionCall(
   costUsd: number,
   w: Awaited<ReturnType<typeof world>>,
   run: (caller: Caller) => Promise<unknown>,
+  route: Routes["vision"] = defaultRoutes.vision,
 ) {
   const requests: VisionRequest[] = [];
   const script = paidScript({
@@ -460,7 +461,7 @@ async function visionCall(
     provider: configured.provider,
     providerName: "scripted",
     budget: new Budget(5, w.ledger),
-    routes: { vision: { ...defaultRoutes.vision, provider: "scripted" } } as unknown as Routes,
+    routes: { vision: { ...route, provider: "scripted" } } as unknown as Routes,
   });
   await withRunScope({ journal: new Journal(w.runDir, RUN_ID), clearance }, () => run(caller));
   return { request: requests[0]!, record: caller.records[0]! };
@@ -502,4 +503,24 @@ test("a vision QA call keeps its route's flat estimate and sends no output cap",
   const [hold] = readHolds(w.stateDir);
   assert.equal(hold?.reason, "settle-above-ceiling");
   assert.equal(hold?.ledgerUsd, defaultRoutes.vision.estimatedCostUsd);
+});
+
+test("a grouping proposal on a vision route without token prices sends no cap and is forecast at the route's estimate", async () => {
+  // A local openai-compatible server, or an override that changes the pair, carries no prices.
+  const { tokenPricing: _prices, ...unpriced } = defaultRoutes.vision;
+  const w = await world();
+  const { request } = await visionCall(
+    0.001,
+    w,
+    (caller) =>
+      proposeGrouping(caller, contact, [turnaround], {
+        frameIds: [1, 2, 3, 4, 5, 6],
+        subject: "courier",
+        hints: ["walk"],
+        referenceRoles: ["turnaround"],
+      }),
+    unpriced,
+  );
+  assert.equal(request.maxOutputTokens, undefined);
+  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.ceilingUsd, defaultRoutes.vision.estimatedCostUsd);
 });
