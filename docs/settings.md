@@ -301,4 +301,10 @@ Some variables can redirect a key or index data, or unwrap the TLS that carries 
 - With an `anthropic` provider: `ANTHROPIC_BASE_URL`. With an `openai` provider: `OPENAI_BASE_URL`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
-The check runs at MCP server start and before every command that can send a key: every paid command, `spend check` and `spend reconcile`. `settings check` lists the refused variables and then reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.
+Behind a managed network's proxy or CA, allow only the variables it needs. Whoever runs that proxy or CA can then read the key:
+
+```json
+{ "environment": { "allow": ["HTTPS_PROXY", "NODE_EXTRA_CA_CERTS"] } }
+```
+
+The check runs at MCP server start and before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and then reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.

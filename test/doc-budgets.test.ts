@@ -9,6 +9,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 const BUDGETS: Record<string, number> = {
   "README.md": 800,
+  "docs/README.md": 320,
   "docs/decisions.md": 17059,
   "skills/assetgrove/SKILL.md": 2750,
   "skills/assetgrove/references/commands.md": 7113,
