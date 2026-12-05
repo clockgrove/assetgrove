@@ -105,8 +105,10 @@ test("every settable field of a core route is accepted in a settings route and k
     provider: "gateway",
     model: "openai/gpt-image-2",
     size: "512x512",
+    styleReferences: 2,
   });
   assert.equal(still.size, "512x512");
+  assert.equal(still.styleReferences, 2, "the override's styleReferences is kept");
   const edit = resolve("edit", {
     provider: "gateway",
     model: "bfl/flux-kontext-pro",
@@ -114,7 +116,14 @@ test("every settable field of a core route is accepted in a settings route and k
   });
   assert.equal(edit.supportsSeed, false, "the override's supportsSeed is kept");
   assert.equal(resolve("edit").supportsSeed, true, "no setting keeps the default");
-  assert.deepEqual(ROUTE_FIELDS, ["size", "supportsSeed", "forward", "library", "rigTypes"]);
+  assert.deepEqual(ROUTE_FIELDS, [
+    "size",
+    "supportsSeed",
+    "styleReferences",
+    "forward",
+    "library",
+    "rigTypes",
+  ]);
 });
 
 test("each route field is validated by its schema, naming the field", () => {

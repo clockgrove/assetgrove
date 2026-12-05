@@ -140,7 +140,7 @@ const routeSchema = z.strictObject({
       since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date, YYYY-MM-DD"),
     })
     .optional(),
-  /** The route's own fields (`size`, `supportsSeed`, `forward`, `library`, `rigTypes`), validated by its schema. */
+  /** The route's own fields (`ROUTE_FIELDS`), validated by its schema. */
   ...routeOptionsFieldsSchema.shape,
 });
 

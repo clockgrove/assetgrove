@@ -1143,7 +1143,7 @@ const STAND_IN_ADAPTER = "scripted";
  * pair that names them replaces the default's whole, one that names none keeps the default's; a
  * changed pair carries only the ones it names. A route whose options differ from the default of its
  * own provider also gets them as `keyedProviderOptions`. The settable route fields (`ROUTE_FIELDS`:
- * `size`, `supportsSeed`, `forward`, `library`, `rigTypes`) follow the same rule field by field: one
+ * `size`, `supportsSeed`, `styleReferences`, `forward`, `library`, `rigTypes`) follow the same rule field by field: one
  * the override sets replaces the default's, one it leaves out is kept on the same pair and absent on
  * a changed one; those that differ from the route's own default (the adapter's model route when the
  * override names one, else the default of the route's own provider) are its `keyedRouteOptions`. Throws `RouteUnavailableError` when the result names no
