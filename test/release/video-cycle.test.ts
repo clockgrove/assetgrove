@@ -36,6 +36,20 @@ test("an unbounded clip that opens holding still loops the motion after it, not 
   assert.deepEqual(choice.frames, [6, 8, 10, 12]);
 });
 
+test("a pose the motion passes going the other way is no loop's seam", () => {
+  // A swing out and back over 8 frames (positions 0 1 2 3 4 3 2 1): frames 3 and 5 hold the same
+  // pose with the motion reversed, so only the full swing, 8 frames, loops.
+  const swing = clip(5, 8);
+  const back = [0, 1, 2, 3, 4, 3, 2, 1];
+  const choice = chooseCycleFrames(
+    Array.from({ length: 20 }, (_, t) => swing[back[t % 8] as number] as Raster),
+    2,
+    { bounded: false },
+  );
+  assert.equal(choice.period, 8);
+  assert.deepEqual(choice.frames, [0, 4]);
+});
+
 test("a bounded clip drops its last frame, which is the first pose again", () => {
   const choice = chooseCycleFrames(clip(9, 8).slice(0, 8).concat(clip(1, 8)), 4, { bounded: true });
   assert.equal(choice.period, 8);

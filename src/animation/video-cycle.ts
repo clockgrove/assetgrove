@@ -89,30 +89,38 @@ export function chooseCycleFrames(
     period = n - 1;
     seamDistance = distance(first, thumbs[n - 1] as Float64Array);
   } else {
-    // A loop is a pair of frames (start, end) at least `count` apart that look alike, the end a
-    // local minimum of the distance to the start and the clip having moved DEPARTURE away from
-    // the start in between. Of the loops whose seam is within SEAM_SLACK of the closest one, the
-    // shortest wins (then the closer seam, then the earlier start), so a clip that holds several
-    // strides yields one stride, not two, and the still frames a clip opens with are skipped.
+    // A loop is a pair of frames (start, end) at least `count` apart where the clip moves alike:
+    // its seam is the mean distance of start to end and of the frames after each, so a pose the
+    // motion passes going the other way (a leg swinging back) is no seam. The end is a local
+    // minimum of the seam, and the clip moves DEPARTURE away from the start pose in between. Of
+    // the loops whose seam is within SEAM_SLACK of the closest one, the shortest wins, then the
+    // earliest (the key pose first when it loops), so a clip that holds several strides yields one
+    // stride, not two, and the still frames a clip opens with are skipped.
     const loops: { start: number; end: number; seam: number }[] = [];
-    for (let a = 0; a + count <= n - 1; a++) {
-      const from = thumbs[a] as Float64Array;
-      const row = thumbs.map((t, b) => (b > a ? distance(from, t) : 0));
+    for (let a = 0; a + count <= n - 2; a++) {
+      const pose = thumbs.map((t, b) => (b > a ? distance(thumbs[a] as Float64Array, t) : 0));
+      const seam = pose.map((d, b) =>
+        b > a && b < n - 1
+          ? (d + distance(thumbs[a + 1] as Float64Array, thumbs[b + 1] as Float64Array)) / 2
+          : 0,
+      );
       let peak = 0;
-      for (let b = a + 1; b <= n - 1; b++) {
-        const here = row[b] as number;
-        peak = Math.max(peak, here);
+      for (let b = a + 1; b <= n - 2; b++) {
+        const here = seam[b] as number;
+        peak = Math.max(peak, pose[b] as number);
         if (b - a < count) continue;
         const isMinimum =
-          here <= (row[b - 1] as number) && (b === n - 1 || here <= (row[b + 1] as number));
-        if (isMinimum && peak - here >= DEPARTURE) loops.push({ start: a, end: b, seam: here });
+          here <= (seam[b - 1] as number) && (b === n - 2 || here <= (seam[b + 1] as number));
+        if (isMinimum && peak - (pose[b] as number) >= DEPARTURE) {
+          loops.push({ start: a, end: b, seam: here });
+        }
       }
     }
     const best = Math.min(...loops.map((l) => l.seam));
     // Array.prototype.sort is stable, so equal loops keep the earlier start.
     const pick = loops
       .filter((l) => l.seam <= best + SEAM_SLACK)
-      .sort((x, y) => x.end - x.start - (y.end - y.start) || x.seam - y.seam)[0];
+      .sort((x, y) => x.end - x.start - (y.end - y.start))[0];
     // A clip that never returns to any pose is taken whole, less its last frame.
     start = pick?.start ?? 0;
     period = pick ? pick.end - pick.start : n - 1;
