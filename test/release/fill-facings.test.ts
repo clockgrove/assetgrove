@@ -232,6 +232,48 @@ test("a mirror the grouping model proposed for a generated direction is replaced
   );
 });
 
+test("a generated sheet's only family named for its mirror's facing is renamed to the source's, and a dropped family's frames are unassigned", async () => {
+  const fill = async (families: object[]) => {
+    const { w, args } = await world(["north", "south"]);
+    const log = join(w.dir, "image-calls.jsonl");
+    const path = await script(w.dir, [png], log, families);
+    const r = await cli([...args, "--provider-script", path, "--json"]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    const [made] = JSON.parse(r.stdout).imports as { importDir: string }[];
+    const g = JSON.parse(await readFile(join(made?.importDir as string, "grouping.json"), "utf8"));
+    return {
+      families: g.families.map((f: { name: string; mirrorOf?: string; frames?: number[] }) => [
+        f.name,
+        f.mirrorOf,
+        f.frames,
+      ]),
+      unassigned: g.unassigned,
+    };
+  };
+  // The grouping model named the east sheet's only family for the mirror's facing.
+  assert.deepEqual(await fill([{ name: "walk-west", frames: [1, 2, 3, 4, 5, 6] }]), {
+    families: [
+      ["walk-east", undefined, [1, 2, 3, 4, 5, 6]],
+      ["walk-west", "walk-east", undefined],
+    ],
+    unassigned: [],
+  });
+  // A second family of its own named for the mirror's facing is dropped, its frames unassigned.
+  assert.deepEqual(
+    await fill([
+      { name: "walk", frames: [1, 2, 3, 4] },
+      { name: "walk-west", frames: [5, 6] },
+    ]),
+    {
+      families: [
+        ["walk", undefined, [1, 2, 3, 4]],
+        ["walk-west", "walk", undefined],
+      ],
+      unassigned: [5, 6],
+    },
+  );
+});
+
 test("fill-facings lists a direction whose sheet does not slice as failed with its spend, runs the others and exits 5", async () => {
   const { w, args } = await world();
   const log = join(w.dir, "image-calls.jsonl");

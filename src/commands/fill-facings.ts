@@ -691,6 +691,15 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         continue;
       }
       const of = ownFamily(source.grouping, p.action, from.facing);
+      const mirrorName = `${p.action}-${facing}`;
+      // The name the grouping model gave the source's family (its templates are keyed by it).
+      const proposedName = of?.name;
+      // A source family the grouping model named for the mirror's facing is the source's own:
+      // renamed to its facing, so the mirror can take the name.
+      if (of && of.name === mirrorName) {
+        of.name = `${p.action}-${from.facing}`;
+        if (of.facing !== undefined) of.facing = from.facing;
+      }
       const ofName = of?.name ?? `${p.action}-${from.facing}`;
       const first = await frameOf(
         source as { importDir: string; record: ImportRecord },
@@ -704,16 +713,25 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       // The mirror is judged by its source's motion template, as the source is: the family's own,
       // else the one the sheet's spec family declared or was decided.
       const { templates, judgedTemplates, spec: asked } = source.record;
-      const template = [ofName, asked?.animationFamily]
+      const template = [proposedName, ofName, asked?.animationFamily]
         .flatMap((n) => (n === undefined ? [] : [templates?.[n], judgedTemplates?.[n]]))
         .reduce((t, n) => t ?? n, of?.template);
       // A mirror of the same family the grouping model proposed would be a second family of this
       // facing (or of the same name), which write-families refuses: this one replaces it.
-      source.grouping.families = source.grouping.families.filter(
-        (f) => f.mirrorOf !== ofName && f.name !== `${p.action}-${facing}`,
+      // A dropped family's own frames are left to the person reviewing the grouping, in
+      // `unassigned`; the source's family is never dropped.
+      const dropped = source.grouping.families.filter(
+        (f) =>
+          f !== of &&
+          (f.mirrorOf === ofName || f.mirrorOf === proposedName || f.name === mirrorName),
       );
+      source.grouping.families = source.grouping.families.filter((f) => !dropped.includes(f));
+      const freed = dropped.flatMap((f) => (f.mirrorOf === undefined ? (f.frames ?? []) : []));
+      source.grouping.unassigned = [
+        ...new Set([...(source.grouping.unassigned ?? []), ...freed]),
+      ].sort((a, b) => a - b);
       source.grouping.families.push({
-        name: `${p.action}-${facing}`,
+        name: mirrorName,
         mirrorOf: ofName,
         action: p.action,
         facing,
