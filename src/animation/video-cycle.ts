@@ -9,13 +9,18 @@ export interface CycleChoice {
   /** False for a one-shot action: the frames span the whole clip, its last frame included. */
   loop: boolean;
   seamDistance: number;
-  /** 0-based source indices, ascending. */
+  /** 0-based source indices, ascending; an unbounded loop may start after the clip's first frame. */
   frames: number[];
 }
 
 const THUMB = 32;
-/** How much farther from the first frame than the closest repeat a shorter repeat may be. */
-const SEAM_SLACK = 0.01;
+/** How much worse a seam than the closest repeat's a shorter loop may have. */
+const SEAM_SLACK = 0.002;
+/**
+ * How far a loop must move from its start pose before it returns: image-to-video clips hold the
+ * key pose still for a few frames, and that stillness is no loop (live Kling clips, 2026-12-04).
+ */
+const DEPARTURE = 0.01;
 
 function thumbnail(frame: Raster): Float64Array {
   const out = new Float64Array(THUMB * THUMB);
@@ -77,32 +82,43 @@ export function chooseCycleFrames(
     const seamDistance = distance(first, thumbs[n - 1] as Float64Array);
     return { sourceFrames: n, period: n - 1, bounded: options.bounded, loop, seamDistance, frames };
   }
+  let start = 0;
   let period: number;
   let seamDistance: number;
   if (options.bounded) {
     period = n - 1;
     seamDistance = distance(first, thumbs[n - 1] as Float64Array);
   } else {
-    // The shortest repeat of the first pose: of the frames from `count` on, the earliest local
-    // minimum of the distance to the first frame within SEAM_SLACK of the best, so a clip that
-    // holds several strides yields one stride, not two.
-    const d = thumbs.map((t) => distance(first, t));
-    const from = count;
-    let best = Number.POSITIVE_INFINITY;
-    for (let k = from; k <= n - 1; k++) best = Math.min(best, d[k] as number);
-    period = n - 1;
-    for (let k = from; k <= n - 1; k++) {
-      const here = d[k] as number;
-      const isMinimum =
-        here <= (d[k - 1] as number) && (k === n - 1 || here <= (d[k + 1] as number));
-      if (isMinimum && here <= best + SEAM_SLACK) {
-        period = k;
-        break;
+    // A loop is a pair of frames (start, end) at least `count` apart that look alike, the end a
+    // local minimum of the distance to the start and the clip having moved DEPARTURE away from
+    // the start in between. Of the loops whose seam is within SEAM_SLACK of the closest one, the
+    // shortest wins (then the closer seam, then the earlier start), so a clip that holds several
+    // strides yields one stride, not two, and the still frames a clip opens with are skipped.
+    const loops: { start: number; end: number; seam: number }[] = [];
+    for (let a = 0; a + count <= n - 1; a++) {
+      const from = thumbs[a] as Float64Array;
+      const row = thumbs.map((t, b) => (b > a ? distance(from, t) : 0));
+      let peak = 0;
+      for (let b = a + 1; b <= n - 1; b++) {
+        const here = row[b] as number;
+        peak = Math.max(peak, here);
+        if (b - a < count) continue;
+        const isMinimum =
+          here <= (row[b - 1] as number) && (b === n - 1 || here <= (row[b + 1] as number));
+        if (isMinimum && peak - here >= DEPARTURE) loops.push({ start: a, end: b, seam: here });
       }
     }
-    seamDistance = d[period] as number;
+    const best = Math.min(...loops.map((l) => l.seam));
+    // Array.prototype.sort is stable, so equal loops keep the earlier start.
+    const pick = loops
+      .filter((l) => l.seam <= best + SEAM_SLACK)
+      .sort((x, y) => x.end - x.start - (y.end - y.start) || x.seam - y.seam)[0];
+    // A clip that never returns to any pose is taken whole, less its last frame.
+    start = pick?.start ?? 0;
+    period = pick ? pick.end - pick.start : n - 1;
+    seamDistance = pick?.seam ?? distance(first, thumbs[n - 1] as Float64Array);
   }
-  const chosen = Array.from({ length: count }, (_, i) => Math.round((i * period) / count));
+  const chosen = Array.from({ length: count }, (_, i) => start + Math.round((i * period) / count));
   return { sourceFrames: n, period, bounded: options.bounded, loop, seamDistance, frames: chosen };
 }
 

@@ -25,6 +25,17 @@ test("an unbounded clip takes one period of the motion and never takes the repea
   assert.deepEqual(choice.frames, [0, 2, 4, 6, 8]);
 });
 
+test("an unbounded clip that opens holding still loops the motion after it, not the stillness", () => {
+  // As live image-to-video clips do: 6 frames of a settling pose off the motion's path, then a
+  // period-8 motion. The stillness repeats itself at frame 5 but never leaves its pose.
+  const still = clip(1, 8)[0] as Raster;
+  for (let x = 72; x < 80; x++) setPixel(still, x, 0, [0, 0, 0, 255]);
+  const choice = chooseCycleFrames(Array(6).fill(still).concat(clip(24, 8)), 4, { bounded: false });
+  assert.equal(choice.period, 8);
+  assert.equal(choice.seamDistance, 0);
+  assert.deepEqual(choice.frames, [6, 8, 10, 12]);
+});
+
 test("a bounded clip drops its last frame, which is the first pose again", () => {
   const choice = chooseCycleFrames(clip(9, 8).slice(0, 8).concat(clip(1, 8)), 4, { bounded: true });
   assert.equal(choice.period, 8);
