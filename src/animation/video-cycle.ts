@@ -16,6 +16,8 @@ export interface CycleChoice {
 const THUMB = 32;
 /** How much worse a seam than the closest repeat's a shorter loop may have. */
 const SEAM_SLACK = 0.002;
+/** A low-motion clip's slack is this share of its largest move, so a near-repeat stays no seam. */
+const SEAM_SLACK_SHARE = 0.05;
 /**
  * How far a loop must move from its start pose before it returns: image-to-video clips hold the
  * key pose still for a few frames, and that stillness is no loop (live Kling clips, 2026-12-04).
@@ -96,7 +98,11 @@ export function chooseCycleFrames(
     // the loops whose seam is within SEAM_SLACK of the closest one, the shortest wins, then the
     // earliest (the key pose first when it loops), so a clip that holds several strides yields one
     // stride, not two, and the still frames a clip opens with are skipped.
-    const loops: { start: number; end: number; seam: number }[] = [];
+    // A low-motion clip (a figure bobbing a few pixels) that never moves DEPARTURE is looped
+    // again at its own scale: it must leave its pose by half its largest move, and seams within
+    // SEAM_SLACK_SHARE of that move count as equal. A clip with a loop at full scale keeps it.
+    const loops: { start: number; end: number; seam: number; left: number }[] = [];
+    let motion = 0;
     for (let a = 0; a + count <= n - 2; a++) {
       const pose = thumbs.map((t, b) => (b > a ? distance(thumbs[a] as Float64Array, t) : 0));
       const seam = pose.map((d, b) =>
@@ -111,17 +117,23 @@ export function chooseCycleFrames(
         if (b - a < count) continue;
         const isMinimum =
           here <= (seam[b - 1] as number) && (b === n - 2 || here <= (seam[b + 1] as number));
-        if (isMinimum && peak - (pose[b] as number) >= DEPARTURE) {
-          loops.push({ start: a, end: b, seam: here });
-        }
+        if (isMinimum)
+          loops.push({ start: a, end: b, seam: here, left: peak - (pose[b] as number) });
       }
+      motion = Math.max(motion, peak);
     }
-    const best = Math.min(...loops.map((l) => l.seam));
-    // Array.prototype.sort is stable, so equal loops keep the earlier start.
-    const pick = loops
-      .filter((l) => l.seam <= best + SEAM_SLACK)
-      .sort((x, y) => x.end - x.start - (y.end - y.start))[0];
-    // A clip that never returns to any pose is taken whole, less its last frame.
+    const choose = (departure: number, slack: number) => {
+      const moving = loops.filter((l) => l.left >= departure);
+      const best = Math.min(...moving.map((l) => l.seam));
+      // Array.prototype.sort is stable, so equal loops keep the earlier start.
+      return moving
+        .filter((l) => l.seam <= best + slack)
+        .sort((x, y) => x.end - x.start - (y.end - y.start))[0];
+    };
+    const pick =
+      choose(DEPARTURE, SEAM_SLACK) ??
+      (motion > 0 ? choose(motion / 2, motion * SEAM_SLACK_SHARE) : undefined);
+    // A clip that never returns to any pose, or never moves, is taken whole, less its last frame.
     start = pick?.start ?? 0;
     period = pick ? pick.end - pick.start : n - 1;
     seamDistance = pick?.seam ?? distance(first, thumbs[n - 1] as Float64Array);
