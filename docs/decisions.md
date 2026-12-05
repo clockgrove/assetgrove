@@ -905,3 +905,41 @@ The bible's `styleReferences` (positive anchors, or approved library assets the 
 An earlier character run, whose results file was not written (the bench did not yet create its directory), gave 2/8 without and 8/8 with. The text description alone does not hold the look: the model follows the subject's clay reference. Three images of the game's own art do hold it.
 
 - **Re-measure** when the default `still` route's model changes, or when the set audit's style check changes.
+
+## Filling a direction set: measured live (#820)
+
+`fill-facings` fills the facings a character lacks: it mirrors by default and generates the rest. A locked character's one-sided features are judged for handedness, and `animation-qa --action` compares the directions with each other ([animation.md](animation.md#filling-a-direction-set)).
+
+**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts`. This was an operator run through the AI Gateway, not a test, and its results are in `bench/fill-facings/results.json`. The sample is two made-up characters, each with two one-sided features in its identity lock:
+
+- a lamplighter, with a lantern pole in the right hand and a satchel on the left hip;
+- a badger courier, with a mailbag on the left hip and an eye patch over the right eye.
+
+Each character was filled twice on a four-direction set and twice on an eight-direction set, every time from an empty library: 8 fills and 48 written directions. Each fill went through the product's own commands:
+
+1. `fill-facings` (6-frame walk sheets on `openai/gpt-image-2`).
+2. `write-families` on each confirmed import. A mirror the handedness check flagged was not written.
+3. A second `fill-facings` pass, with each flagged mirror in `generateFacings`.
+4. `animation-qa --action`.
+
+Handedness, flicker and identity ran on `perplexity/pplx-decider-v1.2` and grouping on `google/gemini-3-flash`. Per direction, summed over both characters:
+
+| Set | Direction | Candidates (generated + mirrored) | Handedness passed | Written | Strip QA passed | Cross-direction passed |
+| --- | --- | --- | --- | --- | --- | --- |
+| four | north | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 3/4 |
+| four | east | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 4/4 |
+| four | south | 4 (4 + 0) | 4/4 | 4/4 | 3/4 | 1/4 |
+| four | west | 5 (1 + 4) | 4/5 | 4/4 | 4/4 | 4/4 |
+| eight | north | 4 (4 + 0) | 4/4 | 4/4 | 3/4 | 4/4 |
+| eight | northeast | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 2/4 |
+| eight | east | 5 (5 + 0) | 5/5 | 4/4 | 4/4 | 4/4 |
+| eight | southeast | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 3/4 |
+| eight | south | 4 (4 + 0) | 4/4 | 4/4 | 4/4 | 0/4 |
+| eight | southwest | 5 (1 + 4) | 4/5 | 4/4 | 4/4 | 3/4 |
+| eight | west | 6 (1 + 5) | 5/6 | 4/4 | 4/4 | 4/4 |
+| eight | northwest | 4 (0 + 4) | 4/4 | 4/4 | 4/4 | 3/4 |
+
+- **Cost, from the gateway's own records.** 724 calls cost $1.644 in total, as each settlement's request ID recorded them (`results.json` `runs[].calls`). That is about $0.21 per filled set and $0.034 per written direction. The 36 sheets cost $1.203 ($0.033 each), the 36 grouping calls $0.407, and every decision (handedness, identity, flicker, holes, prompt policy) $0.011 together. Earlier bench attempts brought the bench's ledger to $2.05: one stopped at the duplicate-mirror refusal fixed in this change, and one on a spend hold. The spend holds were three grouping calls that settled at $0.0216 to $0.0226, above the vision route's $0.02 estimate. The bench acknowledged them and recorded them in its results.
+- **Handedness misses most mirrors.** A mirror of a direction whose sided features are right puts each visible one on the wrong side, so for these characters every mirror is wrong where it shows the feature. The check flagged 3 of 17 mirrors. It flagged none of the 36 generated directions, and their sides were not hand-labelled. So `handedness` stays advisory, with no stability entry, and the way to fill a character with one-sided features is `generateFacings`, not a mirror the check passed.
+- **The cross-direction checks catch real differences.** In 7 of 8 fills, `direction-frame-size` named a direction (south in 7 of them) whose grouping kept 4 or 5 of its 6 figures. The grouping model set the others apart, once as an `idle` family. `direction-footprint` named directions whose footprint centre stood 13 to 17 px off the set's median in 3 eight-direction fills. The advisory `direction-identity` scores were 0.76 to 0.95, all above the lock's threshold, and `direction-flicker` flagged no pair.
+- **Asking for four frames** made the sheet model draw a fifth figure on most sheets of a first attempt, so slicing refused them. The bench asks for six, which fill the sheet route's 3 × 2 grid.
