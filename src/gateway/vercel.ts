@@ -50,6 +50,12 @@ function requestId(...candidates: unknown[]): {
   };
 }
 
+/**
+ * The Gemini image models the gateway serves on Google's Interactions API, which takes the output's
+ * shape as a `responseFormat` image entry; the others take `imageConfig` and ignore that entry.
+ */
+const INTERACTIONS_IMAGE_MODELS: ReadonlySet<string> = new Set(["google/gemini-nano-banana-3"]);
+
 /** The back-off before each resend of a rate-limited decision call. */
 const RATE_LIMIT_BACKOFF_MS = [2000, 4000, 8000, 16000];
 
@@ -210,33 +216,34 @@ export class VercelGateway implements GenerationProvider {
   /**
    * An image from a model the gateway serves as a language model (#862, Google's Gemini image
    * models): the prompt and references as one user message, the answer's image files kept. The
-   * output is asked for as PNG at the route's aspect ratio and size tier through Google's
-   * `responseFormat` image entry, over any image entry the route's own options give; thinking is
-   * capped by `maxOutputTokens`, which does not count the image itself.
+   * output's aspect ratio and size tier go in the form the model's Google API takes (measured
+   * 2026-12-09): a `responseFormat` image entry, asking for PNG, for a model on the Interactions API
+   * (`INTERACTIONS_IMAGE_MODELS`), else `imageConfig`; each over what the route's own options give.
+   * Thinking is capped by `maxOutputTokens`, which does not count the image itself.
    */
   async #languageImage(req: ImageRequest, sent: LanguageImageSettings): Promise<ImageResult> {
     const own = req.providerOptions ?? {};
     const google = own["google"] ?? {};
-    const ownFormat = Array.isArray(google["responseFormat"]) ? google["responseFormat"] : [];
-    const ownImage = ownFormat.find(
-      (f): f is Record<string, unknown> =>
-        f !== null && typeof f === "object" && (f as { type?: unknown }).type === "image",
-    );
-    const providerOptions = {
-      ...own,
-      google: {
-        ...google,
-        responseFormat: [
-          {
-            ...ownImage,
-            type: "image",
-            mimeType: "image/png",
-            ...(sent.aspectRatio !== undefined && { aspectRatio: sent.aspectRatio }),
-            ...(sent.imageSize !== undefined && { imageSize: sent.imageSize }),
-          },
-        ],
-      },
+    const shape = {
+      ...(sent.aspectRatio !== undefined && { aspectRatio: sent.aspectRatio }),
+      ...(sent.imageSize !== undefined && { imageSize: sent.imageSize }),
     };
+    let image: Record<string, unknown>;
+    if (INTERACTIONS_IMAGE_MODELS.has(req.model)) {
+      const ownFormat = Array.isArray(google["responseFormat"]) ? google["responseFormat"] : [];
+      const ownImage = ownFormat.find(
+        (f): f is Record<string, unknown> =>
+          f !== null && typeof f === "object" && (f as { type?: unknown }).type === "image",
+      );
+      image = { responseFormat: [{ ...ownImage, type: "image", mimeType: "image/png", ...shape }] };
+    } else {
+      const ownConfig = google["imageConfig"];
+      image = {
+        responseModalities: ["IMAGE"],
+        imageConfig: { ...(typeof ownConfig === "object" && ownConfig), ...shape },
+      };
+    }
+    const providerOptions = { ...own, google: { ...google, ...image } };
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateText({
         model: gateway.languageModel(req.model),

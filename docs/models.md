@@ -48,12 +48,24 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 
 `--dry-run` prints a run's forecast from these estimates.
 
+## Gemini image models (opt-in)
+
+Supported alternatives for any image operation, by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-nano-banana-3", "size": "1536x1024" } }`. The route takes Google's grant and terms.
+
+| Model                           | Estimate at 1K / 2K / 4K | Ratios       |
+| ------------------------------- | ------------------------ | ------------ |
+| `google/gemini-nano-banana-3`   | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
+| `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
+| `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
+
+None takes a seed: `supportsSeed`, or `plan` with a seed, exits 2 before any reservation, as does a `size` of another ratio or above 4K. `size` picks the smallest tier holding it. At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking capped at 4,096 tokens.
+
 ## Direct routes (Anthropic and OpenAI)
 
 The `anthropic` and `openai` adapters call each provider's own API through `@ai-sdk/anthropic` and `@ai-sdk/openai`. Their endpoints are fixed. Both are paid and report no usage to an ordinary key, so each call settles at what it reserved. Typed decisions use structured output (`decision.decisionSource: "structured-output"`). Each default grants the customer ownership (`LicenseRef-anthropic-api` or `LicenseRef-openai-api`, plan `api`).
 
 | Adapter     | Roles                             | Model               | Estimate             |
-| ----------- | --------------------------------- | ------------------- | -------------------- |
+| ------------ | --------------------------------- | ------------------- | -------------------- |
 | `anthropic` | `vision`, `planning`              | `claude-sonnet-5-5` | $0.10                |
 | `anthropic` | `decisions`                       | `claude-haiku-5-5`  | $0.01                |
 | `openai`    | `image`, `edit`                   | `gpt-image-2`       | $0.25; `sheet` $0.30 |

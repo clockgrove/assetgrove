@@ -9,7 +9,7 @@
 export interface ImageModel {
   /** Why the model takes no seed; a route to it that sends one is refused. */
   noSeed: string;
-  /** The aspect ratios it takes, as `W:H` in lowest terms. */
+  /** The aspect ratios it takes, as `W:H` the way the model names them (`21:9`). */
   aspectRatios: readonly string[];
   /** The output size tiers it takes, smallest first, each with its edge in px and its price. */
   sizeTiers: readonly { tier: string; edgePx: number; usd: number }[];
@@ -49,12 +49,16 @@ export function languageImageSettings(
   size: string | undefined,
 ): { settings: LanguageImageSettings } | { refused: string } {
   if (size === undefined) return { settings: { maxOutputTokens: model.maxOutputTokens } };
+  const lowest = (w: number, h: number) => `${w / gcd(w, h)}:${h / gcd(w, h)}`;
   const [w, h] = size.split("x").map(Number) as [number, number];
-  const d = gcd(w, h);
-  const aspectRatio = `${w / d}:${h / d}`;
-  if (!model.aspectRatios.includes(aspectRatio))
+  // Compared in lowest terms, sent as the model names it (21:9 is 7:3).
+  const aspectRatio = model.aspectRatios.find((r) => {
+    const [rw, rh] = r.split(":").map(Number) as [number, number];
+    return lowest(rw, rh) === lowest(w, h);
+  });
+  if (aspectRatio === undefined)
     return {
-      refused: `its size ${size} is aspect ratio ${aspectRatio}, which the model does not take (it takes ${model.aspectRatios.join(", ")})`,
+      refused: `its size ${size} is aspect ratio ${lowest(w, h)}, which the model does not take (it takes ${model.aspectRatios.join(", ")})`,
     };
   const tier = model.sizeTiers.find((t) => w * h <= t.edgePx * t.edgePx);
   if (tier === undefined) {
