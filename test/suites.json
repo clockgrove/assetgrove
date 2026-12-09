@@ -166,6 +166,7 @@
   { "file": "test/release/identity-eval.test.ts", "suite": "release" },
   { "file": "test/release/identity-plan.test.ts", "suite": "release" },
   { "file": "test/release/identity-set.test.ts", "suite": "release" },
+  { "file": "test/release/gemini-image.test.ts", "suite": "release" },
   { "file": "test/release/identity-sheet.test.ts", "suite": "release" },
   { "file": "test/release/identity.test.ts", "suite": "release" },
   { "file": "test/release/init-packs.test.ts", "suite": "release" },

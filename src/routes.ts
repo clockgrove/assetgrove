@@ -6,6 +6,8 @@ import type { ModelDeclarations } from "./model-declarations.ts";
  */
 import { z } from "zod";
 import { SettingsError } from "./env.ts";
+import { IMAGE_PLAN_PROMPT_BYTES, imageForecastUsd, languageImageSettings } from "./image-model.ts";
+import type { ImageModel } from "./image-model.ts";
 import type { Settings } from "./settings.ts";
 import type { OutputGrant } from "./types.ts";
 
@@ -173,6 +175,12 @@ export interface Route {
    * by an override of the same provider and model, dropped by one that changes either.
    */
   tokenPricing?: TokenPricing;
+  /**
+   * An image model the provider serves as a language model (#862, src/image-model.ts): its limits
+   * and prices, set on an adapter's model route only. Kept by an override of the same provider and
+   * model, dropped by one that changes either.
+   */
+  imageModel?: ImageModel;
 }
 
 /** A model's token prices, and the most input tokens one image counts as. */
@@ -329,6 +337,78 @@ export const STABILITY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
     providerTerms: stabilityAudioTerms,
     providerTermsAsOf: stabilityAudioTermsAsOf,
   },
+};
+
+/** Google's grant and terms for Gemini image output through the gateway (#862). */
+const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
+  model,
+  estimatedCostUsd: imageForecastUsd(imageModel, {
+    promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+    references: imageModel.maxReferences,
+  }),
+  supportsSeed: false,
+  imageModel,
+  outputGrant: googleGrant,
+  providerTerms: googleTerms,
+  providerTermsAsOf: googleTermsAsOf,
+});
+
+/** Gemini 3-era image models take these ratios; the Flash-class ones also 1:4 to 8:1 (#862). */
+const GEMINI_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+const GEMINI_WIDE_RATIOS = [...GEMINI_RATIOS, "1:4", "4:1", "1:8", "8:1"];
+const GEMINI_NO_SEED = "the model takes no seed and rejects one with HTTP 400";
+
+/**
+ * The gateway adapter's routes by model beyond its defaults (#862): Google's Gemini image models,
+ * which the gateway serves as language models that return images. Prices are the gateway's
+ * `GET /v1/models` listing of 2026-12-09; an input image counts as at most 1,120 tokens; thinking
+ * is capped at 4,096 output tokens. Each estimate is the worst case of one call at 1K with 14
+ * references; a route's own size moves it to that size's tier (`resolveRoute`).
+ */
+export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
+  "google/gemini-nano-banana-3": geminiImageRoute("google/gemini-nano-banana-3", {
+    noSeed: GEMINI_NO_SEED,
+    aspectRatios: GEMINI_WIDE_RATIOS,
+    sizeTiers: [
+      { tier: "512", edgePx: 512, usd: 0.0336 },
+      { tier: "1K", edgePx: 1024, usd: 0.0336 },
+      { tier: "2K", edgePx: 2048, usd: 0.0504 },
+      { tier: "4K", edgePx: 4096, usd: 0.1134 },
+    ],
+    maxReferences: 14,
+    inputUsdPerMillion: 1.5,
+    outputUsdPerMillion: 7.5,
+    imageInputTokens: 1120,
+    maxOutputTokens: 4096,
+  }),
+  "google/gemini-nano-banana-2.1": geminiImageRoute("google/gemini-nano-banana-2.1", {
+    noSeed: GEMINI_NO_SEED,
+    aspectRatios: GEMINI_WIDE_RATIOS,
+    sizeTiers: [
+      { tier: "1K", edgePx: 1024, usd: 0.0336 },
+      { tier: "2K", edgePx: 2048, usd: 0.0504 },
+      { tier: "4K", edgePx: 4096, usd: 0.1134 },
+    ],
+    maxReferences: 14,
+    inputUsdPerMillion: 1.5,
+    outputUsdPerMillion: 7.5,
+    imageInputTokens: 1120,
+    maxOutputTokens: 4096,
+  }),
+  "google/gemini-3-pro-image": geminiImageRoute("google/gemini-3-pro-image", {
+    noSeed: GEMINI_NO_SEED,
+    aspectRatios: GEMINI_RATIOS,
+    sizeTiers: [
+      { tier: "1K", edgePx: 1024, usd: 0.1344 },
+      { tier: "2K", edgePx: 2048, usd: 0.1344 },
+      { tier: "4K", edgePx: 4096, usd: 0.24 },
+    ],
+    maxReferences: 14,
+    inputUsdPerMillion: 2,
+    outputUsdPerMillion: 12,
+    imageInputTokens: 1120,
+    maxOutputTokens: 4096,
+  }),
 };
 
 /** The Stability adapter's default routes: audio on Stable Audio 2.5. */
@@ -1354,6 +1434,27 @@ export function resolveRoute(
     throw new RouteUnavailableError(
       operation,
       `route unavailable: ${what} names model "${route.model}" of provider "${provider.id}", which its ${provider.adapter.id} adapter cannot embed images and text with in one space; set ${fields} in the developer settings to a model that can`,
+    );
+  }
+  if (route.imageModel !== undefined) {
+    const name = `${provider.id}:${operation}:${route.model}`;
+    const refuse = (reason: string) =>
+      new RouteUnavailableError(
+        operation,
+        `route unavailable: route ${name} (${what}) ${reason}; change the route's size, seed or providerOptions setting in the developer settings`,
+      );
+    if (route.supportsSeed === true)
+      throw refuse(`sets supportsSeed, but ${route.imageModel.noSeed}`);
+    const sent = languageImageSettings(route.imageModel, route.size, route.providerOptions);
+    if ("refused" in sent) throw refuse(sent.refused);
+    // The plan's estimate is the worst case at the route's own size tier.
+    route.estimatedCostUsd = Math.max(
+      route.estimatedCostUsd,
+      imageForecastUsd(route.imageModel, {
+        promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+        references: route.imageModel.maxReferences,
+        ...(sent.settings.imageSize !== undefined && { imageSize: sent.settings.imageSize }),
+      }),
     );
   }
   if (
