@@ -39,45 +39,91 @@ function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }
 
-/** The size tier a route's own `providerOptions.google` image entry asks for, if any (#862). */
-function ownImageSize(own: Readonly<Record<string, Record<string, unknown>>> | undefined) {
+/**
+ * The Gemini image models the gateway serves on Google's Interactions API, which takes the output's
+ * shape as a `responseFormat` image entry; the others take `imageConfig` and ignore that entry.
+ */
+export const INTERACTIONS_IMAGE_MODELS: ReadonlySet<string> = new Set([
+  "google/gemini-nano-banana-3",
+]);
+
+/**
+ * A setting a route's own `providerOptions.google` image entry asks for (#862): from the form the
+ * model reads first, else from the other form, which the call moves into the model's form.
+ */
+function ownImageOption(
+  modelId: string,
+  own: Readonly<Record<string, Record<string, unknown>>> | undefined,
+  key: "imageSize" | "aspectRatio",
+) {
   const google = own?.["google"];
-  const config = google?.["imageConfig"] as { imageSize?: unknown } | undefined;
+  const config = google?.["imageConfig"] as Record<string, unknown> | undefined;
   const format = Array.isArray(google?.["responseFormat"]) ? google["responseFormat"] : [];
   const image = format.find(
-    (f): f is { imageSize?: unknown } =>
+    (f): f is Record<string, unknown> =>
       f !== null && typeof f === "object" && (f as { type?: unknown }).type === "image",
   );
-  const size = image?.imageSize ?? config?.imageSize;
-  return size === undefined ? undefined : String(size);
+  const value = INTERACTIONS_IMAGE_MODELS.has(modelId)
+    ? (image?.[key] ?? config?.[key])
+    : (config?.[key] ?? image?.[key]);
+  return value === undefined ? undefined : String(value);
+}
+
+const lowest = (w: number, h: number) => `${w / gcd(w, h)}:${h / gcd(w, h)}`;
+
+/** The model's name for the ratio `w:h`, compared in lowest terms (21:9 is 7:3), if it takes it. */
+function modelRatio(model: ImageModel, w: number, h: number) {
+  return model.aspectRatios.find((r) => {
+    const [rw, rh] = r.split(":").map(Number) as [number, number];
+    return lowest(rw, rh) === lowest(w, h);
+  });
+}
+
+/** A `W:H` ratio of two positive whole numbers, or undefined for anything else. */
+function parseRatio(ratio: string): [number, number] | undefined {
+  const m = /^\s*(\d+)\s*:\s*(\d+)\s*$/.exec(ratio);
+  const [w, h] = [Number(m?.[1]), Number(m?.[2])];
+  return m !== null && w > 0 && h > 0 ? [w, h] : undefined;
 }
 
 /**
  * The settings a route's `size` (`WxH` in px) is sent as: its ratio in lowest terms and the smallest
- * size tier whose area holds it. Without a size, no ratio, and the tier the route's own
- * `providerOptions` ask for, else 1K: a tier is always sent, so the call is forecast at the tier it
- * gets. Returns the reason when the model takes neither that ratio nor that tier.
+ * size tier whose area holds it. Without a size, the ratio and tier the route's own
+ * `providerOptions` ask for, the tier else 1K: a tier is always sent, so the call is forecast at the
+ * tier it gets. Returns the reason when the model does not take that ratio or that tier.
  */
 export function languageImageSettings(
+  modelId: string,
   model: ImageModel,
   size: string | undefined,
   own?: Readonly<Record<string, Record<string, unknown>>>,
 ): { settings: LanguageImageSettings } | { refused: string } {
   if (size === undefined) {
-    const imageSize = ownImageSize(own) ?? "1K";
+    const imageSize = ownImageOption(modelId, own, "imageSize") ?? "1K";
     if (!model.sizeTiers.some((t) => t.tier === imageSize))
       return {
         refused: `its providerOptions ask for image size ${imageSize}, which the model does not take (it takes ${model.sizeTiers.map((t) => t.tier).join(", ")})`,
       };
-    return { settings: { imageSize, maxOutputTokens: model.maxOutputTokens } };
+    // A ratio the route's own options ask for is checked and sent in the model's own form, as a
+    // `size`'s is: left in the other form, the model ignores it.
+    const ownRatio = ownImageOption(modelId, own, "aspectRatio");
+    const parsed = ownRatio === undefined ? undefined : parseRatio(ownRatio);
+    const aspectRatio = parsed === undefined ? undefined : modelRatio(model, ...parsed);
+    if (ownRatio !== undefined && aspectRatio === undefined)
+      return {
+        refused: `its providerOptions ask for aspect ratio ${ownRatio}, which the model does not take (it takes ${model.aspectRatios.join(", ")})`,
+      };
+    return {
+      settings: {
+        ...(aspectRatio !== undefined && { aspectRatio }),
+        imageSize,
+        maxOutputTokens: model.maxOutputTokens,
+      },
+    };
   }
-  const lowest = (w: number, h: number) => `${w / gcd(w, h)}:${h / gcd(w, h)}`;
   const [w, h] = size.split("x").map(Number) as [number, number];
   // Compared in lowest terms, sent as the model names it (21:9 is 7:3).
-  const aspectRatio = model.aspectRatios.find((r) => {
-    const [rw, rh] = r.split(":").map(Number) as [number, number];
-    return lowest(rw, rh) === lowest(w, h);
-  });
+  const aspectRatio = modelRatio(model, w, h);
   if (aspectRatio === undefined)
     return {
       refused: `its size ${size} is aspect ratio ${lowest(w, h)}, which the model does not take (it takes ${model.aspectRatios.join(", ")})`,

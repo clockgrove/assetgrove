@@ -1445,7 +1445,12 @@ export function resolveRoute(
       );
     if (route.supportsSeed === true)
       throw refuse(`sets supportsSeed, but ${route.imageModel.noSeed}`);
-    const sent = languageImageSettings(route.imageModel, route.size, route.providerOptions);
+    const sent = languageImageSettings(
+      route.model,
+      route.imageModel,
+      route.size,
+      route.providerOptions,
+    );
     if ("refused" in sent) throw refuse(sent.refused);
     // The plan's estimate is the worst case at the route's own size tier.
     route.estimatedCostUsd = Math.max(

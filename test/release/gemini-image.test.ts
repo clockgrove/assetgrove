@@ -67,6 +67,24 @@ test("a Gemini image route without a size sends and forecasts its own tier, else
   }
 });
 
+test("a ratio in a Gemini route's own options is checked, the model's own form first", async () => {
+  const config = (aspectRatio: string) => ({ imageConfig: { aspectRatio } });
+  const format = (aspectRatio: string) => ({ responseFormat: [{ type: "image", aspectRatio }] });
+  const own = (google: object) => ({ providerOptions: { google } });
+  for (const bad of ["5:3", "16/9", "wide", "16:9:5", "-16:-9", "1.5:1"])
+    assert.throws(() => resolve(NB3, own(config(bad))), refused);
+  const cases = [
+    [NB3, { ...config("1:1"), ...format("32:18") }, "16:9"],
+    [PRO, { ...config("16:9"), ...format("1:1") }, "16:9"],
+  ] as const;
+  for (const [model, google, aspectRatio] of cases) {
+    const provider = scripted();
+    await callerOn(provider, own(google), model).caller.image("image", "a gem", []);
+    const sent = (provider.calls[0]!.request as ImageRequest).languageImage;
+    assert.deepEqual(sent, { aspectRatio, imageSize: "1K", maxOutputTokens: 4096 });
+  }
+});
+
 test("a route the model would reject is refused: ratio, size, seed", () => {
   for (const extra of [{ size: "1000x700" }, { size: "8192x8192" }, { supportsSeed: true }])
     assert.throws(() => resolve(NB3, extra), refused);
