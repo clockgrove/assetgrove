@@ -1,6 +1,7 @@
 import type * as Ai from "ai";
 import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
+import { INTERACTIONS_IMAGE_MODELS } from "../image-model.ts";
 import type { LanguageImageSettings } from "../image-model.ts";
 import { jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
@@ -49,12 +50,6 @@ function requestId(...candidates: unknown[]): {
     requestIdSource: "local",
   };
 }
-
-/**
- * The Gemini image models the gateway serves on Google's Interactions API, which takes the output's
- * shape as a `responseFormat` image entry; the others take `imageConfig` and ignore that entry.
- */
-const INTERACTIONS_IMAGE_MODELS: ReadonlySet<string> = new Set(["google/gemini-nano-banana-3"]);
 
 /** The back-off before each resend of a rate-limited decision call. */
 const RATE_LIMIT_BACKOFF_MS = [2000, 4000, 8000, 16000];
