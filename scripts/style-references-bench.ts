@@ -14,6 +14,10 @@
  *   audit's style check (src/commands/audit.ts: the vision model scores image 1's style against the
  *   held-out anchors from 0 to 1). A candidate passes at `PASS_SCORE` or above, fixed before the
  *   first measure. Results are merged into bench/style-references/results.json.
+ * - `measure <character|prop> --model <id>` (#864) stages the stills on that model instead of the
+ *   `still` route's default (scripts/sample-model.ts), from the same `seed` art, and merges into
+ *   `results-<model as a slug>.json` beside it. Each score records its model, and each arm the
+ *   stage runs' spend and wall-clock time.
  *
  * The images stay in the work directory (`--work <dir>`, default `<tmpdir>/assetgrove-style-references`);
  * only their hashes and the scores are committed.
@@ -38,9 +42,11 @@ import { chooseStyleReferences } from "../src/style-references.ts";
 import { sampleProfile } from "../src/testing/samples.ts";
 import type { AssetSpec, LoadedReference, StyleBible } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
+import { armRoutes, armSuffix, takeModel } from "./sample-model.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const RESULTS = join(ROOT, "bench/style-references/results.json");
+const { model: MODEL, args: ARGS } = takeModel(process.argv.slice(2));
+const RESULTS = join(ROOT, `bench/style-references/results${armSuffix(MODEL)}.json`);
 const CANDIDATES = 4;
 const PASS_SCORE = 0.7;
 const BUDGET_USD = 5;
@@ -102,7 +108,7 @@ function budgetFor() {
   });
 }
 
-const routes: Routes = {
+const baseRoutes: Routes = {
   ...defaultRoutes,
   still: { ...defaultRoutes.still, estimatedCostUsd: IMAGE_ESTIMATE_USD },
 };
@@ -117,7 +123,7 @@ async function seed(): Promise<void> {
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
   const subjects = [...SUBJECTS.character, ...SUBJECTS.prop];
-  const sheetRoutes: Routes = { ...routes, still: { ...routes.still, size: "1536x1024" } };
+  const sheetRoutes: Routes = { ...baseRoutes, still: { ...baseRoutes.still, size: "1536x1024" } };
   const { caller } = rb.caller(
     gateway,
     (1 + subjects.length) * IMAGE_ESTIMATE_USD * 1.5,
@@ -194,6 +200,8 @@ function bibleOf(withStyle: boolean, subjects: Array<{ id: string; description: 
 
 interface Score {
   subject: string;
+  /** The image model the candidate was made on. */
+  model: string;
   candidate: string;
   score: number;
   passed: boolean;
@@ -204,15 +212,19 @@ async function measure(kind: "character" | "prop"): Promise<void> {
   const subjects = SUBJECTS[kind];
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
+  const routes = armRoutes(MODEL, ["still"], baseRoutes);
   const judges = await Promise.all(
     JUDGE_CELLS.map((i) => loadReference(`art-${i + 1}.png`, `anchor ${i + 1}`, dir)),
   );
   const profile = sampleProfile({ frames: { width: 256, height: 256, maxEdge: 512 } });
   const arms: Record<string, Score[]> = {};
   const styleSent: Record<string, string[]> = {};
+  /** Each arm's stage runs: what they spent and their wall-clock time. */
+  const spent: Record<string, { stageUsd: number; ms: number }> = {};
   for (const withStyle of [false, true]) {
     const arm = withStyle ? "with" : "without";
     arms[arm] = [];
+    spent[arm] = { stageUsd: 0, ms: 0 };
     for (const subject of subjects) {
       const bible = bibleOf(withStyle, subjects);
       const spec: AssetSpec = { kind: "still", assetId: subject.id, subject: subject.id };
@@ -226,6 +238,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       });
       styleSent[`${arm}/${subject.id}`] = choice.references.map((r) => r.path);
       const what = `style references ${kind} ${arm} ${subject.id}`;
+      const started = performance.now();
       const { run, runDir } = await rb.cleared(what, () =>
         stage({
           spec,
@@ -249,6 +262,8 @@ async function measure(kind: "character" | "prop"): Promise<void> {
           log: (line) => console.log(line),
         }),
       );
+      spent[arm]!.stageUsd += run.spentUsd;
+      spent[arm]!.ms += Math.round(performance.now() - started);
       const made = [
         ...run.candidates.map((c) => ({ n: c.id, file: c.file })),
         ...(run.rejections ?? [])
@@ -266,6 +281,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
           const { score } = parseStyleAnswer(answer);
           arms[arm]!.push({
             subject: subject.id,
+            model: routes.still.model,
             candidate: m.n,
             score,
             passed: score >= PASS_SCORE,
@@ -283,6 +299,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
         passed: scores.filter((s) => s.passed).length,
         passRate: scores.length ? scores.filter((s) => s.passed).length / scores.length : 0,
         meanScore: scores.length ? scores.reduce((a, s) => a + s.score, 0) / scores.length : 0,
+        ...spent[arm],
         scores,
       },
     ]),
@@ -325,12 +342,13 @@ async function measure(kind: "character" | "prop"): Promise<void> {
     );
 }
 
-const [step, arg] = process.argv.slice(2);
-if (step === "seed") await seed();
+const [step, arg] = ARGS;
+// The seed art is both arms' shared input, made once on the default route.
+if (step === "seed" && MODEL === undefined) await seed();
 else if (step === "measure" && (arg === "character" || arg === "prop")) await measure(arg);
 else {
   console.error(
-    "usage: node scripts/style-references-bench.ts seed | measure <character|prop> [--work <dir>]",
+    "usage: node scripts/style-references-bench.ts seed | measure <character|prop> [--model <id>] [--work <dir>]",
   );
   process.exit(2);
 }
