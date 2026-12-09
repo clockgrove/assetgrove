@@ -580,7 +580,9 @@ async function main() {
   const base = workDir();
   await mkdir(base, { recursive: true });
   const provider = await settings(base);
-  const runs: Array<Run & { calls: Awaited<ReturnType<typeof vendorCalls>> }> = [];
+  const runs: Array<
+    Run & { calls: Awaited<ReturnType<typeof vendorCalls>>; acknowledgedHolds?: unknown[] }
+  > = [];
   for (const c of CHARACTERS)
     for (const set of SETS)
       for (let repeat = 1; repeat <= REPEATS; repeat++) {
@@ -595,7 +597,9 @@ async function main() {
         const started = performance.now();
         const measured = await measure(c, set, repeat, base, provider);
         const ms = Math.round(performance.now() - started);
-        const row = { ...measured, ms, calls: (await vendorCalls(base)).slice(before) };
+        const calls = (await vendorCalls(base)).slice(before);
+        // A run keeps the holds acknowledged during it, so runs resumed from their files keep theirs.
+        const row = { ...measured, ms, calls, acknowledgedHolds: acknowledged.splice(0) };
         await writeFile(done, JSON.stringify(row, null, 2));
         runs.push(row);
       }
@@ -623,7 +627,7 @@ async function main() {
       characters: CHARACTERS,
     },
     summary,
-    acknowledgedHolds: acknowledged,
+    acknowledgedHolds: runs.flatMap((r) => r.acknowledgedHolds ?? []),
     runs,
   };
   console.log(JSON.stringify(summary, null, 2));
