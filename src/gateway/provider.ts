@@ -2,6 +2,7 @@
  * The generation provider interface Assetgrove owns. The gateway adapter implements it; the
  * scripted provider implements it for tests. No provider SDK type appears here.
  */
+import type { LanguageImageSettings } from "../image-model.ts";
 
 export interface ImageInput {
   mediaType: string;
@@ -26,6 +27,11 @@ export interface ImageRequest {
    * provider whose adapter declares each in `parameters`; the adapter maps them to its API.
    */
   output?: ImageOutputParameters;
+  /**
+   * Set only on a route to an image model served as a language model (`Route.imageModel`,
+   * src/image-model.ts): the settings to send it. An adapter without such models ignores it.
+   */
+  languageImage?: LanguageImageSettings;
 }
 
 /** The typed per-call parameters as a provider receives them; the palette with its bytes. */

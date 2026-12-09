@@ -478,7 +478,9 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     settings: { caps: { runUsd: options.runCapUsd ?? DEFAULT_CAP_USD } },
   });
   if (runOptions.seed !== undefined && !generationRoute.supportsSeed)
-    throw new InputError("generation route does not support the requested seed");
+    throw new InputError(
+      `generation route ${generationRoute.provider ?? "provider"}:${generationOperation}:${generationRoute.model} does not support the requested seed: ${generationRoute.imageModel?.noSeed ?? "the route does not set supportsSeed"}`,
+    );
   const { brief, clamps, questions } = prepareBrief(originalBrief, doc.data, choices?.clamps);
   const briefText = briefTextOf(brief);
   if (spec.look !== undefined && !Object.hasOwn(doc.data.looks ?? {}, spec.look))

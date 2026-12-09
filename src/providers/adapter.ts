@@ -31,6 +31,7 @@ import {
   defaultRoutes,
   ELEVENLABS_DEFAULT_ROUTES,
   GATEWAY_DEFAULT_ROUTES,
+  GATEWAY_MODEL_ROUTES,
   OPENAI_DEFAULT_ROUTES,
   STABILITY_DEFAULT_ROUTES,
   STABILITY_MODEL_ROUTES,
@@ -149,6 +150,8 @@ export const gatewayAdapter: ProviderAdapter = {
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
+  // Gemini image models, served by the gateway as language models that return images (#862).
+  modelRoutes: GATEWAY_MODEL_ROUTES,
   // Through the gateway only Google's multimodal embedding model takes images (src/gateway/vercel.ts).
   embedsModel: (model) => /^google\/gemini-embedding-2(-[a-z0-9.-]+)?$/.test(model),
   create: (c) =>
@@ -359,6 +362,8 @@ export const scriptedAdapter: ProviderAdapter = {
   fixedHosts: [],
   endpointFromSettings: false,
   defaultRoutes,
+  // The stand-in takes the gateway's model routes too, so a test routes to them without a key.
+  modelRoutes: GATEWAY_MODEL_ROUTES,
   parameters: [...CALL_PARAMETERS],
   audioParameters: [...AUDIO_PARAMETERS],
   create: (c) =>

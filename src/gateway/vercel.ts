@@ -1,6 +1,7 @@
 import type * as Ai from "ai";
 import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
+import type { LanguageImageSettings } from "../image-model.ts";
 import { jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
 import type {
@@ -173,6 +174,7 @@ export class VercelGateway implements GenerationProvider {
   }
 
   async generateImage(req: ImageRequest): Promise<ImageResult> {
+    if (req.languageImage !== undefined) return this.#languageImage(req, req.languageImage);
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateImage({
         model: gateway.imageModel(req.model),
@@ -202,6 +204,72 @@ export class VercelGateway implements GenerationProvider {
       ...requestId(gw["generationId"], result.responses[0]?.headers?.["x-vercel-id"]),
       ...(cost !== undefined && { costUsd: cost }),
       ...(seed !== undefined && { seed }),
+    };
+  }
+
+  /**
+   * An image from a model the gateway serves as a language model (#862, Google's Gemini image
+   * models): the prompt and references as one user message, the answer's image files kept. The
+   * output is asked for as PNG at the route's aspect ratio and size tier through Google's
+   * `responseFormat` image entry, over any image entry the route's own options give; thinking is
+   * capped by `maxOutputTokens`, which does not count the image itself.
+   */
+  async #languageImage(req: ImageRequest, sent: LanguageImageSettings): Promise<ImageResult> {
+    const own = req.providerOptions ?? {};
+    const google = own["google"] ?? {};
+    const ownFormat = Array.isArray(google["responseFormat"]) ? google["responseFormat"] : [];
+    const ownImage = ownFormat.find(
+      (f): f is Record<string, unknown> =>
+        f !== null && typeof f === "object" && (f as { type?: unknown }).type === "image",
+    );
+    const providerOptions = {
+      ...own,
+      google: {
+        ...google,
+        responseFormat: [
+          {
+            ...ownImage,
+            type: "image",
+            mimeType: "image/png",
+            ...(sent.aspectRatio !== undefined && { aspectRatio: sent.aspectRatio }),
+            ...(sent.imageSize !== undefined && { imageSize: sent.imageSize }),
+          },
+        ],
+      },
+    };
+    const result = await this.#guard("image", (gateway, ai) =>
+      ai.generateText({
+        model: gateway.languageModel(req.model),
+        // One request per reservation: an SDK retry would resend a paid call.
+        maxRetries: 0,
+        maxOutputTokens: sent.maxOutputTokens,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: req.prompt },
+              ...req.references.map((r) => ({
+                type: "file" as const,
+                data: r.bytes,
+                mediaType: r.mediaType,
+              })),
+            ],
+          },
+        ],
+        providerOptions: providerOptions as unknown as Record<string, never>,
+      }),
+    );
+    const images = result.files.filter((f) => f.mediaType.startsWith("image/"));
+    if (images.length === 0)
+      throw new ProviderError(
+        `gateway image: ${req.model} returned no image (finish reason ${result.finishReason})`,
+      );
+    const gw = gatewayMeta(result.providerMetadata as Metadata);
+    const cost = toNumber(gw["cost"]);
+    return {
+      images: images.map((f) => ({ mediaType: f.mediaType, bytes: f.uint8Array })),
+      ...requestId(gw["generationId"], result.response.id),
+      ...(cost !== undefined && { costUsd: cost }),
     };
   }
 

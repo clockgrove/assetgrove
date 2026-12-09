@@ -29,6 +29,8 @@ import type {
   ModelResult,
   ProviderResult,
 } from "./gateway/provider.ts";
+import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
+import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
@@ -590,8 +592,32 @@ export class Caller {
     }
     const output = await this.output(operation, route, options.parameters);
     const sendSeed = route.supportsSeed ? seed : undefined;
+    // A language-served image model (#862): its settings and the call's own worst-case forecast.
+    let languageImage: LanguageImageSettings | undefined;
+    let forecastUsd: number | undefined;
+    if (route.imageModel !== undefined) {
+      const name = `${this.serve(route, operation).id}:${operation}:${route.model}`;
+      const sent = languageImageSettings(route.imageModel, route.size);
+      if ("refused" in sent)
+        throw new RouteUnavailableError(
+          operation,
+          `route unavailable: route ${name} ${sent.refused}`,
+        );
+      if (references.length > route.imageModel.maxReferences)
+        throw new RouteUnavailableError(
+          operation,
+          `route unavailable: route ${name} takes at most ${route.imageModel.maxReferences} reference images, and the ${operation} call sends ${references.length}`,
+        );
+      languageImage = sent.settings;
+      forecastUsd = imageForecastUsd(route.imageModel, {
+        promptBytes: Buffer.byteLength(prompt),
+        references: references.length,
+        ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
+      });
+    }
     const parameters: Record<string, unknown> = {
       ...(route.size !== undefined && { size: route.size }),
+      ...(languageImage !== undefined && { languageImage }),
       ...(sendSeed !== undefined && { seed: sendSeed }),
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       references: references.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
@@ -615,11 +641,13 @@ export class Caller {
         ...(sendSeed !== undefined && { seed: sendSeed }),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
         ...(output !== undefined && { output: output.sent }),
+        ...(languageImage !== undefined && { languageImage }),
       }),
       (provider, request) => provider.generateImage(request),
       output?.keyed,
       undefined,
       styleSent,
+      forecastUsd,
     );
     const image = result.images[0];
     if (!image) throw new ProviderError(`the ${operation} call returned no image`);
