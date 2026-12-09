@@ -597,7 +597,7 @@ export class Caller {
     let forecastUsd: number | undefined;
     if (route.imageModel !== undefined) {
       const name = `${this.serve(route, operation).id}:${operation}:${route.model}`;
-      const sent = languageImageSettings(route.imageModel, route.size);
+      const sent = languageImageSettings(route.imageModel, route.size, route.providerOptions);
       if ("refused" in sent)
         throw new RouteUnavailableError(
           operation,

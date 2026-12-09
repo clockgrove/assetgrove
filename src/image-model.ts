@@ -39,16 +39,38 @@ function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }
 
+/** The size tier a route's own `providerOptions.google` image entry asks for, if any (#862). */
+function ownImageSize(own: Readonly<Record<string, Record<string, unknown>>> | undefined) {
+  const google = own?.["google"];
+  const config = google?.["imageConfig"] as { imageSize?: unknown } | undefined;
+  const format = Array.isArray(google?.["responseFormat"]) ? google["responseFormat"] : [];
+  const image = format.find(
+    (f): f is { imageSize?: unknown } =>
+      f !== null && typeof f === "object" && (f as { type?: unknown }).type === "image",
+  );
+  const size = image?.imageSize ?? config?.imageSize;
+  return size === undefined ? undefined : String(size);
+}
+
 /**
  * The settings a route's `size` (`WxH` in px) is sent as: its ratio in lowest terms and the smallest
- * size tier whose area holds it. Without a size, neither: the model's own default (1K). Returns the
- * reason when the model takes neither that ratio nor a tier that large.
+ * size tier whose area holds it. Without a size, no ratio, and the tier the route's own
+ * `providerOptions` ask for, else 1K: a tier is always sent, so the call is forecast at the tier it
+ * gets. Returns the reason when the model takes neither that ratio nor that tier.
  */
 export function languageImageSettings(
   model: ImageModel,
   size: string | undefined,
+  own?: Readonly<Record<string, Record<string, unknown>>>,
 ): { settings: LanguageImageSettings } | { refused: string } {
-  if (size === undefined) return { settings: { maxOutputTokens: model.maxOutputTokens } };
+  if (size === undefined) {
+    const imageSize = ownImageSize(own) ?? "1K";
+    if (!model.sizeTiers.some((t) => t.tier === imageSize))
+      return {
+        refused: `its providerOptions ask for image size ${imageSize}, which the model does not take (it takes ${model.sizeTiers.map((t) => t.tier).join(", ")})`,
+      };
+    return { settings: { imageSize, maxOutputTokens: model.maxOutputTokens } };
+  }
   const lowest = (w: number, h: number) => `${w / gcd(w, h)}:${h / gcd(w, h)}`;
   const [w, h] = size.split("x").map(Number) as [number, number];
   // Compared in lowest terms, sent as the model names it (21:9 is 7:3).
@@ -74,8 +96,7 @@ export function languageImageSettings(
 
 /**
  * The most one call can cost at the listed prices: each prompt byte as one input token, each
- * reference as the model's per-image maximum, the output image at its tier's price (the 1K price
- * when no tier is sent), and the thinking cap at the output price.
+ * reference as the model's per-image maximum, the output image at its tier's price, and the thinking cap at the output price.
  */
 export function imageForecastUsd(
   model: ImageModel,

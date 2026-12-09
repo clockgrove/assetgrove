@@ -58,7 +58,7 @@ Supported alternatives for any image operation, by role: `"roles": { "image": { 
 | `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
 | `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
 
-None takes a seed: `supportsSeed`, or `plan` with a seed, exits 2 before any reservation, as does a `size` of another ratio or above 4K. `size` picks the smallest tier holding it. At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking capped at 4,096 tokens.
+None takes a seed: `supportsSeed`, or `plan` with a seed, exits 2 before any reservation, as does a `size` of another ratio or above 4K. `size` picks the smallest holding tier, else 1K or the `providerOptions` tier. At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking capped at 4,096 tokens.
 
 ## Direct routes (Anthropic and OpenAI)
 

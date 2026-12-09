@@ -350,7 +350,7 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   imageModel,
   outputGrant: googleGrant,
   providerTerms: googleTerms,
-  providerTermsAsOf: "2026-12-09",
+  providerTermsAsOf: googleTermsAsOf,
 });
 
 /** Gemini 3-era image models take these ratios; the Flash-class ones also 1:4 to 8:1 (#862). */
@@ -1441,11 +1441,11 @@ export function resolveRoute(
     const refuse = (reason: string) =>
       new RouteUnavailableError(
         operation,
-        `route unavailable: route ${name} (${what}) ${reason}; change the route's size or seed setting in the developer settings`,
+        `route unavailable: route ${name} (${what}) ${reason}; change the route's size, seed or providerOptions setting in the developer settings`,
       );
     if (route.supportsSeed === true)
       throw refuse(`sets supportsSeed, but ${route.imageModel.noSeed}`);
-    const sent = languageImageSettings(route.imageModel, route.size);
+    const sent = languageImageSettings(route.imageModel, route.size, route.providerOptions);
     if ("refused" in sent) throw refuse(sent.refused);
     // The plan's estimate is the worst case at the route's own size tier.
     route.estimatedCostUsd = Math.max(

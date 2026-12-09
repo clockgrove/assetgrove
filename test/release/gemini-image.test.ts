@@ -48,6 +48,25 @@ test("a route to a Gemini image model carries Google's grant and the forecast at
   }
 });
 
+test("a Gemini image route without a size sends and forecasts its own tier, else 1K", async () => {
+  const own4K = { providerOptions: { google: { imageConfig: { imageSize: "4K" } } } };
+  const cases = [
+    [{}, "1K"],
+    [own4K, "4K"],
+  ] as const;
+  for (const [extra, imageSize] of cases) {
+    const provider = scripted();
+    const { caller, reserved } = callerOn(provider, extra, PRO);
+    await caller.image("image", "a gem", []);
+    assert.equal((provider.calls[0]!.request as ImageRequest).languageImage?.imageSize, imageSize);
+    const model = resolve(PRO).imageModel!;
+    const one = imageForecastUsd(model, { promptBytes: 5, references: 0, imageSize });
+    assert.deepEqual(reserved, [one]);
+    const worst = imageForecastUsd(model, { promptBytes: 8192, references: 14, imageSize });
+    assert.equal(resolve(PRO, extra).estimatedCostUsd, worst);
+  }
+});
+
 test("a route the model would reject is refused: ratio, size, seed", () => {
   for (const extra of [{ size: "1000x700" }, { size: "8192x8192" }, { supportsSeed: true }])
     assert.throws(() => resolve(NB3, extra), refused);
@@ -55,23 +74,18 @@ test("a route the model would reject is refused: ratio, size, seed", () => {
   assert.equal(resolve(NB3, { size: "512x4096" }).imageModel?.aspectRatios.includes("1:8"), true);
 });
 
-function callerOn(provider: ScriptedProvider, budget: Budget, model = NB3): Caller {
-  const image = resolve(model, { size: "1536x1024" });
-  return new Caller({
-    provider,
-    providerName: "gw",
-    budget,
-    routes: { image } as unknown as Routes,
-  });
-}
-
-test("a Gemini image call sends its settings, no seed, and reserves its own forecast", async () => {
-  const provider = scripted();
+function callerOn(provider: ScriptedProvider, extra: object = { size: "1536x1024" }, model = NB3) {
   const reserved: number[] = [];
   const budget = new Budget(1);
   const reserve = budget.reserve.bind(budget);
   budget.reserve = (amount, ...rest) => (reserved.push(amount), reserve(amount, ...rest));
-  const caller = callerOn(provider, budget);
+  const routes = { image: resolve(model, { ...extra }) } as unknown as Routes;
+  return { caller: new Caller({ provider, providerName: "gw", budget, routes }), reserved };
+}
+
+test("a Gemini image call sends its settings, no seed, and reserves its own forecast", async () => {
+  const provider = scripted();
+  const { caller, reserved } = callerOn(provider);
   await caller.image("image", "a gem", refs(2), 7);
   const sent = provider.calls[0]!.request as ImageRequest;
   const settings = { aspectRatio: "3:2", imageSize: "2K", maxOutputTokens: 4096 };
@@ -79,25 +93,17 @@ test("a Gemini image call sends its settings, no seed, and reserves its own fore
   assert.equal("seed" in sent, false);
   assert.deepEqual(caller.records[0]!.parameters["languageImage"], settings);
   const model = resolve(NB3).imageModel!;
-  assert.deepEqual(reserved, [
-    imageForecastUsd(model, {
-      promptBytes: Buffer.byteLength("a gem"),
-      references: 2,
-      imageSize: "2K",
-    }),
-  ]);
+  const one = imageForecastUsd(model, { promptBytes: 5, references: 2, imageSize: "2K" });
+  assert.deepEqual(reserved, [one]);
 });
 
 test("more references than the model takes is refused before the provider is called", async () => {
   const provider = scripted();
-  await assert.rejects(
-    callerOn(provider, new Budget(1)).image("image", "a gem", refs(15)),
-    refused,
-  );
+  await assert.rejects(callerOn(provider).caller.image("image", "a gem", refs(15)), refused);
   assert.equal(provider.calls.length, 0);
 });
 
-test("the gateway sends a Gemini image call as a language-model request and returns its image", async () => {
+test("the gateway sends a Gemini image call in the form its model takes and returns its image", async () => {
   const seen: { url?: string; body?: Record<string, unknown> } = {};
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -130,11 +136,12 @@ test("the gateway sends a Gemini image call as a language-model request and retu
       apiKey: "test-key",
       baseURL: `http://127.0.0.1:${port}/v4/ai`,
     });
+    const languageImage = { aspectRatio: "3:2", imageSize: "2K", maxOutputTokens: 4096 };
     const result = await gateway.generateImage({
       model: NB3,
       prompt: "a gem",
       references: [],
-      languageImage: { aspectRatio: "3:2", imageSize: "2K", maxOutputTokens: 4096 },
+      languageImage,
     });
     assert.ok(seen.url?.endsWith("/language-model"));
     assert.equal(seen.body!["maxOutputTokens"], 4096);
@@ -146,6 +153,14 @@ test("the gateway sends a Gemini image call as a language-model request and retu
     assert.deepEqual([...result.images[0]!.bytes], [...PNG.bytes]);
     assert.equal(result.requestId, "gen_img1");
     assert.equal(result.costUsd, 0.0504);
+    // Gemini 3 Pro Image (and Nano Banana 2.1) take `imageConfig`; `responseFormat` is ignored.
+    await gateway.generateImage({ model: PRO, prompt: "a gem", references: [], languageImage });
+    assert.deepEqual(seen.body!["providerOptions"], {
+      google: {
+        responseModalities: ["IMAGE"],
+        imageConfig: { aspectRatio: "3:2", imageSize: "2K" },
+      },
+    });
   } finally {
     await new Promise((done) => server.close(done));
   }

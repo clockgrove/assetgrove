@@ -98,7 +98,7 @@ for (const row of rows) {
     const configured = rb.provider("vercel-ai-gateway");
     const known = GATEWAY_MODEL_ROUTES[row.model];
     assert.ok(known?.imageModel);
-    const sent = languageImageSettings(known.imageModel, row.size);
+    const sent = languageImageSettings(known.imageModel, row.size, row.providerOptions);
     assert.ok("settings" in sent);
     const imageSize = sent.settings.imageSize ?? "1K";
     const route = {
