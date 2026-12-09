@@ -1021,7 +1021,7 @@ Image-to-video models keep a character's identity across motion better than imag
 
 The bible's `styleReferences` are positive anchors, or library assets marked `own` or `licensed` ([style-references.md](style-references.md)). They are sent with each new-image call, beside the subject's own references. The route's `styleReferences` count caps them: 4 on the default `still` and `sheet` routes.
 
-**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json`. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
+**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` as of commit 7126e01; #867 re-ran the default arm from new seed art into that file. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
 
 ## Filling a direction set: measured live (#820)
 

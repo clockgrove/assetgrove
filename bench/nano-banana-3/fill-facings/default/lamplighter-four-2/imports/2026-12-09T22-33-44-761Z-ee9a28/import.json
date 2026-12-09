@@ -921,7 +921,7 @@
   "written": [
     {
       "at": "2026-12-09T22:36:54.078Z",
-      "target": "/home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-2/game",
+      "target": "<work>/ff-default/lamplighter/four-2/game",
       "families": ["walk-north"],
       "files": [
         "assets/lamplighter/walk-north.png",

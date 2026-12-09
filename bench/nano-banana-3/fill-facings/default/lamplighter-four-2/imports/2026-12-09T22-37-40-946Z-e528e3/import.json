@@ -752,12 +752,12 @@
             },
             {
               "role": "existing direction north",
-              "path": "/home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-2/game/assets/lamplighter/walk-north.png",
+              "path": "<work>/ff-default/lamplighter/four-2/game/assets/lamplighter/walk-north.png",
               "sha256": "c224f28707a1812249675d88145c6ffdd7b6acce7ae9fd36f71ad418ba24ed57"
             },
             {
               "role": "existing direction south",
-              "path": "/home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-2/game/assets/lamplighter/walk-south.png",
+              "path": "<work>/ff-default/lamplighter/four-2/game/assets/lamplighter/walk-south.png",
               "sha256": "224e60724d96f98b12ced74cddc02d782d2cc3258ae36e7fed0de85cc94b1d58"
             },
             {
@@ -933,7 +933,7 @@
   "written": [
     {
       "at": "2026-12-09T22:39:26.275Z",
-      "target": "/home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-2/game",
+      "target": "<work>/ff-default/lamplighter/four-2/game",
       "families": ["walk-east"],
       "files": [
         "assets/lamplighter/walk-east.png",

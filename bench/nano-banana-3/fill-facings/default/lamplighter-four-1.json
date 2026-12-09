@@ -8,13 +8,13 @@
       "facing": "north",
       "how": "generate",
       "pass": 1,
-      "failed": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40). The generated sheet is kept at /home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-1/imports/2026-12-09T22-19-37-772Z-da9d9a/sheet.png, with its generation record in /home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-1/imports/2026-12-09T22-19-37-772Z-da9d9a/sheet.json"
+      "failed": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40). The generated sheet is kept at <work>/ff-default/lamplighter/four-1/imports/2026-12-09T22-19-37-772Z-da9d9a/sheet.png, with its generation record in <work>/ff-default/lamplighter/four-1/imports/2026-12-09T22-19-37-772Z-da9d9a/sheet.json"
     },
     {
       "facing": "east",
       "how": "generate",
       "pass": 1,
-      "failed": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40). The generated sheet is kept at /home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-1/imports/2026-12-09T22-20-23-457Z-89fbce/sheet.png, with its generation record in /home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-1/imports/2026-12-09T22-20-23-457Z-89fbce/sheet.json"
+      "failed": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40). The generated sheet is kept at <work>/ff-default/lamplighter/four-1/imports/2026-12-09T22-20-23-457Z-89fbce/sheet.png, with its generation record in <work>/ff-default/lamplighter/four-1/imports/2026-12-09T22-20-23-457Z-89fbce/sheet.json"
     },
     {
       "facing": "south",

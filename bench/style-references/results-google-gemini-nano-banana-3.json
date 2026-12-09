@@ -11,7 +11,7 @@
     ],
     "passScore": 0.7,
     "candidatesPerSubject": 4,
-    "imageModel": "openai/gpt-image-2",
+    "imageModel": "google/gemini-nano-banana-3",
     "judgeModel": "google/gemini-3-flash",
     "judge": "the set audit's style prompt (src/commands/audit.ts stylePrompt), image 1 against the three held-out anchors",
     "art": [
@@ -57,137 +57,137 @@
     },
     "without": {
       "candidates": 8,
-      "passed": 2,
-      "passRate": 0.25,
-      "meanScore": 0.50625,
-      "stageUsd": 0.31231499999999995,
-      "ms": 401683,
+      "passed": 3,
+      "passRate": 0.375,
+      "meanScore": 0.68125,
+      "stageUsd": 0.48610700000000007,
+      "ms": 463012,
       "scores": [
         {
           "subject": "gardener",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.8,
-          "passed": true
-        },
-        {
-          "subject": "gardener",
-          "model": "openai/gpt-image-2",
-          "candidate": "c2",
-          "score": 0.4,
+          "score": 0.6,
           "passed": false
         },
         {
           "subject": "gardener",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c2",
+          "score": 0.65,
+          "passed": false
+        },
+        {
+          "subject": "gardener",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
+          "score": 0.6,
+          "passed": false
+        },
+        {
+          "subject": "gardener",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
+          "score": 0.85,
+          "passed": true
+        },
+        {
+          "subject": "owl",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c1",
           "score": 0.95,
           "passed": true
         },
         {
-          "subject": "gardener",
-          "model": "openai/gpt-image-2",
-          "candidate": "c4",
-          "score": 0.4,
-          "passed": false
-        },
-        {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
-          "candidate": "c1",
-          "score": 0.4,
-          "passed": false
-        },
-        {
-          "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.4,
+          "score": 0.6,
           "passed": false
         },
         {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
           "score": 0.4,
           "passed": false
         },
         {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 0.3,
-          "passed": false
+          "score": 0.8,
+          "passed": true
         }
       ]
     },
     "with": {
       "candidates": 8,
-      "passed": 8,
-      "passRate": 1,
-      "meanScore": 1,
-      "stageUsd": 0.5444100000000001,
-      "ms": 395028,
+      "passed": 7,
+      "passRate": 0.875,
+      "meanScore": 0.8375,
+      "stageUsd": 0.579029,
+      "ms": 416033,
       "scores": [
         {
           "subject": "gardener",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
           "score": 1,
           "passed": true
         },
         {
           "subject": "gardener",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 1,
+          "score": 0.9,
           "passed": true
         },
         {
           "subject": "gardener",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 1,
+          "score": 0.9,
           "passed": true
         },
         {
           "subject": "gardener",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 1,
+          "score": 0.95,
           "passed": true
         },
         {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 1,
-          "passed": true
+          "score": 0.4,
+          "passed": false
         },
         {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 1,
+          "score": 0.7,
           "passed": true
         },
         {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 1,
+          "score": 0.85,
           "passed": true
         },
         {
           "subject": "owl",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
           "score": 1,
           "passed": true
         }
       ]
     },
-    "at": "2026-12-09T19:58:48.310Z"
+    "at": "2026-12-09T22:36:59.944Z"
   },
   "prop": {
     "subjects": ["lantern", "bucket"],
@@ -201,62 +201,62 @@
       "candidates": 8,
       "passed": 0,
       "passRate": 0,
-      "meanScore": 0.43750000000000006,
-      "stageUsd": 0.33115392,
-      "ms": 441484,
+      "meanScore": 0.28125,
+      "stageUsd": 0.5359364200000001,
+      "ms": 458774,
       "scores": [
         {
           "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.4,
+          "score": 0.2,
           "passed": false
         },
         {
           "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
+          "score": 0.1,
+          "passed": false
+        },
+        {
+          "subject": "lantern",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c3",
+          "score": 0.2,
+          "passed": false
+        },
+        {
+          "subject": "lantern",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
           "score": 0.3,
           "passed": false
         },
         {
-          "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "subject": "bucket",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c1",
+          "score": 0.2,
+          "passed": false
+        },
+        {
+          "subject": "bucket",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c2",
+          "score": 0.65,
+          "passed": false
+        },
+        {
+          "subject": "bucket",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
           "score": 0.4,
           "passed": false
         },
         {
-          "subject": "lantern",
-          "model": "openai/gpt-image-2",
-          "candidate": "c4",
-          "score": 0.6,
-          "passed": false
-        },
-        {
           "subject": "bucket",
-          "model": "openai/gpt-image-2",
-          "candidate": "c1",
-          "score": 0.5,
-          "passed": false
-        },
-        {
-          "subject": "bucket",
-          "model": "openai/gpt-image-2",
-          "candidate": "c2",
-          "score": 0.6,
-          "passed": false
-        },
-        {
-          "subject": "bucket",
-          "model": "openai/gpt-image-2",
-          "candidate": "c3",
-          "score": 0.5,
-          "passed": false
-        },
-        {
-          "subject": "bucket",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
           "score": 0.2,
           "passed": false
@@ -265,70 +265,70 @@
     },
     "with": {
       "candidates": 8,
-      "passed": 8,
-      "passRate": 1,
-      "meanScore": 0.9875,
-      "stageUsd": 0.5075059199999999,
-      "ms": 270789,
+      "passed": 2,
+      "passRate": 0.25,
+      "meanScore": 0.48125,
+      "stageUsd": 0.51255472,
+      "ms": 340885,
       "scores": [
         {
           "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 1,
-          "passed": true
+          "score": 0.3,
+          "passed": false
         },
         {
           "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 1,
-          "passed": true
+          "score": 0.1,
+          "passed": false
         },
         {
           "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 1,
-          "passed": true
+          "score": 0.1,
+          "passed": false
         },
         {
           "subject": "lantern",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 0.95,
-          "passed": true
+          "score": 0.4,
+          "passed": false
         },
         {
           "subject": "bucket",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 1,
+          "score": 0.75,
           "passed": true
         },
         {
           "subject": "bucket",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.95,
-          "passed": true
+          "score": 0.6,
+          "passed": false
         },
         {
           "subject": "bucket",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 1,
-          "passed": true
+          "score": 0.6,
+          "passed": false
         },
         {
           "subject": "bucket",
-          "model": "openai/gpt-image-2",
+          "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
           "score": 1,
           "passed": true
         }
       ]
     },
-    "at": "2026-12-09T20:15:37.690Z"
+    "at": "2026-12-09T22:53:31.176Z"
   }
 }

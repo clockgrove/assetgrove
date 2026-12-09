@@ -752,7 +752,7 @@
             },
             {
               "role": "existing direction south",
-              "path": "/home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-1/game/assets/lamplighter/walk-south.png",
+              "path": "<work>/ff-default/lamplighter/four-1/game/assets/lamplighter/walk-south.png",
               "sha256": "013056bc2a09b187890907bdc5486afd72e96caaa10ef06b433baa974c6c417c"
             },
             {
@@ -927,7 +927,7 @@
   "written": [
     {
       "at": "2026-12-09T22:26:06.479Z",
-      "target": "/home/kirk/.cache/pendulum/s/867-xUo5Zb/pendulum-state/ff-default/lamplighter/four-1/game",
+      "target": "<work>/ff-default/lamplighter/four-1/game",
       "families": ["walk-east"],
       "files": [
         "assets/lamplighter/walk-east.png",
