@@ -65,7 +65,7 @@ None takes a seed: `supportsSeed`, or `plan` with a seed, exits 2 before any res
 The `anthropic` and `openai` adapters call each provider's own API through `@ai-sdk/anthropic` and `@ai-sdk/openai`. Their endpoints are fixed. Both are paid and report no usage to an ordinary key, so each call settles at what it reserved. Typed decisions use structured output (`decision.decisionSource: "structured-output"`). Each default grants the customer ownership (`LicenseRef-anthropic-api` or `LicenseRef-openai-api`, plan `api`).
 
 | Adapter     | Roles                             | Model               | Estimate             |
-| ------------ | --------------------------------- | ------------------- | -------------------- |
+| ----------- | --------------------------------- | ------------------- | -------------------- |
 | `anthropic` | `vision`, `planning`              | `claude-sonnet-5-5` | $0.10                |
 | `anthropic` | `decisions`                       | `claude-haiku-5-5`  | $0.01                |
 | `openai`    | `image`, `edit`                   | `gpt-image-2`       | $0.25; `sheet` $0.30 |

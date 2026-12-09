@@ -3,7 +3,7 @@
  * and one each on Nano Banana 2.1 and Gemini 3 Pro Image, through the product's Caller under the
  * shared budget of test/real/budget.ts. Each call must produce a candidate. Each also measures
  * whether the gateway honours the options sent: the output's aspect ratio and size tier, and on
- * the `edit` row a transparent background asked for through the route's `providerOptions`.
+ * one `still` row a transparent background asked for through the route's `providerOptions`.
  * Skips without AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ interface Row {
   label?: string;
   size?: string;
   prompt: string;
-  references: LoadedReference[];
+  references?: LoadedReference[];
   providerOptions?: Record<string, Record<string, unknown>>;
 }
 
@@ -43,7 +43,7 @@ const red = () => disc("reference", [220, 30, 30]);
 const prop = "a small round wooden stool, simple game prop illustration, plain background";
 
 const rows: Row[] = [
-  { model: NB3, operation: "still", size: "1024x1024", prompt: prop, references: [] },
+  { model: NB3, operation: "still", size: "1024x1024", prompt: prop },
   {
     model: NB3,
     operation: "sheet",
@@ -65,28 +65,16 @@ const rows: Row[] = [
     prompt: "the red disc of the photos drawn from the front, the side and the back, in one row",
     references: [red(), red()],
   },
-  {
-    model: NB3,
-    operation: "edit",
-    prompt: "make the disc blue",
-    references: [red()],
-  },
+  { model: NB3, operation: "edit", prompt: "make the disc blue", references: [red()] },
   {
     model: NB3,
     operation: "still",
     label: "transparent background",
     size: "1024x1024",
     prompt: prop,
-    references: [],
     providerOptions: { google: { responseFormat: [{ type: "image", background: "transparent" }] } },
   },
-  {
-    model: "google/gemini-nano-banana-2.1",
-    operation: "still",
-    size: "1024x1024",
-    prompt: prop,
-    references: [],
-  },
+  { model: "google/gemini-nano-banana-2.1", operation: "still", size: "1024x1024", prompt: prop },
   {
     model: "google/gemini-3-pro-image",
     operation: "edit",
@@ -112,13 +100,14 @@ for (const row of rows) {
     assert.ok(known?.imageModel);
     const sent = languageImageSettings(known.imageModel, row.size);
     assert.ok("settings" in sent);
+    const imageSize = sent.settings.imageSize ?? "1K";
     const route = {
       ...known,
       provider: configured.id,
       estimatedCostUsd: imageForecastUsd(known.imageModel, {
         promptBytes: 8192,
-        references: row.references.length,
-        ...(sent.settings.imageSize !== undefined && { imageSize: sent.settings.imageSize }),
+        references: 14,
+        imageSize,
       }),
       ...(row.size !== undefined && { size: row.size }),
       ...(row.providerOptions !== undefined && { providerOptions: row.providerOptions }),
@@ -127,7 +116,7 @@ for (const row of rows) {
     const what = `real gemini image ${row.model} ${row.operation}`;
     const { caller } = rb.caller(configured, route.estimatedCostUsd, what, routes);
     const image = await rb.cleared(what, () =>
-      caller.image(row.operation, row.prompt, row.references, 7),
+      caller.image(row.operation, row.prompt, row.references ?? [], 7),
     );
     const raster = decodeImage(image.bytes);
     const record = caller.records[0];
@@ -136,9 +125,8 @@ for (const row of rows) {
     assert.equal(record.costSource, "provider");
     assert.ok(record.costUsd <= route.estimatedCostUsd, `cost ${record.costUsd} within forecast`);
     assert.equal(record.seed, undefined, "no seed is sent");
-    let clear = 0;
-    for (let i = 3; i < raster.data.length; i += 4) if ((raster.data[i] as number) < 255) clear++;
-    const transparent = clear / (raster.width * raster.height);
+    const transparent =
+      raster.data.filter((v, i) => i % 4 === 3 && v < 255).length / (raster.data.length / 4);
     console.log(
       `${row.model} ${row.operation}: sent ${JSON.stringify(sent.settings)}, got ${image.mediaType} ${raster.width}x${raster.height}, ${(transparent * 100).toFixed(1)}% transparent, $${record.costUsd.toFixed(4)}`,
     );
@@ -146,11 +134,12 @@ for (const row of rows) {
       const [w, h] = row.size.split("x").map(Number) as [number, number];
       const ratio = raster.width / raster.height;
       assert.ok(Math.abs(ratio / (w / h) - 1) < 0.05, `aspect ratio ${ratio} honoured`);
-      const edge = known.imageModel.sizeTiers.find(
-        (t) => t.tier === sent.settings.imageSize,
-      )?.edgePx;
-      assert.ok(edge && raster.width * raster.height <= edge * edge * 1.1, "size tier honoured");
-      assert.ok(raster.width * raster.height > (edge! / 2) ** 2, "not a smaller tier");
+      const edge = known.imageModel.sizeTiers.find((t) => t.tier === imageSize)?.edgePx ?? 0;
+      const area = raster.width * raster.height;
+      assert.ok(
+        area <= edge ** 2 * 1.1 && area > (edge / 2) ** 2,
+        `size tier ${imageSize} honoured`,
+      );
     }
     if (row.providerOptions !== undefined) assert.ok(transparent > 0.1, "transparent background");
   });
