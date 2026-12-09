@@ -1,0 +1,1141 @@
+{
+  "character": "lamplighter",
+  "set": "eight",
+  "repeat": 1,
+  "turnaroundSha256": "41998cc8d8cc4387d3211f1d756223e9fc4cb1e001b0c2f193361192354696e8",
+  "directions": [
+    {
+      "facing": "north",
+      "how": "generate",
+      "pass": 1,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the north facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": false,
+          "reason": "the yellow satchel is on the character's right in the north facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "written": true,
+      "stripQa": {
+        "passed": true,
+        "failing": []
+      },
+      "stripSha256": "e2c62d8e8451affe76c381130440b31479b78f2e732fadf518b98cd2484edfe0"
+    },
+    {
+      "facing": "east",
+      "how": "generate",
+      "pass": 1,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the east facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the yellow satchel is on the character's left in the east facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "written": true,
+      "stripQa": {
+        "passed": false,
+        "failing": [
+          "silhouette"
+        ]
+      },
+      "stripSha256": "df2559583998b5c7004cdb1b9347a79f97fe9e267cc5c785b35ac25605652d2a"
+    },
+    {
+      "facing": "south",
+      "how": "generate",
+      "pass": 1,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the south facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the yellow satchel is on the character's left in the south facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "written": true,
+      "stripQa": {
+        "passed": true,
+        "failing": []
+      },
+      "stripSha256": "c5f7dfd8588be0ca019e50ca17fbe34378b95b380e4557f56e2e30fdb933746f"
+    },
+    {
+      "facing": "northeast",
+      "how": "generate",
+      "pass": 1,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the northeast facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the yellow satchel is on the character's left in the northeast facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "written": true,
+      "stripQa": {
+        "passed": true,
+        "failing": []
+      },
+      "stripSha256": "367ff88593d7c6946325033ee3f313043b24200d7d8180cccaab1547cdf4cd62"
+    },
+    {
+      "facing": "southeast",
+      "how": "generate",
+      "pass": 1,
+      "failed": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40). The generated sheet is kept at /home/kirk/.cache/pendulum/s/867-8LrLNf/pendulum-state/work/fill/lamplighter/eight-1/imports/2026-12-09T20-00-58-644Z-369a49/sheet.png, with its generation record in /home/kirk/.cache/pendulum/s/867-8LrLNf/pendulum-state/work/fill/lamplighter/eight-1/imports/2026-12-09T20-00-58-644Z-369a49/sheet.json"
+    },
+    {
+      "facing": "west",
+      "how": "mirror",
+      "pass": 1,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "deterministic",
+          "passed": false,
+          "reason": "the west facing mirrors east, which swaps the character's left and right: the lantern pole the lock puts on its right would be on its left; list west in generateFacings to generate it"
+        },
+        {
+          "check": "handedness",
+          "source": "deterministic",
+          "passed": false,
+          "reason": "the west facing mirrors east, which swaps the character's left and right: the yellow satchel the lock puts on its left would be on its right; list west in generateFacings to generate it"
+        }
+      ],
+      "failed": "handedness: the west facing mirrors east, which swaps the character's left and right: the lantern pole the lock puts on its right would be on its left; list west in generateFacings to generate it; the west facing mirrors east, which swaps the character's left and right: the yellow satchel the lock puts on its left would be on its right; list west in generateFacings to generate it"
+    },
+    {
+      "facing": "southwest",
+      "how": "mirror",
+      "pass": 1,
+      "failed": "its source southeast failed"
+    },
+    {
+      "facing": "northwest",
+      "how": "mirror",
+      "pass": 1,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "deterministic",
+          "passed": false,
+          "reason": "the northwest facing mirrors northeast, which swaps the character's left and right: the lantern pole the lock puts on its right would be on its left; list northwest in generateFacings to generate it"
+        },
+        {
+          "check": "handedness",
+          "source": "deterministic",
+          "passed": false,
+          "reason": "the northwest facing mirrors northeast, which swaps the character's left and right: the yellow satchel the lock puts on its left would be on its right; list northwest in generateFacings to generate it"
+        }
+      ],
+      "failed": "handedness: the northwest facing mirrors northeast, which swaps the character's left and right: the lantern pole the lock puts on its right would be on its left; list northwest in generateFacings to generate it; the northwest facing mirrors northeast, which swaps the character's left and right: the yellow satchel the lock puts on its left would be on its right; list northwest in generateFacings to generate it"
+    },
+    {
+      "facing": "west",
+      "how": "generate",
+      "pass": 2,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the west facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the yellow satchel is on the character's left in the west facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "writeError": "duplicate family name \"walk-west\""
+    },
+    {
+      "facing": "southeast",
+      "how": "generate",
+      "pass": 2,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the southeast facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the yellow satchel is on the character's left in the southeast facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "written": true,
+      "stripQa": {
+        "passed": true,
+        "failing": []
+      },
+      "stripSha256": "2cbb39a96ba8c96c97912136ff731f9d3993afb789e2d4de6363f0d68cfcb322"
+    },
+    {
+      "facing": "northwest",
+      "how": "generate",
+      "pass": 2,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the lantern pole is on the character's right in the northwest facing; the lock puts it on the right",
+          "shadow": true
+        },
+        {
+          "check": "handedness",
+          "source": "decision",
+          "passed": true,
+          "reason": "the yellow satchel is on the character's left in the northwest facing; the lock puts it on the left",
+          "shadow": true
+        }
+      ],
+      "writeError": "duplicate family name \"walk-northwest\""
+    },
+    {
+      "facing": "southwest",
+      "how": "mirror",
+      "pass": 2,
+      "handedness": [
+        {
+          "check": "handedness",
+          "source": "deterministic",
+          "passed": false,
+          "reason": "the southwest facing mirrors southeast, which swaps the character's left and right: the lantern pole the lock puts on its right would be on its left; list southwest in generateFacings to generate it"
+        },
+        {
+          "check": "handedness",
+          "source": "deterministic",
+          "passed": false,
+          "reason": "the southwest facing mirrors southeast, which swaps the character's left and right: the yellow satchel the lock puts on its left would be on its right; list southwest in generateFacings to generate it"
+        }
+      ],
+      "failed": "handedness: the southwest facing mirrors southeast, which swaps the character's left and right: the lantern pole the lock puts on its right would be on its left; list southwest in generateFacings to generate it; the southwest facing mirrors southeast, which swaps the character's left and right: the yellow satchel the lock puts on its left would be on its right; list southwest in generateFacings to generate it"
+    }
+  ],
+  "across": {
+    "exitCode": 5,
+    "reasons": [
+      {
+        "check": "direction-frame-size",
+        "passed": true,
+        "reason": "every direction is 128x128 x 6 frames",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-figure-height",
+        "passed": true,
+        "reason": "every figure is within 12.5 px of 125 px",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-footprint",
+        "passed": true,
+        "reason": "every direction's ground line and footprint centre agree",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "north",
+          "northeast"
+        ],
+        "reason": "north → northeast: the identity holds (probability 0.03 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "northeast",
+          "east"
+        ],
+        "reason": "northeast → east: the identity holds (probability 0.06 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "east",
+          "southeast"
+        ],
+        "reason": "east → southeast: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "southeast",
+          "south"
+        ],
+        "reason": "southeast → south: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "south",
+          "north"
+        ],
+        "reason": "south → north: the identity holds (probability 0.07 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "north"
+        ],
+        "reason": "north: identity 0.92 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.84); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "northeast"
+        ],
+        "reason": "northeast: identity 0.85 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.71); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "east"
+        ],
+        "reason": "east: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "southeast"
+        ],
+        "reason": "southeast: identity 0.89 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.78); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": [
+          "south"
+        ],
+        "reason": "south: identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.81); shadow mode, not filtered",
+        "shadow": true
+      }
+    ],
+    "identity": [
+      {
+        "facing": "north",
+        "score": 0.9189689217465601,
+        "passed": true,
+        "reason": "identity 0.92 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.84); shadow mode, not filtered",
+        "model": "perplexity/pplx-decider-v1.2",
+        "lockVersion": "1"
+      },
+      {
+        "facing": "northeast",
+        "score": 0.8534416290649117,
+        "passed": true,
+        "reason": "identity 0.85 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.71); shadow mode, not filtered",
+        "model": "perplexity/pplx-decider-v1.2",
+        "lockVersion": "1"
+      },
+      {
+        "facing": "east",
+        "score": 0.8756304799544585,
+        "passed": true,
+        "reason": "identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "model": "perplexity/pplx-decider-v1.2",
+        "lockVersion": "1"
+      },
+      {
+        "facing": "southeast",
+        "score": 0.8897691820557401,
+        "passed": true,
+        "reason": "identity 0.89 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.78); shadow mode, not filtered",
+        "model": "perplexity/pplx-decider-v1.2",
+        "lockVersion": "1"
+      },
+      {
+        "facing": "south",
+        "score": 0.9058874375457264,
+        "passed": true,
+        "reason": "identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.81); shadow mode, not filtered",
+        "model": "perplexity/pplx-decider-v1.2",
+        "lockVersion": "1"
+      }
+    ]
+  },
+  "ms": 2101018,
+  "calls": [
+    {
+      "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:55:13.036Z",
+      "requestId": "gen_01M9E5ZZ24XG9453MMDGJWBW35",
+      "costUsd": 0.00004228,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T19:55:25.264Z",
+      "requestId": "gen_01M9E60JM9GT1S0P70V5B56YAH",
+      "costUsd": 0.029692,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:55:59.259Z",
+      "requestId": "gen_01M9E612R7G0ZT9QN3XPYSAB2M",
+      "costUsd": 0.00004326,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T19:56:02.596Z",
+      "requestId": "gen_01M9E61GCFRKJVG3QAX1NVVZFK",
+      "costUsd": 0.0059465,
+      "estimateUsd": 0.0755115
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:56:27.510Z",
+      "requestId": "gen_01M9E62A26D86EC8DGKXQQGBQ2",
+      "costUsd": 0.0000274,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:56:42.784Z",
+      "requestId": "gen_01M9E62DAJ93QRVQ1J7EJN9G1M",
+      "costUsd": 0.00002756,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T19:56:46.052Z",
+      "requestId": "gen_01M9E62Q3R6RSZ6674WK6MKSTK",
+      "costUsd": 0.029682,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:57:11.317Z",
+      "requestId": "gen_01M9E63N7TRT30FK540WR2YRXF",
+      "costUsd": 0.00004324,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T19:57:27.088Z",
+      "requestId": "gen_01M9E63RK7E06BCA7F0KXCKQJD",
+      "costUsd": 0.0107765,
+      "estimateUsd": 0.075511
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:57:50.854Z",
+      "requestId": "gen_01M9E64Q156RNV067215KFJEP0",
+      "costUsd": 0.00002684,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:58:01.540Z",
+      "requestId": "gen_01M9E64Y9B3HBB0GH72KSQWF4Y",
+      "costUsd": 0.000027,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T19:58:09.030Z",
+      "requestId": "gen_01M9E655RDNK87NCQN810X8HG0",
+      "costUsd": 0.029692,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:58:32.116Z",
+      "requestId": "gen_01M9E65Y3K9JPMDTFJM4T0DSV0",
+      "costUsd": 0.00004326,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T19:58:41.997Z",
+      "requestId": "gen_01M9E666MCE10H0XNWC63FQ9H3",
+      "costUsd": 0.0094235,
+      "estimateUsd": 0.0755115
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:59:07.387Z",
+      "requestId": "gen_01M9E674PZV16RS96P8BGNNR14",
+      "costUsd": 0.00002756,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:59:20.938Z",
+      "requestId": "gen_01M9E6784XEP0XZ3B7B3GWZ1N1",
+      "costUsd": 0.00002772,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T19:59:24.629Z",
+      "requestId": "gen_01M9E67HT4TH1VQPTPS9GQKEH6",
+      "costUsd": 0.029697,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T19:59:49.662Z",
+      "requestId": "gen_01M9E68FKN04G73Y8G5RDZSJT6",
+      "costUsd": 0.00004328,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T20:00:05.147Z",
+      "requestId": "gen_01M9E68JYD1W49WSK8D59B1EK8",
+      "costUsd": 0.00634,
+      "estimateUsd": 0.0755135
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:00:19.720Z",
+      "requestId": "gen_01M9E697MYTQQG8N5AETV7DV2D",
+      "costUsd": 0.00002756,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:00:29.694Z",
+      "requestId": "gen_01M9E69MHP9S1J6PYBWT3PZ9B8",
+      "costUsd": 0.00002772,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T20:00:42.850Z",
+      "requestId": "gen_01M9E69QS87RA7WA05TRAXG89D",
+      "costUsd": 0.029697,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:01:00.412Z",
+      "requestId": "gen_01M9E6AV94FWBQX2VYFBHBMCJZ",
+      "costUsd": 0.00003918,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T20:01:21.828Z",
+      "requestId": "gen_01M9E6B9QCCQ78P2K980GCYFQC",
+      "costUsd": 0.031915,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:01:51.013Z",
+      "requestId": "gen_01M9E6BT1Q5EJ81CTG1X9CP047",
+      "costUsd": 0.00004324,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T20:01:54.216Z",
+      "requestId": "gen_01M9E6D57NNE3PESZKZQFCGQJT",
+      "costUsd": 0.0124235,
+      "estimateUsd": 0.075511
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:03:02.971Z",
+      "requestId": "gen_01M9E6E7DWX1EWN90QDP5Y1KJS",
+      "costUsd": 0.00002712,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:03:13.169Z",
+      "requestId": "gen_01M9E6EKVRWF5MBXHADE7M34CW",
+      "costUsd": 0.00002728,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T20:03:26.024Z",
+      "requestId": "gen_01M9E6EWSSV0QN8V4J77H1EGER",
+      "costUsd": 0.03193,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:03:49.208Z",
+      "requestId": "gen_01M9E6FNCXM0HYMYB2MX84162Y",
+      "costUsd": 0.00004328,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T20:04:00.371Z",
+      "requestId": "gen_01M9E6G3C6TPQFD9JQEZH5HC6Q",
+      "costUsd": 0.0154085,
+      "estimateUsd": 0.0755135
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:04:45.066Z",
+      "requestId": "gen_01M9E6H4CTPVWDYP0GB40YXYQR",
+      "costUsd": 0.00002712,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:04:48.304Z",
+      "requestId": "gen_01M9E6HH6XN1AB1QCQCVM297TA",
+      "costUsd": 0.00002728,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:sheet:openai/gpt-image-2",
+      "at": "2026-12-09T20:05:01.582Z",
+      "requestId": "gen_01M9E6HZFJ001TTEEEAWHENV8A",
+      "costUsd": 0.03193,
+      "estimateUsd": 0.3
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:05:29.298Z",
+      "requestId": "gen_01M9E6JF7YXQQBBK4JB03AVNEC",
+      "costUsd": 0.00004328,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
+      "at": "2026-12-09T20:05:32.449Z",
+      "requestId": "gen_01M9E6KA46ZNB04AFN0G5YNVC6",
+      "costUsd": 0.007516,
+      "estimateUsd": 0.0755135
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:06:13.183Z",
+      "requestId": "gen_01M9E6M62X1G70QNEW0YZ6QVBM",
+      "costUsd": 0.00002712,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:handedness:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:06:28.431Z",
+      "requestId": "gen_01M9E6MA7FSK3GFWXTQMHM8C8Q",
+      "costUsd": 0.00002728,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:06:33.991Z",
+      "requestId": "gen_01M9E6NBKJCFRXYEQFKB7PMTRC",
+      "costUsd": 0.00003076,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:06.192Z",
+      "requestId": "gen_01M9E6NQ8WZ508VCQNDP2HD0N5",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:18.342Z",
+      "requestId": "gen_01M9E6NST9NK1P8D4N3MG0YV4H",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:21.323Z",
+      "requestId": "gen_01M9E6P5FQ6WYXXV1H1YSQC1QJ",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:32.974Z",
+      "requestId": "gen_01M9E6PE3VWKX40PC5DME4VFGW",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:41.778Z",
+      "requestId": "gen_01M9E6PMMN292VGQVC9A7J4ZPF",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:48.691Z",
+      "requestId": "gen_01M9E6PW32GS4B3VTB21E9P500",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:07:56.343Z",
+      "requestId": "gen_01M9E6Q7H3M8G011F6WG2CZWAT",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:07.725Z",
+      "requestId": "gen_01M9E6QNSGVH8QSJJTA1MMTKVN",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:22.479Z",
+      "requestId": "gen_01M9E6QREQZ2TNNG4JAM58J448",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:25.025Z",
+      "requestId": "gen_01M9E6R43JV6B2KHQTH1GEA36Q",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:40.253Z",
+      "requestId": "gen_01M9E6RNPSQA0DD7RKS041Q25G",
+      "costUsd": 0.00001132,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:55.049Z",
+      "requestId": "gen_01M9E6RPYCCKTD167Z4TGRJ5X9",
+      "costUsd": 0.00001132,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:56.378Z",
+      "requestId": "gen_01M9E6RSP89249PSC0N2DANDXY",
+      "costUsd": 0.00001132,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:08:59.146Z",
+      "requestId": "gen_01M9E6S33BGFDM5KNH1FKXR3HF",
+      "costUsd": 0.00001132,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:08.785Z",
+      "requestId": "gen_01M9E6SFZS59JX5HAW6AZT74F5",
+      "costUsd": 0.00001132,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:21.936Z",
+      "requestId": "gen_01M9E6SJCMPTMMCAVHGHKVWAFC",
+      "costUsd": 0.00001132,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:24.414Z",
+      "requestId": "gen_01M9E6SYYZJ2M67RTADT7NDWQD",
+      "costUsd": 0.00000808,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:37.166Z",
+      "requestId": "gen_01M9E6TD2805G2XEBZJTNWCF4V",
+      "costUsd": 0.00000804,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:51.630Z",
+      "requestId": "gen_01M9E6TE8KRJ56BVV6WCSPK3PX",
+      "costUsd": 0.00000804,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:52.740Z",
+      "requestId": "gen_01M9E6TGG9AX2D9K7J98ES3R4N",
+      "costUsd": 0.00000808,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:09:55.125Z",
+      "requestId": "gen_01M9E6TVG6GB9AH442GQJ9JM2Y",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:06.875Z",
+      "requestId": "gen_01M9E6V2JEK17QWEN9BY80MXGA",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:13.883Z",
+      "requestId": "gen_01M9E6V7TJ4ENS4TEFS51XS5CR",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:19.185Z",
+      "requestId": "gen_01M9E6VF73D85WSV9HCZZ3EHGB",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:26.713Z",
+      "requestId": "gen_01M9E6VQRT1VXZXWSY2TZZMMC8",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:35.796Z",
+      "requestId": "gen_01M9E6W6VAVY108JFCQKCX7DG7",
+      "costUsd": 0.00001134,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:50.936Z",
+      "requestId": "gen_01M9E6W9CH7CJ0FY7DJQJ9ZR7W",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:10:53.401Z",
+      "requestId": "gen_01M9E6WRE0BP34R91S1G95NB4P",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:11:08.895Z",
+      "requestId": "gen_01M9E6X73SP60XT4VV605745EX",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:11:23.922Z",
+      "requestId": "gen_01M9E6X8BRQ5GDTSKM157JEJPE",
+      "costUsd": 0.00000806,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:11:25.080Z",
+      "requestId": "gen_01M9E6XAW5GNTH9NESMD3EE6NN",
+      "costUsd": 0.0000081,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:11:27.983Z",
+      "requestId": "gen_01M9E6Y547SSGPJYBHWS493B37",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:11:54.675Z",
+      "requestId": "gen_01M9E6YMGEWKWBR4R9BN7SRMZK",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:12:10.349Z",
+      "requestId": "gen_01M9E6YPTV0KN4Y1V3D687KH3K",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:12:12.733Z",
+      "requestId": "gen_01M9E6Z88JQT5QX7744C34RN4K",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:12:30.697Z",
+      "requestId": "gen_01M9E6ZQMVAXHYVRBKD944VMTR",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:12:46.765Z",
+      "requestId": "gen_01M9E6ZTM2XNEA6D9X40DPNP2X",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:12:49.350Z",
+      "requestId": "gen_01M9E70C1MBSVM069SFG2S75B1",
+      "costUsd": 0.00000808,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:13:07.275Z",
+      "requestId": "gen_01M9E715AH9WTXWXGG23Y5Y33D",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:13:33.158Z",
+      "requestId": "gen_01M9E72T3WFWDSND3QX9WE16TX",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:14:27.112Z",
+      "requestId": "gen_01M9E73G27MNDB61BTFHP2ZDXH",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:14:49.876Z",
+      "requestId": "gen_01M9E74ZKVGZXV0PH70JNZ3QNX",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:15:38.483Z",
+      "requestId": "gen_01M9E75JT3KFN29MNC4QSJPRAN",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:15:58.094Z",
+      "requestId": "gen_01M9E77V8FW1KMDHV12HJA0EBE",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:17:12.315Z",
+      "requestId": "gen_01M9E79FGV4V994AER1MG39SNK",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:18:06.021Z",
+      "requestId": "gen_01M9E7A75QYQXYMPRMX62B4ER2",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:18:30.320Z",
+      "requestId": "gen_01M9E7CRSTD2NRQ8BQS3GHGQMV",
+      "costUsd": 0.00001136,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:19:53.583Z",
+      "requestId": "gen_01M9E7DMY6VP7YVT89B6YK6XXK",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:20:22.384Z",
+      "requestId": "gen_01M9E7EM4WSJ6XJP8A26EHY64P",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:20:54.243Z",
+      "requestId": "gen_01M9E7GP24P539E9BEZM2WS5AQ",
+      "costUsd": 0.00000808,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:22:01.699Z",
+      "requestId": "gen_01M9E7J35ZQ8R973PA5WTWHCQ5",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:holes:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:22:47.923Z",
+      "requestId": "gen_01M9E7KKB80VF4HF4CMPE2ZB5N",
+      "costUsd": 0.00000812,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:23:37.456Z",
+      "requestId": "gen_01M9E7MP57EWTK36CV9QVPNMC6",
+      "costUsd": 0.00001162,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:24:12.958Z",
+      "requestId": "gen_01M9E7P1BE0TAFKZ9HDKPMEN5P",
+      "costUsd": 0.00001164,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:24:57.198Z",
+      "requestId": "gen_01M9E7QHEABNA7W6B80WSDGS87",
+      "costUsd": 0.0000116,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:25:46.505Z",
+      "requestId": "gen_01M9E7R0ERNP6KDER7AE3F7Y9E",
+      "costUsd": 0.00001164,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:flicker:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:26:02.216Z",
+      "requestId": "gen_01M9E7SCZ2XBJ0TBQB2KSSTN5N",
+      "costUsd": 0.00001162,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:26:47.486Z",
+      "requestId": "gen_01M9E7T5BMR2B4R79D71QTZEVP",
+      "costUsd": 0.00003008,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:27:13.145Z",
+      "requestId": "gen_01M9E7WEPCDJJGM08WY14W3GR5",
+      "costUsd": 0.00003008,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:28:28.383Z",
+      "requestId": "gen_01M9E7WZN458BRBT1DMWWFWCT3",
+      "costUsd": 0.00003008,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:28:45.425Z",
+      "requestId": "gen_01M9E7Y28VEHBD372HF94TPK38",
+      "costUsd": 0.00003008,
+      "estimateUsd": 0.001
+    },
+    {
+      "route": "vercel-ai-gateway:identity:perplexity/pplx-decider-v1.2",
+      "at": "2026-12-09T20:29:20.905Z",
+      "requestId": "gen_01M9E7ZN3BPXY3REFJ1QA57KMR",
+      "costUsd": 0.00003008,
+      "estimateUsd": 0.001
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "blue-potion-bottle.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 21725,
+    "requestId": "gen_01M9E3S3EPV0N0K0245ER05GF9"
+  },
+  "grey-cat-sitting.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 24843,
+    "requestId": "gen_01M9E3SVC35NH2T68P5GYZVNES"
+  },
+  "red-mushroom.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 25899,
+    "requestId": "gen_01M9E3THGNKTHQCSAD0GZS4SV8"
+  },
+  "round-clay-pot.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 38571,
+    "requestId": "gen_01M9E3VS90MMMV6RAPNFGJ3Y23"
+  },
+  "small-green-shrub.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 27813,
+    "requestId": "gen_01M9E3WNZXFS318QWHXMJ92FCC"
+  },
+  "stone-lantern.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 26489,
+    "requestId": "gen_01M9E55M1FBXH73AE3BASJ83RR"
+  },
+  "treasure-chest.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 25188,
+    "requestId": "gen_01M9E56BWW5J6E6AQX60BFYDGA"
+  },
+  "wooden-barrel.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 46958,
+    "requestId": "gen_01M9E57T48XJE1MN13ZNCXSHZT"
+  },
+  "wooden-signpost.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 18497,
+    "requestId": "gen_01M9E58BN5374K2H1MDR3WW0HJ"
+  },
+  "yellow-chick.png": {
+    "model": "bfl/flux-kontext-pro",
+    "operation": "edit",
+    "costUsd": 0.04,
+    "ms": 23195,
+    "requestId": "gen_01M9E592Y6M4WWFW42BVCE0QW7"
+  }
+}

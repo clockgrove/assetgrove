@@ -115,7 +115,8 @@ const acknowledged: Array<Record<string, unknown>> = [];
 
 /**
  * A spend hold for a call that settled above its route's estimate (`settle-above-ceiling`: the
- * gateway's own cost, a fraction of a cent over) is acknowledged in the bench's settings and
+ * gateway's own cost, under a cent or under the estimate again over; a Gemini image call's output
+ * tokens run past its estimate, #867) is acknowledged in the bench's settings and
  * recorded in its results; any other hold stops the bench.
  */
 async function acknowledgeHolds(): Promise<boolean> {
@@ -132,7 +133,7 @@ async function acknowledgeHolds(): Promise<boolean> {
   const fresh = holds.filter((h) => !known.includes(h.id));
   if (
     fresh.length === 0 ||
-    fresh.some((h) => h.reason !== "settle-above-ceiling" || !(h.gapUsd < 0.01))
+    fresh.some((h) => h.reason !== "settle-above-ceiling" || !(h.gapUsd < Math.max(0.01, h.ledgerUsd)))
   )
     return false;
   acknowledged.push(...fresh);

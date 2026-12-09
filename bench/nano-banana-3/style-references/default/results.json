@@ -1,0 +1,356 @@
+{
+  "method": {
+    "look": "a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients",
+    "notes": [
+      "rendering: flat-cartoon",
+      "outline: bold",
+      "shading: flat",
+      "texture: carved print texture",
+      "lighting: none, flat",
+      "audience: all-ages"
+    ],
+    "passScore": 0.7,
+    "candidatesPerSubject": 4,
+    "imageModel": "openai/gpt-image-2",
+    "judgeModel": "google/gemini-3-flash",
+    "judge": "the set audit's style prompt (src/commands/audit.ts stylePrompt), image 1 against the three held-out anchors",
+    "art": [
+      {
+        "file": "art-1.png",
+        "sha256": "b8817a5ceabe4bb6c75492bf08625fb14f7f74322a15a8beb4979cdcabf7be6d",
+        "use": "style reference"
+      },
+      {
+        "file": "art-2.png",
+        "sha256": "c2febd1f8511b6dc268f67d7b45b725a186b58e357c9503c83426efc20f68722",
+        "use": "style reference"
+      },
+      {
+        "file": "art-3.png",
+        "sha256": "2e5b25aa8929f22dca67b4e6b1690aafc1b58b7957ba8b93a8f5efce9a58807b",
+        "use": "judge anchor"
+      },
+      {
+        "file": "art-4.png",
+        "sha256": "6cfa27cb0730ca4733f843366821165d1995b2e2dee69924971e138a0bb0b51b",
+        "use": "style reference"
+      },
+      {
+        "file": "art-5.png",
+        "sha256": "4c0c4eb1a3bc1d53c5716cdc4459a9fffd5eae183ab9f494501e1e9e31cdbf43",
+        "use": "judge anchor"
+      },
+      {
+        "file": "art-6.png",
+        "sha256": "810c94cd2ef248e416080b0d77fe78fe10e39d97c99b3ce7086b14bb585e7223",
+        "use": "judge anchor"
+      }
+    ]
+  },
+  "character": {
+    "subjects": [
+      "gardener",
+      "owl"
+    ],
+    "styleSent": {
+      "without/gardener": [],
+      "without/owl": [],
+      "with/gardener": [
+        "art-1.png",
+        "art-2.png",
+        "art-4.png"
+      ],
+      "with/owl": [
+        "art-1.png",
+        "art-2.png",
+        "art-4.png"
+      ]
+    },
+    "without": {
+      "candidates": 8,
+      "passed": 2,
+      "passRate": 0.25,
+      "meanScore": 0.50625,
+      "stageUsd": 0.31231499999999995,
+      "ms": 401683,
+      "scores": [
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 0.8,
+          "passed": true
+        },
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 0.95,
+          "passed": true
+        },
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 0.3,
+          "passed": false
+        }
+      ]
+    },
+    "with": {
+      "candidates": 8,
+      "passed": 8,
+      "passRate": 1,
+      "meanScore": 1,
+      "stageUsd": 0.5444100000000001,
+      "ms": 395028,
+      "scores": [
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "gardener",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "owl",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 1,
+          "passed": true
+        }
+      ]
+    },
+    "at": "2026-12-09T19:58:48.310Z"
+  },
+  "prop": {
+    "subjects": [
+      "lantern",
+      "bucket"
+    ],
+    "styleSent": {
+      "without/lantern": [],
+      "without/bucket": [],
+      "with/lantern": [
+        "art-1.png",
+        "art-2.png",
+        "art-4.png"
+      ],
+      "with/bucket": [
+        "art-1.png",
+        "art-2.png",
+        "art-4.png"
+      ]
+    },
+    "without": {
+      "candidates": 8,
+      "passed": 0,
+      "passRate": 0,
+      "meanScore": 0.43750000000000006,
+      "stageUsd": 0.33115392,
+      "ms": 441484,
+      "scores": [
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 0.3,
+          "passed": false
+        },
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 0.6,
+          "passed": false
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 0.5,
+          "passed": false
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 0.6,
+          "passed": false
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 0.5,
+          "passed": false
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 0.2,
+          "passed": false
+        }
+      ]
+    },
+    "with": {
+      "candidates": 8,
+      "passed": 8,
+      "passRate": 1,
+      "meanScore": 0.9875,
+      "stageUsd": 0.5075059199999999,
+      "ms": 270789,
+      "scores": [
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "lantern",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 0.95,
+          "passed": true
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c1",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c2",
+          "score": 0.95,
+          "passed": true
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c3",
+          "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "bucket",
+          "model": "openai/gpt-image-2",
+          "candidate": "c4",
+          "score": 1,
+          "passed": true
+        }
+      ]
+    },
+    "at": "2026-12-09T20:15:37.690Z"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "blue-potion-bottle.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.0467475,
+    "ms": 47355,
+    "requestId": "gen_01M9E3XY7G50227FW78DMH3J8Y"
+  },
+  "grey-cat-sitting.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.042855,
+    "ms": 31439,
+    "requestId": "gen_01M9E3YYZPFA2DGJE4FYS0V2ZQ"
+  },
+  "red-mushroom.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.06189,
+    "ms": 46814,
+    "requestId": "gen_01M9E3ZWRZ5NJSMH6DTBBCRJVP"
+  },
+  "round-clay-pot.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.0630975,
+    "ms": 44058,
+    "requestId": "gen_01M9E41B1CVNW2PQY6RKXP9PGA"
+  },
+  "small-green-shrub.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.054225,
+    "ms": 47378,
+    "requestId": "gen_01M9E42T36GF52WFWNRDAW8G78"
+  },
+  "stone-lantern.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.055455,
+    "ms": 29304,
+    "requestId": "gen_01M9E43SXGCR5B4HT1Q2VFDY46"
+  },
+  "treasure-chest.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.055485,
+    "ms": 31167,
+    "requestId": "gen_01M9E44R47XWQCSJJM2ZK7ZCHQ"
+  },
+  "wooden-barrel.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.0496275,
+    "ms": 23424,
+    "requestId": "gen_01M9E45NMTBXVKJE9K45AS1M25"
+  },
+  "wooden-signpost.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.0427275,
+    "ms": 22794,
+    "requestId": "gen_01M9E46EZSSYXAY5PYKX4NVBCC"
+  },
+  "yellow-chick.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "edit",
+    "costUsd": 0.04365,
+    "ms": 24962,
+    "requestId": "gen_01M9E476PK3MSFAS8SA3GBBVT5"
+  }
+}
