@@ -13,12 +13,17 @@
  *   route) and prints the stability entry. It writes nothing under src/: a person lands the entry in
  *   src/qa/stability.json by a pull request, and docs/decisions.md records the result.
  *
+ * The sources are drawn on the manifest's `model`. `generate --model <id> --set <dir>` (#864) draws
+ * them on another model (scripts/sample-model.ts) into a set of its own: `<dir>/set.json` starts as
+ * a copy of the committed manifest naming that model, so both arms are asked for the same sources.
+ * `measure`, `preview` and `generate` read the set in `--set <dir>`, the committed one by default.
+ *
  * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
  */
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRaster, decodeImage, encodePng, opaqueBox } from "../src/image/raster.ts";
 import type { Raster } from "../src/image/raster.ts";
@@ -34,9 +39,13 @@ import { resolveStyle } from "../src/style.ts";
 import { judgeSubject, layoutViews, turnaroundCells } from "../src/turnaround.ts";
 import type { TurnaroundLayout, TurnaroundView } from "../src/turnaround.ts";
 import { realBudget } from "../test/real/budget.ts";
+import { armRoutes, takeModel } from "./sample-model.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SET_DIR = join(ROOT, "test/fixtures/turnaround-subject");
+const COMMITTED_SET = join(ROOT, "test/fixtures/turnaround-subject");
+const { model: MODEL, args: ARGS } = takeModel(process.argv.slice(2));
+const setAt = ARGS.indexOf("--set");
+const SET_DIR = setAt >= 0 && ARGS[setAt + 1] ? resolve(ARGS[setAt + 1]!) : COMMITTED_SET;
 const MANIFEST = join(SET_DIR, "set.json");
 const SIDE = 512;
 const REPEATS = 3;
@@ -175,30 +184,42 @@ function budgetFor() {
   });
 }
 
+/** The set's manifest; a new set starts as the committed one's sources, unsampled, on `model`. */
+async function manifestFor(model: string | undefined): Promise<Manifest> {
+  if (existsSync(MANIFEST)) return readManifest();
+  const committed = JSON.parse(await readFile(join(COMMITTED_SET, "set.json"), "utf8")) as Manifest;
+  await mkdir(SET_DIR, { recursive: true });
+  return {
+    ...committed,
+    model: model ?? committed.model,
+    sources: committed.sources.map(({ sha256: _, ...s }) => s),
+  };
+}
+
 async function generate(): Promise<void> {
-  const manifest = await readManifest();
+  const manifest = await manifestFor(MODEL);
   const missing = manifest.sources.filter((s) => !existsSync(join(SET_DIR, s.file)));
-  console.log(`${missing.length} source(s) to generate`);
+  const model = MODEL ?? manifest.model;
+  // One set is drawn on one model: a source already drawn on another keeps the set on its model.
+  if (model !== manifest.model && missing.length < manifest.sources.length) {
+    console.error(`${SET_DIR} is drawn on ${manifest.model}; give --set a new directory`);
+    process.exit(2);
+  }
+  manifest.model = model;
+  console.log(`${missing.length} source(s) to generate on ${model}`);
   if (missing.length === 0) return;
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
-  const still = {
-    ...defaultRoutes.still,
-    model: manifest.model,
-    estimatedCostUsd: IMAGE_ESTIMATE_USD,
-  };
+  const still = { ...defaultRoutes.still, estimatedCostUsd: IMAGE_ESTIMATE_USD };
   // A three-cell column is asked for on `sheet`, at its own size; every other source on `still`.
-  const routes: Routes = {
+  const base: Routes = {
     ...defaultRoutes,
     still,
     sheet: { ...still, size: "1024x1536", estimatedCostUsd: IMAGE_ESTIMATE_USD * 1.5 },
   };
-  const { caller } = rb.caller(
-    gateway,
-    missing.length * IMAGE_ESTIMATE_USD * 1.5,
-    "turnaround subject set",
-    routes,
-  );
+  const routes = armRoutes(model, ["still", "sheet"], base);
+  const each = Math.max(routes.still.estimatedCostUsd, routes.sheet.estimatedCostUsd);
+  const { caller } = rb.caller(gateway, missing.length * each, "turnaround subject set", routes);
   for (const source of missing) {
     const image = await rb.cleared("turnaround subject set", () =>
       caller.image(source.size ? "sheet" : "still", source.prompt, []),
@@ -212,7 +233,8 @@ async function generate(): Promise<void> {
     await writeFile(join(SET_DIR, source.file), bytes);
     source.sha256 = sha256(bytes);
     await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
-    console.log(`generated ${source.file}`);
+    const call = caller.records.at(-1)!;
+    console.log(`generated ${source.file} on ${call.model}: $${call.costUsd.toFixed(4)}`);
   }
   console.log(`budget left: $${rb.budgetLeftUsd().toFixed(4)}`);
 }
@@ -274,6 +296,7 @@ async function measure(): Promise<void> {
     labelledSetSha256: sha256(new Uint8Array(await readFile(MANIFEST))),
   };
   console.log(JSON.stringify(entry, null, 2));
+  console.log(`sources drawn on ${manifest.model}, in ${SET_DIR}`);
   console.log(`qualifies: ${qualifies(entry)}; budget left: $${rb.budgetLeftUsd().toFixed(4)}`);
 }
 
@@ -297,11 +320,13 @@ async function preview(out: string): Promise<void> {
   }
 }
 
-const step = process.argv[2];
+const [step, out] = ARGS;
 if (step === "generate") await generate();
-else if (step === "measure") await measure();
-else if (step === "preview" && process.argv[3]) await preview(process.argv[3]);
+else if (step === "measure" && MODEL === undefined) await measure();
+else if (step === "preview" && out && out !== "--set" && MODEL === undefined) await preview(out);
 else {
-  console.error("usage: node scripts/turnaround-subject-set.ts generate|measure|preview <out>");
+  console.error(
+    "usage: node scripts/turnaround-subject-set.ts generate [--model <id>] | measure | preview <out>, each [--set <dir>]",
+  );
   process.exitCode = 2;
 }

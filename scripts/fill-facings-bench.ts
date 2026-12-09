@@ -21,7 +21,13 @@
  * gateway reported, read from the spend ledger's settlements. `results.json` holds those and the
  * pass rates; images stay in the work directory, only their sha256 are committed.
  *
- *   node scripts/fill-facings-bench.ts [--work <dir>] [--rehearse]
+ *   node scripts/fill-facings-bench.ts [--work <dir>] [--rehearse] [--model <id>]
+ *
+ * `--model <id>` (#864) draws the direction sheets (`sheet`) on that model instead of the route's
+ * default (scripts/sample-model.ts), set as the bench's settings `routes.sheet`. Both arms fill the
+ * same locked turnarounds, drawn once on the default `still` route and kept in the work directory;
+ * each arm's runs and its `results-<model as a slug>.json` are its own. Each run records its
+ * wall-clock time; each call its route, which names its model.
  *
  * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  * `--rehearse` answers every call from a scripted provider instead, spends nothing and writes no
@@ -47,10 +53,14 @@ import { syntheticSheet } from "../test/fixtures/sheet.ts";
 import { withConfirmedSpend } from "../test/fixtures/clearance.ts";
 import { bibleMarkdown } from "../src/testing/samples.ts";
 import { cli } from "../src/testing/cli.ts";
+import { armSettings, armSuffix, takeModel } from "./sample-model.ts";
 import type { TargetProfile } from "../src/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const RESULTS = join(ROOT, "bench/fill-facings/results.json");
+const { model: MODEL } = takeModel(process.argv);
+/** An arm's own file and directory names: none for the defaults. */
+const ARM = armSuffix(MODEL);
+const RESULTS = join(ROOT, `bench/fill-facings/results${ARM}.json`);
 const REHEARSE = process.argv.includes("--rehearse");
 /** Six frames fill the sheet route's 3 × 2 grid; with four, the model drew a fifth figure. */
 const FRAMES = 6;
@@ -179,6 +189,13 @@ async function settings(dir: string): Promise<string[]> {
             ...(baseURL && { baseURL }),
           },
         },
+    // The arm's model, on the sheets this bench measures; none for the defaults.
+    routes: armSettings(
+      MODEL,
+      ["sheet"],
+      defaultRoutes,
+      REHEARSE ? "scripted" : "vercel-ai-gateway",
+    ),
   };
   if (!REHEARSE) {
     await writeFile(path, JSON.stringify(file, null, 2));
@@ -437,7 +454,7 @@ async function measure(
   provider: string[],
 ) {
   const home = join(base, c.id);
-  const dir = join(home, `${set}-${repeat}`);
+  const dir = join(home, `${set}-${repeat}${ARM}`);
   const bible = join(home, "bible", "BIBLE.md");
   // A fresh library each time; the runs go too, so no earlier run's report is replayed.
   await rm(dir, { recursive: true, force: true });
@@ -565,15 +582,17 @@ async function main() {
     for (const set of SETS)
       for (let repeat = 1; repeat <= REPEATS; repeat++) {
         // A finished run is kept, so an interrupted bench does not pay for it again.
-        const done = join(base, `${c.id}-${set}-${repeat}.json`);
+        const done = join(base, `${c.id}-${set}-${repeat}${ARM}.json`);
         if (existsSync(done)) {
           runs.push(JSON.parse(await readFile(done, "utf8")));
           continue;
         }
         console.error(`${c.id}, ${set} directions, repeat ${repeat}`);
         const before = (await vendorCalls(base)).length;
+        const started = performance.now();
         const measured = await measure(c, set, repeat, base, provider);
-        const row = { ...measured, calls: (await vendorCalls(base)).slice(before) };
+        const ms = Math.round(performance.now() - started);
+        const row = { ...measured, ms, calls: (await vendorCalls(base)).slice(before) };
         await writeFile(done, JSON.stringify(row, null, 2));
         runs.push(row);
       }
@@ -593,6 +612,7 @@ async function main() {
   const doc = {
     measuredAt: new Date().toISOString(),
     method: {
+      sheetModel: MODEL ?? defaultRoutes.sheet.model,
       frames: FRAMES,
       repeats: REPEATS,
       action: "walk",
@@ -605,7 +625,7 @@ async function main() {
   };
   console.log(JSON.stringify(summary, null, 2));
   // A rehearsal's results stay in its work directory.
-  const path = REHEARSE ? join(base, "results.json") : RESULTS;
+  const path = REHEARSE ? join(base, `results${ARM}.json`) : RESULTS;
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(doc, null, 2)}\n`);
 }
