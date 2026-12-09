@@ -376,12 +376,7 @@
       "compose": {
         "base": "bowl-b.png",
         "add": "raccoon.png",
-        "views": [
-          "front",
-          "three-quarter",
-          "side",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "side", "back"]
       }
     },
     {
@@ -393,9 +388,7 @@
       "compose": {
         "base": "garage-a.png",
         "add": "cat.png",
-        "views": [
-          "back"
-        ]
+        "views": ["back"]
       }
     },
     {
@@ -407,9 +400,7 @@
       "compose": {
         "base": "lantern-b.png",
         "add": "raccoon.png",
-        "views": [
-          "side"
-        ]
+        "views": ["side"]
       }
     },
     {
@@ -421,12 +412,7 @@
       "compose": {
         "base": "fox-a.png",
         "add": "cat.png",
-        "views": [
-          "front",
-          "three-quarter",
-          "side",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "side", "back"]
       }
     },
     {
@@ -438,12 +424,7 @@
       "compose": {
         "base": "mailbox-a.png",
         "add": "gardener.png",
-        "views": [
-          "front",
-          "three-quarter",
-          "side",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "side", "back"]
       }
     },
     {
@@ -455,9 +436,7 @@
       "compose": {
         "base": "wheelbarrow-a.png",
         "add": "gardener.png",
-        "views": [
-          "three-quarter"
-        ]
+        "views": ["three-quarter"]
       }
     },
     {
@@ -469,9 +448,7 @@
       "compose": {
         "base": "owl-b.png",
         "add": "gardener.png",
-        "views": [
-          "back"
-        ]
+        "views": ["back"]
       }
     },
     {
@@ -483,12 +460,7 @@
       "compose": {
         "base": "fence-panel-b.png",
         "add": "lawn.png",
-        "views": [
-          "front",
-          "three-quarter",
-          "side",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "side", "back"]
       }
     },
     {
@@ -500,12 +472,7 @@
       "compose": {
         "base": "bowl-a.png",
         "add": "kitchen.png",
-        "views": [
-          "front",
-          "three-quarter",
-          "side",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "side", "back"]
       }
     },
     {
@@ -517,9 +484,7 @@
       "compose": {
         "base": "mailbox-b.png",
         "add": "lawn.png",
-        "views": [
-          "side"
-        ]
+        "views": ["side"]
       }
     },
     {
@@ -560,11 +525,7 @@
         "columns": 1,
         "rows": 3,
         "size": "1024x1536",
-        "views": [
-          "front",
-          "three-quarter",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "back"]
       }
     },
     {
@@ -577,11 +538,7 @@
         "columns": 1,
         "rows": 3,
         "size": "1024x1536",
-        "views": [
-          "front",
-          "three-quarter",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "back"]
       }
     },
     {
@@ -607,9 +564,7 @@
       "compose": {
         "base": "rabbit.png",
         "add": "cat.png",
-        "views": [
-          "back"
-        ]
+        "views": ["back"]
       }
     },
     {
@@ -621,9 +576,7 @@
       "compose": {
         "base": "armchair.png",
         "add": "gardener.png",
-        "views": [
-          "back"
-        ]
+        "views": ["back"]
       }
     },
     {
@@ -635,9 +588,7 @@
       "compose": {
         "base": "steel-bowl.png",
         "add": "raccoon.png",
-        "views": [
-          "side"
-        ]
+        "views": ["side"]
       }
     },
     {
@@ -649,9 +600,7 @@
       "compose": {
         "base": "easel-sign.png",
         "add": "kitchen.png",
-        "views": [
-          "side"
-        ]
+        "views": ["side"]
       }
     },
     {
@@ -663,19 +612,13 @@
       "compose": {
         "base": "garden-gate.png",
         "add": "gardener.png",
-        "views": [
-          "back"
-        ]
+        "views": ["back"]
       },
       "layout": {
         "columns": 1,
         "rows": 3,
         "size": "1024x1536",
-        "views": [
-          "front",
-          "three-quarter",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "back"]
       }
     },
     {
@@ -687,19 +630,13 @@
       "compose": {
         "base": "shop-sign.png",
         "add": "raccoon.png",
-        "views": [
-          "three-quarter"
-        ]
+        "views": ["three-quarter"]
       },
       "layout": {
         "columns": 1,
         "rows": 3,
         "size": "1024x1536",
-        "views": [
-          "front",
-          "three-quarter",
-          "back"
-        ]
+        "views": ["front", "three-quarter", "back"]
       }
     },
     {
@@ -711,9 +648,7 @@
       "compose": {
         "base": "grill-counter.png",
         "add": "lawn.png",
-        "views": [
-          "three-quarter"
-        ]
+        "views": ["three-quarter"]
       }
     },
     {
@@ -725,9 +660,7 @@
       "compose": {
         "base": "stairs.png",
         "add": "cat.png",
-        "views": [
-          "side"
-        ]
+        "views": ["side"]
       }
     }
   ]

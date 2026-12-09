@@ -48,23 +48,12 @@
     ]
   },
   "character": {
-    "subjects": [
-      "gardener",
-      "owl"
-    ],
+    "subjects": ["gardener", "owl"],
     "styleSent": {
       "without/gardener": [],
       "without/owl": [],
-      "with/gardener": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ],
-      "with/owl": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ]
+      "with/gardener": ["art-1.png", "art-2.png", "art-4.png"],
+      "with/owl": ["art-1.png", "art-2.png", "art-4.png"]
     },
     "without": {
       "candidates": 8,
@@ -201,23 +190,12 @@
     "at": "2026-12-09T19:58:48.310Z"
   },
   "prop": {
-    "subjects": [
-      "lantern",
-      "bucket"
-    ],
+    "subjects": ["lantern", "bucket"],
     "styleSent": {
       "without/lantern": [],
       "without/bucket": [],
-      "with/lantern": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ],
-      "with/bucket": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ]
+      "with/lantern": ["art-1.png", "art-2.png", "art-4.png"],
+      "with/bucket": ["art-1.png", "art-2.png", "art-4.png"]
     },
     "without": {
       "candidates": 8,

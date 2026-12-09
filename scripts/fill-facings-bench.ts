@@ -133,7 +133,9 @@ async function acknowledgeHolds(): Promise<boolean> {
   const fresh = holds.filter((h) => !known.includes(h.id));
   if (
     fresh.length === 0 ||
-    fresh.some((h) => h.reason !== "settle-above-ceiling" || !(h.gapUsd < Math.max(0.01, h.ledgerUsd)))
+    fresh.some(
+      (h) => h.reason !== "settle-above-ceiling" || !(h.gapUsd < Math.max(0.01, h.ledgerUsd)),
+    )
   )
     return false;
   acknowledged.push(...fresh);
