@@ -19,6 +19,7 @@ import {
 } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import type { Reason } from "../types.ts";
+import advisory from "./advisory.json" with { type: "json" };
 import shipped from "./stability.json" with { type: "json" };
 
 /** One QA check as declared in the registry. */
@@ -558,26 +559,19 @@ export function mergeFiltering(...groups: FilteringState[][]): FilteringState[] 
   return [...merged.values()];
 }
 
-/** The heading in docs/decisions.md whose one fenced JSON block lists the advisory checks. */
-export const ADVISORY_HEADING = "## Model-backed checks advisory at 0.1";
-
-/** The check ids in the fenced JSON block under `ADVISORY_HEADING` of docs/decisions.md. */
-export function advisoryList(decisionsMarkdown: string): string[] {
-  const start = decisionsMarkdown.indexOf(`${ADVISORY_HEADING}\n`);
-  if (start < 0) throw new Error(`docs/decisions.md has no "${ADVISORY_HEADING}" section`);
-  const rest = decisionsMarkdown.slice(start + ADVISORY_HEADING.length);
-  const next = rest.search(/\n## /);
-  const section = next < 0 ? rest : rest.slice(0, next);
-  const blocks = [...section.matchAll(/```json\n([\s\S]*?)\n```/g)];
-  if (blocks.length !== 1) {
-    throw new Error(`"${ADVISORY_HEADING}" must hold exactly one fenced JSON block`);
-  }
-  const list: unknown = JSON.parse(blocks[0]![1]!);
-  if (!Array.isArray(list) || !list.every((id) => typeof id === "string")) {
+/** Checks a list of advisory check ids: a JSON array of strings. */
+export function parseAdvisory(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((id) => typeof id === "string")) {
     throw new Error("the advisory list must be a JSON array of check ids");
   }
-  return list;
+  return value;
 }
+
+/**
+ * The model-backed checks advisory at 0.1, shipped in src/qa/advisory.json (docs/decisions.md,
+ * "Model-backed checks advisory at 0.1").
+ */
+export const ADVISORY_CHECKS: readonly string[] = parseAdvisory(advisory);
 
 /**
  * Model-backed checks with neither a qualifying entry on `model` (the core default vision model)

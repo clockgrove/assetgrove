@@ -97,7 +97,7 @@ export interface WrittenQuery {
 
 /**
  * The probability at or above which a judged image counts as relevant to its query: yes is at
- * least as likely as no. Named in docs/decisions.md (Search bars, Relevance judgements).
+ * least as likely as no. Named in docs/decisions.md (Search relevance judgements).
  */
 export const RELEVANT_AT = 0.5;
 

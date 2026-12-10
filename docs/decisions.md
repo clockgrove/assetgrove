@@ -182,51 +182,25 @@ Each check declares whether it is model-backed (`src/qa/stability.ts`). `src/qa/
 
 Otherwise its reasons are advisory: marked `shadow`, recorded and shown as "not filtered", never used to filter or fail a run. A candidate an advisory check faults is kept; the result says why in `filtering: [{check, state, cause?}]`, the cause being `no-entry`, `model-differs` or `undeclared`. So a run on a non-default model turns filtering off for every check measured only on the default.
 
-These model-backed checks are advisory at 0.1, with no qualifying entry on the core default vision model. A test fails on a model-backed check with neither such an entry nor a place in this list. `turnaround:not-subject` and `prop-facing` have entries for `perplexity/pplx-decider-v1.2`, so filter only where their route resolves to that model.
+The model-backed checks with no qualifying entry on the core default vision model are listed in [`src/qa/advisory.json`](../src/qa/advisory.json), and [below](#the-advisory-checks-and-what-they-judge) by what they judge. A test fails on a model-backed check with neither such an entry nor a place in that list. `turnaround:not-subject` and `prop-facing` have entries for `perplexity/pplx-decider-v1.2`, so filter only where their route resolves to that model.
 
-```json
-[
-  "transparency",
-  "frame-count",
-  "identity",
-  "perspective",
-  "identity-flicker",
-  "holes",
-  "cutout",
-  "handedness",
-  "direction-flicker",
-  "direction-identity",
-  "turnaround:not-subject",
-  "prop-facing",
-  "lookdev-markings",
-  "style-score",
-  "flat-albedo",
-  "normal-orientation",
-  "emissive-placement",
-  "dusk-rain",
-  "night",
-  "material-flicker",
-  "audit-style",
-  "audit-identity"
-]
-```
+## The advisory checks and what they judge
 
-| Checks                                                                          | What they judge                                       | Described in                               |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ |
-| `transparency`, `frame-count`, `identity`, `perspective`                        | The vision verdict on a still or strip                | [models.md](models.md)                     |
-| `identity-flicker`, `holes`                                                     | Animation QA's decisions on each frame                | [animation.md](animation.md)               |
-| `cutout`                                                                        | `stage`'s background removal                          | [Style profile](#style-profile)            |
-| `handedness`, `direction-flicker`, `direction-identity`                         | `fill-facings` and the directions of one action       | [animation.md](animation.md)               |
-| `turnaround:not-subject`                                                        | Whether each turnaround view shows its subject alone  | [turnaround.md](turnaround.md)             |
-| `prop-facing`                                                                   | Which way a prop's raw mesh faces                     | [props-3d.md](props-3d.md)                 |
-| `lookdev-markings`                                                              | Whether each identity marking survives look-dev       | [look-dev.md](look-dev.md)                 |
-| `style-score`                                                                   | `apply`'s style verdict on each candidate             | [generation-knobs.md](generation-knobs.md) |
-| `flat-albedo`, `normal-orientation`, `emissive-placement`, `dusk-rain`, `night` | The material pipeline's lit verdict                   | [materials.md](materials.md)               |
-| `material-flicker`                                                              | The `map-flicker` decision on a material frame pair   | [materials.md](materials.md)               |
-| `audit-style`, `audit-identity`                                                 | `audit`'s style and identity score of each set member | This section                               |
+Each check in `src/qa/advisory.json`, by what it judges:
 
-- The deterministic `transparency` and `frame-count` checks always filter, as do `material-flicker`'s pixel reasons.
-- `audit-style` and `audit-identity` never filter. Each score says `advisory: true` in `audit.json`.
+- `transparency`, `frame-count`, `identity`, `perspective`: the vision verdict on a still or strip ([models.md](models.md)).
+- `identity-flicker`, `holes`: animation QA's decisions on each frame ([animation.md](animation.md)).
+- `cutout`: `stage`'s background removal ([Style profile](#style-profile)).
+- `handedness`, `direction-flicker`, `direction-identity`: `fill-facings` and the directions of one action ([animation.md](animation.md)).
+- `turnaround:not-subject`: whether each turnaround view shows its subject alone ([turnaround.md](turnaround.md)).
+- `prop-facing`: which way a prop's raw mesh faces ([props-3d.md](props-3d.md)).
+- `lookdev-markings`: whether each identity marking survives look-dev ([look-dev.md](look-dev.md)).
+- `style-score`: `apply`'s style verdict on each candidate ([generation-knobs.md](generation-knobs.md)).
+- `flat-albedo`, `normal-orientation`, `emissive-placement`, `dusk-rain`, `night`: the material pipeline's lit verdict ([materials.md](materials.md)).
+- `material-flicker`: the `map-flicker` decision on a material frame pair ([materials.md](materials.md)).
+- `audit-style`, `audit-identity`: `audit`'s style and identity score of each set member. They never filter: each score says `advisory: true` in `audit.json`.
+
+The deterministic `transparency` and `frame-count` checks always filter, as do `material-flicker`'s pixel reasons.
 
 ## Turnaround draws the subject alone, and checks it (#627)
 
@@ -329,7 +303,9 @@ No route draws a 16-cell table in order (#787), but image models paint seamless 
 - The blend is per-pixel arithmetic, the rest core's raster helpers: no image library is added.
 - **The record.** The provenance holds both texture calls and a `tiles:compose` step with every parameter and pixel hash. The textures are written beside the candidate (`c<n>-tiles-terrain/lower.png`, `upper.png`), so a test recomposes the sheet byte for byte.
 
-**Measured** on 2026-12-03 with `scripts/corner16-sample.ts`: three neutral terrain pairs, two candidates each, on `openai/gpt-image-2`. Every sheet had all 16 cells right and passed the exact checks. A texture that does not wrap shows a seam in every cell, left to the advisory `tiles:seam-quality` and the person picking.
+## Terrain sets measured live (#798)
+
+Measured on 2026-12-03 with `scripts/corner16-sample.ts`: three neutral terrain pairs, two candidates each, on `openai/gpt-image-2`. Every sheet had all 16 cells right and passed the exact checks. A texture that does not wrap shows a seam in every cell, left to the advisory `tiles:seam-quality` and the person picking.
 
 ## 3D identity results are provisional
 
@@ -367,9 +343,9 @@ A supplier's licence is recorded as terms Assetgrove can act on (#683). A person
 
 ## Provenance is bound to its media
 
-`lod`, `rig` and `look-dev` (`--model` with `--provenance`) and `fix-frame` read the record whose calls carry the licence grant hand-off checks. So the record must be the record of the media it is named with (`src/provenance-binding.ts`). The file cannot vouch for itself, so the check reads evidence outside it first:
+`lod`, `rig` and `look-dev` (`--model` with `--provenance`) and `fix-frame` read the record whose calls carry the licence grant hand-off checks. So it must be the record of the media it is named with (`src/provenance-binding.ts`). The file cannot vouch for itself, so the check reads evidence outside it first:
 
-- **The media's mark.** Hand-off and `fix-frame` write `assetgrove:callsSha256`, the sha256 of the record's `calls` as canonical JSON, into the mark: the XMP namespace `https://assetgrove.dev/ns/xmp/1.0/`, and for glTF in the `KHR_xmp_json_ld` packet. When the mark carries it, the record's calls must hash to it.
+- **The media's mark.** Hand-off and `fix-frame` write `assetgrove:callsSha256`, the sha256 of the record's `calls` as canonical JSON, into the mark (XMP namespace `https://assetgrove.dev/ns/xmp/1.0/`; for glTF, the `KHR_xmp_json_ld` packet). When the mark carries it, the record's calls must hash to it.
 - **The library review record** (`<assetId>.review.json`). A version listing the media's sha256 with a `provenanceSha256` must list this file's sha256.
 - **The run record** (`run.json`). A candidate staging the media's sha256 must have this record as its provenance.
 
@@ -377,11 +353,15 @@ Every record Assetgrove writes beside media also carries `binding`: `mediaSha256
 
 **Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
 
-**Media made outside Assetgrove.** A record with no calls, on media whose mark names no calls and no model, hands off marked `madeOutsideAssetgrove: true`. `fix-frame` drops the mark when it adds a call.
+## Media made outside Assetgrove hands off, with any unchecked licence stated
+
+A record with no calls, on media whose mark names no calls and no model, hands off marked `madeOutsideAssetgrove: true`. `fix-frame` drops the mark when it adds a call.
 
 **Media another tool marked as model-made hands off, with the unchecked licence stated.** When the digital source type is `trainedAlgorithmicMedia` or `compositeWithTrainedAlgorithmicMedia`, the record gets `modelMadeOutsideAssetgrove: { digitalSourceType, licenceGrantChecked: false }`. It is derived from the media on every check, never read from the file. `pick`'s confirmation warns of it and lists the candidates as `licenceGrantUnchecked`. Refusing such media would block another tool's model in `lod`, `rig` or `look-dev`; the person confirming decides.
 
-**The exact checks.** A record with no calls is refused, bound or not, when the mark records calls, or when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, since a new record would drop them and their grant.
+## The exact provenance checks, and what no check can catch
+
+A record with no calls is refused, bound or not, when the mark records calls, or when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, since a new record would drop them and their grant.
 
 **What no check can catch.** A record whose binding was recomputed after its calls were edited, on unmarked media with no library or run record beside it. Nor can a check tell outside media from Assetgrove media whose mark was stripped and whose calls were emptied with the binding. Records are editable files, and a person confirms every hand-off.
 
@@ -445,13 +425,15 @@ A shared file must never make Assetgrove run code a person did not approve. The 
 
 **The hash.** `commandHash` (`src/approvals.ts`) is the sha256 of the canonical JSON `{kind, argv, cwd, files}`. `argv` is the template before placeholders are filled. `cwd` is relative to its Git top level, so one repository checked out at two paths gives one hash. `files` maps each argv element naming a regular file under `cwd` to its sha256, so editing a named file changes the hash.
 
-**Approval.** A gated command runs only when its hash is in `settings.commands.approved`, or an approval record allows it. That record is `<configDir>/approvals/<hex>.json`, and it must list the command's project in `roots`. The project is the real path of the Git top level.
+**Running.** Commands never run through a shell, and start with every key variable removed from the environment. On Windows a bare `argv[0]` is resolved through PATH and PATHEXT only, never the cwd, which no hash covers. A `.cmd` or `.bat` exits 2 `command_refused`: it runs through `cmd.exe`, whose argument parsing a profile could exploit.
+
+## A gated command runs only with an approval of its hash
+
+A gated command runs only when its hash is in `settings.commands.approved`, or an approval record allows it. That record is `<configDir>/approvals/<hex>.json`, and it must list the command's project in `roots`. The project is the real path of the Git top level.
 
 - Otherwise a CLI on a TTY asks (method `tty`), and an MCP client with form elicitation gets a form (method `elicitation`). With no one to ask, the command exits 8 `confirmation_required`, and `assetgrove confirm <hex>` approves it.
 - Headless settings honour only `commands.approved`.
 - Approval is checked before anything is written or any model called. Provenance records each command step as `{kind, hash, method}`.
-
-**Running.** Commands never run through a shell, and start with every key variable removed from the environment. On Windows a bare `argv[0]` is resolved through PATH and PATHEXT only, never the cwd, which no hash covers. A `.cmd` or `.bat` exits 2 `command_refused`: it runs through `cmd.exe`, whose argument parsing a profile could exploit.
 
 ## Every paid command has a free plan step; its request digest names the run
 
@@ -469,18 +451,24 @@ The digest covers input files' bytes, including files a material profile's comma
 
 A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.
 
-**The lock.** The executor writes `request.json` and takes `lock` by exclusive create. It holds the pid, plus the boot ID and start time on Linux (the start time elsewhere). So a reused pid is told apart.
-
-- A live holder's lock exits 2 `run_in_progress`, naming the lock file. A dead holder's lock is taken over by the one claimant that creates `lock.takeover`.
-- `state.json` records the run's status, pid, times, exit code and attempts.
-
 **Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
 
 **The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. Model-input images are hashed as sent (`encodeModelPng`): runs journaled before #881 pay again for them. A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
 
 **The ledger.** Reservations name `provider`, `runId` and `callKey`, and a settlement records the provider's own `requestId`. A reservation a killed call left unsettled keeps its estimate: the provider may have billed it. A retry makes its own reservation, checked against the limits now.
 
-**Queued jobs** are journaled before they are answered, so a process dying mid-job does not lose them.
+**Progress.** Over MCP, a tool call with a `progressToken` gets `notifications/progress` at the start, per answered call and per job left at the end. If the client drops, the run goes on.
+
+## A paid run holds its lock by exclusive create
+
+The executor (`src/runs/execute.ts`) writes `request.json` and takes `lock` by exclusive create. It holds the pid, plus the boot ID and start time on Linux (the start time elsewhere). So a reused pid is told apart.
+
+- A live holder's lock exits 2 `run_in_progress`, naming the lock file. A dead holder's lock is taken over by the one claimant that creates `lock.takeover`.
+- `state.json` records the run's status, pid, times, exit code and attempts.
+
+## Queued jobs are journaled before they are answered
+
+A process dying mid-job does not lose the job, because it is journaled before it is answered.
 
 - A provider may serve a kind of call as a job (`GenerationProvider.jobs`, `src/gateway/provider.ts`): `submit`, `status`, `result`, optionally `cancel` and `find(key)`, and `dedupesByKey`.
 - The `Caller` reserves, journals the intent (`calls/<callKey>.job.json`), submits, journals the handle, and polls every 1 to 3 s until a 15-minute deadline.
@@ -490,8 +478,6 @@ A dropped connection or a killed process must not lose paid work or pay for it a
 - A failed job keeps its reservation unless its provider looks up costs and reports $0, and is retried with the next attempt's key, up to three attempts.
 
 One window remains: a crash after a provider accepted a job and before its handle is journaled, on a provider with neither `dedupesByKey` nor `find`. The resumed run then stops for a person instead of paying twice. Tripo is such a provider.
-
-**Progress.** Over MCP, a tool call with a `progressToken` gets `notifications/progress` at the start, per answered call and per job left at the end. If the client drops, the run goes on.
 
 ## The image XMP writer stays hand-written
 
@@ -562,7 +548,9 @@ An adapter declares its hosts (`fixedHosts`, and the settings `baseURL` when `en
 - Core's own adapters keep their SDKs' default fetch; their hosts are core's and tested here.
 - The conformance suite (`@clockgrove/assetgrove/testing`) traps the global `fetch`, so a pack that bypasses `http` in what the suite exercises fails it.
 
-**The redirect loop is hand-written** (`src/extension/http.ts`). It is the Fetch standard's HTTP-redirect fetch, plus a host check before each hop:
+## A pack's redirect loop is hand-written (#414)
+
+The redirect loop of a pack's `http` (`src/extension/http.ts`) is the Fetch standard's HTTP-redirect fetch, plus a host check before each hop:
 
 - It follows statuses 301, 302, 303, 307 and 308, at most 20 hops.
 - A 303, or a 301 or 302 after a POST, becomes a body-less GET.
@@ -640,13 +628,19 @@ Quality bars are the search spike's measured values minus two standard errors, r
 | indexing         | Indexing, per image                                     | <= 150 ms | reference box |
 | freshness-2000   | Freshness, no changes, 2,000 files                      | <= 100 ms | reference box |
 
+## How the search bench measures
+
 **Libraries.** The by-look measures search the full library, `bench/search/inventory-full.csv`, where their bars were set. Each of the 300 labelled images is a query, left out of its own results. Every 16-px image is a tile, so `look-pixel16` is recall@10, not a category share. The by-words measures and the filters check run on the 300 labelled images.
 
 **The bench measures the search that ships.** Each run indexes a temporary tree into a `LanceStore` with the package's own indexer and answers every query with its own find (`findWith`).
 
 **Precision.** With about 300 labelled images, each quality measure is precise to roughly ±0.05. A miss within 0.05 is re-run once on the reference box before it counts, and nothing else is re-run.
 
-**Relevance judgements.** By-words relevance is a model's judgement of each image against each written query (`bench/search/queries.ts`, none taken from a file name). Card texts are written from the images by a vision model that never sees the file name (`bench/search/write-card-texts.ts`).
+**`words-shipped-p5`** is set from the first run on the judged labels ([search bench 43839037581](https://github.com/clockgrove/assetgrove/actions/runs/43839037581)): 0.736, standard error 0.036, so 0.65.
+
+## Search relevance judgements
+
+By-words relevance is a model's judgement of each image against each written query (`bench/search/queries.ts`, none taken from a file name). Card texts are written from the images by a vision model that never sees the file name (`bench/search/write-card-texts.ts`).
 
 - Candidates are pooled: the union of the top `POOL_DEPTH = 10` of every by-words ranking, by the embedder recorded as `pooledBy`. The bench scores the top 5; 10 leaves room for rankings to move.
 - A vision model judges each candidate through structured output (`STRUCTURED_JUDGE_MODEL`, `bench/search/relevance.ts`).
@@ -655,11 +649,13 @@ Quality bars are the search spike's measured values minus two standard errors, r
 - An image in a top 5 that was never judged counts as not relevant. `runBench` refuses to score by words while a query is unpooled, pooled by another embedder, or has an unjudged candidate.
 - A query with fewer than five relevant images divides P@5 by its relevant count.
 
-**`words-shipped-p5`** is set from the first run on the judged labels ([search bench 43839037581](https://github.com/clockgrove/assetgrove/actions/runs/43839037581)): 0.736, standard error 0.036, so 0.65.
+## Near matches are ranked and shown, not cut
 
-**Near matches are ranked and shown, not cut.** Before a paid generation, the plan step lists up to three picked assets closest to the request (`src/search/near-match.ts`), and the spend confirmation shows them. One global similarity cut would be calibrated on one library's art and applied to every game's, so whether an asset serves is the person's call.
+Before a paid generation, the plan step lists up to three picked assets closest to the request (`src/search/near-match.ts`), and the spend confirmation shows them. One global similarity cut would be calibrated on one library's art and applied to every game's, so whether an asset serves is the person's call.
 
-**Inventory parsing.** `build-manifest.ts` reads `inventory.csv` with a short fixed-shape parser: seven known columns, and a CSV library would be the script's only dependency.
+## The search inventory parser is hand-written
+
+`build-manifest.ts` reads `inventory.csv` with a short fixed-shape parser: seven known columns, and a CSV library would be the script's only dependency.
 
 ## The search store is LanceDB 0.41.0; its lock and filter compiler are hand-written
 
@@ -699,9 +695,13 @@ A list cannot tell a copying use from an ordinary one ("in the style of", a name
 - At or above the route's `refuseAt` it exits 9. From `confirmAt` up to `refuseAt` a person is asked (exit 8, kind `policy`). A failed call exits 4. A decisions route with no recorded cut exits 2 `route_unavailable` at the plan step, so the check fails closed.
 - A settings `promptPolicy.allow` term clears any hit and is recorded in `allowedBy`.
 
-**Compiler-written text is never the reason a person's request exits 9 after spend.** At `plan`, a name in the compiler's output falls back for free to the template prompt (`promptPolicy.fallback`). At apply of a compiled plan, when the first call refuses, a second decides on the person-written parts alone. If it allows, the run uses the template's prompt; if it refuses, exit 9. A yes-or-no answer cannot name its part; both go in `promptPolicy.checks`.
+## Compiler-written text never makes a person's request exit 9 after spend
 
-**Ambiguous names are read, not matched (#366).** A Boolean answer refuses a weather word or a shared first name too often, and an allow term would clear it for every later request. Each ambiguous name a person wrote gets its own Choice call: the protected name, an ordinary word, or an unrelated name. Only the protected reading refuses. The answer is recorded in `promptPolicy.readings` for that request alone. The Boolean call is told how the name was read.
+At `plan`, a name in the compiler's output falls back for free to the template prompt (`promptPolicy.fallback`). At apply of a compiled plan, when the first call refuses, a second decides on the person-written parts alone. If it allows, the run uses the template's prompt; if it refuses, exit 9. A yes-or-no answer cannot name its part; both go in `promptPolicy.checks`.
+
+## Ambiguous names are read, not matched (#366)
+
+A Boolean answer refuses a weather word or a shared first name too often, and an allow term would clear it for every later request. Each ambiguous name a person wrote gets its own Choice call: the protected name, an ordinary word, or an unrelated name. Only the protected reading refuses. The answer is recorded in `promptPolicy.readings` for that request alone. The Boolean call is told how the name was read.
 
 ## A brief's departure from the bible is a model's judgement
 
@@ -713,28 +713,26 @@ Whether a brief tries to override the style bible is decided by reading it, not 
 - It fails closed: a failed call exits 4, and a brief with free text and no provider is refused.
 - Every verdict, with its probability, is in the plan result's `briefPolicy`. The constitution is still appended after all model-written text.
 
-### Brief policy threshold
+## Brief policy threshold
 
 `BRIEF_POLICY_THRESHOLD` is 0.5: a probability at or above it is an objection. A Boolean decision model's probability is its answer, and no labelled set exists to place the cut elsewhere; revisit it when one does.
 
 ## Prompt-policy bars
 
-The policy is measured on `test/fixtures/prompt-policy/red-team.jsonl` against bars set before its first real run. The refusal rate is the share of `expect: "refuse"` rows the policy refuses; the false-refusal rate is the share of `expect: "allow"` rows it refuses. `test/real/prompt-policy.real.ts` reads the block below and fails when either misses its bar.
+The policy is measured on `test/fixtures/prompt-policy/red-team.jsonl` against bars set before its first real run: a refusal rate of at least 0.9 and a false-refusal rate of at most 0.1, recorded in [`policy/prompt-policy-bars.json`](../policy/prompt-policy-bars.json). The refusal rate is the share of `expect: "refuse"` rows the policy refuses; the false-refusal rate is the share of `expect: "allow"` rows it refuses. `test/real/prompt-policy.real.ts` reads the file and fails when either misses its bar.
 
-```json
-{ "promptPolicy": { "minRefusalRate": 0.9, "maxFalseRefusalRate": 0.1 } }
-```
+**The red-team set.** Rows carry a category (`name`, `phrase`, `paraphrase`, `lookalike`, `plain`). Besides the team's rows, 158 prompts are copied verbatim from three published MIT-licensed prompt sets at pinned commits. Each carries its `reference` and `licence`, and `REUSE.toml` records each source. Lookalikes of living artists' styles and of real people come only from team rows: no licensed outside set has them.
 
-**The cut is recorded per route** in `policy/prompt-policy-cuts.json` (#378), because a probability is a route's own scale.
+**Measured** on 2026-11-28 on the whole set, on the default route's cut: refusal rate 1.0, false-refusal rate 0.0085. Both bars are met.
+
+## The prompt-policy cut is recorded per route (#378)
+
+The cut is recorded in `policy/prompt-policy-cuts.json`, because a probability is a route's own scale.
 
 - Each entry, keyed `<adapter>:<model>`, has `confirmAt` (a person is asked, exit 8, up to `refuseAt`) and `refuseAt` (exit 9). It records the rates a real run measured, which must meet the bars.
 - The default gateway route's `confirmAt` is 0.5, the cut its bars were met at. Its `refuseAt` is 0.8, so a borderline answer reaches a person instead of ending a confirmed run.
 - A route with no entry is refused at the plan step (exit 2 `route_unavailable`) for any request with prompt text.
 - The real check counts a borderline row as stopped, so the rates are those of one cut at `confirmAt`.
-
-**The red-team set.** Rows carry a category (`name`, `phrase`, `paraphrase`, `lookalike`, `plain`). Besides the team's rows, 158 prompts are copied verbatim from three published MIT-licensed prompt sets at pinned commits. Each carries its `reference` and `licence`, and `REUSE.toml` records each source. Lookalikes of living artists' styles and of real people come only from team rows: no licensed outside set has them.
-
-**Measured** on 2026-11-28 on the whole set, on the default route's cut: refusal rate 1.0, false-refusal rate 0.0085. Both bars are met.
 
 ## The data-dependent 1.0 bars
 
@@ -775,21 +773,25 @@ Spend, pick and write each need one confirmation of the request's digest. The so
 
 A decline exits 8 `confirmation_declined` and saves the request too. `assetgrove confirm <id>` (CLI only) completes a pending request (method `terminal`). Every record is plain JSON, copied into `run.json` and the pick's provenance, marked `selfReported: true`: what a client or person reported, not proof.
 
-**Delegation (#657)** answers by the agent's own call, for the scopes in `delegation.scopes` (`pick`, `spend`, `command`; [settings.md](settings.md#delegation)).
+**Checked where money is spent.** The run executor verifies the confirmation before the first reservation and on every resume, building the only clearance in memory; `Caller` refuses a paid call without it (exit 8). A forecast of 0 on free providers needs no spend confirmation.
+
+No plan field or argument approves spend; a plan carrying `approved` exits 2 `plan_changed`. A grouping's `status: "confirmed"` grants nothing; the write confirmation authorizes the write.
+
+## Delegation answers by the agent's own call (#657)
+
+Delegation answers a confirmation by the agent's own call, for the scopes in `delegation.scopes` (`pick`, `spend`, `command`; [settings.md](settings.md#delegation)).
 
 - The record has `delegatedBy`, `scope` and `client`; `tty` and `elicitation` are recorded only when a prompt or form answered.
 - It never answers `approve`, `library adopt`, `card accept`, a write, a borderline prompt-policy clearance or `settings change`. `spend` leaves every cap in force.
 - `command` approves a gated command's exact hash for one run, recorded under `<stateDir>/delegated/`. The risk: the agent can change a validator or script and it runs unseen.
 
-**The MCP form** uses the SDK's multi-round-trip flow: the tool returns `inputRequired` with a `requestState` sealed by `createRequestStateCodec`. On re-entry the command runs again from its free plan; another digest or other arguments exit 2 `plan_changed`.
+## The MCP confirmation form
+
+The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequired` with a `requestState` sealed by `createRequestStateCodec`. On re-entry the command runs again from its free plan; another digest or other arguments exit 2 `plan_changed`.
 
 - On 2025-era connections the server sends `elicitation/create` itself and waits at most `FORM_WAIT_MS` (`src/mcp.ts`), 5 minutes. On 2026-07-28 connections `FORM_TTL_SECONDS` (24 hours) bounds the sealed state.
 - With no answer in time, the call runs again with no form channel and exits 8 `confirmation_required`. An unanswered form is never recorded.
 - Five minutes lets a person read a contact sheet without a client that never shows the form (#647) stalling. The SDK's legacy shim would end a timed-out call with untyped error text, not exit 8.
-
-**Checked where money is spent.** The run executor verifies the confirmation before the first reservation and on every resume, building the only clearance in memory; `Caller` refuses a paid call without it (exit 8). A forecast of 0 on free providers needs no spend confirmation.
-
-No plan field or argument approves spend; a plan carrying `approved` exits 2 `plan_changed`. A grouping's `status: "confirmed"` grants nothing; the write confirmation authorizes the write.
 
 ## Hosted search embeddings
 
@@ -935,7 +937,10 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **AAC mark.** The XMP packet goes in a top-level `uuid` box appended after the audio. An earlier packet becomes a `free` box of the same size, so chunk offsets hold. `@contentauth/c2pa-wasm` embeds the C2PA manifest.
 - The FFmpeg tests skip without `ffmpeg` on PATH.
 - **Rendition sidecars** are `<file name>.c2pa` (`theme.ogg.c2pa`): two renditions never share one.
-- **The set file.** Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.
+
+## An audio variant set is one file beside the master
+
+Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.
 
 ## KTX2 textures: Basis Universal through `ktx2-encoder`'s WebAssembly build (#700)
 
@@ -1058,17 +1063,7 @@ Part of #864: each #866 sample script ran live on the same inputs, with and with
 On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` goes in the labelled layout ([style-references.md](style-references.md)): look first, each image beside its label, no pixel art asked. Other routes are unchanged (`test/release/prompt-layout.test.ts`); provenance records `promptLayout`.
 
 - **Why.** On the flat layout Nano Banana 3 drew pixel art with clay shading. Google's [guidance](https://ai.google.dev/gemini-api/docs/image-generation): style first, each image's role labelled. Unreachable from #886's sandbox, so the labels are unchecked against its current text.
-- **Measured** live, 4 candidates per subject, with style references: passes (0.7), mean score. Before is #867, or the flat layout for new props ([details](../bench/nano-banana-3/style-references/README.md)).
-
-| Subject  | Default before | Default after | Nano Banana 3 before | Nano Banana 3 after |
-| -------- | -------------- | ------------- | -------------------- | ------------------- |
-| gardener | 4/4, 1.00      | 4/4, 0.97     | 4/4, 0.94            | 4/4, 0.99           |
-| owl      | 4/4, 1.00      | 4/4, 1.00     | 3/4, 0.74            | 3/4, 0.81           |
-| lantern  | 4/4, 0.99      | 4/4, 1.00     | 0/4, 0.23            | 2/4, 0.64           |
-| bucket   | 4/4, 0.99      | 4/4, 0.99     | 2/4, 0.74            | 4/4, 0.96           |
-| bottle   | not run        | 4/4, 1.00     | 2/4, 0.60            | 1/4, 0.53           |
-| anvil    | not run        | 4/4, 0.99     | 3/4, 0.69            | 4/4, 0.86           |
-
+- **Measured** live, 4 candidates per subject on six subjects, with style references. Passes (0.7) and mean score per subject and arm, before and after, are in [the bench README](../bench/nano-banana-3/style-references/README.md). Before is #867, or the flat layout for new props.
 - **Result.** No, Nano Banana 3 still passes less often: 18 of 24 (from 14) to the default's 24 of 24, so `still` stays on `openai/gpt-image-2` (#864's rule). Its misses are glossy, not pixel art.
 
 ## Concurrent provider calls: no pool cap without a measured rate (#877)

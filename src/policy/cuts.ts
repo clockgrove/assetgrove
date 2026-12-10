@@ -24,8 +24,32 @@ export const PROMPT_POLICY_CUTS_PATH: string = fileURLToPath(
   new URL("../../policy/prompt-policy-cuts.json", import.meta.url),
 );
 
-/** The bars a settings cut's measured rates must meet (docs/decisions.md "Prompt-policy bars"). */
-export const PROMPT_POLICY_BAR_RATES = { minRefusalRate: 0.9, maxFalseRefusalRate: 0.1 } as const;
+/** The bars' path: `policy/prompt-policy-bars.json` at the package root (src/ and dist/ alike). */
+export const PROMPT_POLICY_BARS_PATH: string = fileURLToPath(
+  new URL("../../policy/prompt-policy-bars.json", import.meta.url),
+);
+
+/** The rates a cut must be measured at: a refusal rate at least, a false-refusal rate at most. */
+export interface PromptPolicyBars {
+  minRefusalRate: number;
+  maxFalseRefusalRate: number;
+}
+
+/** Reads and checks a bars file, format `assetgrove-prompt-policy-bars/1`. */
+export function readPromptPolicyBars(path: string = PROMPT_POLICY_BARS_PATH): PromptPolicyBars {
+  const file = JSON.parse(readFileSync(path, "utf8")) as Partial<PromptPolicyBars> & {
+    format?: unknown;
+  };
+  const rate = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1;
+  if (file?.format !== "assetgrove-prompt-policy-bars/1")
+    throw new Error(`${path}: format must be "assetgrove-prompt-policy-bars/1"`);
+  if (!rate(file.minRefusalRate) || !rate(file.maxFalseRefusalRate))
+    throw new Error(`${path}: minRefusalRate and maxFalseRefusalRate must be rates from 0 to 1`);
+  return { minRefusalRate: file.minRefusalRate, maxFalseRefusalRate: file.maxFalseRefusalRate };
+}
+
+/** The bars a cut's measured rates must meet (docs/decisions.md "Prompt-policy bars"). */
+export const PROMPT_POLICY_BAR_RATES: Readonly<PromptPolicyBars> = readPromptPolicyBars();
 
 /** A cut the developer measured on their own route, with the rates it was measured at. */
 export interface MeasuredPromptPolicyCut extends PromptPolicyCut {

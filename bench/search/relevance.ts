@@ -186,7 +186,7 @@ export function gatewayJudge(
 /**
  * Any vision model the gateway serves, asked the same typed question through structured output
  * (core's `decideStructured`). The gateway's decision models were tried first and did not pass the
- * spot-check on this library's small sprites (docs/decisions.md, Relevance judgements), so the
+ * spot-check on this library's small sprites (docs/decisions.md, "Search relevance judgements"), so the
  * committed judgements come from a model that reads the image well.
  */
 export function structuredJudge(
