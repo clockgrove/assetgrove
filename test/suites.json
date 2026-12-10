@@ -227,6 +227,7 @@
   { "file": "test/release/model3d-facing.test.ts", "suite": "release" },
   { "file": "test/release/pick-current-profile.test.ts", "suite": "release" },
   { "file": "test/release/prop-3d-facing.test.ts", "suite": "release" },
+  { "file": "test/release/prompt-layout.test.ts", "suite": "release" },
   { "file": "test/release/model3d-qa.test.ts", "suite": "release" },
   { "file": "test/release/model3d-render.test.ts", "suite": "release" },
   { "file": "test/release/names.test.ts", "suite": "release" },

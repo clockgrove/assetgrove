@@ -1,0 +1,135 @@
+{
+  "openai/gpt-image-2": [
+    {
+      "model": "openai/gpt-image-2",
+      "prompt": "Game sprite for the style bible version synthetic-1.\nSubject: fern, a grey adult fox with a dark mask.\nKey pose for the \"idle\" animation.\nIt will be scaled to a 32x32 px frame, so keep the silhouette readable.\nReference images, in order: character sheet, turnaround, perspective sample, palette swatch. Match the subject's identity to the subject references and the camera angle to the perspective sample.\nPalette, use only these colours: #26242c, #5f6470, #8d939e, #c4c9d2.\nMood: quiet, storybook realism.\nReference image 5 is the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.",
+      "references": [
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:431c0d55c0f4ecbbe15191bfa0d637b3c22708e20637eca73b245411acd20afb"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bc48054b4c1637a19b7eaa0fc4537257a80528cda72b16066e662689d46079b7"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c8ab6da66c5a9a6bf9b7420dbff2ae73188b68dfdbb0ec1ac949e6c0beddf970"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c21c6caf2f8a7d1dd60c5dfe8cc80cdcd2b579a2480da22c6464af4ada4153ff"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bca940033ee9ccafed7ddc3175f21c3ee25eaa88aa6aa168fb4a94bab71b029f"
+        }
+      ],
+      "size": "1024x1024"
+    },
+    {
+      "model": "openai/gpt-image-2",
+      "prompt": "Edit this key pose into frame 1 of 6 of the \"shelter\" animation loop.\nSubject: fern, a grey adult fox with a dark mask.\nKeep the same character, proportions, colours, camera angle, scale and background; change only the pose for this point in the motion.\nPalette, use only these colours: #26242c, #5f6470, #8d939e, #c4c9d2.\nMood: quiet, storybook realism.",
+      "references": [
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:7182973e6a4b7e63515b384a0bfb80cab5083244197c633b8f7fd5291e33094e"
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-image-2",
+      "prompt": "Animation contact sheet for the style bible version synthetic-1.\nSubject: fern, a grey adult fox with a dark mask.\nDraw one complete \"walk\" animation cycle of 6 frames, as a sprite sheet of 3 columns and 2 rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.\nThe same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.\nMotion: a walk cycle: two contacts and two passing poses, feet on the ground line. Beats, in order: contact-a from the first frame, then passing-a about 25% through, then contact-b about 50% through, then passing-b about 75% through.\nThe cycle loops: the last frame leads straight back into the first.\nEach frame will be scaled to a 32x32 px game frame, so keep the silhouette readable.\nReference images, in order: character sheet, turnaround, perspective sample, palette swatch. Match the identity to the subject references and the camera angle to the perspective sample.\nPalette: #26242c, #5f6470, #8d939e, #c4c9d2.\nPaint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.\nMood: quiet, storybook realism.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nReference image 5 is the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.",
+      "references": [
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:431c0d55c0f4ecbbe15191bfa0d637b3c22708e20637eca73b245411acd20afb"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bc48054b4c1637a19b7eaa0fc4537257a80528cda72b16066e662689d46079b7"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c8ab6da66c5a9a6bf9b7420dbff2ae73188b68dfdbb0ec1ac949e6c0beddf970"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c21c6caf2f8a7d1dd60c5dfe8cc80cdcd2b579a2480da22c6464af4ada4153ff"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bca940033ee9ccafed7ddc3175f21c3ee25eaa88aa6aa168fb4a94bab71b029f"
+        }
+      ],
+      "size": "1536x1024"
+    }
+  ],
+  "default": [
+    {
+      "model": "openai/gpt-image-2",
+      "prompt": "Game sprite for the style bible version synthetic-1.\nSubject: fern, a grey adult fox with a dark mask.\nKey pose for the \"idle\" animation.\nIt will be scaled to a 32x32 px frame, so keep the silhouette readable.\nReference images, in order: character sheet, turnaround, perspective sample, palette swatch. Match the subject's identity to the subject references and the camera angle to the perspective sample.\nPalette, use only these colours: #26242c, #5f6470, #8d939e, #c4c9d2.\nMood: quiet, storybook realism.\nReference image 5 is the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.",
+      "references": [
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:431c0d55c0f4ecbbe15191bfa0d637b3c22708e20637eca73b245411acd20afb"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bc48054b4c1637a19b7eaa0fc4537257a80528cda72b16066e662689d46079b7"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c8ab6da66c5a9a6bf9b7420dbff2ae73188b68dfdbb0ec1ac949e6c0beddf970"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c21c6caf2f8a7d1dd60c5dfe8cc80cdcd2b579a2480da22c6464af4ada4153ff"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bca940033ee9ccafed7ddc3175f21c3ee25eaa88aa6aa168fb4a94bab71b029f"
+        }
+      ],
+      "size": "1024x1024"
+    },
+    {
+      "model": "bfl/flux-kontext-pro",
+      "prompt": "Edit this key pose into frame 1 of 6 of the \"shelter\" animation loop.\nSubject: fern, a grey adult fox with a dark mask.\nKeep the same character, proportions, colours, camera angle, scale and background; change only the pose for this point in the motion.\nPalette, use only these colours: #26242c, #5f6470, #8d939e, #c4c9d2.\nMood: quiet, storybook realism.",
+      "references": [
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:7182973e6a4b7e63515b384a0bfb80cab5083244197c633b8f7fd5291e33094e"
+        }
+      ],
+      "seed": 9
+    },
+    {
+      "model": "openai/gpt-image-2",
+      "prompt": "Animation contact sheet for the style bible version synthetic-1.\nSubject: fern, a grey adult fox with a dark mask.\nDraw one complete \"walk\" animation cycle of 6 frames, as a sprite sheet of 3 columns and 2 rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.\nThe same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.\nMotion: a walk cycle: two contacts and two passing poses, feet on the ground line. Beats, in order: contact-a from the first frame, then passing-a about 25% through, then contact-b about 50% through, then passing-b about 75% through.\nThe cycle loops: the last frame leads straight back into the first.\nEach frame will be scaled to a 32x32 px game frame, so keep the silhouette readable.\nReference images, in order: character sheet, turnaround, perspective sample, palette swatch. Match the identity to the subject references and the camera angle to the perspective sample.\nPalette: #26242c, #5f6470, #8d939e, #c4c9d2.\nPaint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.\nMood: quiet, storybook realism.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nReference image 5 is the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.",
+      "references": [
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:431c0d55c0f4ecbbe15191bfa0d637b3c22708e20637eca73b245411acd20afb"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bc48054b4c1637a19b7eaa0fc4537257a80528cda72b16066e662689d46079b7"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c8ab6da66c5a9a6bf9b7420dbff2ae73188b68dfdbb0ec1ac949e6c0beddf970"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:c21c6caf2f8a7d1dd60c5dfe8cc80cdcd2b579a2480da22c6464af4ada4153ff"
+        },
+        {
+          "mediaType": "image/png",
+          "bytes": "sha256:bca940033ee9ccafed7ddc3175f21c3ee25eaa88aa6aa168fb4a94bab71b029f"
+        }
+      ],
+      "size": "1536x1024"
+    }
+  ]
+}
