@@ -18,8 +18,9 @@
  * `node scripts/pixel-grid-sample.ts measure <out> [frame]` runs `stage`'s post-process under
  * `style.rendering: "pixel"` on every image in `<out>`, at a square frame of `frame` px (default
  * 64), without and with `regrid`, and prints one line per image (its model, cost and time, file
- * sha256, the grid found or why none was, both verdicts) and the pass rate both ways per model,
- * with the cost per passing candidate.
+ * sha256, the grid found or why none was, both verdicts, and whether the art missed the frame's
+ * size) and the pass rate of `pixel-grid` and `pixel-fit` together both ways per model, the size
+ * misses after `regrid` (#872), and the cost per passing candidate.
  *
  * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  * `ASSETGROVE_REAL_LEDGER` overrides the ledger directory.
@@ -28,7 +29,13 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decodeImage } from "../src/image/raster.ts";
-import { pixelGridReason, STAGE_BACKGROUND_TOLERANCE, styleFrames } from "../src/postprocess.ts";
+import {
+  pixelFitReason,
+  pixelGridReason,
+  STAGE_BACKGROUND_TOLERANCE,
+  styleFrames,
+} from "../src/postprocess.ts";
+import type { PixelGridOutcome } from "../src/postprocess.ts";
 import { loadReference, sha256 } from "../src/request.ts";
 import type { Routes } from "../src/routes.ts";
 import { resolveStyle } from "../src/style.ts";
@@ -150,7 +157,12 @@ async function measure(out: string, side: number): Promise<void> {
   const anchor = { x: FRAME.width / 2, y: FRAME.height - 1 };
   const files = (await readdir(out)).filter((f) => f.endsWith(".png")).sort();
   const calls = await readCalls(out);
-  const arms = new Map<string, { n: number; before: number; after: number; costUsd: number }>();
+  const arms = new Map<
+    string,
+    { n: number; before: number; after: number; sizeMisses: number; costUsd: number }
+  >();
+  const verdict = (o: PixelGridOutcome | undefined) =>
+    o && { grid: pixelGridReason(o), fit: pixelFitReason(o) };
   for (const file of files) {
     const bytes = new Uint8Array(await readFile(join(out, file)));
     const raster = decodeImage(bytes);
@@ -164,16 +176,18 @@ async function measure(out: string, side: number): Promise<void> {
       });
     const without = run(false);
     const withGrid = run(true);
-    const b = without?.grid ? pixelGridReason(without.grid) : undefined;
-    const a = withGrid?.grid ? pixelGridReason(withGrid.grid) : undefined;
+    const b = verdict(without?.grid);
+    const a = verdict(withGrid?.grid);
+    const passed = (v: typeof a) => v !== undefined && v.grid.passed && v.fit.passed;
     const call = calls[file];
     const model = call?.model ?? "unrecorded";
-    const arm = arms.get(model) ?? { n: 0, before: 0, after: 0, costUsd: 0 };
+    const arm = arms.get(model) ?? { n: 0, before: 0, after: 0, sizeMisses: 0, costUsd: 0 };
     arms.set(model, arm);
     arm.n++;
     arm.costUsd += call?.costUsd ?? 0;
-    if (b?.passed) arm.before++;
-    if (a?.passed) arm.after++;
+    if (passed(b)) arm.before++;
+    if (passed(a)) arm.after++;
+    if (a && !a.fit.passed) arm.sizeMisses++;
     const found = withGrid?.grid?.frames[0];
     console.log(
       JSON.stringify({
@@ -183,16 +197,24 @@ async function measure(out: string, side: number): Promise<void> {
         sha256: sha256(bytes),
         size: `${raster.width}x${raster.height}`,
         grid: found?.grid ?? found?.reason ?? "no subject",
-        before: b?.passed ?? false,
-        after: a?.passed ?? false,
-        ...(a && !a.passed && { why: a.reason }),
+        before: passed(b),
+        after: passed(a),
+        sizeMiss: a !== undefined && !a.fit.passed,
+        ...(a &&
+          !passed(a) && {
+            why: [a.grid, a.fit]
+              .filter((r) => !r.passed)
+              .map((r) => r.reason)
+              .join("; "),
+          }),
       }),
     );
   }
   for (const [model, arm] of arms) {
     const perPass = arm.after > 0 ? `$${(arm.costUsd / arm.after).toFixed(4)}` : "none";
     console.log(
-      `${model}: pixel-grid pass rate before ${arm.before}/${arm.n}, after ${arm.after}/${arm.n}; ` +
+      `${model}: pixel-grid and pixel-fit pass rate before ${arm.before}/${arm.n}, after ${arm.after}/${arm.n} ` +
+        `(${arm.sizeMisses} size misses after); ` +
         `$${arm.costUsd.toFixed(4)} spent, ${perPass} per passing candidate`,
     );
   }

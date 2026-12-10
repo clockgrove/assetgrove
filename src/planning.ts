@@ -34,7 +34,7 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
 import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng } from "./image/raster.ts";
-import { fringeFrames, pixelGridReason, styleFrames } from "./postprocess.ts";
+import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { thresholdsFor } from "./animation/templates.ts";
@@ -1638,7 +1638,7 @@ export async function applyPlan(
           y: frameSize.height - 1,
         },
         style,
-        // Pixel rendering (#823): regrid each frame and judge the strip with pixel-grid, as stage.
+        // Pixel rendering (#823): regrid each frame; pixel-grid and pixel-fit judge it, as stage.
         ...(pixelRendering(prepared.profile.style) && { pixel: {} }),
       });
       if (!styled) {
@@ -1818,7 +1818,7 @@ export async function applyPlan(
           styleReason,
           ...haloReasons,
           ...identityReasons,
-          ...(styled.grid ? [pixelGridReason(styled.grid)] : []),
+          ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
         ],
         fields: {
           review: "pending",

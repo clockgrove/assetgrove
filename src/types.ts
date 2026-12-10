@@ -211,7 +211,7 @@ export interface StyleProfile {
   /**
    * How the world is drawn, as the bible's `axes.rendering`. `pixel` has `stage` recover each image
    * candidate's art-pixel grid (`regrid`), place the art one art pixel per frame pixel and run the
-   * `pixel-grid` check (docs/target-profile.md); the other values change nothing.
+   * `pixel-grid` and `pixel-fit` checks (docs/target-profile.md); the other values change nothing.
    */
   rendering?: "painterly" | "naturalistic" | "flat-cartoon" | "pixel" | "stylised-3d";
 }
