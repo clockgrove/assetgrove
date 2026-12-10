@@ -28,6 +28,7 @@ import {
   turnaroundLayout,
   turnaroundPrompt,
 } from "../../src/turnaround.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const CELL = 96;
@@ -539,4 +540,41 @@ test("the not-subject check's stability entry names the committed labelled set's
   assert.ok(entry);
   const set = await readFile(new URL("../fixtures/turnaround-subject/set.json", import.meta.url));
   assert.equal(entry.labelledSetSha256, createHash("sha256").update(set).digest("hex"));
+});
+
+test("candidates and their view decisions run at once, and the record is a serial run's", async () => {
+  const { doc, photoPath, provider, runDir, world } = await arrange();
+  const sheets = overlapPeak(provider, "generateImage");
+  const decisions = overlapPeak(provider, "decide");
+  const record = await runTurnaround({
+    subject: "fern",
+    photos: await loadPhotos([photoPath]),
+    bible: styleBibleOf(doc),
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider,
+    capUsd: 1,
+    runDir,
+    candidates: 3,
+  });
+  assert.ok(sheets.peak > 1 && decisions.peak > 1);
+  assert.deepEqual(
+    record.candidates.map((c) => c.id),
+    ["c1", "c2", "c3"],
+  );
+  for (const c of record.candidates) {
+    const [sheet, ...views] = c.calls;
+    assert.equal(sheet?.operation, "turnaround");
+    assert.ok(views.every((r) => r.operation === "turnaround-subject"));
+    assert.deepEqual(
+      views.map((r) => TURNAROUND_VIEWS.findIndex((v) => r.prompt.includes(`the ${v} view`))),
+      [0, 1, 2, 3],
+    );
+    assert.equal(
+      c.costUsd,
+      c.calls.reduce((sum, r) => sum + r.costUsd, 0),
+    );
+  }
 });

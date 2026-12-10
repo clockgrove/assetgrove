@@ -14,7 +14,7 @@ import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
 import { biblePalette, loadBible, serializeBible } from "./bible.ts";
 import { Budget } from "./budget.ts";
-import { Caller, collectCalls } from "./calls.ts";
+import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
@@ -359,32 +359,30 @@ export async function judgeSubject(
   },
 ): Promise<Reason> {
   const views = options.views ?? TURNAROUND_VIEWS;
-  const failures: string[] = [];
-  for (const [i, view] of views.entries()) {
-    const cell = options.cells[view];
-    if (!cell) {
-      failures.push(`the ${view} view could not be judged: its cell is missing`);
-      continue;
-    }
-    try {
-      const { result } = await call.decide(
-        TURNAROUND_SUBJECT_OPERATION,
-        notSubjectPrompt(options.subject, options.description, view),
-        [pngReference(cell, `turnaround ${view} view`, `view-${i + 1}-${view}.png`)],
-        notSubjectQuestion(view),
-      );
-      if (result.answer.type !== "choice")
-        throw new ProviderError("the turnaround subject decision gave no choice");
-      const answer = result.answer.choice;
-      if (answer !== "alone")
-        failures.push(
-          `the ${view} view shows ${ELSE_SHOWN[answer as keyof typeof ELSE_SHOWN] ?? answer} besides ${options.subject}`,
+  const decided = await concurrentCalls(
+    views.map((view, i) => async (): Promise<string | undefined> => {
+      const cell = options.cells[view];
+      if (!cell) return `the ${view} view could not be judged: its cell is missing`;
+      try {
+        const { result } = await call.decide(
+          TURNAROUND_SUBJECT_OPERATION,
+          notSubjectPrompt(options.subject, options.description, view),
+          [pngReference(cell, `turnaround ${view} view`, `view-${i + 1}-${view}.png`)],
+          notSubjectQuestion(view),
         );
-    } catch (error) {
-      if (!(error instanceof ProviderError)) throw error;
-      failures.push(`the ${view} subject decision failed: ${error.message}`);
-    }
-  }
+        if (result.answer.type !== "choice")
+          throw new ProviderError("the turnaround subject decision gave no choice");
+        const answer = result.answer.choice;
+        if (answer !== "alone")
+          return `the ${view} view shows ${ELSE_SHOWN[answer as keyof typeof ELSE_SHOWN] ?? answer} besides ${options.subject}`;
+      } catch (error) {
+        if (!(error instanceof ProviderError)) throw error;
+        return `the ${view} subject decision failed: ${error.message}`;
+      }
+      return undefined;
+    }),
+  );
+  const failures = decided.filter((failure) => failure !== undefined);
   return failures.length === 0
     ? {
         check: NOT_SUBJECT_CHECK,
@@ -584,70 +582,82 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
   const results: TurnaroundCandidate[] = [];
   const filtering = new Map<string, FilteringState>();
   const rows: { number: number; images: Raster[] }[] = [];
-  for (let i = 1; i <= candidates; i++) {
-    const id = `c${i}`;
-    const dir = join(runDir, id);
-    await mkdir(dir, { recursive: true });
-    const prompt = turnaroundPrompt(bible, subject, i, candidates, photos.length, {
-      ...(runRoutes[TURNAROUND_OPERATION]?.size !== undefined && {
-        routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
-      }),
-    });
-    const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
-    const candidate: TurnaroundCandidate = {
-      id,
-      sheet: { file: `${id}/sheet.png`, sha256: "" },
-      views: {},
-      passed: false,
-      reasons: [],
-      costUsd: 0,
-      calls: [],
-    };
-    const calls: CallRecord[] = [];
-    try {
-      const image = await collectCalls(calls, () =>
-        call.image(TURNAROUND_OPERATION, prompt, photos, seed),
-      );
-      await writeFile(join(dir, "sheet.png"), image.bytes);
-      candidate.sheet.sha256 = sha256(image.bytes);
-      const sheet = decodeImage(image.bytes);
-      const cut = cutTurnaround(sheet, style, {
-        layout,
-        ...(options.maxHaloFraction !== undefined && { maxHaloFraction: options.maxHaloFraction }),
-      });
-      const judged = await collectCalls(calls, () =>
-        judgeSubject(call, {
-          subject,
-          description: entry?.description,
-          cells: turnaroundCells(sheet, layout),
-          views: layoutViews(layout),
+  const ran = await concurrentCalls(
+    Array.from({ length: candidates }, (_, n) => async () => {
+      const i = n + 1;
+      const id = `c${i}`;
+      const dir = join(runDir, id);
+      await mkdir(dir, { recursive: true });
+      const prompt = turnaroundPrompt(bible, subject, i, candidates, photos.length, {
+        ...(runRoutes[TURNAROUND_OPERATION]?.size !== undefined && {
+          routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
-      );
-      const stable = applyStability([...cut.reasons, judged], runRoutes, {
-        ...(options.stability !== undefined && { entries: options.stability }),
       });
-      for (const state of stable.filtering) filtering.set(state.check, state);
-      candidate.reasons = stable.reasons;
-      const shown: Raster[] = [];
-      for (const view of layoutViews(layout)) {
-        const raster = cut.views[view];
-        if (!raster) continue;
-        const bytes = encodePng(raster);
-        await writeFile(join(dir, `${view}.png`), bytes);
-        candidate.views[view] = { file: `${id}/${view}.png`, sha256: sha256(bytes) };
-        shown.push(raster);
+      const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
+      const candidate: TurnaroundCandidate = {
+        id,
+        sheet: { file: `${id}/sheet.png`, sha256: "" },
+        views: {},
+        passed: false,
+        reasons: [],
+        costUsd: 0,
+        calls: [],
+      };
+      const calls: CallRecord[] = [];
+      let states: FilteringState[] = [];
+      let row: { number: number; images: Raster[] } | undefined;
+      try {
+        const image = await collectCalls(calls, () =>
+          call.image(TURNAROUND_OPERATION, prompt, photos, seed),
+        );
+        await writeFile(join(dir, "sheet.png"), image.bytes);
+        candidate.sheet.sha256 = sha256(image.bytes);
+        const sheet = decodeImage(image.bytes);
+        const cut = cutTurnaround(sheet, style, {
+          layout,
+          ...(options.maxHaloFraction !== undefined && {
+            maxHaloFraction: options.maxHaloFraction,
+          }),
+        });
+        const judged = await collectCalls(calls, () =>
+          judgeSubject(call, {
+            subject,
+            description: entry?.description,
+            cells: turnaroundCells(sheet, layout),
+            views: layoutViews(layout),
+          }),
+        );
+        const stable = applyStability([...cut.reasons, judged], runRoutes, {
+          ...(options.stability !== undefined && { entries: options.stability }),
+        });
+        states = stable.filtering;
+        candidate.reasons = stable.reasons;
+        const shown: Raster[] = [];
+        for (const view of layoutViews(layout)) {
+          const raster = cut.views[view];
+          if (!raster) continue;
+          const bytes = encodePng(raster);
+          await writeFile(join(dir, `${view}.png`), bytes);
+          candidate.views[view] = { file: `${id}/${view}.png`, sha256: sha256(bytes) };
+          shown.push(raster);
+        }
+        if (shown.length > 0) row = { number: i, images: shown };
+        candidate.passed = stable.passed && layoutViews(layout).every((v) => cut.views[v]);
+      } catch (error) {
+        if (!(error instanceof ProviderError)) throw error;
+        candidate.error = error.message;
+        candidate.reasons = [
+          { check: "provider", passed: false, reason: error.message, source: "deterministic" },
+        ];
       }
-      if (shown.length > 0) rows.push({ number: i, images: shown });
-      candidate.passed = stable.passed && layoutViews(layout).every((v) => cut.views[v]);
-    } catch (error) {
-      if (!(error instanceof ProviderError)) throw error;
-      candidate.error = error.message;
-      candidate.reasons = [
-        { check: "provider", passed: false, reason: error.message, source: "deterministic" },
-      ];
-    }
-    candidate.calls = calls;
-    candidate.costUsd = candidate.calls.reduce((sum, r) => sum + r.costUsd, 0);
+      candidate.calls = calls;
+      candidate.costUsd = candidate.calls.reduce((sum, r) => sum + r.costUsd, 0);
+      return { candidate, states, row };
+    }),
+  );
+  for (const { candidate, states, row } of ran) {
+    for (const state of states) filtering.set(state.check, state);
+    if (row) rows.push(row);
     results.push(candidate);
   }
   const contact = await writeContactRows(
