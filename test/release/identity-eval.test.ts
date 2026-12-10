@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import { JobStoppedError } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import {
   IDENTITY_ENFORCE_BAR,
@@ -71,11 +72,14 @@ function provider(foxProbabilities: number[], check: string, held = false) {
     vision: (request) => {
       if (request.prompt.includes("For each written claim")) return { text: check };
       // Held calls arrive in any order, so each answers by its case's `describe` ("case 2").
-      const p = foxProbabilities[held ? Number(/case (\d)/.exec(request.prompt)?.[1]) : cast++]!;
-      const answer = {
-        text: JSON.stringify({ probabilities: { fox: p, kit: 1 - p, neither: 0 }, choice: "fox" }),
+      const p = foxProbabilities[held ? Number(/case (\d)/.exec(request.prompt)?.[1]) : cast++];
+      // A case with no probability fails with an error no score absorbs.
+      const answer = () => {
+        if (p === undefined) throw new JobStoppedError("stopped mid-run");
+        const probabilities = { fox: p, kit: 1 - p, neither: 0 };
+        return { text: JSON.stringify({ probabilities, choice: "fox" }) };
       };
-      return held ? hold(() => answer)() : answer;
+      return held ? hold(answer)() : answer();
     },
   });
 }
@@ -97,13 +101,12 @@ test("eval by kind, cast and medium: per-group breakdown, 2D-only recommendation
   const logPath = join(f.root, "identity.jsonl");
   // Every case's call is held until all five are in flight; the exact results below still hold.
   overlap.expect(cases.length);
+  const run = { casesPath: f.casesPath, profile: castProfile, routes: defaultRoutes, capUsd: 5 };
+  const held = provider([0.9, 0.3, 0.8, 0.7, 0.1], CONSISTENT, true);
   const report = await evaluateIdentity({
-    casesPath: f.casesPath,
-    profile: castProfile,
-    routes: defaultRoutes,
-    provider: provider([0.9, 0.3, 0.8, 0.7, 0.1], CONSISTENT, true),
+    ...run,
+    provider: held,
     providerName: "scripted",
-    capUsd: 5,
     logPath,
   });
   assert.equal(overlap.peak, cases.length);
@@ -154,16 +157,22 @@ test("eval by kind, cast and medium: per-group breakdown, 2D-only recommendation
     lines.map((l) => [l.case.image, l.score, typeof l.latencyMs]),
     report.results.map((r) => [r.image, r.score?.score, "number"]),
   );
+  // A failed run still logs each scored case in order; held calls fail cases 4 to 2 first.
+  await rm(logPath);
+  overlap.expect(cases.length);
+  const failing = { ...run, provider: provider([0.9, 0.3], CONSISTENT, true), logPath };
+  await assert.rejects(evaluateIdentity(failing), JobStoppedError);
+  const logged = (await readFile(logPath, "utf8"))
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
+  assert.deepEqual(
+    logged.map((l) => `${l.case.image} ${l.score}`),
+    ["a.png 0.9", "b.png 0.3"],
+  );
   // The cast and record-check calls are budgeted: a cap below the estimates refuses first.
   await assert.rejects(
-    evaluateIdentity({
-      casesPath: f.casesPath,
-      profile: castProfile,
-      routes: defaultRoutes,
-      provider: provider([], CONSISTENT),
-      providerName: "scripted",
-      capUsd: 0.1,
-    }),
+    evaluateIdentity({ ...run, provider: provider([], CONSISTENT), capUsd: 0.1 }),
     /cap/,
   );
 });

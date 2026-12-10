@@ -383,8 +383,13 @@ export async function evaluateIdentity(options: {
     return !(check.checked && check.consistent);
   };
 
-  const scores = await runConcurrently(
-    prepared.map(({ c, doc, key }) => async () => {
+  // Each case's score is kept as it settles, so a run that fails still logs every case it scored.
+  const scores: Array<Awaited<ReturnType<typeof scoreIdentity>> | undefined> = new Array(
+    prepared.length,
+  );
+  let failure: { error: unknown } | undefined;
+  await runConcurrently(
+    prepared.map(({ c, doc, key }, i) => async () => {
       const identity = identities.get(key)!;
       const candidate = await loadReference(c.image, "candidate", dir);
       let cast: Promise<CastMember[]> | undefined;
@@ -392,7 +397,7 @@ export async function evaluateIdentity(options: {
         cast = casts.get(doc.path);
         if (!cast) casts.set(doc.path, (cast = loadCast(doc)));
       }
-      return scoreIdentity({
+      scores[i] = await scoreIdentity({
         caller,
         record: identity.record,
         references: identity.references,
@@ -403,11 +408,16 @@ export async function evaluateIdentity(options: {
         ...(cast && { cast: await cast }),
       });
     }),
-  );
+  ).catch((error: unknown) => {
+    failure = { error };
+  });
 
+  // Results and log lines are written in case order; after a failure, those of the cases that
+  // were scored are still written, then the failure is thrown.
   const results: EvalCaseResult[] = [];
   for (const [i, { c, doc, key }] of prepared.entries()) {
-    const score = scores[i]!;
+    const score = scores[i];
+    if (score === undefined) continue;
     const resolved = {
       ...c,
       kind: (c.kind ?? (c.same ? "same" : "other")) as EvalCaseResult["kind"],
@@ -432,6 +442,7 @@ export async function evaluateIdentity(options: {
         })}\n`,
       );
   }
+  if (failure) throw failure.error;
 
   const scored = results.filter((r) => r.score?.score !== undefined);
   // A record that disagrees with its references does not filter, so nothing is measured on it:
