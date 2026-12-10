@@ -48,23 +48,12 @@
     ]
   },
   "character": {
-    "subjects": [
-      "gardener",
-      "owl"
-    ],
+    "subjects": ["gardener", "owl"],
     "styleSent": {
       "without/gardener": [],
       "without/owl": [],
-      "with/gardener": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ],
-      "with/owl": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ]
+      "with/gardener": ["art-1.png", "art-2.png", "art-4.png"],
+      "with/owl": ["art-1.png", "art-2.png", "art-4.png"]
     },
     "without": {
       "candidates": 8,

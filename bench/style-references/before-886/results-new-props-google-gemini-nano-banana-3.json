@@ -48,23 +48,12 @@
     ]
   },
   "prop": {
-    "subjects": [
-      "bottle",
-      "anvil"
-    ],
+    "subjects": ["bottle", "anvil"],
     "styleSent": {
       "without/bottle": [],
       "without/anvil": [],
-      "with/bottle": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ],
-      "with/anvil": [
-        "art-1.png",
-        "art-2.png",
-        "art-4.png"
-      ]
+      "with/bottle": ["art-1.png", "art-2.png", "art-4.png"],
+      "with/anvil": ["art-1.png", "art-2.png", "art-4.png"]
     },
     "without": {
       "candidates": 8,
