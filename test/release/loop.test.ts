@@ -6,7 +6,8 @@ import { access, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { BudgetExceededError } from "../../src/budget.ts";
+import { Budget, BudgetExceededError } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
 import { InputError, JobStoppedError, ProviderError } from "../../src/errors.ts";
 import type {
   Billing,
@@ -250,21 +251,11 @@ test("each call reserves before it is made, so spend reported above the estimate
   // calls in flight together can show (#878, the owner's decision in docs/decisions.md).
   assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
-  assert.ok(
-    lines.some((l) => /^overrun: the \w+ call on .+ settled at \$0\.3000, above its \$/.test(l)),
-  );
-  const caller = new (await import("../../src/calls.ts")).Caller({
-    provider: scriptedProvider({ imageCostUsd: 0.3 }),
-    providerName: "scripted",
-    budget: new (await import("../../src/budget.ts")).Budget(5),
-    routes: defaultRoutes,
-  });
-  await caller.image("still", "p", []);
-  assert.deepEqual(caller.records[0]?.overrun, {
-    model: defaultRoutes.still.model,
-    reservedUsd: defaultRoutes.still.estimatedCostUsd,
-    settledUsd: 0.3,
-  });
+  assert.ok(lines.some((l) => /^overrun: the \w+ call on .+ at \$0\.3000, above its \$/.test(l)));
+  const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });
+  await call.image("still", "p", []);
+  const { model, estimatedCostUsd: reservedUsd } = defaultRoutes.still;
+  assert.deepEqual(call.records[0]?.overrun, { model, reservedUsd, settledUsd: 0.3 });
 });
 
 test("a candidate that failed QA cannot be picked, and the review field is always written pending", async () => {

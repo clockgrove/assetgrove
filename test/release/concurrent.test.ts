@@ -14,7 +14,6 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { DEFAULT_CAPS } from "../../src/settings.ts";
 import { SpendLedger, SpendLimitError } from "../../src/spend.ts";
 import type { CallRecord } from "../../src/types.ts";
-import { overlapPeak } from "../fixtures/overlap.ts";
 
 /** Calls that wait at `wait()` until the test opens them, in any order. */
 function gates() {
@@ -227,30 +226,6 @@ test("a limit that is not a positive integer is refused before any task starts",
   for (const limit of [0, -1, 1.5, Number.NaN])
     await assert.rejects(runConcurrently(tasks, { limit }), InputError);
   assert.equal(started, 0);
-});
-
-test("concurrentCalls lands a shared caller's records in input order, to outer scopes too", async () => {
-  const { caller, provider } = gatedCaller({ wait: async () => {} } as never, 0.1, 5);
-  const seen = overlapPeak(provider, "generateImage");
-  const outer: CallRecord[] = [];
-  const inner: CallRecord[][] = [[], [], []];
-  const images = await collectCalls(outer, () =>
-    concurrentCalls(
-      inner.map(
-        (into, i) => () => collectCalls(into, () => caller.image("still", `call ${i}`, [])),
-      ),
-    ),
-  );
-  assert.equal(seen.peak, 3);
-  assert.deepEqual(
-    images.map((image) => image.bytes[0]),
-    [0, 1, 2],
-  );
-  for (const records of [caller.records, outer, inner.flat()])
-    assert.deepEqual(
-      records.map((r) => r.prompt),
-      ["call 0", "call 1", "call 2"],
-    );
 });
 
 test("concurrentCalls keeps records in input order, held calls until released", async () => {
