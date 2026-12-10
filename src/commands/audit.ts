@@ -27,6 +27,7 @@ import { loadBible } from "../bible.ts";
 import type { BibleDocument } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller, collectCalls } from "../calls.ts";
+import { runConcurrently } from "../concurrent.ts";
 import { DECISION_MODELS, decisionModel } from "../decision-models.ts";
 import type { DecisionModel } from "../decision-models.ts";
 import { renderContact } from "../contact.ts";
@@ -661,70 +662,87 @@ forecast, and needs no key.`,
       : [];
     const [styleState, identityState] = auditFiltering(providers.routes);
     const lockedSet = new Set(locked.map((m) => m.address));
-    const identities = new Map<string, Awaited<ReturnType<typeof loadIdentity>>>();
-    const errors: string[] = [];
-    const audited: AuditedMember[] = [];
-    for (const member of members) {
-      const out: AuditedMember = {
-        address: member.address,
-        ...(member.subject !== undefined && { subject: member.subject }),
-        ...(member.path !== undefined && { path: member.path }),
-        ...(member.skipped !== undefined && { skipped: member.skipped }),
-        ...(member.audio !== undefined && { audio: true }),
-      };
-      audited.push(out);
-      if (member.image === undefined) continue;
-      const index = scored.indexOf(member);
-      if (checks.includes("style")) {
-        const peers = peersOf(scored, index);
-        try {
-          const judged = await scoreStyle(caller, bible, {
-            member: asReference(member, "member"),
-            anchors,
-            peers: peers.map((p) => asReference(p, "set member")),
-          });
-          out.style = {
-            score: judged.score,
-            reason: judged.reason,
-            model: judged.model,
-            advisory: styleState.state === "advisory",
-            judge: judged.judge,
-            ...(judged.probabilities !== undefined && { probabilities: judged.probabilities }),
-          };
-        } catch (error) {
-          if (!(error instanceof ProviderError)) throw error;
-          errors.push(`style ${member.address}: ${error.message}`);
-          out.style = {
-            reason: `style scoring failed: ${error.message}`,
-            advisory: styleState.state === "advisory",
-            error: error.message,
-            judge: styleJudgeOf(caller.route(STYLE_OPERATION).model),
-          };
-        }
-      }
-      if (lockedSet.has(member.address)) {
-        const subject = member.subject!;
-        if (!identities.has(subject)) identities.set(subject, await loadIdentity(bible!, subject));
-        const identity = identities.get(subject)!;
-        const score = await scoreIdentity({
-          caller,
-          record: identity.record,
-          references: identity.references,
-          candidate: asReference(member, "candidate"),
-          describe: "one asset of a set",
-          settings: { mode: "shadow", threshold: DEFAULT_IDENTITY_THRESHOLD, question: "score" },
-        });
-        if (score.error !== undefined) errors.push(`identity ${member.address}: ${score.error}`);
-        out.identity = {
-          ...(score.score !== undefined && { score: score.score }),
-          reason: score.reason,
-          model: score.model,
-          lockVersion: score.lockVersion,
-          advisory: identityState.state === "advisory",
-          ...(score.error !== undefined && { error: score.error }),
+    const identities = new Map<string, ReturnType<typeof loadIdentity>>();
+    const done = await runConcurrently(
+      members.map((member) => async () => {
+        const out: AuditedMember = {
+          address: member.address,
+          ...(member.subject !== undefined && { subject: member.subject }),
+          ...(member.path !== undefined && { path: member.path }),
+          ...(member.skipped !== undefined && { skipped: member.skipped }),
+          ...(member.audio !== undefined && { audio: true }),
         };
-      }
-    }
+        if (member.image === undefined) return { out, errors: [] };
+        const index = scored.indexOf(member);
+        // Each check returns its field; both are set below in this order, so audit.json keeps it.
+        const style = async (): Promise<[AuditedMember["style"], string[]]> => {
+          if (!checks.includes("style")) return [undefined, []];
+          const peers = peersOf(scored, index);
+          try {
+            const judged = await scoreStyle(caller, bible, {
+              member: asReference(member, "member"),
+              anchors,
+              peers: peers.map((p) => asReference(p, "set member")),
+            });
+            const field = {
+              score: judged.score,
+              reason: judged.reason,
+              model: judged.model,
+              advisory: styleState.state === "advisory",
+              judge: judged.judge,
+              ...(judged.probabilities !== undefined && { probabilities: judged.probabilities }),
+            };
+            return [field, []];
+          } catch (error) {
+            if (!(error instanceof ProviderError)) throw error;
+            const field = {
+              reason: `style scoring failed: ${error.message}`,
+              advisory: styleState.state === "advisory",
+              error: error.message,
+              judge: styleJudgeOf(caller.route(STYLE_OPERATION).model),
+            };
+            return [field, [`style ${member.address}: ${error.message}`]];
+          }
+        };
+        const identityCheck = async (): Promise<[AuditedMember["identity"], string[]]> => {
+          if (!lockedSet.has(member.address)) return [undefined, []];
+          const subject = member.subject!;
+          const loading = identities.get(subject) ?? loadIdentity(bible!, subject);
+          identities.set(subject, loading);
+          const identity = (await loading)!;
+          const score = await scoreIdentity({
+            caller,
+            record: identity.record,
+            references: identity.references,
+            candidate: asReference(member, "candidate"),
+            describe: "one asset of a set",
+            settings: { mode: "shadow", threshold: DEFAULT_IDENTITY_THRESHOLD, question: "score" },
+          });
+          const field = {
+            ...(score.score !== undefined && { score: score.score }),
+            reason: score.reason,
+            model: score.model,
+            lockVersion: score.lockVersion,
+            advisory: identityState.state === "advisory",
+            ...(score.error !== undefined && { error: score.error }),
+          };
+          return [
+            field,
+            score.error !== undefined ? [`identity ${member.address}: ${score.error}`] : [],
+          ];
+        };
+        const [styled, identified] = await runConcurrently<
+          [AuditedMember["style"] | AuditedMember["identity"], string[]]
+        >([style, identityCheck]);
+        const [styleField, styleErrors] = styled!;
+        const [identityField, identityErrors] = identified!;
+        if (styleField !== undefined) out.style = styleField as AuditedMember["style"];
+        if (identityField !== undefined) out.identity = identityField as AuditedMember["identity"];
+        return { out, errors: [...styleErrors, ...identityErrors] };
+      }),
+    );
+    const audited = done.map((d) => d.out);
+    const errors = done.flatMap((d) => d.errors);
     const filtering = [
       ...(checks.includes("style") ? [styleState] : []),
       ...(locked.length > 0 ? [identityState] : []),
