@@ -50,4 +50,4 @@ Copy `seed/*.png` into a work directory. Set `AI_GATEWAY_BASE_URL` when a relay 
 node scripts/style-references-bench.ts measure prop --subjects lantern,bucket --work <dir> --keep bench/nano-banana-3/style-references/default
 ```
 
-Add `--model google/gemini-nano-banana-3` for the other arm and keep its images in `nano-banana-3/`. Run one process at a time on a ledger directory (`ASSETGROVE_REAL_LEDGER`): the real checks' $1.50 run cap counts all spend on that ledger since the process started, so two processes on one ledger use up each other's cap.
+Add `--model google/gemini-nano-banana-3` for the other arm and keep its images in `nano-banana-3/`. A `--subjects` run replaces a re-run subject's scores, spend and time in the results file and keeps the others'. The committed results record no spend per subject, so the script refuses to re-run one of their subjects into them: write to a new file with `--results <file>`. Run one process at a time on a ledger directory (`ASSETGROVE_REAL_LEDGER`): the real checks' $1.50 run cap counts all spend on that ledger since the process started, so two processes on one ledger use up each other's cap.

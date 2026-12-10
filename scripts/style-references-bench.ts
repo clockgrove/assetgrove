@@ -253,12 +253,15 @@ async function measure(kind: "character" | "prop"): Promise<void> {
   const profile = sampleProfile({ frames: { width: 256, height: 256, maxEdge: 512 } });
   const arms: Record<string, Score[]> = {};
   const styleSent: Record<string, string[]> = {};
-  /** Each arm's stage runs: what they spent and their wall-clock time. */
-  const spent: Record<string, { stageUsd: number; ms: number }> = {};
+  /** Each arm's stage runs: what they spent and their wall-clock time, in all and per subject. */
+  type Spent = { stageUsd: number; ms: number };
+  const spent: Record<string, Spent> = {};
+  const spentBy: Record<string, Record<string, Spent>> = {};
   for (const withStyle of [false, true]) {
     const arm = withStyle ? "with" : "without";
     arms[arm] = [];
     spent[arm] = { stageUsd: 0, ms: 0 };
+    spentBy[arm] = {};
     for (const subject of subjects) {
       const bible = bibleOf(withStyle, all);
       const spec: AssetSpec = { kind: "still", assetId: subject.id, subject: subject.id };
@@ -296,8 +299,10 @@ async function measure(kind: "character" | "prop"): Promise<void> {
           log: (line) => console.log(line),
         }),
       );
+      const ms = Math.round(performance.now() - started);
       spent[arm]!.stageUsd += run.spentUsd;
-      spent[arm]!.ms += Math.round(performance.now() - started);
+      spent[arm]!.ms += ms;
+      spentBy[arm]![subject.id] = { stageUsd: run.spentUsd, ms };
       const made = [
         ...run.candidates.map((c) => ({ n: c.id, file: c.file })),
         ...(run.rejections ?? [])
@@ -341,7 +346,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
   // kind can be measured in parts that each fit the real checks' run cap.
   type Prior = { subjects: string[]; styleSent: Record<string, string[]> } & Record<
     string,
-    { scores: Score[]; stageUsd: number; ms: number }
+    { scores: Score[]; stageUsd: number; ms: number; perSubject?: Record<string, Partial<Spent>> }
   >;
   const prior = only ? (results[kind] as Prior | undefined) : undefined;
   const ran = new Set(subjects.map((s) => s.id));
@@ -350,8 +355,22 @@ async function measure(kind: "character" | "prop"): Promise<void> {
     const before = prior?.[arm];
     if (before === undefined) continue;
     arms[arm] = [...before.scores.filter((x) => !ran.has(x.subject)), ...arms[arm]!];
-    spent[arm]!.stageUsd += before.stageUsd;
-    spent[arm]!.ms += before.ms;
+    // A re-run subject's earlier spend and time are replaced, not added to (#886 review).
+    let { stageUsd, ms } = before;
+    for (const id of prior!.subjects) {
+      const share = before.perSubject?.[id];
+      const known = share?.stageUsd !== undefined && share.ms !== undefined;
+      if (ran.has(id)) {
+        if (!known)
+          throw new Error(
+            `${kind} ${arm} ${id}: ${RESULTS} has no per-subject spend for a subject run again; measure the kind's every subject in this run`,
+          );
+        stageUsd -= share.stageUsd!;
+        ms -= share.ms!;
+      } else if (known) spentBy[arm]![id] = { stageUsd: share.stageUsd!, ms: share.ms! };
+    }
+    spent[arm]!.stageUsd += stageUsd;
+    spent[arm]!.ms += ms;
   }
   for (const [key, sent] of Object.entries(prior?.styleSent ?? {}))
     if (!ran.has(key.split("/")[1]!)) styleSent[key] = sent;
@@ -367,7 +386,10 @@ async function measure(kind: "character" | "prop"): Promise<void> {
         ...tally(scores),
         passRate: scores.length ? scores.filter((s) => s.passed).length / scores.length : 0,
         perSubject: Object.fromEntries(
-          measured.map((s) => [s.id, tally(scores.filter((x) => x.subject === s.id))]),
+          measured.map((s) => [
+            s.id,
+            { ...tally(scores.filter((x) => x.subject === s.id)), ...spentBy[arm]![s.id] },
+          ]),
         ),
         ...spent[arm],
         scores,
