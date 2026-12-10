@@ -28,6 +28,7 @@ import {
 import { libraryConfig, scanCards } from "../library/write.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
+import { runConcurrently } from "../concurrent.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import {
   StalenessCache,
@@ -512,10 +513,21 @@ confirmation and caps. See docs/library.md.`,
       `${calls} staleness judgements`,
     );
     const caller = new Caller({ provider, budget, routes, log: ctx.log });
-    for (const { subject, images, change } of pending) {
-      if (cache.get(subject.sha256, subject.from, bible) !== undefined) continue;
-      await judgeStaleness(caller, subject, bible, change, cache, images);
-    }
+    const keys = new Set<string>();
+    const toJudge = pending.filter(({ subject }) => {
+      const key = `${subject.sha256}\0${subject.from}`;
+      if (keys.has(key) || cache.get(subject.sha256, subject.from, bible) !== undefined)
+        return false;
+      keys.add(key);
+      return true;
+    });
+    await runConcurrently(
+      toJudge.map(
+        ({ subject, images, change }) =>
+          () =>
+            judgeStaleness(caller, subject, bible, change, cache, images),
+      ),
+    );
     const judgedNow = new Set(pending.map(({ subject }) => subject));
     const judged = subjects.flatMap((s) => {
       const answer = cache.get(s.sha256, s.from, bible);
