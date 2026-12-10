@@ -179,10 +179,15 @@ test("enforce never filters a 3D character on identity: it scores in shadow and 
   const run = doc(r);
   assert.equal(run["candidates"].length, 2);
   assert.equal(run["rejections"]?.length ?? 0, 0);
-  // The script scores the second candidate 2.2 of 4 (0.55), below the 0.68 threshold.
-  const low = run["candidates"][1];
-  const reason = low.reasons.find((x: { check: string }) => x.check === "identity-lock");
-  assert.equal(reason.passed, false);
+  // The script scores identity calls 3.6 and 2.2 of 4 in the order they arrive, and the candidates
+  // run in parallel, so either one may get the 2.2 (0.55), below the 0.68 threshold.
+  type Reason = { check: string; passed: boolean; shadow?: boolean; reason: string };
+  const identityOf = (c: { reasons: Reason[] }) =>
+    c.reasons.find((x) => x.check === "identity-lock");
+  const lows = run["candidates"].filter((c: never) => identityOf(c)?.passed === false);
+  assert.equal(lows.length, 1);
+  const low = lows[0];
+  const reason = identityOf(low)!;
   assert.equal(reason.shadow, true);
   assert.match(
     reason.reason,
