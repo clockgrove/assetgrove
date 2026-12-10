@@ -3,7 +3,20 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import {
+  type CallExpression,
+  type File,
+  isCallExpression,
+  isFunctionDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isOptionalCallExpression,
+  isPrivateName,
+  isTemplateLiteral,
+  type Node,
+  type OptionalCallExpression,
+} from "@babel/types";
+import { isMember, literalText, type Member, parseSource, walk } from "./fixtures/syntax.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -72,73 +85,76 @@ function files(dir: string, pattern: RegExp): string[] {
   });
 }
 
-function parse(path: string): ts.SourceFile {
-  return ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+const trees = new Map<string, File>();
+/** The file's syntax tree, parsed once for every test that reads it. */
+function parse(path: string): File {
+  let tree = trees.get(path);
+  if (tree === undefined) {
+    tree = parseSource(path, readFileSync(path, "utf8"));
+    trees.set(path, tree);
+  }
+  return tree;
 }
 
-function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
-  visit(node);
-  ts.forEachChild(node, (child) => walk(child, visit));
-}
+const where = (path: string, node: Node) => `${relative(root, path)}:${node.loc?.start.line}`;
 
-const where = (file: ts.SourceFile, node: ts.Node) =>
-  `${relative(root, file.fileName)}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+/** `a.b` or `a?.b`, as TypeScript's property access. */
+const isPropertyAccess = (node: Node | undefined): node is Member =>
+  isMember(node) && !node.computed;
+/** `a[b]` or `a?.[b]`, as TypeScript's element access. */
+const isElementAccess = (node: Node | undefined): node is Member => isMember(node) && node.computed;
 
 /** `process` or `globalThis.process` (also `global.process`). */
-const isProcess = (node: ts.Node): boolean =>
-  (ts.isIdentifier(node) && node.text === "process") ||
-  (ts.isPropertyAccessExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    ["globalThis", "global"].includes(node.expression.text) &&
-    node.name.text === "process");
+const isProcess = (node: Node | undefined): boolean =>
+  (isIdentifier(node) && node.name === "process") ||
+  (isPropertyAccess(node) &&
+    isIdentifier(node.object) &&
+    ["globalThis", "global"].includes(node.object.name) &&
+    memberName(node) === "process");
 
 /** The property a member access names, when the name is static. */
-const memberName = (node: ts.Node): string | undefined =>
-  ts.isPropertyAccessExpression(node)
-    ? node.name.text
-    : ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)
-      ? node.argumentExpression.text
-      : undefined;
+const memberName = (node: Node | undefined): string | undefined =>
+  !isMember(node)
+    ? undefined
+    : node.computed
+      ? literalText(node.property)
+      : isIdentifier(node.property)
+        ? node.property.name
+        : isPrivateName(node.property)
+          ? `#${node.property.id.name}`
+          : undefined;
 
-const isProcessEnv = (node: ts.Node): boolean =>
-  (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) &&
-  isProcess(node.expression) &&
-  memberName(node) === "env";
+const isProcessEnv = (node: Node | undefined): boolean =>
+  isMember(node) && isProcess(node.object) && memberName(node) === "env";
+
+/** A call, `f()` or `f?.()`. */
+const isCall = (node: Node | undefined): node is CallExpression | OptionalCallExpression =>
+  isCallExpression(node) || isOptionalCallExpression(node);
 
 /**
  * Why a node reads the environment outside src/env.ts, else undefined: a `process.env` access
  * (through `process` or `globalThis.process`), `process` used other than as `process.<static name>`
  * (an alias, a destructuring, a pass), or an import from the `process` module.
  */
-function envRead(node: ts.Node): string | undefined {
+function envRead(node: Node, ancestors: readonly Node[]): string | undefined {
   if (isProcessEnv(node)) return "reads process.env";
+  const parent = ancestors.at(-1);
   if (
     isProcess(node) &&
-    !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
-    !(ts.isPropertyAccessExpression(node) && isProcess(node.parent))
+    !(isPropertyAccess(parent) && parent.property === node) &&
+    !(isPropertyAccess(node) && isProcess(parent))
   ) {
-    const parent = node.parent;
-    const member =
-      (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
-      parent.expression === node
-        ? memberName(parent)
-        : undefined;
+    const member = isMember(parent) && parent.object === node ? memberName(parent) : undefined;
     if (member === undefined) return "uses process other than by a static member";
   }
-  if (
-    ts.isImportDeclaration(node) &&
-    ts.isStringLiteral(node.moduleSpecifier) &&
-    ["process", "node:process"].includes(node.moduleSpecifier.text)
-  ) {
+  if (isImportDeclaration(node) && ["process", "node:process"].includes(node.source.value)) {
     return "imports the process module";
   }
   if (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === "require" &&
-    node.arguments.some(
-      (a) => ts.isStringLiteralLike(a) && ["process", "node:process"].includes(a.text),
-    )
+    isCall(node) &&
+    isIdentifier(node.callee) &&
+    node.callee.name === "require" &&
+    node.arguments.some((a) => ["process", "node:process"].includes(literalText(a) ?? ""))
   ) {
     return "requires the process module";
   }
@@ -149,10 +165,9 @@ test("no module under src/ but env.ts reads process.env", () => {
   const offenders: string[] = [];
   for (const path of files(join(root, "src"), /\.ts$/)) {
     if (path === join(root, "src", "env.ts")) continue;
-    const file = parse(path);
-    walk(file, (node) => {
-      const why = envRead(node);
-      if (why !== undefined) offenders.push(`${where(file, node)} ${why}`);
+    walk(parse(path), (node, ancestors) => {
+      const why = envRead(node, ancestors);
+      if (why !== undefined) offenders.push(`${where(path, node)} ${why}`);
     });
   }
   assert.deepEqual(
@@ -164,10 +179,9 @@ test("no module under src/ but env.ts reads process.env", () => {
 
 test("the environment check catches every way to reach process.env", () => {
   const reads = (source: string) => {
-    const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
     const found: string[] = [];
-    walk(file, (node) => {
-      const why = envRead(node);
+    walk(parseSource("x.ts", source), (node, ancestors) => {
+      const why = envRead(node, ancestors);
       if (why !== undefined) found.push(why);
     });
     return found.length > 0;
@@ -196,25 +210,22 @@ test("the environment check catches every way to reach process.env", () => {
 test("every keyValue call under src/ with a literal name names an allowed name", () => {
   const bad: string[] = [];
   for (const path of files(join(root, "src"), /\.ts$/)) {
-    const file = parse(path);
-    walk(file, (node) => {
-      if (!ts.isCallExpression(node)) return;
-      const callee = node.expression;
-      const name = ts.isIdentifier(callee)
-        ? callee.text
-        : ts.isPropertyAccessExpression(callee)
-          ? callee.name.text
+    walk(parse(path), (node) => {
+      if (!isCall(node)) return;
+      const callee = node.callee;
+      const name = isIdentifier(callee)
+        ? callee.name
+        : isPropertyAccess(callee)
+          ? memberName(callee)
           : undefined;
       if (name !== "keyValue") return;
       const arg = node.arguments[0];
       if (arg === undefined) return;
-      const literal = ts.isStringLiteralLike(arg)
-        ? arg.text
-        : ts.isTemplateExpression(arg)
-          ? "a template"
-          : undefined;
+      const literal =
+        literalText(arg) ??
+        (isTemplateLiteral(arg) && arg.expressions.length > 0 ? "a template" : undefined);
       if (literal !== undefined && !ALLOWED.includes(literal)) {
-        bad.push(`${where(file, node)} reads ${literal}`);
+        bad.push(`${where(path, node)} reads ${literal}`);
       }
     });
   }
@@ -222,21 +233,17 @@ test("every keyValue call under src/ with a literal name names an allowed name",
 });
 
 test("the names src/env.ts reads equal the allowed list", () => {
-  const file = parse(join(root, "src", "env.ts"));
+  const path = join(root, "src", "env.ts");
   const names = new Set<string>();
   const strays: string[] = [];
-  walk(file, (node) => {
-    if (ts.isStringLiteralLike(node) && /^[A-Z][A-Z0-9_]*$/.test(node.text)) names.add(node.text);
-    if (!ts.isElementAccessExpression(node) || ts.isStringLiteralLike(node.argumentExpression)) {
-      return;
-    }
-    const target = node.expression;
-    if (!(isProcessEnv(target) || (ts.isIdentifier(target) && target.text === "env"))) return;
-    let fn: ts.Node | undefined = node;
-    while (fn && !ts.isFunctionDeclaration(fn)) fn = fn.parent;
-    if (!fn || !DYNAMIC_READERS.has((fn as ts.FunctionDeclaration).name?.text ?? "")) {
-      strays.push(where(file, node));
-    }
+  walk(parse(path), (node, ancestors) => {
+    const text = literalText(node);
+    if (text !== undefined && /^[A-Z][A-Z0-9_]*$/.test(text)) names.add(text);
+    if (!isElementAccess(node) || literalText(node.property) !== undefined) return;
+    const target = node.object;
+    if (!(isProcessEnv(target) || (isIdentifier(target) && target.name === "env"))) return;
+    const fn = ancestors.findLast(isFunctionDeclaration);
+    if (!fn || !DYNAMIC_READERS.has(fn.id?.name ?? "")) strays.push(where(path, node));
   });
   assert.deepEqual([...names].sort(), [...ALLOWED].sort());
   assert.deepEqual(
@@ -250,17 +257,14 @@ test("bench/ and packages/ read only allowed names", () => {
   const bad: string[] = [];
   for (const dir of ["bench", "packages"]) {
     for (const path of files(join(root, dir), /\.(ts|js|mjs|cjs)$/)) {
-      const file = parse(path);
-      walk(file, (node) => {
-        if (ts.isPropertyAccessExpression(node) && isProcessEnv(node.expression)) {
-          if (!ALLOWED.includes(node.name.text)) {
-            bad.push(`${where(file, node)} reads ${node.name.text}`);
-          }
-        } else if (ts.isElementAccessExpression(node) && isProcessEnv(node.expression)) {
-          const key = node.argumentExpression;
-          if (!ts.isStringLiteralLike(key))
-            bad.push(`${where(file, node)} indexes by a computed name`);
-          else if (!ALLOWED.includes(key.text)) bad.push(`${where(file, node)} reads ${key.text}`);
+      walk(parse(path), (node) => {
+        if (isPropertyAccess(node) && isProcessEnv(node.object)) {
+          const name = memberName(node) ?? "";
+          if (!ALLOWED.includes(name)) bad.push(`${where(path, node)} reads ${name}`);
+        } else if (isElementAccess(node) && isProcessEnv(node.object)) {
+          const key = literalText(node.property);
+          if (key === undefined) bad.push(`${where(path, node)} indexes by a computed name`);
+          else if (!ALLOWED.includes(key)) bad.push(`${where(path, node)} reads ${key}`);
         }
       });
     }

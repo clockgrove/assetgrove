@@ -3,10 +3,22 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
-import ts from "typescript";
+import {
+  isCallExpression,
+  isExportAllDeclaration,
+  isExportNamedDeclaration,
+  isIdentifier,
+  isImport,
+  isImportDeclaration,
+  isImportExpression,
+  isTSExternalModuleReference,
+  isTSImportType,
+  type Node,
+} from "@babel/types";
 import { BudgetExceededError } from "../../src/budget.ts";
 import { digestOf } from "../../src/confirm/records.ts";
 import { withConfirmedSpend } from "../fixtures/clearance.ts";
+import { literalText, parseSource, walk } from "../fixtures/syntax.ts";
 import { ScriptedProvider, type Script } from "../../src/gateway/scripted.ts";
 import { defaultRoutes, type Routes } from "../../src/routes.ts";
 import {
@@ -160,6 +172,31 @@ test("the run cap bounds every check of one run together, not each check", () =>
     assert.ok(check2.budgetLeftUsd() > RUN_USD, "the budget left alone would have allowed it");
   }));
 
+/**
+ * Every module a file names: imports and re-exports, `import x = require()`, `require()` and
+ * `import()` calls, and `import()` types.
+ */
+function moduleNames(file: string): string[] {
+  const names: string[] = [];
+  const add = (node: Node | null | undefined) => {
+    const name = literalText(node);
+    if (name !== undefined) names.push(name);
+  };
+  walk(parseSource(file, readFileSync(file, "utf8")), (node) => {
+    if (isImportDeclaration(node) || isExportAllDeclaration(node) || isTSImportType(node)) {
+      add(node.source);
+    } else if (isExportNamedDeclaration(node) || isImportExpression(node)) add(node.source);
+    else if (isTSExternalModuleReference(node)) add(node.expression);
+    else if (
+      isCallExpression(node) &&
+      (isImport(node.callee) || (isIdentifier(node.callee) && node.callee.name === "require"))
+    ) {
+      add(node.arguments[0]);
+    }
+  });
+  return names;
+}
+
 test("every file under test/real imports test/real/budget.ts", () => {
   const realDir = resolve(import.meta.dirname, "..", "real");
   const budgetPath = join(realDir, "budget.ts");
@@ -168,10 +205,7 @@ test("every file under test/real imports test/real/budget.ts", () => {
     .filter((f) => /\.[cm]?[jt]sx?$/.test(f) && f !== budgetPath);
   assert.ok(files.length > 0, "no real checks found");
   const missing = files.filter((file) => {
-    const imports = ts
-      .preProcessFile(readFileSync(file, "utf8"), true, true)
-      .importedFiles.map((i) => i.fileName)
-      .filter((name) => name.startsWith("."));
+    const imports = moduleNames(file).filter((name) => name.startsWith("."));
     return !imports.some((name) => resolve(dirname(file), name) === budgetPath);
   });
   assert.deepEqual(missing, [], "files that do not import test/real/budget.ts");

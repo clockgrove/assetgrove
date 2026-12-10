@@ -8,7 +8,15 @@ Assetgrove is TypeScript on Node 24, managed with pnpm (pinned through `packageM
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .` and then `tsc --noEmit`; `pnpm format` runs `biome format --write .`. Each pack runs the same two in its own folder.
-- TypeScript is on 6.0. A move to a newer TypeScript is its own change.
+- TypeScript is on 7.0 in core and every pack; a TypeScript major moves in all of them in one change. Its `tsc` is a prebuilt native binary from optional platform packages, a dev dependency like Biome below, so it never reaches a published package and needs no install script.
+- `@types/node` stays on 24, the Node line the packages run on and their `engines` name. The pkijs types do not fit Node 26's.
+
+## Tests read syntax trees with `@babel/parser`
+
+Tests that check source structure (`test/env-names.test.ts`, `test/release/real-budget.test.ts`) parse it with `@babel/parser` (MIT, pure JavaScript, no install script) and walk it with `@babel/types`, through `test/fixtures/syntax.ts`.
+
+- TypeScript 7's package no longer ships the classic compiler API (`createSourceFile`, `forEachChild`, `preProcessFile`). Its own API, `typescript/unstable/*`, is marked unstable and parses by talking to the native `tsc` in a separate process.
+- `@typescript-eslint/typescript-estree` and `ts-morph` wrap the classic API, so they need TypeScript 6. `oxc-parser`, `@swc/core` and `esbuild` are native binaries.
 
 ## Biome formats and lints: a dev-only native binary
 
