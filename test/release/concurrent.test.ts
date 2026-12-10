@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller, collectCalls } from "../../src/calls.ts";
 import { runConcurrently } from "../../src/concurrent.ts";
-import { InputError } from "../../src/errors.ts";
+import { InputError, ProviderError } from "../../src/errors.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +37,10 @@ function gates() {
   };
 }
 
-/** A caller on a scripted provider whose image calls wait at the gate before answering. */
+/**
+ * A caller on a scripted provider whose image calls wait at the gate before answering. An image's
+ * one byte is the number its prompt ends with; the prompt `fail` throws.
+ */
 function gatedCaller(
   gate: ReturnType<typeof gates>,
   estimatedCostUsd: number,
@@ -47,10 +50,11 @@ function gatedCaller(
   const provider = new ScriptedProvider(
     {
       ...(ledger !== undefined && { paid: true }),
-      image: () => ({
-        images: [{ mediaType: "image/png", bytes: new Uint8Array([1]) }],
-        costUsd: estimatedCostUsd,
-      }),
+      image: ({ prompt }: { prompt: string }) => {
+        if (prompt === "fail") throw new Error("fatal");
+        const bytes = new Uint8Array([Number(prompt.split(" ").at(-1))]);
+        return { images: [{ mediaType: "image/png", bytes }], costUsd: estimatedCostUsd };
+      },
       vision: () => ({ text: "", costUsd: 0 }),
     } as never,
     { providerId: "t", limit: { kind: "prepaid", usd: 100 } },
@@ -130,17 +134,18 @@ test("each concurrent call gets its own record from a shared caller, whatever or
   assert.equal(caller.records.length, 3);
 });
 
-test("results come back in input order even when the tasks finish in another", async () => {
+test("scripted calls' results come back in input order when they finish in another", async () => {
   const gate = gates();
+  const { caller } = gatedCaller(gate, 0.1, 5);
   const run = runConcurrently(
-    ["a", "b", "c"].map((name) => async () => {
-      await gate.wait();
-      return name;
-    }),
+    [0, 1, 2, 3].map((i) => () => caller.image("still", `call ${i}`, [])),
   );
-  await gate.arrived(3);
-  for (const i of [1, 2, 0]) gate.release(i);
-  assert.deepEqual(await run, ["a", "b", "c"]);
+  await gate.arrived(4);
+  for (const i of [2, 0, 3, 1]) gate.release(i);
+  assert.deepEqual(
+    (await run).map((image) => image.bytes[0]),
+    [0, 1, 2, 3],
+  );
 });
 
 test("the limit caps the tasks in flight and every task still runs", async () => {
@@ -166,26 +171,29 @@ test("the limit caps the tasks in flight and every task still runs", async () =>
   assert.equal(most, 2);
 });
 
-test("a task's failure starts no further task, lets the started ones finish, and is the error thrown", async () => {
+test("a fatal scripted call starts no further call, in a new task or a running one, and is the error thrown", async () => {
   const gate = gates();
-  const started: number[] = [];
-  const failure = new Error("fatal");
-  const task = (n: number) => async () => {
-    started.push(n);
-    await gate.wait();
-    if (n === 0) throw failure;
-    return n;
+  const { budget, caller } = gatedCaller(gate, 0.1, 5);
+  // Each task makes two paid calls; task 0's first call fails.
+  const task = (i: number) => async () => {
+    await caller.image("still", i === 0 ? "fail" : `call ${i}`, []);
+    return caller.image("still", `call ${i}`, []);
   };
-  const run = runConcurrently([0, 1, 2, 3].map(task), { limit: 2 });
-  const settled = run.then(
+  const settled = runConcurrently([0, 1, 2, 3].map(task), { limit: 2 }).then(
     () => undefined,
     (error: unknown) => error,
   );
   await gate.arrived(2);
   gate.release(0);
+  await new Promise(setImmediate);
   gate.release(1);
-  assert.equal(await settled, failure);
-  assert.deepEqual(started, [0, 1]);
+  await new Promise(setImmediate);
+  // Task 1's second call and tasks 2 and 3 never reserved or reached the provider.
+  assert.equal(gate.waiting, 2);
+  const error = await settled;
+  assert.ok(error instanceof ProviderError && /fatal/.test(error.message));
+  assert.ok(Math.abs(budget.spentUsd - 0.2) < 1e-9);
+  assert.ok(Math.abs(budget.reservedUsd) < 1e-9);
 });
 
 test("a limit that is not a positive integer is refused before any task starts", async () => {

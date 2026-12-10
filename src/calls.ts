@@ -11,6 +11,7 @@ import type { CallParameters, KeyedCallParameters } from "./call-parameters.ts";
 import { Budget } from "./budget.ts";
 import type { Reservation } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
+import { throwIfStopped } from "./concurrent.ts";
 import { InputError, JobStoppedError, ProviderError } from "./errors.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
@@ -223,6 +224,8 @@ export class Caller {
       return Math.min(estimated, ceilingUsd);
     };
     const reserve = async (): Promise<Reservation> => {
+      // No call starts after a fatal error in the `runConcurrently` it runs in.
+      throwIfStopped();
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
       return this.budget.reserve(

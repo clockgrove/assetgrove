@@ -1043,12 +1043,7 @@ The bible's `styleReferences` are positive anchors, or library assets marked `ow
 
 Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. Contact sheets: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png), [`edit.png`](../bench/nano-banana-3/edit.png). [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its results file and cost basis.
 
-Per check and arm: model, passes, cost per pass, mean call time:
-
-- **`still`, `pixel-grid` after `regrid` at 64 px:** default `openai/gpt-image-2` 7 of 10, $0.0109, 19.0 s; `google/gemini-nano-banana-3` 6 of 10, $0.0669, 32.2 s.
-- **`still`, style check ≥ 0.7:** default `openai/gpt-image-2` 18 of 32, $0.0942, 47.2 s; `google/gemini-nano-banana-3` 12 of 32, $0.1761, 52.5 s.
-- **`sheet`, imported, its strip passing `animation-qa`:** default `openai/gpt-image-2` 26 of 32, $0.0485, 22.4 s; `google/gemini-nano-banana-3` 21 of 32, $0.1560, 38.7 s.
-- **`edit`, `pixel-grid` after `regrid` at 64 px:** default `bfl/flux-kontext-pro` 8 of 10, $0.0500, 27.9 s; `google/gemini-nano-banana-3` 7 of 10, $0.0737, 34.9 s.
+Each check's passes, cost per pass and call time per arm: [results](../bench/nano-banana-3/README.md#results).
 
 **#864's rule, as a recommendation only:** switch only where Nano Banana 3 passes at least as often; cost breaks a tie.
 
@@ -1062,8 +1057,4 @@ Per check and arm: model, passes, cost per pass, mean call time:
 
 ## Concurrent provider calls: no pool cap without a measured rate (#877)
 
-`runConcurrently` (`src/concurrent.ts`) runs independent provider calls at the same time, returns their results in input order, and starts no task after one fails.
-
-- **Spend stays bounded.** Each call still reserves before it is sent, in `Caller.record`. `Budget.reserve` is synchronous, and `SpendLedger.reserve` appends and re-reads the ledger, so calls running at once reserve one at a time and never book past a cap.
-- **Each call site takes its own records** with `collectCalls` (`src/calls.ts`), never the last record of a shared `Caller` or a slice of its records by a counter. With calls running at once, those belong to other calls.
-- **No pool cap by default.** `limit` is optional and has no default: every task starts at once. No provider rate limit has been measured. Decision calls retry a 429 with 2, 4, 8 and 16 s backoff (#27, `src/gateway/vercel.ts`), but no rate figure is recorded. A caller sets `limit` only with a measured cause, recorded here.
+`runConcurrently` (`src/concurrent.ts`) has no pool cap by default: every task starts at once. No provider rate limit has been measured; the 429 backoff of #27 (`src/gateway/vercel.ts`) records no rate. A caller sets `limit` only for a measured cause, recorded here. Each call still reserves before it is sent, and takes its own records with `collectCalls`.
