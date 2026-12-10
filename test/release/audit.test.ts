@@ -416,20 +416,9 @@ test("an audit sends every member's style and identity calls at once, with the s
     `import base from ${url(script)};\nimport { hold } from ${overlapUrl};\nexport default { ...base, vision: hold(base.vision), decide: hold(base.decide) };\n`,
   );
   approve(held);
-  const run = async (runs: string, provider: string) =>
-    doc(
-      await inProcess([
-        "audit",
-        SET,
-        "--target",
-        lib.dir,
-        "--runs",
-        join(work, runs),
-        "--provider-script",
-        provider,
-        "--json",
-      ]),
-    );
+  const flags = ["--target", lib.dir, "--json", "--provider-script"];
+  const run = async (runs: string, p: string) =>
+    doc(await inProcess(["audit", SET, "--runs", join(work, runs), ...flags, p]));
   const serial = await run("runs-serial", script);
   overlap.expect(12);
   const together = await run("runs-held", held);
