@@ -9,6 +9,7 @@ import { after, test } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { errorOutcome } from "../../src/commands/runner.ts";
 import { Caller } from "../../src/calls.ts";
+import type { JobPolling } from "../../src/calls.ts";
 import { JobStoppedError, ProviderError } from "../../src/errors.ts";
 import type {
   Billing,
@@ -162,6 +163,7 @@ function call(
     cap?: number;
     ledger?: SpendLedger;
     deadlineMs?: number;
+    jobPolling?: JobPolling;
     scope?: Partial<RunScope>;
   } = {},
 ): { result: Promise<ModelResult>; budget: () => Budget } {
@@ -174,7 +176,7 @@ function call(
       providerName: "jobs",
       budget,
       routes,
-      jobPolling: {
+      jobPolling: options.jobPolling ?? {
         firstMs: 1,
         maxMs: 1,
         deadlineMs: options.deadlineMs ?? 60_000,
@@ -658,4 +660,21 @@ test("a job record left beside its journaled answer is no open job, and the jour
   assert.equal(model.handle, "job-1");
   assert.equal(provider.submitted.length, 1);
   assert.deepEqual(await jobRecords(dir), [], "the journal hit removed the leftover record");
+});
+
+test("a job finished at 47 s is collected within 3 s on the default schedule, the first check after 1 s", async () => {
+  const provider = new JobScript();
+  let clock = 0;
+  const waits: number[] = [];
+  provider.jobs!.model!.status = async () => (clock < 47_000 ? "running" : "done");
+  await call(await runDir(), provider, {
+    jobPolling: {
+      sleep: async (ms) => {
+        waits.push(ms);
+        clock += ms;
+      },
+    },
+  }).result;
+  assert.equal(waits[0], 1000);
+  assert.ok(clock >= 47_000 && clock - 47_000 <= 3000, `collected at ${clock}`);
 });

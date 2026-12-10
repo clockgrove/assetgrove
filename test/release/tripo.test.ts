@@ -77,7 +77,7 @@ function provider(
     ...(settings.usdPerCredit !== undefined && { usdPerCredit: settings.usdPerCredit }),
     fetch: f.fetch,
     sleep: async (ms) => void sleeps.push(ms),
-    pollIntervalMs: 10,
+    polling: { firstMs: 10, maxMs: 10 },
     ...(timeoutMs !== undefined && { timeoutMs }),
   });
 }
@@ -503,4 +503,24 @@ test("a direct call stops polling on an unknown task and names it", async () => 
     /task task-1 is in an unknown state; a person must check it/,
   );
   assert.deepEqual(sleeps, [10]);
+});
+
+test("a task finished at 47 s is collected within 3 s, the first check after 1 s", async () => {
+  let clock = 0;
+  const waits: number[] = [];
+  const f = fake({});
+  const running = (url: string) => clock < 47_000 && url.includes("/task/task-1");
+  await new TripoProvider({
+    apiKey: KEY,
+    fetch: ((url, init) =>
+      running(String(url))
+        ? Promise.resolve(reply({ code: 0, data: { task_id: "task-1", status: "running" } }))
+        : f.fetch(url, init)) as typeof fetch,
+    sleep: async (ms) => {
+      waits.push(ms);
+      clock += ms;
+    },
+  }).generateModel({ model: "tripo", views: [png("front")] });
+  assert.equal(waits[0], 1000);
+  assert.ok(clock >= 47_000 && clock - 47_000 <= 3000, `collected at ${clock}`);
 });

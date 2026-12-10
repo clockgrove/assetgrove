@@ -1,6 +1,7 @@
 import { ProviderError } from "../errors.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { movingAnimations } from "../model3d/scene.ts";
+import { JOB_POLL, nextPollDelay, type PollSchedule } from "./poll.ts";
 import { isQuotaRefusal, ProviderQuotaError } from "./failure.ts";
 import type {
   AnimateRequest,
@@ -56,7 +57,7 @@ export class TripoProvider implements GenerationProvider {
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
   readonly #sleep: (ms: number) => Promise<void>;
-  readonly #pollIntervalMs: number;
+  readonly #polling: PollSchedule;
   readonly #timeoutMs: number;
 
   constructor(options: {
@@ -69,7 +70,7 @@ export class TripoProvider implements GenerationProvider {
     baseUrl?: string;
     fetch?: typeof fetch;
     sleep?: (ms: number) => Promise<void>;
-    pollIntervalMs?: number;
+    polling?: Partial<PollSchedule>;
     timeoutMs?: number;
   }) {
     this.#apiKey = options.apiKey || undefined;
@@ -89,7 +90,7 @@ export class TripoProvider implements GenerationProvider {
     };
     this.#fetch = options.fetch ?? fetch;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-    this.#pollIntervalMs = options.pollIntervalMs ?? 3000;
+    this.#polling = { ...JOB_POLL, ...options.polling };
     this.#timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
   }
 
@@ -349,6 +350,7 @@ export class TripoProvider implements GenerationProvider {
   /** Polls a task until it succeeds, for direct callers; the job path polls through the core. */
   async #await(taskId: string, label: string): Promise<Json> {
     let waited = 0;
+    let delay = this.#polling.firstMs;
     for (;;) {
       const task = await this.#readTask(taskId);
       const status = jobStatus(task["status"]);
@@ -366,8 +368,9 @@ export class TripoProvider implements GenerationProvider {
       if (waited >= this.#timeoutMs) {
         throw new ProviderError(`tripo ${label}: task ${taskId} timed out after ${waited} ms`);
       }
-      await this.#sleep(this.#pollIntervalMs);
-      waited += this.#pollIntervalMs;
+      await this.#sleep(delay);
+      waited += delay;
+      delay = nextPollDelay(delay, this.#polling);
     }
   }
 
