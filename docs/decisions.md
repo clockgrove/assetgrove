@@ -467,23 +467,23 @@ The digest covers input files' bytes, including files a material profile's comma
 
 ## Paid runs resume from their journal and never pay twice
 
-A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the process that received the request.
+A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.
 
-**The lock.** The executor writes `request.json` and takes `lock` by exclusive create. It holds the pid, plus the boot ID and start time on Linux (the start time elsewhere). So a later process with the same pid is told apart.
+**The lock.** The executor writes `request.json` and takes `lock` by exclusive create. It holds the pid, plus the boot ID and start time on Linux (the start time elsewhere). So a reused pid is told apart.
 
 - A live holder's lock exits 2 `run_in_progress`, naming the lock file. A dead holder's lock is taken over by exactly one claimant, the one that creates `lock.takeover`.
 - `state.json` records the run's status, pid, times, exit code and attempts.
 
-**Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. Any other ending is resumable: repeating the request answers every call already answered from the journal. `--round` is in the digest, so a new round is a new run.
+**Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
 
-**The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. The `Caller` (`src/calls.ts`) finds the journal through `AsyncLocalStorage`. A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
+**The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. Model-input images are hashed as sent (`encodeModelPng`): runs journaled before #881 pay again for them. A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
 
 **The ledger.** Reservations name `provider`, `runId` and `callKey`, and a settlement records the provider's own `requestId`. A reservation a killed call left unsettled keeps its estimate: the provider may have billed it. A retry makes its own reservation, checked against the limits now.
 
 **Queued jobs** are journaled before they are answered, so a process that dies mid-job does not lose them.
 
 - A provider may serve a kind of call as a job (`GenerationProvider.jobs`, `src/gateway/provider.ts`): `submit`, `status`, `result`, optionally `cancel` and `find(key)`, and `dedupesByKey`.
-- The `Caller` reserves, journals the intent (`calls/<callKey>.job.json`), submits, journals the handle, and polls from 3 s up to 30 s, until a 15-minute deadline.
+- The `Caller` reserves, journals the intent (`calls/<callKey>.job.json`), submits, journals the handle, and polls every 1 to 3 s until a 15-minute deadline.
 - A resumed run adopts a journaled job's open reservation and collects it without a new cap check. A run under a spend hold may still collect its jobs.
 - An intent with no handle is resubmitted with the same key where the adapter dedupes, or looked up with `find`. Otherwise the run stops for a person, naming the call, key and job record.
 - Neither Ctrl-C nor the deadline cancels a job; repeating the request collects it. These stops are a `JobStoppedError` (exit 4 `provider_error`).
