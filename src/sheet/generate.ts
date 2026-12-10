@@ -76,6 +76,11 @@ export interface GenerateSheetOptions {
   ledger?: SpendLedger;
   importsDir: string;
   capUsd?: number;
+  /**
+   * The Budget every call reserves against, shared with other sheets of one run; `capUsd` is then
+   * not used.
+   */
+  budget?: Budget;
   importId?: string;
   /** The run directory that gets the numbered contact sheet (`contact.png`) of the sheet's frames. */
   runDir?: string;
@@ -334,8 +339,12 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   // planSheet refuses a spec without an animationFamily, so it is set below.
   const plan = planSheet(spec, profile, routes);
   const grid = frameGrid(spec, profile, 1);
-  const capUsd = options.capUsd ?? DEFAULT_CAP_USD;
-  const budget = new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const budget =
+    options.budget ??
+    new Budget(
+      options.capUsd ?? DEFAULT_CAP_USD,
+      ledgerFor(options.ledger, options.provider, profile),
+    );
   const scoring = options.identity !== undefined && options.identity.settings.mode !== "off";
   const estimate =
     plan.reduce((sum, c) => sum + c.estimatedCostUsd, 0) +

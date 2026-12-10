@@ -461,6 +461,11 @@ test("sheet generation: one request for the whole cycle within the cap, then the
     generateSheet({ ...options, provider: refusedProvider, capUsd: 0.1 }),
     BudgetExceededError,
   );
+  // A shared Budget replaces the cap: the sheet reserves against what is left of it (#878).
+  await assert.rejects(
+    generateSheet({ ...options, provider: refusedProvider, capUsd: 5, budget: new Budget(0.1) }),
+    BudgetExceededError,
+  );
   assert.equal(refusedProvider.calls.length, 0);
 
   const provider = new ScriptedProvider({

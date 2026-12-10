@@ -3,6 +3,7 @@ import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { flipRaster, handednessVerdict, judgeHandedness } from "../../src/animation/handedness.ts";
 import { createRaster, decodePng, encodePng, opaqueBox, setPixel } from "../../src/image/raster.ts";
@@ -13,7 +14,7 @@ import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
-import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCaller } from "../fixtures/overlap.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlap, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -205,6 +206,42 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
   assert.match(call.prompt, /facing east/);
   assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
 });
+
+test(
+  "fill-facings sends its directions' sheets at once, in order, each keeping its own record",
+  OVERLAP_TIMEOUT,
+  async () => {
+    const { w, args } = await world();
+    const path = join(w.dir, "script.mjs");
+    const fixture = pathToFileURL(join(import.meta.dirname, "../fixtures/overlap.ts")).href;
+    await writeFile(
+      path,
+      `import { hold } from ${JSON.stringify(fixture)};
+     const bytes = Uint8Array.from(Buffer.from("${png}", "base64"));
+     export default { image: hold(() => ({ images: [{ mediaType: "image/png", bytes }] })),
+       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
+    );
+    approve(path);
+    overlap.expect(2);
+    const r = await cli([...args, "--provider-script", path, "--json"]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(overlap.peak, 2);
+    const d = JSON.parse(r.stdout);
+    const shown = d.imports.map((i: { facing: string; how: string }) => `${i.facing} ${i.how}`);
+    assert.deepEqual(shown, ["west mirror", "north generate", "south generate"]);
+    // Each import records its own sheet call, not the other direction's.
+    for (const i of d.imports.filter((i: { how: string }) => i.how === "generate")) {
+      const record = JSON.parse(await readFile(join(i.importDir, "import.json"), "utf8"));
+      const sheets = record.generation.calls.filter(
+        (c: { operation: string }) => c.operation === "sheet",
+      );
+      assert.deepEqual(
+        sheets.map((c: { prompt: string }) => c.prompt.includes(`facing ${i.facing}`)),
+        [true],
+      );
+    }
+  },
+);
 
 test("a mirror the grouping model proposed for a generated direction is replaced by the one fill-facings adds", async () => {
   const { w, args } = await world(["north", "south"]);
