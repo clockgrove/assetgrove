@@ -87,10 +87,33 @@ export async function project(
   return { dir, card, review, runs };
 }
 
+const SCRIPT = `import { appendFileSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+const data = JSON.parse(readFileSync(import.meta.filename + ".json", "utf8"));
+const [{ decodeImage, encodePng, setPixel }, { hold }] = await Promise.all([import(data.raster), import(data.overlap)]);
+const paint = (r) => {
+  const mask = r.mask ? createHash("sha256").update(r.mask.bytes).digest("hex") : null;
+  appendFileSync(import.meta.filename + ".events", JSON.stringify({ prompt: r.prompt, references: r.references.length, mask }) + "\\n");
+  const image = decodeImage(r.references[0].bytes);
+  for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) setPixel(image, x, y, [250, 10, 10, 255]);
+  for (let i = 0; i < (data.outside ?? 0); i++) setPixel(image, image.width - 1 - (i % 20), image.height - 1 - Math.floor(i / 20), [0, 250, 0, 255]);
+  return { images: [{ mediaType: "image/png", bytes: encodePng(image) }] };
+};
+export default {
+  paid: true,
+  ...(data.mask === false && { capabilities: ["image", "edit", "vision", "decide"] }),
+  image: data.held ? hold(paint) : paint,
+  vision: () => ({ text: "ok" }),
+  decide: () => ({ answer: { type: "choice", choice: "area" }, costUsd: 0.001 }),
+  promptPolicy: () => ({ answer: { type: "boolean", probability: 0 } }),
+  ...("template" in data && { motionTemplate: () => ({ answer: { type: "choice", choice: data.template }, costUsd: 0.001 }) }),
+};`;
+
 /**
  * A provider script that logs each image call (prompt, mask hash, reference count) and answers
  * with the current version (reference 1) painted red in its top-left 10×10 corner, plus `outside`
  * painted pixels at the bottom right. With `held`, its image calls wait on `overlap` (./overlap.ts).
+ * Its text is the fixed SCRIPT, which reads these options from `<module>.json` beside it.
  */
 export async function script(
   dir: string,
@@ -98,34 +121,8 @@ export async function script(
 ) {
   const path = join(dir, `script-${options.mask === false ? "plain" : "mask"}.mjs`);
   const events = `${path}.events`;
-  const answer = `${path}.template.json`;
-  await writeFile(
-    path,
-    `import { appendFileSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { decodeImage, encodePng, setPixel } from ${JSON.stringify(RASTER)};
-import { hold } from ${JSON.stringify(OVERLAP)};
-export default {
-  paid: true,
-  ${options.mask === false ? 'capabilities: ["image", "edit", "vision", "decide"],' : ""}
-  image: ${options.held ? "hold(" : "("}(r) => {
-    appendFileSync(${JSON.stringify(events)}, JSON.stringify({
-      prompt: r.prompt,
-      references: r.references.length,
-      mask: r.mask ? createHash("sha256").update(r.mask.bytes).digest("hex") : null,
-    }) + "\\n");
-    const image = decodeImage(r.references[0].bytes);
-    for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) setPixel(image, x, y, [250, 10, 10, 255]);
-    for (let i = 0; i < ${options.outside ?? 0}; i++) setPixel(image, image.width - 1 - (i % 20), image.height - 1 - Math.floor(i / 20), [0, 250, 0, 255]);
-    return { images: [{ mediaType: "image/png", bytes: encodePng(image) }] };
-  }),
-  vision: () => ({ text: "ok" }),
-  decide: () => ({ answer: { type: "choice", choice: "area" }, costUsd: 0.001 }),
-  promptPolicy: () => ({ answer: { type: "boolean", probability: 0 } }),
-  ${options.template !== undefined ? `motionTemplate: () => ({ answer: { type: "choice", choice: JSON.parse(readFileSync(${JSON.stringify(answer)}, "utf8")) }, costUsd: 0.001 }),` : ""}
-};`,
-  );
-  if (options.template !== undefined) await writeFile(answer, JSON.stringify(options.template));
+  await writeFile(`${path}.json`, JSON.stringify({ ...options, raster: RASTER, overlap: OVERLAP }));
+  await writeFile(path, SCRIPT);
   approve(path);
   const calls = async (): Promise<
     Array<{ prompt: string; references: number; mask: string | null }>

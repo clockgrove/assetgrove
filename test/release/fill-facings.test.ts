@@ -207,17 +207,20 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
   assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
 });
 
-/** A script whose sheets are held until `overlap.expect`'s count are in flight, each at `costUsd`. */
+const HELD = `import { readFileSync } from "node:fs";
+const data = JSON.parse(readFileSync(import.meta.filename + ".json", "utf8"));
+const { hold } = await import(data.overlap);
+const bytes = Uint8Array.from(Buffer.from(data.png, "base64"));
+export default { image: hold(() => ({ images: [{ mediaType: "image/png", bytes }], ...("costUsd" in data && { costUsd: data.costUsd }) })),
+  vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`;
+
+/** A script whose sheets are held until `overlap.expect`'s count are in flight, each at `costUsd`;
+ * its text is the fixed HELD, which reads its data from `<module>.json` beside it. */
 async function heldScript(dir: string, costUsd?: number) {
   const path = join(dir, "script.mjs");
-  const fixture = pathToFileURL(join(import.meta.dirname, "../fixtures/overlap.ts")).href;
-  await writeFile(
-    path,
-    `import { hold } from ${JSON.stringify(fixture)};
-     const bytes = Uint8Array.from(Buffer.from("${png}", "base64"));
-     export default { image: hold(() => ({ images: [{ mediaType: "image/png", bytes }]${costUsd === undefined ? "" : `, costUsd: ${costUsd}`} })),
-       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
-  );
+  const overlap = pathToFileURL(join(import.meta.dirname, "../fixtures/overlap.ts")).href;
+  await writeFile(`${path}.json`, JSON.stringify({ overlap, png, costUsd }));
+  await writeFile(path, HELD);
   approve(path);
   return path;
 }
