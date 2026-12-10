@@ -1,7 +1,9 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { declarer, portablePath, portablePaths, portableText } from "../machine-identity.ts";
 import { dirname, join, resolve } from "node:path";
+import { concurrentCalls } from "../calls.ts";
 import type { Caller } from "../calls.ts";
+import { runConcurrently } from "../concurrent.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   combineDigitalSourceTypes,
@@ -156,14 +158,19 @@ export async function runMaterials(options: {
     meta: {},
     digitalSourceType: origins.get(raster) ?? DIGITAL_SOURCE_TYPES.undeclared,
   });
-  const recipe = async (op: string, params: Record<string, unknown>, raster: Raster) => {
+  const recipe = async (
+    op: string,
+    params: Record<string, unknown>,
+    raster: Raster,
+    into: TransformStep[] = steps,
+  ) => {
     const result = await runRecipeAsync({ steps: [{ op, params }] }, [recipeItem(raster, op)], {
       materialCall: call,
       ...(options.digitalSourceType !== undefined && {
         digitalSourceType: options.digitalSourceType,
       }),
     });
-    steps.push(...result.steps);
+    into.push(...result.steps);
     const item = result.items[0]!;
     origins.set(item.raster, item.digitalSourceType ?? DIGITAL_SOURCE_TYPES.undeclared);
     return item.raster;
@@ -223,15 +230,37 @@ export async function runMaterials(options: {
   for (const source of sources)
     if (!namedLightSources.includes(source.name))
       throw new InputError(`emissive source is not named in the spec: ${source.name}`);
-  const derive = async (channel: MaterialChannel): Promise<Raster> => {
-    const existing = mapSources.get(channel);
-    if (existing) return existing.raster;
+  type Derived = typeof mapSources extends Map<unknown, infer V> ? V : never;
+  // The serial order: a height-derived normal follows the height it is derived from.
+  const order: MaterialChannel[] = [];
+  const visit = (channel: MaterialChannel): void => {
+    if (order.includes(channel)) return;
+    if (channel === "normal" && derivation.maps[channel]?.method === "height-derived-normal")
+      visit("height");
+    order.push(channel);
+  };
+  for (const channel of config.channels) visit(channel);
+  // The free checks run, in the serial order, before any paid call.
+  for (const channel of order) {
     const input = derivation.maps[channel];
     if (!input || !input.version?.trim())
       throw new InputError(`missing declared method/version for ${channel}`);
     if (input.method === "height-derived-normal" && channel !== "normal")
       throw new InputError("height-derived-normal is only valid for normals");
-    const source = input.method === "height-derived-normal" ? await derive("height") : albedo;
+  }
+  type Flight = Promise<{ derived: Derived; steps: TransformStep[] }>;
+  const flights = new Map<MaterialChannel, Flight>();
+  const derive = (channel: MaterialChannel): Flight => {
+    const started = flights.get(channel);
+    if (started) return started;
+    const flight = deriveOnce(channel);
+    flights.set(channel, flight);
+    return flight;
+  };
+  const deriveOnce = async (channel: MaterialChannel) => {
+    const input = derivation.maps[channel]!;
+    const source =
+      input.method === "height-derived-normal" ? (await derive("height")).derived.raster : albedo;
     const params = {
       grid: nativeGrid,
       method: input.method,
@@ -241,23 +270,32 @@ export async function runMaterials(options: {
       lightSources: namedLightSources,
       ...(input.path ? { path: resolve(options.baseDir, input.path) } : {}),
     };
-    const raster = await recipe(`material-${channel}`, params, source);
-    const inputHash = steps.at(-1)!.report!["inputHash"] as string;
-    mapSources.set(channel, {
+    const own: TransformStep[] = [];
+    const raster = await recipe(`material-${channel}`, params, source, own);
+    const derived: Derived = {
       raster,
       method: input.method,
       version: input.version,
-      inputHash,
+      inputHash: own.at(-1)!.report!["inputHash"] as string,
       parameters: {
         component: input.component ?? "red",
         strength: input.strength ?? 1,
         strengthUnits: "per-base-pixel",
         nativeStrength: (input.strength ?? 1) * native,
       },
-    });
-    return raster;
+    };
+    return { derived, steps: own };
   };
-  for (const channel of config.channels) await derive(channel);
+  // Each task keeps its own failure, so the one thrown is the first in the serial order.
+  const derivedChannels = await concurrentCalls(
+    order.map((channel) => () => derive(channel).catch((error: unknown) => ({ error }))),
+  );
+  for (const [i, channel] of order.entries()) {
+    const result = derivedChannels[i]!;
+    if ("error" in result) throw result.error;
+    steps.push(...result.steps);
+    mapSources.set(channel, result.derived);
+  }
   const reasons: Reason[] = [];
   for (const channel of config.channels) {
     const map = mapSources.get(channel)!.raster;
@@ -397,110 +435,179 @@ export async function runMaterials(options: {
     return { passed: qa.passed, reportPath, outputs, qa, ...(filtering && { filtering }) };
   };
   if (reasons.some((r) => !r.passed && !r.shadow)) return writeReport();
-  try {
-    for (const channel of ["albedo", ...config.channels] as const)
-      for (const scale of config.scales) {
-        const source = channel === "albedo" ? albedo : mapSources.get(channel)!.raster;
-        const rendition = await recipe(
-          "material-rendition",
-          { grid, scale, native, normal: channel === "normal" },
-          source,
-        );
-        if (channel !== "albedo") {
-          const checks = validateMaterialMap(
-            rendition,
-            rendition,
-            { width: grid.width * scale, height: grid.height * scale, count: grid.count },
-            channel,
-            { range: config.encoding?.[channel]?.range },
-          ).filter((r) => r.check === "material-range");
-          reasons.push(
-            ...checks.map((r) => ({ ...r, reason: `${channel}@${scale}x: ${r.reason}` })),
-          );
-          if (checks.some((r) => !r.passed)) return writeReport();
-        }
-        const path = join(outDir, `${channel}@${scale}x.png`);
-        const digitalSourceType = origins.get(rendition) ?? DIGITAL_SOURCE_TYPES.undeclared;
-        const bytes = embedDigitalSourceType(encodePng(rendition), "image/png", digitalSourceType);
-        steps.push(metadataStep(digitalSourceType, [pixelHash(rendition)]));
-        await writeFile(path, bytes);
-        const output = {
-          digitalSourceType,
-          channel,
-          scale,
-          path,
-          sha256: sha256(bytes),
-          mediaType: "image/png",
-          width: rendition.width,
-          height: rendition.height,
-        };
-        outputs.push(output);
-        const derived =
-          channel === "albedo"
-            ? { method: "native-albedo", version: "1", inputHash: sha256(albedoBytes) }
-            : mapSources.get(channel)!;
-        const provenance = {
-          ...common,
-          ...output,
-          steps: [...steps],
-          derivation: {
-            method: derived.method,
-            version: derived.version,
-            inputHash: derived.inputHash,
-            parameters: "parameters" in derived ? derived.parameters : {},
-          },
-          encoding: channel === "normal" ? "tangent-space-positive-y-unorm8" : "unorm8",
-          range: channel === "albedo" ? [0, 1] : (config.encoding?.[channel]?.range ?? [0, 1]),
-        };
-        sidecars.set(`${path}.provenance.json`, {
-          ...provenance,
-          engine:
-            channel === "normal" && derived.method === "height-derived-normal"
-              ? CORE_METHODS.normals
-              : derived.method === "mask-extraction"
-                ? CORE_METHODS.extraction
-                : { method: derived.method, version: derived.version },
-        });
-        if (config.compression && compressionStep) {
-          if (!config.compression.version?.trim())
-            throw new InputError("compression version required");
-          requireDeclared(digitalSourceType);
-          const compressed = path.replace(/\.png$/, ".ktx2");
+  type Job = {
+    path: string;
+    compressed: string;
+    output: MaterialOutput;
+    sidecar: Record<string, unknown>;
+    steps: TransformStep[];
+    /** How many reasons a serial run had when it ran this command. */
+    reasons: number;
+  };
+  type Entry = {
+    output: MaterialOutput;
+    sidecarPath: string;
+    sidecar: Record<string, unknown>;
+    job?: Job;
+  };
+  const entries: Entry[] = [];
+  // Runs the queued compression commands together, then records the entries as a serial loop
+  // would have: up to the first failed command, whose error is thrown.
+  const flush = async () => {
+    const queued = entries.splice(0);
+    const jobs = queued.flatMap((e) => (e.job ? [e.job] : []));
+    const settled = await runConcurrently(
+      jobs.map((job) => async () => {
+        try {
           const execution = await targetCommand(
-            config.compression.command,
-            { input: path, output: compressed },
+            config.compression!.command,
+            { input: job.path, output: job.compressed },
             commandDir,
           );
-          const packed = new Uint8Array(await readFile(compressed));
-          checkCompressed(packed, rendition.width, rendition.height);
-          commandResults.push({
-            ...portableCommand(execution),
-            version: config.compression.version,
-            sha256: sha256(packed),
-            path: compressed,
-            mediaType: "image/ktx2",
-            approval: compressionStep,
-          });
-          const compressedOutput = {
-            ...output,
-            path: compressed,
-            sha256: sha256(packed),
-            mediaType: "image/ktx2",
-          };
-          outputs.push(compressedOutput);
-          sidecars.set(`${compressed}.provenance.json`, {
-            ...sidecars.get(`${path}.provenance.json`),
-            ...compressedOutput,
-            steps: [...steps],
-            compression: {
-              version: config.compression.version,
-              command: config.compression.command,
-              hash: compressionStep.hash,
-              method: compressionStep.method,
-            },
-          });
+          const packed = new Uint8Array(await readFile(job.compressed));
+          checkCompressed(packed, job.output.width, job.output.height);
+          return { execution, packed };
+        } catch (error) {
+          return { error };
         }
+      }),
+    );
+    let next = 0;
+    for (const [i, entry] of queued.entries()) {
+      outputs.push(entry.output);
+      sidecars.set(entry.sidecarPath, entry.sidecar);
+      const { job } = entry;
+      if (!job) continue;
+      const result = settled[next++]!;
+      if ("error" in result) {
+        // What a serial run never made goes: its files would have no provenance.
+        for (const later of queued.slice(i + 1)) await rm(later.output.path, { force: true });
+        for (const later of jobs.slice(next)) await rm(later.compressed, { force: true });
+        steps.splice(job.steps.length);
+        reasons.splice(job.reasons);
+        throw result.error;
       }
+      const { execution, packed } = result;
+      commandResults.push({
+        ...portableCommand(execution),
+        version: config.compression!.version,
+        sha256: sha256(packed),
+        path: job.compressed,
+        mediaType: "image/ktx2",
+        approval: compressionStep,
+      });
+      const compressedOutput = {
+        ...job.output,
+        path: job.compressed,
+        sha256: sha256(packed),
+        mediaType: "image/ktx2",
+      };
+      outputs.push(compressedOutput);
+      sidecars.set(`${job.compressed}.provenance.json`, {
+        ...job.sidecar,
+        ...compressedOutput,
+        steps: job.steps,
+        compression: {
+          version: config.compression!.version,
+          command: config.compression!.command,
+          hash: compressionStep!.hash,
+          method: compressionStep!.method,
+        },
+      });
+    }
+  };
+  try {
+    try {
+      for (const channel of ["albedo", ...config.channels] as const)
+        for (const scale of config.scales) {
+          const source = channel === "albedo" ? albedo : mapSources.get(channel)!.raster;
+          const rendition = await recipe(
+            "material-rendition",
+            { grid, scale, native, normal: channel === "normal" },
+            source,
+          );
+          if (channel !== "albedo") {
+            const checks = validateMaterialMap(
+              rendition,
+              rendition,
+              { width: grid.width * scale, height: grid.height * scale, count: grid.count },
+              channel,
+              { range: config.encoding?.[channel]?.range },
+            ).filter((r) => r.check === "material-range");
+            reasons.push(
+              ...checks.map((r) => ({ ...r, reason: `${channel}@${scale}x: ${r.reason}` })),
+            );
+            if (checks.some((r) => !r.passed)) {
+              await flush();
+              return writeReport();
+            }
+          }
+          const path = join(outDir, `${channel}@${scale}x.png`);
+          const digitalSourceType = origins.get(rendition) ?? DIGITAL_SOURCE_TYPES.undeclared;
+          const bytes = embedDigitalSourceType(
+            encodePng(rendition),
+            "image/png",
+            digitalSourceType,
+          );
+          steps.push(metadataStep(digitalSourceType, [pixelHash(rendition)]));
+          await writeFile(path, bytes);
+          const output = {
+            digitalSourceType,
+            channel,
+            scale,
+            path,
+            sha256: sha256(bytes),
+            mediaType: "image/png",
+            width: rendition.width,
+            height: rendition.height,
+          };
+          const derived =
+            channel === "albedo"
+              ? { method: "native-albedo", version: "1", inputHash: sha256(albedoBytes) }
+              : mapSources.get(channel)!;
+          const provenance = {
+            ...common,
+            ...output,
+            steps: [...steps],
+            derivation: {
+              method: derived.method,
+              version: derived.version,
+              inputHash: derived.inputHash,
+              parameters: "parameters" in derived ? derived.parameters : {},
+            },
+            encoding: channel === "normal" ? "tangent-space-positive-y-unorm8" : "unorm8",
+            range: channel === "albedo" ? [0, 1] : (config.encoding?.[channel]?.range ?? [0, 1]),
+          };
+          const sidecar = {
+            ...provenance,
+            engine:
+              channel === "normal" && derived.method === "height-derived-normal"
+                ? CORE_METHODS.normals
+                : derived.method === "mask-extraction"
+                  ? CORE_METHODS.extraction
+                  : { method: derived.method, version: derived.version },
+          };
+          const entry: Entry = { output, sidecarPath: `${path}.provenance.json`, sidecar };
+          entries.push(entry);
+          if (config.compression && compressionStep) {
+            if (!config.compression.version?.trim())
+              throw new InputError("compression version required");
+            requireDeclared(digitalSourceType);
+            entry.job = {
+              path,
+              compressed: path.replace(/\.png$/, ".ktx2"),
+              output,
+              sidecar,
+              steps: [...steps],
+              reasons: reasons.length,
+            };
+          }
+        }
+    } catch (error) {
+      await flush();
+      throw error;
+    }
+    await flush();
     await writeReport();
     if (!config.preview?.version?.trim() || !previewStep)
       throw new InputError("target preview command and version are required");
