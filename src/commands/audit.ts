@@ -26,7 +26,7 @@ import type { Member } from "../audit/members.ts";
 import { loadBible } from "../bible.ts";
 import type { BibleDocument } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
-import { Caller } from "../calls.ts";
+import { Caller, collectCalls } from "../calls.ts";
 import { renderContact } from "../contact.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import {
@@ -60,7 +60,7 @@ import {
 } from "../runs/plan.ts";
 import { ledgerFor } from "../spend.ts";
 import { openProject, projectDir } from "../tree/project.ts";
-import type { LoadedReference, Reason } from "../types.ts";
+import type { CallRecord, LoadedReference, Reason } from "../types.ts";
 import { dryRunOutcome, formatWork, refusal } from "./result.ts";
 import { setOutliers } from "./search.ts";
 import { defineCommand } from "./types.ts";
@@ -561,12 +561,15 @@ forecast, and needs no key.`,
           ...anchors,
           ...peers.map((p) => asReference(p, "set member")),
         ];
+        const calls: CallRecord[] = [];
         try {
-          const answer = parseStyleAnswer(await caller.vision(STYLE_OPERATION, prompt, images));
+          const answer = parseStyleAnswer(
+            await collectCalls(calls, () => caller.vision(STYLE_OPERATION, prompt, images)),
+          );
           out.style = {
             score: answer.score,
             reason: answer.reason,
-            model: caller.records.at(-1)?.model ?? caller.route(STYLE_OPERATION).model,
+            model: calls.at(-1)?.model ?? caller.route(STYLE_OPERATION).model,
             advisory: styleState.state === "advisory",
           };
         } catch (error) {

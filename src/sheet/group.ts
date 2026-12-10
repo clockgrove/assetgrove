@@ -1,10 +1,10 @@
 import { InputError, ProviderError } from "../errors.ts";
 import { FACINGS, checkFacing, isFacing, mirrorFacing } from "../animation/facing.ts";
-import type { Caller } from "../calls.ts";
+import { type Caller, collectCalls } from "../calls.ts";
 import type { PlannedCall } from "../generators/generator.ts";
 import { visionForecastUsd } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import type { LoadedReference, Size } from "../types.ts";
+import type { CallRecord, LoadedReference, Size } from "../types.ts";
 import type { FamilyGroup, Grouping } from "./types.ts";
 
 export interface GroupingPromptInput {
@@ -163,11 +163,14 @@ export async function proposeGrouping(
   input: GroupingPromptInput,
 ): Promise<Grouping> {
   const prompt = buildGroupingPrompt(input);
-  const text = await call.vision("vision", prompt, [contact, ...references], {
-    maxOutputTokens: GROUPING_MAX_OUTPUT_TOKENS,
-  });
+  const calls: CallRecord[] = [];
+  const text = await collectCalls(calls, () =>
+    call.vision("vision", prompt, [contact, ...references], {
+      maxOutputTokens: GROUPING_MAX_OUTPUT_TOKENS,
+    }),
+  );
   const grouping = parseGrouping(text, input.frameIds);
-  const record = call.records[call.records.length - 1];
+  const record = calls.at(-1);
   if (record) grouping.proposedBy = { model: record.model, requestId: record.requestId };
   return grouping;
 }

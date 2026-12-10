@@ -17,12 +17,12 @@ import {
 import { canonicalLabels, checkedVocabulary, editLabels } from "../library/labels.ts";
 import { join, resolve } from "node:path";
 import { Budget, runCapParts } from "../budget.ts";
-import { Caller } from "../calls.ts";
+import { Caller, collectCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { checkCardProjectRules, selectDescribed, writeDescribed } from "../library/describe.ts";
-import type { TargetProfile } from "../types.ts";
+import type { CallRecord, TargetProfile } from "../types.ts";
 import type { RuleFinding } from "../project-rules.ts";
 import type { Skipped } from "../library/describe.ts";
 import { describePrompt, parseSummary } from "../library/summary.ts";
@@ -387,15 +387,18 @@ forecast, confirmation and caps. The written text is returned only under sharedT
     const sharedText: SharedText[] = [];
     for (const subject of pending) {
       const vocabulary = checkedVocabulary(subject.location.dir);
-      const reply = await caller.vision(
-        "vision",
-        describePrompt({
-          ...(subject.kind !== undefined && { kind: subject.kind }),
-          ...(subject.subject !== undefined && { subject: subject.subject }),
-          views: subject.images.length,
-          ...(vocabulary && { labels: vocabulary.labels.map((label) => label.name) }),
-        }),
-        subject.images,
+      const calls: CallRecord[] = [];
+      const reply = await collectCalls(calls, () =>
+        caller.vision(
+          "vision",
+          describePrompt({
+            ...(subject.kind !== undefined && { kind: subject.kind }),
+            ...(subject.subject !== undefined && { subject: subject.subject }),
+            views: subject.images.length,
+            ...(vocabulary && { labels: vocabulary.labels.map((label) => label.name) }),
+          }),
+          subject.images,
+        ),
       );
       const summary = parseSummary(reply);
       if (summary === undefined) {
@@ -404,7 +407,7 @@ forecast, confirmation and caps. The written text is returned only under sharedT
       }
       summary.tags =
         args.propose && !vocabulary ? [] : canonicalLabels(summary.tags, vocabulary, "omit");
-      const model = caller.records[caller.records.length - 1]!.model;
+      const model = calls.at(-1)!.model;
       if (args.propose) {
         if (!ctx.run) throw new InputError("proposals require a planned run");
         const proposal = metadataProposal(subject, summary, model, vocabulary !== undefined);
