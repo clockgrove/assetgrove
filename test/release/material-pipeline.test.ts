@@ -3,7 +3,7 @@ import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
@@ -22,6 +22,7 @@ import {
   embedDigitalSourceType,
 } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { runMaterials } from "../../src/material/pipeline.ts";
@@ -403,6 +404,56 @@ test("fake-only KTX2 compressor exercises external container validation per rend
   await assert.rejects(runMaterials(f.options), /did not produce KTX2/);
 });
 
+test("a failed mid-list compression command leaves what a serial run left, without stale sidecars", async () => {
+  const f = await setup({ compression: true });
+  approveProfile(f.options.profile, { profileDir: f.dir });
+  const out = join(f.dir, "out");
+  const renditionFiles = async () =>
+    (await readdir(out)).filter((name) => /@\dx\./.test(name)).sort();
+  // A full earlier run leaves every rendition, its .ktx2 and their sidecars in the same directory.
+  assert.equal((await runMaterials(f.options)).passed, true);
+  assert.equal((await renditionFiles()).length, 48);
+  // The rerun's compressor fails on the fifth rendition (normal@1x) and runs the fake one otherwise.
+  const failing = join(f.dir, "failing-compressor.mjs");
+  await writeFile(
+    failing,
+    "const [fail]=process.argv.splice(2,1);if(process.argv[2].endsWith(fail)){console.error('cannot compress '+fail);process.exit(3)}await import('./compressor.mjs');",
+  );
+  f.config.compression!.command = [
+    process.execPath,
+    failing,
+    "normal@1x.png",
+    ...f.config.compression!.command.slice(2),
+  ];
+  approveProfile(f.options.profile, { profileDir: f.dir });
+  await assert.rejects(runMaterials(f.options), /exited|cannot compress|status 3/);
+  const made = ["albedo@1x", "albedo@2x", "height@1x", "height@2x"];
+  assert.deepEqual(
+    await renditionFiles(),
+    [...made.flatMap((name) => [`${name}.ktx2`, `${name}.png`]), "normal@1x.png"]
+      .flatMap((name) => [name, `${name}.provenance.json`])
+      .sort(),
+  );
+  const report = JSON.parse(await readFile(join(out, "materials.json"), "utf8"));
+  assert.deepEqual(
+    report.outputs.map((o: { path: string }) => basename(o.path)),
+    [...made.flatMap((name) => [`${name}.png`, `${name}.ktx2`]), "normal@1x.png"],
+  );
+  // The report's steps are those a serial run had when it ran the failed command.
+  const failed = JSON.parse(await readFile(join(out, "normal@1x.png.provenance.json"), "utf8"));
+  assert.deepEqual(report.steps, failed.steps);
+  // Its reasons after the maps' own: the range checks of the renditions made, then the failure.
+  const reasons: string[] = report.qa.reasons.map((r: { check: string; reason: string }) =>
+    r.check === "material-delivery" ? r.check : r.reason.split(":")[0],
+  );
+  assert.deepEqual(reasons.slice(reasons.indexOf("height@1x")), [
+    "height@1x",
+    "height@2x",
+    "normal@1x",
+    "material-delivery",
+  ]);
+});
+
 test("fractional 3x native downsampling preserves frame grid and preview failure remains pending", async () => {
   const f = await setup();
   const source = createRaster(12, 6);
@@ -675,5 +726,64 @@ test("map flicker: still maps make no decision", async () => {
     f.provider.calls.filter((c) => c.kind === "decide").length,
     0,
     "a still map is cleared by pixels",
+  );
+});
+
+test("painted channels derive together, a normal after its height, in the serial order", async () => {
+  const f = await setup({ model: true });
+  for (const channel of ["roughness", "wind"] as const)
+    f.options.derivation.maps[channel] = { method: "model-assisted-painting", version: "1" };
+  const route = { model: "depth", estimatedCostUsd: 0.1, providerTerms: "synthetic" };
+  f.options.call = new Caller({
+    provider: f.provider,
+    providerName: "scripted",
+    budget: new Budget(1),
+    routes: {
+      ...defaultRoutes,
+      "material-height": route,
+      "material-wind": route,
+      "material-roughness": route,
+      "material-qa": { ...route, model: "vision" },
+    },
+  });
+  const seen = overlapPeak(f.provider, "generateImage");
+  const report = JSON.parse(await readFile((await runMaterials(f.options)).reportPath, "utf8"));
+  assert.equal(seen.peak, 3);
+  assert.deepEqual(
+    report.calls.map((c: { operation: string }) => c.operation),
+    ["material-height", "material-roughness", "material-wind", "material-qa"],
+  );
+  assert.deepEqual(Object.keys(report.derivations), f.config.channels!);
+  assert.deepEqual(
+    report.steps.slice(0, 5).map((s: { op: string }) => s.op),
+    f.config.channels!.map((c) => `material-${c}`),
+  );
+  const normal = decodeImage(new Uint8Array(await readFile(join(f.dir, "out", "normal@1x.png"))));
+  assert.deepEqual(getPixel(normal, 1, 1), [128, 128, 255, 255]);
+});
+
+test("compression commands run together and the outputs keep their serial order", async () => {
+  const f = await setup({ compression: true });
+  const [node, compressor, input, output] = f.config.compression!.command as [string, ...string[]];
+  const waiter = join(f.dir, "waiter.mjs");
+  await writeFile(
+    waiter,
+    `import {readdir,writeFile} from 'node:fs/promises';import {dirname} from 'node:path';
+    const out=process.argv[3].replace(/^--output=/,'');await writeFile(out+'.started','');
+    const others=async()=>(await readdir(dirname(out))).filter(n=>n.endsWith('.started')).length>1;
+    for(let i=0;i<200&&!(await others());i++)await new Promise(r=>setTimeout(r,50));
+    if(!(await others()))process.exit(3);
+    await import(${JSON.stringify(compressor)});`,
+  );
+  f.config.compression!.command = [node, waiter, input!, `--output=${output}`];
+  approveProfile(f.options.profile, { profileDir: f.dir });
+  const result = await runMaterials(f.options);
+  const started = (await readdir(join(f.dir, "out"))).filter((n) => n.endsWith(".started"));
+  assert.equal(started.length, 12);
+  assert.deepEqual(
+    result.outputs.map((o) => basename(o.path)),
+    ["albedo", ...f.config.channels!].flatMap((c) =>
+      [1, 2].flatMap((n) => [`${c}@${n}x.png`, `${c}@${n}x.ktx2`]),
+    ),
   );
 });
