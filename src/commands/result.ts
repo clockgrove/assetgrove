@@ -153,7 +153,8 @@ export function dryRunOutcome(
         ]
       : []),
     `request ${work.digest}`,
-    `run directory ${work.runDir}`,
+    // A dry run creates nothing: the line names where the run would go (#853).
+    `run directory (not created) ${work.runDir}`,
     ...formatSpend(spend, counted),
   ].join("\n");
   if (work.forecastUsd > work.capUsd + 1e-9)

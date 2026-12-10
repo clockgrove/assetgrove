@@ -163,6 +163,21 @@ test("stage --dry-run plans without a key, a provider or writing anything", asyn
   assert.match(human.stdout, /forecast/);
 });
 
+test("a dry run's text marks its run directory as not created, and --json keeps runDir (#853)", async () => {
+  const { base } = await files();
+  const env = noKey();
+  const json = await kitCli(["stage", ...base, "--dry-run", "--json"], { env });
+  assert.equal(json.code, 0, json.stderr);
+  const runDir = doc(json)["runDir"] as string;
+  assert.ok(runDir.endsWith(`r-${(doc(json)["digest"] as string).slice(0, 16)}`), runDir);
+  const human = await kitCli(["stage", ...base, "--dry-run"], { env });
+  assert.equal(human.code, 0, human.stderr);
+  const lines = human.stdout.split(/\r?\n/);
+  assert.ok(lines.includes(`run directory (not created) ${runDir}`), human.stdout);
+  assert.ok(!lines.includes(`run directory ${runDir}`), human.stdout);
+  assert.equal(existsSync(runDir), false);
+});
+
 test("a dry-run forecast over the cap is cap_refused and still carries the plan", async () => {
   const { base } = await files();
   const r = await cli(["stage", ...base, "--dry-run", "--cap", "0.01", "--json"], noKey());
