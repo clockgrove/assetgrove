@@ -22,7 +22,7 @@ import { qaStyle } from "../animation/commands.ts";
 import { fixFrame } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
-import { Caller, RefusingCaller } from "../calls.ts";
+import { Caller, concurrentCalls, RefusingCaller } from "../calls.ts";
 import {
   compareRasters,
   comparisonFields,
@@ -33,7 +33,7 @@ import {
 import type { Comparison, CompareRow } from "../compare.ts";
 import { writeContactRows } from "../contact.ts";
 import { paletteReads } from "../call-parameters.ts";
-import { InputError, ProviderError } from "../errors.ts";
+import { ConcurrentStopError, InputError, ProviderError } from "../errors.ts";
 import { extensionOf as kindExtension, unavailableId } from "../extensions/errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { runKindChecks } from "../generators/generator.ts";
@@ -819,7 +819,8 @@ version is appended with answers naming the requests. The run that made the asse
         changeQa && prepared.bible ? prepared.bible.value.version : source.bibleVersion;
       let filtering: NonNullable<RunRecord["filtering"]> = [];
       const rejections: NonNullable<RunRecord["rejections"]> = [];
-      before = decodeImage(prepared.bytes);
+      const original = decodeImage(prepared.bytes);
+      before = original;
       const mediaType = sniffMediaType(prepared.bytes) ?? "image/png";
       const current: LoadedReference = {
         role: "the current version",
@@ -858,88 +859,136 @@ version is appended with answers naming the requests. The run that made the asse
       const frames = [
         ...new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : []))),
       ].sort((a, b) => a - b);
-      let templates: TemplateChooser | undefined;
-      for (let index = 0; index < candidates; index++) {
-        const caller = new Caller({
-          provider: providers,
-          budget,
-          routes: providers.routes,
-          index,
-          log: ctx.log,
-          ...(changeQa && { plannedCalls: changeQa.plannedCalls }),
+      const callers = Array.from(
+        { length: candidates },
+        (_, index) =>
+          new Caller({
+            provider: providers,
+            budget,
+            routes: providers.routes,
+            index,
+            log: ctx.log,
+            ...(changeQa && { plannedCalls: changeQa.plannedCalls }),
+          }),
+      );
+      type Image = Awaited<ReturnType<Caller["image"]>>;
+      type Done = { made: Made } | { image: Image; decoded: Raster } | { error: unknown };
+      const family = source.spec.animationFamily ?? "strip";
+      const subject = source.spec.subject ?? source.spec.assetId ?? asset.assetId;
+      const frame = profileFrame(source.profile);
+      // The motion-template decision is shared by every candidate: asked once, on the first
+      // candidate's caller, before the others start. Each candidate reuses its answer, or its failure.
+      const templates = new TemplateChooser(templatesFor(source.profile), callers[0]);
+      const choose = () =>
+        templates.choose({
+          family,
+          subject,
+          ...(source.spec.template !== undefined && { declared: source.spec.template }),
         });
+      if (job === "fix-frame") choose().catch(() => {});
+      const prompt = editPrompt(regions, job === "masked-edit", args.keepRest === true);
+      const outcomes: Array<Done | undefined> = new Array(candidates);
+      // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.
+      let fatal: { index: number; error: unknown } | undefined;
+      try {
+        await concurrentCalls(
+          callers.map((caller, index) => async (): Promise<void> => {
+            try {
+              if (job === "fix-frame") {
+                const anchor = defaultAnchor(frame);
+                let strip = original;
+                let provenance: Provenance | undefined = sourceCandidate?.provenance;
+                const choice = await choose();
+                const pin = registrationPin(choice.template, source.profile, source.spec.gait);
+                // Serial within the candidate: each frame is fixed from the strip the last one left.
+                for (const f of frames) {
+                  const count = splitStrip(strip, frame).length;
+                  const fixed = await fixFrame({
+                    strip,
+                    frame,
+                    anchor,
+                    family,
+                    pin,
+                    loop: choiceLoops(choice),
+                    groundTolerance: thresholdsFor(source.profile).groundTolerance,
+                    subject,
+                    index: f,
+                    from: { neighbour: f > 1 ? f - 1 : Math.min(2, count) },
+                    style: qaStyle(source.profile),
+                    call: caller,
+                    // The decision chose the pin of every candidate's fix, so each candidate's
+                    // provenance records it once, with its first fixed frame.
+                    ...(choice.record !== undefined &&
+                      f === frames[0] && { decisions: [choice.record] }),
+                    note: regions
+                      .filter((r) => r.frame === f)
+                      .map((r) => `${whereOf(r)} of the frame: ${r.note}`)
+                      .join("\n"),
+                    ...(provenance !== undefined && { provenance }),
+                    stripPath: asset.resource,
+                    license: source.profile.license,
+                    bibleVersion: source.bibleVersion,
+                  });
+                  strip = fixed.strip;
+                  provenance = fixed.provenance;
+                }
+                let worst: Comparison | undefined;
+                for (const f of frames) {
+                  const comparison = await compareRasters(
+                    splitStrip(original, frame)[f - 1]!,
+                    splitStrip(strip, frame)[f - 1]!,
+                    regions.filter((r) => r.frame === f),
+                  );
+                  if (worst === undefined || comparison.outsideChange > worst.outsideChange)
+                    worst = comparison;
+                }
+                outcomes[index] = {
+                  made: {
+                    bytes: encodePng(strip),
+                    mediaType: "image/png",
+                    provenance: provenance!,
+                    ...(worst !== undefined && { comparison: worst }),
+                    image: strip,
+                  },
+                };
+              } else {
+                const image = await caller.image(
+                  "edit",
+                  prompt,
+                  [current, ...refs],
+                  seedOf(`${runId}:${index}`),
+                  { ...(mask !== undefined && { mask }) },
+                );
+                outcomes[index] = { image, decoded: decodeImage(image.bytes) };
+              }
+            } catch (error) {
+              if (error instanceof ProviderError || error instanceof BudgetExceededError) {
+                outcomes[index] = { error };
+                return;
+              }
+              if (!(error instanceof ConcurrentStopError) && !(fatal && fatal.index < index))
+                fatal = { index, error };
+              throw error;
+            }
+          }),
+        );
+      } catch (error) {
+        fatal ??= { index: 0, error };
+      }
+      // Serial from here: a candidate's checks, files and record are made in index order, and a
+      // fatal error is thrown after the candidates before it, where a serial run would have thrown it.
+      for (let index = 0; index < (fatal?.index ?? candidates); index++) {
+        const caller = callers[index]!;
+        const done = outcomes[index];
+        if (done === undefined) break;
         try {
+          if ("error" in done) throw done.error;
           let made: Made;
           let checkReasons: Reason[] = [];
-          if (job === "fix-frame") {
-            const frame = profileFrame(source.profile);
-            const anchor = defaultAnchor(frame);
-            let strip = before;
-            let provenance: Provenance | undefined = sourceCandidate?.provenance;
-            const family = source.spec.animationFamily ?? "strip";
-            // Decided once, on the first candidate's caller, and reused by every candidate.
-            templates ??= new TemplateChooser(templatesFor(source.profile), caller);
-            const choice = await templates.choose({
-              family,
-              subject: source.spec.subject ?? source.spec.assetId ?? asset.assetId,
-              ...(source.spec.template !== undefined && { declared: source.spec.template }),
-            });
-            const pin = registrationPin(choice.template, source.profile, source.spec.gait);
-            for (const f of frames) {
-              const count = splitStrip(strip, frame).length;
-              const fixed = await fixFrame({
-                strip,
-                frame,
-                anchor,
-                family,
-                pin,
-                loop: choiceLoops(choice),
-                groundTolerance: thresholdsFor(source.profile).groundTolerance,
-                subject: source.spec.subject ?? source.spec.assetId ?? asset.assetId,
-                index: f,
-                from: { neighbour: f > 1 ? f - 1 : Math.min(2, count) },
-                style: qaStyle(source.profile),
-                call: caller,
-                // The decision chose the pin of every candidate's fix, so each candidate's
-                // provenance records it once, with its first fixed frame.
-                ...(choice.record !== undefined &&
-                  f === frames[0] && { decisions: [choice.record] }),
-                note: regions
-                  .filter((r) => r.frame === f)
-                  .map((r) => `${whereOf(r)} of the frame: ${r.note}`)
-                  .join("\n"),
-                ...(provenance !== undefined && { provenance }),
-                stripPath: asset.resource,
-                license: source.profile.license,
-                bibleVersion: source.bibleVersion,
-              });
-              strip = fixed.strip;
-              provenance = fixed.provenance;
-            }
-            let worst: Comparison | undefined;
-            for (const f of frames) {
-              const comparison = await compareRasters(
-                splitStrip(before, frame)[f - 1]!,
-                splitStrip(strip, frame)[f - 1]!,
-                regions.filter((r) => r.frame === f),
-              );
-              if (worst === undefined || comparison.outsideChange > worst.outsideChange)
-                worst = comparison;
-            }
-            made = {
-              bytes: encodePng(strip),
-              mediaType: "image/png",
-              provenance: provenance!,
-              ...(worst !== undefined && { comparison: worst }),
-              image: strip,
-            };
-          } else {
-            const prompt = editPrompt(regions, job === "masked-edit", args.keepRest === true);
+          if ("made" in done) made = done.made;
+          else {
+            const { image, decoded } = done;
             const seed = seedOf(`${runId}:${index}`);
-            const image = await caller.image("edit", prompt, [current, ...refs], seed, {
-              ...(mask !== undefined && { mask }),
-            });
-            const decoded = decodeImage(image.bytes);
             if (changeQa && qaRegistry) {
               const free = new Set(changeQa.free);
               const reasons = (
@@ -1023,7 +1072,7 @@ version is appended with answers naming the requests. The run that made the asse
               bytes: image.bytes,
               mediaType: image.mediaType,
               provenance,
-              comparison: await compareRasters(before, decoded, regions),
+              comparison: await compareRasters(original, decoded, regions),
               image: decoded,
             };
           }
@@ -1058,9 +1107,9 @@ version is appended with answers naming the requests. The run that made the asse
           errors.push(
             `candidate ${index + 1}: ${error instanceof Error ? error.message : String(error)}`,
           );
-          if (error instanceof BudgetExceededError || budget.spentUsd >= capUsd) break;
         }
       }
+      if (fatal) throw fatal.error;
       const contact = await writeContactRows(dir, shown, [before]);
       run = {
         runId,

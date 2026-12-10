@@ -264,6 +264,7 @@
   { "file": "test/release/reference-views.test.ts", "suite": "release" },
   { "file": "test/release/rendition.test.ts", "suite": "release" },
   { "file": "test/release/resume-encoding.test.ts", "suite": "release" },
+  { "file": "test/release/request-change-parallel.test.ts", "suite": "release" },
   { "file": "test/release/review-anchor.test.ts", "suite": "release" },
   { "file": "test/release/review-placeholder.test.ts", "suite": "release" },
   { "file": "test/release/review-selectors.test.ts", "suite": "release" },
