@@ -3,7 +3,8 @@
  * and one each on Nano Banana 2.1 and Gemini 3 Pro Image, through the product's Caller under the
  * shared budget of test/real/budget.ts. Each call must produce a candidate. Each also measures
  * whether the gateway honours the options sent: the output's aspect ratio and size tier, and on
- * one `still` row a transparent background asked for through the route's `providerOptions`.
+ * one `still` row a transparent background asked for through the route's `providerOptions`. Each
+ * call settles at or under its own reservation and records its reported token counts (#869).
  * Skips without AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
 import assert from "node:assert/strict";
@@ -42,15 +43,19 @@ const NB3 = "google/gemini-nano-banana-3";
 const red = () => disc("reference", [220, 30, 30]);
 const prop = "a small round wooden stool, simple game prop illustration, plain background";
 
+// The 2K sheet row runs first: each Nano Banana 3 row forecasts about $0.53 against the run cap
+// (thinking at its output maximum, #869), so the acceptance row is the one least exposed to it.
 const rows: Row[] = [
-  { model: NB3, operation: "still", size: "1024x1024", prompt: prop },
   {
+    // A 2K sheet with references, as the #867 bench sent: its thinking ran past the cap (#869).
     model: NB3,
     operation: "sheet",
     size: "1536x1024",
-    prompt: "a sheet of four poses of a small red ball bouncing, left to right, plain background",
-    references: [red()],
+    prompt:
+      "Animation contact sheet: one complete walk cycle of 6 frames of the red disc of the references as a small rolling creature, as a sprite sheet of 3 columns and 2 rows of equal cells, frames in reading order. The same character in every frame: identical design, colours, proportions and scale, feet on one ground line. Reference images, in order: approved turnaround, perspective sample, palette swatch. Plain flat light background, no grid lines, no text.",
+    references: [red(), disc("perspective", [200, 60, 60]), disc("palette", [60, 60, 200])],
   },
+  { model: NB3, operation: "still", size: "1024x1024", prompt: prop },
   {
     model: NB3,
     operation: "lookdev",
@@ -104,9 +109,10 @@ for (const row of rows) {
     const route = {
       ...known,
       provider: configured.id,
+      // The row's own forecast, as the Caller reserves it, so the run cap's check matches the call.
       estimatedCostUsd: imageForecastUsd(known.imageModel, {
-        promptBytes: 8192,
-        references: 14,
+        promptBytes: Buffer.byteLength(row.prompt),
+        references: row.references?.length ?? 0,
         imageSize,
       }),
       ...(row.size !== undefined && { size: row.size }),
@@ -114,7 +120,10 @@ for (const row of rows) {
     };
     const routes = { ...defaultRoutes, [row.operation]: route } as Routes;
     const what = `real gemini image ${row.model} ${row.operation}`;
-    const { caller } = rb.caller(configured, route.estimatedCostUsd, what, routes);
+    const { caller, budget } = rb.caller(configured, route.estimatedCostUsd, what, routes);
+    const reserved: number[] = [];
+    const reserve = budget.reserve.bind(budget);
+    budget.reserve = (amount, ...rest) => (reserved.push(amount), reserve(amount, ...rest));
     const image = await rb.cleared(what, () =>
       caller.image(row.operation, row.prompt, row.references ?? [], 7),
     );
@@ -123,12 +132,17 @@ for (const row of rows) {
     assert.ok(record);
     assert.equal(record.requestIdSource, "provider");
     assert.equal(record.costSource, "provider");
-    assert.ok(record.costUsd <= route.estimatedCostUsd, `cost ${record.costUsd} within forecast`);
+    // Settled at or under the call's own reservation, so it leaves no spend hold (#869).
+    assert.equal(reserved.length, 1);
+    assert.ok(record.costUsd <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
+    if (row.operation === "sheet")
+      for (const term of ["input", "output", "reasoning"] as const)
+        assert.equal(typeof record.tokens?.[term], "number", `${term} tokens recorded`);
     assert.equal(record.seed, undefined, "no seed is sent");
     const transparent =
       raster.data.filter((v, i) => i % 4 === 3 && v < 255).length / (raster.data.length / 4);
     console.log(
-      `${row.model} ${row.operation}: sent ${JSON.stringify(sent.settings)}, got ${image.mediaType} ${raster.width}x${raster.height}, ${(transparent * 100).toFixed(1)}% transparent, $${record.costUsd.toFixed(4)}`,
+      `${row.model} ${row.operation}: sent ${JSON.stringify(sent.settings)}, got ${image.mediaType} ${raster.width}x${raster.height}, ${(transparent * 100).toFixed(1)}% transparent, $${record.costUsd.toFixed(4)} of $${reserved[0]?.toFixed(4)} reserved, tokens ${JSON.stringify(record.tokens)}`,
     );
     if (row.size !== undefined) {
       const [w, h] = row.size.split("x").map(Number) as [number, number];
