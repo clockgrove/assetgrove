@@ -123,16 +123,24 @@ export function lfsFilters(
   const mapped = new Map<string, boolean>();
   if (paths.length === 0) return mapped;
   const asked = paths.map((path) => relative(cwd, resolve(cwd, path)));
+  const input = `${asked.join("\0")}\0`;
   const result = spawnSync(
     "git",
     ["--literal-pathspecs", "check-attr", "-z", "--stdin", "filter"],
     {
       cwd,
-      input: `${asked.join("\0")}\0`,
+      input,
       encoding: "utf8",
+      // The answer repeats each path with its attribute and value: size the buffer to it, so a
+      // large library is answered rather than cut off at Node's 1 MiB default.
+      maxBuffer: 2 * Buffer.byteLength(input) + 256 * paths.length + 1024 * 1024,
     },
   );
-  if (result.error || result.status !== 0) return undefined;
+  // A git that is not installed cannot answer; any other failure to run is an error, never
+  // "not a work tree".
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return undefined;
+  if (result.error) throw new Error(`could not run git check-attr: ${result.error.message}`);
+  if (result.status !== 0) return undefined;
   // Each answer is path, attribute, value; they come back in the order asked.
   const fields = result.stdout.split("\0");
   paths.forEach((path, i) => mapped.set(path, fields[i * 3 + 2] === "lfs"));
@@ -148,7 +156,9 @@ export function requireLfsMedia(paths: readonly string[]): void {
   for (const path of paths) {
     const abs = resolve(path);
     const dir = gitCwd(dirname(abs));
-    groups.set(dir, [...(groups.get(dir) ?? []), abs]);
+    const group = groups.get(dir);
+    if (group) group.push(abs);
+    else groups.set(dir, [abs]);
   }
   const lfs = new Map<string, boolean>();
   for (const [dir, group] of groups) {
