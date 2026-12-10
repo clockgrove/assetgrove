@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller, collectCalls } from "../../src/calls.ts";
 import { runConcurrently } from "../../src/concurrent.ts";
-import { InputError, ProviderError } from "../../src/errors.ts";
+import { ConcurrentStopError, InputError, ProviderError } from "../../src/errors.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,7 +66,7 @@ function gatedCaller(
   };
   const budget = new Budget(capUsd, ledger);
   const routes = { ...defaultRoutes, still: { ...defaultRoutes["still"]!, estimatedCostUsd } };
-  return { budget, caller: new Caller({ provider, providerName: "t", budget, routes }) };
+  return { budget, provider, caller: new Caller({ provider, providerName: "t", budget, routes }) };
 }
 
 /** Five concurrent image calls, each answering "ok" or the error it threw. */
@@ -193,6 +193,104 @@ test("a fatal scripted call starts no further call, in a new task or a running o
   const error = await settled;
   assert.ok(error instanceof ProviderError && /fatal/.test(error.message));
   assert.ok(Math.abs(budget.spentUsd - 0.2) < 1e-9);
+  assert.ok(Math.abs(budget.reservedUsd) < 1e-9);
+});
+
+test("a running task that tolerates a ProviderError is refused with a ConcurrentStopError, and the helper throws the first error", async () => {
+  const gate = gates();
+  const { caller } = gatedCaller(gate, 0.1, 5);
+  const caught: unknown[] = [];
+  const task = (i: number) => async () => {
+    await caller.image("still", i === 0 ? "fail" : `call ${i}`, []);
+    // Like an unscored candidate: a ProviderError of this task's own call is tolerated.
+    try {
+      await caller.image("still", `again ${i}`, []);
+      return "scored";
+    } catch (error) {
+      caught.push(error);
+      if (!(error instanceof ProviderError)) throw error;
+      return "unscored";
+    }
+  };
+  const settled = runConcurrently([0, 1].map(task)).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  await gate.arrived(2);
+  gate.release(0);
+  await new Promise(setImmediate);
+  gate.release(1);
+  const error = await settled;
+  assert.ok(error instanceof ProviderError && /fatal/.test(error.message));
+  assert.equal(caught.length, 1);
+  assert.ok(caught[0] instanceof ConcurrentStopError && !(caught[0] instanceof ProviderError));
+  assert.equal((caught[0] as Error).cause, error);
+  assert.equal(gate.waiting, 2);
+});
+
+test("a runConcurrently nested in a task starts no call after the outer helper's fatal error", async () => {
+  const gate = gates();
+  const { budget, caller } = gatedCaller(gate, 0.1, 5);
+  let release!: () => void;
+  const outerFailed = new Promise<void>((resolve) => (release = resolve));
+  const settled = runConcurrently([
+    async () => {
+      await caller.image("still", "fail", []);
+    },
+    async () => {
+      await outerFailed;
+      await runConcurrently([0, 1].map((i) => () => caller.image("still", `inner ${i}`, [])));
+    },
+  ]).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  await gate.arrived(1);
+  gate.release(0);
+  await new Promise(setImmediate);
+  release();
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+  const waiting = gate.waiting;
+  // Without the stop the nested calls would wait at the gate: let them answer.
+  gate.release(1);
+  gate.release(2);
+  const error = await settled;
+  assert.ok(error instanceof ProviderError && /fatal/.test(error.message));
+  // Only the failed call reached the provider; the nested calls never reserved.
+  assert.equal(waiting, 1);
+  assert.ok(Math.abs(budget.spentUsd - 0.1) < 1e-9);
+  assert.ok(Math.abs(budget.reservedUsd) < 1e-9);
+});
+
+test("a call whose provider estimate is pending when a sibling fails does not reserve once it resolves", async () => {
+  const gate = gates();
+  const { budget, caller, provider } = gatedCaller(gate, 0.1, 5);
+  let estimated!: () => void;
+  const estimating = new Promise<void>((resolve) => (estimated = resolve));
+  let asked = 0;
+  (provider as { estimate?: () => Promise<number> }).estimate = async () => {
+    if (++asked === 2) await estimating;
+    return 0.1;
+  };
+  const settled = runConcurrently([
+    () => caller.image("still", "fail", []),
+    () => caller.image("still", "call 1", []),
+  ]).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  await gate.arrived(1);
+  gate.release(0);
+  await new Promise(setImmediate);
+  estimated();
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+  const waiting = gate.waiting;
+  gate.release(1);
+  const error = await settled;
+  assert.ok(error instanceof ProviderError && /fatal/.test(error.message));
+  assert.equal(asked, 2);
+  assert.equal(waiting, 1);
+  assert.ok(Math.abs(budget.spentUsd - 0.1) < 1e-9);
   assert.ok(Math.abs(budget.reservedUsd) < 1e-9);
 });
 

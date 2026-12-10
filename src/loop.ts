@@ -22,7 +22,7 @@ import type { SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller } from "./calls.ts";
 import { currentRunScope } from "./runs/journal.ts";
 import { referenceLicenses } from "./bible.ts";
-import { InputError, JobStoppedError } from "./errors.ts";
+import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
 import { extensionOf, unavailableId } from "./extensions/errors.ts";
 import { validateKindProfile, validateKindSpec } from "./kind-schemas.ts";
 import { ProviderLimitError } from "./limits.ts";
@@ -559,6 +559,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
                   error instanceof InputError ||
                   error instanceof ProviderLimitError ||
                   error instanceof JobStoppedError ||
+                  error instanceof ConcurrentStopError ||
                   error instanceof SpendHoldError
                 )
                   throw error;
@@ -675,6 +676,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         error instanceof InputError ||
         error instanceof ProviderLimitError ||
         error instanceof JobStoppedError ||
+        error instanceof ConcurrentStopError ||
         error instanceof SpendHoldError
       ) {
         run.errors.push(`candidate ${index + 1}: ${message}`);

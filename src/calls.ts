@@ -12,7 +12,7 @@ import { Budget } from "./budget.ts";
 import type { Reservation } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { throwIfStopped } from "./concurrent.ts";
-import { InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
 import type {
@@ -224,12 +224,14 @@ export class Caller {
       return Math.min(estimated, ceilingUsd);
     };
     const reserve = async (): Promise<Reservation> => {
-      // No call starts after a fatal error in the `runConcurrently` it runs in.
+      const amountUsd = await amount();
+      // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
+      // estimate is awaited, right before the synchronous reservation.
       throwIfStopped();
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
       return this.budget.reserve(
-        await amount(),
+        amountUsd,
         `the ${operation} call`,
         billing.paid ? name : undefined,
         {
@@ -1043,6 +1045,8 @@ export class Caller {
         },
       ));
     } catch (error) {
+      // A call refused after another concurrent task failed reserved nothing: no failed-call line.
+      if (error instanceof ConcurrentStopError) throw error;
       // A failed call is charged its route's estimate (see record); log it like a completed one.
       const route = Object.hasOwn(this.routes, operation) ? this.routes[operation] : undefined;
       const message = error instanceof Error ? error.message : String(error);
@@ -1142,7 +1146,8 @@ function providerError(operation: string, error: unknown): Error {
     error instanceof ConfirmationError ||
     error instanceof ProviderError ||
     error instanceof BudgetExceededError ||
-    error instanceof JobStoppedError
+    error instanceof JobStoppedError ||
+    error instanceof ConcurrentStopError
   )
     return error;
   const message = error instanceof Error ? error.message : String(error);
