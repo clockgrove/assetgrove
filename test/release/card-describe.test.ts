@@ -244,6 +244,6 @@ test("--missing sends its vision calls together and changes no result, order or 
       base[key].map((d: Doc) => d.asset),
     );
   assert.equal(out["spentUsd"], base["spentUsd"]);
-  for (const id of ["big", "rock"])
-    assert.match(readFileSync(held.card(id), "utf8"), /A brass porch lantern with amber glass/);
+  for (const [id, subject] of Object.entries({ big: "noise", rock: "rock" })) // reverse order
+    assert.ok(readFileSync(held.card(id), "utf8").includes(`${subject}: ${SUMMARY.description}`));
 });
