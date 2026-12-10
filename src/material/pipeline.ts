@@ -480,9 +480,14 @@ export async function runMaterials(options: {
       if (!job) continue;
       const result = settled[next++]!;
       if ("error" in result) {
-        // What a serial run never made goes: its files would have no provenance.
-        for (const later of queued.slice(i + 1)) await rm(later.output.path, { force: true });
-        for (const later of jobs.slice(next)) await rm(later.compressed, { force: true });
+        // What a serial run never made goes, with any sidecar an earlier run left beside it; so
+        // does the failed command's output, which gets no provenance (the command cleared it first).
+        const unmade = [
+          ...queued.slice(i + 1).map((later) => later.output.path),
+          ...jobs.slice(next - 1).map((later) => later.compressed),
+        ];
+        for (const path of unmade)
+          for (const file of [path, `${path}.provenance.json`]) await rm(file, { force: true });
         steps.splice(job.steps.length);
         reasons.splice(job.reasons);
         throw result.error;

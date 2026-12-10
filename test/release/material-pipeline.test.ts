@@ -404,6 +404,56 @@ test("fake-only KTX2 compressor exercises external container validation per rend
   await assert.rejects(runMaterials(f.options), /did not produce KTX2/);
 });
 
+test("a failed mid-list compression command leaves what a serial run left, without stale sidecars", async () => {
+  const f = await setup({ compression: true });
+  approveProfile(f.options.profile, { profileDir: f.dir });
+  const out = join(f.dir, "out");
+  const renditionFiles = async () =>
+    (await readdir(out)).filter((name) => /@\dx\./.test(name)).sort();
+  // A full earlier run leaves every rendition, its .ktx2 and their sidecars in the same directory.
+  assert.equal((await runMaterials(f.options)).passed, true);
+  assert.equal((await renditionFiles()).length, 48);
+  // The rerun's compressor fails on the fifth rendition (normal@1x) and runs the fake one otherwise.
+  const failing = join(f.dir, "failing-compressor.mjs");
+  await writeFile(
+    failing,
+    "const [fail]=process.argv.splice(2,1);if(process.argv[2].endsWith(fail)){console.error('cannot compress '+fail);process.exit(3)}await import('./compressor.mjs');",
+  );
+  f.config.compression!.command = [
+    process.execPath,
+    failing,
+    "normal@1x.png",
+    ...f.config.compression!.command.slice(2),
+  ];
+  approveProfile(f.options.profile, { profileDir: f.dir });
+  await assert.rejects(runMaterials(f.options), /exited|cannot compress|status 3/);
+  const made = ["albedo@1x", "albedo@2x", "height@1x", "height@2x"];
+  assert.deepEqual(
+    await renditionFiles(),
+    [...made.flatMap((name) => [`${name}.ktx2`, `${name}.png`]), "normal@1x.png"]
+      .flatMap((name) => [name, `${name}.provenance.json`])
+      .sort(),
+  );
+  const report = JSON.parse(await readFile(join(out, "materials.json"), "utf8"));
+  assert.deepEqual(
+    report.outputs.map((o: { path: string }) => basename(o.path)),
+    [...made.flatMap((name) => [`${name}.png`, `${name}.ktx2`]), "normal@1x.png"],
+  );
+  // The report's steps are those a serial run had when it ran the failed command.
+  const failed = JSON.parse(await readFile(join(out, "normal@1x.png.provenance.json"), "utf8"));
+  assert.deepEqual(report.steps, failed.steps);
+  // Its reasons after the maps' own: the range checks of the renditions made, then the failure.
+  const reasons: string[] = report.qa.reasons.map((r: { check: string; reason: string }) =>
+    r.check === "material-delivery" ? r.check : r.reason.split(":")[0],
+  );
+  assert.deepEqual(reasons.slice(reasons.indexOf("height@1x")), [
+    "height@1x",
+    "height@2x",
+    "normal@1x",
+    "material-delivery",
+  ]);
+});
+
 test("fractional 3x native downsampling preserves frame grid and preview failure remains pending", async () => {
   const f = await setup();
   const source = createRaster(12, 6);
