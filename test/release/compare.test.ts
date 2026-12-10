@@ -19,6 +19,8 @@ import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/ra
 import type { Raster } from "../../src/image/raster.ts";
 import { packageBlocklist } from "../../src/policy/blocklist.ts";
 import { parseRegion } from "../../src/regions.ts";
+import { cli as inProcess } from "../../src/testing/cli.ts";
+import { OVERLAP_TIMEOUT, overlap } from "../fixtures/overlap.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -364,6 +366,46 @@ test("vary makes variations of one candidate with a contact and a compare sheet;
     JSON.parse(await readFile(join(dir, "v1.provenance.json"), "utf8")).seed;
   assert.notEqual(await seedOf(round2.runDir), await seedOf(d.runDir));
 });
+
+test(
+  "vary sends its edit calls at once, with the serial run's variations and calls",
+  OVERLAP_TIMEOUT,
+  async () => {
+    const { world, flags } = await stageWorld("still");
+    const held = join(world.dir, "held.mjs");
+    const href = (p: string) => JSON.stringify(pathToFileURL(p).href);
+    const overlapTs = href(join(root, "test/fixtures/overlap.ts"));
+    await writeFile(
+      held,
+      `import base from ${href(passingScript)};\nimport { hold } from ${overlapTs};\nexport default { ...base, image: hold(base.image) };\n`,
+    );
+    approve(held);
+    const script = ["--provider-script", passingScript, "--json"];
+    const staged = await cli(["stage", ...flags, "--candidates", "1", ...script]);
+    assert.equal(staged.code, 0, staged.stderr + staged.stdout);
+    overlap.expect(3);
+    const runs = ["--runs", join(world.dir, "vary-runs"), "--provider-script", held, "--json"];
+    const vary = ["vary", "--run", doc(staged).runDir, "--candidate", "c1", "--count", "3"];
+    const made = await inProcess([...vary, ...runs]);
+    assert.equal(made.code, 0, made.stderr + made.stdout);
+    assert.equal(overlap.peak, 3);
+    const { variations, runDir } = doc(made);
+    assert.deepEqual(
+      variations.map((v: { id: string }) => v.id),
+      ["v1", "v2", "v3"],
+    );
+    const seeds = new Set<number>();
+    for (const v of variations) {
+      const p = JSON.parse(await readFile(join(runDir, `${v.id}.provenance.json`), "utf8"));
+      assert.deepEqual(
+        p.calls.map((c: { requestId: string; seed: number }) => [c.requestId, c.seed]),
+        [[p.requestIds[0], p.seed]],
+      );
+      seeds.add(p.seed);
+    }
+    assert.equal(seeds.size, 3);
+  },
+);
 
 test("vary refuses a sprite-strip candidate", async () => {
   const { world, flags } = await stageWorld();

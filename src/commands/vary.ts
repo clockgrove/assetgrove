@@ -3,7 +3,7 @@ import { bindProvenance } from "../provenance-binding.ts";
 import { writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { Budget, runCapParts } from "../budget.ts";
-import { Caller } from "../calls.ts";
+import { Caller, concurrentCalls } from "../calls.ts";
 import { compareRasters, comparisonFields, writeCompareSheet } from "../compare.ts";
 import type { CompareRow } from "../compare.ts";
 import { writeContactRows } from "../contact.ts";
@@ -174,7 +174,7 @@ provider call. Variations are not QA-filtered and are never marked approved.
     const variations: Array<Record<string, unknown>> = [];
     const shown: Array<{ number: number; image: Raster }> = [];
     const errors: string[] = [];
-    for (let index = 0; index < count; index++) {
+    const attempts = Array.from({ length: count }, (_, index) => {
       const caller = new Caller({
         provider: providers,
         budget,
@@ -189,8 +189,22 @@ provider call. Variations are not QA-filtered and are never marked approved.
           .slice(0, 8),
         16,
       );
+      return { index, caller, seed };
+    });
+    const edits = await concurrentCalls(
+      attempts.map(({ caller, seed }) => async () => {
+        try {
+          return { image: await caller.image("edit", prompt, [reference], seed) };
+        } catch (error) {
+          return { error };
+        }
+      }),
+    );
+    for (const { index, caller, seed } of attempts) {
+      const edit = edits[index]!;
       try {
-        const image = await caller.image("edit", prompt, [reference], seed);
+        if ("error" in edit) throw edit.error;
+        const image = edit.image;
         const decoded = decodeImage(image.bytes);
         const extension = extensionOf(image.mediaType);
         const name = `v${index + 1}`;
@@ -236,7 +250,6 @@ provider call. Variations are not QA-filtered and are never marked approved.
         errors.push(
           `variation ${index + 1}: ${error instanceof Error ? error.message : String(error)}`,
         );
-        if (budget.spentUsd >= capUsd) break;
       }
     }
     const spentUsd = budget.spentUsd;
