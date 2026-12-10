@@ -8,6 +8,10 @@ These rules apply to every contributor, human or agent.
 - Never commit a game's private art, style references or prompts unless its owner has published them.
 - If a task seems to need something private, stop and ask in the issue.
 
+## Issues
+
+- File every issue with Pendulum's `pendulum-file` skill (`pendulum file-issue`): it sets the native issue type (`Feature`, `Task` or `Bug`) and exactly one of `P0`, `P1`, `P2`, refuses an issue without both and verifies both once filed ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
 ## Scope
 
 - Assetgrove is generic. A game's style bible, manifest format or validator lives in the game's repository and reaches Assetgrove as data (a target profile), never as code here.
