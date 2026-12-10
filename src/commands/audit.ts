@@ -27,7 +27,8 @@ import { loadBible } from "../bible.ts";
 import type { BibleDocument } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
-import { decisionModel } from "../decision-models.ts";
+import { DECISION_MODELS, decisionModel } from "../decision-models.ts";
+import type { DecisionModel } from "../decision-models.ts";
 import { renderContact } from "../contact.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import {
@@ -338,9 +339,14 @@ export async function scoreStyle(
  * a route whose decision model takes fewer, exit 2 `route_unavailable`, before any reservation;
  * peers are never cut to fit (docs/decisions.md).
  */
-export function checkStyleImages(route: Route, anchors: number, members: number): void {
+export function checkStyleImages(
+  route: Route,
+  anchors: number,
+  members: number,
+  models: Readonly<Record<string, DecisionModel>> = DECISION_MODELS,
+): void {
   const sent = 1 + anchors + Math.min(STYLE_PEERS, Math.max(0, members - 1));
-  const max = decisionModel(route.model)?.maxImages;
+  const max = decisionModel(route.model, models)?.maxImages;
   if (max !== undefined && sent > max)
     throw new RouteUnavailableError(
       STYLE_OPERATION,

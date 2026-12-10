@@ -27,6 +27,9 @@ export const DECISION_MODELS: Readonly<Record<string, DecisionModel>> = {
 };
 
 /** The decision model a route's model is, or undefined for any other model. */
-export function decisionModel(model: string): DecisionModel | undefined {
-  return Object.hasOwn(DECISION_MODELS, model) ? DECISION_MODELS[model] : undefined;
+export function decisionModel(
+  model: string,
+  models: Readonly<Record<string, DecisionModel>> = DECISION_MODELS,
+): DecisionModel | undefined {
+  return Object.hasOwn(models, model) ? models[model] : undefined;
 }
