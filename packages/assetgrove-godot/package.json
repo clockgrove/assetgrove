@@ -60,6 +60,6 @@
     "@clockgrove/assetgrove": "link:../..",
     "@gltf-transform/core": "4.5.1",
     "@types/node": "24.19.2",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }
