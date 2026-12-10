@@ -304,10 +304,12 @@ async function measure(kind: "character" | "prop"): Promise<void> {
           .filter((r) => r.file !== undefined)
           .map((r) => ({ n: r.id ?? String(r.candidate), file: r.file! })),
       ];
+      // A stage that made nothing (a refused provider) must not be merged as 0 of 0.
+      if (made.length === 0) throw new Error(`${what}: the stage made no candidate`);
       if (keep) {
         const stem = `${kind}-${arm}-${subject.id}`;
         for (const m of made)
-          await copyFile(join(runDir, m.file), join(keep, `${stem}-c${m.n}.png`));
+          await copyFile(join(runDir, m.file), join(keep, `${stem}-c${m.n.replace(/^c/, "")}.png`));
         if (run.contactSheet !== undefined)
           await copyFile(join(runDir, run.contactSheet), join(keep, `${stem}-contact.png`));
       }
@@ -332,6 +334,27 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       });
     }
   }
+  const results = existsSync(RESULTS)
+    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
+    : {};
+  // A `--subjects` run keeps the kind's other subjects from the results it merges into, so one
+  // kind can be measured in parts that each fit the real checks' run cap.
+  type Prior = { subjects: string[]; styleSent: Record<string, string[]> } & Record<
+    string,
+    { scores: Score[]; stageUsd: number; ms: number }
+  >;
+  const prior = only ? (results[kind] as Prior | undefined) : undefined;
+  const ran = new Set(subjects.map((s) => s.id));
+  const measured = all.filter((s) => ran.has(s.id) || (prior?.subjects.includes(s.id) ?? false));
+  for (const arm of Object.keys(arms)) {
+    const before = prior?.[arm];
+    if (before === undefined) continue;
+    arms[arm] = [...before.scores.filter((x) => !ran.has(x.subject)), ...arms[arm]!];
+    spent[arm]!.stageUsd += before.stageUsd;
+    spent[arm]!.ms += before.ms;
+  }
+  for (const [key, sent] of Object.entries(prior?.styleSent ?? {}))
+    if (!ran.has(key.split("/")[1]!)) styleSent[key] = sent;
   const tally = (scores: Score[]) => ({
     candidates: scores.length,
     passed: scores.filter((s) => s.passed).length,
@@ -344,16 +367,13 @@ async function measure(kind: "character" | "prop"): Promise<void> {
         ...tally(scores),
         passRate: scores.length ? scores.filter((s) => s.passed).length / scores.length : 0,
         perSubject: Object.fromEntries(
-          subjects.map((s) => [s.id, tally(scores.filter((x) => x.subject === s.id))]),
+          measured.map((s) => [s.id, tally(scores.filter((x) => x.subject === s.id))]),
         ),
         ...spent[arm],
         scores,
       },
     ]),
   );
-  const results = existsSync(RESULTS)
-    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
-    : {};
   const art = await Promise.all(
     [1, 2, 3, 4, 5, 6].map(async (n) => ({
       file: `art-${n}.png`,
@@ -375,7 +395,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       art,
     },
     [kind]: {
-      subjects: subjects.map((s) => s.id),
+      subjects: measured.map((s) => s.id),
       styleSent,
       ...summary,
       at: new Date().toISOString(),
