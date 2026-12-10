@@ -9,7 +9,6 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  * `library stats` and `library drift` are reports computed from the cards. The expected state is
  * built once, so what rebuild writes is what check compares.
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -52,6 +51,7 @@ import {
   onlyLicenseCountsDiffer,
 } from "./credits.ts";
 import type { CreditsAsset } from "./credits.ts";
+import { lfsFilters } from "../gitlfs.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
 import { measureMedia } from "./media-metadata.ts";
 import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
@@ -142,23 +142,6 @@ function walk(root: string): Map<string, string[]> {
   };
   visit(root);
   return folders;
-}
-
-/** Whether `git` maps this file to Git LFS; undefined outside a Git repository. */
-function lfsMapped(path: string): boolean | undefined {
-  try {
-    const out = execFileSync(
-      "git",
-      ["-C", dirname(path), "check-attr", "filter", "--", basename(path)],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      },
-    );
-    return /: filter: lfs\s*$/m.test(out);
-  } catch {
-    return undefined;
-  }
 }
 
 function cardData(card: Card): Record<string, unknown> {
@@ -423,6 +406,15 @@ export async function readLibrary(
   const expected: Expected[] = [];
   const credits: CreditsAsset[] = [];
   const identity = machineIdentity();
+  const mediaOf = (asset: (typeof assets)[number]) =>
+    asset.card ? join(asset.dir, String(asset.card.parsed.data["resource"])) : undefined;
+  const lfsOf = lfsFilters(
+    config.root,
+    assets.flatMap((asset) => {
+      const media = mediaOf(asset);
+      return media !== undefined && within(config.root, media) ? [media] : [];
+    }),
+  );
   for (const asset of assets) {
     const findingStart = ruleFindings.length;
     // A record that names this machine's account, home or host (#768) is flagged for a rewrite.
@@ -482,7 +474,7 @@ export async function readLibrary(
         try {
           const read = await readMedia(media);
           if (read.kind !== "lfs-pointer") measured = measuredRuleMedia(read.bytes);
-          if (lfsMapped(media) === false) problem(media, "media_not_lfs");
+          if (lfsOf?.get(media) === false) problem(media, "media_not_lfs");
         } catch (error) {
           if (error instanceof MediaMissingError) {
             problem(media, "media_missing");
