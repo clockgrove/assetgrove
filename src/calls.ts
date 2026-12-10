@@ -1,4 +1,5 @@
 import { modelDeclarationRecord } from "./model-declarations.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -138,7 +139,7 @@ export class Caller {
     styleSent?: LoadedReference[],
     /** The call's own forecast, in place of its route's estimate (`visionForecastUsd`). */
     forecastUsd?: number,
-  ): Promise<CallTypes[K][1]> {
+  ): Promise<{ result: CallTypes[K][1]; record: CallRecord }> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
       const remaining = this.plannedCalls.get(operation) ?? 0;
@@ -183,9 +184,9 @@ export class Caller {
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
       this.budget.addPrior(journaled.record.costUsd, `the journaled ${operation} call`);
-      this.records.push(journaled.record);
+      this.keep(journaled.record);
       scope?.onCall?.({ operation, reused: true });
-      return journaled.result as Result;
+      return { result: journaled.result as Result, record: journaled.record };
     }
     // Paid-ness is the adapter's: only a paid call needs a declared limit and reaches the ledger.
     const billing = billingOf(served.provider, kind);
@@ -317,7 +318,7 @@ export class Caller {
         trainingOptOut: { ...route.trainingOptOut, source: "declared by the developer" as const },
       }),
     };
-    this.records.push(record);
+    this.keep(record);
     if (journal !== undefined && callKey !== undefined) {
       journal.write({
         callKey,
@@ -331,7 +332,14 @@ export class Caller {
       if (jobs !== undefined) journal.removeJob(callKey);
       scope?.onCall?.({ operation, reused: false });
     }
-    return result;
+    return { result, record };
+  }
+
+  /** Appends a call's record here and to every `collectCalls` scope the call was made in. */
+  private keep(record: CallRecord): void {
+    this.records.push(record);
+    for (let sink = collecting.getStore(); sink !== undefined; sink = sink.outer)
+      sink.into.push(record);
   }
 
   /**
@@ -630,7 +638,7 @@ export class Caller {
       ...(mask !== undefined && { mask: { path: mask.path, sha256: mask.sha256 } }),
       ...(output !== undefined && { callParameters: output.keyed }),
     };
-    const result = await this.record(
+    const { result } = await this.record(
       "image",
       operation,
       prompt,
@@ -702,7 +710,7 @@ export class Caller {
       ...sent,
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
     };
-    const result: AudioResult = await this.record(
+    const { result }: { result: AudioResult } = await this.record(
       "audio",
       operation,
       prompt,
@@ -753,7 +761,7 @@ export class Caller {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       frames: { first: frame(first), ...(last !== undefined && { last: frame(last) }) },
     };
-    const result: VideoResult = await this.record(
+    const { result }: { result: VideoResult } = await this.record(
       "video",
       operation,
       prompt,
@@ -800,7 +808,7 @@ export class Caller {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       views: views.map((r) => ({ view: r.view, role: r.role, path: r.path, sha256: r.sha256 })),
     };
-    return this.record(
+    const { result } = await this.record(
       "model",
       operation,
       prompt,
@@ -821,6 +829,7 @@ export class Caller {
         return generate(request);
       },
     );
+    return result;
   }
 
   /** Rigs a model the provider made (by its handle) with the given rig type. */
@@ -831,7 +840,7 @@ export class Caller {
       rigType,
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
     };
-    return this.record(
+    const { result } = await this.record(
       "rig",
       operation,
       `rig: ${rigType}`,
@@ -850,6 +859,7 @@ export class Caller {
         return rig(request);
       },
     );
+    return result;
   }
 
   /** Retargets library clips onto a rigged model (by its handle). */
@@ -860,7 +870,7 @@ export class Caller {
       clips,
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
     };
-    return this.record(
+    const { result } = await this.record(
       "animate",
       operation,
       `clips: ${clips.join(", ")}`,
@@ -880,6 +890,7 @@ export class Caller {
         return animate(request);
       },
     );
+    return result;
   }
 
   /**
@@ -901,7 +912,7 @@ export class Caller {
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
       ...("image" in input && { image: { path: input.image.path, sha256: input.image.sha256 } }),
     };
-    const result: EmbedResult = await this.record(
+    const { result }: { result: EmbedResult } = await this.record(
       "embed",
       operation,
       prompt,
@@ -965,7 +976,7 @@ export class Caller {
       ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       images: images.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
     };
-    const result = await this.record(
+    const { result } = await this.record(
       "vision",
       operation,
       prompt,
@@ -1005,8 +1016,9 @@ export class Caller {
     };
     const started = performance.now();
     let result: DecisionResult;
+    let record: CallRecord;
     try {
-      result = await this.record(
+      ({ result, record } = await this.record(
         "decide",
         operation,
         prompt,
@@ -1026,7 +1038,7 @@ export class Caller {
             throw new ProviderError(`the provider cannot make typed decisions (${operation})`);
           return decide(request);
         },
-      );
+      ));
     } catch (error) {
       // A failed call is charged its route's estimate (see record); log it like a completed one.
       const route = Object.hasOwn(this.routes, operation) ? this.routes[operation] : undefined;
@@ -1038,7 +1050,6 @@ export class Caller {
       );
       throw error;
     }
-    const record = this.records[this.records.length - 1] as CallRecord;
     try {
       record.decision = decisionLog(
         question,
@@ -1061,6 +1072,27 @@ export class Caller {
     );
     return { result, record };
   }
+}
+
+/** The `collectCalls` scopes a call is made in, innermost first. */
+interface CallSink {
+  into: CallRecord[];
+  outer: CallSink | undefined;
+}
+const collecting = new AsyncLocalStorage<CallSink>();
+
+/**
+ * Runs `run` and appends to `into` the record of every call a `Caller` makes inside it (a journal
+ * hit included), in the order they finish, and only those: calls made at the same time outside
+ * `run`, on the same `Caller` or another, are not added. Records already made are in `into` when
+ * `run` throws. Scopes nest; a call's record goes to each scope it was made in.
+ *
+ * A call site takes its own call records from here, never the last record of a shared `Caller`
+ * or a slice of its `records` by a counter: with calls running concurrently those belong to
+ * other calls (#877).
+ */
+export function collectCalls<T>(into: CallRecord[], run: () => Promise<T>): Promise<T> {
+  return collecting.run({ into, outer: collecting.getStore() }, run);
 }
 
 /** Whether an audio file is a WAV: by its media type and its RIFF/WAVE header. */
