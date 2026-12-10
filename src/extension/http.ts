@@ -5,7 +5,7 @@
  * provider steers (a download link in a result, a redirect) cannot send a request anywhere else.
  *
  * The redirect loop is the Fetch standard's HTTP-redirect fetch, written here: a recorded exception
- * (docs/decisions.md, "A pack's network goes through the injected fetch").
+ * (docs/decisions.md, "A pack's redirect loop is hand-written").
  *
  * It guards provider-steered URLs, not pack code: a pack can still reach the global `fetch` or a
  * socket. A pack's SDK must take this `fetch` (docs/extensions.md#http).

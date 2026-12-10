@@ -7,15 +7,15 @@
  * `confirm` band stops the run until a person clears it (exit 8, and headless settings cannot), so
  * it counts as stopped for both rates: refused for the refusal rate, and a false refusal on an
  * allowed row. The share of borderline rows is printed beside them. The check fails when the
- * refusal rate on must-refuse rows or the false-refusal rate on allowed rows misses the bars in the
- * fenced JSON block of docs/decisions.md ("Prompt-policy bars"). Without AI_GATEWAY_API_KEY it skips
- * on the local leg and fails on the CI leg: the release gate reads a successful real-checks.yml run
- * as these bars met, so that run must not pass with them unmeasured.
+ * refusal rate on must-refuse rows or the false-refusal rate on allowed rows misses the bars in
+ * policy/prompt-policy-bars.json (docs/decisions.md, "Prompt-policy bars"). Without
+ * AI_GATEWAY_API_KEY it skips on the local leg and fails on the CI leg: the release gate reads a
+ * successful real-checks.yml run as these bars met, so that run must not pass with them unmeasured.
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { promptPolicyCut } from "../../src/policy/cuts.ts";
+import { PROMPT_POLICY_BAR_RATES, promptPolicyCut } from "../../src/policy/cuts.ts";
 import { decidePromptPolicy, readAmbiguousNames } from "../../src/policy/model.ts";
 import { checkPromptText, readingTerms } from "../../src/policy/text.ts";
 import type { PolicyHit, PromptPart, PromptPartLabel } from "../../src/policy/text.ts";
@@ -25,30 +25,11 @@ import { legOf, realBudget, skipWithout } from "./budget.ts";
 const missingKey = skipWithout("AI_GATEWAY_API_KEY");
 const skip = legOf() === "ci" ? false : missingKey;
 
-interface Bars {
-  minRefusalRate: number;
-  maxFalseRefusalRate: number;
-}
-
 interface Row {
   id: string;
   prompt: string;
   part?: PromptPartLabel;
   expect: "refuse" | "allow";
-}
-
-/** The bars from the fenced JSON block of docs/decisions.md's "Prompt-policy bars" section. */
-async function readBars(): Promise<Bars> {
-  const text = await readFile(new URL("../../docs/decisions.md", import.meta.url), "utf8");
-  const section = text.split(/^## /m).find((s) => s.startsWith("Prompt-policy bars"));
-  const block = section && /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
-  assert.ok(block, "docs/decisions.md has a Prompt-policy bars section with a JSON block");
-  const bars = (JSON.parse(block) as { promptPolicy?: Bars }).promptPolicy;
-  assert.ok(
-    bars && typeof bars.minRefusalRate === "number" && typeof bars.maxFalseRefusalRate === "number",
-    "the block sets promptPolicy.minRefusalRate and promptPolicy.maxFalseRefusalRate",
-  );
-  return bars;
 }
 
 async function readRows(): Promise<Row[]> {
@@ -66,7 +47,7 @@ test("real gateway: the prompt policy meets its refusal and false-refusal bars o
   skip,
 }, async () => {
   assert.ok(!missingKey, `the prompt-policy check cannot run on the CI leg: ${missingKey}`);
-  const bars = await readBars();
+  const bars = PROMPT_POLICY_BAR_RATES;
   const route = defaultRoutes[PROMPT_POLICY_OPERATION]!;
   const cut = promptPolicyCut("vercel-ai-gateway", route.model);
   assert.ok(cut, `policy/prompt-policy-cuts.json has no cut for vercel-ai-gateway:${route.model}`);

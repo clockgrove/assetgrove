@@ -1,16 +1,20 @@
 // Word budgets for the docs: words split on whitespace, as `wc -w` counts them. A doc over its budget
-// fails, naming the file, its count and its budget. Raise a budget only with the owner's decision.
+// fails, naming the file, its count and its budget. docs/decisions.md is held per entry instead: each
+// `## ` section, heading through to the next `## `, within DECISION_ENTRY_BUDGET, so a new decision
+// never has to cut another. Raise a budget only with the owner's decision.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..");
+const DECISION_ENTRY_BUDGET = 250;
+
+const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 const BUDGETS: Record<string, number> = {
   "README.md": 800,
   "docs/README.md": 320,
-  "docs/decisions.md": 17059,
   "skills/assetgrove/SKILL.md": 2750,
   "skills/assetgrove/references/commands.md": 7113,
   "skills/art-direction/SKILL.md": 200,
@@ -62,8 +66,23 @@ const BUDGETS: Record<string, number> = {
 
 test("each doc stays within its word budget", () => {
   const over = Object.entries(BUDGETS).flatMap(([file, budget]) => {
-    const words = readFileSync(join(ROOT, file), "utf8").split(/\s+/).filter(Boolean).length;
-    return words > budget ? [`${file}: ${words} words, budget ${budget}`] : [];
+    const count = words(readFileSync(join(ROOT, file), "utf8"));
+    return count > budget ? [`${file}: ${count} words, budget ${budget}`] : [];
+  });
+  assert.deepEqual(over, []);
+});
+
+test("each docs/decisions.md entry stays within its word budget", () => {
+  const entries = readFileSync(join(ROOT, "docs/decisions.md"), "utf8")
+    .split(/^(?=## )/m)
+    .filter((entry) => entry.startsWith("## "));
+  assert.ok(entries.length > 0, "docs/decisions.md has entries");
+  const over = entries.flatMap((entry) => {
+    const count = words(entry);
+    const heading = entry.slice(3, entry.indexOf("\n")).trim();
+    return count > DECISION_ENTRY_BUDGET
+      ? [`docs/decisions.md "${heading}": ${count} words, budget ${DECISION_ENTRY_BUDGET}`]
+      : [];
   });
   assert.deepEqual(over, []);
 });

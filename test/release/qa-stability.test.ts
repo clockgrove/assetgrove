@@ -1,17 +1,17 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
 import { combineQa, VISION_CHECKS } from "../../src/qa.ts";
 import {
-  advisoryList,
+  ADVISORY_CHECKS,
   applyStability,
   coverageGaps,
   DEFAULT_VISION_MODEL,
   errorRates,
   filteringState,
+  parseAdvisory,
   parseStability,
   qualifies,
   QA_CHECKS,
@@ -211,23 +211,15 @@ test("stability entries are validated", () => {
   assert.throws(() => parseStability([entry({ falsePasses: 21 })]), /inconsistent/);
 });
 
-const decisions = () => readFile(new URL("../../docs/decisions.md", import.meta.url), "utf8");
-
-test("coverage: every model-backed check has a qualifying default-model entry or is listed advisory", async () => {
-  const listed = advisoryList(await decisions());
-  assert.deepEqual(coverageGaps(listed), [], "the repository passes");
+test("coverage: every model-backed check has a qualifying default-model entry or is listed advisory", () => {
+  assert.deepEqual(coverageGaps(ADVISORY_CHECKS), [], "the repository passes");
   assert.equal(DEFAULT_VISION_MODEL, defaultRoutes.vision.model);
 });
 
-test("coverage: removing a check from the list while it has no entry fails", async () => {
-  const text = await decisions();
-  const listed = advisoryList(text);
-  assert.ok(listed.includes("holes"));
-  // An in-memory copy of docs/decisions.md with `holes` taken out of the list.
-  const copy = text.replace(/"holes",\s*/, "");
-  assert.notEqual(copy, text);
-  const without = advisoryList(copy);
-  assert.ok(!without.includes("holes"));
+test("coverage: removing a check from the list while it has no entry fails", () => {
+  assert.ok(ADVISORY_CHECKS.includes("holes"));
+  // A copy of src/qa/advisory.json with `holes` taken out of the list.
+  const without = ADVISORY_CHECKS.filter((id) => id !== "holes");
   assert.deepEqual(coverageGaps(without, { entries: [] }), ["holes"]);
   // A qualifying entry for the check's version (2, the typed decision, #376) on the core default
   // vision model covers it instead.
@@ -248,15 +240,10 @@ test("coverage: removing a check from the list while it has no entry fails", asy
   );
 });
 
-test("the advisory list is one fenced JSON block of check ids", () => {
-  const head = "## Model-backed checks advisory at 0.1\n\n";
-  assert.deepEqual(advisoryList(`${head}\`\`\`json\n["holes"]\n\`\`\`\n`), ["holes"]);
-  assert.throws(() => advisoryList("# nothing"), /no "## Model-backed checks advisory at 0.1"/);
-  assert.throws(
-    () => advisoryList(`${head}\`\`\`json\n[]\n\`\`\`\n\`\`\`json\n[]\n\`\`\`\n`),
-    /exactly one fenced JSON block/,
-  );
-  assert.throws(() => advisoryList(`${head}\`\`\`json\n{"a":1}\n\`\`\`\n`), /array of check ids/);
+test("the advisory list is a JSON array of check ids", () => {
+  assert.deepEqual(parseAdvisory(["holes"]), ["holes"]);
+  assert.throws(() => parseAdvisory({ a: 1 }), /array of check ids/);
+  assert.throws(() => parseAdvisory([1]), /array of check ids/);
 });
 
 test("stage: a failing vision verdict filters only with a qualifying entry for the run's model", async () => {
