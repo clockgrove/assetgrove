@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { defaultRoutes } from "../../src/routes.ts";
-import type { Routes } from "../../src/routes.ts";
+import { defaultRoutes, type Routes } from "../../src/routes.ts";
 import type { CallRecord } from "../../src/types.ts";
 
 /**
