@@ -1131,6 +1131,7 @@ function decisionLog(
       label: question.levels[level] ?? String(level),
       value: Math.min(1, Math.max(0, answer.score / top)),
       raw: answer.score,
+      ...(answer.probabilities !== undefined && { probabilities: answer.probabilities }),
       ...(confidence !== undefined && { confidence }),
       ...(result.decisionSource !== undefined && { decisionSource: result.decisionSource }),
       latencyMs,
