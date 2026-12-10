@@ -1057,6 +1057,33 @@ Each check's passes, cost per pass and call time per arm: [results](../bench/nan
 
 **Style check on a decision model (#871, 2026-12-09).** `routes.vision` on a gateway decision model makes `audit`'s style check a Score question with per-level probabilities. A model taking fewer images than a call sends is refused (`route_unavailable`) before reserving, never cut to fit. On #867's 64 style-references candidates `google/gemini-decision-1` matched the committed pass/fail at 0.7 on 48 (flash re-judged: 54), for $0.0298 to flash's $0.2889. Agreement is not accuracy; defaults stay ([`style-decision/`](../bench/style-decision/README.md)).
 
+## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
+
+A `still`, a `sheet` and a sprite-strip frame `edit` on a route with `imageModel` (#862) are sent as one ordered message:
+
+1. The look and style text.
+2. Each style reference, after its label: "the game's approved art: copy its rendering, line, shading, palette and texture".
+3. Each subject reference, labelled "shape, proportions and identity only, never its rendering".
+4. The perspective sample and the palette swatch, each with its own label.
+5. The subject and pose text, last.
+
+The layout's own words never ask for pixel art or a sprite. The frame line says the image "will be scaled down". Every other route sends the flat request, byte for byte as before (`test/release/prompt-layout.test.ts` pins `openai/gpt-image-2`'s by hash), and each image call's provenance records `promptLayout` (`flat` or `labelled`).
+
+- **Why.** On #867's style test, Nano Banana 3 got the flat layout written for `openai/gpt-image-2`: all text, then every image unlabelled, style last. It copied the grey clay subject reference's 3D shading and drew pixel art, and the lantern scored 0.1–0.4. Google's image-generation prompting guidance ([ai.google.dev/gemini-api/docs/image-generation](https://ai.google.dev/gemini-api/docs/image-generation)) says to state the style intent first and to label each input image's role next to it. The sandbox that built #886 could not reach that page, so the labels follow the guidance as it was known and were not checked against its current text.
+- **Measured** with `scripts/style-references-bench.ts`, live on both arms from the committed seed art: 4 candidates for each of 6 subjects (gardener, owl, lantern, bucket, and the new props bottle and anvil), without and with style references, judged by the set audit's style check on `google/gemini-3-flash` at 0.7. "Before" is #867's runs. For bottle and anvil on Nano Banana 3, it is a run on the base commit's flat layout. The default arm's request did not change, so its before and after are two runs of one request. Each cell gives passes out of 4, then the mean score, with style references. The without-references table, the files and the contact sheets are in [`bench/nano-banana-3/style-references/`](../bench/nano-banana-3/style-references/README.md).
+
+| Subject  | Default before | Default after | Nano Banana 3 before | Nano Banana 3 after |
+| -------- | -------------- | ------------- | -------------------- | ------------------- |
+| gardener | 4/4, 1.00      | 4/4, 0.97     | 4/4, 0.94            | 4/4, 0.99           |
+| owl      | 4/4, 1.00      | 4/4, 1.00     | 3/4, 0.74            | 3/4, 0.81           |
+| lantern  | 4/4, 0.99      | 4/4, 1.00     | 0/4, 0.23            | 2/4, 0.64           |
+| bucket   | 4/4, 0.99      | 4/4, 0.99     | 2/4, 0.74            | 4/4, 0.96           |
+| bottle   | not run        | 4/4, 1.00     | 2/4, 0.60            | 1/4, 0.53           |
+| anvil    | not run        | 4/4, 0.99     | 3/4, 0.69            | 4/4, 0.86           |
+
+- **Result.** No: with style references, Nano Banana 3 still passes less often than the default. After the change it passed 18 of 24 to the default's 24 of 24. The layout raised it from 14 of 24 and its mean score from 0.65 to 0.80. Lantern went from 0 to 2 and bucket from 2 to 4, and the contact sheets show no pixel art and no grey clay shading. Its misses (lantern 2, bottle 3, owl 1) are in the look's palette, but drawn as glossy illustrations, with highlights, glow and fine hatching where the look has flat carved fills. #864's rule, to switch only where Nano Banana 3 passes at least as often, still keeps `still` on `openai/gpt-image-2`.
+- **Re-measure** when a Gemini route's model, the labels or the audit's style check changes. The bench's README says how.
+
 ## Concurrent provider calls: no pool cap without a measured rate (#877)
 
 `runConcurrently` (`src/concurrent.ts`) has no pool cap by default: every task starts at once. No provider rate limit has been measured; the 429 backoff of #27 (`src/gateway/vercel.ts`) records no rate. A caller sets `limit` only for a measured cause, recorded here. Each call still reserves before it is sent, and takes its own records with `collectCalls`.
