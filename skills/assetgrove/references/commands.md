@@ -424,7 +424,7 @@ audit <set address> [--checks style,identity,loudness] [--bible <BIBLE.md>] [--t
 Scores a set, any `asset://` folder, and reports each score's spread. It informs a person and never rejects or approves.
 
 - Images get `style` (one vision call each) and, for a locked subject, `identity`.
-- With `routes.vision` on a gateway decision model, `style` is one Score decision each; `audit.json` records each score's `judge` and level `probabilities`. A model that takes fewer images than a call sends exits 2 `route_unavailable` first. `routes.vision` is shared: `card`'s descriptions, sheet grouping, the generation loop's vision verdict and planning's compiler fallback (no `routes.compiler`) also call it for written text, which a decision model does not write, so point it at a decision model only for audit runs.
+- With `routes.vision` on a gateway decision model, `style` is one Score decision each; `audit.json` records each score's `judge` and level `probabilities`. Too few images allowed: exit 2 `route_unavailable`. `card`, sheet grouping, the loop's vision verdict and planning's compiler fallback also need text from `routes.vision`, so set a decision model only for audits.
 - `sfx` members with a WAV, grouped by subject, get `loudness`: each within `audio.setSpreadLu` (default 2 LU) of the set's median. Free. Other audio kinds are not judged.
 - `--bible` defaults to the project's `.assetgrove/art-direction/BIBLE.md`.
 - Writes `audit.json` and `audit-sheet.png` into its run directory only.
