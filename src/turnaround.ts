@@ -19,7 +19,7 @@ import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
 import type { DecisionQuestion, GenerationProvider } from "./gateway/provider.ts";
-import { createRaster, decodeImage, encodePng } from "./image/raster.ts";
+import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import type { ReferenceView } from "./model3d/views.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
@@ -339,7 +339,7 @@ export function notSubjectPrompt(
 }
 
 function pngReference(image: Raster, role: string, path: string): LoadedReference {
-  const bytes = encodePng(image);
+  const bytes = encodeModelPng(image);
   return { role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
 }
 

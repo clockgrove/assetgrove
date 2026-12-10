@@ -11,7 +11,7 @@ import type {
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
-import { decodeImage, createRaster, encodePng, setPixel } from "../image/raster.ts";
+import { decodeImage, createRaster, encodeModelPng, setPixel } from "../image/raster.ts";
 import { maskInside } from "../regions.ts";
 import { decideStructured, jsonText, requestIdOf, userMessage } from "./structured.ts";
 
@@ -28,7 +28,7 @@ export function openAiMask(bytes: Uint8Array): Uint8Array {
   for (let y = 0; y < mask.height; y++)
     for (let x = 0; x < mask.width; x++)
       setPixel(out, x, y, maskInside(mask, x, y) ? [0, 0, 0, 0] : [0, 0, 0, 255]);
-  return encodePng(out);
+  return encodeModelPng(out);
 }
 
 type Client = ReturnType<typeof createOpenAI>;

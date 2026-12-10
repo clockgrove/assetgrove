@@ -10,7 +10,7 @@ import type { BibleDocument, IdentityLock } from "./bible.ts";
 import type { Caller } from "./calls.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { DecisionQuestion } from "./gateway/provider.ts";
-import { decodeImage, encodePng } from "./image/raster.ts";
+import { decodeImage, encodeModelPng } from "./image/raster.ts";
 import { resampleTo } from "./image/resample.ts";
 import { loadReference, sha256 } from "./request.ts";
 import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION } from "./routes.ts";
@@ -326,7 +326,7 @@ export function forDecision(
     width: Math.max(MIN_DECISION_EDGE, Math.round(raster.width * scale)),
     height: Math.max(MIN_DECISION_EDGE, Math.round(raster.height * scale)),
   };
-  const bytes = encodePng(resampleTo(raster, scale, { x: 0, y: 0 }, size, edges));
+  const bytes = encodeModelPng(resampleTo(raster, scale, { x: 0, y: 0 }, size, edges));
   // The record keeps the original's hash; only the bytes sent are upscaled.
   return { ...ref, mediaType: "image/png", bytes };
 }

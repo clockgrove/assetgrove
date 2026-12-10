@@ -1,6 +1,6 @@
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { decodeImage, encodePng, parseHex, toHex } from "../image/raster.ts";
+import { decodeImage, encodeModelPng, encodePng, parseHex, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { edgeHaloReasons } from "../animation/halo.ts";
 import { splitStrip } from "../animation/strip.ts";
@@ -74,7 +74,7 @@ export const CUTOUT_QUESTION: DecisionQuestion = {
 };
 
 function pngReference(image: Raster, role: string, path: string): LoadedReference {
-  const bytes = encodePng(image);
+  const bytes = encodeModelPng(image);
   return { role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
 }
 

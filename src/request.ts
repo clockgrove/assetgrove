@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createRaster, decodeImage, encodePng, parseHex, setPixel } from "./image/raster.ts";
+import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
 import type {
   AssetSpec,
@@ -113,7 +113,7 @@ export function paletteSwatch(palette: string[]): LoadedReference {
       for (let x = 0; x < cell; x++) setPixel(raster, i * cell + x, y, [r, g, b, 255]);
     }
   });
-  const bytes = encodePng(raster);
+  const bytes = encodeModelPng(raster);
   return {
     role: "palette",
     path: "(palette swatch)",

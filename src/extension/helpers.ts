@@ -12,6 +12,7 @@ import {
   createRaster,
   decodeImage,
   decodePng,
+  encodeModelPng,
   encodePng,
   getPixel,
   opaqueBox,
@@ -49,6 +50,8 @@ export const raster = Object.freeze({
   decode: decodeImage,
   decodePng,
   encodePng,
+  /** Fast PNG for images sent to a model as input only; never write it to the library. */
+  encodeModelPng,
   crop: cropRaster,
   /** The bounding box of pixels whose alpha is at least `threshold`. */
   bounds: boundsAt,

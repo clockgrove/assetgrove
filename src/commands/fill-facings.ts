@@ -23,7 +23,7 @@ import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import type { Raster } from "../image/raster.ts";
-import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../image/raster.ts";
+import { createRaster, decodePng, encodeModelPng, getPixel, setPixel } from "../image/raster.ts";
 import {
   declarationOption,
   lockFor,
@@ -314,7 +314,7 @@ async function firstFrame(
   const frame = createRaster(Math.min(read.frame.width, full.width), full.height);
   for (let y = 0; y < full.height; y++)
     for (let x = 0; x < frame.width; x++) setPixel(frame, x, y, getPixel(full, x, y));
-  const bytes = encodePng(frame);
+  const bytes = encodeModelPng(frame);
   return {
     role: `existing direction ${facing}`,
     path: strip,

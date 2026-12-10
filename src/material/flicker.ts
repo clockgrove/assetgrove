@@ -9,7 +9,7 @@ import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
 import { forDecision } from "../identity.ts";
-import { encodePng } from "../image/raster.ts";
+import { encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { MAP_FLICKER_OPERATION } from "../routes.ts";
 import { cropRaster } from "../transform/raster-engine.ts";
@@ -47,7 +47,7 @@ function frameReference(
   role: string,
   path: string,
 ): LoadedReference {
-  const bytes = encodePng(
+  const bytes = encodeModelPng(
     cropRaster(raster, { x: frame * grid.width, y: 0, width: grid.width, height: grid.height }),
   );
   // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images (#27).
