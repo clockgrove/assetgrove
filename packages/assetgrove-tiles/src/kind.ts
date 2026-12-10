@@ -482,8 +482,11 @@ export function tilesTerrainKind(context: ExtensionContext): AssetKind {
         );
         return { prompt, fitted };
       };
-      const lower = await texture(terrains.lower);
-      const upper = await texture(terrains.upper);
+      const textures = await context.qa.concurrentCalls([
+        () => texture(terrains.lower),
+        () => texture(terrains.upper),
+      ]);
+      const [lower, upper] = textures as [(typeof textures)[0], (typeof textures)[0]];
       const composition: Composition = { layout, transition, seed: ctx.seed };
       const atlas = raster.applyStyle(composeSheet(lower.fitted, upper.fitted, composition), style);
       const autotile = autotileOf(layout);

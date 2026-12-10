@@ -149,6 +149,7 @@ async function stage(
   tile: number,
   style: TargetProfile["style"] | undefined,
   runs: string,
+  overlapping = false,
 ) {
   const answers = textures.map((image) =>
     Buffer.from(context.raster.encodePng(image)).toString("base64"),
@@ -161,9 +162,16 @@ async function stage(
   const providerScript = write(
     `script-${runs}.mjs`,
     `const answers = ${JSON.stringify(answers)}.map((b) => Buffer.from(b, "base64"));
-let calls = 0;
+let calls = 0, flying = 0;
+const peak = globalThis.imagePeak = { value: 0 };
 export default {
-  image: () => ({ images: [{ mediaType: "image/png", bytes: answers[calls++ % answers.length] }] }),
+  image: async () => {
+    const bytes = answers[calls % answers.length], turns = ${overlapping ? 20 : 0} - calls++;
+    peak.value = Math.max(peak.value, ++flying);
+    for (let i = 0; i < turns; i++) await new Promise((resolve) => setImmediate(resolve));
+    flying--;
+    return { images: [{ mediaType: "image/png", bytes }] };
+  },
   vision: () => ({ text: "{}" }),
   decide: () => ({ answer: { type: "boolean", probability: 0.1 } }),
 };
@@ -230,6 +238,30 @@ test("a staged set is composed from two texture calls, passes every exact check 
   const staged = context.raster.decode(new Uint8Array(readFileSync(join(runDir, "c1.png"))));
   assert.deepEqual(step.outputs, [pixelHash(again)]);
   assert.equal(pixelHash(staged), pixelHash(again));
+});
+
+test("the two textures are requested together; results, order and call records match a serial run", async () => {
+  const { lower, upper } = texturePair(64, 3);
+  const staged = async (runs: string, overlapping: boolean) => {
+    const outcome = await stage([lower, upper], 16, PALETTE_STYLE, runs, overlapping);
+    assert.equal(outcome.exitCode, 0, outcome.human);
+    const dir = outcome.fields["runDir"] as string;
+    const [candidate] = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")).candidates;
+    const file = (name: string) => readFileSync(join(dir, name)).toString("base64");
+    const calls = candidate.provenance.calls.slice(0, 2);
+    const names = ["c1.png", "c1-tiles-terrain/lower.png", "c1-tiles-terrain/upper.png"];
+    return { calls, files: names.map(file) };
+  };
+  const serial = await staged("serial", false);
+  const peak = () => (globalThis as { imagePeak?: { value: number } }).imagePeak?.value;
+  assert.equal(peak(), 1);
+  const together = await staged("together", true);
+  assert.equal(peak(), 2);
+  assert.deepEqual(together.files, serial.files);
+  assert.deepEqual(
+    together.calls.map((c: { prompt: string }) => c.prompt),
+    serial.calls.map((c: { prompt: string }) => c.prompt),
+  );
 });
 
 test("a profile without the kind's block and a spec without terrains are refused at plan", async () => {
