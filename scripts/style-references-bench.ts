@@ -242,6 +242,31 @@ async function measure(kind: "character" | "prop"): Promise<void> {
     process.exit(2);
   }
   const subjects = only ? all.filter((s) => only.includes(s.id)) : all;
+  const results = existsSync(RESULTS)
+    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
+    : {};
+  // A `--subjects` run keeps the kind's other subjects from the results it merges into, so one
+  // kind can be measured in parts that each fit the real checks' run cap.
+  type Prior = { subjects: string[]; styleSent: Record<string, string[]> } & Record<
+    string,
+    { scores: Score[]; stageUsd: number; ms: number; perSubject?: Record<string, Partial<Spent>> }
+  >;
+  const prior = only ? (results[kind] as Prior | undefined) : undefined;
+  // Refused before any spend: a re-run subject's earlier spend and time must be known to replace.
+  for (const arm of ["without", "with"])
+    for (const s of subjects) {
+      const share = prior?.[arm]?.perSubject?.[s.id];
+      if (
+        prior?.[arm] &&
+        prior.subjects.includes(s.id) &&
+        (share?.stageUsd === undefined || share.ms === undefined)
+      ) {
+        console.error(
+          `${kind} ${arm} ${s.id}: ${RESULTS} has no per-subject spend for a subject run again; measure the kind's every subject in this run`,
+        );
+        process.exit(2);
+      }
+    }
   const keep = OPTION["--keep"];
   if (keep) await mkdir(keep, { recursive: true });
   const rb = budgetFor();
@@ -257,6 +282,8 @@ async function measure(kind: "character" | "prop"): Promise<void> {
   type Spent = { stageUsd: number; ms: number };
   const spent: Record<string, Spent> = {};
   const spentBy: Record<string, Record<string, Spent>> = {};
+  /** `arm/subject` of each stage that made nothing: its earlier scores are kept, none merged. */
+  const empty = new Set<string>();
   for (const withStyle of [false, true]) {
     const arm = withStyle ? "with" : "without";
     arms[arm] = [];
@@ -302,15 +329,20 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       const ms = Math.round(performance.now() - started);
       spent[arm]!.stageUsd += run.spentUsd;
       spent[arm]!.ms += ms;
-      spentBy[arm]![subject.id] = { stageUsd: run.spentUsd, ms };
       const made = [
         ...run.candidates.map((c) => ({ n: c.id, file: c.file })),
         ...(run.rejections ?? [])
           .filter((r) => r.file !== undefined)
           .map((r) => ({ n: r.id ?? String(r.candidate), file: r.file! })),
       ];
-      // A stage that made nothing (a refused provider) must not be merged as 0 of 0.
-      if (made.length === 0) throw new Error(`${what}: the stage made no candidate`);
+      // A stage that made nothing (a refused provider) is not merged as 0 of 0; the subjects
+      // already judged are still written, and the run fails after.
+      if (made.length === 0) {
+        console.error(`${what}: the stage made no candidate`);
+        empty.add(`${arm}/${subject.id}`);
+        continue;
+      }
+      spentBy[arm]![subject.id] = { stageUsd: run.spentUsd, ms };
       if (keep) {
         const stem = `${kind}-${arm}-${subject.id}`;
         for (const m of made)
@@ -339,34 +371,20 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       });
     }
   }
-  const results = existsSync(RESULTS)
-    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
-    : {};
-  // A `--subjects` run keeps the kind's other subjects from the results it merges into, so one
-  // kind can be measured in parts that each fit the real checks' run cap.
-  type Prior = { subjects: string[]; styleSent: Record<string, string[]> } & Record<
-    string,
-    { scores: Score[]; stageUsd: number; ms: number; perSubject?: Record<string, Partial<Spent>> }
-  >;
-  const prior = only ? (results[kind] as Prior | undefined) : undefined;
   const ran = new Set(subjects.map((s) => s.id));
-  const measured = all.filter((s) => ran.has(s.id) || (prior?.subjects.includes(s.id) ?? false));
   for (const arm of Object.keys(arms)) {
     const before = prior?.[arm];
     if (before === undefined) continue;
-    arms[arm] = [...before.scores.filter((x) => !ran.has(x.subject)), ...arms[arm]!];
+    const rerun = (id: string) => ran.has(id) && !empty.has(`${arm}/${id}`);
+    arms[arm] = [...before.scores.filter((x) => !rerun(x.subject)), ...arms[arm]!];
     // A re-run subject's earlier spend and time are replaced, not added to (#886 review).
     let { stageUsd, ms } = before;
     for (const id of prior!.subjects) {
       const share = before.perSubject?.[id];
       const known = share?.stageUsd !== undefined && share.ms !== undefined;
-      if (ran.has(id)) {
-        if (!known)
-          throw new Error(
-            `${kind} ${arm} ${id}: ${RESULTS} has no per-subject spend for a subject run again; measure the kind's every subject in this run`,
-          );
-        stageUsd -= share.stageUsd!;
-        ms -= share.ms!;
+      if (rerun(id)) {
+        stageUsd -= share!.stageUsd!;
+        ms -= share!.ms!;
       } else if (known) spentBy[arm]![id] = { stageUsd: share.stageUsd!, ms: share.ms! };
     }
     spent[arm]!.stageUsd += stageUsd;
@@ -386,10 +404,12 @@ async function measure(kind: "character" | "prop"): Promise<void> {
         ...tally(scores),
         passRate: scores.length ? scores.filter((s) => s.passed).length / scores.length : 0,
         perSubject: Object.fromEntries(
-          measured.map((s) => [
-            s.id,
-            { ...tally(scores.filter((x) => x.subject === s.id)), ...spentBy[arm]![s.id] },
-          ]),
+          all
+            .filter((s) => scores.some((x) => x.subject === s.id))
+            .map((s) => [
+              s.id,
+              { ...tally(scores.filter((x) => x.subject === s.id)), ...spentBy[arm]![s.id] },
+            ]),
         ),
         ...spent[arm],
         scores,
@@ -417,7 +437,9 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       art,
     },
     [kind]: {
-      subjects: measured.map((s) => s.id),
+      subjects: all
+        .filter((s) => Object.values(arms).some((a) => a.some((x) => x.subject === s.id)))
+        .map((s) => s.id),
       styleSent,
       ...summary,
       at: new Date().toISOString(),
@@ -434,6 +456,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       console.log(
         `${kind} ${arm} ${id}: ${t.passed}/${t.candidates} passed, mean ${t.meanScore.toFixed(2)}`,
       );
+  if (empty.size > 0) throw new Error(`stages that made no candidate: ${[...empty].join(", ")}`);
 }
 
 const [step, arg] = ARGS;
