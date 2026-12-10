@@ -3,7 +3,7 @@ import { cleared } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
-import { Caller, collectCalls } from "../../src/calls.ts";
+import { Caller, HeldCalls, collectCalls, concurrentCalls } from "../../src/calls.ts";
 import { runConcurrently } from "../../src/concurrent.ts";
 import { ConcurrentStopError, InputError, ProviderError } from "../../src/errors.ts";
 import { mkdtemp } from "node:fs/promises";
@@ -226,4 +226,22 @@ test("a limit that is not a positive integer is refused before any task starts",
   for (const limit of [0, -1, 1.5, Number.NaN])
     await assert.rejects(runConcurrently(tasks, { limit }), InputError);
   assert.equal(started, 0);
+});
+
+test("concurrentCalls keeps records in input order, held calls until released", async () => {
+  const gate = gates();
+  const { caller } = gatedCaller(gate, 0.1, 5);
+  const outer: CallRecord[] = [];
+  const held = new HeldCalls();
+  const early = held.run(() => caller.image("still", "call 3", []));
+  const call = (i: number) => async () => {
+    await caller.image("still", `call ${i}`, []);
+    if (i === 2) held.release();
+  };
+  const run = collectCalls(outer, () => concurrentCalls([0, 1, 2].map(call)));
+  await gate.arrived(4);
+  for (const i of [3, 1, 0, 2]) gate.release(i);
+  await Promise.all([early, run]);
+  const prompts = [outer, caller.records].map((r) => r.map((c) => c.prompt).join());
+  assert.deepEqual(prompts, Array(2).fill("call 0,call 1,call 2,call 3"));
 });

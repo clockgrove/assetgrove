@@ -19,7 +19,7 @@ import { licenseFields } from "../license.ts";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { type Caller, collectCalls } from "../calls.ts";
+import { type Caller, collectCalls, concurrentCalls } from "../calls.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { commitTargetWrite, prepareSharedWrites } from "../handoff.ts";
 import { unwrittenInPages, writeOrder } from "../handoff/shared-pages.ts";
@@ -605,46 +605,47 @@ export async function importSheet(
     bytes: contact,
     sha256: sha256(contact),
   };
-  if (options.identity && options.identity.settings.mode !== "off") {
-    const { caller, record: lock, references, settings, cast, recordCheck } = options.identity;
-    record.identity = await collectCalls(calls, () =>
-      scoreIdentity({
-        caller,
-        record: lock,
-        references,
-        candidate: contactRef,
-        describe: `a numbered contact sheet of ${ids.length} frames of one character${options.spec?.animationFamily ? `, from its "${options.spec.animationFamily}" animation` : ""}`,
-        settings,
-        edges: style.edges,
-        ...(cast && { cast }),
-        ...(recordCheck && { recordCheck }),
-      }),
-    );
-  }
-
-  let grouping: Grouping;
-  if (options.propose) {
-    const propose = options.propose;
-    const { call } = propose;
-    grouping = await collectCalls(calls, () =>
-      proposeGrouping(call, contactRef, propose.references ?? [], {
-        frameIds: ids,
-        subject: options.subject ?? options.assetId,
-        ...(propose.subjectDescription !== undefined && {
-          subjectDescription: propose.subjectDescription,
-        }),
-        ...(propose.hints !== undefined && { hints: propose.hints }),
-        referenceRoles: (propose.references ?? []).map((r) => r.role),
-      }),
-    );
-  } else {
-    grouping = {
-      status: "proposed",
-      families: [],
-      unassigned: ids,
-      notes: "No vision proposal was made; group the frames by hand.",
-    };
-  }
+  const grouped = (): Grouping => ({
+    status: "proposed",
+    families: [],
+    unassigned: ids,
+    notes: "No vision proposal was made; group the frames by hand.",
+  });
+  const { identity: scored, propose } = options;
+  let grouping = grouped();
+  // Identity then grouping: concurrent, with `calls` still in that order.
+  await collectCalls(calls, () =>
+    concurrentCalls([
+      async () => {
+        if (scored && scored.settings.mode !== "off") {
+          const { caller, record: lock, references, settings, cast, recordCheck } = scored;
+          record.identity = await scoreIdentity({
+            caller,
+            record: lock,
+            references,
+            candidate: contactRef,
+            describe: `a numbered contact sheet of ${ids.length} frames of one character${options.spec?.animationFamily ? `, from its "${options.spec.animationFamily}" animation` : ""}`,
+            settings,
+            edges: style.edges,
+            ...(cast && { cast }),
+            ...(recordCheck && { recordCheck }),
+          });
+        }
+      },
+      async () => {
+        if (propose)
+          grouping = await proposeGrouping(propose.call, contactRef, propose.references ?? [], {
+            frameIds: ids,
+            subject: options.subject ?? options.assetId,
+            ...(propose.subjectDescription !== undefined && {
+              subjectDescription: propose.subjectDescription,
+            }),
+            ...(propose.hints !== undefined && { hints: propose.hints }),
+            referenceRoles: (propose.references ?? []).map((r) => r.role),
+          });
+      },
+    ]),
+  );
   record.calls = calls;
   await writeFile(join(importDir, GROUPING_FILE), `${JSON.stringify(grouping, null, 2)}\n`);
   await writeImport(importDir, record);

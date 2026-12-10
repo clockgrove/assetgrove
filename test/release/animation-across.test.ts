@@ -20,6 +20,7 @@ import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 
@@ -117,6 +118,18 @@ test("direction flicker asks once per neighbouring pair and stays advisory", asy
   assert.deepEqual(report.filtering, [
     { check: "direction-flicker", state: "advisory", cause: "no-entry" },
   ]);
+});
+
+test("the pairs are asked at once, in pair order", OVERLAP_TIMEOUT, async () => {
+  const flags = (i: number) => ({ type: "boolean", probability: i === 2 ? 0.9 : 0.1 });
+  const { provider, call, overlap } = overlapCaller(flags, 4);
+  const directions = (["west", "south", "east", "north"] as Facing[]).map((f) => strip(f));
+  const options = { subject: "a fox", action: "walk", thresholds, threshold: 128 };
+  const report = await runAcrossDirections({ ...options, directions, call });
+  const flagged = report.decisions.map((d) => `${d.facings.join(">")} ${d.flagged}`);
+  const want = ["north>east false", "east>south false", "south>west true", "west>north false"];
+  assert.deepEqual(flagged, want);
+  assertSerialOrder(provider, call.records, overlap, 4);
 });
 
 /** A library holding fern's walk in four facings (south taller by `southExtra` px) and the command's arguments. */

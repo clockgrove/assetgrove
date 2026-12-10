@@ -11,7 +11,8 @@ import type { CallParameters, KeyedCallParameters } from "./call-parameters.ts";
 import { Budget } from "./budget.ts";
 import type { Reservation } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
-import { throwIfStopped } from "./concurrent.ts";
+import { runConcurrently, throwIfStopped } from "./concurrent.ts";
+import type { ConcurrentOptions } from "./concurrent.ts";
 import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
@@ -340,11 +341,20 @@ export class Caller {
     return { result, record };
   }
 
-  /** Appends a call's record here and to every `collectCalls` scope the call was made in. */
+  /**
+   * Appends a call's record here and to every `collectCalls` scope the call was made in. Inside a
+   * `concurrentCalls` task the record goes to the scopes inside the task at once and is held for
+   * the rest, which receive it when the task's records are released in input order.
+   */
   private keep(record: CallRecord): void {
-    this.records.push(record);
-    for (let sink = collecting.getStore(); sink !== undefined; sink = sink.outer)
+    for (let sink = collecting.getStore(); sink !== undefined; sink = sink.outer) {
+      if (sink.held !== undefined) {
+        sink.held.push(() => this.keep(record));
+        return;
+      }
       sink.into.push(record);
+    }
+    this.records.push(record);
   }
 
   /**
@@ -1085,8 +1095,56 @@ export class Caller {
 interface CallSink {
   into: CallRecord[];
   outer: CallSink | undefined;
+  /** A `concurrentCalls` task's scope: what it holds back, in the order its calls finished. */
+  held?: Array<() => void>;
 }
 const collecting = new AsyncLocalStorage<CallSink>();
+
+/**
+ * Runs independent tasks concurrently through `runConcurrently` (src/concurrent.ts) and keeps the
+ * call records as a serial run makes them: each task's records reach its `Caller`'s `records` and
+ * the `collectCalls` scopes enclosing this call in input order (all of the first task's, then the
+ * second's), whatever order the calls finish in (#879). Results come back in input order, and the
+ * helper stops as `runConcurrently` does on the first error; the records of the tasks that ran are
+ * released before it is thrown.
+ *
+ * A `collectCalls` scope shared by several tasks wraps this call, never sits inside a task: a scope
+ * inside a task receives that task's records as they finish. Each request is still one call,
+ * reserved before it is sent: running calls at the same time never batches them.
+ */
+export async function concurrentCalls<T>(
+  tasks: ReadonlyArray<(signal: AbortSignal) => Promise<T>>,
+  options: ConcurrentOptions = {},
+): Promise<T[]> {
+  const held = tasks.map(() => new HeldCalls());
+  try {
+    return await runConcurrently(
+      tasks.map((task, i) => (signal: AbortSignal) => held[i]!.run(() => task(signal))),
+      options,
+    );
+  } finally {
+    for (const calls of held) calls.release();
+  }
+}
+
+/**
+ * Holds back the records of the calls made in `run` until `release`: for a site that starts calls
+ * early (with `runConcurrently`) and wants their records where a serial run would have put them.
+ * Until released they reach only the `collectCalls` scopes inside `run`. Released records go to
+ * their `Caller` and to the `collectCalls` scopes enclosing the `release` call, in the order the
+ * calls finished. A site releases every hold it made, on failure too (#879).
+ */
+export class HeldCalls {
+  readonly #held: Array<() => void> = [];
+
+  run<T>(run: () => Promise<T>): Promise<T> {
+    return collecting.run({ into: [], outer: collecting.getStore(), held: this.#held }, run);
+  }
+
+  release(): void {
+    for (const release of this.#held.splice(0)) release();
+  }
+}
 
 /**
  * Runs `run` and appends to `into` the record of every call a `Caller` makes inside it (a journal

@@ -5,6 +5,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { concurrentCalls } from "../calls.ts";
 import type { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { encodePng } from "../image/raster.ts";
@@ -117,6 +118,11 @@ export interface StripQaOptions {
   choice?: TemplateChoice;
   /** Where the report, the previews and the flicker log are written. */
   outDir: string;
+  /**
+   * Leaves the flicker decisions for the caller to append to `files.flickerLog`, so a caller
+   * checking several strips at once keeps their blocks in its own order.
+   */
+  deferFlickerLog?: boolean;
   /** Embedded in the previews when known. */
   digitalSourceType?: DigitalSourceType;
   /**
@@ -202,30 +208,37 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   let holeDecisions: HoleDecision[] = [];
   let report: StripQaResult["report"] = { ...base, identityFlicker: "skipped", holes: "skipped" };
   if (options.vision) {
-    const flicker = await checkFlicker({
-      frames,
-      family,
-      subject: options.vision.subject,
-      ...(options.vision.subjectDescription !== undefined && {
-        subjectDescription: options.vision.subjectDescription,
-      }),
-      loop,
-      cutoff: base.thresholds.flickerCutoff,
-      call: options.vision.call,
-      ...(options.vision.now !== undefined && { now: options.vision.now }),
-    });
+    const { vision: v } = options;
+    let flicker!: Awaited<ReturnType<typeof checkFlicker>>;
+    let holes!: Awaited<ReturnType<typeof checkHoles>>;
+    await concurrentCalls([
+      async () => {
+        flicker = await checkFlicker({
+          frames,
+          family,
+          subject: v.subject,
+          ...(v.subjectDescription !== undefined && { subjectDescription: v.subjectDescription }),
+          loop,
+          cutoff: base.thresholds.flickerCutoff,
+          call: v.call,
+          ...(v.now !== undefined && { now: v.now }),
+        });
+      },
+      async () => {
+        holes = await checkHoles({
+          frames,
+          family,
+          subject: v.subject,
+          threshold: measureThreshold(style),
+          minShare: base.thresholds.holeMinShare,
+          cutoff: base.thresholds.holeCutoff,
+          ...(options.holeSources !== undefined && { sources: options.holeSources }),
+          call: v.call,
+          ...(v.now !== undefined && { now: v.now }),
+        });
+      },
+    ]);
     decisions = flicker.decisions;
-    const holes = await checkHoles({
-      frames,
-      family,
-      subject: options.vision.subject,
-      threshold: measureThreshold(style),
-      minShare: base.thresholds.holeMinShare,
-      cutoff: base.thresholds.holeCutoff,
-      ...(options.holeSources !== undefined && { sources: options.holeSources }),
-      call: options.vision.call,
-      ...(options.vision.now !== undefined && { now: options.vision.now }),
-    });
     holeDecisions = holes.decisions;
     // The vision checks filter only where measured stable on the run's model.
     const vision = applyStability([...flicker.reasons, ...holes.reasons], options.vision.routes, {
@@ -269,7 +282,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   );
   if (decisions.length > 0) {
     files.flickerLog = join(options.outDir, FLICKER_LOG);
-    await appendDecisionLog(files.flickerLog, decisions);
+    if (!options.deferFlickerLog) await appendDecisionLog(files.flickerLog, decisions);
   }
   return { report, decisions, holeDecisions, files };
 }

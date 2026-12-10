@@ -107,45 +107,45 @@ export function iconsFamilyKind(context: ExtensionContext): AssetKind {
       const { backgrounds } = iconsProfileOf(profile);
       const subject = context.prompt.subjectOf(spec);
       const icon = raster.decode(output.bytes);
-      const reasons: Reason[] = [];
-      for (const background of backgrounds) {
-        const bg = hexRgb(background);
-        const flat = raster.create(icon.width, icon.height);
-        for (let y = 0; y < icon.height; y++)
-          for (let x = 0; x < icon.width; x++) {
-            const [r, g, b, a] = raster.getPixel(icon, x, y);
-            const [cr, cg, cb] = compositeOver([r, g, b], a, bg);
-            raster.setPixel(flat, x, y, [Math.round(cr), Math.round(cg), Math.round(cb), 255]);
-          }
-        const bytes = raster.encodePng(flat);
-        const reference: LoadedReference = {
-          role: "icon",
-          path: `icon-on-${background}.png`,
-          mediaType: "image/png",
-          bytes,
-          sha256: createHash("sha256").update(bytes).digest("hex"),
-        };
-        const { result } = await call.decide(
-          IDENTIFY_OPERATION,
-          `The image shows a UI icon of "${subject}" on a flat ${background} background.`,
-          [reference],
-          {
-            type: "boolean",
-            instructions: `Is the icon in this image recognisable as ${subject}, at a glance, against its ${background} background?`,
-            whenTrue: "the icon is recognisable",
-            whenFalse: "the icon is not recognisable",
-          },
-        );
-        const answer = result.answer;
-        const passed = answer.type === "boolean" && answer.probability >= 0.5;
-        reasons.push({
-          check: IDENTIFIABLE_CHECK,
-          passed,
-          reason: `the icon is ${passed ? "" : "not "}recognisable as ${subject} on ${background}`,
-          source: "decision",
-        });
-      }
-      return reasons;
+      return context.qa.concurrentCalls(
+        backgrounds.map((background) => async (): Promise<Reason> => {
+          const bg = hexRgb(background);
+          const flat = raster.create(icon.width, icon.height);
+          for (let y = 0; y < icon.height; y++)
+            for (let x = 0; x < icon.width; x++) {
+              const [r, g, b, a] = raster.getPixel(icon, x, y);
+              const [cr, cg, cb] = compositeOver([r, g, b], a, bg);
+              raster.setPixel(flat, x, y, [Math.round(cr), Math.round(cg), Math.round(cb), 255]);
+            }
+          const bytes = raster.encodePng(flat);
+          const reference: LoadedReference = {
+            role: "icon",
+            path: `icon-on-${background}.png`,
+            mediaType: "image/png",
+            bytes,
+            sha256: createHash("sha256").update(bytes).digest("hex"),
+          };
+          const { result } = await call.decide(
+            IDENTIFY_OPERATION,
+            `The image shows a UI icon of "${subject}" on a flat ${background} background.`,
+            [reference],
+            {
+              type: "boolean",
+              instructions: `Is the icon in this image recognisable as ${subject}, at a glance, against its ${background} background?`,
+              whenTrue: "the icon is recognisable",
+              whenFalse: "the icon is not recognisable",
+            },
+          );
+          const answer = result.answer;
+          const passed = answer.type === "boolean" && answer.probability >= 0.5;
+          return {
+            check: IDENTIFIABLE_CHECK,
+            passed,
+            reason: `the icon is ${passed ? "" : "not "}recognisable as ${subject} on ${background}`,
+            source: "decision",
+          };
+        }),
+      );
     },
   };
 

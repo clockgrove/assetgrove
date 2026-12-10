@@ -3,6 +3,7 @@
  * approved turnaround for each feature that must stay on one side of the character.
  */
 import { loadBible } from "../bible.ts";
+import { concurrentCalls } from "../calls.ts";
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -75,8 +76,7 @@ export async function judgeHandedness(
     bytes,
     sha256: sha256(bytes),
   };
-  const reasons: Reason[] = [];
-  for (const { feature, side } of options.features) {
+  const tasks = options.features.map(({ feature, side }) => async (): Promise<Reason> => {
     const prompt =
       `Image 1 is the approved turnaround of ${subject}. Image 2 is one frame of ${subject} facing ${facing}. ` +
       // The side the lock expects is not said: the decision names the side it sees (version 2;
@@ -92,14 +92,14 @@ export async function judgeHandedness(
       throw new ProviderError("the handedness decision gave no choice");
     const seen = result.answer.choice;
     const passed = seen !== (side === "left" ? "right" : "left");
-    reasons.push({
+    return {
       check: "handedness",
       source: "decision",
       passed,
       reason: `the ${feature} is ${seen === "hidden" ? "not shown" : `on the character's ${seen}`} in the ${facing} facing; the lock puts it on the ${side}`,
-    });
-  }
-  return reasons;
+    };
+  });
+  return concurrentCalls(tasks);
 }
 
 /**

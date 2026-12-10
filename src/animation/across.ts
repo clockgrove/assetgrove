@@ -4,6 +4,7 @@
  * between neighbouring directions and against the identity lock, judged by models and advisory
  * until measured stable (src/qa/stability.ts).
  */
+import { concurrentCalls } from "../calls.ts";
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -289,65 +290,81 @@ export async function runAcrossDirections(options: {
 
   if (call) {
     const byFacing = new Map(ordered.map((d) => [d.facing, d]));
-    for (const [fa, fb] of neighbourPairs(ordered.map((d) => d.facing))) {
-      const a = byFacing.get(fa) as DirectionStrip;
-      const b = byFacing.get(fb) as DirectionStrip;
-      const { result, record } = await call.decide(
-        "flicker",
-        directionPrompt(options.subject, a, b),
-        [firstFrame(a), firstFrame(b)],
-        directionQuestion(fa, fb),
-      );
-      if (result.answer.type !== "boolean")
-        throw new ProviderError("the direction flicker decision gave no true or false");
-      const probability = Math.min(1, Math.max(0, result.answer.probability));
-      const cutoff = options.thresholds.flickerCutoff;
-      const flagged = probability >= cutoff;
-      decisions.push({
-        facings: [fa, fb],
-        model: record.model,
-        requestId: record.requestId,
-        probability,
-        cutoff,
-        flagged,
-        costUsd: record.costUsd,
-        at: now().toISOString(),
-      });
-      asked.push({
-        check: "direction-flicker",
-        passed: !flagged,
-        source: "decision",
-        facings: [fa, fb],
-        reason: `${fa} → ${fb}: ${flagged ? "the identity changes" : "the identity holds"} (probability ${probability.toFixed(2)} ${flagged ? "≥" : "<"} cutoff ${cutoff}), setting aside view direction and pose`,
-      });
-    }
-    if (options.identity) {
-      for (const d of ordered) {
-        const score = await scoreIdentity({
-          caller: call,
-          record: options.identity.record,
-          references: options.identity.references,
-          candidate: firstFrame(d),
-          describe: "the first frame of one direction of an animation",
-          settings: { mode: "shadow", threshold: DEFAULT_IDENTITY_THRESHOLD, question: "score" },
-        });
-        const unscored = score.score === undefined;
-        identity.push({
-          facing: d.facing,
-          ...(score.score !== undefined && { score: score.score }),
-          passed: score.passed,
-          reason: score.reason,
-          model: score.model,
-          lockVersion: score.lockVersion,
-          ...(score.error !== undefined && { error: score.error }),
-        });
-        asked.push({
-          check: "direction-identity",
-          passed: unscored ? false : score.passed,
+    const pairs = neighbourPairs(ordered.map((d) => d.facing));
+    const judged = await concurrentCalls(
+      pairs.map(([fa, fb]) => async () => {
+        const a = byFacing.get(fa) as DirectionStrip;
+        const b = byFacing.get(fb) as DirectionStrip;
+        const { result, record } = await call.decide(
+          "flicker",
+          directionPrompt(options.subject, a, b),
+          [firstFrame(a), firstFrame(b)],
+          directionQuestion(fa, fb),
+        );
+        if (result.answer.type !== "boolean")
+          throw new ProviderError("the direction flicker decision gave no true or false");
+        const probability = Math.min(1, Math.max(0, result.answer.probability));
+        const cutoff = options.thresholds.flickerCutoff;
+        const flagged = probability >= cutoff;
+        const decision: DirectionFlickerDecision = {
+          facings: [fa, fb],
+          model: record.model,
+          requestId: record.requestId,
+          probability,
+          cutoff,
+          flagged,
+          costUsd: record.costUsd,
+          at: now().toISOString(),
+        };
+        const reason: DirectionReason = {
+          check: "direction-flicker",
+          passed: !flagged,
           source: "decision",
-          facings: [d.facing],
-          reason: `${d.facing}: ${unscored ? `unscored (${score.error ?? score.reason})` : score.reason}`,
-        });
+          facings: [fa, fb],
+          reason: `${fa} → ${fb}: ${flagged ? "the identity changes" : "the identity holds"} (probability ${probability.toFixed(2)} ${flagged ? "≥" : "<"} cutoff ${cutoff}), setting aside view direction and pose`,
+        };
+        return { decision, reason };
+      }),
+    );
+    for (const { decision, reason } of judged) {
+      decisions.push(decision);
+      asked.push(reason);
+    }
+    const { identity: given } = options;
+    if (given) {
+      const scored = await concurrentCalls(
+        ordered.map((d) => async () => {
+          const score = await scoreIdentity({
+            caller: call,
+            record: given.record,
+            references: given.references,
+            candidate: firstFrame(d),
+            describe: "the first frame of one direction of an animation",
+            settings: { mode: "shadow", threshold: DEFAULT_IDENTITY_THRESHOLD, question: "score" },
+          });
+          const unscored = score.score === undefined;
+          const entry: DirectionIdentity = {
+            facing: d.facing,
+            ...(score.score !== undefined && { score: score.score }),
+            passed: score.passed,
+            reason: score.reason,
+            model: score.model,
+            lockVersion: score.lockVersion,
+            ...(score.error !== undefined && { error: score.error }),
+          };
+          const reason: DirectionReason = {
+            check: "direction-identity",
+            passed: unscored ? false : score.passed,
+            source: "decision",
+            facings: [d.facing],
+            reason: `${d.facing}: ${unscored ? `unscored (${score.error ?? score.reason})` : score.reason}`,
+          };
+          return { entry, reason };
+        }),
+      );
+      for (const { entry, reason } of scored) {
+        identity.push(entry);
+        asked.push(reason);
       }
     }
   }

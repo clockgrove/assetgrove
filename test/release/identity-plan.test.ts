@@ -11,6 +11,7 @@ import type { Routes } from "../../src/routes.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { DecisionRequest } from "../../src/gateway/provider.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 import type { TargetProfile } from "../../src/types.ts";
 
@@ -410,4 +411,16 @@ test("an enforce record check that cannot run stops the run before any image is 
       .length,
     0,
   );
+});
+
+test("style verdict and identity run at once, in order", OVERLAP_TIMEOUT, async () => {
+  const provider = scripted([3.6]);
+  const overlap = overlapCalls(provider, "decide", 2);
+  const { run: record } = await run([3.6], { provider });
+  const asked = provider.calls.flatMap((c) => (c.kind === "decide" ? [c.request.operation] : []));
+  assert.deepEqual(asked, ["style-verdict", "identity"]);
+  assertSerialOrder(provider, record.candidates[0]!.provenance.calls, overlap, 2);
+  const reasons = record.candidates[0]!.reasons;
+  const verdicts = reasons.map((r) => `${r.check} ${r.passed} ${/\d\.\d\d/.exec(r.reason)}`);
+  assert.deepEqual(verdicts, ["style-score true 0.00", "identity-lock true 0.90"]);
 });
