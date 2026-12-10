@@ -997,11 +997,11 @@ Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarg
 
 ## Generated pixel art is put back on its grid by `@xprite/pixelate` (#823)
 
-Image models draw "pixel art" at high resolution with uneven pixel sizes. Fitting such an image into the frame puts art pixels off the frame's pixels. So under `style.rendering: "pixel"`, `stage` runs each frame through `regrid` first and places the art one art pixel per frame pixel. It judges the strip with the exact `pixel-grid` check ([target-profile.md](target-profile.md), [transform.md](transform.md#operations)).
+Image models draw "pixel art" at high resolution with uneven pixel sizes. Fitting such an image into the frame puts art pixels off the frame's pixels. So under `style.rendering: "pixel"`, `stage` runs each frame through `regrid` first and places the art one art pixel per frame pixel. It judges the strip with the exact `pixel-grid` and `pixel-fit` checks ([target-profile.md](target-profile.md), [transform.md](transform.md#operations)).
 
 - **Library: `@xprite/pixelate`**, pinned exactly (MIT). It cuts on colour edges, so uneven cells are followed, says whether its grid is reliable, and is deterministic. A published mesh method written here accepted 1 of 13 generated candidates, against its 13 of 13.
 - **Our checks.** A grid is accepted only when its cells are about square, within 15% (`src/image/pixel-grid.ts`). At least 80% of pixels must also be within 32 of their cell's colour. Other art passes unchanged with the reason recorded.
-- **Placement** is at scale 1: shrunk only when larger than the frame less its 1 px margin, which the check fails.
+- **Placement** is at scale 1 with no margin. Art larger than the frame is never shrunk (#872): a non-integer shrink moved its art pixels off the frame's pixels, and all 12 `pixel-grid` failures in #867 were art 0–27 px over a 64 px frame, not broken grids. `pixel-fit` fails such art, naming its size and the frame's, so a size miss is counted apart from a broken grid. The frame is the target profile's; Assetgrove picks no other.
 
 **Measured** with `scripts/pixel-grid-sample.ts` on 13 `openai/gpt-image-2` candidates. `pixel-grid` passed none before `regrid`. After it, 9 passed at 64 × 64 and 13 at 128 × 128. So size a profile's frame for the art its model draws.
 

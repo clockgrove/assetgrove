@@ -8,6 +8,7 @@ import { thresholdsFor } from "../animation/templates.ts";
 import {
   fringeFrames,
   overContrast,
+  pixelFitReason,
   pixelGridReason,
   postprocessFrames,
   sideBySide,
@@ -183,7 +184,7 @@ async function finish(
     });
     if (style.color.rule === "full")
       deterministic = deterministic.filter((r) => r.check !== "palette");
-    if (styled.grid) deterministic.push(pixelGridReason(styled.grid));
+    if (styled.grid) deterministic.push(pixelGridReason(styled.grid), pixelFitReason(styled.grid));
     palette = usedPalette(strip, rule);
   } else {
     const processed = postprocessFrames(frames, {

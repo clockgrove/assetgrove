@@ -10,7 +10,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
-import { pixelGridReason, styleFrames } from "../../src/postprocess.ts";
+import { createRaster, setPixel } from "../../src/image/raster.ts";
+import { pixelFitReason, pixelGridReason, styleFrames } from "../../src/postprocess.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { resolveStyle } from "../../src/style.ts";
 import { runOperation } from "../../src/transform/run.ts";
@@ -103,7 +104,7 @@ test("stage under pixel rendering regrids before apply-style and places the art 
   assert.equal(bounds.width, Math.max(...xs) - Math.min(...xs) + 1);
 });
 
-test("pixel-grid fails a frame left off its grid, and art no grid was found for, naming why", () => {
+test("pixel-grid fails a frame left off its grid; art with no grid larger than the frame fails pixel-fit", () => {
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 32, height: 32 };
   const anchor = { x: 16, y: 31 };
@@ -116,12 +117,13 @@ test("pixel-grid fails a frame left off its grid, and art no grid was found for,
   const left = pixelGridReason(unrecovered!.grid!);
   assert.equal(left.passed, false);
   assert.ok(left.reason.includes("not resampled onto its grid"), left.reason);
-  // A painted subject has no art-pixel grid: unchanged, then shrunk into the frame.
+  // A painted subject has no art-pixel grid: left as drawn, too large for the frame, not shrunk.
   const smooth = styleFrames([paintedDisc(96)], { frame, anchor, style, pixel: {} });
-  const none = pixelGridReason(smooth!.grid!);
-  assert.equal(none.passed, false);
   assert.equal(smooth!.grid!.frames[0]!.recovered, false);
-  assert.ok(none.reason.includes(smooth!.grid!.frames[0]!.reason!), none.reason);
+  assert.equal(pixelGridReason(smooth!.grid!).passed, true);
+  assert.equal(pixelFitReason(smooth!.grid!).passed, false);
+  assert.deepEqual(smooth!.grid!.frame, frame);
+  assert.ok(smooth!.grid!.art.width > frame.width);
 });
 
 test("pixel-grid fails a frame whose grid was found and refused, and names why a frame with no grid passed", () => {
@@ -144,9 +146,30 @@ test("pixel-grid fails a frame whose grid was found and refused, and names why a
         recovered: false,
       },
     ],
-    scale: 1,
+    frame: { width: 64, height: 64 },
     art: { width: 40, height: 40 },
   });
   assert.equal(refused.passed, false);
   assert.ok(refused.reason.includes("12 image pixels wide but 20 tall"), refused.reason);
+});
+
+test("pixel art at the frame's size or under is placed whole at scale 1; one pixel over fails pixel-fit, not pixel-grid (#872)", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  const frame = { width: 32, height: 32 };
+  for (const side of [31, 32, 33]) {
+    // A cut-out square of art drawn one image pixel per art pixel, in alternating colours.
+    const art = createRaster(side + 8, side + 8);
+    for (let y = 0; y < side; y++)
+      for (let x = 0; x < side; x++)
+        setPixel(art, x + 4, y + 4, (x + y) % 2 ? [40, 40, 60, 255] : [200, 80, 40, 255]);
+    const styled = styleFrames([art], { frame, anchor: { x: 16, y: 31 }, style, pixel: {} })!;
+    assert.deepEqual(styled.grid!.art, { width: side, height: side }, `${side}`);
+    assert.deepEqual(styled.grid!.frame, frame, `${side}`);
+    assert.equal(pixelGridReason(styled.grid!).passed, true, `${side}`);
+    const fit = pixelFitReason(styled.grid!);
+    assert.deepEqual([fit.check, fit.passed], ["pixel-fit", side <= frame.width], `${side}`);
+    // Never shrunk: art that fits keeps every art pixel; larger art fills the frame, cropped.
+    const placed = Math.min(side, frame.width);
+    assert.deepEqual([styled.bounds.width, styled.bounds.height], [placed, placed], `${side}`);
+  }
 });
