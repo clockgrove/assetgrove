@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ProviderError } from "../../src/errors.ts";
+import { AskOrder } from "../../src/concurrent.ts";
 import { ClipMapCache, clipPlan, resolveClipPlan } from "../../src/model3d/clip-map.ts";
 import type { CharacterSpec } from "../../src/model3d/profile.ts";
 import type { Route } from "../../src/routes.ts";
@@ -22,9 +23,10 @@ function character(gait: string, clips: string[]): CharacterSpec {
 }
 
 /** A caller whose decisions answer from `answers` (family to choice and probability). */
-function fake(answers: Record<string, { choice: string; probability?: number }>) {
+function fake(answers: Record<string, { choice: string; probability?: number }>, index?: number) {
   const asked: string[] = [];
   const call = {
+    index,
     route: () => route,
     async decide(operation: string, prompt: string) {
       assert.equal(operation, "clip-map");
@@ -94,4 +96,25 @@ test("an answer outside the options is a provider error", async () => {
     resolveClipPlan(call, character("biped", ["attack"]), "clips3d", new ClipMapCache()),
     ProviderError,
   );
+});
+
+test("concurrent candidates' decision is made by the lowest-indexed that asks, whichever asks first (#878)", async () => {
+  const spec = character("biped", ["attack"]);
+  const answers = { attack: { choice: "slash", probability: 0.8 } };
+  const [first, second] = [fake(answers, 0), fake(answers, 1)];
+  const order = new AskOrder(2);
+  const cache = new ClipMapCache(order);
+  const later = resolveClipPlan(second.call, spec, "clips3d", cache);
+  await new Promise(setImmediate);
+  assert.deepEqual(second.asked, [], "the second candidate waits for the first");
+  const plans = await Promise.all([resolveClipPlan(first.call, spec, "clips3d", cache), later]);
+  assert.deepEqual([first.asked, second.asked], [["attack"], []]);
+  assert.equal(plans[1]!.mapped[0]?.key, "slash");
+  // A first candidate that settles without asking leaves the decision to the next.
+  const settles = new AskOrder(2);
+  const next = fake(answers, 1);
+  const deciding = resolveClipPlan(next.call, spec, "clips3d", new ClipMapCache(settles));
+  settles.settle(0);
+  await deciding;
+  assert.deepEqual(next.asked, ["attack"]);
 });

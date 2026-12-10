@@ -19,7 +19,8 @@ import { Budget, BudgetExceededError } from "./budget.ts";
 import type { CapSource } from "./budget.ts";
 import { SpendHoldError, ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
-import { Caller, RefusingCaller } from "./calls.ts";
+import { Caller, RefusingCaller, concurrentCalls } from "./calls.ts";
+import { AskOrder } from "./concurrent.ts";
 import { currentRunScope } from "./runs/journal.ts";
 import { referenceLicenses } from "./bible.ts";
 import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
@@ -442,42 +443,108 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     errors: [],
   };
 
-  // Which view each reference shows is judged once for the run, whatever its candidate count.
-  const referenceViews = new ReferenceViewCache(options.stateDir);
+  // Which view each reference shows is judged once for the run, whatever its candidate count, by
+  // the first candidate that asks in candidate order, as in a serial run (#878).
+  const order = new AskOrder(requested);
+  const referenceViews = new ReferenceViewCache(options.stateDir, order);
   // Which library clip a requested family is, likewise decided once per family for the run.
-  const clipMaps = new ClipMapCache();
+  const clipMaps = new ClipMapCache(order);
   // The filtered candidates' rows of the contact sheet, each marked with its first filtering check.
   const filteredRows: ContactCandidate[] = [];
-  for (let index = 0; index < requested; index++) {
-    const call = new Caller({
-      provider: options.provider,
-      ...(options.providerName !== undefined && { providerName: options.providerName }),
-      budget,
-      routes,
-      now,
-      index,
-      ...(options.styleReferences && { styleReferences: options.styleReferences }),
-    });
-    const seed = Number.parseInt(
-      sha256(new TextEncoder().encode(`${runId}:${index}`)).slice(0, 8),
-      16,
-    );
-    try {
-      let generated = await generator.generate({
-        spec,
-        specDir: options.specDir,
-        bible,
-        bibleDir: options.bibleDir,
-        profile,
-        call,
+  // Bad input, or a provider with no declared limit, fails every candidate the same way:
+  // refuse the run rather than go on, but leave its record so the runs directory never holds
+  // a run without one.
+  // So does a stopped job or a spend hold: the journaled job waits to be collected, and a
+  // held run may spend nothing new, so no other candidate is paid for.
+  const isFatal = (error: unknown): boolean =>
+    error instanceof ConfirmationError ||
+    error instanceof InputError ||
+    error instanceof ProviderLimitError ||
+    error instanceof JobStoppedError ||
+    error instanceof ConcurrentStopError ||
+    error instanceof SpendHoldError;
+  const refuse = async (index: number, error: unknown): Promise<never> => {
+    const message = error instanceof Error ? error.message : String(error);
+    run.filtered++;
+    run.errors.push(`candidate ${index + 1}: ${message}`);
+    run.stopped = /^(refused|stopped):/.test(message) ? message : `refused: ${message}`;
+    run.spentUsd = budget.spentUsd;
+    await writeRun(runDir, run);
+    throw error;
+  };
+
+  // The candidates generate concurrently, each on its own Caller; a failure that is not fatal is
+  // kept as the candidate's outcome and judged below, in candidate order.
+  const calls = Array.from(
+    { length: requested },
+    (_, index) =>
+      new Caller({
+        provider: options.provider,
+        ...(options.providerName !== undefined && { providerName: options.providerName }),
+        budget,
+        routes,
+        now,
         index,
-        seed,
-        ...(options.note !== undefined && { note: options.note }),
-        ...(options.profileDir !== undefined && { profileDir: options.profileDir }),
-        referenceViews,
-        clipMaps,
-        stability: registry.entries,
-      });
+        log,
+        ...(options.styleReferences && { styleReferences: options.styleReferences }),
+      }),
+  );
+  const seeds = calls.map((_, index) =>
+    Number.parseInt(sha256(new TextEncoder().encode(`${runId}:${index}`)).slice(0, 8), 16),
+  );
+  // Each candidate's outcome; a candidate stopped by another's fatal error has none.
+  const generations: Array<
+    { generated: Awaited<ReturnType<Generator["generate"]>> } | { error: unknown } | undefined
+  > = new Array(requested);
+  // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.
+  let fatal: { index: number; error: unknown } | undefined;
+  try {
+    await concurrentCalls(
+      calls.map((call, index) => async () => {
+        try {
+          generations[index] = {
+            generated: await generator.generate({
+              spec,
+              specDir: options.specDir,
+              bible,
+              bibleDir: options.bibleDir,
+              profile,
+              call,
+              index,
+              seed: seeds[index] as number,
+              ...(options.note !== undefined && { note: options.note }),
+              ...(options.profileDir !== undefined && { profileDir: options.profileDir }),
+              referenceViews,
+              clipMaps,
+              stability: registry.entries,
+            }),
+          };
+        } catch (error) {
+          if (!isFatal(error)) {
+            generations[index] = { error };
+            return;
+          }
+          if (!(error instanceof ConcurrentStopError) && !(fatal && fatal.index < index))
+            fatal = { index, error };
+          throw error;
+        } finally {
+          order.settle(index);
+        }
+      }),
+    );
+  } catch (error) {
+    fatal ??= { index: 0, error };
+  }
+  // The candidates before a fatal one are staged as the serial loop staged them, then the run is
+  // refused with it, its record holding them.
+  for (let index = 0; index < (fatal?.index ?? requested); index++) {
+    const call = calls[index] as Caller;
+    const seed = seeds[index] as number;
+    const outcome = generations[index];
+    if (outcome === undefined) continue;
+    try {
+      if ("error" in outcome) throw outcome.error;
+      let generated = outcome.generated;
       if (generator.checks !== undefined && generator.checks.length > 0) {
         const extra = await runKindChecks(
           generator.checks,
@@ -554,15 +621,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
                 call,
               )
               .catch((error: unknown) => {
-                if (
-                  error instanceof ConfirmationError ||
-                  error instanceof InputError ||
-                  error instanceof ProviderLimitError ||
-                  error instanceof JobStoppedError ||
-                  error instanceof ConcurrentStopError ||
-                  error instanceof SpendHoldError
-                )
-                  throw error;
+                if (isFatal(error)) throw error;
                 const message = error instanceof Error ? error.message : String(error);
                 log(`candidate ${index + 1}/${requested}: no labels proposed: ${message}`);
                 return undefined;
@@ -664,31 +723,15 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       });
       log(`candidate ${index + 1}/${requested}: passed QA`);
     } catch (error) {
+      if (isFatal(error)) await refuse(index, error);
       run.filtered++;
       const message = error instanceof Error ? error.message : String(error);
-      // Bad input, or a provider with no declared limit, fails every candidate the same way:
-      // refuse the run rather than go on, but leave its record so the runs directory never holds
-      // a run without one.
-      // So does a stopped job or a spend hold: the journaled job waits to be collected, and a
-      // held run may spend nothing new, so no other candidate is paid for.
-      if (
-        error instanceof ConfirmationError ||
-        error instanceof InputError ||
-        error instanceof ProviderLimitError ||
-        error instanceof JobStoppedError ||
-        error instanceof ConcurrentStopError ||
-        error instanceof SpendHoldError
-      ) {
-        run.errors.push(`candidate ${index + 1}: ${message}`);
-        run.stopped = /^(refused|stopped):/.test(message) ? message : `refused: ${message}`;
-        run.spentUsd = budget.spentUsd;
-        await writeRun(runDir, run);
-        throw error;
-      }
       if (error instanceof BudgetExceededError) {
-        run.stopped = error.message;
+        // The candidates after it were generated (and paid for) at the same time, so their results
+        // are kept; the first budget error is the one the run records.
+        run.stopped ??= error.message;
         log(`stopped: ${message}`);
-        break;
+        continue;
       }
       // A candidate that fails to generate is not shown; the run goes on with the next one.
       run.errors.push(`candidate ${index + 1}: ${message}`);
@@ -697,6 +740,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       run.spentUsd = budget.spentUsd;
     }
   }
+  if (fatal !== undefined) await refuse(fatal.index, fatal.error);
 
   const references: Uint8Array[] = [];
   try {

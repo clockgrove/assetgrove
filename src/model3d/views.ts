@@ -9,6 +9,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Caller } from "../calls.ts";
+import type { AskOrder } from "../concurrent.ts";
 import { InputError } from "../errors.ts";
 import type { PlannedCall } from "../generators/generator.ts";
 import { loadReference, subjectOf } from "../request.ts";
@@ -101,9 +102,13 @@ interface CachedView {
 export class ReferenceViewCache {
   readonly #memory = new Map<string, CachedView>();
   readonly #dir: string | undefined;
+  readonly #pending = new Map<string, Promise<CachedView>>();
+  readonly #order: AskOrder | undefined;
 
-  constructor(stateDir?: string) {
+  /** With an `order`, the lowest-indexed candidate that asks makes each decision (#878). */
+  constructor(stateDir?: string, order?: AskOrder) {
     this.#dir = stateDir !== undefined ? join(stateDir, "reference-views") : undefined;
+    this.#order = order;
   }
 
   async get(sha256: string): Promise<CachedView | undefined> {
@@ -125,6 +130,43 @@ export class ReferenceViewCache {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The cached view, else the one `decide` makes for the asker at `index`. Concurrent askers of one
+   * image share one decision, made by the lowest-indexed that asks; `fresh` is true only for that
+   * asker. A failed decision is not kept.
+   */
+  async resolve(
+    sha256: string,
+    decide: () => Promise<CachedView>,
+    index?: number,
+  ): Promise<{ value: CachedView; fresh: boolean }> {
+    for (;;) {
+      const waiting = this.#pending.get(sha256);
+      if (waiting) {
+        try {
+          return { value: await waiting, fresh: false };
+        } catch {
+          continue;
+        }
+      }
+      const held = await this.get(sha256);
+      if (held) return { value: held, fresh: false };
+      if (this.#pending.has(sha256)) continue;
+      const blocked = this.#order?.blocked(index);
+      if (blocked === undefined) break;
+      await blocked;
+    }
+    const deciding = decide().then(async (value) => {
+      await this.set(sha256, value);
+      return value;
+    });
+    this.#pending.set(sha256, deciding);
+    const done = () => this.#pending.delete(sha256);
+    deciding.then(done, done);
+    this.#order?.started();
+    return { value: await deciding, fresh: true };
   }
 
   async set(sha256: string, value: CachedView): Promise<void> {
@@ -162,42 +204,37 @@ export async function referenceViews(
       out.push({ ...reference, view: declared as ReferenceView, viewSource: "declared" });
       continue;
     }
-    const cached = await cache.get(reference.sha256);
-    if (cached) {
-      out.push({
-        ...reference,
-        view: cached.view,
-        viewSource: "cached",
-        ...(cached.probability !== undefined && { probability: cached.probability }),
-      });
-      continue;
-    }
-    const { result, record } = await call.decide(
-      REFERENCE_VIEW_OPERATION,
-      viewPrompt(reference.role),
-      [reference],
-      {
-        type: "choice",
-        instructions: "Choose the view the image shows.",
-        options: { ...REFERENCE_VIEWS },
+    const { value, fresh } = await cache.resolve(
+      reference.sha256,
+      async () => {
+        const { result, record } = await call.decide(
+          REFERENCE_VIEW_OPERATION,
+          viewPrompt(reference.role),
+          [reference],
+          {
+            type: "choice",
+            instructions: "Choose the view the image shows.",
+            options: { ...REFERENCE_VIEWS },
+          },
+        );
+        if (result.answer.type !== "choice" || !isReferenceView(result.answer.choice)) {
+          throw new InputError(`the ${REFERENCE_VIEW_OPERATION} decision gave no view`);
+        }
+        const probability = record.decision?.value;
+        return {
+          view: result.answer.choice,
+          ...(probability !== undefined && { probability }),
+          model: record.model,
+          role: reference.role,
+        };
       },
+      call.index,
     );
-    if (result.answer.type !== "choice" || !isReferenceView(result.answer.choice)) {
-      throw new InputError(`the ${REFERENCE_VIEW_OPERATION} decision gave no view`);
-    }
-    const view = result.answer.choice;
-    const probability = record.decision?.value;
-    await cache.set(reference.sha256, {
-      view,
-      ...(probability !== undefined && { probability }),
-      model: record.model,
-      role: reference.role,
-    });
     out.push({
       ...reference,
-      view,
-      viewSource: "judged",
-      ...(probability !== undefined && { probability }),
+      view: value.view,
+      viewSource: fresh ? "judged" : "cached",
+      ...(value.probability !== undefined && { probability: value.probability }),
     });
   }
   return out;

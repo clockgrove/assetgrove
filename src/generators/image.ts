@@ -360,17 +360,18 @@ export const spriteStripGenerator: Generator = {
     // A request input, like a shared bible, may not send an image from outside its project.
     requireInsideProject([requireKeyPose(spec)], ctx.specDir, "the spec's keyPose");
     const keyPose = await loadReference(requireKeyPose(spec), "key pose (approved)", ctx.specDir);
-    const frames: Raster[] = [];
-    for (let i = 0; i < grid.count; i++) {
-      const framePrompt = withNote(buildFramePrompt(spec, bible, grid, i), ctx.note);
-      const sent = await ctx.call.imageSent("edit", framePrompt, [keyPose], ctx.seed + i, {
-        layout: frameLayout(spec, bible, grid, i, ctx.note),
-      });
-      const image = sent.image;
-      // On the labelled layout (#886) the strip records the first frame's sent text.
-      if (i === 0 && sent.prompt !== framePrompt) prompt = sent.prompt;
-      frames.push(asRaster(image, `frame ${i + 1}`));
-    }
+    const sents = await concurrentCalls(
+      Array.from({ length: grid.count }, (_, i) => () => {
+        const framePrompt = withNote(buildFramePrompt(spec, bible, grid, i), ctx.note);
+        return ctx.call.imageSent("edit", framePrompt, [keyPose], ctx.seed + i, {
+          layout: frameLayout(spec, bible, grid, i, ctx.note),
+        });
+      }),
+    );
+    // On the labelled layout (#886) the strip records the first frame's sent text.
+    const first = withNote(buildFramePrompt(spec, bible, grid, 0), ctx.note);
+    if (sents[0] !== undefined && sents[0].prompt !== first) prompt = sents[0].prompt;
+    const frames = sents.map((sent, i) => asRaster(sent.image, `frame ${i + 1}`));
     const qaRefs = [...inputs.subject, inputs.perspective];
     return finish(ctx, grid, frames, qaRefs, prompt, {
       keyPose: { role: keyPose.role, path: keyPose.path, sha256: keyPose.sha256 },

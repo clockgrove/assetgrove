@@ -75,7 +75,8 @@ export class Caller {
   private readonly routes: Routes;
   private readonly now: () => Date;
   private readonly log: (message: string) => void;
-  private readonly index: number | undefined;
+  /** The candidate or frame index these calls are for, part of each call's journal key. */
+  readonly index: number | undefined;
   private readonly polling: Required<JobPolling>;
   private readonly plannedCalls: Map<string, number> | undefined;
   private readonly styleReferences:
@@ -298,6 +299,15 @@ export class Caller {
       this.log(
         `spend hold ${hold.id}: the ${operation} call settled at $${costUsd.toFixed(4)}, above ${forecastUsd === undefined ? `route ${name}'s $${ceilingUsd.toFixed(4)} estimate` : `its $${ceilingUsd.toFixed(4)} forecast on route ${name}`}; paid runs are refused until it is acknowledged`,
       );
+    // Settled above its reservation: the route's forecast is wrong (docs/decisions.md, #878).
+    const overrun =
+      costUsd > reservation.amountUsd + 1e-9
+        ? { model: route.model, reservedUsd: reservation.amountUsd, settledUsd: costUsd }
+        : undefined;
+    if (overrun !== undefined)
+      this.log(
+        `overrun: the ${operation} call on ${overrun.model} settled at $${costUsd.toFixed(4)}, above its $${overrun.reservedUsd.toFixed(4)} reservation; route ${name}'s forecast is wrong`,
+      );
     const usedSeed = result.seed ?? seed;
     const record: CallRecord = {
       modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
@@ -320,6 +330,7 @@ export class Caller {
       costUsd,
       costSource: reported === undefined ? "estimate" : "provider",
       ...(result.tokens !== undefined && { tokens: result.tokens }),
+      ...(overrun !== undefined && { overrun }),
       ...(route.providerTerms !== undefined && { providerTerms: route.providerTerms }),
       ...(route.providerTermsAsOf !== undefined && {
         providerTermsAsOf: route.providerTermsAsOf,

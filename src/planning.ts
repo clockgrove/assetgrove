@@ -1600,29 +1600,38 @@ export async function applyPlan(
       if (!recordCheck.checked)
         throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
     }
-    for (let index = 0; index < prepared.runOptions.candidates; index++) {
-      const caller = new Caller({
-        provider: options.provider,
-        ...(options.providerName !== undefined && { providerName: options.providerName }),
-        budget,
-        routes: callRoutes,
-        ...(options.log && { log: options.log }),
-        ...(options.styleReferences && { styleReferences: options.styleReferences }),
-      });
-      const seed =
-        prepared.runOptions.seed === undefined
-          ? undefined
-          : prepared.runOptions.seed + index * prepared.postprocess.frameCount;
-      const frames = [];
-      for (let frameIndex = 0; frameIndex < prompts.images.length; frameIndex++) {
-        const source = await caller.image(
-          "planned",
-          withNote(prompts.images[frameIndex] as string, options.note),
-          refs,
-          seed === undefined ? undefined : seed + frameIndex,
+    // Candidates and their frames generate together; the checks, verdicts and writes below run in
+    // candidate order.
+    const generated = await concurrentCalls(
+      Array.from({ length: prepared.runOptions.candidates }, (_, index) => async () => {
+        const caller = new Caller({
+          provider: options.provider,
+          ...(options.providerName !== undefined && { providerName: options.providerName }),
+          budget,
+          routes: callRoutes,
+          ...(options.log && { log: options.log }),
+          ...(options.styleReferences && { styleReferences: options.styleReferences }),
+        });
+        const seed =
+          prepared.runOptions.seed === undefined
+            ? undefined
+            : prepared.runOptions.seed + index * prepared.postprocess.frameCount;
+        const frames = await concurrentCalls(
+          prompts.images.map((prompt, frameIndex) => async () => {
+            const source = await caller.image(
+              "planned",
+              withNote(prompt, options.note),
+              refs,
+              seed === undefined ? undefined : seed + frameIndex,
+            );
+            return decodeImage(source.bytes);
+          }),
         );
-        frames.push(decodeImage(source.bytes));
-      }
+        return { caller, seed, frames };
+      }),
+    );
+    for (let index = 0; index < generated.length; index++) {
+      const { caller, seed, frames } = generated[index]!;
       const style = resolveStyle(
         {
           ...prepared.profile.style,

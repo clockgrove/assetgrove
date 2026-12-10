@@ -362,6 +362,11 @@ export interface CallRecord {
    * settles above its forecast names the term that ran over; absent when it reports none.
    */
   tokens?: import("./gateway/provider.ts").TokenCounts;
+  /**
+   * Set when the call settled above what it reserved (#878): a forecast defect at its route. Under
+   * fan-out a run's settled spend passes its cap only by such overruns of calls in flight together.
+   */
+  overrun?: { model: string; reservedUsd: number; settledUsd: number };
   /** The provider terms of its route; absent when the route records none. */
   providerTerms?: string;
   /** The date (YYYY-MM-DD) those terms were read, from its route. */

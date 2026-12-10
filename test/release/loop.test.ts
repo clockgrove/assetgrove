@@ -28,6 +28,7 @@ import { pick } from "../../src/handoff.ts";
 import { planStage, stage } from "../../src/loop.ts";
 import type { StageOptions } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import {
@@ -143,25 +144,28 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   assert.equal(images.length, 4 * 6);
   assert.equal(provider.calls.filter((c) => c.kind === "vision").length, 4);
   for (let f = 1; f <= 6; f++) {
-    const edit = images[f - 1]!.request as ImageRequest;
+    const edit = images.find((c) => (c.request as ImageRequest).prompt.includes(`frame ${f} of 6`))!
+      .request as ImageRequest;
     assert.equal(edit.model, defaultRoutes.edit.model);
-    assert.match(edit.prompt, new RegExp(`frame ${f} of 6`));
     assert.equal(edit.references.length, 1);
     assert.deepEqual(Buffer.from(edit.references[0]!.bytes), keyPoseBytes);
   }
 
-  // Only passing candidates are staged, each with the reason it passed.
+  // Only passing candidates are staged, each with the reason it passed. The second vision verdict
+  // fails, and candidates finish in any order (#878).
+  const rejected = run.rejections?.[0]?.id as string;
+  const ids = ["c1", "c2", "c3", "c4"].filter((id) => id !== rejected);
   assert.deepEqual(
     run.candidates.map((c) => c.id),
-    ["c1", "c3", "c4"],
+    ids,
   );
   assert.equal(run.filtered, 1);
   // The filtered candidate is not staged, but the run keeps its strip and reasons (#779).
   assert.deepEqual(
     run.rejections?.map((r) => [r.id, r.file]),
-    [["c2", "c2.png"]],
+    [[rejected, `${rejected}.png`]],
   );
-  assert.equal(await exists(join(runDir, "c2.png")), true);
+  assert.equal(await exists(join(runDir, `${rejected}.png`)), true);
   for (const c of run.candidates) {
     assert.ok(await exists(join(runDir, c.file)));
     const checks = c.reasons.map((r) => r.check);
@@ -175,7 +179,7 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   }
 
   // The author picks one; the strip and its manifest land in the target, pending, with provenance.
-  const result = await pick({ runDir, candidateId: "c3", targetDir: world.targetDir });
+  const result = await pick({ runDir, candidateId: ids[1]!, targetDir: world.targetDir });
   assert.equal(result.validator?.accepted, true, result.validator?.output);
   const manifest = JSON.parse(
     await readFile(join(world.targetDir, "assets/manifests/fern/shelter.json"), "utf8"),
@@ -237,11 +241,30 @@ test("a run that would exceed the cap is refused before any provider call", asyn
 test("each call reserves before it is made, so spend reported above the estimate stops the run at the cap", async () => {
   const world = await syntheticWorld();
   const provider = scriptedProvider({ imageCostUsd: 0.3 });
-  const { run } = await stage(options(world, provider));
+  const seen = overlapPeak(provider, "generateImage");
+  const lines: string[] = [];
+  const { run } = await stage({ ...options(world, provider), log: (m) => lines.push(m) });
   assert.match(run.stopped ?? "", /refused/);
   assert.ok(provider.calls.length < 32);
-  // The last call made fitted its estimate in the cap; only its overrun above the estimate can show.
-  assert.ok(run.spentUsd <= run.capUsd + 0.3, `spent ${run.spentUsd}`);
+  // Every call made fitted its estimate in the cap; only the overruns above the estimate of the
+  // calls in flight together can show (#878, the owner's decision in docs/decisions.md).
+  assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
+  // Each overrun is a forecast defect, shown in the run's output and in its call record.
+  assert.ok(
+    lines.some((l) => /^overrun: the \w+ call on .+ settled at \$0\.3000, above its \$/.test(l)),
+  );
+  const caller = new (await import("../../src/calls.ts")).Caller({
+    provider: scriptedProvider({ imageCostUsd: 0.3 }),
+    providerName: "scripted",
+    budget: new (await import("../../src/budget.ts")).Budget(5),
+    routes: defaultRoutes,
+  });
+  await caller.image("still", "p", []);
+  assert.deepEqual(caller.records[0]?.overrun, {
+    model: defaultRoutes.still.model,
+    reservedUsd: defaultRoutes.still.estimatedCostUsd,
+    settledUsd: 0.3,
+  });
 });
 
 test("a candidate that failed QA cannot be picked, and the review field is always written pending", async () => {
@@ -250,12 +273,12 @@ test("a candidate that failed QA cannot be picked, and the review field is alway
     ...(world.profile.manifest as object),
     review: { status: "approved" },
   };
-  const { runDir } = await stage(options(world, scriptedProvider({ failIdentity: [0] })));
+  const { run, runDir } = await stage(options(world, scriptedProvider({ failIdentity: [0] })));
   await assert.rejects(
-    pick({ runDir, candidateId: "c1", targetDir: world.targetDir }),
+    pick({ runDir, candidateId: run.rejections![0]!.id!, targetDir: world.targetDir }),
     /not a QA-passing candidate/,
   );
-  await pick({ runDir, candidateId: "c2", targetDir: world.targetDir });
+  await pick({ runDir, candidateId: run.candidates[0]!.id, targetDir: world.targetDir });
   const manifest = JSON.parse(
     await readFile(join(world.targetDir, "assets/manifests/fern/shelter.json"), "utf8"),
   );
@@ -531,12 +554,16 @@ test("a stopped job ends the run: no other candidate submits a new paid job", as
       },
     },
   });
+  const { image } = (provider as unknown as { jobs: { image: { submit: unknown } } }).jobs;
+  const seen = overlapPeak(image, "submit");
   await assert.rejects(stage(options(world, provider)), (error: Error) => {
     assert.ok(error instanceof JobStoppedError, error.message);
     assert.match(error.message, /unknown state/);
     return true;
   });
-  assert.equal(submitted.length, 1, "the loop stopped at the first candidate's job");
+  // Only the jobs submitted together with the stopped one were submitted, each once (#878).
+  assert.equal(new Set(submitted).size, submitted.length);
+  assert.equal(submitted.length, seen.peak);
 });
 
 test("a spend hold ends the run with its refusal, not as one failed candidate", async () => {
@@ -653,4 +680,24 @@ test("stage held by a spend hold collects its submitted job, then exits 3 spend_
   } finally {
     await rm(join(stateDir, HOLDS_FILE), { force: true });
   }
+});
+
+test("candidates generate in parallel, and their results, order and call records match a serial run", async () => {
+  const world = await syntheticWorld();
+  const provider = scriptedProvider();
+  const seen = overlapPeak(provider, "generateImage");
+  const spec: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
+  const { run } = await stage({ ...options(world, provider, spec), candidates: 4 });
+  assert.equal(seen.peak, 4);
+  assert.deepEqual(
+    run.candidates.map((c) => c.id),
+    ["c1", "c2", "c3", "c4"],
+  );
+  for (const candidate of run.candidates)
+    assert.deepEqual(
+      candidate.provenance.calls.map((c) => c.operation),
+      ["still", "cutout", "vision"],
+    );
+  const ids = run.candidates.flatMap((c) => c.provenance.calls.map((r) => r.requestId));
+  assert.equal(new Set(ids).size, 12, "each candidate records its own calls");
 });

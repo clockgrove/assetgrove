@@ -26,6 +26,7 @@ import {
   STYLE_VERDICT_OPERATION,
   UI_ASSET_OPERATION,
 } from "../../src/routes.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 import { fringedStill } from "../fixtures/fringe.ts";
 import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
@@ -653,6 +654,40 @@ test("sprite-strip compiles and applies each exact frame prompt with approved ke
     decodeImage(new Uint8Array(await readFile(join(runDir, run.candidates[0]!.file)))).width,
     8,
   );
+});
+
+test("a planned run generates its candidates and their frames together, results and call records in serial order", async () => {
+  const f = await fixture();
+  const key = createRaster(4, 4);
+  setPixel(key, 1, 1, [123, 97, 80, 255]);
+  await writeFile(join(f.root, "key.png"), encodePng(key));
+  const stripSpec = {
+    kind: "sprite-strip",
+    assetId: "den",
+    animationFamily: "idle",
+    keyPose: "key.png",
+    frames: { count: 2, width: 4, height: 4, durationMs: 120 },
+  };
+  const provider = scripted();
+  const { plan } = await create(
+    f,
+    { spec: stripSpec, runOptions: { candidates: 3 } },
+    { provider },
+  );
+  const seen = overlapPeak(provider, "generateImage");
+  const { run, runDir } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(seen.peak, 3 * plan.prompts.images.length);
+  assert.deepEqual(
+    run.candidates.map((c) => c.id),
+    ["c1", "c2", "c3"],
+  );
+  for (const candidate of run.candidates) {
+    const { calls } = JSON.parse(
+      await readFile(join(runDir, `${candidate.file}.provenance.json`), "utf8"),
+    ) as { calls: Array<{ operation: string; prompt: string }> };
+    assert.deepEqual(calls.map((c) => c.prompt).slice(0, 2), plan.prompts.images);
+    assert.equal(calls[2]!.operation, STYLE_VERDICT_OPERATION);
+  }
 });
 
 test("plan and apply build a strip at the spec's frame size and time, not the profile's", async () => {

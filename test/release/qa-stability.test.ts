@@ -288,9 +288,12 @@ test("stage: a failing vision verdict filters only with a qualifying entry for t
 
   const measured = VISION_CHECKS.map((checkId) => entry({ checkId }));
   const filtered = await run(measured);
+  // The first vision verdict fails; candidates finish in any order (#878).
+  const rejected = filtered.run.rejections?.map((r) => r.id) ?? [];
+  assert.equal(rejected.length, 1);
   assert.deepEqual(
     filtered.run.candidates.map((c) => c.id),
-    ["c2"],
+    ["c1", "c2"].filter((id) => !rejected.includes(id)),
   );
   assert.equal(filtered.run.filtered, 1);
   assert.deepEqual(identity(filtered), { check: "identity", state: "filtering" });
