@@ -54,7 +54,13 @@ import {
   IDENTITY_CHECK_OPERATION,
 } from "../routes.ts";
 import type { Route } from "../routes.ts";
-import { facingLines, generateSheet, motionLines, planSheet } from "../sheet/generate.ts";
+import {
+  facingLines,
+  generateSheet,
+  motionLines,
+  planSheet,
+  writeSheetContact,
+} from "../sheet/generate.ts";
 import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
 import type { ImportRecord } from "../sheet/import.ts";
@@ -501,7 +507,12 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         return { handedness: { notJudged: why } };
       };
       if (!raster) return notJudged("no frame of the direction was found");
-      const call = new Caller({ provider: p.providers, budget: shared, routes: p.routes });
+      const call = new Caller({
+        provider: p.providers,
+        budget: shared,
+        routes: p.routes,
+        log: ctx.log,
+      });
       try {
         const asked = await judgeHandedness(call, {
           subject: p.subject,
@@ -610,11 +621,11 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
                   importsDir,
                   directions,
                   styleReferences: { operations: ["sheet"], references: p.choice.references },
-                  ...(ctx.run && { runDir: ctx.run.dir }),
                   ...(args.maxHalo !== undefined && {
                     matte: { maxHaloFraction: args.maxHalo },
                   }),
                   budget: shared,
+                  log: ctx.log,
                   ledger,
                   ...(p.lock && {
                     identity: {
@@ -691,6 +702,9 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         fail(facing, "generate", (error as Error).message, sheetUsd);
         continue;
       }
+      // The run's contact row, written here in direction order rather than by each concurrent
+      // sheet, so the last generated direction's row is the one left, as in a serial run.
+      if (ctx.run) await writeSheetContact(ctx.run.dir, made!, dir, p.spec.dir);
       const judged = await judge(
         facing,
         await frameOf(made!, ownFamily(made!.grouping, p.action, facing)?.frames?.[0]),

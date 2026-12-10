@@ -207,23 +207,28 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
   assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
 });
 
+/** A script whose sheets are held until `overlap.expect`'s count are in flight, each at `costUsd`. */
+async function heldScript(dir: string, costUsd?: number) {
+  const path = join(dir, "script.mjs");
+  const fixture = pathToFileURL(join(import.meta.dirname, "../fixtures/overlap.ts")).href;
+  await writeFile(
+    path,
+    `import { hold } from ${JSON.stringify(fixture)};
+     const bytes = Uint8Array.from(Buffer.from("${png}", "base64"));
+     export default { image: hold(() => ({ images: [{ mediaType: "image/png", bytes }]${costUsd === undefined ? "" : `, costUsd: ${costUsd}`} })),
+       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
+  );
+  approve(path);
+  return path;
+}
+
 test(
   "fill-facings sends its directions' sheets at once, in order, each keeping its own record",
   OVERLAP_TIMEOUT,
   async () => {
     const { w, args } = await world();
-    const path = join(w.dir, "script.mjs");
-    const fixture = pathToFileURL(join(import.meta.dirname, "../fixtures/overlap.ts")).href;
-    await writeFile(
-      path,
-      `import { hold } from ${JSON.stringify(fixture)};
-     const bytes = Uint8Array.from(Buffer.from("${png}", "base64"));
-     export default { image: hold(() => ({ images: [{ mediaType: "image/png", bytes }] })),
-       vision: () => ({ text: JSON.stringify({ families: [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }] }) }) };`,
-    );
-    approve(path);
     overlap.expect(2);
-    const r = await cli([...args, "--provider-script", path, "--json"]);
+    const r = await cli([...args, "--provider-script", await heldScript(w.dir), "--json"]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.equal(overlap.peak, 2);
     const d = JSON.parse(r.stdout);
@@ -232,16 +237,29 @@ test(
     // Each import records its own sheet call, not the other direction's.
     for (const i of d.imports.filter((i: { how: string }) => i.how === "generate")) {
       const record = JSON.parse(await readFile(join(i.importDir, "import.json"), "utf8"));
-      const sheets = record.generation.calls.filter(
-        (c: { operation: string }) => c.operation === "sheet",
+      const sheets = record.generation.calls.flatMap((c: { operation: string; prompt: string }) =>
+        c.operation === "sheet" ? [c.prompt.includes(`facing ${i.facing}`)] : [],
       );
-      assert.deepEqual(
-        sheets.map((c: { prompt: string }) => c.prompt.includes(`facing ${i.facing}`)),
-        [true],
-      );
+      assert.deepEqual(sheets, [true]);
     }
   },
 );
+
+test("fill-facings directions share one Budget", OVERLAP_TIMEOUT, async () => {
+  const { w, args } = await world();
+  const cap = JSON.parse((await cli([...args, "--dry-run", "--json"])).stdout).plan.estimateUsd;
+  // Both sheets settle at 0.6 of a cap that fits the forecast: one Budget leaves no grouping room.
+  const path = await heldScript(w.dir, (cap + 0.01) * 0.6);
+  overlap.expect(2);
+  const r = await cli([...args, "--provider-script", path, "--cap", `${cap + 0.01}`, "--json"]);
+  assert.equal(r.code, 5, r.stdout + r.stderr);
+  const failed = JSON.parse(r.stdout).imports.map((i: { failed?: string }) => !!i.failed);
+  assert.deepEqual(failed, [false, true, true], r.stdout);
+  // Each sheet's overrun is in the run's output, with its model and settled amount.
+  const settled = `$${((cap + 0.01) * 0.6).toFixed(4)}`;
+  const lines = r.stderr.split("\n").filter((l) => l.startsWith("overrun:"));
+  assert.equal(lines.filter((l) => l.includes("gpt-image-2") && l.includes(settled)).length, 2);
+});
 
 test("a mirror the grouping model proposed for a generated direction is replaced by the one fill-facings adds", async () => {
   const { w, args } = await world(["north", "south"]);

@@ -208,6 +208,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       candidates,
       ...(args.maxHalo !== undefined && { maxHaloFraction: args.maxHalo }),
       ...(promptPolicy !== undefined && { promptPolicy }),
+      log: ctx.log,
     });
     const fields = { runDir, ...record };
     const human = [

@@ -549,6 +549,8 @@ export interface RunTurnaroundOptions {
   promptPolicy?: unknown;
   /** The stability entries model-backed checks are judged by; the shipped ones by default. */
   stability?: readonly StabilityEntry[];
+  /** The run's log: a call that settles above its reservation is reported there. */
+  log?: (message: string) => void;
   now?: () => Date;
 }
 
@@ -576,6 +578,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     ...(options.providerName !== undefined && { providerName: options.providerName }),
     budget,
     routes: runRoutes,
+    ...(options.log !== undefined && { log: options.log }),
     ...(options.now !== undefined && { now: options.now }),
   });
   const now = options.now ?? (() => new Date());
