@@ -1,0 +1,32 @@
+# Spot check: Walk strip
+
+- lamplighter-south#1: default passed every check but lost to nb3
+  - nb3-lamplighter-south-1.png
+  - default-lamplighter-south-1.png
+- lamplighter-north#2: default passed every check but lost to nb3
+  - nb3-lamplighter-north-2.png
+  - default-lamplighter-north-2.png
+- lamplighter-south#3: default passed every check but lost to nb3
+  - nb3-lamplighter-south-3.png
+  - default-lamplighter-south-3.png
+- lamplighter-north#3: the judge chose nb3, which failed checks, over default, which passed every check
+  - nb3-lamplighter-north-3.png
+  - default-lamplighter-north-3.png
+- lamplighter-south#2: default passed every check but lost to nb3
+  - nb3-lamplighter-south-2.png
+  - default-lamplighter-south-2.png
+- lamplighter-north#1: nb3 passed every check but lost to default
+  - nb3-lamplighter-north-1.png
+  - default-lamplighter-north-1.png
+- lamplighter-east#1: the judge chose default, which failed checks, over nb3, which passed every check
+  - nb3-lamplighter-east-1.png
+  - default-lamplighter-east-1.png
+- lamplighter-east#2: default passed every check but lost to nb3
+  - nb3-lamplighter-east-2.png
+  - default-lamplighter-east-2.png
+- lamplighter-west#3: the judge chose nb3, which failed checks, over default, which passed every check
+  - nb3-lamplighter-west-3.png
+  - default-lamplighter-west-3.png
+- lamplighter-west#2: the judge chose nb3, which failed checks, over default, which passed every check
+  - nb3-lamplighter-west-2.png
+  - default-lamplighter-west-2.png

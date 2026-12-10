@@ -1,0 +1,1225 @@
+{
+  "test": "text",
+  "title": "Text in the image",
+  "ask": "a game prop sign or label that reads exactly the asked words, legible, with no other text",
+  "checks": {
+    "exact-words": "a Boolean decision on perplexity/pplx-decider-v1.2: the image reads exactly the asked words, no other words, nothing misspelt"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 2K (2048x2048)"
+    },
+    "default": {
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped (1024x1024)"
+    }
+  },
+  "extraCalls": [],
+  "candidates": [
+    {
+      "subject": "bakery#1",
+      "arm": "nb3",
+      "file": "nb3-bakery-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.055512,
+        "ms": 21510,
+        "requestId": "gen_01M9FM00A584HGNDD24C2SZ51Z"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.997457821499212
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bakery#2",
+      "arm": "nb3",
+      "file": "nb3-bakery-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.061497,
+        "ms": 19195,
+        "requestId": "gen_01M9FM0FQYKHTX2JZPNXA8ABWH"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9978858041171538
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "inn#1",
+      "arm": "nb3",
+      "file": "nb3-inn-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.055581,
+        "ms": 14922,
+        "requestId": "gen_01M9FM12G86JER11Y3W9QQS7CM"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9980979867030959
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "inn#2",
+      "arm": "nb3",
+      "file": "nb3-inn-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.056316,
+        "ms": 22464,
+        "requestId": "gen_01M9FM1H2QN4EKWSKYZ7XSFGJG"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9983842395091811
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "exit#1",
+      "arm": "nb3",
+      "file": "nb3-exit-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0559515,
+        "ms": 19783,
+        "requestId": "gen_01M9FM2715E3NM01JRS96M751H"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.98",
+          "value": 0.980158796629898
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "exit#2",
+      "arm": "nb3",
+      "file": "nb3-exit-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0563115,
+        "ms": 16974,
+        "requestId": "gen_01M9FM2TBSNVPPQH6EBW0GEC9N"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9976183576662184
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "danger#1",
+      "arm": "nb3",
+      "file": "nb3-danger-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0570255,
+        "ms": 13976,
+        "requestId": "gen_01M9FM3AYVC27YB5APB9NM4TEG"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9928442544119627
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "danger#2",
+      "arm": "nb3",
+      "file": "nb3-danger-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.060963,
+        "ms": 26140,
+        "requestId": "gen_01M9FM3RJZCR34XP4JDJRWMBP0"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9969459167834098
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "potion#1",
+      "arm": "nb3",
+      "file": "nb3-potion-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.059055,
+        "ms": 18555,
+        "requestId": "gen_01M9FM4J3TKTMAFF38Z1ZPYH8E"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9977557827797449
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "potion#2",
+      "arm": "nb3",
+      "file": "nb3-potion-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0585675,
+        "ms": 16117,
+        "requestId": "gen_01M9FM548M84BWVA7VPV59BEWH"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.997724625229757
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "mine#1",
+      "arm": "nb3",
+      "file": "nb3-mine-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.056787,
+        "ms": 27209,
+        "requestId": "gen_01M9FM5KZW1N92N71M2RNXDMG0"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9908569656047055
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "mine#2",
+      "arm": "nb3",
+      "file": "nb3-mine-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.060552,
+        "ms": 18851,
+        "requestId": "gen_01M9FM6EJCZZXVB6P3F6M2MHDE"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9971739949743205
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "market#1",
+      "arm": "nb3",
+      "file": "nb3-market-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0628125,
+        "ms": 20836,
+        "requestId": "gen_01M9FM70ZJ4YQYQQ4PYFMZW1VD"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9974348553269899
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "market#2",
+      "arm": "nb3",
+      "file": "nb3-market-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0596325,
+        "ms": 25718,
+        "requestId": "gen_01M9FM7NBAM6K53ETDEFP20V1Q"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9960397090676933
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "ferry#1",
+      "arm": "nb3",
+      "file": "nb3-ferry-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0607635,
+        "ms": 19828,
+        "requestId": "gen_01M9FM8EERNTMR4PMQ3EJBNMDX"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9964843111973015
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "ferry#2",
+      "arm": "nb3",
+      "file": "nb3-ferry-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0602835,
+        "ms": 20326,
+        "requestId": "gen_01M9FM91VC8PPK0RG4S8TX7R87"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9977452818301847
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "keep#1",
+      "arm": "nb3",
+      "file": "nb3-keep-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0616725,
+        "ms": 20063,
+        "requestId": "gen_01M9FM9NRBAJA5HAM6QM8TP3CV"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9943269431338713
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "keep#2",
+      "arm": "nb3",
+      "file": "nb3-keep-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.062085,
+        "ms": 20925,
+        "requestId": "gen_01M9FMA9AEPBVJE535JACBGAZ5"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9906363945299145
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "library#1",
+      "arm": "nb3",
+      "file": "nb3-library-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0596685,
+        "ms": 28136,
+        "requestId": "gen_01M9FMAXRC4AQ73T6QQ56S6Q58"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9958280799922963
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "library#2",
+      "arm": "nb3",
+      "file": "nb3-library-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "2048x2048",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.057996,
+        "ms": 17452,
+        "requestId": "gen_01M9FMBS81M1CT3KDAQMNX9146"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9972313485545964
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bakery#1",
+      "arm": "default",
+      "file": "default-bakery-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006205,
+        "ms": 12992,
+        "requestId": "gen_01M9FMCA9A88H5W10QV6SXFHHW"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9973837863480114
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bakery#2",
+      "arm": "default",
+      "file": "default-bakery-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006205,
+        "ms": 11022,
+        "requestId": "gen_01M9FMCQ0QNCCG9M173BAC0P0V"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9981963829461673
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "inn#1",
+      "arm": "default",
+      "file": "default-inn-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006185,
+        "ms": 12491,
+        "requestId": "gen_01M9FMD1RRFDZ8H4399XG1E1F3"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9952874470575722
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "inn#2",
+      "arm": "default",
+      "file": "default-inn-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006185,
+        "ms": 10506,
+        "requestId": "gen_01M9FMDDZ9BHEWCZMP33BQEBXZ"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": false,
+          "detail": "probability the words are exact 0.02",
+          "value": 0.019490691125916518
+        }
+      },
+      "passed": false
+    },
+    {
+      "subject": "exit#1",
+      "arm": "default",
+      "file": "default-exit-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00617,
+        "ms": 8932,
+        "requestId": "gen_01M9FMDR82QK82TBQCWGD3F6NS"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9976239071969633
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "exit#2",
+      "arm": "default",
+      "file": "default-exit-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00617,
+        "ms": 9644,
+        "requestId": "gen_01M9FME0YNJVKNC6NG59GMBK93"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9969766813698384
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "danger#1",
+      "arm": "default",
+      "file": "default-danger-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013515,
+        "ms": 13055,
+        "requestId": "gen_01M9FMEAC624T07BP4HCA4C814"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.97",
+          "value": 0.9741854378940609
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "danger#2",
+      "arm": "default",
+      "file": "default-danger-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013515,
+        "ms": 12279,
+        "requestId": "gen_01M9FMEQ45CGPKDZ8V4ED0NQB9"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9913121291849359
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "potion#1",
+      "arm": "default",
+      "file": "default-potion-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013495,
+        "ms": 13581,
+        "requestId": "gen_01M9FMF34XR67R5KKXGKW2JQ2N"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9979831256232892
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "potion#2",
+      "arm": "default",
+      "file": "default-potion-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013495,
+        "ms": 12667,
+        "requestId": "gen_01M9FMFGDAFNK899B25RR3ZP8Q"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9962161209316852
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "mine#1",
+      "arm": "default",
+      "file": "default-mine-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.0135,
+        "ms": 14315,
+        "requestId": "gen_01M9FMFWRFSJJBV0GWVPSX55WZ"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9976248067595385
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "mine#2",
+      "arm": "default",
+      "file": "default-mine-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.0135,
+        "ms": 14444,
+        "requestId": "gen_01M9FMGARDP7DK0R90RKWWV4ZC"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9982197630296836
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "market#1",
+      "arm": "default",
+      "file": "default-market-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.01349,
+        "ms": 12005,
+        "requestId": "gen_01M9FMGRW09SH9RV9TK1Q3AW6Z"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9972578769979832
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "market#2",
+      "arm": "default",
+      "file": "default-market-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.01349,
+        "ms": 12283,
+        "requestId": "gen_01M9FMH4K9RDH9V05BBEPRRWT7"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9958837148680987
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "ferry#1",
+      "arm": "default",
+      "file": "default-ferry-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006205,
+        "ms": 9412,
+        "requestId": "gen_01M9FMHGJYTRR4YMR4MYAW63K6"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9965781026892117
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "ferry#2",
+      "arm": "default",
+      "file": "default-ferry-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006205,
+        "ms": 10162,
+        "requestId": "gen_01M9FMHSRWY0XN4489TJJ4ACCK"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9960919667216982
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "keep#1",
+      "arm": "default",
+      "file": "default-keep-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006185,
+        "ms": 10642,
+        "requestId": "gen_01M9FMJ3QBFAJ1M0G0GYD76Y53"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9958607970017795
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "keep#2",
+      "arm": "default",
+      "file": "default-keep-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006185,
+        "ms": 11933,
+        "requestId": "gen_01M9FMJE3JJY4D4NG1PB9ZB9VP"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9942860633874648
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "library#1",
+      "arm": "default",
+      "file": "default-library-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006185,
+        "ms": 8694,
+        "requestId": "gen_01M9FMJSR57V9NEWEBNS8K4SQY"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9959515495888156
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "library#2",
+      "arm": "default",
+      "file": "default-library-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006185,
+        "ms": 9345,
+        "requestId": "gen_01M9FMK27X9DC7SFXZXKNTRZX1"
+      },
+      "checks": {
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9966031246276198
+        }
+      },
+      "passed": true
+    }
+  ],
+  "headToHead": [
+    {
+      "subject": "exit#2",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "exit#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "bakery#2",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "inn#1",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "bakery#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "inn#2",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "danger#2",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "potion#2",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "danger#1",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "potion#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "mine#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "mine#2",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "market#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "ferry#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "ferry#2",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "market#2",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "keep#1",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "keep#2",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "library#1",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00011388
+    },
+    {
+      "subject": "library#2",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00011388
+    }
+  ],
+  "notes": []
+}

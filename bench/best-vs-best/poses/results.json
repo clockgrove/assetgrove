@@ -1,0 +1,747 @@
+{
+  "test": "poses",
+  "title": "Same character, new poses",
+  "ask": "the locked character (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) in the asked new pose or expression, unmistakably the same character, whole, as a game asset",
+  "checks": {
+    "identity": "the identity score against the character's lock (`scoreIdentity`, score question, threshold 0.68), on perplexity/pplx-decider-v1.2"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, 14 references, labelled layout"
+    },
+    "default": {
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped (1024x1024), 16 references"
+    }
+  },
+  "extraCalls": [],
+  "candidates": [
+    {
+      "subject": "pose-1",
+      "arm": "nb3",
+      "file": "nb3-pose-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0688125,
+        "ms": 36685,
+        "requestId": "gen_01M9GNHN7E6VFSTVM6AHNZ4CJ2"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.974604794065117
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-2",
+      "arm": "nb3",
+      "file": "nb3-pose-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0684735,
+        "ms": 22126,
+        "requestId": "gen_01M9GNJ3X3NJW30WBPPCZK1FXW"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9693137799280163
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-3",
+      "arm": "nb3",
+      "file": "nb3-pose-3.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0480606,
+        "ms": 14617,
+        "requestId": "gen_01M9GNJSFNBVVTDR6KHASXZXE6"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9570940627847061
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-4",
+      "arm": "nb3",
+      "file": "nb3-pose-4.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0701115,
+        "ms": 26919,
+        "requestId": "gen_01M9GNK7SMXH512HPQWVRY59WF"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9641522281548405
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-5",
+      "arm": "nb3",
+      "file": "nb3-pose-5.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.066774,
+        "ms": 31079,
+        "requestId": "gen_01M9GNM22HQ0HN5D8ZZHFSNA03"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9607841137851367
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-6",
+      "arm": "nb3",
+      "file": "nb3-pose-6.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.06811635,
+        "ms": 30191,
+        "requestId": "gen_01M9GNN0DP9CMR2G8KEW0E7R83"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.90 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.8961891701279754
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-7",
+      "arm": "nb3",
+      "file": "nb3-pose-7.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.071334,
+        "ms": 23665,
+        "requestId": "gen_01M9GNNXTQ9PB8RHA7AYZF11DG"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9585541626997279
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-8",
+      "arm": "nb3",
+      "file": "nb3-pose-8.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.067752,
+        "ms": 17336,
+        "requestId": "gen_01M9GNPMYNMG0A07889JMH5XV2"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9717270846075781
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-9",
+      "arm": "nb3",
+      "file": "nb3-pose-9.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0433986,
+        "ms": 20088,
+        "requestId": "gen_01M9GNQ7HCKB2486ZKJEJMCW6F"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9642849746015545
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-10",
+      "arm": "nb3",
+      "file": "nb3-pose-10.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0689025,
+        "ms": 22323,
+        "requestId": "gen_01M9GNQSH5D3NFEVXM734CEXK7"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.954345382752423
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-11",
+      "arm": "nb3",
+      "file": "nb3-pose-11.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0679515,
+        "ms": 18693,
+        "requestId": "gen_01M9GNRF948DJ8MC04HJ09NB31"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9622707527935465
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-12",
+      "arm": "nb3",
+      "file": "nb3-pose-12.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 14,
+        "costUsd": 0.0646755,
+        "ms": 15009,
+        "requestId": "gen_01M9GNS1RG570PH7YYZP9PWA6W"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9548729956055844
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-1",
+      "arm": "default",
+      "file": "default-pose-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034776,
+        "ms": 13911,
+        "requestId": "gen_01M9GNSG9QY9GS2C4DH2B07HA8"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.98 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9792014677072001
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-2",
+      "arm": "default",
+      "file": "default-pose-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034771,
+        "ms": 12996,
+        "requestId": "gen_01M9GNSY0SBVNMJ1PR7TEEK2VV"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9727602457685322
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-3",
+      "arm": "default",
+      "file": "default-pose-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034756,
+        "ms": 13097,
+        "requestId": "gen_01M9GNTAGJ4NCBCADTVBTRF03C"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9713319177454729
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-4",
+      "arm": "default",
+      "file": "default-pose-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034781,
+        "ms": 14757,
+        "requestId": "gen_01M9GNTQ9BDMTQ770E2MMH3NVX"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9723436592356526
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-5",
+      "arm": "default",
+      "file": "default-pose-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034761,
+        "ms": 15413,
+        "requestId": "gen_01M9GNV5WPW0WAZFZ5TCQ43X9G"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9674688396070251
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-6",
+      "arm": "default",
+      "file": "default-pose-6.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.042086,
+        "ms": 16357,
+        "requestId": "gen_01M9GNVMV9GTCRQ9307Z3ZHT1R"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.94 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9427415519731435
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-7",
+      "arm": "default",
+      "file": "default-pose-7.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.042051,
+        "ms": 15104,
+        "requestId": "gen_01M9GNW4TG74S7GN8AVCSRF5RC"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9682404033748699
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-8",
+      "arm": "default",
+      "file": "default-pose-8.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034766,
+        "ms": 14104,
+        "requestId": "gen_01M9GNWKJWNW2FC7DQDBC2NMDB"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.98 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9770840225777805
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-9",
+      "arm": "default",
+      "file": "default-pose-9.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034791,
+        "ms": 12015,
+        "requestId": "gen_01M9GNX18STSP7AP9AMJEYVXJY"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9701601886287081
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-10",
+      "arm": "default",
+      "file": "default-pose-10.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034776,
+        "ms": 13803,
+        "requestId": "gen_01M9GNXD408SPYXWCYS85EXPN6"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9624575980711843
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-11",
+      "arm": "default",
+      "file": "default-pose-11.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034786,
+        "ms": 12206,
+        "requestId": "gen_01M9GNXTHFP6CC0RCZJQEPP5R0"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9747311284444686
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "pose-12",
+      "arm": "default",
+      "file": "default-pose-12.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 16,
+        "costUsd": 0.034796,
+        "ms": 13051,
+        "requestId": "gen_01M9GNY6FV5W3P804H7BT42AVW"
+      },
+      "checks": {
+        "identity": {
+          "passed": true,
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9597602661928151
+        }
+      },
+      "passed": true
+    }
+  ],
+  "headToHead": [
+    {
+      "subject": "pose-1",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-4",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-2",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-6",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-5",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-3",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-8",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-7",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-10",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-9",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-11",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00009244
+    },
+    {
+      "subject": "pose-12",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00009244
+    }
+  ],
+  "notes": [
+    "References, in order: the lamplighter's committed turnaround, its four views cut from it, then frames of #867's committed default walk strips. Nano Banana 3 takes the first 14 (its listed maximum); the default takes the first 16 (OpenAI's image edits take up to 16 images)."
+  ]
+}

@@ -1,0 +1,32 @@
+# Spot check: Targeted edit
+
+- round-clay-pot: nb3 failed a check but won the head-to-head against default
+  - nb3-round-clay-pot.png
+  - default-round-clay-pot.png
+- wooden-chair: nb3 failed a check but won the head-to-head against default
+  - nb3-wooden-chair.png
+  - default-wooden-chair.png
+- blue-potion-bottle: head-to-head tie
+  - nb3-blue-potion-bottle.png
+  - default-blue-potion-bottle.png
+- grey-cat-sitting: head-to-head tie
+  - nb3-grey-cat-sitting.png
+  - default-grey-cat-sitting.png
+- campfire: head-to-head tie
+  - nb3-campfire.png
+  - default-campfire.png
+- garden-gnome-hat-on-a-post: head-to-head tie
+  - nb3-garden-gnome-hat-on-a-post.png
+  - default-garden-gnome-hat-on-a-post.png
+- brass-key: head-to-head tie
+  - nb3-brass-key.png
+  - default-brass-key.png
+- lit-candle: head-to-head tie
+  - nb3-lit-candle.png
+  - default-lit-candle.png
+- leafy-tree: head-to-head tie
+  - nb3-leafy-tree.png
+  - default-leafy-tree.png
+- loaf-of-bread: head-to-head tie
+  - nb3-loaf-of-bread.png
+  - default-loaf-of-bread.png

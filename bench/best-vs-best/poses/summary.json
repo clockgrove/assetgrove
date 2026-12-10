@@ -1,0 +1,45 @@
+{
+  "test": "poses",
+  "title": "Same character, new poses",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": [
+    {
+      "arm": "nb3",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, 14 references, labelled layout",
+      "candidates": 12,
+      "passes": 12,
+      "passRate": 1,
+      "checks": {
+        "identity": 12
+      },
+      "headToHead": {
+        "wins": 6,
+        "losses": 1,
+        "ties": 5
+      },
+      "totalCostUsd": 0.7743625499999999,
+      "costPerPassUsd": 0.06453021249999999,
+      "meanCallSeconds": 23.22758333333333
+    },
+    {
+      "arm": "default",
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped (1024x1024), 16 references",
+      "candidates": 12,
+      "passes": 12,
+      "passRate": 1,
+      "checks": {
+        "identity": 12
+      },
+      "headToHead": {
+        "wins": 1,
+        "losses": 6,
+        "ties": 5
+      },
+      "totalCostUsd": 0.43189700000000003,
+      "costPerPassUsd": 0.03599141666666667,
+      "meanCallSeconds": 13.901166666666667
+    }
+  ]
+}

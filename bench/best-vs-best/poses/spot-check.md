@@ -1,0 +1,32 @@
+# Spot check: Same character, new poses
+
+- pose-4: default passed every check but lost to nb3
+  - nb3-pose-4.png
+  - default-pose-4.png
+- pose-6: nb3 passed every check but lost to default
+  - nb3-pose-6.png
+  - default-pose-6.png
+- pose-5: default passed every check but lost to nb3
+  - nb3-pose-5.png
+  - default-pose-5.png
+- pose-3: default passed every check but lost to nb3
+  - nb3-pose-3.png
+  - default-pose-3.png
+- pose-7: default passed every check but lost to nb3
+  - nb3-pose-7.png
+  - default-pose-7.png
+- pose-10: default passed every check but lost to nb3
+  - nb3-pose-10.png
+  - default-pose-10.png
+- pose-9: default passed every check but lost to nb3
+  - nb3-pose-9.png
+  - default-pose-9.png
+- pose-1: head-to-head tie
+  - nb3-pose-1.png
+  - default-pose-1.png
+- pose-2: head-to-head tie
+  - nb3-pose-2.png
+  - default-pose-2.png
+- pose-8: head-to-head tie
+  - nb3-pose-8.png
+  - default-pose-8.png

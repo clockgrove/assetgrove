@@ -1,0 +1,1949 @@
+{
+  "test": "sprite",
+  "title": "Transparent sprite",
+  "ask": "a pixel art game sprite about 48 pixels tall, cut out cleanly from its background, ready to drop into a game",
+  "checks": {
+    "pixel-grid": "art at one art pixel per frame pixel, in a frame the art fits 1:1 (#823, #872)",
+    "edge-halo": "the matte left no fringe of the old background (#548)",
+    "cut-out": "stage's cut-out decision: no part of the subject lost, no background kept (#364), on perplexity/pplx-decider-v1.2"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, transparent background asked in its image output options"
+    },
+    "default": {
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped (1024x1024, opaque), then stage's background removal"
+    }
+  },
+  "extraCalls": [],
+  "candidates": [
+    {
+      "subject": "a round clay pot",
+      "arm": "nb3",
+      "file": "nb3-round-clay-pot.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.038631,
+        "ms": 7848,
+        "requestId": "gen_01M9FKHKB87VXXKWC7X5HX4E37"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 36,
+        "height": 36,
+        "atAskedSize": false
+      },
+      "shown": "nb3-round-clay-pot.cutout.png"
+    },
+    {
+      "subject": "a wooden barrel",
+      "arm": "nb3",
+      "file": "nb3-wooden-barrel.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.044157,
+        "ms": 13854,
+        "requestId": "gen_01M9FKHTZ7HCWK2TEV26GCRFR3"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 70,
+        "height": 90,
+        "atAskedSize": false
+      },
+      "shown": "nb3-wooden-barrel.cutout.png"
+    },
+    {
+      "subject": "a red mushroom",
+      "arm": "nb3",
+      "file": "nb3-red-mushroom.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0369195,
+        "ms": 8019,
+        "requestId": "gen_01M9FKJ8GCQCH9VDCHMG5Q2KN5"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 26,
+        "height": 28,
+        "atAskedSize": false
+      },
+      "shown": "nb3-red-mushroom.cutout.png"
+    },
+    {
+      "subject": "a small green shrub",
+      "arm": "nb3",
+      "file": "nb3-small-green-shrub.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0376935,
+        "ms": 9280,
+        "requestId": "gen_01M9FKJGB50WYB65KDPVGC03DD"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 38,
+        "height": 34,
+        "atAskedSize": false
+      },
+      "shown": "nb3-small-green-shrub.cutout.png"
+    },
+    {
+      "subject": "a stone lantern",
+      "arm": "nb3",
+      "file": "nb3-stone-lantern.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.044382,
+        "ms": 12439,
+        "requestId": "gen_01M9FKJSEM9D6AZAJZR70QC253"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 34,
+        "height": 64,
+        "atAskedSize": false
+      },
+      "shown": "nb3-stone-lantern.cutout.png"
+    },
+    {
+      "subject": "a treasure chest",
+      "arm": "nb3",
+      "file": "nb3-treasure-chest.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0458445,
+        "ms": 14161,
+        "requestId": "gen_01M9FKK5JAB91M5V7S1K6F85EC"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 31,
+        "height": 28,
+        "atAskedSize": false
+      },
+      "shown": "nb3-treasure-chest.cutout.png"
+    },
+    {
+      "subject": "a blue potion bottle",
+      "arm": "nb3",
+      "file": "nb3-blue-potion-bottle.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0397035,
+        "ms": 9032,
+        "requestId": "gen_01M9FKKKE37WQNXKZT1WDC4FPB"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 36,
+        "height": 56,
+        "atAskedSize": true
+      },
+      "shown": "nb3-blue-potion-bottle.cutout.png"
+    },
+    {
+      "subject": "a wooden signpost",
+      "arm": "nb3",
+      "file": "nb3-wooden-signpost.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0412785,
+        "ms": 9499,
+        "requestId": "gen_01M9FKKW746CJA4PH72M04P8P1"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 70,
+        "height": 86,
+        "atAskedSize": false
+      },
+      "shown": "nb3-wooden-signpost.cutout.png"
+    },
+    {
+      "subject": "a yellow chick",
+      "arm": "nb3",
+      "file": "nb3-yellow-chick.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0412695,
+        "ms": 9307,
+        "requestId": "gen_01M9FKM5GDMH4DZJVB18H7NTCS"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 27,
+        "height": 39,
+        "atAskedSize": false
+      },
+      "shown": "nb3-yellow-chick.cutout.png"
+    },
+    {
+      "subject": "a grey cat sitting",
+      "arm": "nb3",
+      "file": "nb3-grey-cat-sitting.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.042351,
+        "ms": 16756,
+        "requestId": "gen_01M9FKMEM4E1Y9KM3T6QF5F038"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 23,
+        "height": 32,
+        "atAskedSize": false
+      },
+      "shown": "nb3-grey-cat-sitting.cutout.png"
+    },
+    {
+      "subject": "a garden gnome hat on a post",
+      "arm": "nb3",
+      "file": "nb3-garden-gnome-hat-on-a-post.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.040983,
+        "ms": 9262,
+        "requestId": "gen_01M9FKMYYT7FHJRZCKHCNNAGEC"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 36,
+        "height": 77,
+        "atAskedSize": false
+      },
+      "shown": "nb3-garden-gnome-hat-on-a-post.cutout.png"
+    },
+    {
+      "subject": "a leafy tree",
+      "arm": "nb3",
+      "file": "nb3-leafy-tree.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.040017,
+        "ms": 9670,
+        "requestId": "gen_01M9FKN80E0B0ZTSWB351NWMXB"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 72,
+        "height": 85,
+        "atAskedSize": false
+      },
+      "shown": "nb3-leafy-tree.cutout.png"
+    },
+    {
+      "subject": "a brass key",
+      "arm": "nb3",
+      "file": "nb3-brass-key.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.037197,
+        "ms": 8497,
+        "requestId": "gen_01M9FKNHF3NV9ASM6Y1CF62XYK"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 26,
+        "height": 64,
+        "atAskedSize": false
+      },
+      "shown": "nb3-brass-key.cutout.png"
+    },
+    {
+      "subject": "a loaf of bread",
+      "arm": "nb3",
+      "file": "nb3-loaf-of-bread.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0391335,
+        "ms": 9774,
+        "requestId": "gen_01M9FKNSS511Y8K4EYH49PW3Y3"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.35)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 40,
+        "height": 30,
+        "atAskedSize": false
+      },
+      "shown": "nb3-loaf-of-bread.cutout.png"
+    },
+    {
+      "subject": "a watering can",
+      "arm": "nb3",
+      "file": "nb3-watering-can.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0379845,
+        "ms": 7327,
+        "requestId": "gen_01M9FKP3AKGTV1HEJ10J7SKXEC"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 66,
+        "height": 50,
+        "atAskedSize": true
+      },
+      "shown": "nb3-watering-can.cutout.png"
+    },
+    {
+      "subject": "a campfire",
+      "arm": "nb3",
+      "file": "nb3-campfire.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.044493,
+        "ms": 14573,
+        "requestId": "gen_01M9FKPAFRXRJ675W81T11MG87"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 54,
+        "height": 66,
+        "atAskedSize": false
+      },
+      "shown": "nb3-campfire.cutout.png"
+    },
+    {
+      "subject": "a snail",
+      "arm": "nb3",
+      "file": "nb3-snail.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0379005,
+        "ms": 7843,
+        "requestId": "gen_01M9FKPRQE72MGV2TR9JTM60W6"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.22)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 38,
+        "height": 26,
+        "atAskedSize": false
+      },
+      "shown": "nb3-snail.cutout.png"
+    },
+    {
+      "subject": "an apple",
+      "arm": "nb3",
+      "file": "nb3-apple.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.049038,
+        "ms": 17084,
+        "requestId": "gen_01M9FKQ0CMCYEHF1TK92NR0DYK"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 24,
+        "height": 28,
+        "atAskedSize": false
+      },
+      "shown": "nb3-apple.cutout.png"
+    },
+    {
+      "subject": "a wooden chair",
+      "arm": "nb3",
+      "file": "nb3-wooden-chair.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0371595,
+        "ms": 8652,
+        "requestId": "gen_01M9FKQH2KY2VRXDWXKPGF3263"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 36,
+        "height": 56,
+        "atAskedSize": true
+      },
+      "shown": "nb3-wooden-chair.cutout.png"
+    },
+    {
+      "subject": "a lit candle",
+      "arm": "nb3",
+      "file": "nb3-lit-candle.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 0,
+        "costUsd": 0.0409845,
+        "ms": 10998,
+        "requestId": "gen_01M9FKQSH7AT58JFFSJ4X16QCR"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "no matte fringe to measure"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 22,
+        "height": 49,
+        "atAskedSize": true
+      },
+      "shown": "nb3-lit-candle.cutout.png"
+    },
+    {
+      "subject": "a round clay pot",
+      "arm": "default",
+      "file": "default-round-clay-pot.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00618,
+        "ms": 10418,
+        "requestId": "gen_01M9FKR49WCYEQ4CBZ92Q0CRXX"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 49,
+        "height": 55,
+        "atAskedSize": true
+      },
+      "shown": "default-round-clay-pot.cutout.png"
+    },
+    {
+      "subject": "a wooden barrel",
+      "arm": "default",
+      "file": "default-wooden-barrel.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 9414,
+        "requestId": "gen_01M9FKREEX0DCZ61YH152ZV69C"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 39,
+        "height": 52,
+        "atAskedSize": true
+      },
+      "shown": "default-wooden-barrel.cutout.png"
+    },
+    {
+      "subject": "a red mushroom",
+      "arm": "default",
+      "file": "default-red-mushroom.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 9685,
+        "requestId": "gen_01M9FKRQMW1NCQ3P6TN4JNCJGB"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": false,
+          "detail": "background removal cut part of the subject away or left background attached (probability 0.92)"
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 39,
+        "height": 40,
+        "atAskedSize": true
+      },
+      "shown": "default-red-mushroom.cutout.png"
+    },
+    {
+      "subject": "a small green shrub",
+      "arm": "default",
+      "file": "default-small-green-shrub.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00618,
+        "ms": 10041,
+        "requestId": "gen_01M9FKS13VXFZTNVE752CYHJA2"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.21)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 67,
+        "height": 66,
+        "atAskedSize": false
+      },
+      "shown": "default-small-green-shrub.cutout.png"
+    },
+    {
+      "subject": "a stone lantern",
+      "arm": "default",
+      "file": "default-stone-lantern.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 11045,
+        "requestId": "gen_01M9FKSAXDTBZ8M4T4GYVEZR3T"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.04)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 39,
+        "height": 75,
+        "atAskedSize": false
+      },
+      "shown": "default-stone-lantern.cutout.png"
+    },
+    {
+      "subject": "a treasure chest",
+      "arm": "default",
+      "file": "default-treasure-chest.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 9663,
+        "requestId": "gen_01M9FKSNPQXYHQNYW6HV9BN1DM"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 47,
+        "height": 36,
+        "atAskedSize": false
+      },
+      "shown": "default-treasure-chest.cutout.png"
+    },
+    {
+      "subject": "a blue potion bottle",
+      "arm": "default",
+      "file": "default-blue-potion-bottle.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00618,
+        "ms": 10682,
+        "requestId": "gen_01M9FKSZ4XRJV52YY7FAJ9X0CQ"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": false,
+          "detail": "background removal cut part of the subject away or left background attached (probability 0.82)"
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 59,
+        "height": 85,
+        "atAskedSize": false
+      },
+      "shown": "default-blue-potion-bottle.cutout.png"
+    },
+    {
+      "subject": "a wooden signpost",
+      "arm": "default",
+      "file": "default-wooden-signpost.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.01347,
+        "ms": 15023,
+        "requestId": "gen_01M9FKT9JK7A2DJTS6EYB9MQ7Y"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 43,
+        "height": 45,
+        "atAskedSize": true
+      },
+      "shown": "default-wooden-signpost.cutout.png"
+    },
+    {
+      "subject": "a yellow chick",
+      "arm": "default",
+      "file": "default-yellow-chick.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 11327,
+        "requestId": "gen_01M9FKTRA4S3NWK53C7S5YBYDT"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 30,
+        "height": 42,
+        "atAskedSize": true
+      },
+      "shown": "default-yellow-chick.cutout.png"
+    },
+    {
+      "subject": "a grey cat sitting",
+      "arm": "default",
+      "file": "default-grey-cat-sitting.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00618,
+        "ms": 11735,
+        "requestId": "gen_01M9FKV3AGED0VRMM1366B39V1"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 78,
+        "height": 97,
+        "atAskedSize": false
+      },
+      "shown": "default-grey-cat-sitting.cutout.png"
+    },
+    {
+      "subject": "a garden gnome hat on a post",
+      "arm": "default",
+      "file": "default-garden-gnome-hat-on-a-post.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.0062,
+        "ms": 9363,
+        "requestId": "gen_01M9FKVES043E54HQD40Y1K8QD"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 29,
+        "height": 71,
+        "atAskedSize": false
+      },
+      "shown": "default-garden-gnome-hat-on-a-post.cutout.png"
+    },
+    {
+      "subject": "a leafy tree",
+      "arm": "default",
+      "file": "default-leafy-tree.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013465,
+        "ms": 13555,
+        "requestId": "gen_01M9FKVQXMWHPJ6W9RV0S3Y6Q2"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 46,
+        "height": 53,
+        "atAskedSize": true
+      },
+      "shown": "default-leafy-tree.cutout.png"
+    },
+    {
+      "subject": "a brass key",
+      "arm": "default",
+      "file": "default-brass-key.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 11994,
+        "requestId": "gen_01M9FKW55H02TZQDPGDPVHME5T"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 16,
+        "height": 34,
+        "atAskedSize": false
+      },
+      "shown": "default-brass-key.cutout.png"
+    },
+    {
+      "subject": "a loaf of bread",
+      "arm": "default",
+      "file": "default-loaf-of-bread.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00618,
+        "ms": 10104,
+        "requestId": "gen_01M9FKWGWW9Z174ZHAB93WAHRG"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 49,
+        "height": 44,
+        "atAskedSize": true
+      },
+      "shown": "default-loaf-of-bread.cutout.png"
+    },
+    {
+      "subject": "a watering can",
+      "arm": "default",
+      "file": "default-watering-can.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013465,
+        "ms": 14599,
+        "requestId": "gen_01M9FKWTR1CV4VAD7B3S7HV1KK"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 52,
+        "height": 39,
+        "atAskedSize": false
+      },
+      "shown": "default-watering-can.cutout.png"
+    },
+    {
+      "subject": "a campfire",
+      "arm": "default",
+      "file": "default-campfire.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.006175,
+        "ms": 9974,
+        "requestId": "gen_01M9FKX90A91T53PM5NFJ27H91"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": false,
+          "detail": "background removal cut part of the subject away or left background attached (probability 0.60)"
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 93,
+        "height": 110,
+        "atAskedSize": false
+      },
+      "shown": "default-campfire.cutout.png"
+    },
+    {
+      "subject": "a snail",
+      "arm": "default",
+      "file": "default-snail.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00617,
+        "ms": 10094,
+        "requestId": "gen_01M9FKXJR6F48T8E7RZ2XPNZMR"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 47,
+        "height": 33,
+        "atAskedSize": false
+      },
+      "shown": "default-snail.cutout.png"
+    },
+    {
+      "subject": "an apple",
+      "arm": "default",
+      "file": "default-apple.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.00617,
+        "ms": 9204,
+        "requestId": "gen_01M9FKXWM1QAQBVG283RYMZNKC"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 31,
+        "height": 34,
+        "atAskedSize": false
+      },
+      "shown": "default-apple.cutout.png"
+    },
+    {
+      "subject": "a wooden chair",
+      "arm": "default",
+      "file": "default-wooden-chair.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013465,
+        "ms": 13838,
+        "requestId": "gen_01M9FKY5K6KSARBPX7SDR7V8PF"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 41,
+        "height": 70,
+        "atAskedSize": false
+      },
+      "shown": "default-wooden-chair.cutout.png"
+    },
+    {
+      "subject": "a lit candle",
+      "arm": "default",
+      "file": "default-lit-candle.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 0,
+        "costUsd": 0.013465,
+        "ms": 11683,
+        "requestId": "gen_01M9FKYK46JAF3CYDE3DKC7W1K"
+      },
+      "checks": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.3% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 23,
+        "height": 62,
+        "atAskedSize": false
+      },
+      "shown": "default-lit-candle.cutout.png"
+    }
+  ],
+  "headToHead": [
+    {
+      "subject": "a round clay pot",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002596
+    },
+    {
+      "subject": "a wooden barrel",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002596
+    },
+    {
+      "subject": "a stone lantern",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.0000248
+    },
+    {
+      "subject": "a treasure chest",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002712
+    },
+    {
+      "subject": "a small green shrub",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002712
+    },
+    {
+      "subject": "a red mushroom",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.0000296
+    },
+    {
+      "subject": "a blue potion bottle",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0000248
+    },
+    {
+      "subject": "a wooden signpost",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002596
+    },
+    {
+      "subject": "a yellow chick",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002712
+    },
+    {
+      "subject": "a garden gnome hat on a post",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002836
+    },
+    {
+      "subject": "a leafy tree",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002596
+    },
+    {
+      "subject": "a grey cat sitting",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002836
+    },
+    {
+      "subject": "a brass key",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0000272
+    },
+    {
+      "subject": "a watering can",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00002712
+    },
+    {
+      "subject": "a loaf of bread",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.0000296
+    },
+    {
+      "subject": "a campfire",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002596
+    },
+    {
+      "subject": "a snail",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00002712
+    },
+    {
+      "subject": "a wooden chair",
+      "arms": ["nb3", "default"],
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.0000272
+    },
+    {
+      "subject": "an apple",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.0000296
+    },
+    {
+      "subject": "a lit candle",
+      "arms": ["nb3", "default"],
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0000296
+    }
+  ],
+  "notes": [
+    "Probe, 2026-12-10, before the test: one `still` call on openai/gpt-image-2 asking for a transparent background (`providerOptions.openai.background: \"transparent\"`) was refused by the gateway, HTTP 400 \"Transparent background is not supported for this model\", so the default model's own transparent background is not an arm. The same probe on Nano Banana 3 (`responseFormat` image entry `background: \"transparent\"`) returned a 1024x1024 PNG with 73% of its pixels not opaque ($0.0374, 8.2 s)."
+  ]
+}

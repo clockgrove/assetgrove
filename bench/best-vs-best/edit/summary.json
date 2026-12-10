@@ -1,0 +1,51 @@
+{
+  "test": "edit",
+  "title": "Targeted edit",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": [
+    {
+      "arm": "nb3",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1K, the edit route moved to it, labelled layout",
+      "candidates": 20,
+      "passes": 15,
+      "passRate": 0.75,
+      "checks": {
+        "change-made": 20,
+        "identity": 19,
+        "outside-change": 16
+      },
+      "atAskedSize": 7,
+      "headToHead": {
+        "wins": 6,
+        "losses": 0,
+        "ties": 14
+      },
+      "totalCostUsd": 0.8273685000000001,
+      "costPerPassUsd": 0.0551579,
+      "meanCallSeconds": 25.3813
+    },
+    {
+      "arm": "default",
+      "model": "bfl/flux-kontext-pro",
+      "settings": "the `edit` route as shipped",
+      "candidates": 20,
+      "passes": 0,
+      "passRate": 0,
+      "checks": {
+        "change-made": 18,
+        "identity": 19,
+        "outside-change": 1
+      },
+      "atAskedSize": 9,
+      "headToHead": {
+        "wins": 0,
+        "losses": 6,
+        "ties": 14
+      },
+      "totalCostUsd": 0.8000000000000002,
+      "costPerPassUsd": null,
+      "meanCallSeconds": 6.06705
+    }
+  ]
+}

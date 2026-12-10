@@ -1058,6 +1058,38 @@ Part of #864: each #866 sample script ran live on the same inputs, with and with
 
 **Style check on a decision model (#871, 2026-12-09).** `routes.vision` on a gateway decision model makes `audit`'s style check a Score question with per-level probabilities. A model taking fewer images than a call sends is refused (`route_unavailable`) before reserving, never cut to fit. On #867's candidates `google/gemini-decision-1` agreed with flash less often than flash with itself ([`style-decision/`](../bench/style-decision/README.md)); agreement is not accuracy, so defaults stay.
 
+## Nano Banana 3, best against best (#873, 2026-12-10)
+
+Part of #864, after #867, #869 and #870. Six tests ran live, each model on its best settings; nothing was judged by a person during the run ([bench](../bench/best-vs-best/README.md)). Each test's `table.md` names its checks. Decision checks and the head-to-head ran on `perplexity/pplx-decider-v1.2`, the judge #870's result supports. A head-to-head win counts only when both image orders agree. Costs are what the gateway reported; times are wall-clock per call through Pendulum's relay.
+
+| Test                                  | Arm                                                     | Pass rate | Head-to-head w/l/t      | Cost per pass | Mean s per call |
+| ------------------------------------- | ------------------------------------------------------- | --------- | ----------------------- | ------------- | --------------- |
+| 1 transparent sprite (`still`)        | Nano Banana 3, transparent                              | 20/20     | 6/10/4                  | $0.041        | 10.7            |
+|                                       | `openai/gpt-image-2` as shipped, then `stage`'s cut-out | 17/20     | 10/6/4                  | $0.009        | 11.2            |
+| 2 walk strip (`sheet`)                | Nano Banana 3, one transparent 8:1 row, 2K              | 13/24     | 13/2/9                  | $0.148        | 44.2            |
+|                                       | `openai/gpt-image-2` `sheet` as shipped                 | 22/24     | 2/13/9                  | $0.039        | 20.3            |
+| 3 same character, new poses (`still`) | Nano Banana 3, 14 references                            | 12/12     | 6/1/5                   | $0.065        | 23.2            |
+|                                       | `openai/gpt-image-2`, the lock's references (up to 16)  | 12/12     | 1/6/5                   | $0.036        | 13.9            |
+| 4 style hold (`still`)                | Nano Banana 3, 8 anchors                                | 18/20     | 3/27/10 (both pairings) | $0.069        | 25.4            |
+|                                       | `openai/gpt-image-2`, 4 anchors (as shipped)            | 19/20     | 11/1/8                  | $0.071        | 19.6            |
+|                                       | `openai/gpt-image-2`, 8 anchors                         | 20/20     | 16/2/2                  | $0.102        | 21.8            |
+| 5 targeted edit (`edit`)              | Nano Banana 3                                           | 15/20     | 6/0/14                  | $0.055        | 25.4            |
+|                                       | `bfl/flux-kontext-pro` as shipped                       | 0/20      | 0/6/14                  | none          | 6.1             |
+| 6 text in the image (`still`)         | Nano Banana 3 at 2K                                     | 20/20     | 2/13/5                  | $0.059        | 20.4            |
+|                                       | `openai/gpt-image-2` as shipped                         | 19/20     | 13/2/5                  | $0.010        | 11.5            |
+
+- **Probe.** The gateway refuses a transparent background on `openai/gpt-image-2` (HTTP 400, "Transparent background is not supported for this model"), so test 1 has no arm for the default's own transparency.
+- **Pixel art (#872)** is judged in a frame its art fits 1:1. At the asked size (40–56 px tall): test 1, Nano Banana 3 4 of 20, the default 7; test 5, 7 and 9. The column sits beside the pass, not in it.
+- **Edit.** `bfl/flux-kontext-pro` redraws the whole sprite: 19 of 20 edits changed 13–86 % of the figure's pixels outside the edited detail's box (the limit is 5 %). It made the asked change 18 times.
+
+**#864's rule, a recommendation from these automated scores:** switch only where Nano Banana 3 passes at least as often; cost breaks a tie.
+
+- **`still`:** mixed. Nano Banana 3 passes more often on transparent sprites (20/20 to 17/20) and text (20/20 to 19/20), so the rule favours it there; it passes less often on style hold (18/20 to 19/20, and 20/20 with 8 anchors), so the rule keeps the default there; poses tie at 12/12 and the default is cheaper ($0.036 to $0.065 per pass), so the rule keeps it. Pooled over the four `still` tests Nano Banana 3 passes 70 of 72 to the default's 67 of 72, at about the same to 6× the cost per pass. Where the rule favours Nano Banana 3 the head-to-head does not: the default won 10 to 6 on sprites and 13 to 2 on text.
+- **`sheet`:** keep `openai/gpt-image-2`: Nano Banana 3 passed 13 of 24 to 22 of 24 (animation QA), at about 4× the cost per pass, though the head-to-head preferred it 13 to 2.
+- **`edit`:** the rule recommends Nano Banana 3: 15 of 20 to `bfl/flux-kontext-pro`'s 0 of 20, which failed on change outside the edit; 14 of 20 head-to-heads were ties.
+
+The defaults stay until the maintainer decides. Spot-check lists, at most 10 subjects each, chosen where the checks and the head-to-head disagree or the head-to-head tied: [sprite](../bench/best-vs-best/sprite/spot-check.md), [walk](../bench/best-vs-best/walk/spot-check.md), [poses](../bench/best-vs-best/poses/spot-check.md), [style](../bench/best-vs-best/style/spot-check.md), [edit](../bench/best-vs-best/edit/spot-check.md), [text](../bench/best-vs-best/text/spot-check.md).
+
 ## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
 
 On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` goes in the labelled layout ([style-references.md](style-references.md)): look first, each image beside its label, no pixel art asked. Other routes are unchanged (`test/release/prompt-layout.test.ts`); provenance records `promptLayout`.
