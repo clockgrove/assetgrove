@@ -16,7 +16,7 @@ import { Budget, resolveRunCap, type CapSource } from "./budget.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, concurrentCalls } from "./calls.ts";
-import { InputError, ProviderError } from "./errors.ts";
+import { ConcurrentStopError, InputError, ProviderError } from "./errors.ts";
 import { checkLayout } from "./paths.ts";
 import { readFormat } from "./formats.ts";
 import { licenseFields, requireGrant } from "./license.ts";
@@ -1602,36 +1602,60 @@ export async function applyPlan(
     }
     // Candidates and their frames generate together; the checks, verdicts and writes below run in
     // candidate order.
-    const generated = await concurrentCalls(
-      Array.from({ length: prepared.runOptions.candidates }, (_, index) => async () => {
-        const caller = new Caller({
-          provider: options.provider,
-          ...(options.providerName !== undefined && { providerName: options.providerName }),
-          budget,
-          routes: callRoutes,
-          ...(options.log && { log: options.log }),
-          ...(options.styleReferences && { styleReferences: options.styleReferences }),
-        });
-        const seed =
-          prepared.runOptions.seed === undefined
-            ? undefined
-            : prepared.runOptions.seed + index * prepared.postprocess.frameCount;
-        const frames = await concurrentCalls(
-          prompts.images.map((prompt, frameIndex) => async () => {
-            const source = await caller.image(
-              "planned",
-              withNote(prompt, options.note),
-              refs,
-              seed === undefined ? undefined : seed + frameIndex,
-            );
-            return decodeImage(source.bytes);
-          }),
-        );
-        return { caller, seed, frames };
+    // A failure stops the others' further spend; the candidates before the lowest-indexed one that
+    // failed of its own error are staged first, as the serial loop staged them, then it is thrown.
+    const count = prepared.runOptions.candidates;
+    const generated: Array<
+      | { caller: Caller; seed: number | undefined; frames: ReturnType<typeof decodeImage>[] }
+      | undefined
+    > = new Array(count);
+    let failed: { index: number; error: unknown } | undefined;
+    await concurrentCalls(
+      Array.from({ length: count }, (_, index) => async () => {
+        try {
+          const caller = new Caller({
+            provider: options.provider,
+            ...(options.providerName !== undefined && { providerName: options.providerName }),
+            budget,
+            routes: callRoutes,
+            ...(options.log && { log: options.log }),
+            ...(options.styleReferences && { styleReferences: options.styleReferences }),
+          });
+          const seed =
+            prepared.runOptions.seed === undefined
+              ? undefined
+              : prepared.runOptions.seed + index * prepared.postprocess.frameCount;
+          const frames = await concurrentCalls(
+            prompts.images.map((prompt, frameIndex) => async () => {
+              const source = await caller.image(
+                "planned",
+                withNote(prompt, options.note),
+                refs,
+                seed === undefined ? undefined : seed + frameIndex,
+              );
+              return decodeImage(source.bytes);
+            }),
+          );
+          generated[index] = { caller, seed, frames };
+        } catch (error) {
+          if (!(error instanceof ConcurrentStopError) && !(failed && failed.index < index))
+            failed = { index, error };
+          throw error;
+        }
       }),
-    );
-    for (let index = 0; index < generated.length; index++) {
-      const { caller, seed, frames } = generated[index]!;
+    ).catch((error: unknown) => {
+      failed ??= { index: 0, error };
+    });
+    for (let index = 0; index < (failed?.index ?? count); index++) {
+      const outcome = generated[index];
+      if (outcome === undefined) {
+        run.filtered++;
+        run.errors.push(
+          `candidate ${index + 1}: stopped before its frames were in, as candidate ${(failed?.index ?? 0) + 1} failed`,
+        );
+        continue;
+      }
+      const { caller, seed, frames } = outcome;
       const style = resolveStyle(
         {
           ...prepared.profile.style,
@@ -1850,6 +1874,7 @@ export async function applyPlan(
         provenance,
       });
     }
+    if (failed) throw failed.error;
   } finally {
     if (check && prepared.identity)
       run.identity = {

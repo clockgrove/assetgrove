@@ -406,12 +406,10 @@ test("a stage run killed after its first candidate resumes with that candidate's
   await rm(provider.stop);
   const runDir = join(p.runs, `r-${id.slice(0, 16)}`);
   const calls = join(runDir, "calls");
-  const journaled = (await readdir(calls)).filter((f) => /^[0-9a-f]+\.json$/.test(f));
-  const answered = await Promise.all(
-    journaled.map(
-      async (f) => (JSON.parse(await readFile(join(calls, f), "utf8")) as Doc)["record"],
-    ),
-  );
+  const entries = (await readdir(calls)).filter((f) => /^[0-9a-f]+\.json$/.test(f));
+  const read = async (f: string): Promise<Doc> =>
+    JSON.parse(await readFile(join(calls, f), "utf8"));
+  const answered = await Promise.all(entries.map(read));
 
   // The resume asks no one (there is no person to ask) and pays only for the missing call.
   const resumed = await cli(args);
@@ -421,10 +419,8 @@ test("a stage run killed after its first candidate resumes with that candidate's
   const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8")) as Doc;
   const c1 = run["candidates"].find((c: Doc) => c["id"] === "c1") as Doc;
   const audio = c1["provenance"].calls[0];
-  assert.ok(
-    answered.some((r: Doc) => r.requestId === audio.requestId),
-    "the staged audio is the journaled answer",
-  );
+  const ids = answered.map((entry) => entry["record"].requestId);
+  assert.ok(ids.includes(audio.requestId), "the staged audio is the journaled answer");
   assert.equal(sha256(await readFile(join(runDir, "c1.wav"))), c1["sha256"]);
   assert.equal(run["candidates"].length, 2);
 

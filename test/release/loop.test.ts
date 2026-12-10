@@ -29,7 +29,7 @@ import { pick } from "../../src/handoff.ts";
 import { planStage, stage } from "../../src/loop.ts";
 import type { StageOptions } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
-import { overlapPeak } from "../fixtures/overlap.ts";
+import { failImageCall, overlapPeak } from "../fixtures/overlap.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import {
@@ -251,10 +251,12 @@ test("each call reserves before it is made, so spend reported above the estimate
   // calls in flight together can show (#878, the owner's decision in docs/decisions.md).
   assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
-  assert.ok(lines.some((l) => /^overrun: the \w+ call on .+ at \$0\.3000, above its \$/.test(l)));
   const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });
   await call.image("still", "p", []);
   const { model, estimatedCostUsd: reservedUsd } = defaultRoutes.still;
+  const { edit } = defaultRoutes; // the strip's frames
+  const amounts = [edit.model, edit.estimatedCostUsd.toFixed(4), "0.3000"];
+  assert.ok(lines.some((l) => amounts.every((a) => l.includes(a))));
   assert.deepEqual(call.records[0]?.overrun, { model, reservedUsd, settledUsd: 0.3 });
 });
 
@@ -673,22 +675,33 @@ test("stage held by a spend hold collects its submitted job, then exits 3 spend_
   }
 });
 
+const stillSpec: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
+
 test("candidates generate in parallel, and their results, order and call records match a serial run", async () => {
   const world = await syntheticWorld();
   const provider = scriptedProvider();
   const seen = overlapPeak(provider, "generateImage");
-  const spec: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
-  const { run } = await stage({ ...options(world, provider, spec), candidates: 4 });
+  const { run } = await stage({ ...options(world, provider, stillSpec), candidates: 4 });
   assert.equal(seen.peak, 4);
-  assert.deepEqual(
-    run.candidates.map((c) => c.id),
-    ["c1", "c2", "c3", "c4"],
-  );
-  for (const candidate of run.candidates)
-    assert.deepEqual(
-      candidate.provenance.calls.map((c) => c.operation),
-      ["still", "cutout", "vision"],
-    );
+  assert.equal(run.candidates.map((c) => c.id).join(), "c1,c2,c3,c4");
+  const operations = run.candidates.map((c) => c.provenance.calls.map((r) => r.operation).join());
+  assert.deepEqual(operations, Array(4).fill("still,cutout,vision"));
   const ids = run.candidates.flatMap((c) => c.provenance.calls.map((r) => r.requestId));
   assert.equal(new Set(ids).size, 12, "each candidate records its own calls");
+});
+
+test("a fatal candidate's refused run records the earlier candidates: staged, or stopped mid-generation (#878)", async () => {
+  const world = await syntheticWorld();
+  const provider = scriptedProvider();
+  // c1 answers at once; c2 is still generating when c3's job stops.
+  failImageCall(provider, 3, new JobStoppedError("the job is in an unknown state"), [0, 0, 80, 20]);
+  await assert.rejects(
+    stage({ ...options(world, provider, stillSpec), candidates: 3 }),
+    JobStoppedError,
+  );
+  const [runId] = await readdir(world.runsDir);
+  const run = JSON.parse(await readFile(join(world.runsDir, runId!, "run.json"), "utf8"));
+  const errors = run.errors.map((e: string) => e.split(":")[0]);
+  const ids = run.candidates.map((c: { id: string }) => c.id);
+  assert.deepEqual([ids, errors], [["c1"], ["candidate 2", "candidate 3"]]);
 });

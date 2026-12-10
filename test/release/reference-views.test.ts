@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { AskOrder } from "../../src/concurrent.ts";
 import { InputError } from "../../src/errors.ts";
 import type { DecisionRequest, ModelRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -333,4 +334,24 @@ test("a judged view whose model reports no probability records none, not certain
   assert.equal(decision.label, "front");
   assert.equal(decision.value, undefined);
   assert.equal(decision.raw, undefined);
+});
+
+test("concurrent candidates share one view decision, made by index 0 and recorded judged, the other cached (#878)", async () => {
+  const bytes = encodePng(drawSubject(32, 3));
+  const ref = { role: "hero", path: "c.png", mediaType: "image/png", bytes, sha256: sha256(bytes) };
+  const p = provider({ hero: "front" });
+  const [first, second] = [0, 1].map(
+    (index) => new Caller({ provider: p, budget: new Budget(1), routes: defaultRoutes, index }),
+  );
+  const cache = new ReferenceViewCache(undefined, new AskOrder(2));
+  // Index 1 asks first and waits for index 0, which makes the decision.
+  const later = referenceViews(second!, [ref], cache);
+  await new Promise((resolve) => setImmediate(resolve));
+  const [[judged], [cached]] = await Promise.all([referenceViews(first!, [ref], cache), later]);
+  assert.equal(viewCalls(p).length, 1);
+  const records = [first!.records.length, second!.records.length];
+  assert.deepEqual(
+    [judged!.viewSource, cached!.viewSource, ...records],
+    ["judged", "cached", 1, 0],
+  );
 });

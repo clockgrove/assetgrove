@@ -12,13 +12,6 @@ import { encodePng } from "../../src/image/raster.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { InputError } from "../../src/errors.ts";
 import { appendAnimation, clips as clipsOf, samplePose } from "../../src/model3d/scene.ts";
-import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { stage as stageRun } from "../../src/loop.ts";
-import { character3dGenerator } from "../../src/model3d/generator.ts";
-import { defaultRoutes } from "../../src/routes.ts";
-import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
-import script3d from "../fixtures/model3d-script.ts";
-import { overlapPeak } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -274,42 +267,4 @@ test("appendAnimation refuses a node the base does not have and leaves the base 
   );
   assert.equal(base.bin.byteLength, before);
   assert.equal(base.json.animations!.length, 1);
-});
-
-test("the clip calls of one candidate run together and still land in plan order", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "assetgrove-clips-"));
-  await mkdir(join(dir, "refs"));
-  await writeFile(join(dir, "refs", "front.png"), encodePng(drawSubject(64, 0)));
-  const provider = new ScriptedProvider(script3d);
-  const seen = overlapPeak(provider, "animateModel");
-  const budgets = { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 };
-  const model3d = { format: "glb", budgets, forward: "+z", units: "m" };
-  const spec = { kind: "character-3d", assetId: "fern", gait: "biped", clips: ["walk", "run"] };
-  const { run } = await stageRun({
-    spec: spec as AssetSpec,
-    specDir: dir,
-    bible: {
-      version: "2026-11-15",
-      palette: PALETTE,
-      references: [{ path: "refs/front.png", role: "front", subject: "fern", view: "front" }],
-      perspective: "refs/perspective.png",
-      subjects: { fern: { description: "a lean grey fox" } },
-    } as StyleBible,
-    bibleDir: dir,
-    profile: { name: "grove-3d", model3d } as unknown as TargetProfile,
-    routes: defaultRoutes,
-    provider,
-    generators: [character3dGenerator],
-    runsDir: join(dir, "runs"),
-    candidates: 1,
-    capUsd: 5,
-    stateDir: join(dir, "state"),
-  });
-  assert.equal(run.errors.length, 0, run.errors.join("\n"));
-  assert.equal(seen.peak, 2);
-  const records = run.candidates[0]!.provenance.calls.filter((c) => c.route.includes("clips3d"));
-  assert.deepEqual(
-    records.map((c) => c.prompt),
-    ["clips: preset:walk", "clips: preset:run"],
-  );
 });

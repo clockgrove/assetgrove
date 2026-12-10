@@ -102,8 +102,7 @@ test("concurrent candidates' decision is made by the lowest-indexed that asks, w
   const spec = character("biped", ["attack"]);
   const answers = { attack: { choice: "slash", probability: 0.8 } };
   const [first, second] = [fake(answers, 0), fake(answers, 1)];
-  const order = new AskOrder(2);
-  const cache = new ClipMapCache(order);
+  const cache = new ClipMapCache(new AskOrder(2));
   const later = resolveClipPlan(second.call, spec, "clips3d", cache);
   await new Promise(setImmediate);
   assert.deepEqual(second.asked, [], "the second candidate waits for the first");

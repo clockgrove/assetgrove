@@ -285,10 +285,9 @@ test("stage: core's sprite-strip edits its frames in parallel, its provenance ca
   assert.equal(seen.peak, COUNT);
   const edits = run.candidates[0]!.provenance.calls.filter((c) => c.operation === "edit");
   assert.deepEqual(
-    edits.map((c) => c.seed),
-    [0, 1, 2].map((i) => edits[0]!.seed! + i),
+    edits.map((c) => c.seed! - edits[0]!.seed!),
+    [0, 1, 2],
   );
-  assert.equal(edits.length, COUNT);
 });
 
 test("stage: a strip candidate with no valid layout, or an image that does not match it, is not staged", async () => {

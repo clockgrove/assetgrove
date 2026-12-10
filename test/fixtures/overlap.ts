@@ -99,3 +99,20 @@ export function overlapPeak<T extends object>(target: T, method: keyof T, turns 
   });
   return seen;
 }
+
+/** `generateImage`'s nth call (from 1) first waits `waits[n]` ms; call `fail` then throws `error`. */
+export function failImageCall(
+  p: ScriptedProvider,
+  fail: number,
+  error: Error,
+  waits: number[] = [],
+) {
+  const generate = p.generateImage.bind(p);
+  let sent = 0;
+  p.generateImage = async (request) => {
+    const n = ++sent;
+    await new Promise((resolve) => setTimeout(resolve, waits[n] ?? 0));
+    if (n === fail) throw error;
+    return generate(request);
+  };
+}

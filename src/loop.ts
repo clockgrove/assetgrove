@@ -541,7 +541,14 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     const call = calls[index] as Caller;
     const seed = seeds[index] as number;
     const outcome = generations[index];
-    if (outcome === undefined) continue;
+    if (outcome === undefined) {
+      // Stopped mid-generation by a later candidate's fatal error, which a serial run never met.
+      run.filtered++;
+      run.errors.push(
+        `candidate ${index + 1}: stopped before it finished, as candidate ${(fatal?.index ?? 0) + 1} failed`,
+      );
+      continue;
+    }
     try {
       if ("error" in outcome) throw outcome.error;
       let generated = outcome.generated;
