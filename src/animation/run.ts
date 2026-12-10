@@ -118,6 +118,11 @@ export interface StripQaOptions {
   choice?: TemplateChoice;
   /** Where the report, the previews and the flicker log are written. */
   outDir: string;
+  /**
+   * Leaves the flicker decisions for the caller to append to `files.flickerLog`, so a caller
+   * checking several strips at once keeps their blocks in its own order.
+   */
+  deferFlickerLog?: boolean;
   /** Embedded in the previews when known. */
   digitalSourceType?: DigitalSourceType;
   /**
@@ -277,7 +282,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   );
   if (decisions.length > 0) {
     files.flickerLog = join(options.outDir, FLICKER_LOG);
-    await appendDecisionLog(files.flickerLog, decisions);
+    if (!options.deferFlickerLog) await appendDecisionLog(files.flickerLog, decisions);
   }
   return { report, decisions, holeDecisions, files };
 }

@@ -243,8 +243,6 @@ test("concurrentCalls keeps records in input order, held calls until released", 
   for (const i of [3, 1, 0, 2]) gate.release(i);
   await Promise.all([early, run]);
   const order = ["call 0", "call 1", "call 2", "call 3"];
-  assert.deepEqual(
-    [outer, caller.records].map((r) => r.map((c) => c.prompt)),
-    [order, order],
-  );
+  const prompts = [outer, caller.records].map((r) => r.map((c) => c.prompt));
+  assert.deepEqual(prompts, [order, order]);
 });

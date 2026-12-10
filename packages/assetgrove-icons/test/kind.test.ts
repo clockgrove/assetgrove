@@ -7,20 +7,12 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import {
-  bibleMarkdown,
-  sampleBible,
-  sampleProfile,
-  tempProject,
-} from "@clockgrove/assetgrove/testing";
+import { bibleMarkdown, sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
+import { sampleBible } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import type { TargetProfile } from "@clockgrove/assetgrove/extension";
 import entry from "../src/extension.ts";
-import {
-  OVERLAP_TIMEOUT,
-  assertSerialOrder,
-  overlapCaller,
-} from "../../../test/fixtures/overlap.ts";
+import * as overlap from "../../../test/fixtures/overlap.ts";
 import { fill, iconOutput, kind, profileOf, spec } from "./helpers/icons.ts";
 
 const route = { provider: "scripted", model: "scripted/icons", estimatedCostUsd: 0.01 };
@@ -163,15 +155,16 @@ test("a profile without the kind's block is refused at plan as invalid_input", a
   assert.match(outcome.error?.message ?? "", /kinds\["icons:family"\]/);
 });
 
-test("backgrounds are judged at once, in order", OVERLAP_TIMEOUT, async () => {
+test("backgrounds are judged at once, in order", overlap.OVERLAP_TIMEOUT, async () => {
   const backgrounds = ["#ffffff", "#1d2b35", "#808080"];
   const answer = (i: number) => ({ type: "boolean", probability: i === 1 ? 0.1 : 0.9 });
-  const { provider, call, overlap } = overlapCaller(answer, 3, { "icons:identify": route });
+  const routes = { "icons:identify": route };
+  const { provider, call, overlap: held } = overlap.overlapCaller(answer, 3, routes);
   const output = iconOutput(16, (r) => fill(r, 4, 12, [0x2b, 0x2b, 0x2b, 255]));
   const input = { spec, profile: profileOf(backgrounds), bible: sampleBible(), output };
   const check = kind.checks?.find((c) => c.name === "icons:identifiable");
   const reasons = await check?.run?.(input, call);
   const verdicts = reasons?.map((r) => `${r.reason.split(" on ")[1]} ${r.passed}`);
   assert.deepEqual(verdicts, ["#ffffff true", "#1d2b35 false", "#808080 true"]);
-  assertSerialOrder(provider, call.records, overlap, 3);
+  overlap.assertSerialOrder(provider, call.records, held, 3);
 });

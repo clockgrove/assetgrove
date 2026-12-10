@@ -35,7 +35,7 @@ import type { ResolvedStyle } from "../style.ts";
 import type { CallRecord, Point, Provenance, Size, TargetProfile } from "../types.ts";
 import { DEFAULT_FIX_CAP_USD, fixBaseProvenance, fixFrame, planFix } from "./fix.ts";
 import type { FrameFix } from "./fix.ts";
-import { planFlicker } from "./flicker.ts";
+import { appendDecisionLog, planFlicker } from "./flicker.ts";
 import { planHoles } from "./holes.ts";
 import type { HoleSource } from "./holes.ts";
 import { measureThreshold, splitStrip } from "./strip.ts";
@@ -414,8 +414,12 @@ export async function runAnimationQa(options: {
   const choosers = new Map<TargetProfile, TemplateChooser>();
   const templateDecisions: TemplateDecisionLine[] = [];
   const logged = new Set<CallRecord>();
-  const judged = await concurrentCalls(
-    options.targets.map((t) => async () => {
+  // Each strip's choice and result as they settle, logged in target order once all have, even
+  // when one failed, so every paid decision is kept and the logs read as a serial run wrote them.
+  const choices: (TemplateChoice | undefined)[] = [];
+  const settled: (StripQaResult | undefined)[] = [];
+  const judging = concurrentCalls(
+    options.targets.map((t, i) => async () => {
       const { raster, origin } = await readStrip(t.path);
       const holeSources =
         call && vision
@@ -432,6 +436,7 @@ export async function runAnimationQa(options: {
         ...(t.template !== undefined && { declared: t.template }),
         ...(t.judgedTemplate !== undefined && { judged: t.judgedTemplate }),
       });
+      choices[i] = choice;
       const result = await qaStrip({
         choice,
         strip: raster,
@@ -443,6 +448,7 @@ export async function runAnimationQa(options: {
         ...(t.durationMs !== undefined && { durationMs: t.durationMs }),
         ...(t.gait !== undefined && { gait: t.gait }),
         outDir: options.outDir,
+        deferFlickerLog: true,
         ...(origin !== undefined && { digitalSourceType: origin }),
         ...(holeSources !== undefined && { holeSources }),
         ...(t.backgrounds !== undefined && { backgrounds: t.backgrounds }),
@@ -456,17 +462,27 @@ export async function runAnimationQa(options: {
             },
           }),
       });
-      return { t, choice, result };
+      settled[i] = result;
+      return result;
     }),
   );
-  const results = judged.map((j) => j.result);
-  for (const { t, choice } of judged) {
-    if (choice.record !== undefined && !logged.has(choice.record)) {
-      logged.add(choice.record);
-      const line = templateDecisionLine(t.family, t.subject, choice);
-      templateDecisions.push(line);
-      await mkdir(options.outDir, { recursive: true });
-      await appendFile(join(options.outDir, TEMPLATE_LOG), `${JSON.stringify(line)}\n`);
+  let results: StripQaResult[];
+  try {
+    results = await judging;
+  } finally {
+    for (const [i, t] of options.targets.entries()) {
+      const choice = choices[i];
+      if (choice?.record !== undefined && !logged.has(choice.record)) {
+        logged.add(choice.record);
+        const line = templateDecisionLine(t.family, t.subject, choice);
+        templateDecisions.push(line);
+        await mkdir(options.outDir, { recursive: true });
+        await appendFile(join(options.outDir, TEMPLATE_LOG), `${JSON.stringify(line)}\n`);
+      }
+      const result = settled[i];
+      if (result?.files.flickerLog !== undefined) {
+        await appendDecisionLog(result.files.flickerLog, result.decisions);
+      }
     }
   }
   return { results, spentUsd: budget.spentUsd, templateDecisions };

@@ -865,12 +865,19 @@ test("a profile's preview lighting is used as declared, and bad lighting is refu
   assert.match(doc(bad)["error"].message, /previewLighting.keyDirection/);
 });
 
-test("groom calls overlap, in season order", OVERLAP_TIMEOUT, async () => {
+test("look-dev groom and markings calls overlap, in serial order", OVERLAP_TIMEOUT, async (t) => {
   const w = await world({ groom: GROOM });
   const input = await riggedModel(w);
   const provider = new ScriptedProvider(lookdevScript);
-  const groom = (r: { prompt: string }) => r.prompt.includes("lengthMm");
+  type Asked = { prompt: string };
+  const groom = (r: Asked) => r.prompt.includes("lengthMm");
   const overlap = overlapCalls(provider, "analyzeImages", 2, groom);
+  const box = (r: Asked) => r.prompt.includes('"markings"');
+  const judge = (r: Asked) => r.prompt.startsWith("You judge one identity marking");
+  const boxes = overlapCalls(provider, "analyzeImages", 2, box);
+  const judged = overlapCalls(provider, "decide", 2, judge);
+  process.env["SCRIPT_LOOKDEV_MARKINGS"] = "figure";
+  t.after(() => delete process.env["SCRIPT_LOOKDEV_MARKINGS"]);
   const model = await readModel(input.model);
   const { run } = await lookDev({
     model,
@@ -886,4 +893,13 @@ test("groom calls overlap, in season order", OVERLAP_TIMEOUT, async () => {
   assertSerialOrder(provider, calls, overlap, 2, groom);
   const seasons = calls.filter((c) => groom(c)).map((c) => /summer|winter/.exec(c.prompt)?.[0]);
   assert.deepEqual(seasons, ["summer", "winter"]);
+  // Each view's box call, then its marking's decisions per season, as a serial run made them.
+  assert.deepEqual([boxes.held, judged.held], [2, 2]);
+  const at = (c: Asked) => /in the (\w+) view/.exec(c.prompt)![1]!;
+  const kind = (c: Asked) => (box(c) ? "box" : /winter/.test(c.prompt) ? "winter" : "summer");
+  const order = calls.filter((c) => box(c) || judge(c)).map((c) => `${kind(c)} ${at(c)}`);
+  const views = [...new Set(calls.filter(box).map(at))];
+  assert.ok(views.length >= 2);
+  const serial = (v: string) => [`box ${v}`, `summer ${v}`, `winter ${v}`];
+  assert.deepEqual(order, views.flatMap(serial));
 });

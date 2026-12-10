@@ -33,31 +33,31 @@ export const hold =
   };
 
 type Only = (request: { prompt: string }) => boolean;
+type Method = "decide" | "analyzeImages";
+type P = ScriptedProvider;
+type Records = readonly CallRecord[];
+type Held = { held: number };
+const all: Only = () => true;
 export const OVERLAP_TIMEOUT = { timeout: 20_000 };
 
 /**
  * Holds the first `count` answered calls of `method` that `only` accepts until all are in flight,
  * then releases them last first (#879): a serial caller times out; a concurrent one finishes them in reverse.
  */
-export function overlapCalls(
-  provider: ScriptedProvider,
-  method: "decide" | "analyzeImages",
-  count: number,
-  only: Only = () => true,
-): { held: number } {
-  const original = provider[method].bind(provider) as (request: unknown) => Promise<unknown>;
+export function overlapCalls(p: ScriptedProvider, method: Method, count: number, only?: Only) {
+  const original = p[method].bind(p) as (request: unknown) => Promise<unknown>;
   const waiting: Array<() => void> = [];
   const state = { held: 0 };
   const held = async (request: { prompt: string }) => {
     const answer = await original(request);
-    if (state.held >= count || !only(request)) return answer;
+    if (state.held >= count || (only && !only(request))) return answer;
     state.held++;
     await new Promise<void>((open) => {
       if (waiting.push(open) === count) for (const next of waiting.reverse()) next();
     });
     return answer;
   };
-  Object.assign(provider, { [method]: held });
+  Object.assign(p, { [method]: held });
   return state;
 }
 
@@ -66,26 +66,19 @@ export function overlapCaller(answer: (i: number) => unknown, n: number, routes?
   const decide = (_: unknown, i: number) => ({ answer: answer(i) });
   const provider = new ScriptedProvider({ decide } as never);
   const overlap = overlapCalls(provider, "decide", n);
-  const budget = new Budget(5);
-  const call = new Caller({ provider, budget, routes: { ...defaultRoutes, ...routes } as Routes });
+  const all = { ...defaultRoutes, ...routes } as Routes;
+  const call = new Caller({ provider, budget: new Budget(5), routes: all });
   return { provider, call, overlap };
 }
 
-/** The calls overlapped, each asks at most one question, and `records` keep the order they were sent in. */
-export function assertSerialOrder(
-  provider: ScriptedProvider,
-  records: readonly CallRecord[],
-  overlap: { held: number },
-  count: number,
-  only: Only = () => true,
-): void {
-  assert.equal(overlap.held, count);
-  const sent = provider.calls.flatMap((c) =>
+/** The calls overlapped, each asks at most one question, and `rs` keep the order they were sent in. */
+export function assertSerialOrder(p: P, rs: Records, o: Held, count: number, only = all) {
+  assert.equal(o.held, count);
+  const sent = p.calls.flatMap((c) =>
     (c.kind === "decide" || c.kind === "vision") && only(c.request) ? [c.request] : [],
   );
   for (const r of sent) assert.ok(!("question" in r) || !Array.isArray(r.question));
-  const asked = new Set(sent.map((r) => r.prompt));
-  const recorded = records.flatMap((r) => (asked.has(r.prompt) ? [r.prompt] : []));
   const prompts = sent.map((r) => r.prompt);
+  const recorded = rs.flatMap((r) => (prompts.includes(r.prompt) ? [r.prompt] : []));
   assert.deepEqual(recorded, prompts);
 }

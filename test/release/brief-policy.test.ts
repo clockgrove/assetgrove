@@ -20,11 +20,8 @@ import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
-import {
-  BRIEF_POLICY_OPERATION,
-  briefPolicyAsked,
-  decideBriefPolicy,
-} from "../../src/policy/brief.ts";
+import { BRIEF_POLICY_OPERATION, briefPolicyAsked } from "../../src/policy/brief.ts";
+import { decideBriefPolicy } from "../../src/policy/brief.ts";
 import type { BriefPolicyField, BriefPolicyTarget } from "../../src/policy/brief.ts";
 
 const roots: string[] = [];
@@ -158,10 +155,8 @@ test("the field decisions overlap, in field order", OVERLAP_TIMEOUT, async () =>
   const verdicts = await decideBriefPolicy(caller, fields, "brief", [["context", "a den"]]);
   const answers = verdicts.map((v) => `${v.field} ${v.probability}`);
   assert.deepEqual(answers, ["palette 0.2", "audience 0.7", "proportions 0", "contentLimits 0"]);
-  assert.deepEqual(
-    asked.map((a) => a.field),
-    verdicts.map((v) => v.field),
-  );
+  const [sent, judged] = [asked.map((a) => a.field), verdicts.map((v) => v.field)];
+  assert.deepEqual(sent, judged);
   assertSerialOrder(scripted, caller.records, overlap, 4);
 });
 
