@@ -4,7 +4,7 @@
  * that frame changes, and provenance records the call, the source and the pixels before and after.
  */
 import { InputError, ProviderError } from "../errors.ts";
-import type { Caller } from "../calls.ts";
+import { type Caller, collectCalls } from "../calls.ts";
 import type { PlannedCall } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -380,8 +380,11 @@ export async function fixFrame(
   }
   const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
   const startedAt = now().toISOString();
-  const returned = await call.image("edit", prompt, [first, second], seed);
-  const record = call.records[call.records.length - 1];
+  const calls: CallRecord[] = [];
+  const returned = await collectCalls(calls, () =>
+    call.image("edit", prompt, [first, second], seed),
+  );
+  const record = calls.at(-1);
   if (!record) throw new Error("the edit call left no record");
 
   const steps: TransformStep[] = [];

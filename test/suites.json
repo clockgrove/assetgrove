@@ -132,6 +132,7 @@
   { "file": "test/release/cli.test.ts", "suite": "release" },
   { "file": "test/release/clip-map.test.ts", "suite": "release" },
   { "file": "test/release/compare.test.ts", "suite": "release" },
+  { "file": "test/release/concurrent.test.ts", "suite": "release" },
   { "file": "test/release/confirm-binding.test.ts", "suite": "release" },
   { "file": "test/release/confirm.test.ts", "suite": "release" },
   { "file": "test/release/contact-filtered.test.ts", "suite": "release" },

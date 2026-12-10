@@ -26,7 +26,7 @@ import type { Member } from "../audit/members.ts";
 import { loadBible } from "../bible.ts";
 import type { BibleDocument } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
-import { Caller } from "../calls.ts";
+import { Caller, collectCalls } from "../calls.ts";
 import { DECISION_MODELS, decisionModel } from "../decision-models.ts";
 import type { DecisionModel } from "../decision-models.ts";
 import { renderContact } from "../contact.ts";
@@ -65,7 +65,7 @@ import {
 } from "../runs/plan.ts";
 import { ledgerFor } from "../spend.ts";
 import { openProject, projectDir } from "../tree/project.ts";
-import type { LoadedReference, Reason } from "../types.ts";
+import type { CallRecord, LoadedReference, Reason } from "../types.ts";
 import { dryRunOutcome, formatWork, refusal } from "./result.ts";
 import { setOutliers } from "./search.ts";
 import { defineCommand } from "./types.ts";
@@ -308,10 +308,13 @@ export async function scoreStyle(
   const model = caller.route(STYLE_OPERATION).model;
   if (styleJudgeOf(model) === "vision-model") {
     const prompt = stylePrompt(bible, images.anchors.length, images.peers.length);
-    const answer = parseStyleAnswer(await caller.vision(STYLE_OPERATION, prompt, sent));
+    const calls: CallRecord[] = [];
+    const answer = parseStyleAnswer(
+      await collectCalls(calls, () => caller.vision(STYLE_OPERATION, prompt, sent)),
+    );
     return {
       ...answer,
-      model: caller.records.at(-1)?.model ?? model,
+      model: calls.at(-1)?.model ?? model,
       judge: "vision-model",
     };
   }

@@ -14,7 +14,7 @@ import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
 import { biblePalette, loadBible, serializeBible } from "./bible.ts";
 import { Budget } from "./budget.ts";
-import { Caller } from "./calls.ts";
+import { Caller, collectCalls } from "./calls.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
@@ -584,7 +584,6 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
   const results: TurnaroundCandidate[] = [];
   const filtering = new Map<string, FilteringState>();
   const rows: { number: number; images: Raster[] }[] = [];
-  let seen = 0;
   for (let i = 1; i <= candidates; i++) {
     const id = `c${i}`;
     const dir = join(runDir, id);
@@ -604,8 +603,11 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       costUsd: 0,
       calls: [],
     };
+    const calls: CallRecord[] = [];
     try {
-      const image = await call.image(TURNAROUND_OPERATION, prompt, photos, seed);
+      const image = await collectCalls(calls, () =>
+        call.image(TURNAROUND_OPERATION, prompt, photos, seed),
+      );
       await writeFile(join(dir, "sheet.png"), image.bytes);
       candidate.sheet.sha256 = sha256(image.bytes);
       const sheet = decodeImage(image.bytes);
@@ -613,12 +615,14 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         layout,
         ...(options.maxHaloFraction !== undefined && { maxHaloFraction: options.maxHaloFraction }),
       });
-      const judged = await judgeSubject(call, {
-        subject,
-        description: entry?.description,
-        cells: turnaroundCells(sheet, layout),
-        views: layoutViews(layout),
-      });
+      const judged = await collectCalls(calls, () =>
+        judgeSubject(call, {
+          subject,
+          description: entry?.description,
+          cells: turnaroundCells(sheet, layout),
+          views: layoutViews(layout),
+        }),
+      );
       const stable = applyStability([...cut.reasons, judged], runRoutes, {
         ...(options.stability !== undefined && { entries: options.stability }),
       });
@@ -642,8 +646,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         { check: "provider", passed: false, reason: error.message, source: "deterministic" },
       ];
     }
-    candidate.calls = call.records.slice(seen);
-    seen = call.records.length;
+    candidate.calls = calls;
     candidate.costUsd = candidate.calls.reduce((sum, r) => sum + r.costUsd, 0);
     results.push(candidate);
   }

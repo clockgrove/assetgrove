@@ -7,7 +7,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BibleDocument, IdentityLock } from "./bible.ts";
-import type { Caller } from "./calls.ts";
+import { type Caller, collectCalls } from "./calls.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { DecisionQuestion } from "./gateway/provider.ts";
 import { decodeImage, encodeModelPng } from "./image/raster.ts";
@@ -594,11 +594,13 @@ export async function checkIdentityRecord(options: {
     lockSha256: record.sha256,
     model: caller.route(IDENTITY_CHECK_OPERATION).model,
   };
-  const before = caller.records.length;
+  const calls: CallRecord[] = [];
   const who = `record "${record.subject}" lock ${record.version}`;
   try {
-    const text = await caller.vision(IDENTITY_CHECK_OPERATION, prompt, images);
-    const call = caller.records.slice(before).at(-1);
+    const text = await collectCalls(calls, () =>
+      caller.vision(IDENTITY_CHECK_OPERATION, prompt, images),
+    );
+    const call = calls.at(-1);
     const { conflicts } = parseCheckAnswer(text);
     const consistent = conflicts.length === 0;
     return {
@@ -617,7 +619,7 @@ export async function checkIdentityRecord(options: {
     };
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
-    const call = caller.records.slice(before).at(-1);
+    const call = calls.at(-1);
     return {
       ...base,
       checked: false,
@@ -768,7 +770,7 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
     model: caller.route(operation).model,
     ...(settings.shadowReason && { shadowReason: settings.shadowReason }),
   };
-  const before = caller.records.length;
+  const calls: CallRecord[] = [];
   const suffix =
     settings.mode === "shadow"
       ? `; shadow mode, not filtered${settings.shadowReason ? `: ${settings.shadowReason}` : ""}`
@@ -784,9 +786,11 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
     let looksLike = "";
     if (cast) {
       const started = performance.now();
-      const text = await caller.vision(IDENTITY_CAST_OPERATION, prompt, images);
+      const text = await collectCalls(calls, () =>
+        caller.vision(IDENTITY_CAST_OPERATION, prompt, images),
+      );
       latencyMs = Math.round(performance.now() - started);
-      const call = caller.records.at(-1) as CallRecord;
+      const call = calls.at(-1) as CallRecord;
       const answer = parseCastAnswer(
         text,
         cast.map((m) => m.record.subject),
@@ -813,11 +817,13 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
         looksLike = `; off-model (on-model ${answer.onModel.toFixed(2)})${answer.deviations?.length ? `: ${answer.deviations.join("; ")}` : answer.reason ? `: ${answer.reason}` : ""}`;
     } else {
       // Not a cast question here (that is the vision call above), so the operation is `identity`.
-      const { record: call } = await caller.decide(
-        IDENTITY_OPERATION,
-        prompt,
-        images,
-        identityQuestion(settings.question as "score" | "boolean", record.subject),
+      const { record: call } = await collectCalls(calls, () =>
+        caller.decide(
+          IDENTITY_OPERATION,
+          prompt,
+          images,
+          identityQuestion(settings.question as "score" | "boolean", record.subject),
+        ),
       );
       const d = call.decision!;
       // A Score or Boolean question: its answer always carries a value (only a Choice may not).
@@ -846,7 +852,7 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
     };
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
-    const failed = caller.records.slice(before).at(-1);
+    const failed = calls.at(-1);
     return {
       ...base,
       passed: false,

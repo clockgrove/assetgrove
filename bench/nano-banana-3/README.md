@@ -4,6 +4,15 @@ The measurement behind the `docs/decisions.md` entry of the same name. Each samp
 
 Contact sheets, every counted candidate labelled with its arm, subject and verdict: [`still.png`](still.png), [`sheet.png`](sheet.png), [`edit.png`](edit.png).
 
+## Results
+
+Per check and arm (moved here from `docs/decisions.md`, #877): model, passes, cost per pass, mean call time:
+
+- **`still`, `pixel-grid` after `regrid` at 64 px:** default `openai/gpt-image-2` 7 of 10, $0.0109, 19.0 s; `google/gemini-nano-banana-3` 6 of 10, $0.0669, 32.2 s.
+- **`still`, style check ≥ 0.7:** default `openai/gpt-image-2` 18 of 32, $0.0942, 47.2 s; `google/gemini-nano-banana-3` 12 of 32, $0.1761, 52.5 s.
+- **`sheet`, imported, its strip passing `animation-qa`:** default `openai/gpt-image-2` 26 of 32, $0.0485, 22.4 s; `google/gemini-nano-banana-3` 21 of 32, $0.1560, 38.7 s.
+- **`edit`, `pixel-grid` after `regrid` at 64 px:** default `bfl/flux-kontext-pro` 8 of 10, $0.0500, 27.9 s; `google/gemini-nano-banana-3` 7 of 10, $0.0737, 34.9 s.
+
 ## Where each figure comes from
 
 The checks: `still` and `edit`, `pixel-grid` after `regrid` at 64 px; `still` style, the set audit's style check at a score of 0.7 or more; `sheet`, a first-pass sheet imported and written, with its strip passing `animation-qa`. The cost is per passing candidate.
