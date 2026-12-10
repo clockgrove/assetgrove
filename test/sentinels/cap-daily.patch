@@ -1,6 +1,6 @@
 Must fail: test/spend.test.ts
 --- a/src/spend.ts
 +++ b/src/spend.ts
-@@ -346 +346 @@ export class SpendLedger {
+@@ -529 +529 @@ export class SpendLedger {
 -      if (limit.spentUsd + amountUsd > limit.limitUsd + EPSILON)
 +      if (limit.limit !== "daily" && limit.spentUsd + amountUsd > limit.limitUsd + EPSILON)

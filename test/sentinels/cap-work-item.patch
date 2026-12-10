@@ -1,6 +1,6 @@
 Must fail: test/spend.test.ts
 --- a/src/spend.ts
 +++ b/src/spend.ts
-@@ -346 +346 @@
+@@ -529 +529 @@
 -      if (limit.spentUsd + amountUsd > limit.limitUsd + EPSILON)
 +      if (limit.limit !== "work-item" && limit.spentUsd + amountUsd > limit.limitUsd + EPSILON)
