@@ -414,10 +414,35 @@ export async function runAnimationQa(options: {
   const choosers = new Map<TargetProfile, TemplateChooser>();
   const templateDecisions: TemplateDecisionLine[] = [];
   const logged = new Set<CallRecord>();
-  // Each strip's choice and result as they settle, logged in target order once all have, even
-  // when one failed, so every paid decision is kept and the logs read as a serial run wrote them.
+  // Each strip's choice and result as they settle. A line is appended as soon as every earlier
+  // target's is, so the logs keep target order (as a serial run wrote them) and a run stopped
+  // mid-way keeps what it paid for; once all have settled, even when one failed, the rest follow.
   const choices: (TemplateChoice | undefined)[] = [];
   const settled: (StripQaResult | undefined)[] = [];
+  const next = { choice: 0, result: 0 };
+  const writeLogs = async (all: boolean) => {
+    for (; next.choice < options.targets.length; next.choice++) {
+      const [t, choice] = [options.targets[next.choice]!, choices[next.choice]];
+      if (choice === undefined && !all) break;
+      if (choice?.record === undefined || logged.has(choice.record)) continue;
+      logged.add(choice.record);
+      const line = templateDecisionLine(t.family, t.subject, choice);
+      templateDecisions.push(line);
+      await mkdir(options.outDir, { recursive: true });
+      await appendFile(join(options.outDir, TEMPLATE_LOG), `${JSON.stringify(line)}\n`);
+    }
+    for (; next.result < options.targets.length; next.result++) {
+      const result = settled[next.result];
+      if (result === undefined && !all) break;
+      const log = result?.files.flickerLog;
+      if (log !== undefined) await appendDecisionLog(log, result!.decisions);
+    }
+  };
+  let writing = Promise.resolve();
+  const logReady = (all = false) => {
+    writing = writing.then(() => writeLogs(all));
+    return writing;
+  };
   const judging = concurrentCalls(
     options.targets.map((t, i) => async () => {
       const { raster, origin } = await readStrip(t.path);
@@ -437,6 +462,7 @@ export async function runAnimationQa(options: {
         ...(t.judgedTemplate !== undefined && { judged: t.judgedTemplate }),
       });
       choices[i] = choice;
+      await logReady();
       const result = await qaStrip({
         choice,
         strip: raster,
@@ -463,6 +489,7 @@ export async function runAnimationQa(options: {
           }),
       });
       settled[i] = result;
+      await logReady();
       return result;
     }),
   );
@@ -470,20 +497,7 @@ export async function runAnimationQa(options: {
   try {
     results = await judging;
   } finally {
-    for (const [i, t] of options.targets.entries()) {
-      const choice = choices[i];
-      if (choice?.record !== undefined && !logged.has(choice.record)) {
-        logged.add(choice.record);
-        const line = templateDecisionLine(t.family, t.subject, choice);
-        templateDecisions.push(line);
-        await mkdir(options.outDir, { recursive: true });
-        await appendFile(join(options.outDir, TEMPLATE_LOG), `${JSON.stringify(line)}\n`);
-      }
-      const result = settled[i];
-      if (result?.files.flickerLog !== undefined) {
-        await appendDecisionLog(result.files.flickerLog, result.decisions);
-      }
-    }
+    await logReady(true);
   }
   return { results, spentUsd: budget.spentUsd, templateDecisions };
 }

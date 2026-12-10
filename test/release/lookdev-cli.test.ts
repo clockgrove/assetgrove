@@ -15,7 +15,7 @@ import { lookDev } from "../../src/model3d/lookdev/command.ts";
 import { readProvenance } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
-import lookdevScript from "../fixtures/lookdev-script.ts";
+import script from "../fixtures/lookdev-script.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { sha256 } from "../../src/request.ts";
@@ -868,8 +868,10 @@ test("a profile's preview lighting is used as declared, and bad lighting is refu
 test("look-dev groom and markings calls overlap, in serial order", OVERLAP_TIMEOUT, async (t) => {
   const w = await world({ groom: GROOM });
   const input = await riggedModel(w);
-  const provider = new ScriptedProvider(lookdevScript);
   type Asked = { prompt: string };
+  const drifted = { answer: { type: "choice", choice: "drifted" } }; // a season swap shows
+  const marking = (r: Asked) => (/winter/.test(r.prompt) ? drifted : script.marking!(r as never));
+  const provider = new ScriptedProvider({ ...script, marking } as never);
   const groom = (r: Asked) => r.prompt.includes("lengthMm");
   const overlap = overlapCalls(provider, "analyzeImages", 2, groom);
   const box = (r: Asked) => r.prompt.includes('"markings"');
@@ -880,14 +882,11 @@ test("look-dev groom and markings calls overlap, in serial order", OVERLAP_TIMEO
   t.after(() => delete process.env["SCRIPT_LOOKDEV_MARKINGS"]);
   const model = await readModel(input.model);
   const { run } = await lookDev({
-    model,
-    provenance: await readProvenance(input.provenance, model),
-    spec: (await readJson<AssetSpec>(w.files.spec)).value,
+    ...{ model, provenance: await readProvenance(input.provenance, model) },
+    ...{ routes: defaultRoutes, provider, spec: (await readJson<AssetSpec>(w.files.spec)).value },
     bible: (await loadStyleBible(w.files.bible)).value,
     profile: (await loadProfile(w.files.profile)).value,
     ...{ specDir: w.dir, bibleDir: w.dir, profileDir: w.dir, runsDir: join(w.dir, "lookdev") },
-    routes: defaultRoutes,
-    provider,
   });
   const calls = run.candidates[0]!.provenance!.calls;
   assertSerialOrder(provider, calls, overlap, 2, groom);
@@ -899,7 +898,12 @@ test("look-dev groom and markings calls overlap, in serial order", OVERLAP_TIMEO
   const kind = (c: Asked) => (box(c) ? "box" : /winter/.test(c.prompt) ? "winter" : "summer");
   const order = calls.filter((c) => box(c) || judge(c)).map((c) => `${kind(c)} ${at(c)}`);
   const views = [...new Set(calls.filter(box).map(at))];
-  assert.ok(views.length >= 2);
   const serial = (v: string) => [`box ${v}`, `summer ${v}`, `winter ${v}`];
   assert.deepEqual(order, views.flatMap(serial));
+  const { groom: g } = run.candidates[0]!.provenance!.parameters["lookdev"] as Groomed;
+  assert.deepEqual([g.summer.density.face, g.winter.density.face], [0.6, 0.9]);
+  const reason = run.candidates[0]!.reasons.find((r) => r.check === "lookdev-markings")!.reason;
+  const want = views.flatMap(() => ["summer kept", "winter drifted"]);
+  assert.deepEqual(reason.match(/(summer|winter) (kept|drifted)/g), want);
 });
+type Groomed = { groom: Record<"summer" | "winter", { density: { face: number } }> };

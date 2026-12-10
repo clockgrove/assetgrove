@@ -420,4 +420,7 @@ test("style verdict and identity run at once, in order", OVERLAP_TIMEOUT, async 
   const asked = provider.calls.flatMap((c) => (c.kind === "decide" ? [c.request.operation] : []));
   assert.deepEqual(asked, ["style-verdict", "identity"]);
   assertSerialOrder(provider, record.candidates[0]!.provenance.calls, overlap, 2);
+  const reasons = record.candidates[0]!.reasons;
+  const verdicts = reasons.map((r) => `${r.check} ${r.passed} ${/\d\.\d\d/.exec(r.reason)}`);
+  assert.deepEqual(verdicts, ["style-score true 0.00", "identity-lock true 0.90"]);
 });
