@@ -115,9 +115,9 @@ const acknowledged: Array<Record<string, unknown>> = [];
 
 /**
  * A spend hold for a call that settled above its route's estimate (`settle-above-ceiling`: the
- * gateway's own cost, under a cent or under the estimate again over; a Gemini image call's output
- * tokens run past its estimate, #867) is acknowledged in the bench's settings and
- * recorded in its results; any other hold stops the bench.
+ * gateway's own cost, under a cent over) is acknowledged in the bench's settings and recorded in
+ * its results; any other hold stops the bench. A `--model` arm also takes a gap under the estimate
+ * again (a Gemini image call's output tokens run past its estimate, #867).
  */
 async function acknowledgeHolds(): Promise<boolean> {
   const config = process.env["ASSETGROVE_CONFIG"] as string;
@@ -134,7 +134,9 @@ async function acknowledgeHolds(): Promise<boolean> {
   if (
     fresh.length === 0 ||
     fresh.some(
-      (h) => h.reason !== "settle-above-ceiling" || !(h.gapUsd < Math.max(0.01, h.ledgerUsd)),
+      (h) =>
+        h.reason !== "settle-above-ceiling" ||
+        !(h.gapUsd < (MODEL ? Math.max(0.01, h.ledgerUsd) : 0.01)),
     )
   )
     return false;
@@ -176,7 +178,10 @@ async function settings(dir: string): Promise<string[]> {
   const path = join(config, "settings.json");
   process.env["ASSETGROVE_CONFIG"] = path;
   const baseURL = process.env["AI_GATEWAY_BASE_URL"];
+  // A restarted bench keeps the holds it already acknowledged, so it never records them twice.
+  const earlier = existsSync(path) ? JSON.parse(await readFile(path, "utf8")).spend : undefined;
   const file: Record<string, unknown> = {
+    ...(earlier && { spend: earlier }),
     format: "assetgrove-settings/2",
     stateDir: join(dir, "state"),
     caps: { runUsd: 3, dailyUsd: 12, workItemUsd: 12 },
@@ -627,7 +632,14 @@ async function main() {
       characters: CHARACTERS,
     },
     summary,
-    acknowledgedHolds: runs.flatMap((r) => r.acknowledgedHolds ?? []),
+    // One record per hold, should a run's file repeat one an earlier run already holds.
+    acknowledgedHolds: [
+      ...new Map(
+        runs
+          .flatMap((r) => (r.acknowledgedHolds ?? []) as Array<{ id: string }>)
+          .map((h) => [h.id, h]),
+      ).values(),
+    ],
     runs,
   };
   console.log(JSON.stringify(summary, null, 2));
