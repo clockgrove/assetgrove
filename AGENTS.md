@@ -10,7 +10,7 @@ These rules apply to every contributor, human or agent.
 
 ## Issues
 
-- File every issue with Pendulum's `pendulum-file` skill (`pendulum file-issue`): it sets the native issue type (`Feature`, `Task` or `Bug`) and exactly one of `P0`, `P1`, `P2`, refuses an issue without both and verifies both once filed ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- Every issue has its native type (`Feature`, `Task` or `Bug`) and exactly one priority label (`P0`, `P1`, `P2`), both set in the filing call, with no skill needed: `gh issue create --type <Feature|Task|Bug> --label <P0|P1|P2> --title … --body …`. A label never stands in for the type. Work handed to Pendulum goes through its `pendulum-file` skill ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Scope
 
