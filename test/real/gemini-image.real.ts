@@ -43,8 +43,9 @@ const NB3 = "google/gemini-nano-banana-3";
 const red = () => disc("reference", [220, 30, 30]);
 const prop = "a small round wooden stool, simple game prop illustration, plain background";
 
+// The 2K sheet row runs first: each Nano Banana 3 row forecasts about $0.53 against the run cap
+// (thinking at its output maximum, #869), so the acceptance row is the one least exposed to it.
 const rows: Row[] = [
-  { model: NB3, operation: "still", size: "1024x1024", prompt: prop },
   {
     // A 2K sheet with references, as the #867 bench sent: its thinking ran past the cap (#869).
     model: NB3,
@@ -54,6 +55,7 @@ const rows: Row[] = [
       "Animation contact sheet: one complete walk cycle of 6 frames of the red disc of the references as a small rolling creature, as a sprite sheet of 3 columns and 2 rows of equal cells, frames in reading order. The same character in every frame: identical design, colours, proportions and scale, feet on one ground line. Reference images, in order: approved turnaround, perspective sample, palette swatch. Plain flat light background, no grid lines, no text.",
     references: [red(), disc("perspective", [200, 60, 60]), disc("palette", [60, 60, 200])],
   },
+  { model: NB3, operation: "still", size: "1024x1024", prompt: prop },
   {
     model: NB3,
     operation: "lookdev",
@@ -107,9 +109,10 @@ for (const row of rows) {
     const route = {
       ...known,
       provider: configured.id,
+      // The row's own forecast, as the Caller reserves it, so the run cap's check matches the call.
       estimatedCostUsd: imageForecastUsd(known.imageModel, {
-        promptBytes: 8192,
-        references: 14,
+        promptBytes: Buffer.byteLength(row.prompt),
+        references: row.references?.length ?? 0,
         imageSize,
       }),
       ...(row.size !== undefined && { size: row.size }),
