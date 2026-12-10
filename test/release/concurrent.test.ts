@@ -65,19 +65,22 @@ function gatedCaller(
   return { budget, caller: new Caller({ provider, providerName: "t", budget, routes }) };
 }
 
-test("concurrent calls through one budget never book past its cap", async () => {
-  const gate = gates();
-  const { budget, caller } = gatedCaller(gate, 0.3, 1);
-  const run = runConcurrently(
-    Array.from(
-      { length: 5 },
-      (_, i) => () =>
+/** Five concurrent image calls, each answering "ok" or the error it threw. */
+const fiveCalls = (caller: Caller) =>
+  runConcurrently(
+    [0, 1, 2, 3, 4].map(
+      (i) => () =>
         caller.image("still", `call ${i}`, []).then(
           () => "ok",
-          (error: unknown) => error,
+          (e: unknown) => e,
         ),
     ),
   );
+
+test("concurrent calls through one budget never book past its cap", async () => {
+  const gate = gates();
+  const { budget, caller } = gatedCaller(gate, 0.3, 1);
+  const run = fiveCalls(caller);
   await gate.arrived(3);
   assert.ok(budget.spentUsd + budget.reservedUsd <= 1);
   for (let i = 0; i < 3; i++) gate.release(i);
@@ -98,16 +101,7 @@ test("concurrent paid calls never book past the spend ledger's cap", () =>
     });
     const gate = gates();
     const { caller } = gatedCaller(gate, 0.3, 5, ledger);
-    const run = runConcurrently(
-      Array.from(
-        { length: 5 },
-        (_, i) => () =>
-          caller.image("still", `call ${i}`, []).then(
-            () => "ok",
-            (error: unknown) => error,
-          ),
-      ),
-    );
+    const run = fiveCalls(caller);
     await gate.arrived(3);
     for (let i = 0; i < 3; i++) gate.release(i);
     const results = await run;
