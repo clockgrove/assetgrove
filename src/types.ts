@@ -407,6 +407,8 @@ export type DecisionLog = DecisionLogBase &
         value: number;
         /** The raw answer: a Score's position on its levels or a Boolean's probability. */
         raw: number;
+        /** A Score's probability per level index (lowest level `0`), when the model reports them. */
+        probabilities?: Record<string, number>;
       }
     | {
         question: "choice";
