@@ -1,0 +1,1976 @@
+{
+  "arm": "nano-banana-3",
+  "run": "lamplighter-four-2-google-gemini-nano-banana-3",
+  "character": "lamplighter",
+  "set": "four",
+  "repeat": 2,
+  "imports": [
+    {
+      "import": "2026-12-09T23-13-46-999Z-450f1d",
+      "family": "walk-north",
+      "facing": "north",
+      "how": "generate",
+      "pass": 1,
+      "exitCode": 0,
+      "stripQa867": {
+        "passed": true,
+        "failing": []
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "template",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames is within the walk template's 4..16"
+        },
+        {
+          "check": "timing",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+        },
+        {
+          "check": "beats",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [1, 3, 4, 6],
+          "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+        },
+        {
+          "check": "ground-contact",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+        },
+        {
+          "check": "footprint-drift",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "the walk template's contacts move; every planted frame's footprint is within 25.2 px of its phase one stride (3 frames) earlier"
+        },
+        {
+          "check": "silhouette",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+        },
+        {
+          "check": "loop-seam",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1 distance 0.03 is within 1.5 × the largest step, floor 0.02 (0.13)"
+        },
+        {
+          "check": "edge-halo",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #f2e6cd, #f2e5cd, #f2e5cc than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [1, 2],
+          "reason": "frame 1 → frame 2: same (probability 0.06 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [2, 3],
+          "reason": "frame 2 → frame 3: same (probability 0.09 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [3, 4],
+          "reason": "frame 3 → frame 4: same (probability 0.08 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [4, 5],
+          "reason": "frame 4 → frame 5: same (probability 0.07 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [5, 6],
+          "reason": "frame 5 → frame 6: same (probability 0.09 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1: same (probability 0.04 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "holes",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "no frame has a see-through area inside the figure's outline of 0.0001 of its figure area or more; with no image before background removal, a cut that reaches the outline is not judged"
+        }
+      ],
+      "flicker": [
+        {
+          "pair": [1, 2],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F119KMB6TMA1TM6WY93T7T",
+          "label": "same",
+          "probability": 0.0640182135605647,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:01.075Z"
+        },
+        {
+          "pair": [2, 3],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11C2W4YFS6A07XW5SHM3P",
+          "label": "same",
+          "probability": 0.09467740554520891,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:02.996Z"
+        },
+        {
+          "pair": [3, 4],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11E8B3ZGY3Q6TGKG4FC6A",
+          "label": "same",
+          "probability": 0.08106608956303708,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:05.708Z"
+        },
+        {
+          "pair": [4, 5],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11GXSCHJ7HS7KENF6GJQY",
+          "label": "same",
+          "probability": 0.06964892416850312,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:07.781Z"
+        },
+        {
+          "pair": [5, 6],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11J9CBT309WV1PDXTVZT4",
+          "label": "same",
+          "probability": 0.09012714446811602,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:09.312Z"
+        },
+        {
+          "pair": [6, 1],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11M3XF7XQKTS3DW7KY80T",
+          "label": "same",
+          "probability": 0.04108220903929079,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:10.904Z"
+        }
+      ],
+      "holes": [],
+      "templateDecisions": []
+    },
+    {
+      "import": "2026-12-09T23-15-00-841Z-4c4277",
+      "family": "walk-east",
+      "facing": "east",
+      "how": "generate",
+      "pass": 1,
+      "exitCode": 0,
+      "stripQa867": {
+        "passed": true,
+        "failing": []
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "template",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames is within the walk template's 4..16"
+        },
+        {
+          "check": "timing",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+        },
+        {
+          "check": "beats",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [1, 3, 4, 6],
+          "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+        },
+        {
+          "check": "ground-contact",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+        },
+        {
+          "check": "footprint-drift",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "the walk template's contacts move; every planted frame's footprint is within 23.5 px of its phase one stride (3 frames) earlier"
+        },
+        {
+          "check": "silhouette",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+        },
+        {
+          "check": "loop-seam",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1 distance 0.05 is within 1.5 × the largest step, floor 0.02 (0.38)"
+        },
+        {
+          "check": "edge-halo",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "every frame's edge keeps the figure's colours: at most 0.1% of its edge pixels are closer to the matte's background #f2e6ce than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [1, 2],
+          "reason": "frame 1 → frame 2: same (probability 0.08 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [2, 3],
+          "reason": "frame 2 → frame 3: same (probability 0.12 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [3, 4],
+          "reason": "frame 3 → frame 4: same (probability 0.08 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [4, 5],
+          "reason": "frame 4 → frame 5: same (probability 0.11 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [5, 6],
+          "reason": "frame 5 → frame 6: same (probability 0.06 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1: same (probability 0.09 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "holes",
+          "passed": false,
+          "shadow": true,
+          "source": "decision",
+          "frames": [4],
+          "reason": "frame 4: 1 see-through area(s) inside the outline, 2 px; a see-through area inside the outline is a hole cut into the character (probability 0.94 ≥ cutoff 0.5)"
+        }
+      ],
+      "flicker": [
+        {
+          "pair": [1, 2],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11RS5H23T044BFAE2GVJ4",
+          "label": "same",
+          "probability": 0.07929343083263327,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:16.183Z"
+        },
+        {
+          "pair": [2, 3],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11TXC1YBCGCKA5CMKCHYZ",
+          "label": "same",
+          "probability": 0.12106169623460802,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:18.327Z"
+        },
+        {
+          "pair": [3, 4],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F11YSXMHS70GABJH6XBB8B",
+          "label": "same",
+          "probability": 0.08365943982499958,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:22.182Z"
+        },
+        {
+          "pair": [4, 5],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F1218A19FMWGG42F9039TJ",
+          "label": "same",
+          "probability": 0.11105613115470601,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:25.459Z"
+        },
+        {
+          "pair": [5, 6],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F1245BZ2AAKFXRHP27VYRR",
+          "label": "same",
+          "probability": 0.062473511058748585,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:27.675Z"
+        },
+        {
+          "pair": [6, 1],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F1268157EPWP0HN108JYH4",
+          "label": "same",
+          "probability": 0.09240249789803101,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:29.635Z"
+        }
+      ],
+      "holes": [
+        {
+          "frame": 4,
+          "view": "enclosed",
+          "areas": [
+            {
+              "area": 2,
+              "x": 69,
+              "y": 45,
+              "width": 2,
+              "height": 2
+            }
+          ],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F128JF28EEB303313CKVAB",
+          "label": "holes",
+          "probability": 0.9414134089790361,
+          "cutoff": 0.5,
+          "flagged": true,
+          "reason": "a see-through area inside the outline is a hole cut into the character",
+          "costUsd": 0.0001375,
+          "at": "2026-12-10T03:48:31.972Z"
+        }
+      ],
+      "templateDecisions": []
+    },
+    {
+      "import": "2026-12-09T23-16-28-430Z-11a538",
+      "family": "walk-south",
+      "facing": "south",
+      "how": "generate",
+      "pass": 1,
+      "exitCode": 0,
+      "stripQa867": {
+        "passed": true,
+        "failing": []
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "template",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames is within the walk template's 4..16"
+        },
+        {
+          "check": "timing",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+        },
+        {
+          "check": "beats",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [1, 3, 4, 6],
+          "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+        },
+        {
+          "check": "ground-contact",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+        },
+        {
+          "check": "footprint-drift",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "the walk template's contacts move; every planted frame's footprint is within 24.7 px of its phase one stride (3 frames) earlier"
+        },
+        {
+          "check": "silhouette",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+        },
+        {
+          "check": "loop-seam",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1 distance 0.03 is within 1.5 × the largest step, floor 0.02 (0.26)"
+        },
+        {
+          "check": "edge-halo",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #e1dcd3 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [1, 2],
+          "reason": "frame 1 → frame 2: same (probability 0.13 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [2, 3],
+          "reason": "frame 2 → frame 3: same (probability 0.19 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [3, 4],
+          "reason": "frame 3 → frame 4: same (probability 0.15 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [4, 5],
+          "reason": "frame 4 → frame 5: same (probability 0.18 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [5, 6],
+          "reason": "frame 5 → frame 6: same (probability 0.18 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1: same (probability 0.10 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "holes",
+          "passed": false,
+          "shadow": true,
+          "source": "decision",
+          "frames": [4],
+          "reason": "frame 4: 1 see-through area(s) inside the outline, 2 px; a see-through area inside the outline is a hole cut into the character (probability 0.94 ≥ cutoff 0.5)"
+        },
+        {
+          "check": "holes",
+          "passed": false,
+          "shadow": true,
+          "source": "decision",
+          "frames": [5],
+          "reason": "frame 5: 2 see-through area(s) inside the outline, 5 px; a see-through area inside the outline is a hole cut into the character (probability 0.88 ≥ cutoff 0.5)"
+        }
+      ],
+      "flicker": [
+        {
+          "pair": [1, 2],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12D7KVRK4GDM2Y62NTT50",
+          "label": "same",
+          "probability": 0.13206893495395552,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:36.918Z"
+        },
+        {
+          "pair": [2, 3],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12F7J20D3GFMJKH008DJR",
+          "label": "same",
+          "probability": 0.19410868098360856,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:39.182Z"
+        },
+        {
+          "pair": [3, 4],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12HTKVEEGGK5WHKHN821S",
+          "label": "same",
+          "probability": 0.1531229285969454,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:41.762Z"
+        },
+        {
+          "pair": [4, 5],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12M3XERT3Z4PPTARKK926",
+          "label": "same",
+          "probability": 0.17634025546103052,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:44.451Z"
+        },
+        {
+          "pair": [5, 6],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12PNZ19JVTCCCR659AS0Q",
+          "label": "same",
+          "probability": 0.182988908524183,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:46.947Z"
+        },
+        {
+          "pair": [6, 1],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12S6G7Z51K845KSNYBQ7Y",
+          "label": "same",
+          "probability": 0.09638133748207633,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:49.156Z"
+        }
+      ],
+      "holes": [
+        {
+          "frame": 4,
+          "view": "enclosed",
+          "areas": [
+            {
+              "area": 2,
+              "x": 58,
+              "y": 37,
+              "width": 2,
+              "height": 2
+            }
+          ],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12VDXM2NP6SA1VV69HN9G",
+          "label": "holes",
+          "probability": 0.9405510554284663,
+          "cutoff": 0.5,
+          "flagged": true,
+          "reason": "a see-through area inside the outline is a hole cut into the character",
+          "costUsd": 0.0001375,
+          "at": "2026-12-10T03:48:51.364Z"
+        },
+        {
+          "frame": 5,
+          "view": "enclosed",
+          "areas": [
+            {
+              "area": 4,
+              "x": 59,
+              "y": 32,
+              "width": 2,
+              "height": 3
+            },
+            {
+              "area": 1,
+              "x": 68,
+              "y": 33,
+              "width": 1,
+              "height": 1
+            }
+          ],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F12XW4B58S95Z8KEB1WBBH",
+          "label": "holes",
+          "probability": 0.8802257891929007,
+          "cutoff": 0.5,
+          "flagged": true,
+          "reason": "a see-through area inside the outline is a hole cut into the character",
+          "costUsd": 0.0001377,
+          "at": "2026-12-10T03:48:53.971Z"
+        }
+      ],
+      "templateDecisions": []
+    },
+    {
+      "import": "2026-12-09T23-18-08-876Z-33d459",
+      "family": "walk-west",
+      "facing": "west",
+      "how": "generate",
+      "pass": 2,
+      "exitCode": 0,
+      "stripQa867": {
+        "passed": true,
+        "failing": []
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "template",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames is within the walk template's 4..16"
+        },
+        {
+          "check": "timing",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+        },
+        {
+          "check": "beats",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [1, 3, 4, 6],
+          "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+        },
+        {
+          "check": "ground-contact",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+        },
+        {
+          "check": "footprint-drift",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "the walk template's contacts move; every planted frame's footprint is within 24 px of its phase one stride (3 frames) earlier"
+        },
+        {
+          "check": "silhouette",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+        },
+        {
+          "check": "loop-seam",
+          "passed": true,
+          "source": "deterministic",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1 distance 0.13 is within 1.5 × the largest step, floor 0.02 (0.33)"
+        },
+        {
+          "check": "edge-halo",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "every frame's edge keeps the figure's colours: at most 2.1% of its edge pixels are closer to the matte's background #f2e6cf than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [1, 2],
+          "reason": "frame 1 → frame 2: same (probability 0.10 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [2, 3],
+          "reason": "frame 2 → frame 3: same (probability 0.11 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [3, 4],
+          "reason": "frame 3 → frame 4: same (probability 0.11 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [4, 5],
+          "reason": "frame 4 → frame 5: same (probability 0.15 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [5, 6],
+          "reason": "frame 5 → frame 6: same (probability 0.10 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "identity-flicker",
+          "passed": true,
+          "shadow": true,
+          "source": "decision",
+          "frames": [6, 1],
+          "reason": "frame 6 → frame 1: same (probability 0.15 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+        },
+        {
+          "check": "holes",
+          "passed": true,
+          "source": "deterministic",
+          "reason": "no frame has a see-through area inside the figure's outline of 0.0001 of its figure area or more; with no image before background removal, a cut that reaches the outline is not judged"
+        }
+      ],
+      "flicker": [
+        {
+          "pair": [1, 2],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F1337595XZYKZF384Z3Q7F",
+          "label": "same",
+          "probability": 0.10374615288470673,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:48:59.696Z"
+        },
+        {
+          "pair": [2, 3],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F137F8V6SN1A4F08ZCJFVX",
+          "label": "same",
+          "probability": 0.10641180805460858,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:49:04.070Z"
+        },
+        {
+          "pair": [3, 4],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F13A4F4ADC3MB5HAGV1J4D",
+          "label": "same",
+          "probability": 0.11486248039498158,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:49:06.794Z"
+        },
+        {
+          "pair": [4, 5],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F13CVZE56ZC8DTXKAG6RGZ",
+          "label": "same",
+          "probability": 0.15115250751044532,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:49:09.664Z"
+        },
+        {
+          "pair": [5, 6],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F13FDXPFQWW4YXZ4DNHP70",
+          "label": "same",
+          "probability": 0.1014293879776098,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:49:11.953Z"
+        },
+        {
+          "pair": [6, 1],
+          "model": "google/gemini-decision-1",
+          "requestId": "gen_01M9F13HMZ2X4VX9XETG6Z520B",
+          "label": "same",
+          "probability": 0.15030109752757145,
+          "cutoff": 0.5,
+          "flagged": false,
+          "reason": "the identity holds, setting aside pose and brush texture",
+          "costUsd": 0.0002486,
+          "at": "2026-12-10T03:49:13.888Z"
+        }
+      ],
+      "holes": [],
+      "templateDecisions": []
+    }
+  ],
+  "action": {
+    "exitCode": 0,
+    "strips": [
+      {
+        "family": "walk-north",
+        "passed": true,
+        "reasons": [
+          {
+            "check": "template",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames is within the walk template's 4..16"
+          },
+          {
+            "check": "timing",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+          },
+          {
+            "check": "beats",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [1, 3, 4, 6],
+            "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+          },
+          {
+            "check": "ground-contact",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+          },
+          {
+            "check": "footprint-drift",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "the walk template's contacts move; every planted frame's footprint is within 25.2 px of its phase one stride (3 frames) earlier"
+          },
+          {
+            "check": "silhouette",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+          },
+          {
+            "check": "loop-seam",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1 distance 0.03 is within 1.5 × the largest step, floor 0.02 (0.13)"
+          },
+          {
+            "check": "edge-halo",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "every frame's soft edge carries the figure's own colours: at most 8.1% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [1, 2],
+            "reason": "frame 1 → frame 2: same (probability 0.06 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [2, 3],
+            "reason": "frame 2 → frame 3: same (probability 0.09 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [3, 4],
+            "reason": "frame 3 → frame 4: same (probability 0.08 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [4, 5],
+            "reason": "frame 4 → frame 5: same (probability 0.07 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [5, 6],
+            "reason": "frame 5 → frame 6: same (probability 0.09 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1: same (probability 0.04 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "holes",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "no frame has a see-through area inside the figure's outline of 0.0001 of its figure area or more; with no image before background removal, a cut that reaches the outline is not judged"
+          }
+        ],
+        "flicker": [
+          {
+            "pair": [1, 2],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F13RPZJWHAPXCBKRD5QJ4N",
+            "label": "same",
+            "probability": 0.0640182135605647,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:21.366Z"
+          },
+          {
+            "pair": [2, 3],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F13VGVAB8ET6GZRRRGX86M",
+            "label": "same",
+            "probability": 0.09467740554520891,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:24.105Z"
+          },
+          {
+            "pair": [3, 4],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F13WTBYJPT9K8VSM4YCKA4",
+            "label": "same",
+            "probability": 0.08106608956303708,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:25.564Z"
+          },
+          {
+            "pair": [4, 5],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F13Y7TY50ACNTG15GAFW9J",
+            "label": "same",
+            "probability": 0.06964892416850312,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:26.792Z"
+          },
+          {
+            "pair": [5, 6],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14007XV63ZEZWA6Z48A2D",
+            "label": "same",
+            "probability": 0.09012714446811602,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:28.689Z"
+          },
+          {
+            "pair": [6, 1],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14259AJDV90G0CVM1XRDC",
+            "label": "same",
+            "probability": 0.04108220903929079,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:30.896Z"
+          }
+        ],
+        "holes": []
+      },
+      {
+        "family": "walk-east",
+        "passed": true,
+        "reasons": [
+          {
+            "check": "template",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames is within the walk template's 4..16"
+          },
+          {
+            "check": "timing",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+          },
+          {
+            "check": "beats",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [1, 3, 4, 6],
+            "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+          },
+          {
+            "check": "ground-contact",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+          },
+          {
+            "check": "footprint-drift",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "the walk template's contacts move; every planted frame's footprint is within 23.5 px of its phase one stride (3 frames) earlier"
+          },
+          {
+            "check": "silhouette",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+          },
+          {
+            "check": "loop-seam",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1 distance 0.05 is within 1.5 × the largest step, floor 0.02 (0.38)"
+          },
+          {
+            "check": "edge-halo",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "every frame's soft edge carries the figure's own colours: at most 5.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [1, 2],
+            "reason": "frame 1 → frame 2: same (probability 0.08 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [2, 3],
+            "reason": "frame 2 → frame 3: same (probability 0.12 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [3, 4],
+            "reason": "frame 3 → frame 4: same (probability 0.08 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [4, 5],
+            "reason": "frame 4 → frame 5: same (probability 0.11 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [5, 6],
+            "reason": "frame 5 → frame 6: same (probability 0.06 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1: same (probability 0.09 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "holes",
+            "passed": false,
+            "shadow": true,
+            "source": "decision",
+            "frames": [4],
+            "reason": "frame 4: 1 see-through area(s) inside the outline, 2 px; a see-through area inside the outline is a hole cut into the character (probability 0.94 ≥ cutoff 0.5)"
+          }
+        ],
+        "flicker": [
+          {
+            "pair": [1, 2],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F1447GJA3CNMQT6Y7FQ6ZM",
+            "label": "same",
+            "probability": 0.07929343083263327,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:33.130Z"
+          },
+          {
+            "pair": [2, 3],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F146A9ZNDJB8QN41G22CDW",
+            "label": "same",
+            "probability": 0.12106169623460802,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:35.142Z"
+          },
+          {
+            "pair": [3, 4],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F1489PN4SYXG78YJM8K9XP",
+            "label": "same",
+            "probability": 0.08365943982499958,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:37.160Z"
+          },
+          {
+            "pair": [4, 5],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14A9E9Q2MH6Y26Z582SRX",
+            "label": "same",
+            "probability": 0.11105613115470601,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:39.209Z"
+          },
+          {
+            "pair": [5, 6],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14CB145E2FN9HPN9BN95N",
+            "label": "same",
+            "probability": 0.062473511058748585,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:41.309Z"
+          },
+          {
+            "pair": [6, 1],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14DM669VEAHJVK60H0MEH",
+            "label": "same",
+            "probability": 0.09240249789803101,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:42.532Z"
+          }
+        ],
+        "holes": [
+          {
+            "frame": 4,
+            "view": "enclosed",
+            "areas": [
+              {
+                "area": 2,
+                "x": 69,
+                "y": 45,
+                "width": 2,
+                "height": 2
+              }
+            ],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14EY65N0ZX04XF4FH3AD3",
+            "label": "holes",
+            "probability": 0.9414134089790361,
+            "cutoff": 0.5,
+            "flagged": true,
+            "reason": "a see-through area inside the outline is a hole cut into the character",
+            "costUsd": 0.0001375,
+            "at": "2026-12-10T03:49:44.310Z"
+          }
+        ]
+      },
+      {
+        "family": "walk-south",
+        "passed": true,
+        "reasons": [
+          {
+            "check": "template",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames is within the walk template's 4..16"
+          },
+          {
+            "check": "timing",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+          },
+          {
+            "check": "beats",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [1, 3, 4, 6],
+            "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+          },
+          {
+            "check": "ground-contact",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+          },
+          {
+            "check": "footprint-drift",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "the walk template's contacts move; every planted frame's footprint is within 24.7 px of its phase one stride (3 frames) earlier"
+          },
+          {
+            "check": "silhouette",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+          },
+          {
+            "check": "loop-seam",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1 distance 0.03 is within 1.5 × the largest step, floor 0.02 (0.26)"
+          },
+          {
+            "check": "edge-halo",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "every frame's soft edge carries the figure's own colours: at most 5.6% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [1, 2],
+            "reason": "frame 1 → frame 2: same (probability 0.13 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [2, 3],
+            "reason": "frame 2 → frame 3: same (probability 0.19 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [3, 4],
+            "reason": "frame 3 → frame 4: same (probability 0.15 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [4, 5],
+            "reason": "frame 4 → frame 5: same (probability 0.18 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [5, 6],
+            "reason": "frame 5 → frame 6: same (probability 0.18 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1: same (probability 0.10 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "holes",
+            "passed": false,
+            "shadow": true,
+            "source": "decision",
+            "frames": [4],
+            "reason": "frame 4: 1 see-through area(s) inside the outline, 2 px; a see-through area inside the outline is a hole cut into the character (probability 0.94 ≥ cutoff 0.5)"
+          },
+          {
+            "check": "holes",
+            "passed": false,
+            "shadow": true,
+            "source": "decision",
+            "frames": [5],
+            "reason": "frame 5: 2 see-through area(s) inside the outline, 5 px; a see-through area inside the outline is a hole cut into the character (probability 0.88 ≥ cutoff 0.5)"
+          }
+        ],
+        "flicker": [
+          {
+            "pair": [1, 2],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14HD0EYRXMF25A6E69PSW",
+            "label": "same",
+            "probability": 0.13206893495395552,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:46.536Z"
+          },
+          {
+            "pair": [2, 3],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14KCG7NW3XG3G0AHNB48K",
+            "label": "same",
+            "probability": 0.19410868098360856,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:49.241Z"
+          },
+          {
+            "pair": [3, 4],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14P10E2M5N08J51C09VTC",
+            "label": "same",
+            "probability": 0.1531229285969454,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:51.267Z"
+          },
+          {
+            "pair": [4, 5],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14R6YSBZ6ZZWRWYXP0G9D",
+            "label": "same",
+            "probability": 0.17634025546103052,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:53.395Z"
+          },
+          {
+            "pair": [5, 6],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14T9NCK2ECQRQZEWKB2H5",
+            "label": "same",
+            "probability": 0.182988908524183,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:55.576Z"
+          },
+          {
+            "pair": [6, 1],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14WD2KBFAA9R86FJ4D0WV",
+            "label": "same",
+            "probability": 0.09638133748207633,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:49:57.677Z"
+          }
+        ],
+        "holes": [
+          {
+            "frame": 4,
+            "view": "enclosed",
+            "areas": [
+              {
+                "area": 2,
+                "x": 58,
+                "y": 37,
+                "width": 2,
+                "height": 2
+              }
+            ],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14Y6PYH09TRYADJ6FB9PY",
+            "label": "holes",
+            "probability": 0.9405510554284663,
+            "cutoff": 0.5,
+            "flagged": true,
+            "reason": "a see-through area inside the outline is a hole cut into the character",
+            "costUsd": 0.0001375,
+            "at": "2026-12-10T03:49:59.624Z"
+          },
+          {
+            "frame": 5,
+            "view": "enclosed",
+            "areas": [
+              {
+                "area": 4,
+                "x": 59,
+                "y": 32,
+                "width": 2,
+                "height": 3
+              },
+              {
+                "area": 1,
+                "x": 68,
+                "y": 33,
+                "width": 1,
+                "height": 1
+              }
+            ],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F14ZEZC2KXD85D23XMX3KK",
+            "label": "holes",
+            "probability": 0.8802257891929007,
+            "cutoff": 0.5,
+            "flagged": true,
+            "reason": "a see-through area inside the outline is a hole cut into the character",
+            "costUsd": 0.0001377,
+            "at": "2026-12-10T03:50:00.797Z"
+          }
+        ]
+      },
+      {
+        "family": "walk-west",
+        "passed": true,
+        "reasons": [
+          {
+            "check": "template",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames is within the walk template's 4..16"
+          },
+          {
+            "check": "timing",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "6 frames × 120 ms = 720 ms cycle is within the walk template's 400..2000 ms"
+          },
+          {
+            "check": "beats",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [1, 3, 4, 6],
+            "reason": "beats fall on contact-a → frame 1, passing-a → frame 3, contact-b → frame 4, passing-b → frame 6"
+          },
+          {
+            "check": "ground-contact",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "frames 1, 2, 3, 4, 5, 6 rest on the ground line 127"
+          },
+          {
+            "check": "footprint-drift",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "the walk template's contacts move; every planted frame's footprint is within 24 px of its phase one stride (3 frames) earlier"
+          },
+          {
+            "check": "silhouette",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "silhouette change stays within 0.01..0.4 between every pair of frames"
+          },
+          {
+            "check": "loop-seam",
+            "passed": true,
+            "source": "deterministic",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1 distance 0.13 is within 1.5 × the largest step, floor 0.02 (0.33)"
+          },
+          {
+            "check": "edge-halo",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "every frame's soft edge carries the figure's own colours: at most 4.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [1, 2],
+            "reason": "frame 1 → frame 2: same (probability 0.10 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [2, 3],
+            "reason": "frame 2 → frame 3: same (probability 0.11 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [3, 4],
+            "reason": "frame 3 → frame 4: same (probability 0.11 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [4, 5],
+            "reason": "frame 4 → frame 5: same (probability 0.15 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [5, 6],
+            "reason": "frame 5 → frame 6: same (probability 0.10 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "identity-flicker",
+            "passed": true,
+            "shadow": true,
+            "source": "decision",
+            "frames": [6, 1],
+            "reason": "frame 6 → frame 1: same (probability 0.15 < cutoff 0.5): the identity holds, setting aside pose and brush texture"
+          },
+          {
+            "check": "holes",
+            "passed": true,
+            "source": "deterministic",
+            "reason": "no frame has a see-through area inside the figure's outline of 0.0001 of its figure area or more; with no image before background removal, a cut that reaches the outline is not judged"
+          }
+        ],
+        "flicker": [
+          {
+            "pair": [1, 2],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F150QVKKP7FHFAHCQMNM28",
+            "label": "same",
+            "probability": 0.10374615288470673,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:50:02.164Z"
+          },
+          {
+            "pair": [2, 3],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F1526FQP412EEKNTQQSEHH",
+            "label": "same",
+            "probability": 0.10641180805460858,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:50:03.627Z"
+          },
+          {
+            "pair": [3, 4],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F1548Z6QAVBRQG5MBWXEES",
+            "label": "same",
+            "probability": 0.11486248039498158,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:50:05.717Z"
+          },
+          {
+            "pair": [4, 5],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F15685MQ5Y5881Q3JQTG0H",
+            "label": "same",
+            "probability": 0.15115250751044532,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:50:07.881Z"
+          },
+          {
+            "pair": [5, 6],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F1589TAFBNCVFK4PG8GBSK",
+            "label": "same",
+            "probability": 0.1014293879776098,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:50:09.958Z"
+          },
+          {
+            "pair": [6, 1],
+            "model": "google/gemini-decision-1",
+            "requestId": "gen_01M9F15AE0R5D9MNMNY4CAA99H",
+            "label": "same",
+            "probability": 0.15030109752757145,
+            "cutoff": 0.5,
+            "flagged": false,
+            "reason": "the identity holds, setting aside pose and brush texture",
+            "costUsd": 0.0002486,
+            "at": "2026-12-10T03:50:12.012Z"
+          }
+        ],
+        "holes": []
+      }
+    ],
+    "across": [
+      {
+        "check": "direction-frame-size",
+        "passed": true,
+        "reason": "every direction is 128x128 x 6 frames",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-figure-height",
+        "passed": true,
+        "reason": "every figure is within 12.18 px of 121.75 px",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-footprint",
+        "passed": true,
+        "reason": "every direction's ground line and footprint centre agree",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["north", "east"],
+        "reason": "north → east: the identity holds (probability 0.12 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["east", "south"],
+        "reason": "east → south: the identity holds (probability 0.05 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["south", "west"],
+        "reason": "south → west: the identity holds (probability 0.09 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["west", "north"],
+        "reason": "west → north: the identity holds (probability 0.11 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["north"],
+        "reason": "north: identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["east"],
+        "reason": "east: identity 0.90 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.71); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["south"],
+        "reason": "south: identity 0.92 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["west"],
+        "reason": "west: identity 0.93 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.79); shadow mode, not filtered",
+        "shadow": true
+      }
+    ],
+    "across867": [
+      {
+        "check": "direction-frame-size",
+        "passed": true,
+        "reason": "every direction is 128x128 x 6 frames",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-figure-height",
+        "passed": true,
+        "reason": "every figure is within 12.18 px of 121.75 px",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-footprint",
+        "passed": true,
+        "reason": "every direction's ground line and footprint centre agree",
+        "source": "deterministic"
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["north", "east"],
+        "reason": "north → east: the identity holds (probability 0.04 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["east", "south"],
+        "reason": "east → south: the identity holds (probability 0.12 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["south", "west"],
+        "reason": "south → west: the identity holds (probability 0.03 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-flicker",
+        "passed": true,
+        "source": "decision",
+        "facings": ["west", "north"],
+        "reason": "west → north: the identity holds (probability 0.08 < cutoff 0.5), setting aside view direction and pose",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["north"],
+        "reason": "north: identity 0.82 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.65); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["east"],
+        "reason": "east: identity 0.82 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.64); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["south"],
+        "reason": "south: identity 0.85 >= threshold 0.68 against \"lamplighter\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.70); shadow mode, not filtered",
+        "shadow": true
+      },
+      {
+        "check": "direction-identity",
+        "passed": true,
+        "source": "decision",
+        "facings": ["west"],
+        "reason": "west: identity 0.88 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "shadow": true
+      }
+    ],
+    "flicker": [
+      {
+        "facings": ["north", "east"],
+        "model": "google/gemini-decision-1",
+        "requestId": "gen_01M9F168VV1B6R5ATKH9CFRZNH",
+        "probability": 0.11792241669133134,
+        "cutoff": 0.5,
+        "flagged": false,
+        "costUsd": 0.00025,
+        "at": "2026-12-10T03:50:43.361Z",
+        "label": "holds"
+      },
+      {
+        "facings": ["east", "south"],
+        "model": "google/gemini-decision-1",
+        "requestId": "gen_01M9F16A6N4SW14VZT9976S9SY",
+        "probability": 0.05043654403613837,
+        "cutoff": 0.5,
+        "flagged": false,
+        "costUsd": 0.00025,
+        "at": "2026-12-10T03:50:44.570Z",
+        "label": "holds"
+      },
+      {
+        "facings": ["south", "west"],
+        "model": "google/gemini-decision-1",
+        "requestId": "gen_01M9F16C3GSA8Z9RHP73SWWAFN",
+        "probability": 0.08518765394338988,
+        "cutoff": 0.5,
+        "flagged": false,
+        "costUsd": 0.00025,
+        "at": "2026-12-10T03:50:46.513Z",
+        "label": "holds"
+      },
+      {
+        "facings": ["west", "north"],
+        "model": "google/gemini-decision-1",
+        "requestId": "gen_01M9F16EEMF3AJT0SYWRHDW3G7",
+        "probability": 0.11173270951688924,
+        "cutoff": 0.5,
+        "flagged": false,
+        "costUsd": 0.00025,
+        "at": "2026-12-10T03:50:49.232Z",
+        "label": "holds"
+      }
+    ],
+    "identity": [
+      {
+        "facing": "north",
+        "score": 0.9138051095073412,
+        "passed": true,
+        "reason": "identity 0.91 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "model": "google/gemini-decision-1",
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.75,
+        "requestId": "gen_01M9F16GJ9SY6XCQT9B7100XFE",
+        "costUsd": 0.0002524,
+        "at": "2026-12-10T03:50:49.269Z"
+      },
+      {
+        "facing": "east",
+        "score": 0.901084842706181,
+        "passed": true,
+        "reason": "identity 0.90 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.71); shadow mode, not filtered",
+        "model": "google/gemini-decision-1",
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.71,
+        "requestId": "gen_01M9F16KPXMBPBVZ0HY0EF098X",
+        "costUsd": 0.0002524,
+        "at": "2026-12-10T03:50:52.460Z"
+      },
+      {
+        "facing": "south",
+        "score": 0.9175110421923081,
+        "passed": true,
+        "reason": "identity 0.92 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.75); shadow mode, not filtered",
+        "model": "google/gemini-decision-1",
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.75,
+        "requestId": "gen_01M9F16NQA1M00ZW3C1WJQ41WM",
+        "costUsd": 0.0002524,
+        "at": "2026-12-10T03:50:54.790Z"
+      },
+      {
+        "facing": "west",
+        "score": 0.9326071671144872,
+        "passed": true,
+        "reason": "identity 0.93 >= threshold 0.68 against \"lamplighter\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.79); shadow mode, not filtered",
+        "model": "google/gemini-decision-1",
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.79,
+        "requestId": "gen_01M9F16RJK01Q6Q5V27BHFJ6RP",
+        "costUsd": 0.0002524,
+        "at": "2026-12-10T03:50:57.430Z"
+      }
+    ]
+  }
+}

@@ -1041,19 +1041,21 @@ The bible's `styleReferences` are positive anchors, or library assets marked `ow
 
 ## Nano Banana 3 against the default image routes (#867, 2026-12-09)
 
-Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. Contact sheets: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png), [`edit.png`](../bench/nano-banana-3/edit.png). [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its committed results file (`calls.json`, `results*.json`) and states its cost basis.
+Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. Contact sheets: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png), [`edit.png`](../bench/nano-banana-3/edit.png). [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its results file and cost basis.
 
-Per check, each arm's model, candidates passed, cost per passing candidate and mean time per call:
+Per check and arm: model, passes, cost per pass, mean call time:
 
 - **`still`, `pixel-grid` after `regrid` at 64 px:** default `openai/gpt-image-2` 7 of 10, $0.0109, 19.0 s; `google/gemini-nano-banana-3` 6 of 10, $0.0669, 32.2 s.
 - **`still`, style check ≥ 0.7:** default `openai/gpt-image-2` 18 of 32, $0.0942, 47.2 s; `google/gemini-nano-banana-3` 12 of 32, $0.1761, 52.5 s.
-- **`sheet`, imported with its strip passing `animation-qa`:** default `openai/gpt-image-2` 26 of 32, $0.0485, 22.4 s; `google/gemini-nano-banana-3` 21 of 32, $0.1560, 38.7 s.
+- **`sheet`, imported, its strip passing `animation-qa`:** default `openai/gpt-image-2` 26 of 32, $0.0485, 22.4 s; `google/gemini-nano-banana-3` 21 of 32, $0.1560, 38.7 s.
 - **`edit`, `pixel-grid` after `regrid` at 64 px:** default `bfl/flux-kontext-pro` 8 of 10, $0.0500, 27.9 s; `google/gemini-nano-banana-3` 7 of 10, $0.0737, 34.9 s.
 
-**#864's rule, applied as a recommendation only:** a default switches only where Nano Banana 3 passes at least as often; quality decides, cost breaks a tie.
+**#864's rule, as a recommendation only:** switch only where Nano Banana 3 passes at least as often; cost breaks a tie.
 
-- **`still`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often on both checks, at 2–6 times the cost per pass.
-- **`sheet`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often, at 3 times the cost per pass.
-- **`edit`:** keep `bfl/flux-kontext-pro`. Nano Banana 3 passed less often, so it does not win, seeds or not.
+- **`still`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often on both checks, at 2–6× the cost per pass.
+- **`sheet`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often, at 3× the cost per pass.
+- **`edit`:** keep `bfl/flux-kontext-pro`. Nano Banana 3 passed less often.
 
-`lookdev` was not measured: it is out of #867's scope, and no #866 script covers it.
+`lookdev` was not measured: no #866 script covers it.
+
+**Re-judged (#870, 2026-12-09)** with `animation-qa`'s decision routes on `google/gemini-decision-1`, then `perplexity/pplx-decider-v1.3`: `sheet` still passed 26 and 21 of 32. Those decisions are advisory; 11 and 5 verdicts moved, each one decision crossing 0.5. `sheet`'s recommendation stands ([`rejudge/`](../bench/nano-banana-3/rejudge/README.md)).

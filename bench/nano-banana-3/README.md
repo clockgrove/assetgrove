@@ -16,3 +16,5 @@ The checks: `still` and `edit`, `pixel-grid` after `regrid` at 64 px; `still` st
 - **Turnaround subject set** (`scripts/turnaround-subject-set.ts`). Each arm drew the same 37 sources, `bench/nano-banana-3/turnaround-{default,nano-banana-3}/set.json`. The `turnaround:not-subject` check judged all 50 cases 3 times each, with full agreement on both sets. It found no false passes on either set, 1 false fail on the default's set and none on Nano Banana 3's (`turnaround-{default,nano-banana-3}-measure.txt`). So both models drew the sources as asked. The script records no cost or time for the sources.
 
 Each script's header says how to re-measure.
+
+The walk sheets re-judged with newer decision models (#870): [`rejudge/`](rejudge/README.md).
