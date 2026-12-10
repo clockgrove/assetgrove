@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { appendFile, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it } from "node:test";
 import { SearchIndex } from "../src/find.ts";
+import { pendingWork, refreshTree } from "../src/indexer.ts";
 import { SearchError } from "../src/errors.ts";
 import { treeKey } from "../src/library.ts";
 import { ScriptedEmbedder } from "../src/scripted.ts";
@@ -26,6 +27,30 @@ const addresses = async (index: SearchIndex, q: Parameters<SearchIndex["find"]>[
   (await index.find({ limit: 100, ...q })).hits.map((h) => h.address).sort();
 
 describe("freshness", () => {
+  it("reads and hashes each stale file once across the plan and the index that follows", async () => {
+    const repo = await fixtureRepo();
+    const store = await tempDir("store");
+    const { index, embedder } = await openIndex(store, repo);
+    try {
+      await index.find({});
+      const base = folderLibrary(repo);
+      let loads = 0;
+      const library = { ...base, load: (item: never) => (loads++, base.load(item)) };
+      await writeFile(join(repo, "tiles/stone-bridge.png"), "a new bridge");
+      await appendFile(join(repo, "sprites/quoted.png"), "");
+      const touched = new Date(Date.now() + 5000);
+      await utimes(join(repo, "sprites/quoted.png"), touched, touched);
+      const o = { store: index.store, embedder, library, tree: index.tree };
+      await pendingWork(o);
+      assert.equal(loads, 2, "the plan loads both stale files");
+      await refreshTree(o);
+      assert.equal(loads, 3, "the index loads only the changed one; the touched one is skipped");
+    } finally {
+      index.close();
+      await cleanup(repo, store);
+    }
+  });
+
   it("embeds nothing for an unchanged tree and exactly the changed, added or deleted file", async () => {
     const repo = await fixtureRepo();
     const store = await tempDir("store");

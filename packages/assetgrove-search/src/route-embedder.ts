@@ -36,9 +36,13 @@ export class RouteEmbedder implements Embedder {
         },
       );
     }
-    const out: Float32Array[] = [];
-    for (const input of inputs) {
-      const vec = await (this.port.embed as NonNullable<SearchRouteEmbedder["embed"]>)(input);
+    const embed = this.port.embed as NonNullable<SearchRouteEmbedder["embed"]>;
+    // Every call starts at once; each reserves in core before it sends, so the caps still hold.
+    const settled = await Promise.allSettled(inputs.map((input) => embed(input)));
+    const failed = settled.find((r) => r.status === "rejected");
+    if (failed) throw failed.reason;
+    return settled.map((r) => {
+      const vec = (r as PromiseFulfilledResult<Float32Array | number[]>).value;
       if (vec.length !== this.dimension) {
         throw new SearchError(
           "invalid_input",
@@ -46,9 +50,8 @@ export class RouteEmbedder implements Embedder {
           { details: { route: this.route, model: this.model, got: vec.length } },
         );
       }
-      out.push(normalize(Float32Array.from(vec)));
-    }
-    return out;
+      return normalize(Float32Array.from(vec));
+    });
   }
 
   embedImages(images: Uint8Array[]): Promise<Float32Array[]> {
