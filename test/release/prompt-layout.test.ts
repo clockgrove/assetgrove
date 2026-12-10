@@ -17,7 +17,9 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadReference } from "../../src/request.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { defaultRoutes, resolveRoute } from "../../src/routes.ts";
+import { gatewayAdapter } from "../../src/providers/adapter.ts";
+import { STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import type { Routes } from "../../src/routes.ts";
 import { generateSheet } from "../../src/sheet/generate.ts";
 import type { StyleBible } from "../../src/types.ts";
@@ -34,7 +36,11 @@ function pinned(request: ImageRequest): unknown {
 }
 
 /** The still, the first frame edit and the sheet request built from one spec on `routes`. */
-async function requests(routes: Routes, edit: (bible: StyleBible) => StyleBible = (b) => b) {
+async function requests(
+  routes: Routes,
+  edit: (bible: StyleBible) => StyleBible = (b) => b,
+  providerName?: string,
+) {
   const w = await syntheticWorld();
   const bible = edit(w.bible);
   writeFileSync(join(w.dir, "style.png"), encodePng(drawSubject(48, 6, [230, 200, 160])));
@@ -46,15 +52,28 @@ async function requests(routes: Routes, edit: (bible: StyleBible) => StyleBible 
     },
     vision: () => ({ text: "" }),
   });
-  const call = new Caller({ provider, budget: new Budget(50), routes, styleReferences });
+  const call = new Caller({
+    provider,
+    ...(providerName !== undefined && { providerName }),
+    budget: new Budget(50),
+    routes,
+    styleReferences,
+  });
   const base = { specDir: w.dir, bible, bibleDir: w.bibleDir, profile: w.profile, index: 0 };
   const still = { kind: "still", assetId: "fern", animationFamily: "idle" } as const;
   await assert.rejects(stillGenerator.generate({ ...base, spec: still, call, seed: 7 }));
-  await assert.rejects(spriteStripGenerator.generate({ ...base, spec: shelterSpec, call, seed: 9 }));
+  await assert.rejects(
+    spriteStripGenerator.generate({ ...base, spec: shelterSpec, call, seed: 9 }),
+  );
   await assert.rejects(
     generateSheet({
       ...base,
-      spec: { kind: "sprite-sheet", assetId: "fern", animationFamily: "walk", frames: { count: 6 } },
+      spec: {
+        kind: "sprite-sheet",
+        assetId: "fern",
+        animationFamily: "walk",
+        frames: { count: 6 },
+      },
       routes,
       provider,
       importsDir: join(w.dir, "imports"),
@@ -63,7 +82,7 @@ async function requests(routes: Routes, edit: (bible: StyleBible) => StyleBible 
   );
   const sent = provider.calls.filter((c) => c.kind === "image").map((c) => c.request);
   assert.equal(sent.length, 3);
-  return { sent: sent as ImageRequest[], records: call.records };
+  return { sent: sent as ImageRequest[], records: call.records, style };
 }
 
 const gptImage2Edit: Routes = {
@@ -79,4 +98,78 @@ test("flat routes: the gpt-image-2 still, sheet and edit requests and the defaul
   if (process.env["ASSETGROVE_PIN_WRITE"] === "1")
     writeFileSync(PINNED, `${JSON.stringify(got, null, 2)}\n`);
   assert.deepEqual(got, JSON.parse(readFileSync(PINNED, "utf8")));
+});
+
+const NB3 = "google/gemini-nano-banana-3";
+const ops = ["still", "edit", "sheet"] as const;
+const settings = {
+  roles: {},
+  routes: Object.fromEntries(
+    ops.map((op) => [op, { provider: "gw", model: NB3, styleReferences: 4 }]),
+  ),
+};
+const nb3: Routes = {
+  ...defaultRoutes,
+  ...Object.fromEntries(
+    ops.map((op) => [
+      op,
+      resolveRoute(settings as never, op, [{ id: "gw", adapter: gatewayAdapter }]),
+    ]),
+  ),
+};
+const texts = (r: ImageRequest) => r.parts!.flatMap((p) => ("text" in p ? [p.text] : []));
+
+test("Gemini route: the look, each style reference, each subject reference, the perspective sample and the palette swatch with its label, the subject last", async () => {
+  const { sent, style } = await requests(nb3, undefined, "gw");
+  const [still, edit, sheet] = sent as [ImageRequest, ImageRequest, ImageRequest];
+  // Kinds in order: t=text, then the index of the reference sent.
+  const shape = still.parts!.map((p) => ("text" in p ? "t" : p.reference));
+  assert.deepEqual(shape, ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t"]);
+  assert.equal(still.references[0]!.bytes, style.bytes);
+  const t = texts(still);
+  assert.match(t[0]!, /^Look and style/);
+  assert.equal(t[1], STYLE_REFERENCE_LABEL);
+  assert.match(
+    t[2]!,
+    /^Subject reference \(character sheet\): take only the subject's shape, proportions and identity/,
+  );
+  assert.match(t[3]!, /^Subject reference \(turnaround\)/);
+  assert.match(t[4]!, /^Perspective sample/);
+  assert.match(t[5]!, /^Palette swatch/);
+  assert.match(t[6]!, /^Subject: fern/);
+  assert.equal(still.prompt, t.join("\n"));
+  // The frame edit: the key pose with its label; the sheet: style first, then its own references.
+  assert.deepEqual(
+    edit.parts!.map((p) => ("text" in p ? "t" : p.reference)),
+    ["t", "t", 0, "t", 1, "t"],
+  );
+  assert.equal(texts(sheet)[1], STYLE_REFERENCE_LABEL);
+});
+
+test("Gemini route: no pixel art or sprite unless the look asks for it; the frame is scaled down", async () => {
+  const { sent } = await requests(nb3, undefined, "gw");
+  for (const request of sent) assert.doesNotMatch(request.prompt, /pixel|sprite/i);
+  for (const request of [sent[0]!, sent[2]!])
+    assert.match(request.prompt, /will be scaled down to 32x32 px/);
+  const asks = (b: StyleBible) => ({ ...b, notes: ["rendering: pixel art, 1 px outlines"] });
+  for (const sent of (await requests(nb3, asks, "gw")).sent)
+    assert.match(sent.prompt, /pixel art, 1 px outlines/);
+});
+
+test("each image call's provenance records its layout", async () => {
+  const png = { mediaType: "image/png", bytes: encodePng(drawSubject(8)) };
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [png] }),
+    vision: () => ({ text: "" }),
+  });
+  const ref = { ...png, role: "prop", path: "p.png", sha256: "p" };
+  const layout = { style: "look", labels: ["subject"], subject: "a den" };
+  const layouts = [];
+  for (const routes of [nb3, defaultRoutes]) {
+    const call = new Caller({ provider, providerName: "gw", budget: new Budget(50), routes });
+    await call.image("still", "a den", [ref], 1, { layout });
+    await call.image("still", "a den", [ref], 1);
+    layouts.push(...call.records.map((r) => r.promptLayout));
+  }
+  assert.deepEqual(layouts, ["labelled", "flat", "flat", "flat"]);
 });

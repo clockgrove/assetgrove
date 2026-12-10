@@ -21,6 +21,8 @@ import { buildVisionPrompt, combineQa, deterministicChecks, parseVisionVerdict }
 import {
   buildFramePrompt,
   buildStillPrompt,
+  frameLayout,
+  stillLayout,
   frameGrid,
   loadBibleInputs,
   withNote,
@@ -300,7 +302,9 @@ export const stillGenerator: Generator = {
     const inputs = await loadBibleInputs(ctx.spec, ctx.bible, ctx.bibleDir);
     const refs = [...inputs.subject, inputs.perspective, inputs.palette];
     const prompt = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
-    const image = await ctx.call.image("still", prompt, refs, ctx.seed);
+    const image = await ctx.call.image("still", prompt, refs, ctx.seed, {
+      layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
+    });
     const qaRefs = [...inputs.subject, inputs.perspective];
     return finish(ctx, grid, [asRaster(image, "still")], qaRefs, prompt, {});
   },
@@ -358,7 +362,9 @@ export const spriteStripGenerator: Generator = {
     const frames: Raster[] = [];
     for (let i = 0; i < grid.count; i++) {
       const framePrompt = withNote(buildFramePrompt(spec, bible, grid, i), ctx.note);
-      const image = await ctx.call.image("edit", framePrompt, [keyPose], ctx.seed + i);
+      const image = await ctx.call.image("edit", framePrompt, [keyPose], ctx.seed + i, {
+        layout: frameLayout(spec, bible, grid, i, ctx.note),
+      });
       frames.push(asRaster(image, `frame ${i + 1}`));
     }
     const qaRefs = [...inputs.subject, inputs.perspective];

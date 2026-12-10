@@ -32,7 +32,16 @@ export interface ImageRequest {
    * src/image-model.ts): the settings to send it. An adapter without such models ignores it.
    */
   languageImage?: LanguageImageSettings;
+  /**
+   * Set only on the labelled layout (#886, a Gemini image route): the message in order, each part
+   * a text or the reference at that index of `references`. `prompt` holds the text parts joined,
+   * so an adapter that sends one prompt still sends every word.
+   */
+  parts?: ImagePart[];
 }
+
+/** One part of a labelled image request: text, or the reference at that index. */
+export type ImagePart = { text: string } | { reference: number };
 
 /** The typed per-call parameters as a provider receives them; the palette with its bytes. */
 export interface ImageOutputParameters {

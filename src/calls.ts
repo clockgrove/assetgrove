@@ -27,6 +27,7 @@ import type {
   GenerationProvider,
   ImageInput,
   ImageOutputParameters,
+  ImagePart,
   JobProvider,
   JobStatus,
   ModelResult,
@@ -41,6 +42,8 @@ import type { JobEntry, Journal } from "./runs/journal.ts";
 import { RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
+import { STYLE_REFERENCE_LABEL, STYLE_REFERENCE_LEAD } from "./request.ts";
+import type { PromptLayout } from "./request.ts";
 
 /**
  * Budgeted, recorded provider calls. Each call reserves its route's estimate (the ceiling), or the
@@ -141,6 +144,8 @@ export class Caller {
     styleSent?: LoadedReference[],
     /** The call's own forecast, in place of its route's estimate (`visionForecastUsd`). */
     forecastUsd?: number,
+    /** An image call's prompt layout, recorded in its provenance (#886). */
+    promptLayout?: "flat" | "labelled",
   ): Promise<{ result: CallTypes[K][1]; record: CallRecord }> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
@@ -301,6 +306,7 @@ export class Caller {
         styleSent.length > 0 && {
           styleReferences: styleSent.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
         }),
+      ...(promptLayout !== undefined && { promptLayout }),
       ...(usedSeed !== undefined && { seed: usedSeed }),
       requestId: result.requestId,
       requestIdSource: result.requestIdSource ?? "provider",
@@ -592,10 +598,23 @@ export class Caller {
     prompt: string,
     references: LoadedReference[],
     seed?: number,
-    options: { mask?: LoadedReference; parameters?: CallParameters } = {},
+    options: {
+      mask?: LoadedReference;
+      parameters?: CallParameters;
+      /**
+       * The labelled layout (#886), one label per reference: used only on a route to a Gemini
+       * image model (`Route.imageModel`); every other route sends `prompt` and `references` flat.
+       */
+      layout?: PromptLayout;
+    } = {},
   ): Promise<ImageInput> {
     const { mask } = options;
     const route = this.route(operation);
+    const layout = route.imageModel !== undefined ? options.layout : undefined;
+    if (layout !== undefined && layout.labels.length !== references.length)
+      throw new Error(
+        `the ${operation} call's layout labels ${layout.labels.length} references of ${references.length}`,
+      );
     const used = new Set([...references, ...(mask ? [mask] : [])].map((r) => r.sha256));
     const styleSent: LoadedReference[] = [];
     if (this.styleReferences?.operations.includes(operation) && (route.styleReferences ?? 0) > 0) {
@@ -606,7 +625,23 @@ export class Caller {
         styleSent.push(ref);
       }
     }
-    if (styleSent.length > 0) {
+    let parts: ImagePart[] | undefined;
+    if (layout !== undefined) {
+      // The look first, each image just after its label (style references before the call's
+      // own), the subject last; the prompt is the text parts joined.
+      const own = references;
+      references = [...styleSent, ...own];
+      parts = [
+        { text: styleSent.length > 0 ? `${layout.style}\n${STYLE_REFERENCE_LEAD}` : layout.style },
+        ...styleSent.flatMap((_r, i) => [{ text: STYLE_REFERENCE_LABEL }, { reference: i }]),
+        ...own.flatMap((_r, i) => [
+          { text: layout.labels[i]! },
+          { reference: styleSent.length + i },
+        ]),
+        { text: layout.subject },
+      ];
+      prompt = parts.flatMap((p) => ("text" in p ? [p.text] : [])).join("\n");
+    } else if (styleSent.length > 0) {
       const first = references.length + 1;
       const last = references.length + styleSent.length;
       const which =
@@ -671,12 +706,14 @@ export class Caller {
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
         ...(output !== undefined && { output: output.sent }),
         ...(languageImage !== undefined && { languageImage }),
+        ...(parts !== undefined && { parts }),
       }),
       (provider, request) => provider.generateImage(request),
       output?.keyed,
       undefined,
       styleSent,
       forecastUsd,
+      parts !== undefined ? "labelled" : "flat",
     );
     const image = result.images[0];
     if (!image) throw new ProviderError(`the ${operation} call returned no image`);
