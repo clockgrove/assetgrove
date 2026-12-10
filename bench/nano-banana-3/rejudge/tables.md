@@ -90,10 +90,10 @@ Moved counts here are against #867's committed verdicts.
 
 ## Decision spend per judge
 
-The gateway's reported cost of every settled call in each judge's ledger. `prompt-policy` is the prompt check every `animation-qa` run makes on today's judge, whatever the routes; it is not a judge call.
+The gateway's reported cost of each judge's calls: those the gateway answered with a request ID and a cost. A call the relay dropped has no request ID and was settled at its route's ceiling estimate, not at a cost the gateway reported; it is counted on its own, and its retry is among the reported calls. `prompt-policy` is the prompt check every `animation-qa` run makes on today's judge, whatever the routes; it is not a judge call.
 
-| Judge                          | Judge calls | Judge cost | `prompt-policy` calls | `prompt-policy` cost |
-| ------------------------------ | ----------- | ---------- | --------------------- | -------------------- |
-| `perplexity/pplx-decider-v1.2` | 1524        | $0.0375    | 98                    | $0.0012              |
-| `google/gemini-decision-1`     | 1522        | $0.3345    | 98                    | $0.0012              |
-| `perplexity/pplx-decider-v1.3` | 1522        | $0.0171    | 98                    | $0.0012              |
+| Judge                          | Judge calls reported | Reported cost | Calls settled at the estimate | Their estimate | `prompt-policy` calls | `prompt-policy` cost |
+| ------------------------------ | -------------------- | ------------- | ----------------------------- | -------------- | --------------------- | -------------------- |
+| `perplexity/pplx-decider-v1.2` | 1522                 | $0.0175       | 2                             | $0.0200        | 98                    | $0.0012              |
+| `google/gemini-decision-1`     | 1522                 | $0.3345       | 0                             | $0.0000        | 98                    | $0.0012              |
+| `perplexity/pplx-decider-v1.3` | 1522                 | $0.0171       | 0                             | $0.0000        | 98                    | $0.0012              |

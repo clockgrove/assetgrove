@@ -48,7 +48,7 @@ interface Run {
 }
 interface JudgeFile {
   judge: string;
-  calls: Array<{ route: string; costUsd?: number }>;
+  calls: Array<{ route: string; requestId?: string; costUsd?: number }>;
   runs: Run[];
 }
 
@@ -223,17 +223,19 @@ for (const arm of ARMS) {
 lines.push(
   "## Decision spend per judge",
   "",
-  "The gateway's reported cost of every settled call in each judge's ledger. `prompt-policy` is the prompt check every `animation-qa` run makes on today's judge, whatever the routes; it is not a judge call.",
+  "The gateway's reported cost of each judge's calls: those the gateway answered with a request ID and a cost. A call the relay dropped has no request ID and was settled at its route's ceiling estimate, not at a cost the gateway reported; it is counted on its own, and its retry is among the reported calls. `prompt-policy` is the prompt check every `animation-qa` run makes on today's judge, whatever the routes; it is not a judge call.",
   "",
-  "| Judge | Judge calls | Judge cost | `prompt-policy` calls | `prompt-policy` cost |",
-  "| --- | --- | --- | --- | --- |",
+  "| Judge | Judge calls reported | Reported cost | Calls settled at the estimate | Their estimate | `prompt-policy` calls | `prompt-policy` cost |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
 );
 for (const j of judges) {
   const judged = j.calls.filter((c) => !c.route.includes(":prompt-policy:"));
+  const reported = judged.filter((c) => c.requestId !== undefined);
+  const estimated = judged.filter((c) => c.requestId === undefined);
   const policy = j.calls.filter((c) => c.route.includes(":prompt-policy:"));
   const usd = (cs: typeof j.calls) => `$${cs.reduce((s, c) => s + (c.costUsd ?? 0), 0).toFixed(4)}`;
   lines.push(
-    `| \`${j.judge}\` | ${judged.length} | ${usd(judged)} | ${policy.length} | ${usd(policy)} |`,
+    `| \`${j.judge}\` | ${reported.length} | ${usd(reported)} | ${estimated.length} | ${usd(estimated)} | ${policy.length} | ${usd(policy)} |`,
   );
 }
 await writeFile(join(OUT, "tables.md"), `${lines.join("\n")}\n`);

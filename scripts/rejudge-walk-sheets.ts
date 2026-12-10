@@ -25,7 +25,8 @@
  *
  * `--judge` writes `bench/nano-banana-3/rejudge/<judge as a slug>/`: per arm and run
  * (`<arm>/<run>.json`), each check's verdict per import and across directions and every raw
- * decision (label, probability, model, request ID, cost); in `judge.json`, the spend ledger's
+ * decision (label, probability, model, request ID, cost; for the cross-direction decisions, as
+ * `scripts/rejudge-walk-sheets-records.ts` completes them); in `judge.json`, the spend ledger's
  * settled calls. `--no-vision` makes no call and
  * needs no key: it checks the rebuild's pixel verdicts against #867's and writes nothing else.
  *
@@ -40,6 +41,7 @@ import { fileURLToPath } from "node:url";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../src/routes.ts";
 import { bibleMarkdown } from "../src/testing/samples.ts";
+import { completeDecisions } from "./rejudge-walk-sheets-records.ts";
 import { cli } from "../src/testing/cli.ts";
 import type { TargetProfile } from "../src/types.ts";
 
@@ -434,6 +436,8 @@ async function main() {
     return;
   }
   const calls = await ledgerCalls();
+  // The directions report omits some raw fields of its decisions; complete them from the ledger.
+  completeDecisions(runs, calls);
   // Work-directory paths are written as `<work>`, as #867's results are.
   const write = (path: string, value: unknown) =>
     writeFile(path, `${JSON.stringify(value, null, 2)}\n`.replaceAll(BASE, "<work>"));

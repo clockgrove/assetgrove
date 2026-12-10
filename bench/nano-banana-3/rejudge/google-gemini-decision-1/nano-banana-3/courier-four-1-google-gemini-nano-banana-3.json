@@ -2499,7 +2499,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:30:38.922Z"
+        "at": "2026-12-10T03:30:38.922Z",
+        "label": "holds"
       },
       {
         "facings": ["east", "south"],
@@ -2509,7 +2510,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:30:40.723Z"
+        "at": "2026-12-10T03:30:40.723Z",
+        "label": "holds"
       },
       {
         "facings": ["south", "west"],
@@ -2519,7 +2521,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:30:42.670Z"
+        "at": "2026-12-10T03:30:42.670Z",
+        "label": "holds"
       },
       {
         "facings": ["west", "north"],
@@ -2529,7 +2532,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:30:44.546Z"
+        "at": "2026-12-10T03:30:44.546Z",
+        "label": "holds"
       }
     ],
     "identity": [
@@ -2539,7 +2543,12 @@
         "passed": true,
         "reason": "identity 0.92 >= threshold 0.68 against \"courier\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.79); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.79,
+        "requestId": "gen_01M9F01QMGVXMCFHCKG2RXH2DF",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:30:44.580Z"
       },
       {
         "facing": "east",
@@ -2547,7 +2556,12 @@
         "passed": true,
         "reason": "identity 0.83 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.52); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character with a minor deviation in one signature feature, proportion or colour",
+        "probability": 0.52,
+        "requestId": "gen_01M9F01SVJH796AGBVMSGMVTWJ",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:30:46.570Z"
       },
       {
         "facing": "south",
@@ -2555,7 +2569,12 @@
         "passed": true,
         "reason": "identity 0.85 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.54); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character with a minor deviation in one signature feature, proportion or colour",
+        "probability": 0.54,
+        "requestId": "gen_01M9F01W5MKGEQX5DRM6FV1NB8",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:30:48.666Z"
       },
       {
         "facing": "west",
@@ -2563,7 +2582,12 @@
         "passed": true,
         "reason": "identity 0.89 >= threshold 0.68 against \"courier\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.67); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.67,
+        "requestId": "gen_01M9F01ZAE98GVD975H8NJERVR",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:30:51.195Z"
       }
     ]
   }

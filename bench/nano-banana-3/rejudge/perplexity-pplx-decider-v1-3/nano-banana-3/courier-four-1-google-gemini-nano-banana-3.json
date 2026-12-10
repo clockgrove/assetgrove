@@ -2499,7 +2499,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.00001132,
-        "at": "2026-12-10T03:30:43.158Z"
+        "at": "2026-12-10T03:30:43.158Z",
+        "label": "holds"
       },
       {
         "facings": ["east", "south"],
@@ -2509,7 +2510,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0000113,
-        "at": "2026-12-10T03:30:45.182Z"
+        "at": "2026-12-10T03:30:45.182Z",
+        "label": "holds"
       },
       {
         "facings": ["south", "west"],
@@ -2519,7 +2521,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.00001132,
-        "at": "2026-12-10T03:30:47.134Z"
+        "at": "2026-12-10T03:30:47.134Z",
+        "label": "holds"
       },
       {
         "facings": ["west", "north"],
@@ -2529,7 +2532,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0000113,
-        "at": "2026-12-10T03:30:49.114Z"
+        "at": "2026-12-10T03:30:49.114Z",
+        "label": "holds"
       }
     ],
     "identity": [
@@ -2539,7 +2543,12 @@
         "passed": true,
         "reason": "identity 0.86 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.73); shadow mode, not filtered",
         "model": "perplexity/pplx-decider-v1.3",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character with a minor deviation in one signature feature, proportion or colour",
+        "probability": 0.73,
+        "requestId": "gen_01M9F01XGP4FYDXRT38FFB0AGQ",
+        "costUsd": 0.00002974,
+        "at": "2026-12-10T03:30:49.150Z"
       },
       {
         "facing": "east",
@@ -2547,7 +2556,12 @@
         "passed": true,
         "reason": "identity 0.87 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.74); shadow mode, not filtered",
         "model": "perplexity/pplx-decider-v1.3",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character with a minor deviation in one signature feature, proportion or colour",
+        "probability": 0.74,
+        "requestId": "gen_01M9F020J1SBST61APPJPJ1Y0S",
+        "costUsd": 0.00002974,
+        "at": "2026-12-10T03:30:52.267Z"
       },
       {
         "facing": "south",
@@ -2555,7 +2569,12 @@
         "passed": true,
         "reason": "identity 0.88 >= threshold 0.68 against \"courier\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.76); shadow mode, not filtered",
         "model": "perplexity/pplx-decider-v1.3",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.76,
+        "requestId": "gen_01M9F0223PFMW32DHH3CDZYKJY",
+        "costUsd": 0.00002974,
+        "at": "2026-12-10T03:30:55.303Z"
       },
       {
         "facing": "west",
@@ -2563,7 +2582,12 @@
         "passed": true,
         "reason": "identity 0.87 >= threshold 0.68 against \"courier\" lock 1: the same character with a minor deviation in one signature feature, proportion or colour (confidence 0.75); shadow mode, not filtered",
         "model": "perplexity/pplx-decider-v1.3",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character with a minor deviation in one signature feature, proportion or colour",
+        "probability": 0.75,
+        "requestId": "gen_01M9F0242V2ATRFC2QW1G9N20B",
+        "costUsd": 0.00002974,
+        "at": "2026-12-10T03:30:56.919Z"
       }
     ]
   }

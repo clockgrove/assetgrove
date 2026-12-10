@@ -1747,7 +1747,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:32:48.220Z"
+        "at": "2026-12-10T03:32:48.220Z",
+        "label": "holds"
       },
       {
         "facings": ["south", "west"],
@@ -1757,7 +1758,8 @@
         "cutoff": 0.5,
         "flagged": true,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:32:49.639Z"
+        "at": "2026-12-10T03:32:49.639Z",
+        "label": "changes"
       },
       {
         "facings": ["west", "north"],
@@ -1767,7 +1769,8 @@
         "cutoff": 0.5,
         "flagged": false,
         "costUsd": 0.0002498,
-        "at": "2026-12-10T03:32:51.296Z"
+        "at": "2026-12-10T03:32:51.296Z",
+        "label": "holds"
       }
     ],
     "identity": [
@@ -1777,7 +1780,12 @@
         "passed": true,
         "reason": "identity 0.89 >= threshold 0.68 against \"courier\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.70); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.7,
+        "requestId": "gen_01M9F05M7JY1D6RHGDR67XE6YM",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:32:51.331Z"
       },
       {
         "facing": "south",
@@ -1785,7 +1793,12 @@
         "passed": true,
         "reason": "identity 0.88 >= threshold 0.68 against \"courier\" lock 1: the same character: every signature feature, the proportions and the colours match the identity record (confidence 0.68); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "the same character: every signature feature, the proportions and the colours match the identity record",
+        "probability": 0.68,
+        "requestId": "gen_01M9F05PV209MZ2ASJ5W7YS2EB",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:32:54.207Z"
       },
       {
         "facing": "west",
@@ -1793,7 +1806,12 @@
         "passed": false,
         "reason": "identity 0.61 < threshold 0.68 against \"courier\" lock 1: partly the same: some signature features are present but others are missing or changed (confidence 0.46); shadow mode, not filtered",
         "model": "google/gemini-decision-1",
-        "lockVersion": "1"
+        "lockVersion": "1",
+        "label": "partly the same: some signature features are present but others are missing or changed",
+        "probability": 0.46,
+        "requestId": "gen_01M9F05T6SM5D9BS9BR48C1MK1",
+        "costUsd": 0.0002521,
+        "at": "2026-12-10T03:32:57.121Z"
       }
     ]
   }
