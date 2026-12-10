@@ -28,10 +28,15 @@ import { drawSubject, shelterSpec, syntheticWorld } from "../fixtures/synthetic.
 const PINNED = fileURLToPath(new URL("../fixtures/flat-requests.json", import.meta.url));
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-/** A request with every byte array replaced by its hash, keys in the order they were sent. */
-function pinned(request: ImageRequest): unknown {
-  return JSON.parse(
-    JSON.stringify(request, (_k, v) => (v instanceof Uint8Array ? `sha256:${hash(v)}` : v)),
+/**
+ * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
+ * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (f4d325f).
+ */
+function pinned(request: ImageRequest): string {
+  return hash(
+    new TextEncoder().encode(
+      JSON.stringify(request, (_k, v) => (v instanceof Uint8Array ? `sha256:${hash(v)}` : v)),
+    ),
   );
 }
 
@@ -95,8 +100,6 @@ test("flat routes: the gpt-image-2 still, sheet and edit requests and the defaul
     "openai/gpt-image-2": (await requests(gptImage2Edit)).sent.map(pinned),
     default: (await requests(defaultRoutes)).sent.map(pinned),
   };
-  if (process.env["ASSETGROVE_PIN_WRITE"] === "1")
-    writeFileSync(PINNED, `${JSON.stringify(got, null, 2)}\n`);
   assert.deepEqual(got, JSON.parse(readFileSync(PINNED, "utf8")));
 });
 
