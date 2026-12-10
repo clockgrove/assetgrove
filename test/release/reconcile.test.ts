@@ -8,9 +8,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SCRIPTED_LIMIT, approve, approveProfile, writeSettings } from "../fixtures/env.ts";
+import { cli as inProcess } from "../../src/testing/cli.ts";
+import { overlap } from "../fixtures/overlap.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
+const heldScript = fileURLToPath(new URL("../fixtures/reconcile-held-script.ts", import.meta.url));
+const LOOKUPS = 3;
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 
 interface Result {
@@ -629,4 +633,19 @@ export default {
   );
   assert.equal(await settles(), once);
   assert.equal(existsSync(join(stateDir, "holds.jsonl")), false, "no hold");
+});
+
+test("the first pass looks every call's cost up at once and reconciles as a serial pass did", {
+  timeout: 20_000,
+}, async () => {
+  settings(await freshState());
+  const { args } = await stageArgs();
+  approve(heldScript);
+  overlap.expect(LOOKUPS);
+  const r = await inProcess([...args, "--provider-script", heldScript]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(overlap.peak, LOOKUPS, "every lookup was in flight together");
+  const [entry] = await runReconcile(r);
+  assert.equal(entry?.status, "reconciled", JSON.stringify(entry));
+  assert.equal(entry?.gapUsd, 0);
 });

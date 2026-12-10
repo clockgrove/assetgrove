@@ -25,6 +25,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { runConcurrently } from "./concurrent.ts";
 import type { Billing } from "./gateway/provider.ts";
 import type { ConfiguredProvider } from "./providers/adapter.ts";
 import { CALLS_DIR } from "./runs/journal.ts";
@@ -330,8 +331,11 @@ async function perCall(
   const settledNow = new Map<PendingCall, PendingCall>();
   // The holds of estimate-sourced calls whose looked-up cost is above their route's estimate.
   const ceilingHolds: string[] = [];
-  for (const call of lookups) {
-    const cost = await billing.callCost!(call.requestId);
+  const firstPass = retry
+    ? undefined
+    : await runConcurrently(lookups.map((call) => () => billing.callCost!(call.requestId)));
+  for (const [index, call] of lookups.entries()) {
+    const cost = firstPass ? firstPass[index] : await billing.callCost!(call.requestId);
     if (cost === null) {
       unmatched++;
       continue;
