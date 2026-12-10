@@ -120,14 +120,14 @@ const nb3: Routes = {
     ]),
   ),
 };
+/** Each part in order: t for text, else the index of the reference sent. */
+const shape = (r: ImageRequest) => r.parts!.map((p) => ("text" in p ? "t" : p.reference));
 const texts = (r: ImageRequest) => r.parts!.flatMap((p) => ("text" in p ? [p.text] : []));
 
 test("Gemini route: the look, each style reference, each subject reference, the perspective sample and the palette swatch with its label, the subject last", async () => {
   const { sent, style } = await requests(nb3, undefined, "gw");
   const [still, edit, sheet] = sent as [ImageRequest, ImageRequest, ImageRequest];
-  // Kinds in order: t=text, then the index of the reference sent.
-  const shape = still.parts!.map((p) => ("text" in p ? "t" : p.reference));
-  assert.deepEqual(shape, ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t"]);
+  assert.deepEqual(shape(still), ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t"]);
   assert.equal(still.references[0]!.bytes, style.bytes);
   const t = texts(still);
   assert.match(t[0]!, /^Look and style/);
@@ -138,14 +138,11 @@ test("Gemini route: the look, each style reference, each subject reference, the 
   );
   assert.match(t[3]!, /^Subject reference \(turnaround\)/);
   assert.match(t[4]!, /^Perspective sample/);
-  assert.match(t[5]!, /^Palette swatch/);
+  assert.match(t[5]!, /^Palette swatch: use only these colours, in the style the style references/);
   assert.match(t[6]!, /^Subject: fern/);
   assert.equal(still.prompt, t.join("\n"));
   // The frame edit: the key pose with its label; the sheet: style first, then its own references.
-  assert.deepEqual(
-    edit.parts!.map((p) => ("text" in p ? "t" : p.reference)),
-    ["t", "t", 0, "t", 1, "t"],
-  );
+  assert.deepEqual(shape(edit), ["t", "t", 0, "t", 1, "t"]);
   assert.equal(texts(sheet)[1], STYLE_REFERENCE_LABEL);
 });
 
@@ -159,31 +156,57 @@ test("Gemini route: no pixel art or sprite unless the look asks for it; the fram
     assert.match(sent.prompt, /pixel art, 1 px outlines/);
 });
 
+const png = { mediaType: "image/png", bytes: encodePng(drawSubject(8)) };
+const ref = { ...png, role: "prop", path: "p.png", sha256: "p" };
+const scripted = () =>
+  new ScriptedProvider({ image: () => ({ images: [png] }), vision: () => ({ text: "" }) });
+
 test("each image call's provenance records its layout", async () => {
-  const png = { mediaType: "image/png", bytes: encodePng(drawSubject(8)) };
-  const provider = new ScriptedProvider({
-    image: () => ({ images: [png] }),
-    vision: () => ({ text: "" }),
-  });
-  const ref = { ...png, role: "prop", path: "p.png", sha256: "p" };
   const layout = { style: "look", labels: ["subject"], subject: "a den" };
   const layouts = [];
   for (const routes of [nb3, defaultRoutes]) {
-    const call = new Caller({ provider, providerName: "gw", budget: new Budget(50), routes });
+    const call = new Caller({
+      provider: scripted(),
+      providerName: "gw",
+      budget: new Budget(50),
+      routes,
+    });
     await call.image("still", "a den", [ref], 1, { layout });
     await call.image("still", "a den", [ref], 1);
     layouts.push(...call.records.map((r) => r.promptLayout));
   }
-  assert.deepEqual(layouts, ["labelled", "flat", "flat", "flat"]);
+  assert.deepEqual(layouts, ["labelled", "labelled", "flat", "flat"]);
+});
+
+test("Gemini route: a call without a layout sends each style reference, then each image, after its label, its prompt last", async () => {
+  const provider = scripted();
+  const styleReferences = { operations: ["edit"], references: [{ ...ref, sha256: "s" }] };
+  const call = new Caller({
+    provider,
+    providerName: "gw",
+    budget: new Budget(9),
+    routes: nb3,
+    styleReferences,
+  });
+  await call.image("edit", "make it blue", [ref], 1);
+  const sent = provider.calls[0]!.request as ImageRequest;
+  assert.deepEqual(shape(sent), ["t", "t", 0, "t", 1, "t"]);
+  const label = "Reference image (prop): use it as the instructions below describe.";
+  assert.deepEqual(texts(sent).slice(1), [STYLE_REFERENCE_LABEL, label, "make it blue"]);
+  assert.match(texts(sent)[0]!, /^The style reference images that follow show the game's look/);
+});
+
+test("Gemini route: the palette swatch's label names the style references only when the call sends them", async () => {
+  const none = { ...nb3, still: { ...nb3.still, styleReferences: 0 } };
+  const t = texts((await requests(none, undefined, "gw")).sent[0]!);
+  assert.equal(
+    t.find((x) => x.startsWith("Palette")),
+    "Palette swatch: use only these colours.",
+  );
 });
 
 test("a file's provenance prompt is the text the call sent on the labelled layout, else the flat prompt", async () => {
-  const png = { mediaType: "image/png", bytes: encodePng(drawSubject(8)) };
-  const provider = new ScriptedProvider({
-    image: () => ({ images: [png] }),
-    vision: () => ({ text: "" }),
-  });
-  const ref = { ...png, role: "prop", path: "p.png", sha256: "p" };
+  const provider = scripted();
   const layout = { style: "look", labels: ["subject"], subject: "a den" };
   const prompts = [];
   for (const routes of [nb3, defaultRoutes]) {

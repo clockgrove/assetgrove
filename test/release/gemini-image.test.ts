@@ -131,7 +131,8 @@ test("a Gemini image call sends its settings, no seed, and reserves its own fore
   assert.equal("seed" in sent, false);
   assert.deepEqual(caller.records[0]!.parameters["languageImage"], settings);
   const model = resolve(NB3).imageModel!;
-  const one = imageForecastUsd(model, { promptBytes: 5, references: 2, imageSize: "2K" });
+  const promptBytes = Buffer.byteLength(sent.prompt);
+  const one = imageForecastUsd(model, { promptBytes, references: 2, imageSize: "2K" });
   assert.deepEqual(reserved, [one]);
 });
 

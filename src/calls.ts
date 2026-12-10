@@ -42,8 +42,13 @@ import type { JobEntry, Journal } from "./runs/journal.ts";
 import { RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
-import { STYLE_REFERENCE_LABEL, STYLE_REFERENCE_LEAD } from "./request.ts";
-import type { PromptLayout } from "./request.ts";
+import {
+  plainLayout,
+  STYLE_REFERENCE_LABEL,
+  STYLE_REFERENCE_LEAD,
+  STYLE_REFERENCE_PLAIN_LEAD,
+} from "./request.ts";
+import type { LayoutLabel, PromptLayout } from "./request.ts";
 
 /**
  * Budgeted, recorded provider calls. Each call reserves its route's estimate (the ceiling), or the
@@ -616,14 +621,18 @@ export class Caller {
       parameters?: CallParameters;
       /**
        * The labelled layout (#886), one label per reference: used only on a route to a Gemini
-       * image model (`Route.imageModel`); every other route sends `prompt` and `references` flat.
+       * image model (`Route.imageModel`), where a call without one gets `plainLayout`; every other
+       * route sends `prompt` and `references` flat.
        */
       layout?: PromptLayout;
     } = {},
   ): Promise<ImageInput> {
     const { mask } = options;
     const route = this.route(operation);
-    const layout = route.imageModel !== undefined ? options.layout : undefined;
+    const layout =
+      route.imageModel === undefined
+        ? undefined
+        : (options.layout ?? plainLayout(prompt, references));
     if (layout !== undefined && layout.labels.length !== references.length)
       throw new Error(
         `the ${operation} call's layout labels ${layout.labels.length} references of ${references.length}`,
@@ -644,11 +653,15 @@ export class Caller {
       // own), the subject last; the prompt is the text parts joined.
       const own = references;
       references = [...styleSent, ...own];
+      const intro = layout.style === "" ? STYLE_REFERENCE_PLAIN_LEAD : STYLE_REFERENCE_LEAD;
+      const lead = styleSent.length > 0 ? [layout.style, intro] : [layout.style];
+      const label = (l: LayoutLabel): string =>
+        typeof l === "string" ? l : styleSent.length > 0 ? l.styled : l.plain;
       parts = [
-        { text: styleSent.length > 0 ? `${layout.style}\n${STYLE_REFERENCE_LEAD}` : layout.style },
+        ...(lead.some((t) => t !== "") ? [{ text: lead.filter((t) => t !== "").join("\n") }] : []),
         ...styleSent.flatMap((_r, i) => [{ text: STYLE_REFERENCE_LABEL }, { reference: i }]),
         ...own.flatMap((_r, i) => [
-          { text: layout.labels[i]! },
+          { text: label(layout.labels[i]!) },
           { reference: styleSent.length + i },
         ]),
         { text: layout.subject },

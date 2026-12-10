@@ -259,11 +259,17 @@ export function buildFramePrompt(
 export interface PromptLayout {
   /** The look and style instruction, sent first. */
   style: string;
-  /** One label per reference the call sends, in the same order, each sent just before its image. */
-  labels: string[];
+  /**
+   * One label per reference the call sends, in the same order, each sent just before its image; a
+   * pair is chosen by whether the call sends style references.
+   */
+  labels: LayoutLabel[];
   /** The subject and pose text, sent last. */
   subject: string;
 }
+
+/** A label, or one with style references sent and one without. */
+export type LayoutLabel = string | { styled: string; plain: string };
 
 /** Sent before each style reference image on the labelled layout. */
 export const STYLE_REFERENCE_LABEL =
@@ -273,13 +279,34 @@ export const STYLE_REFERENCE_LABEL =
 export const STYLE_REFERENCE_LEAD =
   "The style reference images that follow show this look: the new image must look as if it were drawn by the same hand.";
 
+/** `STYLE_REFERENCE_LEAD` for a layout with no style text of its own (`plainLayout`). */
+export const STYLE_REFERENCE_PLAIN_LEAD =
+  "The style reference images that follow show the game's look: the new image must look as if it were drawn by the same hand.";
+
 /** The label of one of the bible's inputs on the labelled layout, by its role. */
-export function referenceLabel(ref: LoadedReference, bible: StyleBible): string {
+export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutLabel {
   if (ref.role === "perspective")
     return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else.`;
   if (ref.role === "palette")
-    return "Palette swatch: use only these colours, in the style the style references show.";
+    return {
+      styled: "Palette swatch: use only these colours, in the style the style references show.",
+      plain: "Palette swatch: use only these colours.",
+    };
   return `Subject reference (${ref.role}): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.`;
+}
+
+/**
+ * The labelled layout of an image call that brings none of its own (#886 review): its prompt last,
+ * each reference after a label naming its role.
+ */
+export function plainLayout(prompt: string, references: LoadedReference[]): PromptLayout {
+  return {
+    style: "",
+    labels: references.map(
+      (r) => `Reference image (${r.role}): use it as the instructions below describe.`,
+    ),
+    subject: prompt,
+  };
 }
 
 /** The look and style text of the labelled layout: the palette, mood and style notes. */
