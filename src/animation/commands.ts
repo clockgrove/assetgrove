@@ -13,7 +13,7 @@ import { basename, join, resolve } from "node:path";
 import { Budget } from "../budget.ts";
 import { ledgerFor } from "../spend.ts";
 import type { SpendLedger } from "../spend.ts";
-import { Caller } from "../calls.ts";
+import { Caller, concurrentCalls } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import type { PlannedCall } from "../generators/generator.ts";
@@ -412,35 +412,27 @@ export async function runAnimationQa(options: {
     : undefined;
   // One chooser per profile: a family is decided once per run, whichever strip asks first.
   const choosers = new Map<TargetProfile, TemplateChooser>();
-  const results: StripQaResult[] = [];
   const templateDecisions: TemplateDecisionLine[] = [];
   const logged = new Set<CallRecord>();
-  for (const t of options.targets) {
-    const { raster, origin } = await readStrip(t.path);
-    const holeSources =
-      call && vision
-        ? await readHoleSources(t, Math.floor(raster.width / t.frame.width))
-        : undefined;
-    let chooser = choosers.get(t.profile);
-    if (!chooser) {
-      chooser = new TemplateChooser(templatesFor(t.profile), decide ? call : undefined);
-      choosers.set(t.profile, chooser);
-    }
-    const choice = await chooser.choose({
-      family: t.family,
-      subject: t.subject,
-      ...(t.template !== undefined && { declared: t.template }),
-      ...(t.judgedTemplate !== undefined && { judged: t.judgedTemplate }),
-    });
-    if (choice.record !== undefined && !logged.has(choice.record)) {
-      logged.add(choice.record);
-      const line = templateDecisionLine(t.family, t.subject, choice);
-      templateDecisions.push(line);
-      await mkdir(options.outDir, { recursive: true });
-      await appendFile(join(options.outDir, TEMPLATE_LOG), `${JSON.stringify(line)}\n`);
-    }
-    results.push(
-      await qaStrip({
+  const judged = await concurrentCalls(
+    options.targets.map((t) => async () => {
+      const { raster, origin } = await readStrip(t.path);
+      const holeSources =
+        call && vision
+          ? await readHoleSources(t, Math.floor(raster.width / t.frame.width))
+          : undefined;
+      let chooser = choosers.get(t.profile);
+      if (!chooser) {
+        chooser = new TemplateChooser(templatesFor(t.profile), decide ? call : undefined);
+        choosers.set(t.profile, chooser);
+      }
+      const choice = await chooser.choose({
+        family: t.family,
+        subject: t.subject,
+        ...(t.template !== undefined && { declared: t.template }),
+        ...(t.judgedTemplate !== undefined && { judged: t.judgedTemplate }),
+      });
+      const result = await qaStrip({
         choice,
         strip: raster,
         family: t.family,
@@ -463,8 +455,19 @@ export async function runAnimationQa(options: {
               ...(options.now !== undefined && { now: options.now }),
             },
           }),
-      }),
-    );
+      });
+      return { t, choice, result };
+    }),
+  );
+  const results = judged.map((j) => j.result);
+  for (const { t, choice } of judged) {
+    if (choice.record !== undefined && !logged.has(choice.record)) {
+      logged.add(choice.record);
+      const line = templateDecisionLine(t.family, t.subject, choice);
+      templateDecisions.push(line);
+      await mkdir(options.outDir, { recursive: true });
+      await appendFile(join(options.outDir, TEMPLATE_LOG), `${JSON.stringify(line)}\n`);
+    }
   }
   return { results, spentUsd: budget.spentUsd, templateDecisions };
 }

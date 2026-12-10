@@ -50,7 +50,7 @@ An adapter's provider declares its billing: `settle` (`reported` or `declared`) 
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `z`        | The zod core validates with.                                                                                                                                              |
 | `raster`   | Raster functions over an RGBA `Raster`: decode, encode, crop, scale, flip, palette, style and grid helpers (`src/extension/helpers.ts`).                                  |
-| `qa`       | Core's deterministic checks: `deterministicChecks`, `isCutOut`, `combine`, `loopSeam`.                                                                                    |
+| `qa`       | Core's deterministic checks: `deterministicChecks`, `isCutOut`, `combine`, `concurrentCalls`, `loopSeam`.                                                                 |
 | `prompt`   | The bible-to-prompt compiler: `still`, `frame`, `styleNotes`, `subjectOf`, `withNote`.                                                                                    |
 | `audio`    | `wavLoop(bytes)`: a WAV's first `smpl` loop in sample frames, `end` exclusive. `oggRendition(master, { quality? })`: the Ogg Vorbis rendition with its AI mark, unsigned. |
 | `http`     | `http(adapter, { baseURL? })`: the [guarded fetch](#http) for one provider instance.                                                                                      |

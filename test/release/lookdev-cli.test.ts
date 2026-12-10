@@ -8,8 +8,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
-import { loadStyleBible } from "../../src/inputs.ts";
+import { loadProfile, loadStyleBible, readJson, readModel } from "../../src/inputs.ts";
+import { lookDev } from "../../src/model3d/lookdev/command.ts";
+import { readProvenance } from "../../src/model3d/rig/command.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import type { AssetSpec } from "../../src/types.ts";
+import lookdevScript from "../fixtures/lookdev-script.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { sha256 } from "../../src/request.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -856,4 +863,27 @@ test("a profile's preview lighting is used as declared, and bad lighting is refu
   const bad = await cli([...lookDevArgs(w, { model: "x.glb", provenance: "x.json" }), "--dry-run"]);
   assert.equal(bad.code, 2, bad.stdout + bad.stderr);
   assert.match(doc(bad)["error"].message, /previewLighting.keyDirection/);
+});
+
+test("groom calls overlap, in season order", OVERLAP_TIMEOUT, async () => {
+  const w = await world({ groom: GROOM });
+  const input = await riggedModel(w);
+  const provider = new ScriptedProvider(lookdevScript);
+  const groom = (r: { prompt: string }) => r.prompt.includes("lengthMm");
+  const overlap = overlapCalls(provider, "analyzeImages", 2, groom);
+  const model = await readModel(input.model);
+  const { run } = await lookDev({
+    model,
+    provenance: await readProvenance(input.provenance, model),
+    spec: (await readJson<AssetSpec>(w.files.spec)).value,
+    bible: (await loadStyleBible(w.files.bible)).value,
+    profile: (await loadProfile(w.files.profile)).value,
+    ...{ specDir: w.dir, bibleDir: w.dir, profileDir: w.dir, runsDir: join(w.dir, "lookdev") },
+    routes: defaultRoutes,
+    provider,
+  });
+  const calls = run.candidates[0]!.provenance!.calls;
+  assertSerialOrder(provider, calls, overlap, 2, groom);
+  const seasons = calls.filter((c) => groom(c)).map((c) => /summer|winter/.exec(c.prompt)?.[0]);
+  assert.deepEqual(seasons, ["summer", "winter"]);
 });

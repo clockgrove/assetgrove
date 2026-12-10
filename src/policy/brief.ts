@@ -7,7 +7,7 @@
  * spend, on the brief's free text before the compiler call and on the compiler's own text after
  * it; the free plan step only forecasts the calls.
  */
-import type { Caller } from "../calls.ts";
+import { type Caller, concurrentCalls } from "../calls.ts";
 import type { ArtBible } from "../bible.ts";
 import { classify } from "../commands/result.ts";
 import { ProviderError } from "../errors.ts";
@@ -159,8 +159,7 @@ export async function decideBriefPolicy(
   target: BriefPolicyTarget,
   text: LabelledText,
 ): Promise<BriefPolicyVerdict[]> {
-  const verdicts: BriefPolicyVerdict[] = [];
-  for (const field of briefPolicyFields(fields)) {
+  const tasks = briefPolicyFields(fields).map((field) => async (): Promise<BriefPolicyVerdict> => {
     let result;
     try {
       result = await caller.decide(
@@ -180,13 +179,13 @@ export async function decideBriefPolicy(
     if (answer.type !== "boolean" || !Number.isFinite(answer.probability))
       throw new ProviderError("the brief-policy check did not answer with a probability");
     const probability = Math.min(1, Math.max(0, answer.probability));
-    verdicts.push({
+    return {
       target,
       field,
       probability,
       model: result.record.route,
       objects: probability >= BRIEF_POLICY_THRESHOLD,
-    });
-  }
-  return verdicts;
+    };
+  });
+  return concurrentCalls(tasks);
 }

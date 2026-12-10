@@ -7,11 +7,21 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { bibleMarkdown, sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
+import {
+  bibleMarkdown,
+  sampleBible,
+  sampleProfile,
+  tempProject,
+} from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import type { TargetProfile } from "@clockgrove/assetgrove/extension";
 import entry from "../src/extension.ts";
-import { fill, iconOutput } from "./helpers/icons.ts";
+import {
+  OVERLAP_TIMEOUT,
+  assertSerialOrder,
+  overlapCaller,
+} from "../../../test/fixtures/overlap.ts";
+import { fill, iconOutput, kind, profileOf, spec } from "./helpers/icons.ts";
 
 const route = { provider: "scripted", model: "scripted/icons", estimatedCostUsd: 0.01 };
 let project: TempProject;
@@ -151,4 +161,17 @@ test("a profile without the kind's block is refused at plan as invalid_input", a
   assert.notEqual(outcome.exitCode, 0);
   assert.equal(outcome.error?.code, "invalid_input");
   assert.match(outcome.error?.message ?? "", /kinds\["icons:family"\]/);
+});
+
+test("backgrounds are judged at once, in order", OVERLAP_TIMEOUT, async () => {
+  const backgrounds = ["#ffffff", "#1d2b35", "#808080"];
+  const answer = (i: number) => ({ type: "boolean", probability: i === 1 ? 0.1 : 0.9 });
+  const { provider, call, overlap } = overlapCaller(answer, 3, { "icons:identify": route });
+  const output = iconOutput(16, (r) => fill(r, 4, 12, [0x2b, 0x2b, 0x2b, 255]));
+  const input = { spec, profile: profileOf(backgrounds), bible: sampleBible(), output };
+  const check = kind.checks?.find((c) => c.name === "icons:identifiable");
+  const reasons = await check?.run?.(input, call);
+  const verdicts = reasons?.map((r) => `${r.reason.split(" on ")[1]} ${r.passed}`);
+  assert.deepEqual(verdicts, ["#ffffff true", "#1d2b35 false", "#808080 true"]);
+  assertSerialOrder(provider, call.records, overlap, 3);
 });

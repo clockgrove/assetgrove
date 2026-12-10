@@ -17,6 +17,7 @@ import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
 import type { DecisionRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { OVERLAP_TIMEOUT, overlapCalls } from "../fixtures/overlap.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { TargetProfile } from "../../src/types.ts";
@@ -246,6 +247,26 @@ test("each motion-template decision is logged with its call to motion-template.j
   assert.deepEqual(logged, [line]);
   // A --no-vision run writes no flicker log.
   await assert.rejects(access(join(run.outDir, "flicker.jsonl")));
+});
+
+test("strips are checked at once, in target order", OVERLAP_TIMEOUT, async () => {
+  const targets = [
+    await strip("a", {}, "fly", { template: "none" }),
+    await strip("b", {}, "walk", { template: "none" }),
+  ];
+  // Request ids and times follow the order calls were sent, which interleaves across strips.
+  const quiet = (r: { decisions: object[] }) =>
+    r.decisions.map((d) => ({ ...d, requestId: 0, at: 0, finishedAt: 0 }));
+  const serial = await qaRun(targets);
+  const { scripted } = provider();
+  const overlap = overlapCalls(scripted, "decide", 2);
+  const outDir = await mkdtemp(join(tmpdir(), "assetgrove-template-qa-"));
+  const options = { targets, outDir, routes: defaultRoutes, capUsd: 5 };
+  const run = await runAnimationQa({ ...options, provider: { provider: scripted, name: "s" } });
+  assert.equal(overlap.held, 2);
+  assert.deepEqual(run.results.map(quiet), serial.results.map(quiet));
+  const reports = run.results.map((r) => r.files.report);
+  assert.deepEqual(reports, [join(outDir, "fly.qa.json"), join(outDir, "walk.qa.json")]);
 });
 
 test("a scripted provider with no motionTemplate answer refuses the decision instead of answering none", async () => {

@@ -234,20 +234,17 @@ test("concurrentCalls keeps records in input order, held calls until released", 
   const outer: CallRecord[] = [];
   const held = new HeldCalls();
   const early = held.run(() => caller.image("still", "call 3", []));
-  const run = collectCalls(outer, () =>
-    concurrentCalls(
-      [0, 1, 2].map((i) => async () => {
-        await caller.image("still", `call ${i}`, []);
-        return i === 2 ? held.release() : i;
-      }),
-    ),
-  );
+  const call = (i: number) => async () => {
+    await caller.image("still", `call ${i}`, []);
+    if (i === 2) held.release();
+  };
+  const run = collectCalls(outer, () => concurrentCalls([0, 1, 2].map(call)));
   await gate.arrived(4);
-  for (const i of [3, 1, 0]) gate.release(i);
-  await early;
-  gate.release(2);
-  await run;
-  const prompts = (records: CallRecord[]) => records.map((r) => r.prompt);
-  assert.deepEqual(prompts(outer), ["call 0", "call 1", "call 2", "call 3"]);
-  assert.deepEqual(prompts(caller.records), ["call 0", "call 1", "call 2", "call 3"]);
+  for (const i of [3, 1, 0, 2]) gate.release(i);
+  await Promise.all([early, run]);
+  const order = ["call 0", "call 1", "call 2", "call 3"];
+  assert.deepEqual(
+    [outer, caller.records].map((r) => r.map((c) => c.prompt)),
+    [order, order],
+  );
 });

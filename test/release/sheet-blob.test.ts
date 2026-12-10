@@ -17,6 +17,7 @@ import { importSheet, REFUSED_SHEET_RECORD } from "../../src/sheet/import.ts";
 import { ambiguousBlobs, SliceError, sliceSheet } from "../../src/sheet/slice.ts";
 import type { BlobKind } from "../../src/sheet/types.ts";
 import type { Box } from "../../src/types.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
 /** A white sheet of 64 px cells in one row, with dark rectangles drawn in it. */
@@ -150,6 +151,20 @@ test("sheet-blob: a detached tail segment outside the body's box is asked about,
 function opaqueAreaOfMask(mask: Uint8Array): number {
   return mask.reduce((s, v) => s + v, 0);
 }
+
+test("sheet-blob: the decisions overlap, in blob order", OVERLAP_TIMEOUT, async () => {
+  const box = (x: number, y = 16, width = 25, height = 40) => ({ x, y, width, height });
+  const figures = [20, 84, 148, 212].map((x) => box(x));
+  const sheet = sheetOf(4, [...figures, box(112, 30, 6, 4), box(240, 30, 6, 4)]);
+  const kinds: BlobKind[] = ["part", "label"];
+  const { call, asked } = caller(() => kinds[asked.length - 1]!);
+  const provider = (call as unknown as { provider: ScriptedProvider }).provider;
+  const overlap = overlapCalls(provider, "decide", 2);
+  const judged = await judgeBlobs(call, sheet, { count: 4 }, "fern");
+  const blobs = ambiguousBlobs(sheet, { count: 4 }).map((b, i) => ({ box: b.box, kind: kinds[i] }));
+  assert.deepEqual(judged.judged, blobs);
+  assertSerialOrder(provider, call.records, overlap, 2);
+});
 
 test("sheet-blob: a clean sheet makes no call", async () => {
   const sheet = sheetOf(

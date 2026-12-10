@@ -16,7 +16,15 @@ import { InputError } from "../../src/errors.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { DecisionRequest } from "../../src/gateway/provider.ts";
-import { BRIEF_POLICY_OPERATION, briefPolicyAsked } from "../../src/policy/brief.ts";
+import { Budget } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
+import {
+  BRIEF_POLICY_OPERATION,
+  briefPolicyAsked,
+  decideBriefPolicy,
+} from "../../src/policy/brief.ts";
 import type { BriefPolicyField, BriefPolicyTarget } from "../../src/policy/brief.ts";
 
 const roots: string[] = [];
@@ -140,6 +148,21 @@ test("plain descriptions that only mention protected words are accepted", async 
     );
     assert.ok(created.briefPolicy.every((v) => v.model.includes(":brief-policy:")));
   }
+});
+
+test("the field decisions overlap, in field order", OVERLAP_TIMEOUT, async () => {
+  const { scripted, asked } = provider({ brief: { palette: 0.2, audience: 0.7 } });
+  const overlap = overlapCalls(scripted, "decide", 4);
+  const caller = new Caller({ provider: scripted, budget: new Budget(1), routes: defaultRoutes });
+  const fields = { palette: [], audience: "", proportions: "", contentLimits: ["no war"] };
+  const verdicts = await decideBriefPolicy(caller, fields, "brief", [["context", "a den"]]);
+  const answers = verdicts.map((v) => `${v.field} ${v.probability}`);
+  assert.deepEqual(answers, ["palette 0.2", "audience 0.7", "proportions 0", "contentLimits 0"]);
+  assert.deepEqual(
+    asked.map((a) => a.field),
+    verdicts.map((v) => v.field),
+  );
+  assertSerialOrder(scripted, caller.records, overlap, 4);
 });
 
 test("the model is given the brief's free text, the protected fields and the content limits", async () => {

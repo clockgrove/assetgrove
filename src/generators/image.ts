@@ -15,7 +15,7 @@ import {
   styleFrames,
 } from "../postprocess.ts";
 import { parseSummary } from "../library/summary.ts";
-import type { Caller } from "../calls.ts";
+import { type Caller, concurrentCalls } from "../calls.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
 import { buildVisionPrompt, combineQa, deterministicChecks, parseVisionVerdict } from "../qa.ts";
 import {
@@ -220,7 +220,6 @@ async function finish(
     sha256: sha256(bytes),
   };
   const subject = subjectOf(spec);
-  const cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
     subject,
@@ -233,7 +232,16 @@ async function finish(
     }),
     referenceRoles: refs.map((r) => r.role),
   });
-  const verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
+  let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
+  let verdict!: string;
+  await concurrentCalls([
+    async () => {
+      cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
+    },
+    async () => {
+      verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
+    },
+  ]);
   const summary = parseSummary(verdict);
   return {
     output: {

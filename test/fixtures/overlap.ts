@@ -1,4 +1,10 @@
-import type { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import assert from "node:assert/strict";
+import { Budget } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import type { Routes } from "../../src/routes.ts";
+import type { CallRecord } from "../../src/types.ts";
 
 /**
  * Shows provider calls overlap without a sleep: after `overlap.expect(n)`, each call `hold` wraps
@@ -26,42 +32,60 @@ export const hold =
     return answer(...args);
   };
 
-/**
- * Shows a scripted provider's calls overlapping (#879): the first `count` calls of `method` that
- * `only` accepts are answered as usual, then wait until all `count` are in flight, and finish last
- * first. A caller that makes them one at a time never gets past the first (its test times out); a
- * concurrent one sees them finish in reverse order, so its verdicts and records must not depend on
- * the order calls finish in. Later calls pass straight through.
- */
-type Method = "decide" | "analyzeImages" | "generateImage";
+type Only = (request: { prompt: string }) => boolean;
+export const OVERLAP_TIMEOUT = { timeout: 20_000 };
 
-export function overlapCalls<M extends Method>(
+/**
+ * Holds the first `count` answered calls of `method` that `only` accepts until all are in flight,
+ * then releases them last first (#879): a serial caller times out; a concurrent one finishes them in reverse.
+ */
+export function overlapCalls(
   provider: ScriptedProvider,
-  method: M,
+  method: "decide" | "analyzeImages",
   count: number,
-  only: (request: Parameters<ScriptedProvider[M]>[0]) => boolean = () => true,
-): { readonly held: number } {
+  only: Only = () => true,
+): { held: number } {
   const original = provider[method].bind(provider) as (request: unknown) => Promise<unknown>;
   const waiting: Array<() => void> = [];
-  let held = 0;
-  (provider as unknown as Record<Method, (request: unknown) => Promise<unknown>>)[method] = async (
-    request,
-  ) => {
+  const state = { held: 0 };
+  const held = async (request: { prompt: string }) => {
     const answer = await original(request);
-    if (held >= count || !only(request as Parameters<ScriptedProvider[M]>[0])) return answer;
-    held++;
-    await new Promise<void>((resolve) => {
-      waiting.push(resolve);
-      if (waiting.length === count) for (const open of waiting.reverse()) open();
+    if (state.held >= count || !only(request)) return answer;
+    state.held++;
+    await new Promise<void>((open) => {
+      if (waiting.push(open) === count) for (const next of waiting.reverse()) next();
     });
     return answer;
   };
-  return {
-    get held() {
-      return held;
-    },
-  };
+  Object.assign(provider, { [method]: held });
+  return state;
 }
 
-/** Fails a test that waits for overlapping calls a serial caller never makes, instead of hanging. */
-export const OVERLAP_TIMEOUT = { timeout: 20_000 };
+/** A caller on a scripted provider whose `decide` answers `answer(index)`, its first `count` overlapping. */
+export function overlapCaller(answer: (i: number) => unknown, count: number, routes?: Routes) {
+  const decide = (_: unknown, i: number) => ({ answer: answer(i) });
+  const provider = new ScriptedProvider({ decide } as never);
+  const overlap = overlapCalls(provider, "decide", count);
+  const budget = new Budget(5);
+  const call = new Caller({ provider, budget, routes: { ...defaultRoutes, ...routes } });
+  return { provider, call, overlap };
+}
+
+/** The calls overlapped, each asks at most one question, and `records` keep the order they were sent in. */
+export function assertSerialOrder(
+  provider: ScriptedProvider,
+  records: readonly CallRecord[],
+  overlap: { held: number },
+  count: number,
+  only: Only = () => true,
+): void {
+  assert.equal(overlap.held, count);
+  const sent = provider.calls.flatMap((c) =>
+    (c.kind === "decide" || c.kind === "vision") && only(c.request) ? [c.request] : [],
+  );
+  for (const r of sent) assert.ok(!("question" in r) || !Array.isArray(r.question));
+  const asked = new Set(sent.map((r) => r.prompt));
+  const recorded = records.flatMap((r) => (asked.has(r.prompt) ? [r.prompt] : []));
+  const prompts = sent.map((r) => r.prompt);
+  assert.deepEqual(recorded, prompts);
+}

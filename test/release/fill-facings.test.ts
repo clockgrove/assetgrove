@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
-import { flipRaster, handednessVerdict } from "../../src/animation/handedness.ts";
+import { flipRaster, handednessVerdict, judgeHandedness } from "../../src/animation/handedness.ts";
 import { createRaster, decodePng, encodePng, opaqueBox, setPixel } from "../../src/image/raster.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -13,6 +13,7 @@ import { libraryConfig } from "../../src/library/write.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
+import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCaller } from "../fixtures/overlap.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -391,6 +392,19 @@ test("fill-facings fails a mirror of a direction it generates without asking a m
     grouping.families.map((f: { name: string }) => f.name),
     ["walk"],
   );
+});
+
+test("handedness: features are judged at once, in order", OVERLAP_TIMEOUT, async () => {
+  const seen = ["left", "hidden", "right"];
+  const answer = (i: number) => ({ type: "choice", choice: seen[i] });
+  const { provider, call, overlap } = overlapCaller(answer, 3);
+  const features = ["sword", "shield", "cape"].map((feature) => ({ feature, side: "right" }));
+  const turnaround = { role: "t", path: "t", mediaType: "", bytes: new Uint8Array(), sha256: "" };
+  const options = { subject: "fern", facing: "east", turnaround, candidate: createRaster(8, 8) };
+  const reasons = await judgeHandedness(call, { ...options, features } as never);
+  const verdicts = reasons.map((r) => `${r.reason.split(" ")[1]} ${r.passed}`);
+  assert.deepEqual(verdicts, ["sword false", "shield true", "cape true"]);
+  assertSerialOrder(provider, call.records, overlap, 3);
 });
 
 test("a handedness reason fails its direction, naming the feature, once a stability entry qualifies", () => {

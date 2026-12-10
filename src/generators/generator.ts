@@ -1,5 +1,5 @@
 import type { ZodType } from "zod";
-import type { Caller } from "../calls.ts";
+import { type Caller, concurrentCalls } from "../calls.ts";
 import type { CallParameters } from "../call-parameters.ts";
 import type { ReferenceViewCache } from "../model3d/views.ts";
 import type { ClipMapCache } from "../model3d/clip-map.ts";
@@ -288,9 +288,13 @@ export async function runKindChecks(
   call: Caller,
   exactCaller: () => Caller,
 ): Promise<Reason[]> {
-  const reasons: Reason[] = [];
-  for (const check of checks)
-    if (check.run !== undefined)
-      reasons.push(...(await check.run(input, check.mode === "exact" ? exactCaller() : call)));
-  return reasons;
+  const runs = checks.filter((check) => check.run !== undefined);
+  const results = new Map<KindCheck, Reason[]>();
+  // The exact checks are free and refuse every call: they decide before any other check starts.
+  for (const check of runs)
+    if (check.mode === "exact") results.set(check, await check.run!(input, exactCaller()));
+  const rest = runs.filter((check) => check.mode !== "exact");
+  const answered = await concurrentCalls(rest.map((check) => async () => check.run!(input, call)));
+  rest.forEach((check, i) => results.set(check, answered[i]!));
+  return runs.flatMap((check) => results.get(check)!);
 }

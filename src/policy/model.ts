@@ -12,7 +12,7 @@
  * `provider_error`, and an operation no configured provider serves exits 2 `route_unavailable`,
  * at the plan step, before anything is spent.
  */
-import type { Caller } from "../calls.ts";
+import { type Caller, concurrentCalls } from "../calls.ts";
 import { classify } from "../commands/result.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -142,8 +142,7 @@ export async function readAmbiguousNames(
   parts: readonly PromptPart[],
   hits: readonly PolicyHit[] | undefined,
 ): Promise<PolicyReading[]> {
-  const readings: PolicyReading[] = [];
-  for (const group of readingTerms(hits)) {
+  const tasks = readingTerms(hits).map((group) => async (): Promise<PolicyReading> => {
     const { term, kind } = group[0]!;
     let result;
     try {
@@ -164,15 +163,15 @@ export async function readAmbiguousNames(
     if (answer.type !== "choice")
       throw new ProviderError(`the prompt-policy check did not choose a reading of "${term}"`);
     const probability = result.record.decision?.value;
-    readings.push({
+    return {
       term,
       kind,
       reading: answer.choice as NameReading,
       model: result.record.route,
       ...(probability !== undefined && { probability }),
-    });
-  }
-  return readings;
+    };
+  });
+  return concurrentCalls(tasks);
 }
 
 /** The route the model check would run on; throws `RouteUnavailableError` when none serves it. */
