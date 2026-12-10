@@ -268,10 +268,17 @@ export class VercelGateway implements GenerationProvider {
       );
     const gw = gatewayMeta(result.providerMetadata as Metadata);
     const cost = toNumber(gw["cost"]);
+    // The reported token counts (#869), each kept only when reported.
+    const counts = Object.entries({
+      input: result.usage.inputTokens,
+      output: result.usage.outputTokens,
+      reasoning: result.usage.outputTokenDetails?.reasoningTokens,
+    }).filter((e): e is [string, number] => typeof e[1] === "number");
     return {
       images: images.map((f) => ({ mediaType: f.mediaType, bytes: f.uint8Array })),
       ...requestId(gw["generationId"], result.response.id),
       ...(cost !== undefined && { costUsd: cost }),
+      ...(counts.length > 0 && { tokens: Object.fromEntries(counts) }),
     };
   }
 

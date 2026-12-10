@@ -352,6 +352,11 @@ export interface CallRecord {
   finishedAt: string;
   costUsd: number;
   costSource: "provider" | "estimate";
+  /**
+   * The input, output and reasoning token counts the provider reported (#869), so a call that
+   * settles above its forecast names the term that ran over; absent when it reports none.
+   */
+  tokens?: import("./gateway/provider.ts").TokenCounts;
   /** The provider terms of its route; absent when the route records none. */
   providerTerms?: string;
   /** The date (YYYY-MM-DD) those terms were read, from its route. */

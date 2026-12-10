@@ -54,11 +54,11 @@ Supported alternatives for any image operation, by role: `"roles": { "image": { 
 
 | Model                           | Estimate at 1K / 2K / 4K | Ratios       |
 | ------------------------------- | ------------------------ | ------------ |
-| `google/gemini-nano-banana-3`   | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
+| `google/gemini-nano-banana-3`   | $0.56 / $0.58 / $0.64    | 1:8 to 8:1   |
 | `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
 | `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
 
-None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier; else `providerOptions` ones apply, checked alike (tier else 1K). At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking capped at 4,096 tokens.
+None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier; else `providerOptions` ones apply, checked alike (tier else 1K). At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking capped at 4,096 tokens. Nano Banana 3 thinks past that cap, so its thinking is forecast at its 65,536-token output maximum.
 
 ## Direct routes (Anthropic and OpenAI)
 

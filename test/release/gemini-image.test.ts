@@ -48,6 +48,26 @@ test("a route to a Gemini image model carries Google's grant and the forecast at
   }
 });
 
+test("Nano Banana 3's forecast prices thinking at its 65,536-token output maximum (#869)", () => {
+  const model = resolve(NB3).imageModel!;
+  const forecast = (input: number) => (input * 1.5 + 65536 * 7.5) / 1e6 + 0.0504;
+  assert.equal(
+    imageForecastUsd(model, { promptBytes: 0, references: 0, imageSize: "2K" }),
+    forecast(0),
+  );
+  // The #869 sheet call that ran over: 2,300 prompt bytes and three references at 2K.
+  const sheet = imageForecastUsd(model, { promptBytes: 2300, references: 3, imageSize: "2K" });
+  assert.equal(sheet, forecast(2300 + 3 * 1120));
+  assert.ok(sheet > 0.1203, "above the largest settlement #869 names");
+  // The thinking cap sent stays 4,096; the other Gemini models are still forecast at it.
+  assert.equal(model.maxOutputTokens, 4096);
+  const pro = resolve(PRO).imageModel!;
+  assert.equal(
+    imageForecastUsd(pro, { promptBytes: 0, references: 0, imageSize: "2K" }),
+    (4096 * 12) / 1e6 + 0.1344,
+  );
+});
+
 test("a Gemini image route without a size sends and forecasts its own tier, else 1K", async () => {
   const own4K = { providerOptions: { google: { imageConfig: { imageSize: "4K" } } } };
   const cases = [
@@ -115,6 +135,17 @@ test("a Gemini image call sends its settings, no seed, and reserves its own fore
   assert.deepEqual(reserved, [one]);
 });
 
+test("a Gemini image call's record keeps the token counts the gateway reported", async () => {
+  const tokens = { input: 3943, output: 5443, reasoning: 3763 };
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [PNG], tokens }),
+    vision: () => ({ text: "" }),
+  });
+  const { caller } = callerOn(provider);
+  await caller.image("image", "a gem", refs(1));
+  assert.deepEqual(caller.records[0]!.tokens, tokens);
+});
+
 test("more references than the model takes is refused before the provider is called", async () => {
   const provider = scripted();
   await assert.rejects(callerOn(provider).caller.image("image", "a gem", refs(15)), refused);
@@ -140,7 +171,7 @@ test("the gateway sends a Gemini image call in the form its model takes and retu
             },
           ],
           finishReason: { unified: "stop", raw: "stop" },
-          usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+          usage: { inputTokens: { total: 3943 }, outputTokens: { total: 5443, reasoning: 3763 } },
           providerMetadata: { gateway: { cost: "0.0504", generationId: "gen_img1" } },
           warnings: [],
         }),
@@ -171,6 +202,7 @@ test("the gateway sends a Gemini image call in the form its model takes and retu
     assert.deepEqual([...result.images[0]!.bytes], [...PNG.bytes]);
     assert.equal(result.requestId, "gen_img1");
     assert.equal(result.costUsd, 0.0504);
+    assert.deepEqual(result.tokens, { input: 3943, output: 5443, reasoning: 3763 });
     // Gemini 3 Pro Image (and Nano Banana 2.1) take `imageConfig`; `responseFormat` is ignored.
     await gateway.generateImage({ model: PRO, prompt: "a gem", references: [], languageImage });
     assert.deepEqual(seen.body!["providerOptions"], {

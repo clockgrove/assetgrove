@@ -301,6 +301,7 @@ export class Caller {
       finishedAt: this.now().toISOString(),
       costUsd,
       costSource: reported === undefined ? "estimate" : "provider",
+      ...(result.tokens !== undefined && { tokens: result.tokens }),
       ...(route.providerTerms !== undefined && { providerTerms: route.providerTerms }),
       ...(route.providerTermsAsOf !== undefined && {
         providerTermsAsOf: route.providerTermsAsOf,

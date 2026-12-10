@@ -57,6 +57,18 @@ export interface ProviderResult {
    * ElevenLabs tier). It replaces the route grant's `plan` in the call's record.
    */
   plan?: string;
+  /** The token counts the provider reported for the call, when it reports them. */
+  tokens?: TokenCounts;
+}
+
+/**
+ * A call's token counts as the provider reported them (#869): `output` counts every output token,
+ * the image's and the `reasoning` (thinking) tokens included.
+ */
+export interface TokenCounts {
+  input?: number;
+  output?: number;
+  reasoning?: number;
 }
 
 export interface ImageResult extends ProviderResult {
