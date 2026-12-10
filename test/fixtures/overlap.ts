@@ -61,13 +61,13 @@ export function overlapCalls(
   return state;
 }
 
-/** A caller on a scripted provider whose `decide` answers `answer(index)`, its first `count` overlapping. */
-export function overlapCaller(answer: (i: number) => unknown, count: number, routes?: Routes) {
+/** A caller on a scripted provider whose `decide` answers `answer(index)`, its first `n` overlapping. */
+export function overlapCaller(answer: (i: number) => unknown, n: number, routes?: Partial<Routes>) {
   const decide = (_: unknown, i: number) => ({ answer: answer(i) });
   const provider = new ScriptedProvider({ decide } as never);
-  const overlap = overlapCalls(provider, "decide", count);
+  const overlap = overlapCalls(provider, "decide", n);
   const budget = new Budget(5);
-  const call = new Caller({ provider, budget, routes: { ...defaultRoutes, ...routes } });
+  const call = new Caller({ provider, budget, routes: { ...defaultRoutes, ...routes } as Routes });
   return { provider, call, overlap };
 }
 
