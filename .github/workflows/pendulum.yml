@@ -58,6 +58,7 @@ env:
   PENDULUM_ALLOWED_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com v16-kling-fdl.klingai.com # the Godot pack downloads its pinned Godot; the video route downloads rendered Kling clips; every stage, on Actions and the cloud sandbox
   PENDULUM_LOCAL_DOMAINS: downloads.godotengine.org release-assets.githubusercontent.com v16-kling-fdl.klingai.com # the same hosts for local serve; a machine's launcher adds its own (v0.10.36+ joins the two lists)
   PENDULUM_LOCAL_MAX_CONCURRENT: 12 # local runs on the 24-thread box; 12 at once keeps within the model usage limits (owner, 2026-12-10)
+  PENDULUM_LOCAL_MEDIA_MAX_MB: 1000 # temporary: Pendulum counts every LFS object in a rebased branch's commits, so #873's 406 MB of bench images counted as 888 MB; back to the default once Pendulum counts only the media a branch adds
   PENDULUM_SIBLING_HOLD: "off" # reviews of Objectives that share files run side by side; each rebases after a sibling merges
   PENDULUM_WORKER_SECRETS: AI_GATEWAY_API_KEY=WORKER_AI_GATEWAY_API_KEY # the worker's own capped gateway key (assetforge-worker, $25/month); values in the PENDULUM_WORKER_SECRET_VALUES secret, or the local shell
 permissions: # the job token reads code and Actions; every write goes through the App's token
