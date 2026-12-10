@@ -592,6 +592,19 @@ export class Caller {
     };
   }
 
+  /**
+   * `image`, with the prompt the file's provenance records: on the labelled layout (#886) the text
+   * the call sent, else `prompt` as given.
+   */
+  async imageSent(
+    ...args: Parameters<Caller["image"]>
+  ): Promise<{ image: ImageInput; prompt: string }> {
+    const calls: CallRecord[] = [];
+    const image = await collectCalls(calls, () => this.image(...args));
+    const record = calls.at(-1);
+    return { image, prompt: record?.promptLayout === "labelled" ? record.prompt : args[1] };
+  }
+
   /** An image generation or reference-guided edit; references are sent in order. */
   async image(
     operation: string,

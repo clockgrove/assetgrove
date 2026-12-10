@@ -402,7 +402,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   // that cannot run stops here, before any generation spend.
   if (recordCheck !== undefined && !recordCheck.checked)
     throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
-  const image = await call.image("sheet", prompt, refs, seed, {
+  const { image, prompt: sentPrompt } = await call.imageSent("sheet", prompt, refs, seed, {
     layout: sheetLayout(
       spec,
       bible,
@@ -430,7 +430,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
     tool: routes.sheet.model,
     slice: { ...options.slice, count: grid.count },
     generation: {
-      prompt,
+      prompt: sentPrompt,
       parameters: {
         animationFamily: spec.animationFamily,
         requestedFrames: grid.count,

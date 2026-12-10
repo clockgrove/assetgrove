@@ -301,8 +301,8 @@ export const stillGenerator: Generator = {
     );
     const inputs = await loadBibleInputs(ctx.spec, ctx.bible, ctx.bibleDir);
     const refs = [...inputs.subject, inputs.perspective, inputs.palette];
-    const prompt = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
-    const image = await ctx.call.image("still", prompt, refs, ctx.seed, {
+    const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
+    const { image, prompt } = await ctx.call.imageSent("still", flat, refs, ctx.seed, {
       layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
     });
     const qaRefs = [...inputs.subject, inputs.perspective];
@@ -355,16 +355,19 @@ export const spriteStripGenerator: Generator = {
     requireAnimationFamily(spec);
     const grid = frameGrid(spec, ctx.profile, 1);
     const inputs = await loadBibleInputs(spec, bible, ctx.bibleDir);
-    const prompt = withNote(buildStillPrompt(spec, bible, grid, inputs), ctx.note);
+    let prompt = withNote(buildStillPrompt(spec, bible, grid, inputs), ctx.note);
     // A request input, like a shared bible, may not send an image from outside its project.
     requireInsideProject([requireKeyPose(spec)], ctx.specDir, "the spec's keyPose");
     const keyPose = await loadReference(requireKeyPose(spec), "key pose (approved)", ctx.specDir);
     const frames: Raster[] = [];
     for (let i = 0; i < grid.count; i++) {
       const framePrompt = withNote(buildFramePrompt(spec, bible, grid, i), ctx.note);
-      const image = await ctx.call.image("edit", framePrompt, [keyPose], ctx.seed + i, {
+      const sent = await ctx.call.imageSent("edit", framePrompt, [keyPose], ctx.seed + i, {
         layout: frameLayout(spec, bible, grid, i, ctx.note),
       });
+      const image = sent.image;
+      // On the labelled layout (#886) the strip records the first frame's sent text.
+      if (i === 0 && sent.prompt !== framePrompt) prompt = sent.prompt;
       frames.push(asRaster(image, `frame ${i + 1}`));
     }
     const qaRefs = [...inputs.subject, inputs.perspective];

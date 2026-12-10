@@ -176,3 +176,19 @@ test("each image call's provenance records its layout", async () => {
   }
   assert.deepEqual(layouts, ["labelled", "flat", "flat", "flat"]);
 });
+
+test("a file's provenance prompt is the text the call sent on the labelled layout, else the flat prompt", async () => {
+  const png = { mediaType: "image/png", bytes: encodePng(drawSubject(8)) };
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [png] }),
+    vision: () => ({ text: "" }),
+  });
+  const ref = { ...png, role: "prop", path: "p.png", sha256: "p" };
+  const layout = { style: "look", labels: ["subject"], subject: "a den" };
+  const prompts = [];
+  for (const routes of [nb3, defaultRoutes]) {
+    const call = new Caller({ provider, providerName: "gw", budget: new Budget(50), routes });
+    prompts.push((await call.imageSent("still", "flat den", [ref], 1, { layout })).prompt);
+  }
+  assert.deepEqual(prompts, ["look\nsubject\na den", "flat den"]);
+});
