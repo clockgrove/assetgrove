@@ -1,8 +1,8 @@
 /**
  * The live measure of the style check's decision-model judge (#871): the 64 candidates #867
- * committed (bench/nano-banana-3/style-references, 32 on each image arm), judged by the set audit's
+ * committed (bench/nano-banana-3/style-references/before-886, 32 on each image arm), judged by the set audit's
  * own `scoreStyle` (src/commands/audit.ts) on the decision model `google/gemini-decision-1`, next to
- * the `google/gemini-3-flash` scores committed in bench/style-references. Neutral and synthetic: the
+ * the `google/gemini-3-flash` scores committed in bench/style-references/before-886. Neutral and synthetic: the
  * made-up linocut look, generic subjects, nothing from any game. Image 1 is the candidate, then the
  * three held-out judge anchors; no bible, no peers, as the committed scores were made.
  *
@@ -28,7 +28,7 @@ import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CANDIDATES = join(ROOT, "bench/nano-banana-3/style-references");
+const CANDIDATES = join(ROOT, "bench/nano-banana-3/style-references/before-886");
 const ANCHORS = ["art-3.png", "art-5.png", "art-6.png"];
 const OUT_DIR = join(ROOT, "bench/style-decision");
 const RESULTS = join(OUT_DIR, "results.json");
@@ -44,10 +44,10 @@ type Arm = "default" | "nano-banana-3";
 type Style = "with" | "without";
 
 const ARMS: Array<{ arm: Arm; committed: string }> = [
-  { arm: "default", committed: "bench/style-references/results.json" },
+  { arm: "default", committed: "bench/style-references/before-886/results.json" },
   {
     arm: "nano-banana-3",
-    committed: "bench/style-references/results-google-gemini-nano-banana-3.json",
+    committed: "bench/style-references/before-886/results-google-gemini-nano-banana-3.json",
   },
 ];
 const KINDS = { character: ["gardener", "owl"], prop: ["lantern", "bucket"] } as const;
@@ -289,7 +289,7 @@ function readme(rows: Row[], s: Summary): string {
   const lines = [
     "# Style check: decision model against the flash score",
     "",
-    `The set audit's style check judged by \`${DECISION_MODEL}\` on the 64 candidates #867 committed (bench/nano-banana-3/style-references), next to their committed \`${FLASH_MODEL}\` scores (bench/style-references). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at ${PASS_SCORE}. The flash score is judged again only to measure its spend.`,
+    `The set audit's style check judged by \`${DECISION_MODEL}\` on the 64 candidates #867 committed (bench/nano-banana-3/style-references/before-886), next to their committed \`${FLASH_MODEL}\` scores (bench/style-references/before-886). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at ${PASS_SCORE}. The flash score is judged again only to measure its spend.`,
     "",
     "Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.",
     "",
