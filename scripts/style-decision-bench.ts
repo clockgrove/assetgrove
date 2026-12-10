@@ -289,7 +289,7 @@ function readme(rows: Row[], s: Summary): string {
   const lines = [
     "# Style check: decision model against the flash score",
     "",
-    `The set audit's style check judged by \`${DECISION_MODEL}\` on the 64 candidates #867 committed (bench/nano-banana-3/style-references), next to their committed \`${FLASH_MODEL}\` scores (bench/style-references). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at ${PASS_SCORE}. The flash score is judged again only to measure its spend.`,
+    `The set audit's style check judged by \`${DECISION_MODEL}\` on the 64 candidates #867 committed (bench/nano-banana-3/style-references/before-886), next to their committed \`${FLASH_MODEL}\` scores (bench/style-references/before-886). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at ${PASS_SCORE}. The flash score is judged again only to measure its spend.`,
     "",
     "Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.",
     "",
