@@ -10,6 +10,7 @@ import { Budget } from "./budget.ts";
 import { ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller } from "./calls.ts";
+import { runConcurrently } from "./concurrent.ts";
 import { InputError } from "./errors.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import {
@@ -371,33 +372,42 @@ export async function evaluateIdentity(options: {
   });
   if (options.logPath) await mkdir(dirname(resolve(options.logPath)), { recursive: true });
 
-  const checks = new Map<string, IdentityRecordCheck>();
-  for (const [key, identity] of identities)
-    checks.set(key, await checkIdentityRecord({ caller, ...identity }));
+  const checked = await runConcurrently(
+    [...identities].map(([key, identity]) => async () => {
+      return [key, await checkIdentityRecord({ caller, ...identity })] as const;
+    }),
+  );
+  const checks = new Map<string, IdentityRecordCheck>(checked);
   const untrusted = (key: string) => {
     const check = checks.get(key)!;
     return !(check.checked && check.consistent);
   };
 
+  const scores = await runConcurrently(
+    prepared.map(({ c, doc, key }) => async () => {
+      const identity = identities.get(key)!;
+      const candidate = await loadReference(c.image, "candidate", dir);
+      let cast: Promise<CastMember[]> | undefined;
+      if (settings.question === "cast") {
+        cast = casts.get(doc.path);
+        if (!cast) casts.set(doc.path, (cast = loadCast(doc)));
+      }
+      return scoreIdentity({
+        caller,
+        record: identity.record,
+        references: identity.references,
+        candidate,
+        describe: c.describe ?? "an image",
+        settings,
+        recordCheck: checks.get(key)!,
+        ...(cast && { cast: await cast }),
+      });
+    }),
+  );
+
   const results: EvalCaseResult[] = [];
-  for (const { c, doc, key } of prepared) {
-    const identity = identities.get(key)!;
-    const candidate = await loadReference(c.image, "candidate", dir);
-    let cast: Promise<CastMember[]> | undefined;
-    if (settings.question === "cast") {
-      cast = casts.get(doc.path);
-      if (!cast) casts.set(doc.path, (cast = loadCast(doc)));
-    }
-    const score = await scoreIdentity({
-      caller,
-      record: identity.record,
-      references: identity.references,
-      candidate,
-      describe: c.describe ?? "an image",
-      settings,
-      recordCheck: checks.get(key)!,
-      ...(cast && { cast: await cast }),
-    });
+  for (const [i, { c, doc, key }] of prepared.entries()) {
+    const score = scores[i]!;
     const resolved = {
       ...c,
       kind: (c.kind ?? (c.same ? "same" : "other")) as EvalCaseResult["kind"],

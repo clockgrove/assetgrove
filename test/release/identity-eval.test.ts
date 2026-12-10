@@ -13,6 +13,7 @@ import {
 } from "../../src/identity-eval.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { defaultRoutes } from "../../src/routes.ts";
+import { hold, overlap } from "../fixtures/overlap.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
 const roots: string[] = [];
@@ -61,7 +62,7 @@ async function fixture(cases: unknown[]) {
 }
 
 /** Cast answers in call order (the foxes' probability each); the record check answers by prompt. */
-function provider(foxProbabilities: number[], check: string) {
+function provider(foxProbabilities: number[], check: string, held = false) {
   let cast = 0;
   return new ScriptedProvider({
     image: () => {
@@ -69,10 +70,12 @@ function provider(foxProbabilities: number[], check: string) {
     },
     vision: (request) => {
       if (request.prompt.includes("For each written claim")) return { text: check };
-      const p = foxProbabilities[cast++]!;
-      return {
+      // Held calls arrive in any order, so each answers by its case's `describe` ("case 2").
+      const p = foxProbabilities[held ? Number(/case (\d)/.exec(request.prompt)?.[1]) : cast++]!;
+      const answer = {
         text: JSON.stringify({ probabilities: { fox: p, kit: 1 - p, neither: 0 }, choice: "fox" }),
       };
+      return held ? hold(() => answer)() : answer;
     },
   });
 }
@@ -80,24 +83,30 @@ function provider(foxProbabilities: number[], check: string) {
 const CONSISTENT = '{"consistent": true, "conflicts": []}';
 const castProfile = syntheticProfile({ identity: { question: "cast" } });
 
-test("eval by kind, cast and medium: per-group breakdown, 2D-only recommendation, one record check each", async () => {
-  const f = await fixture([
+test("eval by kind, cast and medium: per-group breakdown, 2D-only recommendation, one record check each; cases run together", {
+  timeout: 20_000,
+}, async () => {
+  const cases = [
     { image: "a.png", subject: "fox", same: true, bible: "woodland/BIBLE.md" },
     { image: "b.png", subject: "fox", same: false, kind: "drift", bible: "woodland/BIBLE.md" },
     { image: "c.png", subject: "fox", same: false, kind: "lookalike", bible: "woodland/BIBLE.md" },
     { image: "d.png", subject: "fox", same: true, bible: "woodland/BIBLE.md" },
     { image: "e.png", subject: "fox", same: true, medium: "3d", bible: "reef/BIBLE.md" },
-  ]);
+  ];
+  const f = await fixture(cases.map((c, i) => ({ ...c, describe: `case ${i}` })));
   const logPath = join(f.root, "identity.jsonl");
+  // Every case's call is held until all five are in flight; the exact results below still hold.
+  overlap.expect(cases.length);
   const report = await evaluateIdentity({
     casesPath: f.casesPath,
     profile: castProfile,
     routes: defaultRoutes,
-    provider: provider([0.9, 0.3, 0.8, 0.7, 0.1], CONSISTENT),
+    provider: provider([0.9, 0.3, 0.8, 0.7, 0.1], CONSISTENT, true),
     providerName: "scripted",
     capUsd: 5,
     logPath,
   });
+  assert.equal(overlap.peak, cases.length);
   assert.equal(report.question, "cast");
   assert.equal(report.model, "openai/gpt-6.1-terra");
   assert.equal(report.scored, 5);
@@ -140,6 +149,10 @@ test("eval by kind, cast and medium: per-group breakdown, 2D-only recommendation
   assert.deepEqual(
     [lines[2].case.kind, lines[2].case.cast, lines[2].case.medium],
     ["lookalike", "Woodland", "2d"],
+  );
+  assert.deepEqual(
+    lines.map((l) => [l.case.image, l.score, typeof l.latencyMs]),
+    report.results.map((r) => [r.image, r.score?.score, "number"]),
   );
   // The cast and record-check calls are budgeted: a cap below the estimates refuses first.
   await assert.rejects(
