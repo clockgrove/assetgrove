@@ -1,0 +1,72 @@
+{
+  "round-clay-pot.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.0429825,
+    "ms": 34838,
+    "requestId": "gen_01M9E3EEP4N0E4JWGV17EM0XWE"
+  },
+  "wooden-barrel.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.040026,
+    "ms": 23496,
+    "requestId": "gen_01M9E3F6FVXV0DWPX80HNDVGV0"
+  },
+  "red-mushroom.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.0424635,
+    "ms": 28981,
+    "requestId": "gen_01M9E3G1ZCMM4BGC1K8B380BZF"
+  },
+  "small-green-shrub.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.0372825,
+    "ms": 36901,
+    "requestId": "gen_01M9E3H7XZP7MF95H9W6T2CKF0"
+  },
+  "stone-lantern.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.038271,
+    "ms": 28811,
+    "requestId": "gen_01M9E3J445W25XQBAXS9MJTPP7"
+  },
+  "treasure-chest.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.0410535,
+    "ms": 44928,
+    "requestId": "gen_01M9E3KF5PEB41P7TSFRW79DYG"
+  },
+  "blue-potion-bottle.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.0433425,
+    "ms": 29215,
+    "requestId": "gen_01M9E3M99HC2X9QJDA215SVP8W"
+  },
+  "wooden-signpost.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.037635,
+    "ms": 24451,
+    "requestId": "gen_01M9E3N5ADWG7KENYK02VPYCVY"
+  },
+  "yellow-chick.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.039936,
+    "ms": 42915,
+    "requestId": "gen_01M9E3PCXRJX29Y5PWDCD22Y83"
+  },
+  "grey-cat-sitting.png": {
+    "model": "google/gemini-nano-banana-3",
+    "operation": "still",
+    "costUsd": 0.038115,
+    "ms": 27734,
+    "requestId": "gen_01M9E3Q9PC3A3CD7TD76X4CEND"
+  }
+}

@@ -115,8 +115,9 @@ const acknowledged: Array<Record<string, unknown>> = [];
 
 /**
  * A spend hold for a call that settled above its route's estimate (`settle-above-ceiling`: the
- * gateway's own cost, a fraction of a cent over) is acknowledged in the bench's settings and
- * recorded in its results; any other hold stops the bench.
+ * gateway's own cost, under a cent over) is acknowledged in the bench's settings and recorded in
+ * its results; any other hold stops the bench. A `--model` arm also takes a gap under the estimate
+ * again (a Gemini image call's output tokens run past its estimate, #867).
  */
 async function acknowledgeHolds(): Promise<boolean> {
   const config = process.env["ASSETGROVE_CONFIG"] as string;
@@ -132,7 +133,11 @@ async function acknowledgeHolds(): Promise<boolean> {
   const fresh = holds.filter((h) => !known.includes(h.id));
   if (
     fresh.length === 0 ||
-    fresh.some((h) => h.reason !== "settle-above-ceiling" || !(h.gapUsd < 0.01))
+    fresh.some(
+      (h) =>
+        h.reason !== "settle-above-ceiling" ||
+        !(h.gapUsd < (MODEL ? Math.max(0.01, h.ledgerUsd) : 0.01)),
+    )
   )
     return false;
   acknowledged.push(...fresh);
@@ -173,7 +178,10 @@ async function settings(dir: string): Promise<string[]> {
   const path = join(config, "settings.json");
   process.env["ASSETGROVE_CONFIG"] = path;
   const baseURL = process.env["AI_GATEWAY_BASE_URL"];
+  // A restarted bench keeps the holds it already acknowledged, so it never records them twice.
+  const earlier = existsSync(path) ? JSON.parse(await readFile(path, "utf8")).spend : undefined;
   const file: Record<string, unknown> = {
+    ...(earlier && { spend: earlier }),
     format: "assetgrove-settings/2",
     stateDir: join(dir, "state"),
     caps: { runUsd: 3, dailyUsd: 12, workItemUsd: 12 },
@@ -577,7 +585,9 @@ async function main() {
   const base = workDir();
   await mkdir(base, { recursive: true });
   const provider = await settings(base);
-  const runs: Array<Run & { calls: Awaited<ReturnType<typeof vendorCalls>> }> = [];
+  const runs: Array<
+    Run & { calls: Awaited<ReturnType<typeof vendorCalls>>; acknowledgedHolds?: unknown[] }
+  > = [];
   for (const c of CHARACTERS)
     for (const set of SETS)
       for (let repeat = 1; repeat <= REPEATS; repeat++) {
@@ -592,7 +602,9 @@ async function main() {
         const started = performance.now();
         const measured = await measure(c, set, repeat, base, provider);
         const ms = Math.round(performance.now() - started);
-        const row = { ...measured, ms, calls: (await vendorCalls(base)).slice(before) };
+        const calls = (await vendorCalls(base)).slice(before);
+        // A run keeps the holds acknowledged during it, so runs resumed from their files keep theirs.
+        const row = { ...measured, ms, calls, acknowledgedHolds: acknowledged.splice(0) };
         await writeFile(done, JSON.stringify(row, null, 2));
         runs.push(row);
       }
@@ -620,7 +632,14 @@ async function main() {
       characters: CHARACTERS,
     },
     summary,
-    acknowledgedHolds: acknowledged,
+    // One record per hold, should a run's file repeat one an earlier run already holds.
+    acknowledgedHolds: [
+      ...new Map(
+        runs
+          .flatMap((r) => (r.acknowledgedHolds ?? []) as Array<{ id: string }>)
+          .map((h) => [h.id, h]),
+      ).values(),
+    ],
     runs,
   };
   console.log(JSON.stringify(summary, null, 2));

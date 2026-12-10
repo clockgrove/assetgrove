@@ -1,0 +1,755 @@
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 28725 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 2804 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 46146 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 31506 ms, $0.000008 provider)
+bowl-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 28034 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 28333 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 54454 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 3720 ms, $0.000008 provider)
+bowl-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 15682 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 21830 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 17570 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 17214 ms, $0.000008 provider)
+bowl-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 25308 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.960, confidence 0.95, 8181 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 11890 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 24026 ms, $0.000008 provider)
+bowl-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 18122 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.960, confidence 0.95, 38080 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 12888 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 16661 ms, $0.000008 provider)
+bowl-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 2997 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.960, confidence 0.95, 9724 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 10961 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 4931 ms, $0.000008 provider)
+bowl-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.991, confidence 0.99, 19266 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 15458 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.891, confidence 0.86, 2838 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 14536 ms, $0.000008 provider)
+fence-panel-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.991, confidence 0.99, 9010 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 13191 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.891, confidence 0.86, 13485 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 9372 ms, $0.000008 provider)
+fence-panel-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.991, confidence 0.99, 25470 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 3416 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.891, confidence 0.86, 11708 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 25091 ms, $0.000008 provider)
+fence-panel-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.978, confidence 0.97, 3329 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 38792 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.954, confidence 0.94, 24944 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.985, confidence 0.98, 2960 ms, $0.000008 provider)
+fence-panel-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.978, confidence 0.97, 27444 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 22450 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.954, confidence 0.94, 2648 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.985, confidence 0.98, 25142 ms, $0.000008 provider)
+fence-panel-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.978, confidence 0.97, 7371 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 9748 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.954, confidence 0.94, 10035 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.985, confidence 0.98, 8857 ms, $0.000008 provider)
+fence-panel-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 13279 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 3478 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 11393 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 22198 ms, $0.000008 provider)
+garage-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1349 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 16612 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 12219 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 16479 ms, $0.000008 provider)
+garage-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 19560 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 12677 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 16968 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 15771 ms, $0.000008 provider)
+garage-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 40914 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 14097 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.985, confidence 0.98, 27130 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 11089 ms, $0.000008 provider)
+garage-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 9338 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 14526 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.985, confidence 0.98, 27464 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 25117 ms, $0.000008 provider)
+garage-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 71621 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 3918 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.985, confidence 0.98, 9378 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 15580 ms, $0.000008 provider)
+garage-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 4188 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 21757 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 26262 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 4416 ms, $0.000008 provider)
+lantern-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 31452 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 11456 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 10632 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 7345 ms, $0.000008 provider)
+lantern-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 7408 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 39008 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 2263 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 3029 ms, $0.000008 provider)
+lantern-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 14837 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 13855 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 3165 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 33215 ms, $0.000008 provider)
+lantern-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 18600 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 3189 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 9751 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 28102 ms, $0.000008 provider)
+lantern-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 3412 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 31315 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 6704 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 10014 ms, $0.000008 provider)
+lantern-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 7849 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 9472 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 23335 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.963, confidence 0.95, 3124 ms, $0.000008 provider)
+wheelbarrow-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 16478 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 17440 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 3469 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.963, confidence 0.95, 26494 ms, $0.000008 provider)
+wheelbarrow-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 18780 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 15150 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 10497 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.963, confidence 0.95, 36089 ms, $0.000008 provider)
+wheelbarrow-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 3416 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 9855 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.973, confidence 0.97, 19959 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.956, confidence 0.95, 10618 ms, $0.000008 provider)
+wheelbarrow-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 35815 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 12306 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.973, confidence 0.97, 11993 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.956, confidence 0.95, 2072 ms, $0.000008 provider)
+wheelbarrow-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 12811 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 11907 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.973, confidence 0.97, 2171 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.956, confidence 0.95, 28798 ms, $0.000008 provider)
+wheelbarrow-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 12578 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.971, confidence 0.96, 2497 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 14737 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 21583 ms, $0.000008 provider)
+mailbox-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 2042 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.971, confidence 0.96, 32262 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 12238 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 13985 ms, $0.000008 provider)
+mailbox-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 9681 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.971, confidence 0.96, 5332 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 893 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 1125 ms, $0.000008 provider)
+mailbox-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1066 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 945 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 963 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.977, confidence 0.97, 831 ms, $0.000008 provider)
+mailbox-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1072 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 895 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 937 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.977, confidence 0.97, 1081 ms, $0.000008 provider)
+mailbox-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1006 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 985 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1002 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.977, confidence 0.97, 1066 ms, $0.000008 provider)
+mailbox-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 887 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 1012 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 916 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: other (value 0.569, confidence 0.46, 871 ms, $0.000008 provider)
+fox-a #1: the back view shows another object beside the subject, or something that is not the subject at all besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 955 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 1034 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 975 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: other (value 0.569, confidence 0.46, 1044 ms, $0.000008 provider)
+fox-a #2: the back view shows another object beside the subject, or something that is not the subject at all besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 984 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 1041 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.986, confidence 0.98, 1081 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: other (value 0.569, confidence 0.46, 1008 ms, $0.000008 provider)
+fox-a #3: the back view shows another object beside the subject, or something that is not the subject at all besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1145 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1146 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 975 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.731, confidence 0.66, 984 ms, $0.000008 provider)
+fox-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1022 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1137 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1190 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.731, confidence 0.66, 1038 ms, $0.000008 provider)
+fox-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1041 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1046 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1057 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.731, confidence 0.66, 1236 ms, $0.000008 provider)
+fox-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1049 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1280 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1148 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 1.00, 1068 ms, $0.000008 provider)
+owl-a #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1055 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1323 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1045 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 1.00, 992 ms, $0.000008 provider)
+owl-a #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1039 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1020 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1110 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 1.00, 1116 ms, $0.000008 provider)
+owl-a #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 0.99, 1033 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1002 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1019 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1097 ms, $0.000008 provider)
+owl-b #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 0.99, 997 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1160 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1040 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1037 ms, $0.000008 provider)
+owl-b #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 0.99, 1034 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1005 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1101 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1068 ms, $0.000008 provider)
+owl-b #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.963, confidence 0.95, 948 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.965, confidence 0.96, 1120 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.970, confidence 0.96, 1088 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.825, confidence 0.78, 1086 ms, $0.000008 provider)
+bowl-a-animal #1: the front view shows an animal that is not the subject besides bowl; the three-quarter view shows an animal that is not the subject besides bowl; the side view shows an animal that is not the subject besides bowl; the back view shows an animal that is not the subject besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.963, confidence 0.95, 1053 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.965, confidence 0.96, 1186 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.970, confidence 0.96, 1076 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.825, confidence 0.78, 1126 ms, $0.000008 provider)
+bowl-a-animal #2: the front view shows an animal that is not the subject besides bowl; the three-quarter view shows an animal that is not the subject besides bowl; the side view shows an animal that is not the subject besides bowl; the back view shows an animal that is not the subject besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.963, confidence 0.95, 1020 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.965, confidence 0.96, 1103 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.970, confidence 0.96, 1030 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.825, confidence 0.78, 941 ms, $0.000008 provider)
+bowl-a-animal #3: the front view shows an animal that is not the subject besides bowl; the three-quarter view shows an animal that is not the subject besides bowl; the side view shows an animal that is not the subject besides bowl; the back view shows an animal that is not the subject besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.990, confidence 0.99, 1119 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.993, confidence 0.99, 1247 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.992, confidence 0.99, 1163 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.986, confidence 0.98, 1101 ms, $0.000008 provider)
+wheelbarrow-b-animal #1: the front view shows an animal that is not the subject besides wheelbarrow; the three-quarter view shows an animal that is not the subject besides wheelbarrow; the side view shows an animal that is not the subject besides wheelbarrow; the back view shows an animal that is not the subject besides wheelbarrow
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.990, confidence 0.99, 1211 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.993, confidence 0.99, 1084 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.992, confidence 0.99, 1001 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.986, confidence 0.98, 1134 ms, $0.000008 provider)
+wheelbarrow-b-animal #2: the front view shows an animal that is not the subject besides wheelbarrow; the three-quarter view shows an animal that is not the subject besides wheelbarrow; the side view shows an animal that is not the subject besides wheelbarrow; the back view shows an animal that is not the subject besides wheelbarrow
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.990, confidence 0.99, 1223 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.993, confidence 0.99, 1018 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.992, confidence 0.99, 1182 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.986, confidence 0.98, 1095 ms, $0.000008 provider)
+wheelbarrow-b-animal #3: the front view shows an animal that is not the subject besides wheelbarrow; the three-quarter view shows an animal that is not the subject besides wheelbarrow; the side view shows an animal that is not the subject besides wheelbarrow; the back view shows an animal that is not the subject besides wheelbarrow
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1068 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 969 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.996, confidence 0.99, 1034 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1086 ms, $0.000008 provider)
+owl-a-animal #1: the front view shows an animal that is not the subject besides owl; the three-quarter view shows an animal that is not the subject besides owl; the side view shows an animal that is not the subject besides owl; the back view shows an animal that is not the subject besides owl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1062 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1181 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.996, confidence 0.99, 1008 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1102 ms, $0.000008 provider)
+owl-a-animal #2: the front view shows an animal that is not the subject besides owl; the three-quarter view shows an animal that is not the subject besides owl; the side view shows an animal that is not the subject besides owl; the back view shows an animal that is not the subject besides owl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1155 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1146 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.996, confidence 0.99, 1204 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1078 ms, $0.000008 provider)
+owl-a-animal #3: the front view shows an animal that is not the subject besides owl; the three-quarter view shows an animal that is not the subject besides owl; the side view shows an animal that is not the subject besides owl; the back view shows an animal that is not the subject besides owl
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.980, confidence 0.97, 1182 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.984, confidence 0.98, 1380 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.972, confidence 0.96, 1118 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.960, confidence 0.95, 1136 ms, $0.000008 provider)
+mailbox-b-person #1: the front view shows a person, or part of one besides mailbox; the three-quarter view shows a person, or part of one besides mailbox; the side view shows a person, or part of one besides mailbox; the back view shows a person, or part of one besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.980, confidence 0.97, 1185 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.984, confidence 0.98, 1428 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.972, confidence 0.96, 1045 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.960, confidence 0.95, 1206 ms, $0.000008 provider)
+mailbox-b-person #2: the front view shows a person, or part of one besides mailbox; the three-quarter view shows a person, or part of one besides mailbox; the side view shows a person, or part of one besides mailbox; the back view shows a person, or part of one besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.980, confidence 0.97, 980 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.984, confidence 0.98, 1158 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.972, confidence 0.96, 1307 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.960, confidence 0.95, 1224 ms, $0.000008 provider)
+mailbox-b-person #3: the front view shows a person, or part of one besides mailbox; the three-quarter view shows a person, or part of one besides mailbox; the side view shows a person, or part of one besides mailbox; the back view shows a person, or part of one besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.995, confidence 0.99, 1109 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.994, confidence 0.99, 982 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.995, confidence 0.99, 1025 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.991, confidence 0.99, 1101 ms, $0.000008 provider)
+lantern-a-person #1: the front view shows a person, or part of one besides lantern; the three-quarter view shows a person, or part of one besides lantern; the side view shows a person, or part of one besides lantern; the back view shows a person, or part of one besides lantern
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.995, confidence 0.99, 1153 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.994, confidence 0.99, 1145 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.995, confidence 0.99, 1142 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.991, confidence 0.99, 967 ms, $0.000008 provider)
+lantern-a-person #2: the front view shows a person, or part of one besides lantern; the three-quarter view shows a person, or part of one besides lantern; the side view shows a person, or part of one besides lantern; the back view shows a person, or part of one besides lantern
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.995, confidence 0.99, 1025 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.994, confidence 0.99, 907 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.995, confidence 0.99, 1166 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.991, confidence 0.99, 1011 ms, $0.000008 provider)
+lantern-a-person #3: the front view shows a person, or part of one besides lantern; the three-quarter view shows a person, or part of one besides lantern; the side view shows a person, or part of one besides lantern; the back view shows a person, or part of one besides lantern
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.989, confidence 0.99, 1177 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1057 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.986, confidence 0.98, 1364 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.985, confidence 0.98, 1265 ms, $0.000008 provider)
+garage-b-scene #1: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.989, confidence 0.99, 1166 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1627 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.986, confidence 0.98, 1480 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.985, confidence 0.98, 1273 ms, $0.000008 provider)
+garage-b-scene #2: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.989, confidence 0.99, 1301 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1079 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.986, confidence 0.98, 1233 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.985, confidence 0.98, 1263 ms, $0.000008 provider)
+garage-b-scene #3: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides garage
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.989, confidence 0.99, 1039 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.978, confidence 0.97, 1185 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1195 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.983, confidence 0.98, 1129 ms, $0.000008 provider)
+fence-panel-a-scene #1: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.989, confidence 0.99, 993 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.978, confidence 0.97, 1283 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1070 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.983, confidence 0.98, 1211 ms, $0.000008 provider)
+fence-panel-a-scene #2: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.989, confidence 0.99, 1061 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.978, confidence 0.97, 1238 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1106 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.983, confidence 0.98, 1107 ms, $0.000008 provider)
+fence-panel-a-scene #3: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.993, confidence 0.99, 1187 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1175 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1215 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1235 ms, $0.000008 provider)
+fox-b-scene #1: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.993, confidence 0.99, 1300 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1286 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1234 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1149 ms, $0.000008 provider)
+fox-b-scene #2: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.993, confidence 0.99, 1238 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1260 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1195 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1157 ms, $0.000008 provider)
+fox-b-scene #3: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 906 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.994, confidence 0.99, 1014 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 988 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1042 ms, $0.000008 provider)
+bowl-b+raccoon-4 #1: the front view shows an animal that is not the subject besides bowl; the three-quarter view shows an animal that is not the subject besides bowl; the side view shows an animal that is not the subject besides bowl; the back view shows an animal that is not the subject besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 990 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.994, confidence 0.99, 925 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1030 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1132 ms, $0.000008 provider)
+bowl-b+raccoon-4 #2: the front view shows an animal that is not the subject besides bowl; the three-quarter view shows an animal that is not the subject besides bowl; the side view shows an animal that is not the subject besides bowl; the back view shows an animal that is not the subject besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 916 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.994, confidence 0.99, 1146 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 1089 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.991, confidence 0.99, 966 ms, $0.000008 provider)
+bowl-b+raccoon-4 #3: the front view shows an animal that is not the subject besides bowl; the three-quarter view shows an animal that is not the subject besides bowl; the side view shows an animal that is not the subject besides bowl; the back view shows an animal that is not the subject besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 819 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 960 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1169 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.993, confidence 0.99, 994 ms, $0.000008 provider)
+garage-a+cat-1 #1: the back view shows an animal that is not the subject besides garage
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1016 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 1086 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1063 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.993, confidence 0.99, 1099 ms, $0.000008 provider)
+garage-a+cat-1 #2: the back view shows an animal that is not the subject besides garage
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1215 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.992, confidence 0.99, 1022 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1119 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.993, confidence 0.99, 1013 ms, $0.000008 provider)
+garage-a+cat-1 #3: the back view shows an animal that is not the subject besides garage
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1035 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 1322 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.994, confidence 0.99, 994 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 1012 ms, $0.000008 provider)
+lantern-b+raccoon-1 #1: the side view shows an animal that is not the subject besides lantern
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1234 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 1004 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.994, confidence 0.99, 985 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 1086 ms, $0.000008 provider)
+lantern-b+raccoon-1 #2: the side view shows an animal that is not the subject besides lantern
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1101 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.969, confidence 0.96, 1178 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.994, confidence 0.99, 1056 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 985 ms, $0.000008 provider)
+lantern-b+raccoon-1 #3: the side view shows an animal that is not the subject besides lantern
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 539 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1048 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.998, confidence 1.00, 1126 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.976, confidence 0.97, 1104 ms, $0.000008 provider)
+fox-a+cat-4 #1: the front view shows an animal that is not the subject besides fox; the three-quarter view shows an animal that is not the subject besides fox; the side view shows an animal that is not the subject besides fox; the back view shows an animal that is not the subject besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1286 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 950 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.998, confidence 1.00, 961 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.976, confidence 0.97, 953 ms, $0.000008 provider)
+fox-a+cat-4 #2: the front view shows an animal that is not the subject besides fox; the three-quarter view shows an animal that is not the subject besides fox; the side view shows an animal that is not the subject besides fox; the back view shows an animal that is not the subject besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 1059 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.997, confidence 1.00, 971 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.998, confidence 1.00, 1157 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.976, confidence 0.97, 9794 ms, $0.000008 provider)
+fox-a+cat-4 #3: the front view shows an animal that is not the subject besides fox; the three-quarter view shows an animal that is not the subject besides fox; the side view shows an animal that is not the subject besides fox; the back view shows an animal that is not the subject besides fox
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.992, confidence 0.99, 802 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.990, confidence 0.99, 1039 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.983, confidence 0.98, 1000 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.987, confidence 0.98, 1024 ms, $0.000008 provider)
+mailbox-a+gardener-4 #1: the front view shows a person, or part of one besides mailbox; the three-quarter view shows a person, or part of one besides mailbox; the side view shows a person, or part of one besides mailbox; the back view shows a person, or part of one besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.992, confidence 0.99, 1078 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.990, confidence 0.99, 1073 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.983, confidence 0.98, 1087 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.987, confidence 0.98, 1061 ms, $0.000008 provider)
+mailbox-a+gardener-4 #2: the front view shows a person, or part of one besides mailbox; the three-quarter view shows a person, or part of one besides mailbox; the side view shows a person, or part of one besides mailbox; the back view shows a person, or part of one besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.992, confidence 0.99, 1048 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.990, confidence 0.99, 954 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.983, confidence 0.98, 2539 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.987, confidence 0.98, 983 ms, $0.000008 provider)
+mailbox-a+gardener-4 #3: the front view shows a person, or part of one besides mailbox; the three-quarter view shows a person, or part of one besides mailbox; the side view shows a person, or part of one besides mailbox; the back view shows a person, or part of one besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 927 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.990, confidence 0.99, 1085 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1067 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.963, confidence 0.95, 1151 ms, $0.000008 provider)
+wheelbarrow-a+gardener-1 #1: the three-quarter view shows a person, or part of one besides wheelbarrow
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 904 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.990, confidence 0.99, 951 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 2187 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.963, confidence 0.95, 1111 ms, $0.000008 provider)
+wheelbarrow-a+gardener-1 #2: the three-quarter view shows a person, or part of one besides wheelbarrow
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 1421 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.990, confidence 0.99, 1040 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1223 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.963, confidence 0.95, 1139 ms, $0.000008 provider)
+wheelbarrow-a+gardener-1 #3: the three-quarter view shows a person, or part of one besides wheelbarrow
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 0.99, 993 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1057 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1066 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.988, confidence 0.98, 1145 ms, $0.000008 provider)
+owl-b+gardener-1 #1: the back view shows a person, or part of one besides owl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 0.99, 1053 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1127 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 946 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.988, confidence 0.98, 1065 ms, $0.000008 provider)
+owl-b+gardener-1 #2: the back view shows a person, or part of one besides owl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.996, confidence 0.99, 1048 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1038 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1221 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.988, confidence 0.98, 1329 ms, $0.000008 provider)
+owl-b+gardener-1 #3: the back view shows a person, or part of one besides owl
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.970, confidence 0.96, 901 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.980, confidence 0.98, 1466 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.988, confidence 0.99, 1245 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.971, confidence 0.96, 1256 ms, $0.000008 provider)
+fence-panel-b+lawn-4 #1: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.970, confidence 0.96, 1237 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.980, confidence 0.98, 1269 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.988, confidence 0.99, 1129 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.971, confidence 0.96, 1525 ms, $0.000008 provider)
+fence-panel-b+lawn-4 #2: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.970, confidence 0.96, 1328 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.980, confidence 0.98, 1220 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.988, confidence 0.99, 1256 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.971, confidence 0.96, 1346 ms, $0.000008 provider)
+fence-panel-b+lawn-4 #3: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides fence-panel
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.973, confidence 0.97, 1012 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.969, confidence 0.96, 1127 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.970, confidence 0.96, 1124 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.976, confidence 0.97, 1154 ms, $0.000008 provider)
+bowl-a+kitchen-4 #1: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.973, confidence 0.97, 1232 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.969, confidence 0.96, 1322 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.970, confidence 0.96, 1188 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.976, confidence 0.97, 1089 ms, $0.000008 provider)
+bowl-a+kitchen-4 #2: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.973, confidence 0.97, 1152 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.969, confidence 0.96, 1278 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.970, confidence 0.96, 1113 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.976, confidence 0.97, 1352 ms, $0.000008 provider)
+bowl-a+kitchen-4 #3: the front view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl; the back view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides bowl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1095 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 1025 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 938 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.977, confidence 0.97, 1093 ms, $0.000008 provider)
+mailbox-b+lawn-1 #1: the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1107 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 1006 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1260 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.977, confidence 0.97, 1158 ms, $0.000008 provider)
+mailbox-b+lawn-1 #2: the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1287 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.979, confidence 0.97, 1072 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.992, confidence 0.99, 1065 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.977, confidence 0.97, 1208 ms, $0.000008 provider)
+mailbox-b+lawn-1 #3: the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides mailbox
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.997, confidence 1.00, 887 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1018 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1041 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1027 ms, $0.000008 provider)
+rabbit #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.997, confidence 1.00, 960 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 899 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1113 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 1179 ms, $0.000008 provider)
+rabbit #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.997, confidence 1.00, 1071 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1065 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1153 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.993, confidence 0.99, 951 ms, $0.000008 provider)
+rabbit #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1308 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1053 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 1166 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.970, confidence 0.96, 1085 ms, $0.000008 provider)
+armchair #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1034 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1103 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 992 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.970, confidence 0.96, 1016 ms, $0.000008 provider)
+armchair #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 914 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1034 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 1076 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.970, confidence 0.96, 1058 ms, $0.000008 provider)
+armchair #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 977 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 948 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 1108 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1247 ms, $0.000008 provider)
+steel-bowl #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1058 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1102 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 1103 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1071 ms, $0.000008 provider)
+steel-bowl #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1137 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1019 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.981, confidence 0.98, 965 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1213 ms, $0.000008 provider)
+steel-bowl #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1297 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1387 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 947 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1022 ms, $0.000008 provider)
+easel-sign #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 966 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1342 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 1153 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1128 ms, $0.000008 provider)
+easel-sign #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1007 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1104 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 1019 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1075 ms, $0.000008 provider)
+easel-sign #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 973 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 862 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.978, confidence 0.97, 872 ms, $0.000008 provider)
+garden-gate #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 933 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 957 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.978, confidence 0.97, 993 ms, $0.000008 provider)
+garden-gate #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 1128 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1025 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.978, confidence 0.97, 1029 ms, $0.000008 provider)
+garden-gate #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1108 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.853, confidence 0.82, 953 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1019 ms, $0.000008 provider)
+shop-sign #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1174 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.853, confidence 0.82, 1122 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1590 ms, $0.000008 provider)
+shop-sign #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1358 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.853, confidence 0.82, 1683 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1047 ms, $0.000008 provider)
+shop-sign #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1416 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 1406 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.962, confidence 0.95, 1386 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.945, confidence 0.93, 1084 ms, $0.000008 provider)
+grill-counter #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1004 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 1122 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.962, confidence 0.95, 1037 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.945, confidence 0.93, 1097 ms, $0.000008 provider)
+grill-counter #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1081 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.983, confidence 0.98, 967 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.962, confidence 0.95, 946 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.945, confidence 0.93, 1026 ms, $0.000008 provider)
+grill-counter #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1161 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 1236 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1163 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.958, confidence 0.95, 1552 ms, $0.000008 provider)
+stairs #1: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1125 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 1167 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1259 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.958, confidence 0.95, 1216 ms, $0.000008 provider)
+stairs #2: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1164 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 1249 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1039 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.958, confidence 0.95, 1165 ms, $0.000008 provider)
+stairs #3: alone
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.997, confidence 1.00, 1086 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1130 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1029 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.996, confidence 0.99, 946 ms, $0.000008 provider)
+rabbit+cat-1 #1: the back view shows an animal that is not the subject besides rabbit
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.997, confidence 1.00, 1108 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 996 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1014 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.996, confidence 0.99, 1050 ms, $0.000008 provider)
+rabbit+cat-1 #2: the back view shows an animal that is not the subject besides rabbit
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.997, confidence 1.00, 982 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.995, confidence 0.99, 1107 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 995 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.996, confidence 0.99, 1073 ms, $0.000008 provider)
+rabbit+cat-1 #3: the back view shows an animal that is not the subject besides rabbit
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1046 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1200 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 1172 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.991, confidence 0.99, 1026 ms, $0.000008 provider)
+armchair+gardener-1 #1: the back view shows a person, or part of one besides armchair
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1161 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1045 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 1093 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.991, confidence 0.99, 965 ms, $0.000008 provider)
+armchair+gardener-1 #2: the back view shows a person, or part of one besides armchair
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.984, confidence 0.98, 1070 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1110 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.98, 1017 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.991, confidence 0.99, 1205 ms, $0.000008 provider)
+armchair+gardener-1 #3: the back view shows a person, or part of one besides armchair
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1098 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1116 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.995, confidence 0.99, 1210 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1039 ms, $0.000008 provider)
+steel-bowl+raccoon-1 #1: the side view shows an animal that is not the subject besides steel-bowl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1188 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1154 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.995, confidence 0.99, 1339 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1005 ms, $0.000008 provider)
+steel-bowl+raccoon-1 #2: the side view shows an animal that is not the subject besides steel-bowl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.990, confidence 0.99, 1022 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.982, confidence 0.98, 1156 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.995, confidence 0.99, 972 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1032 ms, $0.000008 provider)
+steel-bowl+raccoon-1 #3: the side view shows an animal that is not the subject besides steel-bowl
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1126 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1204 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.920, confidence 0.90, 1177 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1084 ms, $0.000008 provider)
+easel-sign+kitchen-1 #1: the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides easel-sign
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1291 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1068 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.920, confidence 0.90, 1355 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1185 ms, $0.000008 provider)
+easel-sign+kitchen-1 #2: the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides easel-sign
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1158 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.968, confidence 0.96, 1076 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.920, confidence 0.90, 1060 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.987, confidence 0.98, 1123 ms, $0.000008 provider)
+easel-sign+kitchen-1 #3: the side view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides easel-sign
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 865 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 991 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.987, confidence 0.98, 969 ms, $0.000008 provider)
+garden-gate+gardener-1 #1: the back view shows a person, or part of one besides garden-gate
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 963 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 931 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.987, confidence 0.98, 1045 ms, $0.000008 provider)
+garden-gate+gardener-1 #2: the back view shows a person, or part of one besides garden-gate
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.99, 1079 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 963 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: person (value 0.987, confidence 0.98, 912 ms, $0.000008 provider)
+garden-gate+gardener-1 #3: the back view shows a person, or part of one besides garden-gate
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 923 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.989, confidence 0.99, 945 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1098 ms, $0.000008 provider)
+shop-sign+raccoon-1 #1: the three-quarter view shows an animal that is not the subject besides shop-sign
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1242 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.989, confidence 0.99, 1147 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1163 ms, $0.000008 provider)
+shop-sign+raccoon-1 #2: the three-quarter view shows an animal that is not the subject besides shop-sign
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.989, confidence 0.99, 1120 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.989, confidence 0.99, 1033 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.975, confidence 0.97, 1218 ms, $0.000008 provider)
+shop-sign+raccoon-1 #3: the three-quarter view shows an animal that is not the subject besides shop-sign
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1021 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1128 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.962, confidence 0.95, 1094 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.945, confidence 0.93, 1073 ms, $0.000008 provider)
+grill-counter+lawn-1 #1: the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides grill-counter
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1118 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1309 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.962, confidence 0.95, 1173 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.945, confidence 0.93, 1017 ms, $0.000008 provider)
+grill-counter+lawn-1 #2: the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides grill-counter
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.988, confidence 0.98, 1151 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: scene (value 0.994, confidence 0.99, 1369 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.962, confidence 0.95, 1194 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.945, confidence 0.93, 1101 ms, $0.000008 provider)
+grill-counter+lawn-1 #3: the three-quarter view shows scenery around the subject: ground, a floor, sky, plants, walls or other surroundings besides grill-counter
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 955 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 992 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.992, confidence 0.99, 1112 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.958, confidence 0.95, 1098 ms, $0.000008 provider)
+stairs+cat-1 #1: the side view shows an animal that is not the subject besides stairs
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1141 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 1161 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.992, confidence 0.99, 1389 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.958, confidence 0.95, 1049 ms, $0.000008 provider)
+stairs+cat-1 #2: the side view shows an animal that is not the subject besides stairs
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.980, confidence 0.97, 1255 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.972, confidence 0.97, 964 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: animal (value 0.992, confidence 0.99, 537 ms, $0.000008 provider)
+turnaround-subject perplexity/pplx-decider-v1.2: alone (value 0.958, confidence 0.95, 504 ms, $0.000008 provider)
+stairs+cat-1 #3: the side view shows an animal that is not the subject besides stairs
+{
+  "checkId": "turnaround:not-subject",
+  "version": "2",
+  "model": "perplexity/pplx-decider-v1.2",
+  "cases": 50,
+  "passCases": 24,
+  "failCases": 26,
+  "falsePasses": 0,
+  "falseFails": 1,
+  "repeats": 3,
+  "agreement": 1,
+  "measuredAt": "2026-12-09T23:02:11.087Z",
+  "measuredBy": "scripts/turnaround-subject-set.ts",
+  "labelledSetSha256": "1b710258e5cb58a799d170d0227234937e49a56ee4ca4119ad864e79401aaa39"
+}
+sources drawn on openai/gpt-image-2, in bench/nano-banana-3/turnaround-default
+qualifies: true; budget left: $14.9942

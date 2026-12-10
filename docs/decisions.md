@@ -1021,13 +1021,13 @@ Image-to-video models keep a character's identity across motion better than imag
 
 The bible's `styleReferences` are positive anchors, or library assets marked `own` or `licensed` ([style-references.md](style-references.md)). They are sent with each new-image call, beside the subject's own references. The route's `styleReferences` count caps them: 4 on the default `still` and `sheet` routes.
 
-**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json`. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
+**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` at commit 7126e01; #867 replaced it. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
 
 ## Filling a direction set: measured live (#820)
 
 `fill-facings` fills the facings a character lacks: it mirrors by default and generates the rest. A locked character's one-sided features are judged for handedness, and `animation-qa --action` compares the directions ([animation.md](animation.md#filling-a-direction-set)).
 
-**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json`): two made-up characters with two one-sided features each, filled on four and on eight directions.
+**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json` at commit 847d7ab; #867 replaced it): two made-up characters with two one-sided features each, filled on four and on eight directions.
 
 - **The cross-direction checks catch real differences.** `direction-frame-size` named a direction that lost figures in 7 of 8 fills, and `direction-footprint` named off-centre directions.
 - **Ask for six frames.** Asking for four made the sheet model draw a fifth figure on most sheets. Six fill the sheet route's 3 × 2 grid.
@@ -1038,3 +1038,22 @@ The bible's `styleReferences` are positive anchors, or library assets marked `ow
 - **The decision does not say the expected side.** It asks which side of the character's own body the feature is on, or that the frame does not show it.
 - **It does not qualify.** The labelled set is in `bench/handedness/`: 72 cases, 3 repeats on `perplexity/pplx-decider-v1.2`. The decision passed 9 of 36 wrong-sided cases and failed 9 of 36 right-sided ones, against bars of 5% and 10%. So `handedness` stays advisory. A character with one-sided features is filled with `generateFacings` and a look at each direction.
 - **Re-measure** when the route's model or question changes: `node scripts/handedness-set.ts measure` reuses the committed images and labels.
+
+## Nano Banana 3 against the default image routes (#867, 2026-12-09)
+
+Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. Contact sheets: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png), [`edit.png`](../bench/nano-banana-3/edit.png). [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its committed results file (`calls.json`, `results*.json`) and states its cost basis.
+
+Per check, each arm's model, candidates passed, cost per passing candidate and mean time per call:
+
+- **`still`, `pixel-grid` after `regrid` at 64 px:** default `openai/gpt-image-2` 7 of 10, $0.0109, 19.0 s; `google/gemini-nano-banana-3` 6 of 10, $0.0669, 32.2 s.
+- **`still`, style check ≥ 0.7:** default `openai/gpt-image-2` 18 of 32, $0.0942, 47.2 s; `google/gemini-nano-banana-3` 12 of 32, $0.1761, 52.5 s.
+- **`sheet`, imported with its strip passing `animation-qa`:** default `openai/gpt-image-2` 26 of 32, $0.0485, 22.4 s; `google/gemini-nano-banana-3` 21 of 32, $0.1560, 38.7 s.
+- **`edit`, `pixel-grid` after `regrid` at 64 px:** default `bfl/flux-kontext-pro` 8 of 10, $0.0500, 27.9 s; `google/gemini-nano-banana-3` 7 of 10, $0.0737, 34.9 s.
+
+**#864's rule, applied as a recommendation only:** a default switches only where Nano Banana 3 passes at least as often; quality decides, cost breaks a tie.
+
+- **`still`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often on both checks, at 2–6 times the cost per pass.
+- **`sheet`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often, at 3 times the cost per pass.
+- **`edit`:** keep `bfl/flux-kontext-pro`. Nano Banana 3 passed less often, so it does not win, seeds or not.
+
+`lookdev` was not measured: it is out of #867's scope, and no #866 script covers it.
