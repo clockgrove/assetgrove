@@ -1,6 +1,6 @@
 Must fail: test/prompt-policy-band.test.ts
 --- a/src/policy/model.ts
 +++ b/src/policy/model.ts
-@@ -226 +226 @@
+@@ -225 +225 @@
 -    probability >= cut.refuseAt ? "refuse" : probability >= cut.confirmAt ? "confirm" : "allow";
 +    probability >= cut.refuseAt ? "refuse" : probability > cut.confirmAt ? "confirm" : "allow";

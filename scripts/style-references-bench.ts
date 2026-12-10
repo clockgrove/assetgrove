@@ -19,6 +19,11 @@
  *   `results-<model as a slug>.json` beside it. Each score records its model, and each arm the
  *   stage runs' spend and wall-clock time.
  *
+ * - `--subjects <id,id>` stages only those subjects of the kind (the bible still lists them all);
+ *   `--results <path>` merges into that file instead; `--keep <dir>` copies every counted candidate
+ *   (`<kind>-<arm>-<subject>-c<n>.png`) and each run's contact sheet (`...-contact.png`) there.
+ *   Each arm's summary has a `perSubject` count, printed one line per subject at the end.
+ *
  * The images stay in the work directory (`--work <dir>`, default `<tmpdir>/assetgrove-style-references`);
  * only their hashes and the scores are committed.
  *
@@ -26,7 +31,7 @@
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
  */
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,11 +50,17 @@ import { realBudget } from "../test/real/budget.ts";
 import { armRoutes, armSuffix, takeModel } from "./sample-model.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { model: MODEL, args: ARGS } = takeModel(process.argv.slice(2));
-const RESULTS = join(ROOT, `bench/style-references/results${armSuffix(MODEL)}.json`);
+const { model: MODEL, args: ARGS0 } = takeModel(process.argv.slice(2));
+const OPTIONS = ["--work", "--keep", "--subjects", "--results"];
+const { values: OPTION, args: ARGS } = takeOptions(ARGS0);
+const RESULTS =
+  OPTION["--results"] ?? join(ROOT, `bench/style-references/results${armSuffix(MODEL)}.json`);
 const CANDIDATES = 4;
 const PASS_SCORE = 0.7;
-const BUDGET_USD = 5;
+/** Gateway key-budget: Nano Banana 3's still is forecast near $0.53 a call (#869), 4 candidates x 12 stages. */
+const BUDGET_USD = 12;
+/** One stage's cap: 4 candidates at that forecast, with headroom. */
+const STAGE_CAP_USD = 3.5;
 /** gpt-image-2's cost per 1024 px image is about $0.024 (#638); reserve a little above it. */
 const IMAGE_ESTIMATE_USD = 0.06;
 const CELL = 512;
@@ -86,14 +97,28 @@ const SUBJECTS: Record<"character" | "prop", Array<{ id: string; description: st
   prop: [
     { id: "lantern", description: "a small hanging lantern with a metal frame" },
     { id: "bucket", description: "a wooden bucket with a rope handle" },
+    { id: "bottle", description: "a tall glass bottle with a cork stopper" },
+    { id: "anvil", description: "a heavy iron anvil on a wooden block" },
   ],
 };
 
+/** Splits the value-taking options out of `argv`, leaving the positional words. */
+function takeOptions(argv: readonly string[]): {
+  values: Record<string, string | undefined>;
+  args: string[];
+} {
+  const values: Record<string, string | undefined> = {};
+  const args: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const word = argv[i]!;
+    if (OPTIONS.includes(word) && argv[i + 1] !== undefined) values[word] = argv[++i];
+    else args.push(word);
+  }
+  return { values, args };
+}
+
 function workDir(): string {
-  const i = process.argv.indexOf("--work");
-  return i > 0 && process.argv[i + 1]
-    ? process.argv[i + 1]!
-    : join(tmpdir(), "assetgrove-style-references");
+  return OPTION["--work"] ?? join(tmpdir(), "assetgrove-style-references");
 }
 
 function budgetFor() {
@@ -209,7 +234,41 @@ interface Score {
 
 async function measure(kind: "character" | "prop"): Promise<void> {
   const dir = workDir();
-  const subjects = SUBJECTS[kind];
+  const all = SUBJECTS[kind];
+  const only = OPTION["--subjects"]?.split(",");
+  const unknown = only?.find((id) => !all.some((s) => s.id === id));
+  if (unknown !== undefined) {
+    console.error(`unknown ${kind} subject: ${unknown}`);
+    process.exit(2);
+  }
+  const subjects = only ? all.filter((s) => only.includes(s.id)) : all;
+  const results = existsSync(RESULTS)
+    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
+    : {};
+  // A `--subjects` run keeps the kind's other subjects from the results it merges into, so one
+  // kind can be measured in parts that each fit the real checks' run cap.
+  type Prior = { subjects: string[]; styleSent: Record<string, string[]> } & Record<
+    string,
+    { scores: Score[]; stageUsd: number; ms: number; perSubject?: Record<string, Partial<Spent>> }
+  >;
+  const prior = only ? (results[kind] as Prior | undefined) : undefined;
+  // Refused before any spend: a re-run subject's earlier spend and time must be known to replace.
+  for (const arm of ["without", "with"])
+    for (const s of subjects) {
+      const share = prior?.[arm]?.perSubject?.[s.id];
+      if (
+        prior?.[arm] &&
+        prior.subjects.includes(s.id) &&
+        (share?.stageUsd === undefined || share.ms === undefined)
+      ) {
+        console.error(
+          `${kind} ${arm} ${s.id}: ${RESULTS} has no per-subject spend for a subject run again; measure the kind's every subject in this run`,
+        );
+        process.exit(2);
+      }
+    }
+  const keep = OPTION["--keep"];
+  if (keep) await mkdir(keep, { recursive: true });
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
   const routes = armRoutes(MODEL, ["still"], baseRoutes);
@@ -219,14 +278,19 @@ async function measure(kind: "character" | "prop"): Promise<void> {
   const profile = sampleProfile({ frames: { width: 256, height: 256, maxEdge: 512 } });
   const arms: Record<string, Score[]> = {};
   const styleSent: Record<string, string[]> = {};
-  /** Each arm's stage runs: what they spent and their wall-clock time. */
-  const spent: Record<string, { stageUsd: number; ms: number }> = {};
+  /** Each arm's stage runs: what they spent and their wall-clock time, in all and per subject. */
+  type Spent = { stageUsd: number; ms: number };
+  const spent: Record<string, Spent> = {};
+  const spentBy: Record<string, Record<string, Spent>> = {};
+  /** `arm/subject` of each stage that made nothing: its earlier scores are kept, none merged. */
+  const empty = new Set<string>();
   for (const withStyle of [false, true]) {
     const arm = withStyle ? "with" : "without";
     arms[arm] = [];
     spent[arm] = { stageUsd: 0, ms: 0 };
+    spentBy[arm] = {};
     for (const subject of subjects) {
-      const bible = bibleOf(withStyle, subjects);
+      const bible = bibleOf(withStyle, all);
       const spec: AssetSpec = { kind: "still", assetId: subject.id, subject: subject.id };
       const choice = await chooseStyleReferences({
         bible,
@@ -254,7 +318,7 @@ async function measure(kind: "character" | "prop"): Promise<void> {
           runsDir: join(dir, "runs"),
           runId: `${kind}-${arm}-${subject.id}-${Date.now()}`,
           candidates: CANDIDATES,
-          capUsd: 1.5,
+          capUsd: STAGE_CAP_USD,
           stateDir: rb.settings.stateDir,
           ...(choice.references.length > 0 && {
             styleReferences: { operations: ["still"], references: choice.references },
@@ -262,14 +326,30 @@ async function measure(kind: "character" | "prop"): Promise<void> {
           log: (line) => console.log(line),
         }),
       );
+      const ms = Math.round(performance.now() - started);
       spent[arm]!.stageUsd += run.spentUsd;
-      spent[arm]!.ms += Math.round(performance.now() - started);
+      spent[arm]!.ms += ms;
       const made = [
         ...run.candidates.map((c) => ({ n: c.id, file: c.file })),
         ...(run.rejections ?? [])
           .filter((r) => r.file !== undefined)
           .map((r) => ({ n: r.id ?? String(r.candidate), file: r.file! })),
       ];
+      // A stage that made nothing (a refused provider) is not merged as 0 of 0; the subjects
+      // already judged are still written, and the run fails after.
+      if (made.length === 0) {
+        console.error(`${what}: the stage made no candidate`);
+        empty.add(`${arm}/${subject.id}`);
+        continue;
+      }
+      spentBy[arm]![subject.id] = { stageUsd: run.spentUsd, ms };
+      if (keep) {
+        const stem = `${kind}-${arm}-${subject.id}`;
+        for (const m of made)
+          await copyFile(join(runDir, m.file), join(keep, `${stem}-c${m.n.replace(/^c/, "")}.png`));
+        if (run.contactSheet !== undefined)
+          await copyFile(join(runDir, run.contactSheet), join(keep, `${stem}-contact.png`));
+      }
       const { caller } = rb.caller(gateway, made.length * 0.03, `${what} judge`, routes);
       await rb.cleared(`${what} judge`, async () => {
         for (const m of made) {
@@ -291,22 +371,51 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       });
     }
   }
+  const ran = new Set(subjects.map((s) => s.id));
+  for (const arm of Object.keys(arms)) {
+    const before = prior?.[arm];
+    if (before === undefined) continue;
+    const rerun = (id: string) => ran.has(id) && !empty.has(`${arm}/${id}`);
+    arms[arm] = [...before.scores.filter((x) => !rerun(x.subject)), ...arms[arm]!];
+    // A re-run subject's earlier spend and time are replaced, not added to (#886 review).
+    let { stageUsd, ms } = before;
+    for (const id of prior!.subjects) {
+      const share = before.perSubject?.[id];
+      const known = share?.stageUsd !== undefined && share.ms !== undefined;
+      if (rerun(id)) {
+        stageUsd -= share!.stageUsd!;
+        ms -= share!.ms!;
+      } else if (known) spentBy[arm]![id] = { stageUsd: share.stageUsd!, ms: share.ms! };
+    }
+    spent[arm]!.stageUsd += stageUsd;
+    spent[arm]!.ms += ms;
+  }
+  for (const [key, sent] of Object.entries(prior?.styleSent ?? {}))
+    if (!ran.has(key.split("/")[1]!)) styleSent[key] = sent;
+  const tally = (scores: Score[]) => ({
+    candidates: scores.length,
+    passed: scores.filter((s) => s.passed).length,
+    meanScore: scores.length ? scores.reduce((a, s) => a + s.score, 0) / scores.length : 0,
+  });
   const summary = Object.fromEntries(
     Object.entries(arms).map(([arm, scores]) => [
       arm,
       {
-        candidates: scores.length,
-        passed: scores.filter((s) => s.passed).length,
+        ...tally(scores),
         passRate: scores.length ? scores.filter((s) => s.passed).length / scores.length : 0,
-        meanScore: scores.length ? scores.reduce((a, s) => a + s.score, 0) / scores.length : 0,
+        perSubject: Object.fromEntries(
+          all
+            .filter((s) => scores.some((x) => x.subject === s.id))
+            .map((s) => [
+              s.id,
+              { ...tally(scores.filter((x) => x.subject === s.id)), ...spentBy[arm]![s.id] },
+            ]),
+        ),
         ...spent[arm],
         scores,
       },
     ]),
   );
-  const results = existsSync(RESULTS)
-    ? (JSON.parse(await readFile(RESULTS, "utf8")) as Record<string, unknown>)
-    : {};
   const art = await Promise.all(
     [1, 2, 3, 4, 5, 6].map(async (n) => ({
       file: `art-${n}.png`,
@@ -328,7 +437,9 @@ async function measure(kind: "character" | "prop"): Promise<void> {
       art,
     },
     [kind]: {
-      subjects: subjects.map((s) => s.id),
+      subjects: all
+        .filter((s) => Object.values(arms).some((a) => a.some((x) => x.subject === s.id)))
+        .map((s) => s.id),
       styleSent,
       ...summary,
       at: new Date().toISOString(),
@@ -340,6 +451,12 @@ async function measure(kind: "character" | "prop"): Promise<void> {
     console.log(
       `${kind} ${arm}: ${s.passed}/${s.candidates} passed (${(s.passRate * 100).toFixed(0)}%), mean ${s.meanScore.toFixed(2)}`,
     );
+  for (const [arm, s] of Object.entries(summary))
+    for (const [id, t] of Object.entries(s.perSubject))
+      console.log(
+        `${kind} ${arm} ${id}: ${t.passed}/${t.candidates} passed, mean ${t.meanScore.toFixed(2)}`,
+      );
+  if (empty.size > 0) throw new Error(`stages that made no candidate: ${[...empty].join(", ")}`);
 }
 
 const [step, arg] = ARGS;
@@ -348,7 +465,7 @@ if (step === "seed" && MODEL === undefined) await seed();
 else if (step === "measure" && (arg === "character" || arg === "prop")) await measure(arg);
 else {
   console.error(
-    "usage: node scripts/style-references-bench.ts seed | measure <character|prop> [--model <id>] [--work <dir>]",
+    "usage: node scripts/style-references-bench.ts seed | measure <character|prop> [--model <id>] [--work <dir>] [--keep <dir>] [--subjects <id,id>] [--results <path>]",
   );
   process.exit(2);
 }

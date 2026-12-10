@@ -4,6 +4,7 @@
  * with the blob outlined, and the answer becomes the slice's verdict for it.
  */
 import { createHash } from "node:crypto";
+import { concurrentCalls } from "../calls.ts";
 import type { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { forDecision } from "../identity.ts";
@@ -133,7 +134,7 @@ export async function judgeBlobs(
   const asked = blobs.slice(0, SHEET_BLOB_LIMIT);
   const verdicts: BlobVerdict[] = [];
   const judged: JudgedBlobs["judged"] = [];
-  for (const blob of asked) {
+  const tasks = asked.map((blob) => async (): Promise<BlobKind> => {
     const image = outlinedCrop(sheet, blob.crop, blob.box);
     const bytes = encodeModelPng(image);
     const name = `sheet-blob-${blob.box.x}-${blob.box.y}.png`;
@@ -164,7 +165,11 @@ export async function judgeBlobs(
         `the ${SHEET_BLOB_OPERATION} decision for the blob at ${blob.box.x},${blob.box.y} gave no answer among ${BLOB_KINDS.join(", ")}`,
       );
     }
-    const kind = choice as BlobKind;
+    return choice as BlobKind;
+  });
+  const kinds = await concurrentCalls(tasks);
+  asked.forEach((blob, i) => {
+    const kind = kinds[i] as BlobKind;
     judged.push({ box: blob.box, kind });
     if (kind === "figure" && blob.ids.length > 1) {
       // One figure drawn in pieces: its largest piece is the figure, the rest join it.
@@ -174,7 +179,7 @@ export async function judgeBlobs(
     } else {
       for (const id of blob.ids) verdicts.push({ id, kind });
     }
-  }
+  });
   return { verdicts, judged, unjudged: blobs.length - asked.length };
 }
 

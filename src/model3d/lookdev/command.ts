@@ -8,7 +8,8 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join, posix, resolve } from "node:path";
 import { Budget, BudgetExceededError } from "../../budget.ts";
-import { Caller } from "../../calls.ts";
+import { Caller, concurrentCalls, HeldCalls } from "../../calls.ts";
+import { runConcurrently } from "../../concurrent.ts";
 import { InputError, ProviderError } from "../../errors.ts";
 import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
@@ -1460,12 +1461,18 @@ export async function lookDev(
   const seasonGrooms: Record<string, SeasonGroom> = {};
   const seasonMaps: Record<string, GroomMaps> = {};
   const groomReferences = references.slice(0, 4);
-  for (const season of plan.seasons) {
-    const text = await caller.vision(
-      LOOKDEV_GROOM_OPERATION,
-      groomPrompt(spec, bible, season, look.traits[season], heightM),
-      groomReferences,
-    );
+  const groomTexts = await concurrentCalls(
+    plan.seasons.map(
+      (season) => () =>
+        caller.vision(
+          LOOKDEV_GROOM_OPERATION,
+          groomPrompt(spec, bible, season, look.traits[season], heightM),
+          groomReferences,
+        ),
+    ),
+  );
+  for (const [s, season] of plan.seasons.entries()) {
+    const text = groomTexts[s]!;
     const groom = parseSeasonGroom(text);
     seasonGrooms[season] = groom;
     const maps = groomMaps(groomTexels, groomRegions, bare, groom, skeleton, albedo);
@@ -1773,121 +1780,147 @@ export async function lookDev(
   const identityUsd = plan.calls
     .filter((c) => c.operation === "identity" || c.operation === IDENTITY_CAST_OPERATION)
     .reduce((sum, c) => sum + c.estimatedCostUsd, 0);
-  for (const [v, view] of TURNTABLE_VIEWS.entries()) {
-    const wanted = referenceViewFor(view.name);
-    const ref = references.find((r) => r.view === wanted);
-    if (!ref) {
-      unmeasured.push(`${view.name} (the references have no ${wanted} view)`);
-      continue;
-    }
-    // Each render cut to its figure, so the boxes land on the figure at full resolution.
-    const crops = plan.seasons.map((s) =>
-      figureCrop(afterBySeason[s]![v]!, afterMaskBySeason[s]![v]!),
-    );
-    const renders = crops.map((c) => c.image);
-    const text = await caller.vision(
-      LOOKDEV_MARKINGS_OPERATION,
-      markingsPrompt({
-        subject: subjectName,
-        ...(bible.subjects?.[subjectName]?.description !== undefined && {
-          description: bible.subjects[subjectName]!.description!,
+  const viewRefs = TURNTABLE_VIEWS.map((view) =>
+    references.find((r) => r.view === referenceViewFor(view.name)),
+  );
+  // Each render cut to its figure, so the boxes land on the figure at full resolution.
+  const viewCrops = TURNTABLE_VIEWS.map((_, v) =>
+    plan.seasons.map((s) => figureCrop(afterBySeason[s]![v]!, afterMaskBySeason[s]![v]!)),
+  );
+  // Every view's box call starts now; each view's records are released where a serial run made them.
+  const held = TURNTABLE_VIEWS.map(() => new HeldCalls());
+  const boxCall = (v: number) => () => {
+    const view = TURNTABLE_VIEWS[v]!;
+    const ref = viewRefs[v]!;
+    return held[v]!.run(() =>
+      caller.vision(
+        LOOKDEV_MARKINGS_OPERATION,
+        markingsPrompt({
+          subject: subjectName,
+          ...(bible.subjects?.[subjectName]?.description !== undefined && {
+            description: bible.subjects[subjectName]!.description!,
+          }),
+          view: view.name,
+          referenceRole: ref.role,
+          seasons: plan.seasons,
         }),
-        view: view.name,
-        referenceRole: ref.role,
-        seasons: plan.seasons,
-      }),
-      [
-        ref,
-        ...renders.map((r, k) => ({
-          ...png(encodeModelPng(r)),
-          role: `lit render after look-dev, ${view.name} view, ${plan.seasons[k]}`,
-        })),
-      ],
+        [
+          ref,
+          ...viewCrops[v]!.map((c, k) => ({
+            ...png(encodeModelPng(c.image)),
+            role: `lit render after look-dev, ${view.name} view, ${plan.seasons[k]}`,
+          })),
+        ],
+      ),
     );
-    let markings;
-    try {
-      markings = parseMarkingsReply(text, renders.length + 1);
-    } catch {
-      unreadable.push(`${view.name} (the markings reply held no JSON)`);
-      continue;
-    }
-    if (markings.length === 0) unmeasured.push(`${view.name} (no marking was named)`);
-    const refImage = decodeImage(ref.bytes);
-    for (const [n, m] of markings.entries()) {
-      // Past the forecast's markings, a marking is judged only while the cap has room for its
-      // decisions; one it cannot afford is unjudged and fails the check, never passes unseen.
-      if (n >= MAX_MARKINGS_JUDGED) {
-        const each = options.routes[LOOKDEV_MARKING_OPERATION]?.estimatedCostUsd ?? 0;
-        const later = markingsRoomKeptUsd({
-          viewsLeft: TURNTABLE_VIEWS.length - 1 - v,
-          seasons: renders.length,
-          markingUsd: each,
-          markingsUsd: options.routes[LOOKDEV_MARKINGS_OPERATION]?.estimatedCostUsd ?? 0,
-          identityUsd,
-        });
-        if (!canAfford(budget, each * renders.length, later, `the ${m.name} marking decisions`)) {
-          unjudged.push(`${m.name} in ${view.name}`);
-          continue;
-        }
-      }
-      const refBoxes = m.boxes[0];
-      const refMark = refBoxes && measureBox(refImage, refBoxes.mark, undefined);
-      const refGround = refBoxes && measureBox(refImage, refBoxes.ground, undefined);
-      if (!refMark || !refGround) {
-        unmeasured.push(`${m.name} in ${view.name} (not located on the reference)`);
+  };
+  try {
+    const boxViews = TURNTABLE_VIEWS.map((_, v) => v).filter((v) => viewRefs[v]);
+    const boxTexts = await runConcurrently(boxViews.map(boxCall));
+    for (const [v, view] of TURNTABLE_VIEWS.entries()) {
+      const wanted = referenceViewFor(view.name);
+      const ref = viewRefs[v];
+      if (!ref) {
+        unmeasured.push(`${view.name} (the references have no ${wanted} view)`);
         continue;
       }
-      const refCrop = {
-        ...png(encodeModelPng(markingCrop(refImage, refBoxes))),
-        role: `reference crop: ${m.name}, ${view.name}`,
-      };
-      for (const [k, crop] of crops.entries()) {
-        const render = crop.image;
-        const boxes = m.boxes[k + 1] ?? null;
-        const image = plan.seasons[k]!;
-        const renderMark = boxes && measureBox(render, boxes.mark, crop.mask);
-        const { result, record } = await caller.decide(
-          LOOKDEV_MARKING_OPERATION,
-          markingDecisionPrompt({
-            subject: subjectName,
-            marking: m.name,
-            against: m.against,
-            view: view.name,
-            season: image,
-          }),
-          [
-            refCrop,
-            {
-              ...png(encodeModelPng(markingCrop(render, boxes))),
-              role: `render crop: ${m.name}, ${view.name}, ${image}`,
-            },
-          ],
-          {
-            type: "choice",
-            instructions:
-              "Is the marking still there in the render, in the same colour and contrast as in the reference?",
-            options: MARKING_VERDICTS,
-          },
-        );
-        if (
-          result.answer.type !== "choice" ||
-          !Object.hasOwn(MARKING_VERDICTS, result.answer.choice)
-        ) {
-          throw new ProviderError(`the marking decision for ${m.name} did not choose an option`);
+      const crops = viewCrops[v]!;
+      const renders = crops.map((c) => c.image);
+      const text = boxTexts[boxViews.indexOf(v)]!;
+      held[v]!.release();
+      let markings;
+      try {
+        markings = parseMarkingsReply(text, renders.length + 1);
+      } catch {
+        unreadable.push(`${view.name} (the markings reply held no JSON)`);
+        continue;
+      }
+      if (markings.length === 0) unmeasured.push(`${view.name} (no marking was named)`);
+      const refImage = decodeImage(ref.bytes);
+      for (const [n, m] of markings.entries()) {
+        // Past the forecast's markings, a marking is judged only while the cap has room for its
+        // decisions; one it cannot afford is unjudged and fails the check, never passes unseen.
+        if (n >= MAX_MARKINGS_JUDGED) {
+          const each = options.routes[LOOKDEV_MARKING_OPERATION]?.estimatedCostUsd ?? 0;
+          const later = markingsRoomKeptUsd({
+            viewsLeft: TURNTABLE_VIEWS.length - 1 - v,
+            seasons: renders.length,
+            markingUsd: each,
+            // The later views' box calls are already spent or reserved, so no room is kept for them.
+            markingsUsd: 0,
+            identityUsd,
+          });
+          if (!canAfford(budget, each * renders.length, later, `the ${m.name} marking decisions`)) {
+            unjudged.push(`${m.name} in ${view.name}`);
+            continue;
+          }
         }
-        const verdict = result.answer.choice as MarkingVerdict;
-        const probability = record.decision?.value;
-        markingMeasures.push({
-          marking: m.name,
-          view: view.name,
-          image,
-          verdict,
-          ...(probability !== undefined && { probability }),
-          ...(renderMark && { deltaE: deltaE(refMark, renderMark) }),
-          drifts: verdict !== "kept",
-        });
+        const refBoxes = m.boxes[0];
+        const refMark = refBoxes && measureBox(refImage, refBoxes.mark, undefined);
+        const refGround = refBoxes && measureBox(refImage, refBoxes.ground, undefined);
+        if (!refMark || !refGround) {
+          unmeasured.push(`${m.name} in ${view.name} (not located on the reference)`);
+          continue;
+        }
+        const refCrop = {
+          ...png(encodeModelPng(markingCrop(refImage, refBoxes))),
+          role: `reference crop: ${m.name}, ${view.name}`,
+        };
+        const measures = await concurrentCalls(
+          crops.map((crop, k) => async () => {
+            const render = crop.image;
+            const boxes = m.boxes[k + 1] ?? null;
+            const image = plan.seasons[k]!;
+            const renderMark = boxes && measureBox(render, boxes.mark, crop.mask);
+            const { result, record } = await caller.decide(
+              LOOKDEV_MARKING_OPERATION,
+              markingDecisionPrompt({
+                subject: subjectName,
+                marking: m.name,
+                against: m.against,
+                view: view.name,
+                season: image,
+              }),
+              [
+                refCrop,
+                {
+                  ...png(encodeModelPng(markingCrop(render, boxes))),
+                  role: `render crop: ${m.name}, ${view.name}, ${image}`,
+                },
+              ],
+              {
+                type: "choice",
+                instructions:
+                  "Is the marking still there in the render, in the same colour and contrast as in the reference?",
+                options: MARKING_VERDICTS,
+              },
+            );
+            if (
+              result.answer.type !== "choice" ||
+              !Object.hasOwn(MARKING_VERDICTS, result.answer.choice)
+            ) {
+              throw new ProviderError(
+                `the marking decision for ${m.name} did not choose an option`,
+              );
+            }
+            const verdict = result.answer.choice as MarkingVerdict;
+            const probability = record.decision?.value;
+            return {
+              marking: m.name,
+              view: view.name,
+              image,
+              verdict,
+              ...(probability !== undefined && { probability }),
+              ...(renderMark && { deltaE: deltaE(refMark, renderMark) }),
+              drifts: verdict !== "kept",
+            };
+          }),
+        );
+        markingMeasures.push(...measures);
       }
     }
+  } finally {
+    for (const calls of held) calls.release();
   }
   // lookdev-markings filters only where measured stable on the run's markings model.
   const markingsState = markingsFiltering(options.routes[LOOKDEV_MARKING_OPERATION]?.model);

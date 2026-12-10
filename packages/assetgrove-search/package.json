@@ -55,6 +55,6 @@
     "@clockgrove/assetgrove": "link:../..",
     "@types/node": "24.19.2",
     "@types/pngjs": "6.0.5",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }

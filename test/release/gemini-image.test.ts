@@ -131,7 +131,8 @@ test("a Gemini image call sends its settings, no seed, and reserves its own fore
   assert.equal("seed" in sent, false);
   assert.deepEqual(caller.records[0]!.parameters["languageImage"], settings);
   const model = resolve(NB3).imageModel!;
-  const one = imageForecastUsd(model, { promptBytes: 5, references: 2, imageSize: "2K" });
+  const promptBytes = Buffer.byteLength(sent.prompt);
+  const one = imageForecastUsd(model, { promptBytes, references: 2, imageSize: "2K" });
   assert.deepEqual(reserved, [one]);
 });
 
@@ -211,6 +212,60 @@ test("the gateway sends a Gemini image call in the form its model takes and retu
         imageConfig: { aspectRatio: "3:2", imageSize: "2K" },
       },
     });
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+});
+
+test("the gateway sends a labelled Gemini image request's parts in order, each image after its label", async () => {
+  let body: { prompt: { role: string; content: Record<string, unknown>[] }[] } | undefined;
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          content: [
+            {
+              type: "file",
+              mediaType: "image/png",
+              data: { type: "data", data: Buffer.from(PNG.bytes).toString("base64") },
+            },
+          ],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+          providerMetadata: { gateway: { cost: "0.01", generationId: "gen_parts" } },
+          warnings: [],
+        }),
+      );
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+  try {
+    const gateway = new VercelGateway({
+      apiKey: "test-key",
+      baseURL: `http://127.0.0.1:${port}/v4/ai`,
+    });
+    const image = (n: number) => ({ mediaType: "image/png", bytes: new Uint8Array([137, 80, n]) });
+    const order = ["look", "style label", 0, "subject label", 1, "a gem"];
+    await gateway.generateImage({
+      model: NB3,
+      prompt: "look\nstyle label\nsubject label\na gem",
+      references: [image(1), image(2)],
+      languageImage: { maxOutputTokens: 4096 },
+      parts: order.map((p) => (typeof p === "number" ? { reference: p } : { text: p })),
+    });
+    // One user message: each text as sent, each file by its third byte (which reference).
+    assert.equal(body!.prompt.length, 1);
+    const shape = body!.prompt[0]!.content.map((p) =>
+      p["type"] === "text"
+        ? p["text"]
+        : Buffer.from((p["data"] as { data: string }).data, "base64")[2],
+    );
+    assert.deepEqual(shape, ["look", "style label", 1, "subject label", 2, "a gem"]);
   } finally {
     await new Promise((done) => server.close(done));
   }

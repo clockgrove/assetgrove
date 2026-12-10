@@ -16,18 +16,22 @@ import type { PlannedCall } from "../generators/generator.ts";
 import { Budget } from "../budget.ts";
 import { ledgerFor } from "../spend.ts";
 import type { SpendLedger } from "../spend.ts";
-import { Caller } from "../calls.ts";
+import { Caller, concurrentCalls } from "../calls.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
 import {
   frameGrid,
   loadBibleInputs,
   loadReference,
+  referenceLabel,
+  scaledLine,
   sha256,
   styleNotes,
+  styleText,
   subjectOf,
   withNote,
 } from "../request.ts";
+import type { PromptLayout } from "../request.ts";
 import type { BibleInputs, FrameGrid } from "../request.ts";
 import { requireInsideProject } from "../bible.ts";
 import {
@@ -233,6 +237,58 @@ export function buildSheetPrompt(
   ].join("\n");
 }
 
+/**
+ * The sheet's labelled layout (#886), `buildSheetPrompt`'s counterpart on a Gemini image route:
+ * one label per reference in `generateSheet`'s order (key pose, subject references, existing
+ * directions, perspective sample, palette swatch).
+ */
+export function sheetLayout(
+  spec: AssetSpec,
+  bible: StyleBible,
+  grid: FrameGrid,
+  inputs: BibleInputs,
+  keyPose: boolean,
+  motion: string[] = [],
+  directionRoles?: string[],
+  note?: string,
+): PromptLayout {
+  const subject = subjectOf(spec);
+  const description = bible.subjects?.[subject]?.description;
+  const columns = sheetColumns(grid.count);
+  const rows = Math.ceil(grid.count / columns);
+  return {
+    style: styleText(spec, bible, [
+      "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
+    ]),
+    labels: [
+      ...(keyPose
+        ? [
+            "Approved key pose, the same character already in the game's art: keep its design, proportions and rendering.",
+          ]
+        : []),
+      ...inputs.subject.map((r) => referenceLabel(r, bible)),
+      ...(directionRoles ?? []).map(
+        (role) =>
+          `Existing direction (${role}) of the same character: keep its design, colours, proportions and scale.`,
+      ),
+      referenceLabel(inputs.perspective, bible),
+      referenceLabel(inputs.palette, bible),
+    ],
+    subject: withNote(
+      [
+        description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
+        `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as one sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
+        ...(directionRoles ? facingLines(spec) : []),
+        "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
+        ...motion,
+        scaledLine(grid, "Each frame"),
+        "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
+      ].join("\n"),
+      note,
+    ),
+  };
+}
+
 /** The template request of a sheet spec's family: its family, subject and declared template. */
 export function templateRequest(spec: AssetSpec): TemplateRequest {
   return {
@@ -307,9 +363,24 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
     ? [await loadReference(spec.keyPose, "key pose (approved)", options.specDir)]
     : [];
   // The sheet prompt states the family's motion; a family nothing declares or names is decided.
-  const choice = await new TemplateChooser(templatesFor(profile), call).choose(
-    templateRequest(spec),
-  );
+  // The record check (enforce mode) needs none of the choice, so both run together before the sheet.
+  let recordCheck = undefined as IdentityRecordCheck | undefined;
+  let chosen!: Awaited<ReturnType<TemplateChooser["choose"]>>;
+  await concurrentCalls([
+    async () => {
+      chosen = await new TemplateChooser(templatesFor(profile), call).choose(templateRequest(spec));
+    },
+    async () => {
+      if (options.identity !== undefined && options.identity.settings.mode === "enforce")
+        recordCheck = await checkIdentityRecord({
+          caller: call,
+          record: options.identity.record,
+          references: options.identity.references,
+          edges: resolveStyle(profile.style, bible.palette).edges,
+        });
+    },
+  ]);
+  const choice = chosen;
   const template = choice.template;
   const directions = options.directions ?? [];
   const fill = options.directions !== undefined;
@@ -329,18 +400,20 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   const refs = [...keyPose, ...inputs.subject, ...directions, inputs.perspective, inputs.palette];
   // Enforce mode checks the record against its references before the sheet is paid for: a check
   // that cannot run stops here, before any generation spend.
-  let recordCheck: IdentityRecordCheck | undefined;
-  if (options.identity !== undefined && options.identity.settings.mode === "enforce") {
-    recordCheck = await checkIdentityRecord({
-      caller: call,
-      record: options.identity.record,
-      references: options.identity.references,
-      edges: resolveStyle(profile.style, bible.palette).edges,
-    });
-    if (!recordCheck.checked)
-      throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
-  }
-  const image = await call.image("sheet", prompt, refs, seed);
+  if (recordCheck !== undefined && !recordCheck.checked)
+    throw new ProviderError(`the identity record check could not run: ${recordCheck.reason}`);
+  const { image, prompt: sentPrompt } = await call.imageSent("sheet", prompt, refs, seed, {
+    layout: sheetLayout(
+      spec,
+      bible,
+      grid,
+      inputs,
+      keyPose.length > 0,
+      motionLines(template, options.brief),
+      fill ? directions.map((r) => r.role) : undefined,
+      options.note,
+    ),
+  });
   // The record check, when one ran, is recorded with the sheet's own calls.
   const generationCalls = [...call.records];
 
@@ -357,7 +430,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
     tool: routes.sheet.model,
     slice: { ...options.slice, count: grid.count },
     generation: {
-      prompt,
+      prompt: sentPrompt,
       parameters: {
         animationFamily: spec.animationFamily,
         requestedFrames: grid.count,

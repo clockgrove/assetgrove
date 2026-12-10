@@ -210,7 +210,8 @@ export class VercelGateway implements GenerationProvider {
 
   /**
    * An image from a model the gateway serves as a language model (#862, Google's Gemini image
-   * models): the prompt and references as one user message, the answer's image files kept. The
+   * models): the prompt and references as one user message (in the order of `parts` on the
+   * labelled layout, #886, each image beside its label), the answer's image files kept. The
    * output's aspect ratio and size tier go in the form the model's Google API takes (measured
    * 2026-12-09): a `responseFormat` image entry, asking for PNG, for a model on the Interactions API
    * (`INTERACTIONS_IMAGE_MODELS`), else `imageConfig`; each over what the route's own options give.
@@ -248,14 +249,16 @@ export class VercelGateway implements GenerationProvider {
         messages: [
           {
             role: "user",
-            content: [
-              { type: "text", text: req.prompt },
-              ...req.references.map((r) => ({
-                type: "file" as const,
-                data: r.bytes,
-                mediaType: r.mediaType,
-              })),
-            ],
+            content: (
+              req.parts ?? [
+                { text: req.prompt },
+                ...req.references.map((_r, reference) => ({ reference })),
+              ]
+            ).map((part) => {
+              if ("text" in part) return { type: "text" as const, text: part.text };
+              const r = req.references[part.reference]!;
+              return { type: "file" as const, data: r.bytes, mediaType: r.mediaType };
+            }),
           },
         ],
         providerOptions: providerOptions as unknown as Record<string, never>,

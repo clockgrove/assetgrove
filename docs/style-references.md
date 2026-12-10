@@ -32,6 +32,8 @@ styleReferences:
 
 New-image generations take them: `stage` of a `still`, `generate-sheet`, each facing `fill-facings` generates, and `apply`. So does `stage` of a pack kind whose operation has the `image` role. They follow the request's own references. The prompt gets one line saying to match their style, not their subjects.
 
+On a Gemini image route (such as `google/gemini-nano-banana-3`), a still, sheet or sprite-strip frame goes in the labelled layout (#886). The look and style text comes first. Each style reference follows, labelled as the game's approved art whose rendering, line, shading, palette and texture to copy. Each subject reference is labelled to give shape, proportions and identity only, never its rendering. The perspective sample and palette swatch have their own labels; the subject and pose text comes last. The layout never asks for pixel art or a sprite; the image "will be scaled down". Its other image calls send the labelled style references, each image labelled by role, then their prompt. Other routes stay flat. Provenance records `promptLayout`.
+
 Edits of an existing image do not take them: sprite-strip frames from the key pose, `request-change`, `vary`, `fix-frame`, look-dev and turnarounds.
 
 An entry already among the request's own references is left out before the count is cut, so the next entry takes its place. On `plan` and `apply`, every positive anchor of the look is already a reference, so only library assets are added.

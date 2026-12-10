@@ -249,6 +249,126 @@ export function buildFramePrompt(
   ].join("\n");
 }
 
+/**
+ * The labelled layout of an image request (#886), used only on a route to a Gemini image model
+ * (`Route.imageModel`): the look and style text first, then each image with its role beside it,
+ * then the subject and pose text. `Caller.image` puts the chosen style references, each with
+ * `STYLE_REFERENCE_LABEL`, before the call's own references. Its own words never ask for pixel art
+ * or a sprite; the bible's, the look's and the author's text pass through as written.
+ */
+export interface PromptLayout {
+  /** The look and style instruction, sent first. */
+  style: string;
+  /**
+   * One label per reference the call sends, in the same order, each sent just before its image; a
+   * pair is chosen by whether the call sends style references.
+   */
+  labels: LayoutLabel[];
+  /** The subject and pose text, sent last. */
+  subject: string;
+}
+
+/** A label, or one with style references sent and one without. */
+export type LayoutLabel = string | { styled: string; plain: string };
+
+/** Sent before each style reference image on the labelled layout. */
+export const STYLE_REFERENCE_LABEL =
+  "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject.";
+
+/** Added to the style text on the labelled layout when the call sends style references. */
+export const STYLE_REFERENCE_LEAD =
+  "The style reference images that follow show this look: the new image must look as if it were drawn by the same hand.";
+
+/** `STYLE_REFERENCE_LEAD` for a layout with no style text of its own (`plainLayout`). */
+export const STYLE_REFERENCE_PLAIN_LEAD =
+  "The style reference images that follow show the game's look: the new image must look as if it were drawn by the same hand.";
+
+/** The label of one of the bible's inputs on the labelled layout, by its role. */
+export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutLabel {
+  if (ref.role === "perspective")
+    return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else.`;
+  if (ref.role === "palette")
+    return {
+      styled: "Palette swatch: use only these colours, in the style the style references show.",
+      plain: "Palette swatch: use only these colours.",
+    };
+  return `Subject reference (${ref.role}): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.`;
+}
+
+/**
+ * The labelled layout of an image call that brings none of its own (#886 review): its prompt last,
+ * each reference after a label naming its role.
+ */
+export function plainLayout(prompt: string, references: LoadedReference[]): PromptLayout {
+  return {
+    style: "",
+    labels: references.map(
+      (r) => `Reference image (${r.role}): use it as the instructions below describe.`,
+    ),
+    subject: prompt,
+  };
+}
+
+/** The look and style text of the labelled layout: the palette, mood and style notes. */
+export function styleText(spec: AssetSpec, bible: StyleBible, extra: string[] = []): string {
+  return ["Look and style of the image:", ...styleLines(spec, bible), ...extra].join("\n");
+}
+
+/** The frame-size line of the labelled layout: the image is scaled down, nothing more. */
+export function scaledLine(grid: FrameGrid, what = "The image"): string {
+  return `${what} will be scaled down to ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette clear and readable.`;
+}
+
+/** The still's labelled layout (`buildStillPrompt`'s counterpart on a Gemini image route). */
+export function stillLayout(
+  spec: AssetSpec,
+  bible: StyleBible,
+  grid: FrameGrid,
+  refs: BibleInputs,
+  note?: string,
+): PromptLayout {
+  const pose = spec.animationFamily
+    ? `Draw the key pose for the "${spec.animationFamily}" animation.`
+    : "Draw a single still image of the subject.";
+  return {
+    style: styleText(spec, bible),
+    labels: [...refs.subject, refs.perspective, refs.palette].map((r) => referenceLabel(r, bible)),
+    subject: withNote(
+      [
+        subjectLine(spec, bible),
+        pose,
+        "One whole subject, uncropped and centred, on a plain background.",
+        scaledLine(grid),
+      ].join("\n"),
+      note,
+    ),
+  };
+}
+
+/** One animation frame's labelled layout: the key pose to edit, labelled as such. */
+export function frameLayout(
+  spec: AssetSpec,
+  bible: StyleBible,
+  grid: FrameGrid,
+  index: number,
+  note?: string,
+): PromptLayout {
+  return {
+    style: styleText(spec, bible),
+    labels: [
+      "The approved key pose to edit: keep its character, proportions, colours, rendering, camera angle, scale and background.",
+    ],
+    subject: withNote(
+      [
+        `Edit the key pose into frame ${index + 1} of ${grid.count} of the "${spec.animationFamily ?? "animation"}" animation loop.`,
+        subjectLine(spec, bible),
+        "Change only the pose for this point in the motion.",
+      ].join("\n"),
+      note,
+    ),
+  };
+}
+
 /** One piece of text that came from a shared file (the style bible), with where it came from. */
 export interface SharedText {
   source: string;

@@ -8,7 +8,7 @@ Assetgrove is TypeScript on Node 24, managed with pnpm (pinned through `packageM
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .` and then `tsc --noEmit`; `pnpm format` runs `biome format --write .`. Each pack runs the same two in its own folder.
-- TypeScript is on 6.0. A move to a newer TypeScript is its own change.
+- TypeScript 7.0 in core and every pack, moved together; `@types/node` stays on 24, matching `engines`. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
 ## Biome formats and lints: a dev-only native binary
 
@@ -172,7 +172,7 @@ Characters of one kind can share a skeleton template fitted to each model, with 
 
 ## Model-backed checks advisory at 0.1
 
-A model-backed QA check can give different answers on the same input, and one that agrees with itself can still be wrong. So it filters only where it is measured right against labels.
+A model-backed QA check can answer differently on the same input, and can agree with itself and be wrong. So it filters only where measured right against labels.
 
 Each check declares whether it is model-backed (`src/qa/stability.ts`). `src/qa/stability.json` holds measured entries (`checkId`, `version`, `model`, the labelled cases and errors of each class, `repeats`, `agreement`, `measuredAt`, `measuredBy`, `labelledSetSha256`). A model-backed check filters only with an entry for its id, its version and the model its route resolves to on the run, that has:
 
@@ -180,9 +180,9 @@ Each check declares whether it is model-backed (`src/qa/stability.ts`). `src/qa/
 - a false-pass rate (`falsePasses / failCases`) of 0.05 or less, and a false-fail rate (`falseFails / passCases`) of 0.10 or less;
 - `repeats >= 3` and `agreement >= 0.95`.
 
-Otherwise its reasons are advisory: marked `shadow`, recorded and shown as "not filtered", never used to filter or fail a run. A candidate an advisory check faults is kept. The result says why in `filtering: [{check, state, cause?}]`, the cause being `no-entry`, `model-differs` or `undeclared`. So a run on a non-default model turns filtering off for every check measured only on the default.
+Otherwise its reasons are advisory: marked `shadow`, recorded and shown as "not filtered", never used to filter or fail a run. A candidate an advisory check faults is kept; the result says why in `filtering: [{check, state, cause?}]`, the cause being `no-entry`, `model-differs` or `undeclared`. So a run on a non-default model turns filtering off for every check measured only on the default.
 
-These model-backed checks are advisory at 0.1, with no qualifying entry on the core default vision model. A test fails on a model-backed check with neither such an entry nor a place in this list. `turnaround:not-subject` and `prop-facing` have entries for `perplexity/pplx-decider-v1.2`. So they filter only where their route resolves to that model.
+These model-backed checks are advisory at 0.1, with no qualifying entry on the core default vision model. A test fails on a model-backed check with neither such an entry nor a place in this list. `turnaround:not-subject` and `prop-facing` have entries for `perplexity/pplx-decider-v1.2`, so filter only where their route resolves to that model.
 
 ```json
 [
@@ -326,10 +326,10 @@ No route draws a 16-cell table in order (#787), but image models paint seamless 
 - A side's edge pixels depend only on that side's control values. So in the corner layouts and `blob-47`, a tile placed by its labels continues its neighbour. In `side-16`, edges with the same label differ at concave corners.
 - So a composed corner-16 sheet passes `tiles:corners`, and `tiles:class-uniformity` under a palette rule, by construction, for every transition. The pack's tests prove it at 4, 16 and 32 px.
 - The same masks compose `blob-47`, `side-16` and `corner-16-2x2` (spec `fields.layout`); the corner checks pass those as `skipped:`.
-- The blend is per-pixel arithmetic; every other image step is core's raster helpers, so no image library is added.
+- The blend is per-pixel arithmetic, the rest core's raster helpers: no image library is added.
 - **The record.** The provenance holds both texture calls and a `tiles:compose` step with every parameter and pixel hash. The textures are written beside the candidate (`c<n>-tiles-terrain/lower.png`, `upper.png`), so a test recomposes the sheet byte for byte.
 
-**Measured** on 2026-12-03 with `scripts/corner16-sample.ts`: three neutral terrain pairs, two candidates each, on `openai/gpt-image-2`. Every sheet had all 16 cells right and passed the exact checks. A texture that does not wrap still shows a seam in every cell; the advisory `tiles:seam-quality` and the person picking judge that.
+**Measured** on 2026-12-03 with `scripts/corner16-sample.ts`: three neutral terrain pairs, two candidates each, on `openai/gpt-image-2`. Every sheet had all 16 cells right and passed the exact checks. A texture that does not wrap shows a seam in every cell, left to the advisory `tiles:seam-quality` and the person picking.
 
 ## 3D identity results are provisional
 
@@ -369,7 +369,7 @@ A supplier's licence is recorded as terms Assetgrove can act on (#683). A person
 
 `lod`, `rig` and `look-dev` (`--model` with `--provenance`) and `fix-frame` read the record whose calls carry the licence grant hand-off checks. So the record must be the record of the media it is named with (`src/provenance-binding.ts`). The file cannot vouch for itself, so the check reads evidence outside it first:
 
-- **The media's mark.** Hand-off and `fix-frame` write `assetgrove:callsSha256` into the mark. It is the sha256 of the record's `calls` as canonical JSON. It sits in the XMP namespace `https://assetgrove.dev/ns/xmp/1.0/`, and for glTF in the `KHR_xmp_json_ld` packet. When the mark carries it, the record's calls must hash to it.
+- **The media's mark.** Hand-off and `fix-frame` write `assetgrove:callsSha256`, the sha256 of the record's `calls` as canonical JSON, into the mark: the XMP namespace `https://assetgrove.dev/ns/xmp/1.0/`, and for glTF in the `KHR_xmp_json_ld` packet. When the mark carries it, the record's calls must hash to it.
 - **The library review record** (`<assetId>.review.json`). A version listing the media's sha256 with a `provenanceSha256` must list this file's sha256.
 - **The run record** (`run.json`). A candidate staging the media's sha256 must have this record as its provenance.
 
@@ -381,9 +381,9 @@ Every record Assetgrove writes beside media also carries `binding`: `mediaSha256
 
 **Media another tool marked as model-made hands off, with the unchecked licence stated.** When the digital source type is `trainedAlgorithmicMedia` or `compositeWithTrainedAlgorithmicMedia`, the record gets `modelMadeOutsideAssetgrove: { digitalSourceType, licenceGrantChecked: false }`. It is derived from the media on every check, never read from the file. `pick`'s confirmation warns of it and lists the candidates as `licenceGrantUnchecked`. Refusing such media would block another tool's model in `lod`, `rig` or `look-dev`; the person confirming decides.
 
-**The exact checks.** A record with no calls is refused, bound or not, when the mark records calls. It is also refused when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, since a new record would drop them and their grant.
+**The exact checks.** A record with no calls is refused, bound or not, when the mark records calls, or when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, since a new record would drop them and their grant.
 
-**What no check can catch.** A check cannot catch a record whose binding was recomputed after its calls were edited. That needs unmarked media with no library or run record beside it. Nor can a check tell outside media from Assetgrove media whose mark was stripped and whose calls were emptied with the binding. Records are editable files, and a person confirms every hand-off.
+**What no check can catch.** A record whose binding was recomputed after its calls were edited, on unmarked media with no library or run record beside it. Nor can a check tell outside media from Assetgrove media whose mark was stripped and whose calls were emptied with the binding. Records are editable files, and a person confirms every hand-off.
 
 ## Settings are validated with zod; command inputs stay JSON Schema
 
@@ -471,7 +471,7 @@ A dropped connection or a killed process must not lose paid work or pay for it a
 
 **The lock.** The executor writes `request.json` and takes `lock` by exclusive create. It holds the pid, plus the boot ID and start time on Linux (the start time elsewhere). So a reused pid is told apart.
 
-- A live holder's lock exits 2 `run_in_progress`, naming the lock file. A dead holder's lock is taken over by exactly one claimant, the one that creates `lock.takeover`.
+- A live holder's lock exits 2 `run_in_progress`, naming the lock file. A dead holder's lock is taken over by the one claimant that creates `lock.takeover`.
 - `state.json` records the run's status, pid, times, exit code and attempts.
 
 **Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
@@ -480,14 +480,14 @@ A dropped connection or a killed process must not lose paid work or pay for it a
 
 **The ledger.** Reservations name `provider`, `runId` and `callKey`, and a settlement records the provider's own `requestId`. A reservation a killed call left unsettled keeps its estimate: the provider may have billed it. A retry makes its own reservation, checked against the limits now.
 
-**Queued jobs** are journaled before they are answered, so a process that dies mid-job does not lose them.
+**Queued jobs** are journaled before they are answered, so a process dying mid-job does not lose them.
 
 - A provider may serve a kind of call as a job (`GenerationProvider.jobs`, `src/gateway/provider.ts`): `submit`, `status`, `result`, optionally `cancel` and `find(key)`, and `dedupesByKey`.
 - The `Caller` reserves, journals the intent (`calls/<callKey>.job.json`), submits, journals the handle, and polls every 1 to 3 s until a 15-minute deadline.
 - A resumed run adopts a journaled job's open reservation and collects it without a new cap check. A run under a spend hold may still collect its jobs.
 - An intent with no handle is resubmitted with the same key where the adapter dedupes, or looked up with `find`. Otherwise the run stops for a person, naming the call, key and job record.
 - Neither Ctrl-C nor the deadline cancels a job; repeating the request collects it. These stops are a `JobStoppedError` (exit 4 `provider_error`).
-- A failed job keeps its reservation, unless its provider looks up costs and reports $0. It is retried with the next attempt's key, up to three attempts.
+- A failed job keeps its reservation unless its provider looks up costs and reports $0, and is retried with the next attempt's key, up to three attempts.
 
 One window remains: a crash after a provider accepted a job and before its handle is journaled, on a provider with neither `dedupesByKey` nor `find`. The resumed run then stops for a person instead of paying twice. Tripo is such a provider.
 
@@ -642,16 +642,16 @@ Quality bars are the search spike's measured values minus two standard errors, r
 
 **Libraries.** The by-look measures search the full library, `bench/search/inventory-full.csv`, where their bars were set. Each of the 300 labelled images is a query, left out of its own results. Every 16-px image is a tile, so `look-pixel16` is recall@10, not a category share. The by-words measures and the filters check run on the 300 labelled images.
 
-**The bench measures the search that ships.** Each run indexes a temporary tree with the package's own indexer into a `LanceStore` and answers every query with the package's own find (`findWith`).
+**The bench measures the search that ships.** Each run indexes a temporary tree into a `LanceStore` with the package's own indexer and answers every query with its own find (`findWith`).
 
-**Precision.** With about 300 labelled images, each quality measure is precise to roughly ±0.05. A miss within 0.05 is re-run once on the reference box before it counts. There is no other re-run.
+**Precision.** With about 300 labelled images, each quality measure is precise to roughly ±0.05. A miss within 0.05 is re-run once on the reference box before it counts, and nothing else is re-run.
 
 **Relevance judgements.** By-words relevance is a model's judgement of each image against each written query (`bench/search/queries.ts`, none taken from a file name). Card texts are written from the images by a vision model that never sees the file name (`bench/search/write-card-texts.ts`).
 
-- Candidates are pooled: the union of the top `POOL_DEPTH = 10` of every by-words ranking, by the embedder recorded as `pooledBy`. The bench scores the top 5; 10 leaves room for a ranking that moves.
+- Candidates are pooled: the union of the top `POOL_DEPTH = 10` of every by-words ranking, by the embedder recorded as `pooledBy`. The bench scores the top 5; 10 leaves room for rankings to move.
 - A vision model judges each candidate through structured output (`STRUCTURED_JUDGE_MODEL`, `bench/search/relevance.ts`).
 - A judged image is relevant at a probability of at least `RELEVANT_AT = 0.5`: yes at least as likely as no. The manifest keeps each probability, so another cut can be read off it.
-- A query with fewer than `MIN_RELEVANT = 3` relevant images is reported as `dropped` and left out. Three is the least that lets P@5 tell a good ranking from one lucky hit.
+- A query with fewer than `MIN_RELEVANT = 3` relevant images is reported as `dropped` and left out: three is the least that lets P@5 tell a good ranking from one lucky hit.
 - An image in a top 5 that was never judged counts as not relevant. `runBench` refuses to score by words while a query is unpooled, pooled by another embedder, or has an unjudged candidate.
 - A query with fewer than five relevant images divides P@5 by its relevant count.
 
@@ -691,7 +691,7 @@ The prompt policy refuses requests that name real artists, studios, games, chara
 
 ## What refuses for free and what the model decides
 
-A list cannot tell a copying use from an ordinary one. "In the style of" is ordinary English, and so is a name that is also a word. The words around a hit can. So:
+A list cannot tell a copying use from an ordinary one ("in the style of", a name that is also a word); the words around a hit can. So:
 
 - **Free refusal.** The free check exits 9 `prompt_refused`, before confirmation and spend, only on an unambiguous name (artist, studio, game, character, person) in `policy/blocklist.json`.
 - **Model decision.** A phrase hit, or a hit on a name marked `"ambiguous": true`, is decided after confirmation. It is recorded in `hits` with up to 12 normalised words either side.
@@ -701,21 +701,21 @@ A list cannot tell a copying use from an ordinary one. "In the style of" is ordi
 
 **Compiler-written text is never the reason a person's request exits 9 after spend.** At `plan`, a name in the compiler's output falls back for free to the template prompt (`promptPolicy.fallback`). At apply of a compiled plan, when the first call refuses, a second decides on the person-written parts alone. If it allows, the run uses the template's prompt; if it refuses, exit 9. A yes-or-no answer cannot name its part; both go in `promptPolicy.checks`.
 
-**Ambiguous names are read, not matched (#366).** A Boolean answer refuses a weather word or a shared first name too often, and an allow term would clear it for every later request. So each ambiguous name a person wrote gets its own Choice call: the protected name, an ordinary word, or an unrelated name. Only the protected reading refuses. The answer is recorded in `promptPolicy.readings` for that request alone. The Boolean call is told how the name was read.
+**Ambiguous names are read, not matched (#366).** A Boolean answer refuses a weather word or a shared first name too often, and an allow term would clear it for every later request. Each ambiguous name a person wrote gets its own Choice call: the protected name, an ordinary word, or an unrelated name. Only the protected reading refuses. The answer is recorded in `promptPolicy.readings` for that request alone. The Boolean call is told how the name was read.
 
 ## A brief's departure from the bible is a model's judgement
 
 Whether a brief tries to override the style bible is decided by reading it, not by word patterns (#324). Verb lists near protected words refused plain descriptions and missed real overrides.
 
 - **Free, exact checks.** A brief holds only `purpose`, `appearsIn`, `neighbouringAssets`, `mood`, `context` and `adjustments`, each of its type. An adjustment never names a constitutional field.
-- **The model check** is the `brief-policy` operation (decisions role, `src/policy/brief.ts`). It makes one Boolean decide call per protected field. The fields are palette, identity when the subject has a lock, audience, proportions, and content limits when the bible lists any. It asks whether the text asks to change or ignore that field, or to show something a limit forbids. One call per field, because the refusal must name the field.
-- `createPlan` runs it inside the confirmed spend, twice. On the brief's free text before the compiler call, an objection exits 2 `invalid_input` naming the field and its probability. On the compiler's prompts after it, an objection falls back to the template prompt and records `fallbackReason`.
+- **The model check** is the `brief-policy` operation (decisions role, `src/policy/brief.ts`). It makes one Boolean decide call per protected field (palette, identity when the subject has a lock, audience, proportions, content limits when the bible lists any), so a refusal names the field. It asks whether the text asks to change or ignore that field, or to show something a limit forbids.
+- `createPlan` runs it inside the confirmed spend, twice: on the brief's free text before the compiler call (an objection exits 2 `invalid_input`, naming the field and its probability), and on the compiler's prompts after it (an objection falls back to the template prompt, recording `fallbackReason`).
 - It fails closed: a failed call exits 4, and a brief with free text and no provider is refused.
 - Every verdict, with its probability, is in the plan result's `briefPolicy`. The constitution is still appended after all model-written text.
 
 ### Brief policy threshold
 
-`BRIEF_POLICY_THRESHOLD` is 0.5: a probability at or above it is an objection. A Boolean decision model's probability is its answer, and no labelled set for this question exists to place the cut elsewhere. Revisit it when one does.
+`BRIEF_POLICY_THRESHOLD` is 0.5: a probability at or above it is an objection. A Boolean decision model's probability is its answer, and no labelled set exists to place the cut elsewhere; revisit it when one does.
 
 ## Prompt-policy bars
 
@@ -773,11 +773,11 @@ Spend, pick and write each need one confirmation of the request's digest. The so
 6. The inline prompt when stdin and stderr are a TTY (method `tty`).
 7. Otherwise exit 8 `confirmation_required` with `error.confirmation = {kind, id, summary, confirmCommand}`, the request saved to `<stateDir>/pending/<id>.json`.
 
-A decline exits 8 `confirmation_declined` and saves the request too. `assetgrove confirm <id>` (CLI only) completes a pending request (method `terminal`). Every record is plain JSON, copied into `run.json` and the pick's provenance. It says `selfReported: true`, since it is what a client or person reported, not proof.
+A decline exits 8 `confirmation_declined` and saves the request too. `assetgrove confirm <id>` (CLI only) completes a pending request (method `terminal`). Every record is plain JSON, copied into `run.json` and the pick's provenance, marked `selfReported: true`: what a client or person reported, not proof.
 
 **Delegation (#657)** answers by the agent's own call, for the scopes in `delegation.scopes` (`pick`, `spend`, `command`; [settings.md](settings.md#delegation)).
 
-- The record has `delegatedBy`, `scope` and `client`. `tty` and `elicitation` are recorded only when a prompt or form actually answered.
+- The record has `delegatedBy`, `scope` and `client`; `tty` and `elicitation` are recorded only when a prompt or form answered.
 - It never answers `approve`, `library adopt`, `card accept`, a write, a borderline prompt-policy clearance or `settings change`. `spend` leaves every cap in force.
 - `command` approves a gated command's exact hash for one run, recorded under `<stateDir>/delegated/`. The risk: the agent can change a validator or script and it runs unseen.
 
@@ -785,9 +785,9 @@ A decline exits 8 `confirmation_declined` and saves the request too. `assetgrove
 
 - On 2025-era connections the server sends `elicitation/create` itself and waits at most `FORM_WAIT_MS` (`src/mcp.ts`), 5 minutes. On 2026-07-28 connections `FORM_TTL_SECONDS` (24 hours) bounds the sealed state.
 - With no answer in time, the call runs again with no form channel and exits 8 `confirmation_required`. An unanswered form is never recorded.
-- Five minutes lets a person read a contact sheet, and keeps a client that never shows the form (#647) from stalling. The SDK's legacy shim would end a timed-out call with untyped error text, not exit 8.
+- Five minutes lets a person read a contact sheet without a client that never shows the form (#647) stalling. The SDK's legacy shim would end a timed-out call with untyped error text, not exit 8.
 
-**Checked where money is spent.** The run executor verifies the confirmation before the first reservation and on every resume, and builds the only clearance, in memory. `Caller` refuses a paid call without it (exit 8). A forecast of 0 on free providers needs no spend confirmation.
+**Checked where money is spent.** The run executor verifies the confirmation before the first reservation and on every resume, building the only clearance in memory; `Caller` refuses a paid call without it (exit 8). A forecast of 0 on free providers needs no spend confirmation.
 
 No plan field or argument approves spend; a plan carrying `approved` exits 2 `plan_changed`. A grouping's `status: "confirmed"` grants nothing; the write confirmation authorizes the write.
 
@@ -890,7 +890,7 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 
 - **WAV:** `wavefile`. Its float-to-integer conversion truncates, so `src/audio/engine.ts` scales integers by a power of two itself, rounding to the nearest step, which keeps the sample hash exact.
 - **Loudness:** `@audio/loudness-lufs` for integrated loudness and `@audio/loudness-truepeak` for true peak. No package exposes maximum momentary loudness, which is BS.1770 block loudness without gating. `src/audio/loudness.ts` runs `@audio/weighting-k` in 100 ms steps and takes the loudest 400 ms window.
-- All three are trusted because `test/release/audio-loudness.test.ts` passes the EBU Tech 3341 vectors (cases 1-6, 12 and 15-23) within tolerance. The vectors are generated in the test: the EBU's files are not ours to publish.
+- All three are trusted because `test/release/audio-loudness.test.ts` passes the EBU Tech 3341 vectors (cases 1-6, 12 and 15-23) within tolerance, generated in the test (the EBU's files are not ours to publish).
 - **Resampling:** `@alexanderolsen/libsamplerate-js`, libsamplerate (BSD-2-Clause) compiled to WebAssembly.
 
 ## Ogg Vorbis renditions: libvorbis through `@audio/encode-ogg`, the mark in Vorbis comments, a C2PA sidecar (#522)
@@ -902,15 +902,15 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 
 ## Audio adapters: ElevenLabs through its SDK, Stability over REST (#520)
 
-- **ElevenLabs** uses its official SDK, `@elevenlabs/elevenlabs-js`, with core's guarded `fetch` and its retries off, so the SDK never repeats a paid call.
-- **Stability** publishes no JavaScript SDK for its REST API; its Python SDK targets the retired gRPC API. So `src/gateway/stability.ts` speaks the documented REST API over the guarded `fetch`. Stable Audio 2.5 is one multipart POST. 3.0 is a POST that returns a job id, then a GET of `/v2beta/results/{id}`.
+- **ElevenLabs** uses its official SDK, `@elevenlabs/elevenlabs-js`, with core's guarded `fetch` and retries off: it never repeats a paid call.
+- **Stability** publishes no JavaScript SDK for its REST API; its Python SDK targets the retired gRPC API. So `src/gateway/stability.ts` speaks the documented REST API over the guarded `fetch`. Stable Audio 2.5 is one multipart POST; 3.0 a POST returning a job id, then a GET of `/v2beta/results/{id}`.
 
 ## A loop master's `smpl` end is the loop length, as Godot reads it (#521)
 
 The ambience and music-loop kinds write one forward loop into the master's RIFF `smpl` chunk (`encodeWav`'s `loop` option, `src/audio/engine.ts`). `dwStart` is 0 and `dwEnd` is the loop length in frames. `readWavLoop`, `wavLoop` and `godot:audio`'s check read it back as written.
 
 - Godot's WAV importer (loop mode Detect From WAV) takes `dwEnd` as `loop_end`, and its playback treats it as exclusive. So with the length, Godot loops every frame. The pack's CI asserts `loop_end` is the frame count on the pinned Godot.
-- The RIFF convention reads `dwEnd` as the last frame, inclusive. Written that way, Godot would drop the last frame of every cycle: a click, and drift against the tempo. A reader following the convention sees an end one frame past the data, and must stop at the data's end.
+- The RIFF convention reads `dwEnd` as the last frame, inclusive; so written, Godot would drop each cycle's last frame: a click, and drift against the tempo. A reader following the convention sees an end one frame past the data, and must stop at the data's end.
 - Changing it means rewriting `dwEnd` in every loop master and `godot:audio`'s check together.
 
 ## Edge fringe against the matte's background (#548)
@@ -919,7 +919,7 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 
 **The measure.** A frame's provenance may record the background its matte removed: the last `matte` step with `mode: "unmix"`, or `stage`'s `parameters.matteBackgrounds`. The check then counts edge pixels strictly closer to that background than to every opaque interior colour within 4 px. A frame fails when that share is over `animation.thresholds.edgeFringeShare`. It is exact.
 
-- A frame with no recorded background keeps the `edgeHaloShare` measure on the paths that ran it (sheet writes, `animation-qa`, `fix-frame`). The two measures count different things, so each has its own threshold.
+- A frame with no recorded background keeps the `edgeHaloShare` measure on the paths that ran it (sheet writes, `animation-qa`, `fix-frame`). The two measures differ, so each has its own threshold.
 - **The default, 0.08**, comes from `test/fixtures/fringe.ts`: a backdrop fringe measures 21.7%, clean mattes and painted soft strokes 0%. Changing it means re-measuring them (`test/release/animation-fringe.test.ts`).
 
 **Binary alpha (#779).** Under a binary-alpha style, `stage` and `apply` measure each frame as the matte left it, at the model's resolution. On the styled, scaled-down strip, a dark outline counted as fringe on a dark backdrop. `animation-qa` and `fix-frame` read an already-styled strip, so under binary alpha they measure no fringe.
@@ -929,61 +929,61 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **Opus: `@audio/encode-opus`** (MIT; libopus, BSD-3-Clause). A master is resampled to 48 kHz by libsamplerate first. `src/audio/opus.ts` sets the stream serial from the sample hash, and reads pre-skip and end padding back from the bytes (RFC 7845). Decoders that depend on the LGPL `codec-parser` were not taken.
 - **OpusTags.** `src/audio/vorbis-comments.ts` also rewrites the `OpusTags` packet, so Opus carries the AI mark.
 - **AAC has no JavaScript encoder this package can take.** The FDK AAC WebAssembly build grants no patent licence, FFmpeg's encoder in WebAssembly is LGPL, and `@ffmpeg/core` is GPL.
-- **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** The developer names the executable in `audio.ffmpeg`. Core runs it through the #421 runner (`src/extension/tools.ts`), so the approval is tied to the executable's sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
+- **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** Core runs the executable `audio.ffmpeg` names through the #421 runner (`src/extension/tools.ts`), tying the approval to its sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
 - The master reaches FFmpeg on stdin, so one approval holds for every sound. `-fflags +bitexact`, `-map_metadata -1` and `-movie_timescale 48000` make the bytes repeatable.
 - **AAC padding** is read with `mp4box` from the edit list.
 - **AAC mark.** The XMP packet goes in a top-level `uuid` box appended after the audio. An earlier packet becomes a `free` box of the same size, so chunk offsets hold. `@contentauth/c2pa-wasm` embeds the C2PA manifest.
 - The FFmpeg tests skip without `ffmpeg` on PATH.
-- **Rendition sidecars** are `<file name>.c2pa` (`theme.ogg.c2pa`), so two renditions of one master never share one.
+- **Rendition sidecars** are `<file name>.c2pa` (`theme.ogg.c2pa`): two renditions never share one.
 - **The set file.** Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.
 
 ## KTX2 textures: Basis Universal through `ktx2-encoder`'s WebAssembly build (#700)
 
 - **Library: `ktx2-encoder`**, pinned exactly (MIT; it bundles a WebAssembly build of Basis Universal, Apache-2.0). Binomial publishes no npm encoder, and `@loaders.gl/textures` fetches its WebAssembly from a CDN. three.js and glTF-Transform ship the transcoder only. The KTX-Software tools and `basisu` are native.
-- **Its module, not its wrapper.** The build prints progress to stdout, which would corrupt `--json` output. So `src/image/ktx2.ts` instantiates the bundled `dist/basis/basis_encoder.js` with output silenced. That path is not in the package's `exports`; the exact pin keeps it.
-- **Determinism.** The build is single-threaded; the same pixels and settings give the same bytes. `KTX2_ENCODER` records the version in each entry.
-- **The check.** Each texture's full-size level is transcoded by the same build and compared with its source by RMSE over RGBA. The limit is `textures.ktx2.maxRmse`, by default 4 for UASTC and 12 for ETC1S (`DEFAULT_MAX_RMSE`). A texture above it is refused before anything is written. Mip levels are not compared.
+- **Its module, not its wrapper.** The build prints progress to stdout, corrupting `--json` output. So `src/image/ktx2.ts` instantiates the bundled `dist/basis/basis_encoder.js` with output silenced. That path is not in the package's `exports`; the exact pin keeps it.
+- **Determinism.** The build is single-threaded: same pixels and settings, same bytes. `KTX2_ENCODER` records the version in each entry.
+- **The check.** Each texture's full-size level is transcoded by the same build and compared with its source (RMSE over RGBA). The limit is `textures.ktx2.maxRmse`, by default 4 for UASTC and 12 for ETC1S (`DEFAULT_MAX_RMSE`). A texture above it is refused before anything is written. Mip levels are not compared.
 - KTX2 carries the AI mark in its `XMP` key-value entry and takes no C2PA manifest.
 
 ## The credits report's Markdown is written by hand (#701)
 
 - `credits.report.json` is written with `JSON.stringify`. `credits.report.md` (a heading, a list and one table) is written by hand with the library's `escapeText` (`src/library/folder.ts`), as `index.md` and `log.md` are. One escaping rule means a credit cannot forge a link.
-- `markdown-table` or the mdast chain would add dependencies for about twenty lines.
+- `markdown-table` or mdast would add dependencies for twenty lines.
 - `library check` compares the JSON; the Markdown is never parsed beyond its table rows.
 - The names are `credits.report.*`, not `credits.*`: `credits` is a natural asset id, whose card would be `credits.md`.
 
 ## Compressed 3D hand-off: meshopt and KTX2 through glTF-Transform (#732)
 
 - **Libraries.** glTF-Transform's `EXTMeshoptCompression` with meshoptimizer's WebAssembly, and `KHRTextureBasisu` with the #700 `ktx2-encoder` build. `gltfpack` optimises the whole scene, so the file would no longer be the one checked; `@gltf-transform/functions` quantizes and shells out to native tools.
-- **Lossless.** Meshopt is written without quantization or filters, so QA stays true to the file handed off.
-- **Only material textures** become KTX2, since a material slot gives the colour space.
-- **The self-check.** Each compressed `.glb` is validated and measured again against the uncompressed file, and each texture compared by RMSE. A file that differs is refused before anything is written.
-- glTF-Transform drops an image's `uri`, `MSFT_lod` and `asset.generator`; the hand-off carries them over.
+- **Lossless.** Meshopt without quantization or filters, so QA stays true to the file handed off.
+- **Only material textures** become KTX2: a material slot gives the colour space.
+- **The self-check.** Each compressed `.glb` is validated and measured against the uncompressed file, each texture compared by RMSE; a file that differs is refused before anything is written.
+- glTF-Transform drops an image's `uri`, `MSFT_lod` and `asset.generator`; the hand-off restores them.
 
 ## The Three.js load test runs Three.js's loaders in Node, with no browser (#745)
 
 The release suite proves a hand-off loads with Three.js's own loaders ([release.md](release.md#the-release-suite)). `scripts/three-load.ts` loads every item of a hand-off directory. `test/release/three-load.test.ts` runs it on a synthetic hand-off.
 
-- **No browser.** The repository pins none, and one would add a browser download to CI. The loaders run in Node once given the browser services they call.
+- **No browser.** The repository pins none, and one would add a download to CI. The loaders run in Node given the browser services they call.
 - **What Node is given:** a Web `Worker` on `worker_threads` for the Basis transcoder; `self` and `ProgressEvent`; `createImageBitmap` through core's decoders (`pngjs`, `jpeg-js`); `decodeAudioData` through `@audio/decode`. A format these do not decode (WebP) fails, named.
-- **Offline.** `three` and `@audio/decode` are exact dev dependencies. Every file reaches the loaders as a `blob:` URL; any non-local URL is refused.
-- **Items, by file name.** glTF and GLB load, failing when a declared texture fails. So do an `atlas-pack` index with its pages and frames, PNG and JPEG with any strip frames, KTX2 and audio. Any other media file fails, named.
+- **Offline.** `three` and `@audio/decode` are exact dev dependencies. Files reach the loaders as `blob:` URLs; non-local URLs are refused.
+- **Items, by file name:** glTF and GLB (failing when a declared texture fails), an `atlas-pack` index with its pages and frames, PNG and JPEG with any strip frames, KTX2 and audio. Any other media file fails, named.
 - `release-suite.yml` takes a `three-handoff` input directory, which the test loads too (`ASSETGROVE_THREE_HANDOFF`).
 
 ## Sounds you already have: Ogg and M4A are decoded by the approved FFmpeg (#755)
 
-`stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV with `wavefile`.
+`stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`).
 
 - The JavaScript Vorbis decoders depend on the LGPL `codec-parser`, and the AAC decoders are GPL.
-- So Ogg and M4A are decoded by the developer's FFmpeg (`audio.ffmpeg`), run through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`). The file sits in scratch as `file:in`, seekable, outside the hashed paths, so one approval holds for every sound. FFmpeg writes a 32-bit float WAV that core reads.
-- The decoded sound then goes through the kind's default recipe and exact checks (`masterOf`, `src/audio/kinds.ts`). So a staged master is held to what a generated one is.
+- So Ogg and M4A are decoded by the developer's FFmpeg (`audio.ffmpeg`) through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`). The file sits in scratch as `file:in`, seekable, outside the hashed paths: one approval holds for every sound. FFmpeg writes a 32-bit float WAV that core reads.
+- The decoded sound then goes through the kind's default recipe and exact checks (`masterOf`, `src/audio/kinds.ts`), as a generated master does.
 
 ## WebP stills are decoded by libwebp through `@jsquash/webp` (#755)
 
-`stage-source` takes a still as a PNG, JPEG or WebP. PNG and JPEG are decoded by `pngjs` and `jpeg-js`.
+`stage-source` takes a still as a PNG (`pngjs`), JPEG (`jpeg-js`) or WebP.
 
 - **WebP: `@jsquash/webp`**, pinned exactly (Apache-2.0), Squoosh's WebAssembly build of libwebp. `src/image/webp-decode.ts` hands it the package's own `.wasm`, so it fetches nothing.
-- `sharp` ships a native binary; a hand-written VP8/VP8L decoder is ruled out while a library fits.
+- Not `sharp` (a native binary), nor a hand-written VP8/VP8L decoder while a library fits.
 - The decoded pixels are staged as a PNG, so every raster path takes the still. `sourceFile.sha256` keeps the original file's hash.
 
 ## Tripo rig and retarget versions (#769)
@@ -991,71 +991,85 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarget of humanoid presets fails on that rig with error_code 1004. Tripo's Python SDK API reference (`docs/API.md`, "rig / rig_model") lists the rig versions and which presets retarget onto which. Humanoid presets go onto a `v1.0-20240301` (biped only) or `v3.0-20260909` rig. Quadruped presets go only onto `v2.5-20260210`. A rig sent with no `model_version` runs as `v1.0-20240301`.
 
 - **Pins.** `rig3d` picks the rigger version by rig type (`providerOptions.tripo.rigVersions`): biped `v1.0-20240301`, quadruped `v2.5-20260210` (the v1 rigger refuses quadrupeds). `clips3d` sends `model_version` `v2.5-20260210`. Both routes' `providerOptions` are in every call record's `parameters`.
-- **Measured** on 2026-12-03 with `scripts/tripo-animation-sample.ts` on a neutral synthetic biped. It is an operator run that needs `TRIPO_API_KEY`. `preset:walk` retargeted onto a `v1.0-20240301` rig and failed 1004 on every `v2.5-20260210` rig. A quadruped retarget and `v3.0-20260909` were not measured.
-- **A failed task costs nothing:** every failed retarget reported `consumed_credit` 0. So a failed job whose provider looks up its cost and answers $0 settles at $0 and releases its reservation.
+- **Measured** on 2026-12-03 with `scripts/tripo-animation-sample.ts` on a neutral synthetic biped. An operator run (`TRIPO_API_KEY`): `preset:walk` retargeted onto a `v1.0-20240301` rig and failed 1004 on every `v2.5-20260210` rig. A quadruped retarget and `v3.0-20260909` were not measured.
+- **A failed task costs nothing:** every failed retarget reported `consumed_credit` 0, so a failed job its provider prices at $0 settles at $0 and releases its reservation.
 - **Re-measure** when a retarget fails again, or when Tripo's compatibility table changes.
 
 ## Generated pixel art is put back on its grid by `@xprite/pixelate` (#823)
 
-Image models draw "pixel art" at high resolution with uneven pixel sizes. Fitting such an image into the frame puts art pixels off the frame's pixels. So under `style.rendering: "pixel"`, `stage` runs each frame through `regrid` first and places the art one art pixel per frame pixel. It judges the strip with the exact `pixel-grid` and `pixel-fit` checks ([target-profile.md](target-profile.md), [transform.md](transform.md#operations)).
+Image models draw "pixel art" at high resolution with uneven pixel sizes, so fitting it into the frame puts art pixels off the frame's. So under `style.rendering: "pixel"`, `stage` runs each frame through `regrid` first and places the art one art pixel per frame pixel. It judges the strip with the exact `pixel-grid` and `pixel-fit` checks ([target-profile.md](target-profile.md), [transform.md](transform.md#operations)).
 
-- **Library: `@xprite/pixelate`**, pinned exactly (MIT). It cuts on colour edges, so uneven cells are followed, says whether its grid is reliable, and is deterministic. A published mesh method written here accepted 1 of 13 generated candidates, against its 13 of 13.
-- **Our checks.** A grid is accepted only when its cells are about square, within 15% (`src/image/pixel-grid.ts`). At least 80% of pixels must also be within 32 of their cell's colour. Other art passes unchanged with the reason recorded.
-- **Placement** is at scale 1 with no margin, never shrunk (#872). In #867 every `pixel-grid` failure was art 0–27 px over a 64 px frame, shrunk off its grid. `pixel-fit` now fails it as a size miss.
+- **Library: `@xprite/pixelate`**, pinned exactly (MIT). It cuts on colour edges, following uneven cells, reports whether its grid is reliable, and is deterministic. A published mesh method written here accepted 1 of 13 generated candidates, against its 13 of 13.
+- **Our checks.** A grid is accepted only when its cells are about square, within 15% (`src/image/pixel-grid.ts`), and at least 80% of pixels are within 32 of their cell's colour. Other art passes unchanged with the reason recorded.
+- **Placement** is at scale 1, no margin, never shrunk (#872): oversized art fails `pixel-fit` as a size miss.
 
-**Measured** with `scripts/pixel-grid-sample.ts` on 13 `openai/gpt-image-2` candidates. `pixel-grid` passed none before `regrid`. After it, 9 passed at 64 × 64 and 13 at 128 × 128. So size a profile's frame for the art its model draws.
+**Measured** with `scripts/pixel-grid-sample.ts` on 13 `openai/gpt-image-2` candidates: `pixel-grid` passed none before `regrid`, and after it 9 at 64 × 64 and 13 at 128 × 128. Size a profile's frame for the art its model draws.
 
 ## Animation cycles from an image-to-video route (#821)
 
-Image-to-video models keep identity across motion better than image models. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
+Image-to-video models hold identity across motion better. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
 
-- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall. The executable is the one `audio.ffmpeg` names. The approval is checked before the clip is paid for.
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall, on the executable `audio.ffmpeg` names, approved before the clip is paid for.
 - **Default model `klingai/kling-v2.6-i2v`**, a 5 s clip without audio in the pinned `pro` mode, so the $0.35 estimate bounds the request sent.
-- **Served as a job** (`jobs.video`): after a kill or the poll deadline, the resumed run collects it.
+- **Served as a job** (`jobs.video`): a resumed run collects it after a kill or the poll deadline.
 - **The loop is chosen, not drawn** (`src/animation/video-cycle.ts`): the earliest shortest frame pair at least `frames.count` apart where the clip moves alike, with real motion between. Frames are taken evenly over it; nothing is interpolated.
-- **The same path as a sheet.** The frames are laid out as a grid sheet and imported as a generated sheet (`importGenerated`, `src/sheet/generate.ts`).
-- **Frames go inline.** The gateway refuses async video jobs over 300 KB, so a frame whose PNG exceeds 120 KB of base64 goes as JPEG, shrunk to fit (`sent.encoding`).
-- **The sheet route stays the default.** On 2026-12-04, `scripts/video-cycle-sample.ts` accepted 3 of 4 strips on each route, video costing about eight times more. Choose video when sheets drift or a walk keeps failing `footprint-drift`.
+- **The same path as a sheet:** the frames are imported as a generated grid sheet (`importGenerated`, `src/sheet/generate.ts`).
+- **Frames go inline.** The gateway refuses async video jobs over 300 KB, so a frame over 120 KB of base64 PNG goes as JPEG, shrunk to fit (`sent.encoding`).
+- **The sheet route stays the default.** On 2026-12-04, `scripts/video-cycle-sample.ts` accepted 3 of 4 strips on each route; video cost about eight times more. Choose it when sheets drift or a walk keeps failing `footprint-drift`.
 
 ## Style references: the game's own art steers new images (#822)
 
-The bible's `styleReferences` are positive anchors, or library assets marked `own` or `licensed` ([style-references.md](style-references.md)). They are sent with each new-image call, beside the subject's own references. The route's `styleReferences` count caps them: 4 on the default `still` and `sheet` routes.
+The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.
 
-**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Subjects' own references were grey clay renders. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` at commit 7126e01; #867 replaced it. Text alone does not hold the look. Re-measure when the default `still` model or the audit's style check changes.
+**Measured** on 2026-12-04 (`scripts/style-references-bench.ts`, a synthetic linocut look, grey clay subject references): with three style references 14 of 16 candidates passed the set audit's style check, without them 2 of 16 (results at commit 7126e01). Text alone does not hold the look. Re-measure when the default `still` model or the style check changes.
 
 ## Filling a direction set: measured live (#820)
 
 `fill-facings` fills the facings a character lacks: it mirrors by default and generates the rest. A locked character's one-sided features are judged for handedness, and `animation-qa --action` compares the directions ([animation.md](animation.md#filling-a-direction-set)).
 
-**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json` at commit 847d7ab; #867 replaced it): two made-up characters with two one-sided features each, filled on four and on eight directions.
+**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results at commit 847d7ab): two made-up characters with two one-sided features each, on four and eight directions.
 
-- **The cross-direction checks catch real differences.** `direction-frame-size` named a direction losing figures in 7 of 8 fills; `direction-footprint` named off-centre ones.
-- **Ask for six frames.** Four made the sheet model draw a fifth figure on most sheets; six fill the 3 × 2 grid.
+- **The cross-direction checks catch real differences:** `direction-frame-size` named a direction losing figures in 7 of 8 fills, `direction-footprint` off-centre ones.
+- **Ask for six frames:** four made the sheet model draw a fifth figure on most sheets; six fill the 3 × 2 grid.
 
 ### Handedness: mirrors fail by construction, the decision is measured (#820)
 
-- **A mirror fails with no model asked.** Flipping swaps the character's left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.
-- **The decision does not say the expected side.** It asks which side of the body the feature is on, or that it is not shown.
-- **It does not qualify.** The labelled set is in `bench/handedness/`: 72 cases, 3 repeats on `perplexity/pplx-decider-v1.2`. The decision passed 9 of 36 wrong-sided cases and failed 9 of 36 right-sided ones, against bars of 5% and 10%. So `handedness` stays advisory. A character with one-sided features is filled with `generateFacings` and a look at each direction.
+- **A mirror fails with no model asked.** Flipping swaps left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.
+- **The decision does not say the expected side:** it asks which side of the body the feature is on, or that it is not shown.
+- **It does not qualify.** On `bench/handedness/` (72 cases, 3 repeats on `perplexity/pplx-decider-v1.2`) it passed 9 of 36 wrong-sided cases and failed 9 of 36 right-sided ones, against bars of 5% and 10%. So `handedness` stays advisory; fill a character with one-sided features with `generateFacings` and look at each direction.
 - **Re-measure** when the route's model or question changes: `node scripts/handedness-set.ts measure` reuses the committed images and labels.
 
 ## Nano Banana 3 against the default image routes (#867, 2026-12-09)
 
-Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its results file and cost basis.
+Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3` ([results](../bench/nano-banana-3/README.md#results), each figure traced to its file).
 
-Each check's passes, cost per pass and call time per arm: [results](../bench/nano-banana-3/README.md#results).
+**#864's rule, a recommendation:** switch only where Nano Banana 3 passes at least as often; cost breaks a tie.
 
-**#864's rule, as a recommendation only:** switch only where Nano Banana 3 passes at least as often; cost breaks a tie.
+- **Keep** `openai/gpt-image-2` for `still` and `sheet` and `bfl/flux-kontext-pro` for `edit`: Nano Banana 3 passed less often on each, at 2–6× the cost per pass on `still` and 3× on `sheet`.
 
-- **`still`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often on both checks, at 2–6× the cost per pass.
-- **`sheet`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often, at 3× the cost per pass.
-- **`edit`:** keep `bfl/flux-kontext-pro`. Nano Banana 3 passed less often.
+`lookdev`: not measured (no #866 script).
 
-`lookdev` was not measured: no #866 script covers it.
+**Re-judged (#870, 2026-12-09)** with `animation-qa`'s decision routes on two newer decision models: `sheet`'s recommendation stands ([`rejudge/`](../bench/nano-banana-3/rejudge/README.md)).
 
-**Re-judged (#870, 2026-12-09)** with `animation-qa`'s decision routes on `google/gemini-decision-1`, then `perplexity/pplx-decider-v1.3`: `sheet` still passed 26 and 21 of 32. Those decisions are advisory; 11 and 5 verdicts moved, each one decision crossing 0.5. `sheet`'s recommendation stands ([`rejudge/`](../bench/nano-banana-3/rejudge/README.md)).
+**Style check on a decision model (#871, 2026-12-09).** `routes.vision` on a gateway decision model makes `audit`'s style check a Score question with per-level probabilities. A model taking fewer images than a call sends is refused (`route_unavailable`) before reserving, never cut to fit. On #867's candidates `google/gemini-decision-1` agreed with flash less often than flash with itself ([`style-decision/`](../bench/style-decision/README.md)); agreement is not accuracy, so defaults stay.
 
-**Style check on a decision model (#871, 2026-12-09).** `routes.vision` on a gateway decision model makes `audit`'s style check a Score question with per-level probabilities. A model taking fewer images than a call sends is refused (`route_unavailable`) before reserving, never cut to fit. On #867's 64 style-references candidates `google/gemini-decision-1` matched the committed pass/fail at 0.7 on 48 (flash re-judged: 54), for $0.0298 to flash's $0.2889. Agreement is not accuracy; defaults stay ([`style-decision/`](../bench/style-decision/README.md)).
+## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
+
+On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` goes in the labelled layout ([style-references.md](style-references.md)): look first, each image beside its label, no pixel art asked. Other routes are unchanged (`test/release/prompt-layout.test.ts`); provenance records `promptLayout`.
+
+- **Why.** On the flat layout Nano Banana 3 drew pixel art with clay shading. Google's [guidance](https://ai.google.dev/gemini-api/docs/image-generation): style first, each image's role labelled. Unreachable from #886's sandbox, so the labels are unchecked against its current text.
+- **Measured** live, 4 candidates per subject, with style references: passes (0.7), mean score. Before is #867, or the flat layout for new props ([details](../bench/nano-banana-3/style-references/README.md)).
+
+| Subject  | Default before | Default after | Nano Banana 3 before | Nano Banana 3 after |
+| -------- | -------------- | ------------- | -------------------- | ------------------- |
+| gardener | 4/4, 1.00      | 4/4, 0.97     | 4/4, 0.94            | 4/4, 0.99           |
+| owl      | 4/4, 1.00      | 4/4, 1.00     | 3/4, 0.74            | 3/4, 0.81           |
+| lantern  | 4/4, 0.99      | 4/4, 1.00     | 0/4, 0.23            | 2/4, 0.64           |
+| bucket   | 4/4, 0.99      | 4/4, 0.99     | 2/4, 0.74            | 4/4, 0.96           |
+| bottle   | not run        | 4/4, 1.00     | 2/4, 0.60            | 1/4, 0.53           |
+| anvil    | not run        | 4/4, 0.99     | 3/4, 0.69            | 4/4, 0.86           |
+
+- **Result.** No, Nano Banana 3 still passes less often: 18 of 24 (from 14) to the default's 24 of 24, so `still` stays on `openai/gpt-image-2` (#864's rule). Its misses are glossy, not pixel art.
 
 ## Concurrent provider calls: no pool cap without a measured rate (#877)
 

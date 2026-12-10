@@ -20,6 +20,7 @@ import {
   setPixel,
   toHex,
 } from "../image/raster.ts";
+import { concurrentCalls } from "../calls.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
 import { isCutOut, sideBySide } from "../postprocess.ts";
 import { combineQa, deterministicChecks } from "../qa.ts";
@@ -82,6 +83,8 @@ export const qa = Object.freeze({
   isCutOut,
   /** The verdict of a candidate's reasons. */
   combine: combineQa,
+  /** Runs calls concurrently; results and call records stay in input order. */
+  concurrentCalls,
   /**
    * Whether frames loop without a visible jump, measured as a character strip's `loop-seam` check:
    * the last → first frame distance against the profile's `animation.thresholds`.

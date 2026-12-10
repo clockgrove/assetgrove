@@ -344,6 +344,11 @@ export interface CallRecord {
   referenceHashes: string[];
   /** The style references this call sent, in order; absent when none. */
   styleReferences?: Array<{ role: string; path: string; sha256: string }>;
+  /**
+   * An image call's prompt layout (#886): `labelled` on a Gemini image route given one (the look
+   * first, each image with its role, the subject last), else `flat` (all text, then the images).
+   */
+  promptLayout?: "flat" | "labelled";
   seed?: number;
   requestId: string;
   /** `provider` when the gateway reported the ID; `local` when Assetgrove had to generate one. */

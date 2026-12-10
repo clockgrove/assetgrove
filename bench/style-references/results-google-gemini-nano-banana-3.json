@@ -57,66 +57,78 @@
     },
     "without": {
       "candidates": 8,
-      "passed": 3,
-      "passRate": 0.375,
-      "meanScore": 0.68125,
-      "stageUsd": 0.48610700000000007,
-      "ms": 463012,
+      "passed": 6,
+      "meanScore": 0.75,
+      "passRate": 0.75,
+      "perSubject": {
+        "gardener": {
+          "candidates": 4,
+          "passed": 3,
+          "meanScore": 0.7375
+        },
+        "owl": {
+          "candidates": 4,
+          "passed": 3,
+          "meanScore": 0.7625
+        }
+      },
+      "stageUsd": 0.47251399999999993,
+      "ms": 255592,
       "scores": [
         {
           "subject": "gardener",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.6,
-          "passed": false
+          "score": 0.9,
+          "passed": true
         },
         {
           "subject": "gardener",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.65,
+          "score": 0.3,
           "passed": false
         },
         {
           "subject": "gardener",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.6,
-          "passed": false
+          "score": 0.95,
+          "passed": true
         },
         {
           "subject": "gardener",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 0.85,
+          "score": 0.8,
           "passed": true
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.95,
-          "passed": true
+          "score": 0.65,
+          "passed": false
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.6,
-          "passed": false
+          "score": 0.75,
+          "passed": true
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.4,
-          "passed": false
+          "score": 0.7,
+          "passed": true
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 0.8,
+          "score": 0.95,
           "passed": true
         }
       ]
@@ -124,10 +136,22 @@
     "with": {
       "candidates": 8,
       "passed": 7,
+      "meanScore": 0.9,
       "passRate": 0.875,
-      "meanScore": 0.8375,
-      "stageUsd": 0.579029,
-      "ms": 416033,
+      "perSubject": {
+        "gardener": {
+          "candidates": 4,
+          "passed": 4,
+          "meanScore": 0.9875
+        },
+        "owl": {
+          "candidates": 4,
+          "passed": 3,
+          "meanScore": 0.8125
+        }
+      },
+      "stageUsd": 0.525134,
+      "ms": 279655,
       "scores": [
         {
           "subject": "gardener",
@@ -140,14 +164,14 @@
           "subject": "gardener",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.9,
+          "score": 1,
           "passed": true
         },
         {
           "subject": "gardener",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.9,
+          "score": 1,
           "passed": true
         },
         {
@@ -161,49 +185,75 @@
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.4,
-          "passed": false
+          "score": 1,
+          "passed": true
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.7,
+          "score": 1,
           "passed": true
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.85,
-          "passed": true
+          "score": 0.3,
+          "passed": false
         },
         {
           "subject": "owl",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 1,
+          "score": 0.95,
           "passed": true
         }
       ]
     },
-    "at": "2026-12-09T22:36:59.944Z"
+    "at": "2026-12-10T06:14:06.790Z"
   },
   "prop": {
-    "subjects": ["lantern", "bucket"],
+    "subjects": ["lantern", "bucket", "bottle", "anvil"],
     "styleSent": {
+      "without/bottle": [],
+      "without/anvil": [],
+      "with/bottle": ["art-1.png", "art-2.png", "art-4.png"],
+      "with/anvil": ["art-1.png", "art-2.png", "art-4.png"],
       "without/lantern": [],
       "without/bucket": [],
       "with/lantern": ["art-1.png", "art-2.png", "art-4.png"],
       "with/bucket": ["art-1.png", "art-2.png", "art-4.png"]
     },
     "without": {
-      "candidates": 8,
-      "passed": 0,
-      "passRate": 0,
-      "meanScore": 0.28125,
-      "stageUsd": 0.5359364200000001,
-      "ms": 458774,
+      "candidates": 16,
+      "passed": 1,
+      "meanScore": 0.32812499999999994,
+      "passRate": 0.0625,
+      "perSubject": {
+        "lantern": {
+          "candidates": 4,
+          "passed": 0,
+          "meanScore": 0.175
+        },
+        "bucket": {
+          "candidates": 4,
+          "passed": 0,
+          "meanScore": 0.30000000000000004
+        },
+        "bottle": {
+          "candidates": 4,
+          "passed": 0,
+          "meanScore": 0.35
+        },
+        "anvil": {
+          "candidates": 4,
+          "passed": 1,
+          "meanScore": 0.4875
+        }
+      },
+      "stageUsd": 0.98291142,
+      "ms": 1020586,
       "scores": [
         {
           "subject": "lantern",
@@ -216,21 +266,21 @@
           "subject": "lantern",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.1,
-          "passed": false
-        },
-        {
-          "subject": "lantern",
-          "model": "google/gemini-nano-banana-3",
-          "candidate": "c3",
           "score": 0.2,
           "passed": false
         },
         {
           "subject": "lantern",
           "model": "google/gemini-nano-banana-3",
-          "candidate": "c4",
+          "candidate": "c3",
           "score": 0.3,
+          "passed": false
+        },
+        {
+          "subject": "lantern",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
+          "score": 0,
           "passed": false
         },
         {
@@ -244,91 +294,225 @@
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.65,
+          "score": 0.1,
           "passed": false
         },
         {
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.4,
+          "score": 0.3,
           "passed": false
         },
         {
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 0.2,
+          "score": 0.6,
           "passed": false
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c1",
+          "score": 0.3,
+          "passed": false
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c2",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c3",
+          "score": 0.3,
+          "passed": false
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c1",
+          "score": 0.1,
+          "passed": false
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c2",
+          "score": 0.5,
+          "passed": false
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c3",
+          "score": 0.6,
+          "passed": false
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
+          "score": 0.75,
+          "passed": true
         }
       ]
     },
     "with": {
-      "candidates": 8,
-      "passed": 2,
-      "passRate": 0.25,
-      "meanScore": 0.48125,
-      "stageUsd": 0.51255472,
-      "ms": 340885,
+      "candidates": 16,
+      "passed": 11,
+      "meanScore": 0.75,
+      "passRate": 0.6875,
+      "perSubject": {
+        "lantern": {
+          "candidates": 4,
+          "passed": 2,
+          "meanScore": 0.6425000000000001
+        },
+        "bucket": {
+          "candidates": 4,
+          "passed": 4,
+          "meanScore": 0.9624999999999999
+        },
+        "bottle": {
+          "candidates": 4,
+          "passed": 1,
+          "meanScore": 0.5325
+        },
+        "anvil": {
+          "candidates": 4,
+          "passed": 4,
+          "meanScore": 0.8625
+        }
+      },
+      "stageUsd": 1.11616992,
+      "ms": 1087514,
       "scores": [
         {
           "subject": "lantern",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.3,
+          "score": 0.65,
           "passed": false
         },
         {
           "subject": "lantern",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.1,
+          "score": 0.2,
           "passed": false
         },
         {
           "subject": "lantern",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.1,
-          "passed": false
+          "score": 0.8,
+          "passed": true
         },
         {
           "subject": "lantern",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
-          "score": 0.4,
-          "passed": false
+          "score": 0.92,
+          "passed": true
         },
         {
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c1",
-          "score": 0.75,
+          "score": 1,
           "passed": true
         },
         {
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c2",
-          "score": 0.6,
-          "passed": false
+          "score": 1,
+          "passed": true
         },
         {
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c3",
-          "score": 0.6,
-          "passed": false
+          "score": 0.9,
+          "passed": true
         },
         {
           "subject": "bucket",
           "model": "google/gemini-nano-banana-3",
           "candidate": "c4",
+          "score": 0.95,
+          "passed": true
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c1",
+          "score": 0.98,
+          "passed": true
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c2",
+          "score": 0.4,
+          "passed": false
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c3",
+          "score": 0.15,
+          "passed": false
+        },
+        {
+          "subject": "bottle",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
+          "score": 0.6,
+          "passed": false
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c1",
+          "score": 0.7,
+          "passed": true
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c2",
           "score": 1,
+          "passed": true
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c3",
+          "score": 0.95,
+          "passed": true
+        },
+        {
+          "subject": "anvil",
+          "model": "google/gemini-nano-banana-3",
+          "candidate": "c4",
+          "score": 0.8,
           "passed": true
         }
       ]
     },
-    "at": "2026-12-09T22:53:31.176Z"
+    "at": "2026-12-10T08:19:31.819Z"
   }
 }
