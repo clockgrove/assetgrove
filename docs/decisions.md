@@ -1073,4 +1073,6 @@ On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` go
 
 ## Concurrent provider calls: no pool cap without a measured rate (#877)
 
-`runConcurrently` (`src/concurrent.ts`) has no pool cap by default: every task starts at once. No provider rate limit has been measured; the 429 backoff of #27 (`src/gateway/vercel.ts`) records no rate. A caller sets `limit` only for a measured cause, recorded here. Each call still reserves before it is sent, and takes its own records with `collectCalls`.
+`runConcurrently` (`src/concurrent.ts`) starts every task at once; no provider rate is measured (#27's 429 backoff records none). Set `limit` only for a measured cause, recorded here.
+
+Spend bound (owner, #878): reservations never pass the cap; settled spend can pass it only by the overruns of calls already in flight, and each overrun is a forecast defect.

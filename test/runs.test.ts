@@ -269,11 +269,11 @@ test("a second identical stage, generate-sheet and materials run each make zero 
 test("a run stopped after k of n calls resumes making only n-k calls, and the ledger counts each call once", async () => {
   const { world, flags } = await stageRequest();
   const provider = await countingScript(world.dir);
-  const args = ["stage", ...flags, "--candidates", "2", "--provider-script", provider.script];
+  const own = ["--candidates", "1", "--round", "5"]; // its own run, killed after the frames
+  const args = ["stage", ...flags, ...own, "--provider-script", provider.script];
   const plan = doc(await cli([...args, "--dry-run", "--json"]));
   const n = (plan.jobs as { count: number }[]).reduce((sum, j) => sum + j.count, 0);
-  const k = 5;
-  assert.ok(n > k);
+  const k = n - 2;
 
   await writeFile(provider.stop, String(k));
   const stopped = await cli([...args, "--json"], { process: true });
@@ -292,26 +292,61 @@ test("a run stopped after k of n calls resumes making only n-k calls, and the le
   assert.equal(existsSync(join(plan.runDir, "lock")), false, "the lock is released");
 
   // The ledger counts each call once: every answered call has one settled reservation naming its
-  // provider, run and call. The call the kill interrupted may have been billed, so its reservation
-  // stays at its estimate and the retry of that call reserved again rather than reusing it.
+  // provider, run and call. The calls the kill interrupted may have been billed, so their
+  // reservations stay at their estimates and each retry reserved again rather than reusing one.
+  // The kill comes at the cutout, which runs together with the vision QA (#879): both are reserved.
+  const interrupted = 2;
   const runId = doc(resumed).runId as string;
   const { reserves, settled } = await ledgerOf(runId);
-  assert.equal(reserves.length, n + 1);
+  assert.equal(reserves.length, n + interrupted);
   assert.equal(new Set(reserves.map((r) => r.callKey)).size, n);
   for (const r of reserves) {
     assert.equal(r.provider, "scripted");
     assert.match(r.callKey ?? "", /^[0-9a-f]{64}$/);
   }
   const open = reserves.filter((r) => !settled.has(r.id));
-  assert.equal(open.length, 1, "only the interrupted attempt is unsettled");
-  assert.equal(reserves.filter((r) => r.callKey === open[0]?.callKey).length, 2);
+  assert.equal(open.length, interrupted, "only the interrupted attempts are unsettled");
+  assert.equal(new Set(open.map((r) => r.callKey)).size, interrupted, "once per call");
+  for (const r of open) assert.equal(reserves.filter((x) => x.callKey === r.callKey).length, 2);
+});
+
+test("a run killed with every frame in flight resumes making only the unanswered calls; each interrupted reservation stays open once", async () => {
+  const { world, flags } = await stageRequest();
+  // Killed once the two candidates' frames are all in flight, none answered (#878).
+  const frames = 12;
+  const held = `new Promise(() => { if ((globalThis.held = (globalThis.held ?? 0) + 1) === ${frames}) process.kill(process.pid, "SIGKILL"); })`;
+  const image = `existsSync(stop) ? ${held} : base.image(r, i)`;
+  const provider = await countingScript(world.dir, { image });
+  const own = ["--candidates", "2", "--round", "6", "--provider-script", provider.script];
+  const args = ["stage", ...flags, ...own, "--json"];
+  const plan = doc(await cli([...args, "--dry-run"]));
+  const n = (plan.jobs as { count: number }[]).reduce((sum, j) => sum + j.count, 0);
+  const after = n - frames - 1; // the prompt policy call comes before the frames
+
+  await writeFile(provider.stop, String(n + 1));
+  assert.ok(killed(await cli(args, { process: true })));
+  assert.equal(await provider.count(), 1 + frames);
+  assert.equal((await journal(plan.runDir)).length, 1, "no frame was answered");
+
+  await rm(provider.stop);
+  const resumed = await cli(args);
+  assert.equal(resumed.code, 0, resumed.stderr);
+  assert.equal(await provider.count(), 1 + frames + frames + after, "only the unanswered calls");
+  assert.equal((await journal(plan.runDir)).length, n);
+  const { reserves, settled } = await ledgerOf(doc(resumed).runId as string);
+  const open = reserves.filter((r) => !settled.has(r.id));
+  assert.equal(open.length, frames, "every interrupted frame's reservation stays at its estimate");
+  assert.equal(new Set(open.map((r) => r.callKey)).size, frames, "once per call");
+  for (const r of open) assert.equal(reserves.filter((x) => x.callKey === r.callKey).length, 2);
+  assert.equal(reserves.length, n + frames);
 });
 
 test("a resumed run is checked against the spend limit for its missing calls only", async () => {
   const { world, spec, bible, runs } = await stageRequest();
   const provider = await countingScript(world.dir);
   const base = ["stage", "--spec", spec, "--bible", bible, "--runs", runs];
-  const args = [...base, "--candidates", "2", "--provider-script", provider.script];
+  // One candidate, killed at the cutout call after its frames, which are sent together (#878).
+  const args = [...base, "--candidates", "1", "--provider-script", provider.script];
   const probe = doc(
     await cli([...args, "--profile", join(world.dir, "profile.json"), "--dry-run", "--json"]),
   );
@@ -328,8 +363,7 @@ test("a resumed run is checked against the spend limit for its missing calls onl
   const workItem = `resume-${process.pid}-${Date.now()}`;
   const limited = [...args, "--profile", profilePath, "--work-item", workItem, "--json"];
 
-  const k = 5;
-  assert.ok(n > k);
+  const k = n - 2;
   await writeFile(provider.stop, String(k));
   const stopped = await cli(limited, { process: true });
   assert.ok(killed(stopped), stopped.stderr);

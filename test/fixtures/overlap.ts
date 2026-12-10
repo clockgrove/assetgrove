@@ -74,3 +74,45 @@ export function assertSerialOrder(p: P, rs: Records, o: Held, count: number, onl
   const recorded = rs.flatMap((r) => (prompts.includes(r.prompt) ? [r.prompt] : []));
   assert.deepEqual(recorded, prompts);
 }
+
+/**
+ * Wraps `target[method]` (a scripted provider's `generateImage`, say) so calls in flight together
+ * finish in reverse order (#878): each waits fewer event-loop turns the later it starts. `peak` is
+ * the most in flight at once (1 for a serial loop); `started` counts the calls.
+ */
+export function overlapPeak<T extends object>(target: T, method: keyof T, turns = 20) {
+  const seen = { peak: 0, started: 0 };
+  let inFlight = 0;
+  const original = (target[method] as (...args: unknown[]) => Promise<unknown>).bind(target);
+  Object.assign(target, {
+    [method]: async (...args: unknown[]) => {
+      const order = seen.started++;
+      seen.peak = Math.max(seen.peak, ++inFlight);
+      try {
+        for (let i = Math.max(1, turns - order); i > 0; i--)
+          await new Promise((resolve) => setImmediate(resolve));
+        return await original(...args);
+      } finally {
+        inFlight--;
+      }
+    },
+  });
+  return seen;
+}
+
+/** `generateImage`'s nth call (from 1) first waits `waits[n]` ms; call `fail` then throws `error`. */
+export function failImageCall(
+  p: ScriptedProvider,
+  fail: number,
+  error: Error,
+  waits: number[] = [],
+) {
+  const generate = p.generateImage.bind(p);
+  let sent = 0;
+  p.generateImage = async (request) => {
+    const n = ++sent;
+    await new Promise((resolve) => setTimeout(resolve, waits[n] ?? 0));
+    if (n === fail) throw error;
+    return generate(request);
+  };
+}

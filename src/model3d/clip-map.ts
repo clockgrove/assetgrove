@@ -7,6 +7,7 @@
  * leaves the family reported missing. A run decides each family once, whatever its candidate count.
  */
 import type { Caller } from "../calls.ts";
+import type { AskOrder } from "../concurrent.ts";
 import { ProviderError } from "../errors.ts";
 import { CLIP_MAP_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
@@ -41,9 +42,54 @@ interface Decided {
 /** Decisions of a run by family, gait and clip route model; shared by the run's candidates. */
 export class ClipMapCache {
   readonly #memory = new Map<string, Decided>();
+  readonly #pending = new Map<string, Promise<Decided>>();
+  readonly #order: AskOrder | undefined;
+
+  /** With an `order`, the lowest-indexed candidate that asks makes each decision (#878). */
+  constructor(order?: AskOrder) {
+    this.#order = order;
+  }
 
   get(family: string, gait: string, routeModel: string): Decided | undefined {
     return this.#memory.get(JSON.stringify([family, gait, routeModel]));
+  }
+
+  /**
+   * The cached decision, else the one `decide` makes for the asker at `index`. Concurrent askers
+   * share one decision, made by the lowest-indexed that asks; a failure is not kept.
+   */
+  async resolve(
+    family: string,
+    gait: string,
+    routeModel: string,
+    decide: () => Promise<Decided>,
+    index?: number,
+  ): Promise<Decided> {
+    const key = JSON.stringify([family, gait, routeModel]);
+    for (;;) {
+      const held = this.#memory.get(key);
+      if (held) return held;
+      const waiting = this.#pending.get(key);
+      if (waiting) {
+        try {
+          return await waiting;
+        } catch {
+          continue;
+        }
+      }
+      const blocked = this.#order?.blocked(index);
+      if (blocked === undefined) break;
+      await blocked;
+    }
+    const deciding = decide().then((decided) => {
+      this.#memory.set(key, decided);
+      return decided;
+    });
+    this.#pending.set(key, deciding);
+    const done = () => this.#pending.delete(key);
+    deciding.then(done, done);
+    this.#order?.started();
+    return deciding;
   }
 
   set(family: string, gait: string, routeModel: string, decided: Decided): void {
@@ -132,30 +178,32 @@ export async function resolveClipPlan(
       missing.push({ family, why });
       continue;
     }
-    let decided = cache.get(family, character.gait, route.model);
-    if (!decided) {
-      const { result, record } = await call.decide(
-        CLIP_MAP_OPERATION,
-        prompt(family, character.gait, library),
-        [],
-        {
-          type: "choice",
-          instructions: "Choose the library clip that is the requested animation, or none.",
-          options: options(library),
-        },
-      );
-      const choice = result.answer.type === "choice" ? result.answer.choice : undefined;
-      if (choice === undefined || (choice !== CLIP_MAP_NONE && !Object.hasOwn(library, choice))) {
-        throw new ProviderError(`the ${CLIP_MAP_OPERATION} decision gave no library clip or none`);
-      }
-      const probability = record.decision?.value;
-      decided = {
-        choice,
-        ...(probability !== undefined && { probability }),
-        model: record.model,
-      };
-      cache.set(family, character.gait, route.model, decided);
-    }
+    const decided = await cache.resolve(
+      family,
+      character.gait,
+      route.model,
+      async () => {
+        const { result, record } = await call.decide(
+          CLIP_MAP_OPERATION,
+          prompt(family, character.gait, library),
+          [],
+          {
+            type: "choice",
+            instructions: "Choose the library clip that is the requested animation, or none.",
+            options: options(library),
+          },
+        );
+        const choice = result.answer.type === "choice" ? result.answer.choice : undefined;
+        if (choice === undefined || (choice !== CLIP_MAP_NONE && !Object.hasOwn(library, choice))) {
+          throw new ProviderError(
+            `the ${CLIP_MAP_OPERATION} decision gave no library clip or none`,
+          );
+        }
+        const probability = record.decision?.value;
+        return { choice, ...(probability !== undefined && { probability }), model: record.model };
+      },
+      call.index,
+    );
     const entry = decided.choice === CLIP_MAP_NONE ? undefined : library[decided.choice];
     if (decided.choice === CLIP_MAP_NONE || !isClip(entry)) {
       missing.push({ family, why: `${why}; the ${CLIP_MAP_OPERATION} decision answered none` });

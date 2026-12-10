@@ -14,6 +14,7 @@ import { character3dGenerator } from "../../src/model3d/generator.ts";
 import { MODEL3D_FACING_OPERATION, defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
 import script3d from "../fixtures/model3d-script.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { PALETTE, drawSubject } from "../fixtures/synthetic.ts";
 
 const profile: TargetProfile = {
@@ -191,4 +192,18 @@ test("the facing decision is forecast for every candidate", () => {
     "right after the model call",
   );
   assert.equal(plan.calls, plan.perCandidate.length * 2);
+});
+
+test("the clip calls of one candidate run together after the facing gate and still land in plan order (#878)", async () => {
+  const p = provider("90");
+  const seen = overlapPeak(p, "animateModel");
+  const clips = { ...spec, clips: ["walk", "run"] } as AssetSpec;
+  const { run } = await stage({ ...stageOptions(await world(), p), spec: clips });
+  assert.equal(run.errors.length, 0, run.errors.join("\n"));
+  assert.equal(seen.peak, 2);
+  const records = run.candidates[0]!.provenance.calls.filter((c) => c.route.includes("clips3d"));
+  assert.deepEqual(
+    records.map((c) => c.prompt),
+    ["clips: preset:walk", "clips: preset:run"],
+  );
 });

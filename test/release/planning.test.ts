@@ -1,6 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
@@ -16,7 +16,7 @@ import {
   contactSheetReferences,
 } from "../../src/planning.ts";
 import type { CreatePlanOptions, SavedPlan } from "../../src/planning.ts";
-import { InputError } from "../../src/errors.ts";
+import { InputError, ProviderError } from "../../src/errors.ts";
 import { packageBlocklist } from "../../src/policy/blocklist.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -26,6 +26,7 @@ import {
   STYLE_VERDICT_OPERATION,
   UI_ASSET_OPERATION,
 } from "../../src/routes.ts";
+import { failImageCall, overlapPeak } from "../fixtures/overlap.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 import { fringedStill } from "../fixtures/fringe.ts";
 import { pixelSprite, unevenUpscale } from "../fixtures/pixel-art.ts";
@@ -217,6 +218,21 @@ function redigested(plan: SavedPlan, edit: (copy: PlanDraft) => void): SavedPlan
   delete copy["digest"];
   const edited = copy as unknown as SavedPlan;
   return { ...edited, digest: planDigest(edited) };
+}
+
+/** A two-frame sprite-strip spec keyed on an approved pose written beside the fixture. */
+async function keyedStrip(f: Fixture) {
+  const image = createRaster(4, 4);
+  setPixel(image, 1, 1, [123, 97, 80, 255]);
+  await writeFile(join(f.root, "key.png"), encodePng(image));
+  const frames = { count: 2, width: 4, height: 4, durationMs: 120 };
+  return {
+    kind: "sprite-strip",
+    assetId: "den",
+    animationFamily: "idle",
+    keyPose: "key.png",
+    frames,
+  };
 }
 
 const refused = { code: "prompt_refused" };
@@ -621,18 +637,8 @@ test("the forecast lists a style-verdict job of one call per candidate at the ro
 
 test("sprite-strip compiles and applies each exact frame prompt with approved key pose and full colour rule", async () => {
   const f = await fixture();
-  const image = createRaster(4, 4);
-  setPixel(image, 1, 1, [123, 97, 80, 255]);
-  await writeFile(join(f.root, "key.png"), encodePng(image));
-  const stripSpec = {
-    kind: "sprite-strip",
-    assetId: "den",
-    animationFamily: "idle",
-    keyPose: "key.png",
-    frames: { count: 2, width: 4, height: 4, durationMs: 120 },
-  };
   const provider = scripted();
-  const { plan } = await create(f, { spec: stripSpec }, { provider });
+  const { plan } = await create(f, { spec: await keyedStrip(f) }, { provider });
   assert.equal(plan.prompts.images.length, 2);
   assert.deepEqual(plan.operations, ["edit", STYLE_VERDICT_OPERATION]);
   assert.ok(plan.prompts.images[1]!.includes("a leaning pose"));
@@ -653,6 +659,37 @@ test("sprite-strip compiles and applies each exact frame prompt with approved ke
     decodeImage(new Uint8Array(await readFile(join(runDir, run.candidates[0]!.file)))).width,
     8,
   );
+});
+
+test("a planned run generates its candidates and their frames together, results and call records in serial order", async () => {
+  const f = await fixture();
+  const provider = scripted();
+  const spec = await keyedStrip(f);
+  const { plan } = await create(f, { spec, runOptions: { candidates: 3 } }, { provider });
+  const seen = overlapPeak(provider, "generateImage");
+  const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  assert.equal(seen.peak, 3 * plan.prompts.images.length);
+  assert.deepEqual(
+    run.candidates.map((c) => c.id),
+    ["c1", "c2", "c3"],
+  );
+  for (const { provenance } of run.candidates) {
+    assert.deepEqual(provenance.calls.map((c) => c.prompt).slice(0, 2), plan.prompts.images);
+    assert.equal(provenance.calls[2]!.operation, STYLE_VERDICT_OPERATION);
+  }
+});
+
+test("a planned run whose second candidate's frame fails keeps the first candidate, as a serial run did (#878)", async () => {
+  const f = await fixture();
+  const provider = scripted();
+  const { plan } = await create(f, { runOptions: { candidates: 3 } }, { provider });
+  // The candidates send their calls in candidate order: the second is the second candidate's.
+  failImageCall(provider, 2, new ProviderError("frame refused"), [0, 0, 20]);
+  const outDir = join(f.root, "runs");
+  await assert.rejects(applyPlan(plan, { provider, outDir }), /frame refused/);
+  const [runId] = await readdir(outDir);
+  const run = JSON.parse(await readFile(join(outDir, runId!, "run.json"), "utf8"));
+  assert.equal(run.candidates.map((c: { id: string }) => c.id).join(), "c1");
 });
 
 test("plan and apply build a strip at the spec's frame size and time, not the profile's", async () => {

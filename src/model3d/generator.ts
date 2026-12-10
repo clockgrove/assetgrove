@@ -6,6 +6,7 @@
  * cap before the run's first call. QA runs before the pick and is recorded per candidate.
  */
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
+import { concurrentCalls } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import type {
   Generator,
@@ -352,8 +353,11 @@ export const character3dGenerator: Generator = {
       let glb: Glb | undefined;
       const delivered: typeof plan.planned = [];
       const unmatched: Array<{ family: string; why: string }> = [];
-      for (const p of plan.planned) {
-        const result = await call.clips3d(CLIPS_OPERATION, rigged.handle, [p.clip]);
+      const results = await concurrentCalls(
+        plan.planned.map((p) => () => call.clips3d(CLIPS_OPERATION, rigged.handle, [p.clip])),
+      );
+      for (const [i, p] of plan.planned.entries()) {
+        const result = results[i]!;
         const from = parse(result.glb);
         const count = from.json.animations?.length ?? 0;
         const given = result.animations?.[p.clip];

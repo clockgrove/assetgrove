@@ -50,11 +50,11 @@ import {
  * answered by the script, and every request is kept in `calls` so tests can inspect it.
  */
 export interface Script {
+  /** `image` and `vision` may answer with a promise, so a test can hold calls open together. */
   image(
     request: ImageRequest,
     index: number,
-  ): Omit<ImageResult, "requestId"> & { requestId?: string };
-  /** May answer with a promise, so a test can hold calls open and see them overlap. */
+  ): Answer<Omit<ImageResult, "requestId"> & { requestId?: string }>;
   vision(
     request: VisionRequest,
     index: number,
@@ -335,7 +335,7 @@ export class ScriptedProvider implements GenerationProvider {
   async generateImage(request: ImageRequest): Promise<ImageResult> {
     this.calls.push({ kind: "image", request });
     const index = this.imageCount++;
-    const result = this.script.image(request, index);
+    const result = await this.script.image(request, index);
     return { requestId: `scripted-image-${index}`, ...result };
   }
 

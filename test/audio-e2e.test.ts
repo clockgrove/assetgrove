@@ -12,7 +12,7 @@ import { approve, confirmationsDir, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -364,12 +364,19 @@ async function countingScript(dir: string) {
 import base from ${JSON.stringify(pathToFileURL(SCRIPT).href)};
 const events = ${JSON.stringify(events)};
 const stop = ${JSON.stringify(stop)};
-const count = () => {
+const stopping = () => {
   const made = existsSync(events) ? readFileSync(events, "utf8").split("\\n").filter(Boolean).length : 0;
-  if (existsSync(stop) && made >= Number(readFileSync(stop, "utf8"))) process.kill(process.pid, "SIGKILL");
+  if (existsSync(stop) && made >= Number(readFileSync(stop, "utf8"))) return true;
   appendFileSync(events, "audio\\n");
+  return false;
 };
-export default { ...base, paid: true, audio: (r, i) => (count(), base.audio(r, i)) };`,
+// Candidates' calls are made together (#878): the stopping call fails, and the run is killed on
+// the next turn, once the first call's answer is journaled and before anything is staged.
+export default { ...base, paid: true, audio: (r, i) => {
+  if (!stopping()) return base.audio(r, i);
+  setImmediate(() => process.kill(process.pid, "SIGKILL"));
+  throw new Error("stopping");
+} };`,
   );
   approve(script);
   const count = async () =>
@@ -391,14 +398,18 @@ test("a stage run killed after its first candidate resumes with that candidate's
   const id = doc(asked)["error"].confirmation.id as string;
   await confirm(id);
 
-  // Killed at the second candidate's call: the first is staged, its audio call journaled.
+  // Killed at the second candidate's call, once the first's audio call is answered and journaled.
   await writeFile(provider.stop, "1");
   const killed = await cli(args);
   assert.equal(killed.signal, "SIGKILL", "the run was interrupted");
   assert.equal(await provider.count(), 1);
   await rm(provider.stop);
   const runDir = join(p.runs, `r-${id.slice(0, 16)}`);
-  const first = await readFile(join(runDir, "c1.wav"));
+  const calls = join(runDir, "calls");
+  const entries = (await readdir(calls)).filter((f) => /^[0-9a-f]+\.json$/.test(f));
+  const read = async (f: string): Promise<Doc> =>
+    JSON.parse(await readFile(join(calls, f), "utf8"));
+  const answered = await Promise.all(entries.map(read));
 
   // The resume asks no one (there is no person to ask) and pays only for the missing call.
   const resumed = await cli(args);
@@ -407,7 +418,9 @@ test("a stage run killed after its first candidate resumes with that candidate's
   assert.equal(await provider.count(), 2, "the first candidate's call came from the journal");
   const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8")) as Doc;
   const c1 = run["candidates"].find((c: Doc) => c["id"] === "c1") as Doc;
-  assert.equal(c1["sha256"], sha256(first), "the staged audio is the same bytes");
+  const audio = c1["provenance"].calls[0];
+  const ids = answered.map((entry) => entry["record"].requestId);
+  assert.ok(ids.includes(audio.requestId), "the staged audio is the journaled answer");
   assert.equal(sha256(await readFile(join(runDir, "c1.wav"))), c1["sha256"]);
   assert.equal(run["candidates"].length, 2);
 

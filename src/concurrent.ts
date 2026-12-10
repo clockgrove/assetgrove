@@ -76,3 +76,40 @@ export async function runConcurrently<T>(
   if (signal.aborted) throw new ConcurrentStopError(signal.reason);
   return results;
 }
+
+/**
+ * Which of a concurrent run's tasks makes a decision they share (#878). A task that finds the
+ * decision neither made nor being made waits until every task before it has settled or one of them
+ * has started it, so the lowest-indexed task that asks makes it, as in a serial loop: its record,
+ * and the journal key its Caller's index is part of, do not depend on which task gets there first.
+ */
+export class AskOrder {
+  readonly #settled: boolean[];
+  #changed = Promise.withResolvers<void>();
+
+  constructor(count: number) {
+    this.#settled = new Array<boolean>(count).fill(false);
+  }
+
+  /** Task `index` has settled. */
+  settle(index: number): void {
+    this.#settled[index] = true;
+    this.started();
+  }
+
+  /** A shared decision was started: the waiting tasks look again. */
+  started(): void {
+    const changed = this.#changed;
+    this.#changed = Promise.withResolvers<void>();
+    changed.resolve();
+  }
+
+  /**
+   * Undefined when every task before `index` has settled (or the asker has no index): it may make
+   * the decision now. Else a promise that resolves at the next settle or start, to look again.
+   */
+  blocked(index: number | undefined): Promise<void> | undefined {
+    if (index === undefined || this.#settled.slice(0, index).every(Boolean)) return undefined;
+    return this.#changed.promise;
+  }
+}

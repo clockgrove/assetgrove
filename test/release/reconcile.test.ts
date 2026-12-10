@@ -212,13 +212,15 @@ test("a gap within the margin writes no hold", async () => {
  * A paid provider script that reports per-call cost as Tripo does, by task: each answered call
  * costs `costUsd` and is billed at the provider exactly that, except the calls `skew` names, whose
  * task is billed `skewUsd`. Its balance moves by far more than the run spends, as when another run
- * shares the key or credits are added; reconciling must not read it. The third image call fails.
+ * shares the key or credits are added; reconciling must not read it. Every image call after the
+ * second fails, each failure an `x` in `task-failures`.
  */
 async function taskScript(dir: string, skew?: { requestId: string; billedUsd: number }) {
   const script = join(dir, "task-script.mjs");
   await writeFile(
     script,
-    `import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
+    `import { appendFileSync } from "node:fs";
+import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
 let images = 0;
 const billed = (id) => ${
       skew === undefined
@@ -231,7 +233,7 @@ export default {
   limitReading: () => ({ balanceUsd: 50 - 7.77 * images + 100, source: "scripted balance" }),
   callCost: (id) => (id.startsWith("scripted-image-") ? billed(id) : 0),
   image: (r, i) => {
-    if (++images >= 3) throw new Error("the task failed");
+    if (++images >= 3) throw (appendFileSync(${JSON.stringify(join(dir, "task-failures"))}, "x"), new Error("the task failed"));
     return { ...base.image(r, i), costUsd: 0.05 };
   },
   vision: (r, i) => base.vision(r, i),
@@ -251,7 +253,8 @@ test("the account balance moving by more than the run spent raises no hold; each
   assert.equal(entry?.status, "reconciled", JSON.stringify(entry));
   assert.ok((entry?.providerUsd ?? 0) > 0);
   assert.equal(entry?.gapUsd !== undefined && entry.gapUsd < 1e-9, true, JSON.stringify(entry));
-  assert.equal(entry?.unmatched, 1, "the failed call has no journaled task ID");
+  const failed = (await readFile(join(dir, "task-failures"), "utf8")).length;
+  assert.equal(entry?.unmatched, failed, "no failed call has a journaled task ID");
   assert.equal(existsSync(join(stateDir, "holds.jsonl")), false, "no hold");
 });
 

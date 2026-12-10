@@ -34,8 +34,10 @@ import { stripShape } from "../../src/tree/thumbs.ts";
 import type { Content } from "../../src/tree/read.ts";
 import type { Generator, GeneratedCandidate } from "../../src/generators/generator.ts";
 import type { AssetSpec, Provenance } from "../../src/types.ts";
+import { spriteStripGenerator } from "../../src/generators/image.ts";
 import { stateDir } from "../fixtures/env.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { scriptedProvider, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const W = 16;
@@ -265,6 +267,27 @@ test("stage: a strip kind's output is checked against its layout, its sheet show
   };
   assert.equal((await via(registry)).width, stripSheet.width);
   assert.ok((await via(CORE_REGISTRY)).width < stripSheet.width);
+});
+
+test("stage: core's sprite-strip edits its frames in parallel, its provenance calls still in frame order", async () => {
+  const world = await syntheticWorld();
+  temporary.push(world.dir);
+  await writeFile(join(world.dir, "key.png"), encodePng(createRaster(4, 4)));
+  const provider = scriptedProvider();
+  const seen = overlapPeak(provider, "generateImage");
+  const { run } = await stage({
+    ...{ spec: { ...stripSpec("sprite-strip"), frames: { count: COUNT } }, specDir: world.dir },
+    ...{ bible: world.bible, bibleDir: world.bibleDir, profile: world.profile },
+    ...{ routes: defaultRoutes, provider, providerName: "scripted", candidates: 1 },
+    ...{ generators: [spriteStripGenerator], runsDir: world.runsDir },
+  });
+  assert.deepEqual(run.errors, []);
+  assert.equal(seen.peak, COUNT);
+  const edits = run.candidates[0]!.provenance.calls.filter((c) => c.operation === "edit");
+  assert.deepEqual(
+    edits.map((c) => c.seed! - edits[0]!.seed!),
+    [0, 1, 2],
+  );
 });
 
 test("stage: a strip candidate with no valid layout, or an image that does not match it, is not staged", async () => {
