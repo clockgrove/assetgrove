@@ -16,6 +16,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli as inProcess } from "../../src/testing/cli.ts";
+import { overlap } from "../fixtures/overlap.ts";
 import { bibleChange, madeUnderOtherVersion } from "../../src/library/stale.ts";
 import { openProject } from "../../src/tree/project.ts";
 import { readTree } from "../../src/tree/read.ts";
@@ -23,7 +25,9 @@ import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const script = fileURLToPath(new URL("../fixtures/staleness-script.ts", import.meta.url));
+const held = fileURLToPath(new URL("../fixtures/staleness-held-script.ts", import.meta.url));
 approve(script);
+approve(held);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
@@ -350,6 +354,33 @@ test("--asset naming a card with no lock.sha256 is refused for that reason, not 
     );
   } finally {
     writeFileSync(card, text);
+    writeBible("3", "amber");
+  }
+});
+
+test("judge-stale sends one held call per distinct (sha256, version), all in flight together, with the serial result", {
+  timeout: 20_000,
+}, async () => {
+  writeBible("4", "blue");
+  const twin = join(lib.root, "props", "fern-twin.md");
+  const fern = readFileSync(join(lib.root, "props", "fern.md"), "utf8");
+  writeFileSync(twin, fern.replace(/fern/g, "fern-twin"));
+  const forget = () => rm(join(stateDir, "staleness"), { recursive: true, force: true });
+  try {
+    await forget();
+    const serial = doc(await judge("--round", "10"));
+    await forget();
+    const before = judgeCalls();
+    const keys = new Set((serial["judged"] as Doc[]).map((j) => `${j.sha256}${j.bible}`)).size;
+    assert.equal(serial["judged"].length, keys + 1, "the twin shares fern's media and version");
+    overlap.expect(keys);
+    const args = ["library", "judge-stale", ...target, ...runs, "--round", "11", "--json"];
+    const run = doc(await inProcess([...args, "--provider-script", held], {}));
+    assert.equal(overlap.peak, keys, "every call was in flight at once");
+    assert.equal(judgeCalls() - before, keys, "one call per key");
+    for (const key of ["judged", "stale"]) assert.deepEqual(run[key], serial[key]);
+  } finally {
+    await rm(twin, { force: true });
     writeBible("3", "amber");
   }
 });

@@ -6,7 +6,7 @@
 import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { gitDirSet } from "./env.ts";
 import { InputError } from "./errors.ts";
 
@@ -113,19 +113,61 @@ export function lfsVersion(cwd: string): string | undefined {
 }
 
 /**
+ * Whether Git maps each of `paths` (which may not exist yet) to lfs, from one `git check-attr`
+ * run in `cwd`; undefined when git cannot answer (not a work tree, or not runnable).
+ */
+export function lfsFilters(
+  cwd: string,
+  paths: readonly string[],
+): Map<string, boolean> | undefined {
+  const mapped = new Map<string, boolean>();
+  if (paths.length === 0) return mapped;
+  const asked = paths.map((path) => relative(cwd, resolve(cwd, path)));
+  const input = `${asked.join("\0")}\0`;
+  const result = spawnSync(
+    "git",
+    ["--literal-pathspecs", "check-attr", "-z", "--stdin", "filter"],
+    {
+      cwd,
+      input,
+      encoding: "utf8",
+      // The answer repeats each path with its attribute and value: size the buffer to it, so a
+      // large library is answered rather than cut off at Node's 1 MiB default.
+      maxBuffer: 2 * Buffer.byteLength(input) + 256 * paths.length + 1024 * 1024,
+    },
+  );
+  // A git that is not installed cannot answer; any other failure to run is an error, never
+  // "not a work tree".
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return undefined;
+  if (result.error) throw new Error(`could not run git check-attr: ${result.error.message}`);
+  if (result.status !== 0) return undefined;
+  // Each answer is path, attribute, value; they come back in the order asked.
+  const fields = result.stdout.split("\0");
+  paths.forEach((path, i) => mapped.set(path, fields[i * 3 + 2] === "lfs"));
+  return mapped;
+}
+
+/**
  * Throws unless Git maps the filter of each of `paths` to lfs: GitRequiredError outside a work
  * tree, else LfsRequiredError. Each path may not exist yet.
  */
 export function requireLfsMedia(paths: readonly string[]): void {
-  const refused: string[] = [];
+  const groups = new Map<string, string[]>();
   for (const path of paths) {
     const abs = resolve(path);
     const dir = gitCwd(dirname(abs));
-    requireWorkTree(dir);
-    const result = ran(git(dir, ["check-attr", "filter", "--", abs]));
-    if (result.status !== 0) throw new GitRequiredError(abs);
-    if (!/: filter: lfs\s*$/.test(result.stdout.trim())) refused.push(abs);
+    const group = groups.get(dir);
+    if (group) group.push(abs);
+    else groups.set(dir, [abs]);
   }
+  const lfs = new Map<string, boolean>();
+  for (const [dir, group] of groups) {
+    requireWorkTree(dir);
+    const filters = lfsFilters(dir, group);
+    if (!filters) throw new GitRequiredError(group[0] as string);
+    for (const [path, mapped] of filters) lfs.set(path, mapped);
+  }
+  const refused = paths.map((path) => resolve(path)).filter((abs) => lfs.get(abs) === false);
   if (refused.length > 0) throw new LfsRequiredError(refused);
 }
 

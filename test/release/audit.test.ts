@@ -14,7 +14,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   SET_CONSISTENCY_BAR,
   judgeScores,
@@ -32,7 +32,9 @@ import {
   MIN_REPEATS,
 } from "../../src/qa/stability.ts";
 import { defaultRoutes } from "../../src/routes.ts";
+import { cli as inProcess } from "../../src/testing/cli.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
+import { overlap } from "../fixtures/overlap.ts";
 import { drawSubject } from "../fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -401,4 +403,26 @@ test("a model-backed score is advisory unless the stability file has a qualifyin
     },
   ]);
   assert.equal(short[0]!.state, "advisory");
+});
+
+test("an audit sends every member's style and identity calls at once, with the serial run's results", {
+  timeout: 20_000,
+}, async () => {
+  const held = join(work, "audit-held-provider.mjs");
+  const url = (p: string) => JSON.stringify(pathToFileURL(p).href);
+  const overlapUrl = url(join(root, "test/fixtures/overlap.ts"));
+  writeFileSync(
+    held,
+    `import base from ${url(script)};\nimport { hold } from ${overlapUrl};\nexport default { ...base, vision: hold(base.vision), decide: hold(base.decide) };\n`,
+  );
+  approve(held);
+  const flags = ["--target", lib.dir, "--json", "--provider-script"];
+  const run = async (runs: string, p: string) =>
+    doc(await inProcess(["audit", SET, "--runs", join(work, runs), ...flags, p]));
+  const serial = await run("runs-serial", script);
+  overlap.expect(12);
+  const together = await run("runs-held", held);
+  assert.equal(overlap.peak, 12, "six style and six identity calls in flight together");
+  for (const key of ["members", "errors", "sheet"]) assert.deepEqual(together[key], serial[key]);
+  assert.ok(Math.abs(together.spentUsd - serial.spentUsd) < 1e-9, "the same spend");
 });

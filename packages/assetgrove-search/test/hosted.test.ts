@@ -32,10 +32,12 @@ import {
   tempProject,
 } from "@clockgrove/assetgrove/testing";
 import type { ConfirmRequest, McpSession, Outcome } from "@clockgrove/assetgrove/testing";
+import { overlap } from "../../../test/fixtures/overlap.ts";
 import searchExtension from "../src/extension.ts";
 import { GAME, drawSubject, writeLibrary } from "./helpers/core-library.ts";
 
 const script = fileURLToPath(new URL("./fixtures/embed-script.ts", import.meta.url));
+const held = fileURLToPath(new URL("./fixtures/embed-held.ts", import.meta.url));
 const calls = ((globalThis as { embedCalls?: { image: number; text: number } }).embedCalls ??= {
   image: 0,
   text: 0,
@@ -196,7 +198,9 @@ function embedEntries(): string[] {
 
 const total = () => calls.image + calls.text;
 
-test("search index forecasts one call per unembedded image, asks once, reserves each call, and a repeat pays nothing", async () => {
+test("search index forecasts one call per unembedded image, asks once, reserves each call, and a repeat pays nothing", {
+  timeout: 20_000,
+}, async () => {
   hosted();
   const dry = await run("search index", { dryRun: true });
   assert.equal(dry.exitCode, 0, JSON.stringify(dry.error));
@@ -211,8 +215,11 @@ test("search index forecasts one call per unembedded image, asks once, reserves 
   assert.deepEqual(embedEntries(), [], "the plan step reserves nothing");
 
   const asked: ConfirmRequest[] = [];
-  const indexed = await run("search index", {}, asked);
+  overlap.expect(embed.images + embed.texts);
+  const indexed = await run("search index", { providerScript: held }, asked);
   assert.equal(indexed.exitCode, 0, JSON.stringify(indexed.error));
+  assert.equal(overlap.peak, embed.images + embed.texts);
+  assert.ok(embed.texts > 0);
   assert.equal(asked.length, 1, "one spend confirmation covers the request");
   assert.equal(asked[0]!.kind, "spend");
   assert.equal(calls.image, embed.images, "one call per unembedded image");

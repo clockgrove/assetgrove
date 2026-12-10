@@ -79,6 +79,12 @@ test("requireLfsMedia covers audio: wav and ogg pass in the library and refuse e
   );
 });
 
+test("one batched check-attr answers a library larger than Node's default output buffer", () => {
+  const root = library();
+  const media = Array.from({ length: 30_000 }, (_, i) => join(root, `assets/source/${i}-hero.png`));
+  requireLfsMedia(media);
+});
+
 test("requireLfsMedia outside a work tree is git_required", () => {
   const plain = dir();
   assert.throws(() => requireLfsMedia([join(plain, "new/dir/a.png")]), GitRequiredError);

@@ -38,6 +38,15 @@ export const embedderRecord = (e: Embedder): EmbedderRecord => ({
 
 export const embedderKey = (e: Embedder): string => `${e.id}@${e.revision}`;
 
+/**
+ * Hashes `pendingWork` took, for `refreshTree` to reuse in the same paid run. Keyed by the stat
+ * the index already trusts, so a changed file misses; each tree's entries are replaced by its
+ * next `pendingWork` and deleted as `refreshTree` consumes them.
+ */
+const hashed = new Map<string, string>();
+const hashKey = (tree: string, item: LibraryItem) =>
+  `${tree}\0${item.path}\0${item.size}\0${item.mtimeMs}`;
+
 const vecKey = (sha256: string, view: string) => `${sha256}\0${view}`;
 
 /** Brings one tree's rows up to date. Returns what it did; writes nothing when nothing changed. */
@@ -103,11 +112,13 @@ export async function pendingWork(o: {
     return !s || s.size !== item.size || s.mtimeMs !== item.mtimeMs || s.meta !== itemMeta(item);
   });
 
+  for (const k of hashed.keys()) if (k.startsWith(`${tree}\0`)) hashed.delete(k);
   const wanted = new Map<string, { sha256: string; view: string; image: boolean }>();
   const changed: string[][] = [];
   for (const item of stale) {
     const loaded = await library.load(item);
     const sha256 = sha256Hex(loaded.bytes);
+    hashed.set(hashKey(tree, item), sha256);
     const meta = itemMeta(item);
     const was = known.get(item.path);
     changed.push([item.path, String(item.size), String(item.mtimeMs), meta]);
@@ -154,14 +165,28 @@ async function refreshBatch(
   }[] = [];
 
   for (const item of batch) {
-    const loaded = await library.load(item);
-    const sha256 = sha256Hex(loaded.bytes);
+    const key = hashKey(tree, item);
+    const memo = hashed.get(key);
+    hashed.delete(key);
     const meta = itemMeta(item);
-    const source = { tree, path: item.path, size: item.size, mtimeMs: item.mtimeMs, sha256, meta };
-    sources.push(source);
     const was = known.get(item.path);
-    // Touched but identical: only the stat changes.
-    if (was && was.sha256 === sha256 && was.meta === meta) continue;
+    const identical = (sha: string) => was !== undefined && was.sha256 === sha && was.meta === meta;
+    // Touched but identical: only the stat changes, and the file need not be read again.
+    if (memo !== undefined && identical(memo)) {
+      sources.push({
+        tree,
+        path: item.path,
+        size: item.size,
+        mtimeMs: item.mtimeMs,
+        sha256: memo,
+        meta,
+      });
+      continue;
+    }
+    const loaded = await library.load(item);
+    const sha256 = memo ?? sha256Hex(loaded.bytes);
+    sources.push({ tree, path: item.path, size: item.size, mtimeMs: item.mtimeMs, sha256, meta });
+    if (identical(sha256)) continue;
     const text = itemText(item);
     toWrite.push({ item, sha256, text, textSha: sha256Hex(text), views: loaded.views });
   }
@@ -183,21 +208,30 @@ async function refreshBatch(
   const missing = [...wanted.entries()].filter(([k]) => !vectors.has(k)).map(([, v]) => v);
   const images = missing.filter((m) => m.image !== undefined);
   const texts = missing.filter((m) => m.text !== undefined);
-  const fresh: CachedVector[] = [];
-  if (images.length > 0) {
-    const vecs = await embedder.embedImages(images.map((m) => m.image as Uint8Array));
-    images.forEach((m, i) =>
-      fresh.push({ sha256: m.sha256, view: m.view, vec: vecs[i] as Float32Array }),
-    );
-    stats.embeddedImages += images.length;
-  }
-  if (texts.length > 0) {
-    const vecs = await embedder.embedTexts(texts.map((m) => m.text as string));
-    texts.forEach((m, i) =>
-      fresh.push({ sha256: m.sha256, view: m.view, vec: vecs[i] as Float32Array }),
-    );
-    stats.embeddedTexts += texts.length;
-  }
+  const [imageVecs, textVecs] = await Promise.allSettled([
+    images.length > 0
+      ? embedder.embedImages(images.map((m) => m.image as Uint8Array))
+      : Promise.resolve([]),
+    texts.length > 0
+      ? embedder.embedTexts(texts.map((m) => m.text as string))
+      : Promise.resolve([]),
+  ]);
+  if (imageVecs.status === "rejected") throw imageVecs.reason;
+  if (textVecs.status === "rejected") throw textVecs.reason;
+  const fresh: CachedVector[] = [
+    ...images.map((m, i) => ({
+      sha256: m.sha256,
+      view: m.view,
+      vec: imageVecs.value[i] as Float32Array,
+    })),
+    ...texts.map((m, i) => ({
+      sha256: m.sha256,
+      view: m.view,
+      vec: textVecs.value[i] as Float32Array,
+    })),
+  ];
+  stats.embeddedImages += images.length;
+  stats.embeddedTexts += texts.length;
   if (fresh.length > 0) {
     await store.cacheVectors(ek, fresh);
     for (const f of fresh) vectors.set(vecKey(f.sha256, f.view), f.vec);

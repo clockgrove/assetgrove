@@ -13,8 +13,10 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SUMMARY } from "../fixtures/describe-script.ts";
+import { overlap } from "../fixtures/overlap.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { cardDescribeCommand } from "../../src/commands/card.ts";
+import { cli as inProcess } from "../../src/testing/cli.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -22,6 +24,8 @@ import { loadSettings } from "../../src/settings.ts";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
 approve(script);
+const heldScript = fileURLToPath(new URL("../fixtures/describe-held-script.ts", import.meta.url));
+approve(heldScript);
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
@@ -55,11 +59,11 @@ const visionCalls = () =>
     : 0;
 
 const libs: string[] = [];
-function library() {
+function library(provider = script, call: (args: string[]) => Promise<Result> = cli) {
   const lib = fixtureLibrary();
   libs.push(lib.dir);
   const run = (...args: string[]) =>
-    cli([
+    call([
       "card",
       "describe",
       ...args,
@@ -68,7 +72,7 @@ function library() {
       "--runs",
       join(lib.dir, ".assetgrove", "runs"),
       "--provider-script",
-      script,
+      provider,
       "--json",
     ]);
   return { lib, run, card: (id: string) => join(lib.root, `${id}.md`) };
@@ -221,4 +225,25 @@ test("give an address or --missing, not both and not neither", async () => {
   const { run, card } = library();
   assert.equal((await run()).code, 2);
   assert.equal((await run(card("rock"), "--missing")).code, 2);
+});
+
+test("--missing sends its vision calls together and changes no result, order or spend", {
+  timeout: 20_000,
+}, async () => {
+  const base = doc(await library().run("--missing"));
+  const n = base["described"].length;
+  const held = library(heldScript, inProcess);
+  const before = visionCalls();
+  overlap.expect(n);
+  const out = doc(await held.run("--missing"));
+  assert.equal(overlap.peak, n);
+  assert.equal(visionCalls() - before, n);
+  for (const key of ["described", "skipped"])
+    assert.deepEqual(
+      out[key].map((d: Doc) => d.asset),
+      base[key].map((d: Doc) => d.asset),
+    );
+  assert.equal(out["spentUsd"], base["spentUsd"]);
+  for (const [id, subject] of Object.entries({ big: "noise", rock: "rock" })) // reverse order
+    assert.ok(readFileSync(held.card(id), "utf8").includes(`${subject}: ${SUMMARY.description}`));
 });

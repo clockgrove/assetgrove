@@ -54,18 +54,20 @@ export interface Script {
     request: ImageRequest,
     index: number,
   ): Omit<ImageResult, "requestId"> & { requestId?: string };
+  /** May answer with a promise, so a test can hold calls open and see them overlap. */
   vision(
     request: VisionRequest,
     index: number,
-  ): Omit<VisionResult, "requestId"> & { requestId?: string };
+  ): Answer<Omit<VisionResult, "requestId"> & { requestId?: string }>;
   /**
    * Answers typed decision calls; a script without it cannot answer one. An answer of the wrong
    * type, or a choice that is not one of the question's options, is refused naming the operation.
+   * It may answer with a promise.
    */
   decide?(
     request: DecisionRequest,
     index: number,
-  ): Omit<DecisionResult, "requestId"> & { requestId?: string };
+  ): Answer<Omit<DecisionResult, "requestId"> & { requestId?: string }>;
   /**
    * Answers the prompt policy's model check (the `prompt-policy` decision). A script without it
    * allows every prompt (probability 0); its calls do not count toward `decide`'s index.
@@ -89,8 +91,11 @@ export interface Script {
   turnaroundSubject?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
     requestId?: string;
   };
-  /** Answers embedding calls (images and text in one space); a script without it cannot answer one. */
-  embed?(request: EmbedRequest, index: number): Scripted<EmbedResult>;
+  /**
+   * Answers embedding calls (images and text in one space); a script without it cannot answer one.
+   * It may answer with a promise.
+   */
+  embed?(request: EmbedRequest, index: number): Answer<Scripted<EmbedResult>>;
   /**
    * Answers the brief policy's model check (the `brief-policy` decisions; `briefPolicyAsked` in
    * src/policy/brief.ts reads the field and target from the prompt). A script without it finds
@@ -228,6 +233,9 @@ export interface Script {
 
 type Scripted<T extends { requestId: string }> = Omit<T, "requestId"> & { requestId?: string };
 
+/** A script's answer, given now or awaited. */
+type Answer<T> = T | Promise<T>;
+
 function checkDecideAnswer(request: DecisionRequest, answer: DecisionAnswer | undefined): void {
   const { question } = request;
   const head = `the provider script's decide() answered the ${request.operation ?? "(no operation)"} ${question.type} question`;
@@ -334,7 +342,7 @@ export class ScriptedProvider implements GenerationProvider {
   async analyzeImages(request: VisionRequest): Promise<VisionResult> {
     this.calls.push({ kind: "vision", request });
     const index = this.visionCount++;
-    const result = this.script.vision(request, index);
+    const result = await this.script.vision(request, index);
     return { requestId: `scripted-vision-${index}`, ...result };
   }
 
@@ -452,7 +460,7 @@ export class ScriptedProvider implements GenerationProvider {
     }
     const index = this.decideCount++;
     if (!this.script.decide) throw new Error("the provider script has no decide answer");
-    const result = this.script.decide(request, index);
+    const result = await this.script.decide(request, index);
     checkDecideAnswer(request, result.answer);
     return { requestId: `scripted-decide-${index}`, ...result };
   }
@@ -461,7 +469,7 @@ export class ScriptedProvider implements GenerationProvider {
     this.calls.push({ kind: "embed", request });
     const index = this.embedCount++;
     if (!this.script.embed) throw new Error("the provider script has no embed answer");
-    return { requestId: `scripted-embed-${index}`, ...this.script.embed(request, index) };
+    return { requestId: `scripted-embed-${index}`, ...(await this.script.embed(request, index)) };
   }
 
   async generateModel(request: ModelRequest): Promise<ModelResult> {
