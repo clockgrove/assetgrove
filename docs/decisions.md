@@ -1027,7 +1027,7 @@ The bible's `styleReferences` are positive anchors, or library assets marked `ow
 
 `fill-facings` fills the facings a character lacks: it mirrors by default and generates the rest. A locked character's one-sided features are judged for handedness, and `animation-qa --action` compares the directions ([animation.md](animation.md#filling-a-direction-set)).
 
-**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json`): two made-up characters with two one-sided features each, filled on four and on eight directions.
+**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json` as of commit 847d7ab; #867 re-ran the default arm into that file): two made-up characters with two one-sided features each, filled on four and on eight directions.
 
 - **The cross-direction checks catch real differences.** `direction-frame-size` named a direction that lost figures in 7 of 8 fills, and `direction-footprint` named off-centre directions.
 - **Ask for six frames.** Asking for four made the sheet model draw a fifth figure on most sheets. Six fill the sheet route's 3 × 2 grid.
