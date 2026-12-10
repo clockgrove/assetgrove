@@ -699,9 +699,9 @@ A list cannot tell a copying use from an ordinary one. "In the style of" is ordi
 - At or above the route's `refuseAt` it exits 9. From `confirmAt` up to `refuseAt` a person is asked (exit 8, kind `policy`). A failed call exits 4. A decisions route with no recorded cut exits 2 `route_unavailable` at the plan step, so the check fails closed.
 - A settings `promptPolicy.allow` term clears any hit and is recorded in `allowedBy`.
 
-**Compiler-written text is never the reason a person's request exits 9 after spend.** At `plan`, a name in the compiler's output falls back for free to the template prompt (`promptPolicy.fallback`). At apply of a compiled plan, when the first call refuses, a second decides on the person-written parts alone. If it allows, the run uses the template's prompt; if it refuses, exit 9. One yes-or-no answer cannot say which part it objected to. Both answers go in `promptPolicy.checks`.
+**Compiler-written text is never the reason a person's request exits 9 after spend.** At `plan`, a name in the compiler's output falls back for free to the template prompt (`promptPolicy.fallback`). At apply of a compiled plan, when the first call refuses, a second decides on the person-written parts alone. If it allows, the run uses the template's prompt; if it refuses, exit 9. A yes-or-no answer cannot name its part; both go in `promptPolicy.checks`.
 
-**Ambiguous names are read, not matched (#366).** A Boolean answer refuses a weather word or a shared first name too often. An allow term would clear it for every later request. So each ambiguous name a person wrote gets its own Choice call: the protected name, an ordinary word, or an unrelated name. Only the protected reading refuses. The answer is recorded in `promptPolicy.readings` for that request alone. The Boolean call is told how the name was read.
+**Ambiguous names are read, not matched (#366).** A Boolean answer refuses a weather word or a shared first name too often, and an allow term would clear it for every later request. So each ambiguous name a person wrote gets its own Choice call: the protected name, an ordinary word, or an unrelated name. Only the protected reading refuses. The answer is recorded in `promptPolicy.readings` for that request alone. The Boolean call is told how the name was read.
 
 ## A brief's departure from the bible is a model's judgement
 
@@ -755,9 +755,9 @@ Three 1.0 measures need a number only real use can test. They are fixed here bef
 }
 ```
 
-**QA precision and recall.** Precision is the share of shown candidates a person finds acceptable. Recall is the share of acceptable candidates that were shown, estimated from a sample of the filtered ones. A poor candidate shown costs a glance; a good one filtered was paid for and never seen. So recall's bar is stricter, matching the [identity lock bar](#identity-lock-bar)'s false-reject limit. The measure spans at least three asset kinds and two subjects.
+**QA precision and recall.** Precision is the share of shown candidates a person accepts; recall, the share of acceptable candidates shown, estimated from a sample of the filtered. Recall's bar is stricter, since a good candidate filtered was paid for and never seen, matching the [identity lock bar](#identity-lock-bar)'s false-reject limit. The measure spans at least three asset kinds and two subjects.
 
-**Consistency of a set.** The set audit scores each asset for style and, where the subject has a lock, identity. A set of five or more is consistent when each score's standard deviation is at most 0.10. No asset may be more than 0.20 below the median. One off-model asset in nine (0.40 among 0.75s) gives 0.12 and fails both rules. The audit stays advisory and names the assets beyond the bar.
+**Consistency of a set.** The set audit scores each asset for style and, under a lock, identity. A set of five or more is consistent when each score's standard deviation is at most 0.10. No asset may be more than 0.20 below the median. One off-model asset in nine (0.40 among 0.75s) gives 0.12 and fails both rules. The audit is advisory and names assets beyond the bar.
 
 **Change requests land.** A change request gets two attempts at a marked region, so it should do at least as well as one fresh request.
 
@@ -1007,21 +1007,21 @@ Image models draw "pixel art" at high resolution with uneven pixel sizes. Fittin
 
 ## Animation cycles from an image-to-video route (#821)
 
-Image-to-video models keep a character's identity across motion better than image models. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
+Image-to-video models keep identity across motion better than image models. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
 
 - **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall. The executable is the one `audio.ffmpeg` names. The approval is checked before the clip is paid for.
 - **Default model `klingai/kling-v2.6-i2v`**, a 5 s clip without audio in the pinned `pro` mode, so the $0.35 estimate bounds the request sent.
-- **Served as a job** through `jobs.video`, so a kill or the poll deadline leaves a job the resumed run collects.
+- **Served as a job** (`jobs.video`): after a kill or the poll deadline, the resumed run collects it.
 - **The loop is chosen, not drawn** (`src/animation/video-cycle.ts`): the earliest shortest frame pair at least `frames.count` apart where the clip moves alike, with real motion between. Frames are taken evenly over it; nothing is interpolated.
 - **The same path as a sheet.** The frames are laid out as a grid sheet and imported as a generated sheet (`importGenerated`, `src/sheet/generate.ts`).
-- **Frames go inline.** The gateway refuses an async video job over 300 KB. A frame whose PNG fits 120 KB of base64 is sent as is. A larger one goes as JPEG, shrunk until it fits, and `sent.encoding` records it.
-- **The sheet route stays the default.** On 2026-12-04, `scripts/video-cycle-sample.ts` accepted 3 of 4 strips on each route, at about eight times the cost on video. Choose video when sheets drift or a walk keeps failing `footprint-drift`, not for a held motion such as `idle`.
+- **Frames go inline.** The gateway refuses async video jobs over 300 KB, so a frame whose PNG exceeds 120 KB of base64 goes as JPEG, shrunk to fit (`sent.encoding`).
+- **The sheet route stays the default.** On 2026-12-04, `scripts/video-cycle-sample.ts` accepted 3 of 4 strips on each route, video costing about eight times more. Choose video when sheets drift or a walk keeps failing `footprint-drift`.
 
 ## Style references: the game's own art steers new images (#822)
 
 The bible's `styleReferences` are positive anchors, or library assets marked `own` or `licensed` ([style-references.md](style-references.md)). They are sent with each new-image call, beside the subject's own references. The route's `styleReferences` count caps them: 4 on the default `still` and `sheet` routes.
 
-**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` at commit 7126e01; #867 replaced it. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
+**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Subjects' own references were grey clay renders. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` at commit 7126e01; #867 replaced it. Text alone does not hold the look. Re-measure when the default `still` model or the audit's style check changes.
 
 ## Filling a direction set: measured live (#820)
 
@@ -1029,19 +1029,19 @@ The bible's `styleReferences` are positive anchors, or library assets marked `ow
 
 **Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json` at commit 847d7ab; #867 replaced it): two made-up characters with two one-sided features each, filled on four and on eight directions.
 
-- **The cross-direction checks catch real differences.** `direction-frame-size` named a direction that lost figures in 7 of 8 fills, and `direction-footprint` named off-centre directions.
-- **Ask for six frames.** Asking for four made the sheet model draw a fifth figure on most sheets. Six fill the sheet route's 3 × 2 grid.
+- **The cross-direction checks catch real differences.** `direction-frame-size` named a direction losing figures in 7 of 8 fills; `direction-footprint` named off-centre ones.
+- **Ask for six frames.** Four made the sheet model draw a fifth figure on most sheets; six fill the 3 × 2 grid.
 
 ### Handedness: mirrors fail by construction, the decision is measured (#820)
 
-- **A mirror fails with no model asked.** Flipping swaps the character's own left and right. So `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.
-- **The decision does not say the expected side.** It asks which side of the character's own body the feature is on, or that the frame does not show it.
+- **A mirror fails with no model asked.** Flipping swaps the character's left and right, so `fill-facings` fails a mirror of a character whose lock names `sidedFeatures`, with a deterministic `handedness` reason per feature pointing to `generateFacings`.
+- **The decision does not say the expected side.** It asks which side of the body the feature is on, or that it is not shown.
 - **It does not qualify.** The labelled set is in `bench/handedness/`: 72 cases, 3 repeats on `perplexity/pplx-decider-v1.2`. The decision passed 9 of 36 wrong-sided cases and failed 9 of 36 right-sided ones, against bars of 5% and 10%. So `handedness` stays advisory. A character with one-sided features is filled with `generateFacings` and a look at each direction.
 - **Re-measure** when the route's model or question changes: `node scripts/handedness-set.ts measure` reuses the committed images and labels.
 
 ## Nano Banana 3 against the default image routes (#867, 2026-12-09)
 
-Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. Contact sheets: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png), [`edit.png`](../bench/nano-banana-3/edit.png). [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its results file and cost basis.
+Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its results file and cost basis.
 
 Per check and arm: model, passes, cost per pass, mean call time:
 
@@ -1059,3 +1059,5 @@ Per check and arm: model, passes, cost per pass, mean call time:
 `lookdev` was not measured: no #866 script covers it.
 
 **Re-judged (#870, 2026-12-09)** with `animation-qa`'s decision routes on `google/gemini-decision-1`, then `perplexity/pplx-decider-v1.3`: `sheet` still passed 26 and 21 of 32. Those decisions are advisory; 11 and 5 verdicts moved, each one decision crossing 0.5. `sheet`'s recommendation stands ([`rejudge/`](../bench/nano-banana-3/rejudge/README.md)).
+
+**Style check on a decision model (#871, 2026-12-09).** `routes.vision` on a gateway decision model makes `audit`'s style check a Score question with per-level probabilities. A model taking fewer images than a call sends is refused (`route_unavailable`) before reserving, never cut to fit. On #867's 64 style-references candidates `google/gemini-decision-1` matched the committed pass/fail at 0.7 on 48 (flash re-judged: 54), for $0.0298 to flash's $0.2889. Agreement is not accuracy; defaults stay ([`style-decision/`](../bench/style-decision/README.md)).

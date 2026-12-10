@@ -119,6 +119,7 @@
   { "file": "test/release/audio-variant-set.test.ts", "suite": "release" },
   { "file": "test/release/audit-real-setup.test.ts", "suite": "release" },
   { "file": "test/release/audit.test.ts", "suite": "release" },
+  { "file": "test/release/audit-decision.test.ts", "suite": "release" },
   { "file": "test/release/bible-looks.test.ts", "suite": "release" },
   { "file": "test/release/bible-view.test.ts", "suite": "release" },
   { "file": "test/release/bible.test.ts", "suite": "release" },

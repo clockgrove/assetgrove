@@ -21,7 +21,7 @@ To switch the look of later plans:
 assetgrove bible preset --bible .assetgrove/art-direction/BIBLE.md --preset flat-cartoon-kids --json
 ```
 
-It reads `presets/<preset>.md` beside the bible. It replaces look, tone and their token bounds, and keeps the world's name, palette, anchors, identity locks and prose. Plans made before the switch become stale.
+It reads `presets/<preset>.md` beside the bible, replacing look, tone and their token bounds and keeping the world's name, palette, anchors, identity locks and prose. Plans made before the switch become stale.
 
 ## Four layers
 
@@ -45,9 +45,9 @@ It reads `presets/<preset>.md` beside the bible. It replaces look, tone and thei
 - A mood outside the bible's moods, or an enumerated adjustment outside its values, is mapped to the closest allowed value by one `brief-clamp` decision. The clamp is recorded with the requested and applied values.
 - Whether the free text asks to depart from the bible is a model's judgement ([decisions.md](decisions.md#a-briefs-departure-from-the-bible-is-a-models-judgement)). `plan` makes one `brief-policy` decision per protected field: palette, identity, audience, proportions and content limits. A departure exits 2 naming the field. The compiler's own text gets the same check; text it fails is replaced by the template prompt, with the reason in `fallbackReason`.
 - Named-style imitation is the [prompt policy](prompt-policy.md)'s: `policy/blocklist.json` phrases in the spec, brief, bible, template or compiler output exit 9 `prompt_refused`.
-- When the project has a `DESIGN.md` with `colors`, those colours join the prompt for an interface asset. The brief's `ui` boolean says whether it is one; without it, one `ui-asset` decision asks.
+- A project `DESIGN.md`'s `colors` join the prompt for an interface asset. The brief's `ui` boolean says whether it is one; without it, one `ui-asset` decision asks.
 
-`brief-clamp` and `ui-asset` are decided in `plan` and saved as the plan's `choices`; `apply` reuses them.
+`plan` saves `brief-clamp` and `ui-asset` answers as the plan's `choices`; `apply` reuses them.
 
 **The run options** (`--run-options`) hold only `candidates`, `seed`, `strictness`, `exploration` and `capUsd`:
 
@@ -62,7 +62,7 @@ It reads `presets/<preset>.md` beside the bible. It replaces look, tone and thei
 
 Routes come from the developer settings' [roles and routes](settings.md#roles-and-routes) ([route options](settings.md#route-options)): `still` (or `edit` for a strip), `compiler` and `style-verdict`.
 
-**The style verdict** is one `style-verdict` decision per candidate in `apply`: does it violate the constitution or spec? A probability of 0.5 or more is a violation. It filters only once the route's model has a qualifying stability entry; until then the reason is advisory ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)).
+**The style verdict** is one `style-verdict` decision per candidate in `apply`: does it violate the constitution or spec? 0.5 or more is a violation. It filters only once the route's model has a qualifying stability entry; until then the reason is advisory ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)).
 
 ## Plan, inspect and apply
 
@@ -72,13 +72,13 @@ assetgrove plan --spec spec.json --bible .assetgrove/art-direction/BIBLE.md \
 assetgrove apply plan.json --out .assetgrove/runs --json
 ```
 
-`plan` generates no images; it calls the compiler model for the final positive and negative prompts. Without the compiler's key the template prompt applies, recorded as `template-fallback`; malformed or unsafe compiler output is refused. The plan file (`assetgrove-plan/1`) holds the operations, prompts, brief `choices`, each input's path and sha256, and the request digest. It also holds an integrity `digest` and `resolutionSha256`, a hash of the routes, estimates, grants and run cap.
+`plan` generates no images; the compiler model writes the final positive and negative prompts. Without the compiler's key the template prompt applies, recorded as `template-fallback`; malformed or unsafe compiler output is refused. The plan file (`assetgrove-plan/1`) holds the operations, prompts, brief `choices`, each input's path and sha256, and the request digest. It also holds an integrity `digest` and `resolutionSha256`, a hash of the routes, estimates, grants and run cap.
 
-The template supports `{{constitution}}`, `{{spec}}`, `{{brief}}`, `{{settings}}` and `{{family}}`. Edit it in git or pass another file with `--template`.
+The template supports `{{constitution}}`, `{{spec}}`, `{{brief}}`, `{{settings}}` and `{{family}}`. Edit it, or pass another with `--template`.
 
 `apply` re-reads and hashes every input the plan names, so any changed file invalidates the plan. It then resolves the routes, estimates, grants and run cap again; a difference, or a hand-edited plan, exits 2 `plan_changed`. It runs the prompt policy on the plan's prompts (exit 9). The plan's spend confirmation covers one `apply` of the default round; `apply --round n` and a second `--out` ask again ([commands.md](../skills/assetgrove/references/commands.md)).
 
-The run's `contact.png` draws beside each candidate only the references a reviewer compares it with: roles starting `identity:`, `key-pose:` or `positive:`.
+The run's `contact.png` shows beside each candidate only references with roles starting `identity:`, `key-pose:` or `positive:`.
 
 Credentials come from each provider's key variable ([settings.md](settings.md#providers)). Offline, pass `--provider-script module.mjs` instead. Its default export supplies `image` and `vision`, a hook per decision below, and `decide` for the rest. The compiler call reaches `vision` and must return JSON with `prompt`, `negativePrompt`, `violations` and `clamps`, plus `framePrompts` (one per frame) for a strip. `decide(request, index)` answers the type the request's `question` asks: `{ answer: { type: "score", score } }`, `{ answer: { type: "boolean", probability } }` or `{ answer: { type: "choice", choice } }`, `choice` being a key of `question.options`.
 
@@ -109,6 +109,7 @@ Credentials come from each provider's key variable ([settings.md](settings.md#pr
 | `flicker`            | `boolean`                                                           | —                                                                                  | none: `decide`                                                                   | `animation-qa`: at or above `flickerCutoff`, the frame pair is flagged in `identity-flicker`.                                                                                      |
 | `holes`              | `boolean`                                                           | —                                                                                  | none: `decide`                                                                   | `animation-qa --import` and strips: at or above `holeCutoff`, the frame is flagged in `holes`.                                                                                     |
 | `fix-scale`          | `choice`                                                            | the distinct candidate scales among `area`, `height`, `head`                       | none: `decide`                                                                   | `fix-frame`: the edited frame is registered at the chosen scale.                                                                                                                   |
+| `vision`             | `score` on a decision model route                                   | — (five style levels)                                                              | none: `decide`                                                                   | `audit`'s style score.                                                                                                                                                             |
 
 ## Identity lock scoring
 
