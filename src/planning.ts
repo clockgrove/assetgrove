@@ -33,7 +33,7 @@ import type { ArtBible, BibleDocument } from "./bible.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
 import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
-import { decodeImage, encodeModelPng } from "./image/raster.ts";
+import { decodeImage, encodePng } from "./image/raster.ts";
 import { fringeFrames, pixelGridReason, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
@@ -1651,7 +1651,7 @@ export async function applyPlan(
         (run.rejections ??= []).push({ candidate: index + 1, reasons: haloReasons });
         continue;
       }
-      const image = { mediaType: "image/png", bytes: encodeModelPng(strip) };
+      const image = { mediaType: "image/png", bytes: encodePng(strip) };
       const candidateRef: LoadedReference = {
         role: "candidate",
         path: "(candidate)",

@@ -194,6 +194,8 @@ interface Rec {
   workItem: string | undefined;
   /** Counted in the daily sum: `at` is inside the window of the last sync. */
   live: boolean;
+  /** Its place in the ledger among the reservations read. */
+  seq: number;
 }
 
 /** What was read of one ledger file so far, with the running sums over it. */
@@ -206,6 +208,7 @@ class LedgerCache {
   /** Dated reservations by time; those before `head` are outside the window. */
   private sorted: Rec[] = [];
   private head = 0;
+  private seq = 0;
   private since = Number.NEGATIVE_INFINITY;
   daily = 0;
   item = 0;
@@ -237,12 +240,21 @@ class LedgerCache {
   sync(path: string, since: number): { id: string; before: [daily: number, item: number] }[] {
     const entries = this.readNew(path);
     this.slide(since);
-    const added: { id: string; before: [daily: number, item: number] }[] = [];
+    const added: { id: string; rec: Rec; before: [daily: number, item: number] }[] = [];
     for (const entry of entries) {
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
         const rec = this.recs.get(entry.id);
-        if (rec !== undefined) this.recost(rec, entry.costUsd);
+        if (rec === undefined) continue;
+        const delta = entry.costUsd - rec.cost;
+        // As the whole-file check did, a reservation counts each earlier one at its last settlement,
+        // even one appended after it.
+        for (const later of added) {
+          if (later.rec.seq <= rec.seq) continue;
+          if (rec.live) later.before[0] += delta;
+          if (this.counts(rec)) later.before[1] += delta;
+        }
+        this.recost(rec, entry.costUsd);
         continue;
       }
       const at = Date.parse(entry.at);
@@ -251,14 +263,20 @@ class LedgerCache {
         cost: this.settled.get(entry.id) ?? entry.amountUsd,
         workItem: entry.workItem,
         live: at > this.since,
+        seq: this.seq++,
       };
       this.recs.set(entry.id, rec);
-      added.push({ id: entry.id, before: [this.daily, this.item] });
-      if (this.workItem !== undefined && rec.workItem === this.workItem) this.item += rec.cost;
+      added.push({ id: entry.id, rec, before: [this.daily, this.item] });
+      if (this.counts(rec)) this.item += rec.cost;
       if (rec.live) this.daily += rec.cost;
       if (!Number.isNaN(at)) this.insert(rec);
     }
-    return added;
+    return added.map(({ id, before }) => ({ id, before }));
+  }
+
+  /** Counted in the work-item sum. */
+  private counts(rec: Rec): boolean {
+    return this.workItem !== undefined && rec.workItem === this.workItem;
   }
 
   /** The sums, added up afresh in ledger order when adjusting may have left them off in the last digits. */
@@ -268,7 +286,7 @@ class LedgerCache {
     let item = 0;
     for (const rec of this.recs.values()) {
       if (rec.live) daily += rec.cost;
-      if (this.workItem !== undefined && rec.workItem === this.workItem) item += rec.cost;
+      if (this.counts(rec)) item += rec.cost;
     }
     return [daily, item];
   }
@@ -277,7 +295,7 @@ class LedgerCache {
     const delta = cost - rec.cost;
     this.drifted ||= delta !== 0;
     rec.cost = cost;
-    if (this.workItem !== undefined && rec.workItem === this.workItem) this.item += delta;
+    if (this.counts(rec)) this.item += delta;
     if (rec.live) this.daily += delta;
   }
 

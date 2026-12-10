@@ -285,6 +285,20 @@ test("long-lived ledgers on one file interleave reservations without booking pas
   assert.equal(limit(b, "daily")?.spentUsd, 3);
 });
 
+test("a settle above its estimate, appended after a reservation but read in its batch, still counts against it", async () => {
+  const path = await ledgerPath();
+  const a = ledger(path, { dailyUsd: 3 });
+  const first = a.reserve(1, "call", "r");
+  let calls = 0;
+  // b's second clock read falls between its append and its read: a settles above its estimate there.
+  const b = ledger(path, { dailyUsd: 3 }, () => {
+    if (++calls === 2) a.settle(first, 3);
+    return new Date();
+  });
+  assert.throws(() => b.reserve(1, "call", "r"), SpendLimitError);
+  assert.equal(limit(a, "daily")?.spentUsd, 3);
+});
+
 test("a reservation reads only the lines appended since the last read, and a replaced file resets", async () => {
   const path = await ledgerPath();
   const l = ledger(path, { dailyUsd: 10 });
