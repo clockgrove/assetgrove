@@ -1059,3 +1059,11 @@ Per check and arm: model, passes, cost per pass, mean call time:
 `lookdev` was not measured: no #866 script covers it.
 
 **Re-judged (#870, 2026-12-09)** with `animation-qa`'s decision routes on `google/gemini-decision-1`, then `perplexity/pplx-decider-v1.3`: `sheet` still passed 26 and 21 of 32. Those decisions are advisory; 11 and 5 verdicts moved, each one decision crossing 0.5. `sheet`'s recommendation stands ([`rejudge/`](../bench/nano-banana-3/rejudge/README.md)).
+
+## Concurrent provider calls: no pool cap without a measured rate (#877)
+
+`runConcurrently` (`src/concurrent.ts`) runs independent provider calls at the same time, returns their results in input order, and starts no task after one fails.
+
+- **Spend stays bounded.** Each call still reserves before it is sent, in `Caller.record`. `Budget.reserve` is synchronous, and `SpendLedger.reserve` appends and re-reads the ledger, so calls running at once reserve one at a time and never book past a cap.
+- **Each call site takes its own records** with `collectCalls` (`src/calls.ts`), never the last record of a shared `Caller` or a slice of its records by a counter. With calls running at once, those belong to other calls.
+- **No pool cap by default.** `limit` is optional and has no default: every task starts at once. No provider rate limit has been measured. Decision calls retry a 429 with 2, 4, 8 and 16 s backoff (#27, `src/gateway/vercel.ts`), but no rate figure is recorded. A caller sets `limit` only with a measured cause, recorded here.
