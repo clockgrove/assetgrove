@@ -19,7 +19,6 @@ import { stageCommand } from "../src/commands/stage.ts";
 import { runCommand } from "../src/commands/runner.ts";
 import type { RunContext } from "../src/commands/types.ts";
 import type { ConfirmPort, ConfirmRequest } from "../src/confirm/prompt.ts";
-import { writeToTarget } from "../src/handoff.ts";
 import { EXTENSION_API } from "../src/extension/api.ts";
 import { CORE_ENTRY, ExtensionRegistry, checkExtension } from "../src/extensions/registry.ts";
 import type { Generator } from "../src/generators/generator.ts";
@@ -27,142 +26,16 @@ import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../src/i
 import { BIBLE_PATH } from "../src/init.ts";
 import { parseReview, versionStatus } from "../src/library/review.ts";
 import { readRun } from "../src/loop.ts";
-import { DIGITAL_SOURCE_TYPES } from "../src/metadata.ts";
 import { packageBlocklist } from "../src/policy/blocklist.ts";
 import { providerSet } from "../src/providers/index.ts";
 import { loadSettings } from "../src/settings.ts";
-import type { AssetSpec, Provenance, StyleBible, TargetProfile } from "../src/types.ts";
+import type { StyleBible } from "../src/types.ts";
 import { libraryProfile } from "./fixtures/library.ts";
 import { gitTarget } from "./fixtures/git.ts";
+import { context, flat, inProject, project, script, walkStrip } from "./fixtures/request-change.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "./fixtures/synthetic.ts";
 
-const RASTER = new URL("../src/image/raster.ts", import.meta.url).href;
-
-const provenance: Provenance = {
-  digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
-  generator: "still",
-  route: "scripted",
-  models: ["model-a"],
-  prompt: "a lamp",
-  parameters: {},
-  requestIds: [],
-  referenceHashes: [],
-  bibleVersion: "synthetic-1",
-  license: "MIT",
-  providerTerms: [],
-  startedAt: "2026-01-01T00:00:00.000Z",
-  finishedAt: "2026-01-01T00:00:01.000Z",
-  costUsd: 0,
-  calls: [],
-};
-
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
-function flat(w: number, h: number, rgb = [90, 120, 160]) {
-  const r = createRaster(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) setPixel(r, x, y, [...rgb, 255]);
-  return r;
-}
-
-/** A project with a picked asset `lamp` (version 1 from run r1) and the run that made it. */
-async function project(spec: AssetSpec = { kind: "still", assetId: "lamp" }, media = flat(40, 40)) {
-  const dir = gitTarget(await mkdtemp(join(tmpdir(), "assetgrove-request-change-")));
-  const profile: TargetProfile = libraryProfile();
-  await writeToTarget({
-    profile,
-    spec,
-    bibleVersion: "synthetic-1",
-    output: { bytes: encodePng(media), mediaType: "image/png", extension: "png", fields: {} },
-    provenance,
-    run: { runId: "r1", candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
-    targetDir: dir,
-  });
-  const runs = join(dir, ".assetgrove/runs");
-  await mkdir(join(runs, "r1"), { recursive: true });
-  await writeFile(
-    join(runs, "r1", "run.json"),
-    JSON.stringify({
-      runId: "r1",
-      createdAt: "2026-01-01T00:00:00.000Z",
-      spec,
-      specDir: dir,
-      profile,
-      bibleVersion: "synthetic-1",
-      candidates: [{ id: "c1", fields: {}, provenance, mediaType: "image/png", extension: "png" }],
-    }),
-  );
-  const id = readdirSync(join(dir, "assets")).find((f) => f.endsWith(".review.json"))!;
-  const card = join(dir, "assets", id.replace(/\.review\.json$/, ".md"));
-  const review = join(dir, "assets", id);
-  return { dir, card, review, runs };
-}
-
-/**
- * A provider script that logs each image call (prompt, mask hash, reference count) and answers
- * with the current version (reference 1) painted red in its top-left 10×10 corner, plus `outside`
- * painted pixels at the bottom right.
- */
-async function script(
-  dir: string,
-  options: { mask?: boolean; outside?: number; template?: string } = {},
-) {
-  const path = join(dir, `script-${options.mask === false ? "plain" : "mask"}.mjs`);
-  const events = `${path}.events`;
-  const answer = `${path}.template.json`;
-  await writeFile(
-    path,
-    `import { appendFileSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { decodeImage, encodePng, setPixel } from ${JSON.stringify(RASTER)};
-export default {
-  paid: true,
-  ${options.mask === false ? 'capabilities: ["image", "edit", "vision", "decide"],' : ""}
-  image: (r) => {
-    appendFileSync(${JSON.stringify(events)}, JSON.stringify({
-      prompt: r.prompt,
-      references: r.references.length,
-      mask: r.mask ? createHash("sha256").update(r.mask.bytes).digest("hex") : null,
-    }) + "\\n");
-    const image = decodeImage(r.references[0].bytes);
-    for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) setPixel(image, x, y, [250, 10, 10, 255]);
-    for (let i = 0; i < ${options.outside ?? 0}; i++) setPixel(image, image.width - 1 - (i % 20), image.height - 1 - Math.floor(i / 20), [0, 250, 0, 255]);
-    return { images: [{ mediaType: "image/png", bytes: encodePng(image) }] };
-  },
-  vision: () => ({ text: "ok" }),
-  decide: () => ({ answer: { type: "choice", choice: "area" }, costUsd: 0.001 }),
-  promptPolicy: () => ({ answer: { type: "boolean", probability: 0 } }),
-  ${options.template !== undefined ? `motionTemplate: () => ({ answer: { type: "choice", choice: JSON.parse(readFileSync(${JSON.stringify(answer)}, "utf8")) }, costUsd: 0.001 }),` : ""}
-};`,
-  );
-  if (options.template !== undefined) await writeFile(answer, JSON.stringify(options.template));
-  approve(path);
-  const calls = async (): Promise<
-    Array<{ prompt: string; references: number; mask: string | null }>
-  > =>
-    existsSync(events)
-      ? (await readFile(events, "utf8"))
-          .split("\n")
-          .filter(Boolean)
-          .map((l) => JSON.parse(l))
-      : [];
-  return { path, calls };
-}
-
-const context = (prompt?: ConfirmPort): RunContext => ({
-  settings: loadSettings(),
-  log: () => {},
-  ...(prompt && { prompt }),
-});
-
-async function inProject<T>(dir: string, body: () => Promise<T>): Promise<T> {
-  const before = process.cwd();
-  process.chdir(dir);
-  try {
-    return await body();
-  } finally {
-    process.chdir(before);
-  }
-}
 
 const CHECKED_KIND = "edit-probe:tile";
 
@@ -796,11 +669,7 @@ test("picking a candidate appends the version answering the request and logs it;
 
 test("a frame region edits only that frame, through fix-frame's path", async () => {
   // Four 32 px frames, each a figure on a transparent background.
-  const strip = createRaster(128, 32);
-  for (let i = 0; i < 4; i++)
-    for (let y = 12; y < 30; y++)
-      for (let x = i * 32 + 10; x < i * 32 + 20; x++)
-        setPixel(strip, x, y, [60 + i * 30, 90, 140, 255]);
+  const strip = walkStrip();
   const p = await project(
     { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" },
     strip,
@@ -844,11 +713,7 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
 });
 
 test("a frame region's dry run confirms the fix-scale decision with the edit, one per candidate and frame", async () => {
-  const strip = createRaster(128, 32);
-  for (let i = 0; i < 4; i++)
-    for (let y = 12; y < 30; y++)
-      for (let x = i * 32 + 10; x < i * 32 + 20; x++)
-        setPixel(strip, x, y, [60 + i * 30, 90, 140, 255]);
+  const strip = walkStrip();
   const p = await project(
     { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" },
     strip,
@@ -888,11 +753,7 @@ test("a frame region's dry run confirms the fix-scale decision with the edit, on
 });
 
 test("a frame region of a family no template names makes one motion-template decision, recorded in every candidate's provenance", async () => {
-  const strip = createRaster(128, 32);
-  for (let i = 0; i < 4; i++)
-    for (let y = 12; y < 30; y++)
-      for (let x = i * 32 + 10; x < i * 32 + 20; x++)
-        setPixel(strip, x, y, [60 + i * 30, 90, 140, 255]);
+  const strip = walkStrip();
   const p = await project(
     { kind: "sprite-strip", assetId: "walker", animationFamily: "trot" },
     strip,
@@ -934,10 +795,7 @@ test("a frame region of a family no template names makes one motion-template dec
 });
 
 test("a frame region beyond the strip exits 2 before confirmation and records nothing", async () => {
-  const strip = createRaster(128, 32);
-  for (let i = 0; i < 4; i++)
-    for (let y = 12; y < 30; y++)
-      for (let x = i * 32 + 10; x < i * 32 + 20; x++) setPixel(strip, x, y, [90, 90, 140, 255]);
+  const strip = walkStrip([90, 90, 140]);
   const p = await project(
     { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" },
     strip,
@@ -981,10 +839,7 @@ test("a frame region on a spec with no subject checks the asset id its prompts n
     (t) => t.kind === "character" && !t.ambiguous && /^[a-z0-9 ]+$/.test(t.term),
   )!.term;
   const assetId = `npc-${term.replace(/ /g, "-")}-baker`;
-  const strip = createRaster(128, 32);
-  for (let i = 0; i < 4; i++)
-    for (let y = 12; y < 30; y++)
-      for (let x = i * 32 + 10; x < i * 32 + 20; x++) setPixel(strip, x, y, [90, 90, 140, 255]);
+  const strip = walkStrip([90, 90, 140]);
   const p = await project({ kind: "sprite-strip", assetId, animationFamily: "walk" }, strip);
   const s = await script(p.dir);
   useAttended();

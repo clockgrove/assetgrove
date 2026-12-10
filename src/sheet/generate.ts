@@ -76,6 +76,13 @@ export interface GenerateSheetOptions {
   ledger?: SpendLedger;
   importsDir: string;
   capUsd?: number;
+  /**
+   * The Budget every call reserves against, shared with other sheets of one run; `capUsd` is then
+   * not used.
+   */
+  budget?: Budget;
+  /** The run's log: a call that settles above its reservation is reported there. */
+  log?: (message: string) => void;
   importId?: string;
   /** The run directory that gets the numbered contact sheet (`contact.png`) of the sheet's frames. */
   runDir?: string;
@@ -334,8 +341,12 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   // planSheet refuses a spec without an animationFamily, so it is set below.
   const plan = planSheet(spec, profile, routes);
   const grid = frameGrid(spec, profile, 1);
-  const capUsd = options.capUsd ?? DEFAULT_CAP_USD;
-  const budget = new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const budget =
+    options.budget ??
+    new Budget(
+      options.capUsd ?? DEFAULT_CAP_USD,
+      ledgerFor(options.ledger, options.provider, profile),
+    );
   const scoring = options.identity !== undefined && options.identity.settings.mode !== "off";
   const estimate =
     plan.reduce((sum, c) => sum + c.estimatedCostUsd, 0) +
@@ -354,6 +365,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
     ...(options.providerName !== undefined && { providerName: options.providerName }),
     budget,
     routes,
+    ...(options.log !== undefined && { log: options.log }),
     ...(options.now !== undefined && { now: options.now }),
     ...(options.styleReferences && { styleReferences: options.styleReferences }),
   });
@@ -458,6 +470,32 @@ export interface GeneratedSheet {
   generation: NonNullable<ImportRecord["generation"]>;
 }
 
+/**
+ * Writes `<runDir>/contact.png`: one candidate, the sheet, as a row of its key frames beside the
+ * key pose it was made from. Returns the file written, if any.
+ */
+export async function writeSheetContact(
+  runDir: string,
+  imported: { importDir: string; record: ImportRecord },
+  spec: AssetSpec,
+  specDir: string,
+): Promise<string | undefined> {
+  const frames = await Promise.all(
+    imported.record.frames.map(async (f) =>
+      decodeImage(new Uint8Array(await readFile(join(imported.importDir, f.file)))),
+    ),
+  );
+  // Frames whose background checks failed are always on the row the person picks from.
+  const flagged = imported.record.frames.flatMap((f, i) =>
+    f.checks.some((c) => !c.passed) ? [i] : [],
+  );
+  const shown = keyIndexes(frames.length, MAX_KEY_FRAMES, flagged).map((i) => frames[i] as Raster);
+  const references = spec.keyPose
+    ? [decodeImage((await loadReference(spec.keyPose, "key pose (approved)", specDir)).bytes)]
+    : [];
+  return (await writeContactRows(runDir, [{ number: 1, images: shown }], references))?.file;
+}
+
 /** Imports a generated sheet and writes the run's contact-sheet row; every generation route ends here. */
 export async function importGenerated(
   options: GenerateSheetOptions,
@@ -470,7 +508,7 @@ export async function importGenerated(
   contactSheet?: string;
 }> {
   const { spec, bible, profile } = options;
-  const { call, budget, inputs, grid, choice, keyPose, recordCheck } = made;
+  const { call, budget, inputs, grid, choice, recordCheck } = made;
   const template = choice.template;
   const description = bible.subjects?.[subjectOf(spec)]?.description;
   let imported: Awaited<ReturnType<typeof importSheet>>;
@@ -525,25 +563,9 @@ export async function importGenerated(
     if (error instanceof SliceError) error.spentUsd = budget.spentUsd;
     throw error;
   }
-  let contactSheet: string | undefined;
-  if (options.runDir !== undefined) {
-    // One candidate, the sheet: a row of its key frames beside the key pose it was made from.
-    const frames = await Promise.all(
-      imported.record.frames.map(async (f) =>
-        decodeImage(new Uint8Array(await readFile(join(imported.importDir, f.file)))),
-      ),
-    );
-    // Frames whose background checks failed are always on the row the person picks from.
-    const flagged = imported.record.frames.flatMap((f, i) =>
-      f.checks.some((c) => !c.passed) ? [i] : [],
-    );
-    const shown = keyIndexes(frames.length, MAX_KEY_FRAMES, flagged).map(
-      (i) => frames[i] as Raster,
-    );
-    const references = keyPose.map((k) => decodeImage(k.bytes));
-    contactSheet = (
-      await writeContactRows(options.runDir, [{ number: 1, images: shown }], references)
-    )?.file;
-  }
+  const contactSheet =
+    options.runDir === undefined
+      ? undefined
+      : await writeSheetContact(options.runDir, imported, spec, options.specDir);
   return { ...imported, spentUsd: budget.spentUsd, ...(contactSheet && { contactSheet }) };
 }

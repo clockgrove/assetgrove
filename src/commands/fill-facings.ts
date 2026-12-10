@@ -20,7 +20,8 @@ import {
 import { templatesFor } from "../animation/templates.ts";
 import { knownTemplate } from "../animation/template-choice.ts";
 import { Budget, runCapParts } from "../budget.ts";
-import { Caller } from "../calls.ts";
+import { Caller, collectCalls } from "../calls.ts";
+import { runConcurrently } from "../concurrent.ts";
 import { InputError } from "../errors.ts";
 import type { Raster } from "../image/raster.ts";
 import { createRaster, decodePng, encodeModelPng, getPixel, setPixel } from "../image/raster.ts";
@@ -53,12 +54,18 @@ import {
   IDENTITY_CHECK_OPERATION,
 } from "../routes.ts";
 import type { Route } from "../routes.ts";
-import { facingLines, generateSheet, motionLines, planSheet } from "../sheet/generate.ts";
+import {
+  facingLines,
+  generateSheet,
+  motionLines,
+  planSheet,
+  writeSheetContact,
+} from "../sheet/generate.ts";
 import { GROUPING_FILE, familyHandoffStandIn } from "../sheet/import.ts";
 import { SliceError } from "../sheet/slice.ts";
 import type { ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
-import type { AssetSpec, LoadedReference, Reason, TargetProfile } from "../types.ts";
+import type { AssetSpec, CallRecord, LoadedReference, Reason, TargetProfile } from "../types.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -474,7 +481,6 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       { importDir?: string; grouping?: Grouping; record?: ImportRecord }
     > = {};
     const imports: Record<string, unknown>[] = [];
-    let spentUsd = 0;
     const lines: string[] = [];
     let filtering: FilteringState[] = [];
     const frameOf = async (made: { importDir: string; record: ImportRecord }, id?: number) => {
@@ -483,10 +489,10 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         ? decodePng(new Uint8Array(await readFile(join(made.importDir, frame.file))))
         : undefined;
     };
-    // What a new budget counts as spent before its own calls (the run's prompt-policy check and
-    // unanswered calls), so each direction adds only what its own calls cost.
-    const budgetFor = (remainingUsd: number) =>
-      new Budget(remainingUsd, ledgerFor(ledger, p.providers, profile.value));
+    // One Budget for every direction, so each reserves against the one cap. Its start counts what
+    // was spent before the directions (the run's prompt-policy check and unanswered calls).
+    const shared = new Budget(capUsd, ledgerFor(ledger, p.providers, profile.value));
+    const start = shared.spentUsd;
     // The handedness check of one candidate frame; a failing reason that filters is the failure.
     // A direction the check could not judge (no frame, or the check's call failed) keeps its import
     // and says why in `handedness`, as `{ notJudged }`.
@@ -501,9 +507,12 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         return { handedness: { notJudged: why } };
       };
       if (!raster) return notJudged("no frame of the direction was found");
-      const budget = budgetFor(capUsd - spentUsd);
-      const before = budget.spentUsd;
-      const call = new Caller({ provider: p.providers, budget, routes: p.routes });
+      const call = new Caller({
+        provider: p.providers,
+        budget: shared,
+        routes: p.routes,
+        log: ctx.log,
+      });
       try {
         const asked = await judgeHandedness(call, {
           subject: p.subject,
@@ -522,8 +531,6 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         };
       } catch (error) {
         return notJudged((error as Error).message);
-      } finally {
-        spentUsd += budget.spentUsd - before;
       }
     };
     // A mirror's handedness needs no model: with one-sided features in the lock, it swaps them.
@@ -592,6 +599,50 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         fail(facing, "mirror", error.message);
       }
     }
+    type Made = Awaited<ReturnType<typeof generateSheet>>;
+    type Generated = { made?: Made; error?: unknown; records: CallRecord[] };
+    // The generated directions' sheets run at once against the shared Budget; each task keeps its
+    // own call records and never rejects, so a failed direction does not stop the others.
+    const generated: Generated[] = p.rendering
+      ? []
+      : await runConcurrently(
+          p.directionSpecs.map((dir) => async (): Promise<Generated> => {
+            const records: CallRecord[] = [];
+            try {
+              const made = await collectCalls(records, () =>
+                generateSheet({
+                  spec: dir,
+                  specDir: p.spec.dir,
+                  bible: p.bible.value,
+                  bibleDir: p.bible.dir,
+                  profile: profile.value,
+                  routes: p.routes,
+                  provider: p.providers,
+                  importsDir,
+                  directions,
+                  styleReferences: { operations: ["sheet"], references: p.choice.references },
+                  ...(args.maxHalo !== undefined && {
+                    matte: { maxHaloFraction: args.maxHalo },
+                  }),
+                  budget: shared,
+                  log: ctx.log,
+                  ledger,
+                  ...(p.lock && {
+                    identity: {
+                      record: p.lock.record,
+                      references: p.lock.references,
+                      settings: p.lock.settings,
+                      ...(p.lock.cast && { cast: p.lock.cast }),
+                    },
+                  }),
+                }),
+              );
+              return { made, records };
+            } catch (error) {
+              return { error, records };
+            }
+          }),
+        );
     for (const dir of p.directionSpecs) {
       const facing = dir.facing as string;
       if (p.rendering) {
@@ -641,65 +692,40 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         }
         continue;
       }
-      const before = budgetFor(capUsd).spentUsd;
-      try {
-        const made = await generateSheet({
-          spec: dir,
-          specDir: p.spec.dir,
-          bible: p.bible.value,
-          bibleDir: p.bible.dir,
-          profile: profile.value,
-          routes: p.routes,
-          provider: p.providers,
-          importsDir,
-          directions,
-          styleReferences: { operations: ["sheet"], references: p.choice.references },
-          ...(ctx.run && { runDir: ctx.run.dir }),
-          ...(args.maxHalo !== undefined && {
-            matte: { maxHaloFraction: args.maxHalo },
-          }),
-          capUsd: capUsd - spentUsd,
-          ledger,
-          ...(p.lock && {
-            identity: {
-              record: p.lock.record,
-              references: p.lock.references,
-              settings: p.lock.settings,
-              ...(p.lock.cast && { cast: p.lock.cast }),
-            },
-          }),
-        });
-        const sheetUsd = made.spentUsd - before;
-        spentUsd += sheetUsd;
-        const judged = await judge(
-          facing,
-          await frameOf(made, ownFamily(made.grouping, p.action, facing)?.frames?.[0]),
-        );
-        if (judged.failure) {
-          fail(facing, "generate", judged.failure, sheetUsd, judged.handedness);
-          continue;
-        }
-        result[facing] = {
-          importDir: made.importDir,
-          grouping: made.grouping,
-          record: made.record,
-        };
-        imports.push({
-          facing,
-          how: "generate",
-          importDir: made.importDir,
-          spentUsd: sheetUsd,
-          ...(judged.handedness && { handedness: judged.handedness }),
-        });
-        lines.push(`${facing}: generated, import ${made.importDir}`);
-      } catch (error) {
-        // Before any spend an error ends the request as it would generate-sheet; after it, the
-        // paid directions are reported and the failed one is listed with what it spent.
-        if (!(error instanceof SliceError) && spentUsd === 0) throw error;
-        const spent = error instanceof SliceError ? Math.max(0, (error.spentUsd ?? 0) - before) : 0;
-        spentUsd += spent;
-        fail(facing, "generate", (error as Error).message, spent);
+      const { made, error, records } = generated[p.directionSpecs.indexOf(dir)] as Generated;
+      // What this direction's own calls cost, a failed slice included.
+      const sheetUsd = records.reduce((sum, r) => sum + r.costUsd, 0);
+      // Before any spend an error ends the request as it would generate-sheet; after it, the
+      // paid directions are reported and the failed one is listed with what it spent.
+      if (error !== undefined) {
+        if (!(error instanceof SliceError) && shared.spentUsd === start) throw error;
+        fail(facing, "generate", (error as Error).message, sheetUsd);
+        continue;
       }
+      // The run's contact row, written here in direction order rather than by each concurrent
+      // sheet, so the last generated direction's row is the one left, as in a serial run.
+      if (ctx.run) await writeSheetContact(ctx.run.dir, made!, dir, p.spec.dir);
+      const judged = await judge(
+        facing,
+        await frameOf(made!, ownFamily(made!.grouping, p.action, facing)?.frames?.[0]),
+      );
+      if (judged.failure) {
+        fail(facing, "generate", judged.failure, sheetUsd, judged.handedness);
+        continue;
+      }
+      result[facing] = {
+        importDir: made!.importDir,
+        grouping: made!.grouping,
+        record: made!.record,
+      };
+      imports.push({
+        facing,
+        how: "generate",
+        importDir: made!.importDir,
+        spentUsd: sheetUsd,
+        ...(judged.handedness && { handedness: judged.handedness }),
+      });
+      lines.push(`${facing}: generated, import ${made!.importDir}`);
     }
     for (const step of steps) {
       if (step.how !== "mirror" || step.from.assetId !== undefined) continue;
@@ -770,6 +796,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       });
       lines.push(`${facing}: mirror of ${from.facing}, in import ${source.importDir}`);
     }
+    const spentUsd = shared.spentUsd - start;
     const fields = withSharedText(
       {
         steps: shown,
