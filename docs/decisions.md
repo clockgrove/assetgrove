@@ -1021,13 +1021,13 @@ Image-to-video models keep a character's identity across motion better than imag
 
 The bible's `styleReferences` are positive anchors, or library assets marked `own` or `licensed` ([style-references.md](style-references.md)). They are sent with each new-image call, beside the subject's own references. The route's `styleReferences` count caps them: 4 on the default `still` and `sheet` routes.
 
-**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` as of commit 7126e01; #867 re-ran the default arm from new seed art into that file. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
+**Measured** on 2026-12-04 with `scripts/style-references-bench.ts` on a neutral synthetic linocut look. Each subject's own reference was deliberately a grey clay render. With three style references, 7 of 8 character and 7 of 8 prop candidates passed the set audit's style check. Without them, 2 of 8 and 0 of 8 passed. The scores are in `bench/style-references/results.json` at commit 7126e01; #867 replaced it. The text description alone does not hold the look; the model follows the subject's reference. Re-measure when the default `still` model or the audit's style check changes.
 
 ## Filling a direction set: measured live (#820)
 
 `fill-facings` fills the facings a character lacks: it mirrors by default and generates the rest. A locked character's one-sided features are judged for handedness, and `animation-qa --action` compares the directions ([animation.md](animation.md#filling-a-direction-set)).
 
-**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json` as of commit 847d7ab; #867 re-ran the default arm into that file): two made-up characters with two one-sided features each, filled on four and on eight directions.
+**Measured** on 2026-12-04 with `scripts/fill-facings-bench.ts` (results in `bench/fill-facings/results.json` at commit 847d7ab; #867 replaced it): two made-up characters with two one-sided features each, filled on four and on eight directions.
 
 - **The cross-direction checks catch real differences.** `direction-frame-size` named a direction that lost figures in 7 of 8 fills, and `direction-footprint` named off-centre directions.
 - **Ask for six frames.** Asking for four made the sheet model draw a fifth figure on most sheets. Six fill the sheet route's 3 × 2 grid.
@@ -1041,32 +1041,19 @@ The bible's `styleReferences` are positive anchors, or library assets marked `ow
 
 ## Nano Banana 3 against the default image routes (#867, 2026-12-09)
 
-Part of #864. Each sample script of #866 ran live twice on the same subjects and inputs: once on its route's default model as on `main`, and once with `--model google/gemini-nano-banana-3`. This records a measurement; no default changes. Costs are what the gateway reported, but for one call noted under `sheet`. Times are wall-clock per call through Pendulum's relay, which passes one call at a time, so they include some queueing. The contact sheets show every counted candidate with its arm, subject and verdict: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png) and [`edit.png`](../bench/nano-banana-3/edit.png), all in `bench/nano-banana-3/`.
+Part of #864: each #866 sample script ran live on the same inputs, with and without `--model google/gemini-nano-banana-3`. Contact sheets: [`still.png`](../bench/nano-banana-3/still.png), [`sheet.png`](../bench/nano-banana-3/sheet.png), [`edit.png`](../bench/nano-banana-3/edit.png). [`bench/nano-banana-3/README.md`](../bench/nano-banana-3/README.md) traces each figure to its committed results file (`calls.json`, `results*.json`) and states its cost basis.
 
-| Operation and check                                             | Arm           | Model                         | Candidates | Passed   | Cost per passing candidate | Mean time per call |
-| --------------------------------------------------------------- | ------------- | ----------------------------- | ---------- | -------- | -------------------------- | ------------------ |
-| `still`: `pixel-grid` after `regrid` at 64 px                   | default       | `openai/gpt-image-2`          | 10         | 7 (70%)  | $0.0109                    | 19.0 s             |
-|                                                                 | Nano Banana 3 | `google/gemini-nano-banana-3` | 10         | 6 (60%)  | $0.0669                    | 32.2 s             |
-| `still`: the set audit's style check, score ≥ 0.7               | default       | `openai/gpt-image-2`          | 32         | 18 (56%) | $0.0942                    | 47.2 s             |
-|                                                                 | Nano Banana 3 | `google/gemini-nano-banana-3` | 32         | 12 (38%) | $0.1761                    | 52.5 s             |
-| `sheet`: imported, written, and its strip passed `animation-qa` | default       | `openai/gpt-image-2`          | 32         | 26 (81%) | $0.0485                    | 22.4 s             |
-|                                                                 | Nano Banana 3 | `google/gemini-nano-banana-3` | 32         | 21 (66%) | $0.1560                    | 38.7 s             |
-| `edit`: `pixel-grid` after `regrid` at 64 px                    | default       | `bfl/flux-kontext-pro`        | 10         | 8 (80%)  | $0.0500                    | 27.9 s             |
-|                                                                 | Nano Banana 3 | `google/gemini-nano-banana-3` | 10         | 7 (70%)  | $0.0737                    | 34.9 s             |
+Per check, each arm's model, candidates passed, cost per passing candidate and mean time per call:
 
-Where each figure comes from:
+- **`still`, `pixel-grid` after `regrid` at 64 px:** default `openai/gpt-image-2` 7 of 10, $0.0109, 19.0 s; `google/gemini-nano-banana-3` 6 of 10, $0.0669, 32.2 s.
+- **`still`, style check ≥ 0.7:** default `openai/gpt-image-2` 18 of 32, $0.0942, 47.2 s; `google/gemini-nano-banana-3` 12 of 32, $0.1761, 52.5 s.
+- **`sheet`, imported with its strip passing `animation-qa`:** default `openai/gpt-image-2` 26 of 32, $0.0485, 22.4 s; `google/gemini-nano-banana-3` 21 of 32, $0.1560, 38.7 s.
+- **`edit`, `pixel-grid` after `regrid` at 64 px:** default `bfl/flux-kontext-pro` 8 of 10, $0.0500, 27.9 s; `google/gemini-nano-banana-3` 7 of 10, $0.0737, 34.9 s.
 
-- **`still`, pixel grid.** From `scripts/pixel-grid-sample.ts`: `bench/nano-banana-3/still-{default,nano-banana-3}/calls.json`, with `measure.txt` beside each. The committed stills are both arms' candidates. The `edit` rows come the same way from `bench/nano-banana-3/edit-{default,nano-banana-3}/`; both arms edited the default arm's stills.
-- **`still`, style references.** From `scripts/style-references-bench.ts`: `bench/style-references/results.json` and `results-google-gemini-nano-banana-3.json`. Both arms were staged from the same seed art (`bench/nano-banana-3/style-references/seed/`): 4 candidates for each of 4 subjects, without and with style references. With style references, the default passed 16 of 16 and Nano Banana 3 9 of 16. Without them, the default passed 2 of 16 and Nano Banana 3 3 of 16. Cost is each arm's stage spend. Time is stage time per candidate, which includes the stage's own checks.
-- **`sheet`.** From `scripts/fill-facings-bench.ts`: `bench/fill-facings/results.json` and `results-google-gemini-nano-banana-3.json`. Each run has a resume file, kept sheets and written strips in `bench/nano-banana-3/fill-facings/{default,nano-banana-3}/`, beside the arm's spend ledger (`spend.jsonl`); the times come from that ledger. Both arms filled the same two locked turnarounds (`bench/nano-banana-3/fill-facings/turnarounds/`) in 8 runs each. The candidates are the 32 sheets each arm drew on its first pass. Retries made 50 sheets on the default and 49 on Nano Banana 3; of those, 39 and 30 passed. Cost per passing candidate is the spend of the kept runs' sheet calls (50 on the default, $1.892; 49 on Nano Banana 3, $4.679) over all passing sheets. Each arm's `spend.jsonl` also settles calls of runs that were not kept: 2 default sheet calls ($0.059) of an interrupted first attempt at lamplighter eight-1 (22:47–22:49 UTC), redone from the start at 23:02, and 6 Nano Banana 3 sheet calls ($0.555) of the aborted courier eight-2 attempt (00:28–00:34 UTC). With them the ledgers settle 52 default sheet calls ($1.951) and 55 Nano Banana 3 ones ($5.234). One kept Nano Banana 3 call, the no-image call in courier eight-1, carries no request ID, and its cost ($0.0897) is the route's estimate, not a gateway figure.
-- **How `sheet` failed.** The default's failures were mostly sheets that drew 5 figures for 6 cells (5) and never sliced. Nano Banana 3's were strips failing `footprint-drift` (9) or `edge-halo` (3). On both arms, some second-pass sheets were refused by `write-families` as a duplicate family (5 on the default, 4 on Nano Banana 3); that is a step of the bench, not of the model. Two Nano Banana 3 sheet calls returned no image (finish reason `length`). One stopped the bench, and its run, courier eight-2, was redone from the start.
-- **Holds.** Nano Banana 3 sheet calls settled above their route's estimate, and the bench acknowledged 31 holds (recorded once each in the arm's results; the redone courier eight-2 run's file repeats 22 that earlier runs hold, because its restarted process had lost the list it had acknowledged, which the bench now keeps).
-- **Turnaround subject set** (`scripts/turnaround-subject-set.ts`). Each arm drew the same 37 sources, `bench/nano-banana-3/turnaround-{default,nano-banana-3}/set.json`. The `turnaround:not-subject` check judged all 50 cases 3 times each, with full agreement on both sets. It found no false passes on either set, 1 false fail on the default's set and none on Nano Banana 3's (`turnaround-{default,nano-banana-3}-measure.txt`). So both models drew the sources as asked. The script records no cost or time for the sources.
+**#864's rule, applied as a recommendation only:** a default switches only where Nano Banana 3 passes at least as often; quality decides, cost breaks a tie.
 
-**#864's rule, applied (a recommendation only).** A default switches only where Nano Banana 3 passes at least as often as the current model; quality decides, and cost breaks a tie.
+- **`still`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often on both checks, at 2–6 times the cost per pass.
+- **`sheet`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often, at 3 times the cost per pass.
+- **`edit`:** keep `bfl/flux-kontext-pro`. Nano Banana 3 passed less often, so it does not win, seeds or not.
 
-- **`still`:** keep `openai/gpt-image-2`. Nano Banana 3 passed less often on both checks: 6 against 7 of 10 on the pixel grid, and 12 against 18 of 32 on style. It also cost about 2 to 6 times as much per passing candidate.
-- **`sheet`:** keep `openai/gpt-image-2`. Nano Banana 3 passed 21 of 32 first-pass sheets against 26, at about 3 times the cost per passing sheet.
-- **`edit`:** keep `bfl/flux-kontext-pro`. Nano Banana 3 passed 7 of 10 against 8, so it does not win, seeds or no seeds.
-
-`lookdev` was not measured: #867 left it out of scope, and the sample scripts of #866 do not cover it. Re-measure when a candidate model or an operation's check changes; the commands are in each script's header.
+`lookdev` was not measured: it is out of #867's scope, and no #866 script covers it.
