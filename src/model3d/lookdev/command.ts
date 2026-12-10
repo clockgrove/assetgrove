@@ -14,7 +14,7 @@ import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
 import { identityReason, identitySettings3d, scoreIdentity } from "../../identity.ts";
 import type { IdentityScore } from "../../identity.ts";
-import { createRaster, decodeImage, encodePng } from "../../image/raster.ts";
+import { createRaster, decodeImage, encodeModelPng, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import { grantOf } from "../../license.ts";
 import { writeRun } from "../../loop.ts";
@@ -1386,7 +1386,7 @@ export async function lookDev(
     LOOKDEV_LOCATE_OPERATION,
     locatePrompt(subjectName, bible.subjects?.[subjectName]?.description),
     [
-      { ...png(encodePng(locateRender)), role: "close-up front render" },
+      { ...png(encodeModelPng(locateRender)), role: "close-up front render" },
       ...[
         ...references.filter((r) => r.view === "front"),
         ...references.filter((r) => r.view !== "front"),
@@ -1799,7 +1799,7 @@ export async function lookDev(
       [
         ref,
         ...renders.map((r, k) => ({
-          ...png(encodePng(r)),
+          ...png(encodeModelPng(r)),
           role: `lit render after look-dev, ${view.name} view, ${plan.seasons[k]}`,
         })),
       ],
@@ -1838,7 +1838,7 @@ export async function lookDev(
         continue;
       }
       const refCrop = {
-        ...png(encodePng(markingCrop(refImage, refBoxes))),
+        ...png(encodeModelPng(markingCrop(refImage, refBoxes))),
         role: `reference crop: ${m.name}, ${view.name}`,
       };
       for (const [k, crop] of crops.entries()) {
@@ -1858,7 +1858,7 @@ export async function lookDev(
           [
             refCrop,
             {
-              ...png(encodePng(markingCrop(render, boxes))),
+              ...png(encodeModelPng(markingCrop(render, boxes))),
               role: `render crop: ${m.name}, ${view.name}, ${image}`,
             },
           ],

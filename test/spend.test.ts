@@ -229,30 +229,89 @@ test("a reservation a killed call left unsettled is never reused: the retry rese
   assert.equal(entries.filter((e) => e.op === "reserve" && e.callKey === meta.callKey).length, 5);
 });
 
-test("concurrent runs never reserve past a limit: exactly as many as fit succeed", async () => {
-  const path = await ledgerPath();
-  const settings = { stateDir: dirname(path), caps: { ...DEFAULT_CAPS, workItemUsd: 3 } };
-  const code = `import { SpendLedger } from ${JSON.stringify(spendModule)};
-const l = SpendLedger.fromSettings(${JSON.stringify(settings)}, { workItem: "w" });
+for (const daily of [false, true]) {
+  test(`concurrent runs never reserve past the ${daily ? "daily" : "work-item"} limit: exactly as many as fit succeed`, async () => {
+    const path = await ledgerPath();
+    const caps = {
+      ...DEFAULT_CAPS,
+      ...(daily ? { dailyUsd: 3 } : { workItemUsd: 3 }),
+    };
+    const settings = { stateDir: dirname(path), caps };
+    const code = `import { SpendLedger } from ${JSON.stringify(spendModule)};
+const l = SpendLedger.fromSettings(${JSON.stringify(settings)}, { ${daily ? "" : 'workItem: "w"'} });
 try { l.reserve(1, "a call", "r"); console.log("ok"); }
 catch (e) { if (e.name !== "SpendLimitError") throw e; console.log("refused"); }`;
-  const results = await Promise.all(
-    Array.from(
-      { length: 8 },
-      () =>
-        new Promise<string>((resolve, reject) =>
-          execFile(
-            process.execPath,
-            ["--input-type=module", "-e", code],
-            { env: process.env },
-            (error, stdout, stderr) => (error ? reject(new Error(stderr)) : resolve(stdout.trim())),
+    const results = await Promise.all(
+      Array.from(
+        { length: 8 },
+        () =>
+          new Promise<string>((resolve, reject) =>
+            execFile(
+              process.execPath,
+              ["--input-type=module", "-e", code],
+              { env: process.env },
+              (error, stdout, stderr) =>
+                error ? reject(new Error(stderr)) : resolve(stdout.trim()),
+            ),
           ),
-        ),
-    ),
-  );
-  assert.equal(results.filter((r) => r === "ok").length, 3);
-  assert.equal(results.filter((r) => r === "refused").length, 5);
-  assert.equal(limit(ledger(path, { workItem: "w" }), "work-item")?.spentUsd, 3);
+      ),
+    );
+    assert.equal(results.filter((r) => r === "ok").length, 3);
+    assert.equal(results.filter((r) => r === "refused").length, 5);
+    const l = ledger(path, daily ? {} : { workItem: "w" });
+    assert.equal(limit(l, daily ? "daily" : "work-item")?.spentUsd, 3);
+  });
+}
+
+test("long-lived ledgers on one file interleave reservations without booking past the daily cap", async () => {
+  const path = await ledgerPath();
+  let now = Date.parse("2026-01-01T00:00:00Z");
+  const clock = () => new Date(now);
+  const a = ledger(path, { dailyUsd: 3, workItem: "w" }, clock);
+  const b = ledger(path, { dailyUsd: 3, workItem: "w" }, clock);
+  const first = a.reserve(1, "call", "r");
+  b.reserve(1, "call", "r");
+  a.settle(first, 0.5);
+  b.reserve(1, "call", "r");
+  a.reserve(0.5, "call", "r");
+  assert.throws(() => b.reserve(1, "call", "r"), SpendLimitError);
+  assert.throws(() => a.reserve(0.6, "call", "r"), SpendLimitError);
+  assert.equal(limit(b, "daily")?.spentUsd, 3);
+  // After 24 hours the reservations leave the daily sum, not the work item's.
+  now += 24 * 60 * 60 * 1000 + 1;
+  assert.equal(limit(a, "daily")?.spentUsd, 0);
+  assert.equal(limit(a, "work-item")?.spentUsd, 3);
+  now -= 60 * 60 * 1000; // The clock moving back brings them back.
+  assert.equal(limit(b, "daily")?.spentUsd, 3);
+});
+
+test("a settle above its estimate, appended after a reservation but read in its batch, still counts against it", async () => {
+  const path = await ledgerPath();
+  const a = ledger(path, { dailyUsd: 3 });
+  const first = a.reserve(1, "call", "r");
+  let calls = 0;
+  // b's second clock read falls between its append and its read: a settles above its estimate there.
+  const b = ledger(path, { dailyUsd: 3 }, () => {
+    if (++calls === 2) a.settle(first, 3);
+    return new Date();
+  });
+  assert.throws(() => b.reserve(1, "call", "r"), SpendLimitError);
+  assert.equal(limit(a, "daily")?.spentUsd, 3);
+});
+
+test("a reservation reads only the lines appended since the last read, and a replaced file resets", async () => {
+  const path = await ledgerPath();
+  const l = ledger(path, { dailyUsd: 10 });
+  l.reserve(1, "call", "r");
+  const text = await readFile(path, "utf8");
+  // Same-length garbage over the line already read: only a re-read would notice.
+  await writeFile(path, `${"x".repeat(text.length - 1)}\n`);
+  l.reserve(2, "call", "r");
+  assert.equal(limit(l, "daily")?.spentUsd, 3);
+  await writeFile(path, "");
+  assert.equal(limit(l, "daily")?.spentUsd, 0);
+  l.reserve(4, "call", "r");
+  assert.equal(limit(l, "daily")?.spentUsd, 4);
 });
 
 function countingProvider(counts: { image: number }, paid: boolean) {

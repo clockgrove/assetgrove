@@ -1,4 +1,5 @@
 import jpeg from "jpeg-js";
+import { constants } from "node:zlib";
 import { PNG } from "pngjs";
 import type { Box, Rgb, Size } from "../types.ts";
 
@@ -50,13 +51,30 @@ export function decodePng(bytes: Uint8Array): Raster {
   return { width: png.width, height: png.height, data: new Uint8Array(png.data) };
 }
 
-/** Encodes as 8-bit RGBA (colour type 6), deterministically. */
-export function encodePng(r: Raster): Uint8Array {
+function writePng(
+  r: Raster,
+  deflate: { deflateLevel: number; deflateStrategy: number },
+): Uint8Array {
   const png = new PNG({ width: r.width, height: r.height, colorType: 6, inputColorType: 6 });
   Buffer.from(r.data.buffer, r.data.byteOffset, r.data.byteLength).copy(png.data);
   return new Uint8Array(
-    PNG.sync.write(png, { colorType: 6, inputColorType: 6, deflateLevel: 9, filterType: 0 }),
+    PNG.sync.write(png, { colorType: 6, inputColorType: 6, filterType: 0, ...deflate }),
   );
+}
+
+/** Encodes as 8-bit RGBA (colour type 6), deterministically: pngjs's level 9 with Z_RLE. */
+export function encodePng(r: Raster): Uint8Array {
+  return writePng(r, { deflateLevel: 9, deflateStrategy: constants.Z_RLE });
+}
+
+/**
+ * Like `encodePng` but faster and about half the size (deflate level 1, default strategy; under
+ * Z_RLE the level changes nothing), and just as deterministic. For images sent to a model as
+ * input only, never for a file written to the library. A call's journal key and record hash these
+ * bytes, so a run journaled with `encodePng` inputs pays again for those calls.
+ */
+export function encodeModelPng(r: Raster): Uint8Array {
+  return writePng(r, { deflateLevel: 1, deflateStrategy: constants.Z_DEFAULT_STRATEGY });
 }
 
 /** The opaque bounding box (alpha > 0), or undefined when nothing is opaque. */

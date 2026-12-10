@@ -6,7 +6,7 @@ import { loadBible } from "../bible.ts";
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
-import { createRaster, encodePng, getPixel, setPixel } from "../image/raster.ts";
+import { createRaster, encodeModelPng, getPixel, setPixel } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { loadReference, sha256 } from "../request.ts";
 import { applyStability } from "../qa/stability.ts";
@@ -67,7 +67,7 @@ export async function judgeHandedness(
   },
 ): Promise<Reason[]> {
   const { subject, facing } = options;
-  const bytes = encodePng(options.candidate);
+  const bytes = encodeModelPng(options.candidate);
   const candidate: LoadedReference = {
     role: `${subject} facing ${facing}`,
     path: `handedness-${facing}.png`,

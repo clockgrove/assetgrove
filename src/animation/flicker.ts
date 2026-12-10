@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
-import { encodePng, type Raster } from "../image/raster.ts";
+import { encodeModelPng, type Raster } from "../image/raster.ts";
 import { sha256 } from "../request.ts";
 import type { Routes } from "../routes.ts";
 import { forDecision } from "../identity.ts";
@@ -69,7 +69,7 @@ export function planFlicker(
  * images (#27).
  */
 export function frameReference(raster: Raster, n: number): LoadedReference {
-  const bytes = encodePng(flattenFrame(raster));
+  const bytes = encodeModelPng(flattenFrame(raster));
   return forDecision(
     {
       role: `frame ${n}`,

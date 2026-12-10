@@ -22,7 +22,7 @@ import { Caller } from "../../src/calls.ts";
 import { InputError } from "../../src/errors.ts";
 import { LicenseError, requireOriginTerms } from "../../src/license.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, encodeModelPng, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
@@ -129,8 +129,8 @@ for (const transparent of [false, true]) {
     assert.equal(m.baseline, near.baseline);
     assert.ok(Math.abs(m.centerX - near.centerX) <= 1);
 
-    const neighbourPng = encodePng(before[1] as Raster);
-    const badPng = encodePng(before[2] as Raster);
+    const neighbourPng = encodeModelPng(before[1] as Raster);
+    const badPng = encodeModelPng(before[2] as Raster);
     const refs = provider.calls[0]?.request;
     assert.ok(refs && "references" in refs);
     assert.deepEqual(

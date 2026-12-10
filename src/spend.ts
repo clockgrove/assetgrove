@@ -1,5 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { BudgetExceededError } from "./budget.ts";
 import { WORK_ITEM_ENV, workItemEnv, type Env } from "./env.ts";
@@ -25,6 +33,9 @@ import type { TargetProfile } from "./types.ts";
  * own reservation, dated now and checked against the limits as they are now; no reservation is
  * ever reused, so every call that reached a provider is counted once. Whether a call is
  * paid is its provider's billing (src/providers/adapter.ts); free calls are never recorded.
+ *
+ * A ledger reads only the lines appended since its last read (`LedgerCache`) and keeps running
+ * daily and work-item sums, so a reservation's cost does not grow with the file.
  */
 
 export { WORK_ITEM_ENV };
@@ -173,6 +184,194 @@ interface LedgerOptions {
   daily: LimitSetting;
   workItemLimit: LimitSetting;
   now?: () => Date;
+  /** Shared by the ledgers `forProfile` derives: same file, same work item. */
+  cache?: LedgerCache;
+}
+
+interface Rec {
+  at: number;
+  cost: number;
+  workItem: string | undefined;
+  /** Counted in the daily sum: `at` is inside the window of the last sync. */
+  live: boolean;
+  /** Its place in the ledger among the reservations read. */
+  seq: number;
+}
+
+/** What was read of one ledger file so far, with the running sums over it. */
+class LedgerCache {
+  private offset = 0;
+  private dev = 0;
+  private ino = 0;
+  private recs = new Map<string, Rec>();
+  private settled = new Map<string, number>();
+  /** Dated reservations by time; those before `head` are outside the window. */
+  private sorted: Rec[] = [];
+  private head = 0;
+  private seq = 0;
+  private since = Number.NEGATIVE_INFINITY;
+  daily = 0;
+  item = 0;
+  /** A sum was adjusted rather than only added to, so its last digits may drift. */
+  drifted = false;
+
+  private readonly workItem: string | undefined;
+
+  constructor(workItem: string | undefined) {
+    this.workItem = workItem;
+  }
+
+  private reset(): void {
+    this.offset = 0;
+    this.recs.clear();
+    this.settled.clear();
+    this.sorted = [];
+    this.head = 0;
+    this.since = Number.NEGATIVE_INFINITY;
+    this.daily = 0;
+    this.item = 0;
+    this.drifted = false;
+  }
+
+  /**
+   * Moves the window to `since` and reads the lines appended since the last call. Returns the new
+   * reservations, each with the sums of the entries before it.
+   */
+  sync(path: string, since: number): { id: string; before: [daily: number, item: number] }[] {
+    const entries = this.readNew(path);
+    this.slide(since);
+    const added: { id: string; rec: Rec; before: [daily: number, item: number] }[] = [];
+    for (const entry of entries) {
+      if (entry.op === "settle") {
+        this.settled.set(entry.id, entry.costUsd);
+        const rec = this.recs.get(entry.id);
+        if (rec === undefined) continue;
+        const delta = entry.costUsd - rec.cost;
+        // As the whole-file check did, a reservation counts each earlier one at its last settlement,
+        // even one appended after it.
+        for (const later of added) {
+          if (later.rec.seq <= rec.seq) continue;
+          if (rec.live) later.before[0] += delta;
+          if (this.counts(rec)) later.before[1] += delta;
+        }
+        this.recost(rec, entry.costUsd);
+        continue;
+      }
+      const at = Date.parse(entry.at);
+      const rec: Rec = {
+        at,
+        cost: this.settled.get(entry.id) ?? entry.amountUsd,
+        workItem: entry.workItem,
+        live: at > this.since,
+        seq: this.seq++,
+      };
+      this.recs.set(entry.id, rec);
+      added.push({ id: entry.id, rec, before: [this.daily, this.item] });
+      if (this.counts(rec)) this.item += rec.cost;
+      if (rec.live) this.daily += rec.cost;
+      if (!Number.isNaN(at)) this.insert(rec);
+    }
+    return added.map(({ id, before }) => ({ id, before }));
+  }
+
+  /** Counted in the work-item sum. */
+  private counts(rec: Rec): boolean {
+    return this.workItem !== undefined && rec.workItem === this.workItem;
+  }
+
+  /** The sums, added up afresh in ledger order when adjusting may have left them off in the last digits. */
+  sums(): [daily: number, item: number] {
+    if (!this.drifted) return [this.daily, this.item];
+    let daily = 0;
+    let item = 0;
+    for (const rec of this.recs.values()) {
+      if (rec.live) daily += rec.cost;
+      if (this.counts(rec)) item += rec.cost;
+    }
+    return [daily, item];
+  }
+
+  private recost(rec: Rec, cost: number): void {
+    const delta = cost - rec.cost;
+    this.drifted ||= delta !== 0;
+    rec.cost = cost;
+    if (this.counts(rec)) this.item += delta;
+    if (rec.live) this.daily += delta;
+  }
+
+  private insert(rec: Rec): void {
+    let i = this.sorted.length;
+    while (i > 0 && this.sorted[i - 1]!.at > rec.at) i--;
+    this.sorted.splice(i, 0, rec);
+    if (i < this.head) this.head++;
+  }
+
+  private slide(since: number): void {
+    if (since < this.since) {
+      this.drifted = true;
+      this.daily = 0;
+      this.head = this.sorted.length;
+      this.sorted.forEach((rec, i) => {
+        rec.live = rec.at > since;
+        if (rec.live) {
+          this.daily += rec.cost;
+          this.head = Math.min(this.head, i);
+        }
+      });
+    } else {
+      for (; this.head < this.sorted.length && !(this.sorted[this.head]!.at > since); this.head++) {
+        const rec = this.sorted[this.head]!;
+        if (rec.live) {
+          this.daily -= rec.cost;
+          this.drifted = true;
+        }
+        rec.live = false;
+      }
+    }
+    this.since = since;
+  }
+
+  private readNew(path: string): Entry[] {
+    let fd: number;
+    try {
+      fd = openSync(path, "r");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        this.reset();
+        return [];
+      }
+      throw new InputError(`cannot read spend ledger ${path}: ${(error as Error).message}`, {
+        cause: error,
+      });
+    }
+    let text = "";
+    try {
+      const stat = fstatSync(fd);
+      if (stat.size < this.offset || stat.dev !== this.dev || stat.ino !== this.ino) {
+        this.reset();
+        this.dev = stat.dev;
+        this.ino = stat.ino;
+      }
+      const buffer = Buffer.alloc(stat.size - this.offset);
+      let got = 0;
+      while (got < buffer.length) {
+        const n = readSync(fd, buffer, got, buffer.length - got, this.offset + got);
+        if (n === 0) break;
+        got += n;
+      }
+      // A trailing partial line waits for the next read.
+      const end = buffer.subarray(0, got).lastIndexOf(10) + 1;
+      text = buffer.subarray(0, end).toString("utf8");
+      this.offset += end;
+    } catch (error) {
+      throw new InputError(`cannot read spend ledger ${path}: ${(error as Error).message}`, {
+        cause: error,
+      });
+    } finally {
+      closeSync(fd);
+    }
+    return parseEntries(text);
+  }
 }
 
 export class SpendLedger {
@@ -180,9 +379,11 @@ export class SpendLedger {
   readonly workItem: string | undefined;
   private readonly options: LedgerOptions;
   private readonly now: () => Date;
+  private readonly cache: LedgerCache;
 
   constructor(options: LedgerOptions) {
-    this.options = options;
+    this.cache = options.cache ?? new LedgerCache(options.workItem);
+    this.options = { ...options, cache: this.cache };
     this.path = options.path;
     this.workItem = options.workItem;
     this.now = options.now ?? (() => new Date());
@@ -224,19 +425,19 @@ export class SpendLedger {
 
   /** Spend against each limit that applies, from the ledger as it is now. */
   status(): SpendStatus {
-    const entries = this.read();
+    this.cache.sync(this.path, this.now().getTime() - DAY_MS);
     return {
       ledger: this.path,
       caps: { ...this.options.caps },
       workItem: this.workItem ?? null,
-      limits: this.limits(entries, entries.length),
+      limits: this.limits(...this.cache.sums()),
     };
   }
 
   /** Throws `SpendLimitError` when `amountUsd` more would cross a limit. Records nothing. */
   check(amountUsd: number, what: string): void {
-    const entries = this.read();
-    this.assertFits(this.limits(entries, entries.length), amountUsd, what);
+    this.cache.sync(this.path, this.now().getTime() - DAY_MS);
+    this.assertFits(this.limits(this.cache.daily, this.cache.item), amountUsd, what);
   }
 
   /**
@@ -258,11 +459,11 @@ export class SpendLedger {
       ...(this.workItem !== undefined && { workItem: this.workItem }),
       amountUsd,
     });
-    const entries = this.read();
-    const index = entries.findIndex((e) => e.op === "reserve" && e.id === id);
+    const added = this.cache.sync(this.path, this.now().getTime() - DAY_MS);
+    const mine = added.findIndex((e) => e.id === id);
     try {
-      if (index < 0) throw new Error(`spend ledger ${this.path} lost a reservation`);
-      this.assertFits(this.limits(entries, index), amountUsd, what);
+      if (mine < 0) throw new Error(`spend ledger ${this.path} lost a reservation`);
+      this.assertFits(this.limits(...added[mine]!.before), amountUsd, what);
     } catch (error) {
       this.settle(id, 0);
       throw error;
@@ -348,19 +549,8 @@ export class SpendLedger {
     }
   }
 
-  /** Each applicable limit, counting the reservations among the first `before` entries. */
-  private limits(entries: Entry[], before: number): SpendLimitStatus[] {
-    const settled = new Map<string, number>();
-    for (const e of entries) if (e.op === "settle") settled.set(e.id, e.costUsd);
-    const since = this.now().getTime() - DAY_MS;
-    let daily = 0;
-    let item = 0;
-    for (const e of entries.slice(0, before)) {
-      if (e.op !== "reserve") continue;
-      const cost = settled.get(e.id) ?? e.amountUsd;
-      if (Date.parse(e.at) > since) daily += cost;
-      if (this.workItem !== undefined && e.workItem === this.workItem) item += cost;
-    }
+  /** Each applicable limit, given the spend inside the daily window and on this work item. */
+  private limits(daily: number, item: number): SpendLimitStatus[] {
     const status = (
       limit: SpendLimitName,
       setting: LimitSetting,
@@ -394,18 +584,7 @@ export class SpendLedger {
         cause: error,
       });
     }
-    const entries: Entry[] = [];
-    for (const line of text.split("\n")) {
-      if (line.trim() === "") continue;
-      let value: unknown;
-      try {
-        value = JSON.parse(line);
-      } catch {
-        continue; // A line torn by a crash mid-write records nothing usable.
-      }
-      if (isEntry(value)) entries.push(value);
-    }
-    return entries;
+    return parseEntries(text);
   }
 
   /** One `appendFileSync` is one O_APPEND write, so concurrent appends never interleave. */
@@ -419,6 +598,21 @@ export class SpendLedger {
       });
     }
   }
+}
+
+function parseEntries(text: string): Entry[] {
+  const entries: Entry[] = [];
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch {
+      continue; // A line torn by a crash mid-write records nothing usable.
+    }
+    if (isEntry(value)) entries.push(value);
+  }
+  return entries;
 }
 
 function isEntry(value: unknown): value is Entry {

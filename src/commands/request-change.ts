@@ -38,7 +38,7 @@ import { extensionOf as kindExtension, unavailableId } from "../extensions/error
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { runKindChecks } from "../generators/generator.ts";
 import type { Generator, KindCheck } from "../generators/generator.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeImage, encodeModelPng, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
@@ -844,7 +844,7 @@ version is appended with answers naming the requests. The run that made the asse
             maskPath = only.path;
           }
         }
-        maskBytes ??= encodePng(await regionMask(regions, before.width, before.height));
+        maskBytes ??= encodeModelPng(await regionMask(regions, before.width, before.height));
         mask = {
           role: "mask",
           path: maskPath,

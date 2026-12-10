@@ -74,7 +74,7 @@ function provider(impl: typeof fetch, extra: { usdPerCredit?: number; apiKey?: s
     baseUrl: BASE,
     fetch: impl,
     sleep: () => Promise.resolve(),
-    pollIntervalMs: 1000,
+    polling: { firstMs: 1000, maxMs: 1000 },
     timeoutMs: 5000,
     ...extra,
   });
@@ -335,4 +335,26 @@ test("through core: a resumed run collects the journaled 3.0 job with no second 
   const audio = await run(60_000);
   assert.deepEqual(audio.bytes, WAV);
   assert.equal(posts(), 1, "the resumed run did not submit again");
+});
+
+test("called directly, a job finished at 47 s is collected within 3 s, the first check after 1 s", async () => {
+  let clock = 0;
+  const waits: number[] = [];
+  const f = fake({
+    [V3]: [json({ id: "job-9" })],
+    "GET /v2beta/results/job-9": [
+      () => (clock < 47_000 ? new Response(null, { status: 202 }) : wavReply()),
+    ],
+  });
+  await new StabilityProvider({
+    apiKey: KEY,
+    baseUrl: BASE,
+    fetch: f.impl,
+    sleep: async (ms) => {
+      waits.push(ms);
+      clock += ms;
+    },
+  }).generateAudio({ model: "stable-audio-3.0", prompt: "wind", durationS: 30 });
+  assert.equal(waits[0], 1000);
+  assert.ok(clock >= 47_000 && clock - 47_000 <= 3000, `collected at ${clock}`);
 });

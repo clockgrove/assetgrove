@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ProviderError } from "../errors.ts";
+import { JOB_POLL, nextPollDelay, type PollSchedule } from "./poll.ts";
 import { isQuotaRefusal, ProviderQuotaError } from "./failure.ts";
 import type {
   AudioRequest,
@@ -54,7 +55,7 @@ export class StabilityProvider implements GenerationProvider {
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
   readonly #sleep: (ms: number) => Promise<void>;
-  readonly #pollIntervalMs: number;
+  readonly #polling: PollSchedule;
   readonly #timeoutMs: number;
   /** Finished 3.0 results fetched by `status`, so `result` does not download twice. */
   readonly #finished = new Map<string, Response>();
@@ -69,7 +70,7 @@ export class StabilityProvider implements GenerationProvider {
     baseUrl?: string;
     fetch?: typeof fetch;
     sleep?: (ms: number) => Promise<void>;
-    pollIntervalMs?: number;
+    polling?: Partial<PollSchedule>;
     timeoutMs?: number;
   }) {
     this.#apiKey = options.apiKey || undefined;
@@ -88,7 +89,7 @@ export class StabilityProvider implements GenerationProvider {
     };
     this.#fetch = options.fetch ?? fetch;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-    this.#pollIntervalMs = options.pollIntervalMs ?? 3000;
+    this.#polling = { ...JOB_POLL, ...options.polling };
     this.#timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
   }
 
@@ -145,12 +146,14 @@ export class StabilityProvider implements GenerationProvider {
     }
     const id = await this.#submit(request);
     let waited = 0;
+    let delay = this.#polling.firstMs;
     for (;;) {
       if ((await this.#status(id)) === "done") return this.#collect(id, request);
       if (waited >= this.#timeoutMs)
         throw new ProviderError(`stability audio: job ${id} timed out after ${waited} ms`);
-      await this.#sleep(this.#pollIntervalMs);
-      waited += this.#pollIntervalMs;
+      await this.#sleep(delay);
+      waited += delay;
+      delay = nextPollDelay(delay, this.#polling);
     }
   }
 

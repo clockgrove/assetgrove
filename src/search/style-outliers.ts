@@ -13,7 +13,7 @@ import type { Caller } from "../calls.ts";
 import { renderContact } from "../contact.ts";
 import { ProviderError } from "../errors.ts";
 import type { SearchRankedMember } from "../extension/api.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeImage, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { STYLE_OUTLIER_OPERATION } from "../routes.ts";
@@ -100,7 +100,7 @@ export function typicalSheet(
     }
   }
   if (rasters.length === 0) return undefined;
-  const png = encodePng(renderContact([{ number: 1, images: rasters }], []).raster);
+  const png = encodeModelPng(renderContact([{ number: 1, images: rasters }], []).raster);
   return {
     sheet: {
       role: "reference",

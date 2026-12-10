@@ -29,6 +29,7 @@ import type {
   ModelResult,
   ProviderResult,
 } from "./gateway/provider.ts";
+import { JOB_POLL, nextPollDelay } from "./gateway/poll.ts";
 import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
 import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
@@ -99,8 +100,7 @@ export class Caller {
     this.index = options.index;
     this.plannedCalls = options.plannedCalls && new Map(options.plannedCalls);
     this.polling = {
-      firstMs: 3000,
-      maxMs: 30_000,
+      ...JOB_POLL,
       deadlineMs: 15 * 60 * 1000,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       ...options.jobPolling,
@@ -498,7 +498,7 @@ export class Caller {
       const wait = Math.min(delay, deadlineMs - waited);
       await sleep(wait);
       waited += wait;
-      delay = Math.min(maxMs, delay * 1.5);
+      delay = nextPollDelay(delay, { firstMs, maxMs });
     }
   }
   /**

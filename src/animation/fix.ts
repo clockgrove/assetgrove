@@ -6,7 +6,7 @@
 import { InputError, ProviderError } from "../errors.ts";
 import type { Caller } from "../calls.ts";
 import type { PlannedCall } from "../generators/generator.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeImage, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { forDecision } from "../identity.ts";
 import { DIGITAL_SOURCE_TYPES, combineDigitalSourceTypes } from "../metadata.ts";
@@ -150,7 +150,7 @@ export interface FixFrameOptions {
 type FixedProvenance = Provenance & { fixes?: FrameFix[] };
 
 function pngReference(raster: Raster, role: string, path: string): LoadedReference {
-  const bytes = encodePng(raster);
+  const bytes = encodeModelPng(raster);
   return { role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
 }
 
@@ -505,7 +505,7 @@ export async function fixFrame(
         ...(next && { next }),
         anchor: options.anchor,
       });
-      const bytes = encodePng(cell);
+      const bytes = encodeModelPng(cell);
       return forDecision(
         {
           role: `image ${i + 1}`,

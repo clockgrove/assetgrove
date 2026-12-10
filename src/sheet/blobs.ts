@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import type { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { forDecision } from "../identity.ts";
-import { encodePng } from "../image/raster.ts";
+import { encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { SHEET_BLOB_OPERATION } from "../routes.ts";
 import type { Box, LoadedReference } from "../types.ts";
@@ -135,7 +135,7 @@ export async function judgeBlobs(
   const judged: JudgedBlobs["judged"] = [];
   for (const blob of asked) {
     const image = outlinedCrop(sheet, blob.crop, blob.box);
-    const bytes = encodePng(image);
+    const bytes = encodeModelPng(image);
     const name = `sheet-blob-${blob.box.x}-${blob.box.y}.png`;
     // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images (#27).
     const reference: LoadedReference = forDecision(

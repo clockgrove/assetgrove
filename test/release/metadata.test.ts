@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRaster, encodePng, decodePng, opaqueBox } from "../../src/image/raster.ts";
+import { PNG } from "pngjs";
+import {
+  createRaster,
+  encodeModelPng,
+  encodePng,
+  decodePng,
+  opaqueBox,
+} from "../../src/image/raster.ts";
 import { encodeWebpLossless } from "../../src/image/webp.ts";
 import { decodeWebpLossless } from "../fixtures/webp-decode.ts";
 import {
@@ -27,6 +34,21 @@ function chunks(bytes: Uint8Array, png = false) {
 }
 const raster = createRaster(3, 2);
 raster.data.set([200, 80, 42, 255, 0, 0, 0, 0, 12, 34, 56, 128]);
+
+test("model-input PNGs are fast and deterministic while library PNGs keep their level-9 bytes", () => {
+  const fast = encodeModelPng(raster);
+  assert.deepEqual(encodeModelPng(raster), fast);
+  assert.deepEqual(decodePng(fast), raster);
+  const png = new PNG({ width: 3, height: 2, colorType: 6, inputColorType: 6 });
+  png.data.set(raster.data);
+  const level9 = PNG.sync.write(png, {
+    colorType: 6,
+    inputColorType: 6,
+    deflateLevel: 9,
+    filterType: 0,
+  });
+  assert.deepEqual(Buffer.from(encodePng(raster)), level9);
+});
 
 for (const value of Object.values(types).filter((value) => value !== "undeclared")) {
   test(`PNG iTXt XMP round-trip preserves pixels: ${value.split("/").at(-1)}`, () => {

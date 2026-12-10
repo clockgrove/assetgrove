@@ -11,7 +11,7 @@
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
-import { createRaster, encodePng } from "../image/raster.ts";
+import { createRaster, encodeModelPng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { sha256 } from "../request.ts";
 import type { Routes } from "../routes.ts";
@@ -240,7 +240,7 @@ export function planHoles(
  * identity call does: some decision models reject small images (#27).
  */
 export function viewReference(view: Raster, role: string, path: string): LoadedReference {
-  const bytes = encodePng(view);
+  const bytes = encodeModelPng(view);
   return forDecision({ role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) }, "crisp");
 }
 
