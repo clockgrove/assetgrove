@@ -1001,7 +1001,7 @@ Image models draw "pixel art" at high resolution with uneven pixel sizes. Fittin
 
 - **Library: `@xprite/pixelate`**, pinned exactly (MIT). It cuts on colour edges, so uneven cells are followed, says whether its grid is reliable, and is deterministic. A published mesh method written here accepted 1 of 13 generated candidates, against its 13 of 13.
 - **Our checks.** A grid is accepted only when its cells are about square, within 15% (`src/image/pixel-grid.ts`). At least 80% of pixels must also be within 32 of their cell's colour. Other art passes unchanged with the reason recorded.
-- **Placement** is at scale 1 with no margin. Art larger than the frame is never shrunk (#872): a non-integer shrink moved its art pixels off the frame's pixels, and all 12 `pixel-grid` failures in #867 were art 0–27 px over a 64 px frame, not broken grids. `pixel-fit` fails such art, naming its size and the frame's, so a size miss is counted apart from a broken grid. The frame is the target profile's; Assetgrove picks no other.
+- **Placement** is at scale 1 with no margin, never shrunk (#872). In #867 every `pixel-grid` failure was art 0–27 px over a 64 px frame, shrunk off its grid. `pixel-fit` now fails it as a size miss.
 
 **Measured** with `scripts/pixel-grid-sample.ts` on 13 `openai/gpt-image-2` candidates. `pixel-grid` passed none before `regrid`. After it, 9 passed at 64 × 64 and 13 at 128 × 128. So size a profile's frame for the art its model draws.
 
