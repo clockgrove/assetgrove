@@ -13,13 +13,18 @@
       "checks": {
         "pixel-grid": 20,
         "edge-halo": 20,
+        "drawn": 20,
         "cut-out": 20
       },
       "atAskedSize": 4,
+      "faults": {
+        "drawing": 0,
+        "matte": 0
+      },
       "headToHead": {
-        "wins": 6,
-        "losses": 10,
-        "ties": 4
+        "wins": 7,
+        "losses": 8,
+        "ties": 5
       },
       "totalCostUsd": 0.8171205,
       "costPerPassUsd": 0.040856025000000004,
@@ -35,13 +40,18 @@
       "checks": {
         "pixel-grid": 20,
         "edge-halo": 20,
+        "drawn": 20,
         "cut-out": 17
       },
       "atAskedSize": 7,
+      "faults": {
+        "drawing": 0,
+        "matte": 3
+      },
       "headToHead": {
-        "wins": 10,
-        "losses": 6,
-        "ties": 4
+        "wins": 8,
+        "losses": 7,
+        "ties": 5
       },
       "totalCostUsd": 0.15999500000000003,
       "costPerPassUsd": 0.009411470588235295,

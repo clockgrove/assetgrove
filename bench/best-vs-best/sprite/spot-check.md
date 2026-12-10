@@ -1,8 +1,8 @@
 # Spot check: Transparent sprite
 
-- a round clay pot: nb3 passed every check but lost to default
-  - nb3-round-clay-pot.png
-  - default-round-clay-pot.png
+- a stone lantern: nb3 passed every check but lost to default
+  - nb3-stone-lantern.png
+  - default-stone-lantern.png
 - a wooden barrel: default passed every check but lost to nb3
   - nb3-wooden-barrel.png
   - default-wooden-barrel.png
@@ -12,21 +12,21 @@
 - a small green shrub: nb3 passed every check but lost to default
   - nb3-small-green-shrub.png
   - default-small-green-shrub.png
-- a wooden signpost: nb3 passed every check but lost to default
-  - nb3-wooden-signpost.png
-  - default-wooden-signpost.png
+- a round clay pot: nb3 passed every check but lost to default
+  - nb3-round-clay-pot.png
+  - default-round-clay-pot.png
 - a yellow chick: default passed every check but lost to nb3
   - nb3-yellow-chick.png
   - default-yellow-chick.png
-- a garden gnome hat on a post: nb3 passed every check but lost to default
-  - nb3-garden-gnome-hat-on-a-post.png
-  - default-garden-gnome-hat-on-a-post.png
-- a leafy tree: nb3 passed every check but lost to default
-  - nb3-leafy-tree.png
-  - default-leafy-tree.png
 - a grey cat sitting: nb3 passed every check but lost to default
   - nb3-grey-cat-sitting.png
   - default-grey-cat-sitting.png
 - a brass key: default passed every check but lost to nb3
   - nb3-brass-key.png
   - default-brass-key.png
+- a loaf of bread: nb3 passed every check but lost to default
+  - nb3-loaf-of-bread.png
+  - default-loaf-of-bread.png
+- a snail: nb3 passed every check but lost to default
+  - nb3-snail.png
+  - default-snail.png

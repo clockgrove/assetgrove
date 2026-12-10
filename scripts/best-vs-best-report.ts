@@ -79,6 +79,12 @@ function summarize(r: Results) {
       ...(mine.some((c) => c.artSize) && {
         atAskedSize: mine.filter((c) => c.artSize?.atAskedSize).length,
       }),
+      ...(r.checks["drawn"] !== undefined && {
+        faults: {
+          drawing: mine.filter((c) => c.fault === "drawing").length,
+          matte: mine.filter((c) => c.fault === "matte").length,
+        },
+      }),
       headToHead: { wins: count("win"), losses: count("loss"), ties: count("tie") },
       totalCostUsd: cost,
       costPerPassUsd: passes === 0 ? null : cost / passes,
@@ -91,6 +97,7 @@ function summarize(r: Results) {
 
 function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
   const pixel = s.arms.some((a) => a.atAskedSize !== undefined);
+  const faults = s.arms.some((a) => a.faults !== undefined);
   const header = [
     "arm",
     "model and settings",
@@ -98,6 +105,7 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     "passes",
     ...Object.keys(r.checks),
     ...(pixel ? ["at asked size"] : []),
+    ...(faults ? ["drawing faults", "matte faults"] : []),
     "h2h w/l/t",
     "total cost",
     "cost per pass",
@@ -110,6 +118,7 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     `${a.passes} (${(a.passRate * 100).toFixed(0)}%)`,
     ...Object.keys(r.checks).map((id) => a.checks[id]),
     ...(pixel ? [a.atAskedSize ?? 0] : []),
+    ...(faults ? [a.faults?.drawing ?? 0, a.faults?.matte ?? 0] : []),
     `${a.headToHead.wins}/${a.headToHead.losses}/${a.headToHead.ties}`,
     fmt(a.totalCostUsd),
     a.costPerPassUsd === null ? "none" : fmt(a.costPerPassUsd),
@@ -129,6 +138,25 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     "",
     "Checks:",
     ...Object.entries(r.checks).map(([id, d]) => `- ${id}: ${d}`),
+    ...(pixel
+      ? [
+          "- at asked size (#872): the recovered art is 40 to 56 px tall; a column of its own, not part of the pass",
+        ]
+      : []),
+    ...(faults
+      ? [
+          "- drawing faults: candidates whose drawn decision failed; matte faults: candidates whose drawn decision passed but whose cut-out failed",
+        ]
+      : []),
+    ...(r.extraCalls.length > 0
+      ? [
+          "",
+          "Other calls:",
+          ...r.extraCalls.map(
+            (c) => `- ${c.what}: ${c.model}, ${fmt(c.costUsd)}, ${(c.ms / 1000).toFixed(1)} s`,
+          ),
+        ]
+      : []),
     "",
     ...(r.notes.length > 0 ? ["Notes:", ...r.notes.map((n) => `- ${n}`), ""] : []),
   ].join("\n");

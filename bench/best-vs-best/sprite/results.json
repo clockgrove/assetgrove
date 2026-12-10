@@ -4,8 +4,9 @@
   "ask": "a pixel art game sprite about 48 pixels tall, cut out cleanly from its background, ready to drop into a game",
   "checks": {
     "pixel-grid": "art at one art pixel per frame pixel, in a frame the art fits 1:1 (#823, #872)",
-    "edge-halo": "the matte left no fringe of the old background (#548)",
-    "cut-out": "stage's cut-out decision: no part of the subject lost, no background kept (#364), on perplexity/pplx-decider-v1.2"
+    "edge-halo": "edge halo (#548): the matte left no fringe of the old background; an image that came already transparent is measured by its soft edge",
+    "drawn": "a Boolean decision on perplexity/pplx-decider-v1.2: the model's own image, before background removal (a transparent one over magenta), shows the whole subject cleanly drawn; a failure is a drawing fault",
+    "cut-out": "stage's cut-out decision (#364), on perplexity/pplx-decider-v1.2: no part of the subject lost, no background kept; a failure whose drawn decision passed is a matte fault"
   },
   "judge": "perplexity/pplx-decider-v1.2",
   "arms": {
@@ -18,7 +19,51 @@
       "settings": "the `still` route as shipped (1024x1024, opaque), then stage's background removal"
     }
   },
-  "extraCalls": [],
+  "extraCalls": [
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "providerOptions": {
+          "openai": {
+            "background": "transparent"
+          }
+        }
+      },
+      "references": 0,
+      "costUsd": 0,
+      "ms": 1086,
+      "requestId": "",
+      "what": "probe: a transparent background asked of openai/gpt-image-2: refused, gateway image: Transparent background is not supported for this model. (HTTP 400, code internal_server_error)"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "providerOptions": {
+          "google": {
+            "responseFormat": [
+              {
+                "type": "image",
+                "background": "transparent"
+              }
+            ]
+          }
+        },
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.038667,
+      "ms": 9693,
+      "requestId": "gen_01M9H5WNK8FS7PJKS64JWT5B0V",
+      "what": "probe: a transparent background asked of google/gemini-nano-banana-3: honoured, a 1024x1024 PNG with 77% of its pixels not opaque (`probe-nb3.png`)"
+    }
+  ],
   "candidates": [
     {
       "subject": "a round clay pot",
@@ -57,20 +102,25 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.95",
+          "value": 0.9517688430231219
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
         }
       },
       "passed": true,
+      "shown": "nb3-round-clay-pot.cutout.png",
       "artSize": {
         "width": 36,
         "height": 36,
         "atAskedSize": false
-      },
-      "shown": "nb3-round-clay-pot.cutout.png"
+      }
     },
     {
       "subject": "a wooden barrel",
@@ -109,11 +159,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9904869093788117
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
         }
       },
       "passed": true,
@@ -161,11 +216,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9872145134542274
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
         }
       },
       "passed": true,
@@ -213,11 +273,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.93",
+          "value": 0.9290488861743804
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
         }
       },
       "passed": true,
@@ -265,11 +330,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.86",
+          "value": 0.8634658315001194
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
         }
       },
       "passed": true,
@@ -317,11 +387,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.87",
+          "value": 0.8650826173593472
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)"
         }
       },
       "passed": true,
@@ -369,11 +444,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.94",
+          "value": 0.9399627203980104
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
         }
       },
       "passed": true,
@@ -421,11 +501,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.96",
+          "value": 0.9623622036043195
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
         }
       },
       "passed": true,
@@ -473,11 +558,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9862194319834101
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
         }
       },
       "passed": true,
@@ -525,11 +615,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.96",
+          "value": 0.9574539600195296
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
         }
       },
       "passed": true,
@@ -577,11 +672,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.98",
+          "value": 0.9808082332559028
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
         }
       },
       "passed": true,
@@ -629,11 +729,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.96",
+          "value": 0.9635576721204877
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
         }
       },
       "passed": true,
@@ -681,11 +786,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.96",
+          "value": 0.9571158839820865
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
         }
       },
       "passed": true,
@@ -733,11 +843,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.94",
+          "value": 0.9377701638927524
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.35)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
         }
       },
       "passed": true,
@@ -785,11 +900,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.97",
+          "value": 0.9696978807268926
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
         }
       },
       "passed": true,
@@ -837,11 +957,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.98",
+          "value": 0.9800366620712138
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
         }
       },
       "passed": true,
@@ -889,11 +1014,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.97",
+          "value": 0.9669066223124889
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.22)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
         }
       },
       "passed": true,
@@ -941,11 +1071,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.97",
+          "value": 0.9693674136854324
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
         }
       },
       "passed": true,
@@ -993,11 +1128,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.96",
+          "value": 0.9646911842006769
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
         }
       },
       "passed": true,
@@ -1045,11 +1185,16 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "no matte fringe to measure"
+          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.98",
+          "value": 0.9816815040932543
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
         }
       },
       "passed": true,
@@ -1083,6 +1228,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9970432726372278
         },
         "cut-out": {
           "passed": true,
@@ -1121,6 +1271,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9958901174706126
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
@@ -1158,12 +1313,18 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9976383516248136
+        },
         "cut-out": {
           "passed": false,
           "detail": "background removal cut part of the subject away or left background attached (probability 0.92)"
         }
       },
       "passed": false,
+      "fault": "matte",
       "artSize": {
         "width": 39,
         "height": 40,
@@ -1194,6 +1355,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9938780456434574
         },
         "cut-out": {
           "passed": true,
@@ -1232,6 +1398,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9968909280100435
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.04)"
@@ -1268,6 +1439,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9947943003363948
         },
         "cut-out": {
           "passed": true,
@@ -1306,12 +1482,18 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9975616568114002
+        },
         "cut-out": {
           "passed": false,
           "detail": "background removal cut part of the subject away or left background attached (probability 0.82)"
         }
       },
       "passed": false,
+      "fault": "matte",
       "artSize": {
         "width": 59,
         "height": 85,
@@ -1342,6 +1524,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.98",
+          "value": 0.9829267456630807
         },
         "cut-out": {
           "passed": true,
@@ -1380,6 +1567,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.991849258011629
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
@@ -1416,6 +1608,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9949583258547422
         },
         "cut-out": {
           "passed": true,
@@ -1454,6 +1651,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9965323855598283
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)"
@@ -1490,6 +1692,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9967583533257194
         },
         "cut-out": {
           "passed": true,
@@ -1528,6 +1735,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9946483186682882
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
@@ -1564,6 +1776,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.95",
+          "value": 0.9521009712077383
         },
         "cut-out": {
           "passed": true,
@@ -1602,6 +1819,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9948201840309978
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
@@ -1639,12 +1861,18 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9969646376099822
+        },
         "cut-out": {
           "passed": false,
           "detail": "background removal cut part of the subject away or left background attached (probability 0.60)"
         }
       },
       "passed": false,
+      "fault": "matte",
       "artSize": {
         "width": 93,
         "height": 110,
@@ -1675,6 +1903,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9960463544949653
         },
         "cut-out": {
           "passed": true,
@@ -1713,6 +1946,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9960755774942678
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
@@ -1749,6 +1987,11 @@
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.99",
+          "value": 0.9947324109404768
         },
         "cut-out": {
           "passed": true,
@@ -1787,6 +2030,11 @@
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 1.3% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
         },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9966862406300043
+        },
         "cut-out": {
           "passed": true,
           "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
@@ -1803,147 +2051,287 @@
   ],
   "headToHead": [
     {
-      "subject": "a round clay pot",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002596
-    },
-    {
-      "subject": "a wooden barrel",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002596
-    },
-    {
       "subject": "a stone lantern",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.0000248
-    },
-    {
-      "subject": "a treasure chest",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a stone lantern, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.00002712
-    },
-    {
-      "subject": "a small green shrub",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002712
+      "costUsd": 0.00002556
     },
     {
       "subject": "a red mushroom",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.0000296
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a red mushroom, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00003036
+    },
+    {
+      "subject": "a wooden barrel",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a wooden barrel, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002672
+    },
+    {
+      "subject": "a treasure chest",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a treasure chest, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
+      "winner": "default",
+      "costUsd": 0.00002788
+    },
+    {
+      "subject": "a small green shrub",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a small green shrub, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
+      "winner": "default",
+      "costUsd": 0.00002796
+    },
+    {
+      "subject": "a round clay pot",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a round clay pot, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
+      "winner": "default",
+      "costUsd": 0.00002676
     },
     {
       "subject": "a blue potion bottle",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a blue potion bottle, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.0000248
+      "costUsd": 0.0000256
     },
     {
       "subject": "a wooden signpost",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002596
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a wooden signpost, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "default"
+      ],
+      "winner": "tie",
+      "costUsd": 0.00002676
     },
     {
       "subject": "a yellow chick",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a yellow chick, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.00002712
-    },
-    {
-      "subject": "a garden gnome hat on a post",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002836
-    },
-    {
-      "subject": "a leafy tree",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002596
+      "costUsd": 0.00002788
     },
     {
       "subject": "a grey cat sitting",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a grey cat sitting, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.00002836
+      "costUsd": 0.00002916
+    },
+    {
+      "subject": "a garden gnome hat on a post",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a garden gnome hat on a post, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "default"
+      ],
+      "winner": "tie",
+      "costUsd": 0.00002928
     },
     {
       "subject": "a brass key",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a brass key, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.0000272
+      "costUsd": 0.00002796
     },
     {
-      "subject": "a watering can",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002712
+      "subject": "a leafy tree",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a leafy tree, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "default"
+      ],
+      "winner": "tie",
+      "costUsd": 0.00002676
     },
     {
       "subject": "a loaf of bread",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a loaf of bread, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.0000296
+      "costUsd": 0.0000304
+    },
+    {
+      "subject": "a watering can",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a watering can, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "nb3"
+      ],
+      "winner": "tie",
+      "costUsd": 0.00002788
     },
     {
       "subject": "a campfire",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a campfire, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.00002596
+      "costUsd": 0.00002672
     },
     {
       "subject": "a snail",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00002712
-    },
-    {
-      "subject": "a wooden chair",
-      "arms": ["nb3", "default"],
-      "orders": ["default", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a snail, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.0000272
+      "costUsd": 0.00002788
     },
     {
       "subject": "an apple",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of an apple, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "default"
+      ],
       "winner": "tie",
-      "costUsd": 0.0000296
+      "costUsd": 0.00003032
+    },
+    {
+      "subject": "a wooden chair",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a wooden chair, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "default",
+        "default"
+      ],
+      "winner": "default",
+      "costUsd": 0.00002796
     },
     {
       "subject": "a lit candle",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a lit candle, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.0000296
+      "costUsd": 0.00003036
     }
   ],
   "notes": [
-    "Probe, 2026-12-10, before the test: one `still` call on openai/gpt-image-2 asking for a transparent background (`providerOptions.openai.background: \"transparent\"`) was refused by the gateway, HTTP 400 \"Transparent background is not supported for this model\", so the default model's own transparent background is not an arm. The same probe on Nano Banana 3 (`responseFormat` image entry `background: \"transparent\"`) returned a 1024x1024 PNG with 73% of its pixels not opaque ($0.0374, 8.2 s)."
+    "Head-to-head: each arm's 1:1 cut-out after stage's background removal, scaled up by a whole factor and laid over flat magenta, so holes and halos show."
   ]
 }
