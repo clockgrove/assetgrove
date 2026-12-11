@@ -28,14 +28,14 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 - `contact.png`: one row per subject. Each candidate sits over a checkerboard, labelled with its model, its verdict (the failing checks are named) and its head-to-head result.
 - `spot-check.md`: at most 10 subjects, chosen where the checks and the head-to-head disagree, then where the head-to-head tied, each with its reason.
 
-| Test                        | Directory                                | Subjects                                                                                                      |
-| --------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 1 transparent sprite        | [`sprite/`](sprite/)                     | #867's 20 pixel-grid props and characters; delivered frames, `*.made.png` and `anchors/`                      |
-| 2 walk (`sheet`)            | 5/24, 24/0/0, $0.429, 64.3 s             | `openai/gpt-image-2` high 4/24, 0/24/0, $1.100, 71.0 s                                                        | output settings, frames, animation QA, edge halo, cut-out, facing, leg motion ≥ 0.25, passing pose ([table](walk/table.md)) |
-| 3 same character, new poses | [`poses/`](poses/)                       | 12 poses and expressions of the lamplighter's lock                                                            |
-| 4 style (`still`)           | 8 anchors: 20/20, 8/26/6, $0.062, 49.2 s | `openai/gpt-image-2` high, 4 anchors: 20/20, 13/4/3, $0.269, 96.8 s; 8 anchors: 20/20, 13/4/3, $0.302, 96.5 s | output settings, style score ≥ 0.7 ([table](style/table.md))                                                                |
-| 5 targeted edit             | [`edit/`](edit/)                         | 20 edits of test 1's default stills, each changing one detail                                                 |
-| 6 text in the image         | [`text/`](text/)                         | 10 signs with exact wording, 2 candidates per sign per model                                                  |
+| Test                        | Directory            | Subjects                                                                                 |
+| --------------------------- | -------------------- | ---------------------------------------------------------------------------------------- |
+| 1 transparent sprite        | [`sprite/`](sprite/) | #867's 20 pixel-grid props and characters; delivered frames, `*.made.png` and `anchors/` |
+| 2 walk strip                | [`walk/`](walk/)     | 2 characters × 4 directions × 3 repeats                                                  |
+| 3 same character, new poses | [`poses/`](poses/)   | 12 poses and expressions of the lamplighter's lock                                       |
+| 4 style hold                | [`style/`](style/)   | #867's style-references subjects, anchors from both models                               |
+| 5 targeted edit             | [`edit/`](edit/)     | 20 edits of test 1's default stills, each changing one detail                            |
+| 6 text in the image         | [`text/`](text/)     | 10 signs with exact wording, 2 candidates per sign per model                             |
 
 **Probe (test 1).** The gateway refuses a transparent background on `openai/gpt-image-2`: HTTP 400, "Transparent background is not supported for this model". So the default model's own transparency is not an arm. Nano Banana 3 honours `background: "transparent"`. Both calls are in `sprite/results.json` under `extraCalls`, beside #914's four style anchors' calls (`anchors/`, each with its `*.made.png`).
 
