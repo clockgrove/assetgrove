@@ -305,6 +305,7 @@
   { "file": "test/release/render-sprite.test.ts", "suite": "release" },
   { "file": "test/release/source-mask.test.ts", "suite": "release" },
   { "file": "test/release/source-region.test.ts", "suite": "release" },
+  { "file": "test/release/look-segment.test.ts", "suite": "release" },
   { "file": "test/release/stage-source-sound.test.ts", "suite": "release" },
   { "file": "test/release/stage-source-still.test.ts", "suite": "release" },
   { "file": "test/release/stage-source.test.ts", "suite": "release" },
