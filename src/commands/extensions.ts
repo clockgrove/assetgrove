@@ -269,7 +269,8 @@ export async function addExtension(
   };
   const base = {
     ...identity,
-    installed: steps[0]?.outcome === "done",
+    // Done or skipped (already in node_modules at the chosen version): the pack is installed.
+    installed: true,
     installCommand: command,
     settings,
   };

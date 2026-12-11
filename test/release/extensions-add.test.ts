@@ -196,7 +196,7 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   const pending = await add({ runUsd: 4 });
   assert.equal(pending.error?.code, "confirmation_required");
   const p = pending.fields as Doc;
-  assert.equal(p["installed"], false, "already installed at 1.0.0");
+  assert.equal(p["installed"], true, "already installed at 1.0.0");
   assert.equal(p["steps"][0].outcome, "skipped");
   assert.equal(p["settings"]["confirmation"].id, pending.error!.confirmation!.id);
   assert.equal(
