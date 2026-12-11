@@ -38,6 +38,7 @@ Register at user scope, with the key in the server's env (`key:claude-code.user-
 claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
 ```
 
+- `key:claude-code.plugin-registered`: a plugin's server gets the key from a `sensitive` `userConfig` option; reconnect with `/reload-plugins` or in `/mcp`.
 - `key:claude-code.deny-read`: deny reads of `~/.claude.json`, configDir and stateDir (permissions and sandbox `denyRead`).
 - `key:claude-code.deny-edit`: deny edits to configDir and stateDir.
 - `key:claude-code.no-provider-hosts`: no provider hosts in the sandbox network allowlist.
@@ -46,6 +47,7 @@ claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node /a
 ## Claude Code, remote session (web or phone)
 
 - `key:claude-code-cloud.secret-key`: the environment's setup supplies `AI_GATEWAY_API_KEY` as a secret.
+- `key:claude-code-cloud.plugin-registered`: a plugin's server gets the environment's secret; start a new session after changing it.
 - `key:claude-code-cloud.config-outside-checkout`: the setup writes the settings outside the checkout and sets `ASSETGROVE_CONFIG`. Register the server in the environment's user-level config. A project `.mcp.json` is code the developer reviews; if you use one, leave it uncommitted:
 
 ```json
@@ -79,6 +81,7 @@ Here the key is in the session's environment, so the agent's shell can read it: 
 }
 ```
 
+- `key:copilot-cli.plugin-registered`: no plugin way; register at user scope and disable the plugin's server, then `/restart`.
 - `key:copilot-cli.shell-env`: the key is not exported from the agent's shell profile.
 
 ## Codex
@@ -92,6 +95,7 @@ args = ["/abs/path/to/repo/src/cli.ts", "mcp"]
 env = { AI_GATEWAY_API_KEY = "<key>" }
 ```
 
+- `key:codex.plugin-registered`: no plugin way; disable the plugin's server in config, register it yourself, then restart Codex.
 - `key:codex.shell-sandbox`: the shell is sandboxed with the network off.
 - `key:codex.shell-env-policy`: `shell_environment_policy` keeps key variables out of the shell.
 

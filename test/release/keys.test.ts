@@ -70,6 +70,13 @@ test("docs/quick-start.md's key section marks the claude-code steps", async () =
   assert.deepEqual(markers(section), ids(["claude-code"]));
 });
 
+test("every harness has a plugin-registered step with a reconnect", () => {
+  for (const harness of HARNESSES) {
+    const step = keyRecipe(harness).steps.find((s) => s.id === `${harness}.plugin-registered`);
+    assert.ok(step?.reconnect, `${harness} plugin-registered reconnect`);
+  }
+});
+
 test("an unknown harness throws", () => {
   assert.throws(() => keyRecipe("nope"), /Unknown harness/);
 });

@@ -8,6 +8,8 @@ Register the server at user scope, with the key in the server's `env`, never in 
 
 Each step below has a stable id, marked `key:<id>`. `init` returns the same steps with your directories filled in. With packs in `extensions`, each recipe's first step names their adapters' key variables, and the Claude Code recipe adds their fixed hosts. Put every key you use in the server's `env` the same way: `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
+A plugin may register the server for you; then the plugin-registered step says how the key reaches it. `doctor` (the MCP tool) reports `keySeen` for the server's own process, so run it after the reconnect each step names.
+
 ## Claude Code
 
 - `key:claude-code.user-scope`: register at user scope with the key in the server's env:
@@ -16,6 +18,7 @@ Each step below has a stable id, marked `key:<id>`. `init` returns the same step
   claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp
   ```
 
+- `key:claude-code.plugin-registered`: a plugin declares a `sensitive: true` option in `userConfig` and puts `${user_config.<KEY>}` in the server's `env`; set it in `/plugin` → the plugin → Configure, or `claude plugin configure <plugin> --values-stdin`. Reconnect: `/reload-plugins`, or Reconnect in `/mcp`. A plugin without such an option cannot carry a key: use `claude-code.user-scope` and disable the plugin's server.
 - `key:claude-code.deny-read`: in `~/.claude/settings.json`, deny reads of `~/.claude.json`, `<configDir>` and `<stateDir>`, in the tools and in the sandbox:
 
   ```json
@@ -41,6 +44,7 @@ Limits:
 ## Claude Code, cloud
 
 - `key:claude-code-cloud.secret-key`: the environment's setup supplies `AI_GATEWAY_API_KEY` as a secret.
+- `key:claude-code-cloud.plugin-registered`: a plugin's server gets the key the environment's setup supplies as a secret (`claude-code-cloud.secret-key`); there is no plugin setting. Reconnect: start a new session after changing the secret.
 - `key:claude-code-cloud.config-outside-checkout`: the setup writes the developer settings outside the checkout and points `ASSETGROVE_CONFIG` at the file. A `.mcp.json` in the checkout is project scope: review it as code and leave it uncommitted.
 
 Limits:
@@ -65,6 +69,7 @@ Limits:
   }
   ```
 
+- `key:copilot-cli.plugin-registered`: plugins have no sensitive setting, and the CLI's environment reaches the agent's shell too. Register at user scope (`copilot-cli.user-scope`) and disable the plugin's server in `/mcp`. Reconnect: `/restart`, or quit and start `copilot` again.
 - `key:copilot-cli.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
 Limits:
@@ -82,6 +87,7 @@ Limits:
   env = { AI_GATEWAY_API_KEY = "<key>" }
   ```
 
+- `key:codex.plugin-registered`: host config cannot set a plugin server's launch settings. Set `[plugins.<plugin>.mcp_servers.<server>] enabled = false` in `~/.codex/config.toml` and register it yourself (`codex.user-scope`). Reconnect: quit and start Codex again.
 - `key:codex.shell-sandbox`: keep the shell sandboxed with the network off, so it cannot reach the provider hosts.
 - `key:codex.shell-env-policy`: set `shell_environment_policy` so the key variables are not passed to the agent's shell.
 
@@ -92,6 +98,7 @@ Limits:
 ## Other harnesses
 
 - `key:other.user-scope`: register `node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp` in the harness's user-level config, with `AI_GATEWAY_API_KEY` in the server's `env`.
+- `key:other.plugin-registered`: use a secret plugin setting if the harness substitutes it into the server's env; otherwise register at user scope (`other.user-scope`). Reconnect: restart the harness or reconnect the server.
 - `key:other.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
 Limits:

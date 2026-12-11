@@ -27,6 +27,8 @@ export interface KeyStep {
   title: string;
   text: string;
   rules?: KeyRules;
+  /** The reconnect or restart the harness needs before the server sees a new key. */
+  reconnect?: string;
 }
 
 export interface KeyRecipe {
@@ -75,6 +77,13 @@ function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRec
         id: "claude-code.user-scope",
         title: "Register at user scope with the key in the server's env",
         text: `claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- ${REGISTER}. ${CHECK_DOCS}`,
+      },
+      {
+        id: "claude-code.plugin-registered",
+        title: "Give a plugin-registered server the key as a sensitive plugin option",
+        text: 'If a plugin registers the server, the plugin declares an option in its manifest userConfig with sensitive: true and substitutes ${user_config.<KEY>} into its MCP server env, for example "env": { "AI_GATEWAY_API_KEY": "${user_config.ai_gateway_api_key}" }. Claude Code keeps the value in the system keychain (macOS) or a protected credentials file, never in the project. Set it in /plugin, the plugin, Configure, or run claude plugin configure <plugin> --values-stdin and give the value on stdin, so it stays out of shell history. Saving in /plugin reloads the plugin; a value saved from another terminal needs /reload-plugins in the open session, or Reconnect on the server\'s page in /mcp. A plugin whose MCP config has no such option cannot carry a key: register at user scope (claude-code.user-scope) and disable the plugin\'s server.',
+        reconnect:
+          "Saving in /plugin reloads the plugin; after saving from another terminal run /reload-plugins, or Reconnect on the server's page in /mcp.",
       },
       {
         id: "claude-code.deny-read",
@@ -128,6 +137,12 @@ const RECIPES: Record<Harness, RecipeOf> = {
         text: "The cloud environment's setup supplies AI_GATEWAY_API_KEY as a secret. Keep it out of the checkout and out of any committed file.",
       },
       {
+        id: "claude-code-cloud.plugin-registered",
+        title: "Give a plugin-registered server the key through the environment's secret",
+        text: "A plugin's server is started in the session's environment like any other, so it gets the key the environment's setup supplies as a secret (claude-code-cloud.secret-key). There is no separate plugin setting. After changing the secret, start a new session.",
+        reconnect: "Start a new session after changing the secret.",
+      },
+      {
         id: "claude-code-cloud.config-outside-checkout",
         title: "Write settings outside the checkout",
         text: "The setup writes the developer settings to a file outside the checkout and points ASSETGROVE_CONFIG at it. Register the server in the environment's own user-level config; a `.mcp.json` in the checkout is project scope, so review it as code and leave it uncommitted.",
@@ -148,6 +163,12 @@ const RECIPES: Record<Harness, RecipeOf> = {
         text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
       },
       {
+        id: "copilot-cli.plugin-registered",
+        title: "Do not rely on a plugin to carry the key",
+        text: "Copilot CLI plugins have no sensitive setting: a plugin's local MCP server env values are literal or ${NAME} taken from the CLI's own environment, which the agent's shell also inherits. So there is no way to give a plugin-registered server the key safely. Register the server yourself at user scope (copilot-cli.user-scope) and disable the plugin's server in /mcp. Then run /restart (or quit and start copilot again) so the server sees the key.",
+        reconnect: "Run /restart, or quit and start copilot again.",
+      },
+      {
         id: "copilot-cli.shell-env",
         title: "Keep the key out of the agent's shell",
         text: "Do not export the key from a shell profile the agent's shell starts with.",
@@ -166,6 +187,12 @@ const RECIPES: Record<Harness, RecipeOf> = {
         id: "codex.user-scope",
         title: "Register in ~/.codex/config.toml with the key in the server's env",
         text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["${BIN}", "mcp"] and env = { AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
+      },
+      {
+        id: "codex.plugin-registered",
+        title: "Do not rely on a plugin to carry the key",
+        text: "Codex host config cannot set a plugin server's launch settings: plugin manifests own how the MCP server is launched, and host config owns only enablement, auth and tool policy. So there is no way to give a plugin-registered server the key. Turn the plugin's server off with [plugins.<plugin>.mcp_servers.<server>] enabled = false in ~/.codex/config.toml and register it yourself (codex.user-scope). Then quit and start Codex again, because MCP servers start with the session.",
+        reconnect: "Quit and start Codex again; MCP servers start with the session.",
       },
       {
         id: "codex.shell-sandbox",
@@ -191,6 +218,12 @@ const RECIPES: Record<Harness, RecipeOf> = {
         id: "other.user-scope",
         title: "Register at user scope with the key in the server's env",
         text: `Register ${REGISTER} in the harness's user-level config, with AI_GATEWAY_API_KEY in the server's env. ${CHECK_DOCS}`,
+      },
+      {
+        id: "other.plugin-registered",
+        title: "Give a plugin-registered server the key",
+        text: "Assetgrove knows no general way. If the harness substitutes a secret plugin setting into the server's env, use it; otherwise register at user scope (other.user-scope) and disable the plugin's server. Then restart the harness or reconnect the server the way the harness offers, so the server sees the key.",
+        reconnect: "Restart the harness, or reconnect the server the way the harness offers.",
       },
       {
         id: "other.shell-env",
