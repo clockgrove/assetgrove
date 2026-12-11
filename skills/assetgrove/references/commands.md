@@ -1,19 +1,19 @@
 # Assetgrove commands
 
-One section per command: usage, behaviour, and its MCP tool and arguments. `assetgrove <command> --help` prints the full rules. Every command takes `--help`; every command except `mcp` takes `--json`.
+One section per command: usage, behaviour, and the MCP tool with its arguments. `assetgrove <command> --help` prints the rules. Every command takes `--help`; every command except `mcp` takes `--json`.
 
 ## How paid commands run
 
 A paid command (one `estimate` takes) runs in two steps.
 
-- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs route's account read, which needs that key. `estimate` returns the same document.
-- **Real run.** A person confirms the spend. Any of these answers: headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` with `error.confirmation` and `assetgrove confirm <hex>`.
-- The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A lock a live process holds exits 2 `run_in_progress`.
-- Repeating a finished request returns its run with `reused: true` and no provider call. Repeating an interrupted one pays only for the calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
+- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read. `estimate` returns it too.
+- **Real run.** A person confirms the spend, by headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
+- The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
+- Repeating a finished request returns its run with `reused: true` and no provider call. Repeating an interrupted one pays only for calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
-- The run's first call is the prompt policy's model check when the request carries prompt text. It fails closed: exit 4 when its call fails, exit 2 `route_unavailable` when nothing serves the decisions role.
+- The run's first call is the prompt policy's model check when the request carries prompt text. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
 
-[Commands](../SKILL.md#commands) lists which commands write into the target. Where a section says a person confirms, a [delegation](../SKILL.md#delegation) may answer within its scopes.
+[Commands](../SKILL.md#commands) lists the commands that write into the target. A [delegation](../SKILL.md#delegation) may answer a person's confirmation within its scopes.
 
 ## Image regions
 
@@ -112,25 +112,23 @@ MCP tool: `extensions`, no arguments.
 extensions setup <name> [--json]
 ```
 
-Runs the setup of the loaded extension `<name>`, such as the search model download. Each download is pinned to a version and sha256 the extension ships and lands under `<stateDir>/models`. A mismatch deletes the file and exits 4. An unknown name, or an extension with no setup, exits 2. Free.
+Runs the setup of the loaded extension `<name>`, such as the search model download. Each download is pinned to the version and sha256 the extension ships, under `<stateDir>/models`. A mismatch deletes the file and exits 4. An unknown name, or an extension with no setup, exits 2. Free.
 
 MCP tool: `extensions_setup`, argument `name`.
 
 ### `doctor`
 
 ```text
-doctor --profile <profile.json> [--target <target directory>] [--json]
+doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--json]
 ```
 
-Lists hygiene problems of the target under `findings`: `{code, path, line?, problem, correction, presets}`. Each hand-off preset with a doctor (the Godot pack's) checks the target; a preset whose doctor fails is listed under `errors`. Core adds:
+Run it first, before `init`. It returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` is `ok`, `missing` or `unsupported`; `blocks` is `now` (needed for `init` and a first generation), `pack:<package>` or `provider:<id>`; `fix` is the step, `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>` and `host:<host>` (a pack's download origin answers; `--offline` skips). A pack that cannot load does not stop it.
 
-- `lfs-rules-outdated`: Git does not send every media type of init's `.gitattributes` block to LFS. Run `init` again.
-- `provider-account`: a provider's account plan is one Assetgrove refuses (ElevenLabs' free tier) or cannot be read.
-- `restricted-media-tracked`: Git tracks a private or local asset's media in a repository the settings call public.
+With `--profile` it also returns hygiene `findings` `{code, path, line?, problem, correction, presets}` and `errors` (a preset whose doctor fails). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (a plan refused, as ElevenLabs' free tier, or unreadable) and `restricted-media-tracked` (private or local media tracked in a public repository).
 
-Read-only; exits 0 with or without findings.
+No model call; read-only; exits 0.
 
-MCP tool: `doctor`, arguments `profile`, `target`.
+MCP tool: `doctor`, arguments `profile`, `target`, `offline`.
 
 ## Generating
 

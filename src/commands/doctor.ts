@@ -9,17 +9,30 @@ import type { Settings } from "../settings.ts";
 import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
+import { checkPrerequisites } from "../prerequisites.ts";
 
 interface DoctorArgs {
-  profile: string;
+  profile?: string;
   target?: string;
+  offline?: boolean;
 }
 
 export const doctorCommand = defineCommand<DoctorArgs>({
   name: "doctor",
   tool: "doctor",
-  summary: "report hygiene problems of the target the profile's hand-off presets know of",
-  details: `Asks each hand-off preset of the profile that has a doctor to check the target and lists
+  reportsPacks: true,
+  summary: "check every prerequisite before init, and the target's hygiene with a profile",
+  details: `Run it first, before init or any paid step. Lists every prerequisite under prerequisites,
+each {id, status, blocks, detail, fix}: status ok, missing or unsupported; blocks "now" (needed for
+init and a first generation) or the later feature it blocks (pack:<package>, provider:<id>); fix the
+command or step to take (null when ok). It checks a Git work tree at the target (git-repository),
+Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks), the Node
+version core supports (node), each pack the settings list and whether it runs on this OS and CPU
+(pack:<package>), each configured provider's key variable, set or not, never its value
+(provider-key:<id>), and whether each origin a loaded pack downloads from answers a HEAD
+(host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
+With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
+what it finds of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
 (init's) to LFS, .wav and .ogg included, and names the types it does not (lfs-rules-outdated).
@@ -38,8 +51,12 @@ the vendor's free subscription endpoint.`,
     properties: {
       profile: {
         type: "string",
-        description: "the target profile",
+        description: "the target profile; with it, the target's hygiene findings are listed too",
         placeholder: "<profile.json>",
+      },
+      offline: {
+        type: "boolean",
+        description: "skip the check that each host a listed pack downloads from answers",
       },
       target: {
         type: "string",
@@ -47,15 +64,35 @@ the vendor's free subscription endpoint.`,
         placeholder: "<target directory>",
       },
     },
-    required: ["profile"],
     additionalProperties: false,
   },
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args, ctx) {
+    const targetDir = resolve(args.target ?? ".");
+    const prerequisites = await checkPrerequisites({
+      targetDir,
+      settings: ctx.settings,
+      ...(ctx.extensions && { extensions: ctx.extensions }),
+      ...(ctx.env && { env: ctx.env }),
+      ...(args.offline && { offline: true }),
+    });
+    const listed = prerequisites.map(
+      (p) =>
+        `${p.id}  ${p.status}  blocks ${p.blocks}\n  ${p.detail}${p.fix !== null ? `\n  fix: ${p.fix}` : ""}`,
+    );
+    const delegation = ctx.settings.delegation;
+    const withDelegation = (text: string) =>
+      delegation ? `${text}\n${delegationLine(delegation)}` : text;
+    if (args.profile === undefined)
+      return {
+        exitCode: 0,
+        fields: { prerequisites, ...(delegation && { delegation }) },
+        human: withDelegation(listed.join("\n")),
+      };
     const profile = (await loadProfile(resolve(args.profile))).value;
     const report = await projectDoctor({
       profile,
-      targetDir: resolve(args.target ?? "."),
+      targetDir,
       registry: ctx.extensions ?? { presets: PRESETS },
       stateDir: ctx.settings.stateDir,
       configDir: ctx.settings.configDir,
@@ -68,16 +105,16 @@ the vendor's free subscription endpoint.`,
         `${f.path}${f.line !== undefined ? `:${f.line}` : ""}  ${f.code}\n  problem: ${f.problem}\n  correction: ${f.correction}`,
     );
     const lines = report.errors.map((e) => `${e.preset}: doctor unknown: ${e.error}`);
-    const delegation = ctx.settings.delegation;
     const human = [...blocks, ...lines].join("\n") || "no findings";
     return {
       exitCode: 0,
       fields: {
+        prerequisites,
         findings: report.findings,
         errors: report.errors,
         ...(delegation && { delegation }),
       },
-      human: delegation ? `${human}\n${delegationLine(delegation)}` : human,
+      human: withDelegation(`${human}\n${listed.join("\n")}`),
     };
   },
 });

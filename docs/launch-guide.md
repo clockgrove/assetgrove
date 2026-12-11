@@ -31,7 +31,7 @@ npm install -D --save-exact @clockgrove/assetgrove@<v> @clockgrove/assetgrove-go
 touch node_modules/.gdignore
 ```
 
-Commit `package.json` and `package-lock.json`. Then set up the repository:
+Commit `package.json` and `package-lock.json`. Run `npx assetgrove doctor --json` and fix every `blocks: "now"` entry. Then set up the repository:
 
 ```sh
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "Demo Garden"

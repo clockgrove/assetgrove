@@ -778,5 +778,21 @@ export default function searchExtension(
     nearMatch: checked(nearMatch),
     forecast: checked(forecast),
   };
-  return { api: context.api, name: "search", search, setup: checked(setup) };
+  const downloadOrigins = [
+    ...new Set([MODEL_MANIFEST.primaryBase, MODEL_MANIFEST.mirrorBase].map((u) => new URL(u).origin)),
+  ];
+  let unsupported: string | undefined;
+  try {
+    assertSupportedPlatform(here);
+  } catch (error) {
+    unsupported = (error as Error).message;
+  }
+  return {
+    api: context.api,
+    name: "search",
+    search,
+    setup: checked(setup),
+    downloadOrigins,
+    ...(unsupported !== undefined && { unsupported }),
+  };
 }

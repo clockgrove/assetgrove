@@ -75,6 +75,16 @@ export interface Extension {
    * download goes through `ctx.download`, pinned to a version and a sha256 or sha512 the pack ships.
    */
   setup?(ctx: SetupContext): Promise<Record<string, unknown>>;
+  /**
+   * The http(s) origins (`https://host[:port]`, no path) the pack's `setup` downloads from.
+   * `assetgrove doctor` checks that each answers (skipped with `--offline`).
+   */
+  downloadOrigins?: string[];
+  /**
+   * Set when the pack loads but cannot run on this OS and CPU (its calls refuse with
+   * `extension_unavailable`): why, naming the platform. `assetgrove doctor` reports it `unsupported`.
+   */
+  unsupported?: string;
 }
 
 /** A program a pack declares (`Extension.tools`). */
