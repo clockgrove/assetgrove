@@ -12,6 +12,8 @@ import {
   chooseVersion,
   InstallError,
   installCommand,
+  CORE_DECLINED_BUILDS,
+  decidedBuilds,
   installPack,
   installedVersion,
   packageManagerOf,
@@ -205,7 +207,15 @@ export async function addExtension(
   // The options are checked with the pack in the change before anything is installed.
   checkChange(proposedChange(args, [{ package: pkg, version: chosen.version }]), ctx.settings);
   const pm = packageManagerOf(cwd);
-  const command = installCommand(pm.name, pkg, chosen.version, chosen.allowBuilds);
+  // A build the project's pnpm-workspace.yaml already decided is left as the project set it.
+  const decided = decidedBuilds(pm.dir);
+  const command = installCommand(
+    pm.name,
+    pkg,
+    chosen.version,
+    chosen.allowBuilds,
+    CORE_DECLINED_BUILDS.filter((name) => !decided.has(name)),
+  );
   const steps: Step[] = [];
   const identity = {
     package: pkg,
@@ -396,7 +406,8 @@ writes the settings only: rerun extensions add (or extensions setup <name>) to r
 written, confirmation}, setup: [{file, bytes, sha256, path, seconds}], totalBytes, steps}; each
 step (install, settings, setup) says done, skipped, waiting, declined or failed, and why when it
 did not run. totalBytes is what setup has in place, or what the pack declares it will. Under pnpm
-the pack's declared allowBuilds go as --allow-build (allowedBuilds) and core declines cbor-extract.
+the pack's declared allowBuilds go as --allow-build (allowedBuilds) and core declines cbor-extract
+unless pnpm-workspace.yaml already decides it.
 A failed install exits 4 install_failed, and when pnpm ignored builds its step has ignoredBuilds and
 allowCommand; a failed setup exits as its error does, each with every field and the files already in place. Free; writes the project's dependencies, the settings once confirmed and the
 state directory.`,

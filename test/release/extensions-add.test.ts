@@ -59,6 +59,11 @@ const registry: Record<string, Doc> = {
     },
   },
   "@clockgrove/assetgrove-old": { versions: { "0.1.0": published(1) } },
+  "@clockgrove/assetgrove-builds": {
+    versions: {
+      "1.0.0": published(3, ">=0.2.0", { assetgrove: { api: 3, allowBuilds: "sharp" } }),
+    },
+  },
 };
 // A package outside core's packs that declares a matching api: extensions add still refuses it.
 registry["@other/pack"] = registry[PKG]!;
@@ -146,6 +151,12 @@ test("an unknown name, no matching version or a bad option exits 2 naming it bef
   const old = await add({ name: "old" });
   assert.equal(old.error?.code, "extension_refused");
   assert.match(old.error!.message, /assetgrove-old/);
+  const builds = await add({ name: "builds" });
+  assert.equal(builds.error?.code, "extension_refused");
+  assert.match(
+    builds.error!.message,
+    /\(1\.0\.0\) declares an assetgrove\.allowBuilds that is not/,
+  );
   for (const name of ["@other/pack", "other/pack"]) {
     const other = await add({ name });
     assert.equal(other.error?.code, "invalid_input", name);
@@ -211,6 +222,16 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   );
   assert.equal(declined.error?.code, "confirmation_declined");
   assert.equal(JSON.parse(read())["extensions"]?.length ?? 0, 0);
+
+  // A build the project's pnpm-workspace.yaml already decided is left alone: no decline flag.
+  useHeadless();
+  await rm(join(project, "node_modules"), { recursive: true, force: true });
+  await writeFile(join(project, "pnpm-workspace.yaml"), "allowBuilds:\n  cbor-extract: true\n");
+  const decided = await add({});
+  const kept = [...pnpmAdd.slice(0, -3), `${PKG}@1.0.0`];
+  assert.deepEqual(installs.at(-1), kept);
+  assert.deepEqual((decided.fields as Doc)["installCommand"], kept);
+  await rm(join(project, "pnpm-workspace.yaml"));
 });
 
 test("one accepted form writes the caps, the limit and the pack, then setup runs with progress", async () => {
@@ -331,6 +352,11 @@ test("a failed install or a setup failing part-way still reports what happened",
     ...["--allow-build", "!cbor-extract", "--allow-build", "sharp"],
     ...["--allow-build", "@scope/x", `${PKG}@1.0.0`],
   ]);
+  // The reason's command runs as pasted into a shell: `!cbor-extract` is quoted.
+  assert.match(
+    step.reason,
+    / run pnpm add -D .* --allow-build '!cbor-extract' --allow-build sharp /,
+  );
   const b = broken.fields as Doc;
   assert.deepEqual(
     [b["package"], b["version"], b["packageManager"], b["installed"]],

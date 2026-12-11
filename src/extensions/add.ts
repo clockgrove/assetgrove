@@ -9,6 +9,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import semver from "semver";
+import { parse as parseYaml } from "yaml";
 import { InputError, ProviderError } from "../errors.ts";
 import { redact } from "../redact.ts";
 import { ExtensionError } from "./errors.ts";
@@ -101,21 +102,23 @@ export async function chooseVersion(
   const core = coreVersion();
   // A pre-release is chosen only for a pre-release core, as npm's latest tag passes them over.
   const preview = core !== null && semver.valid(core) !== null && semver.prerelease(core) !== null;
-  const matching = Object.entries(body.versions ?? {})
-    .filter(
-      ([version, m]) =>
-        semver.valid(version) !== null &&
-        (semver.prerelease(version) === null || preview) &&
-        m.deprecated === undefined &&
-        allowBuildsOf(m) !== null &&
-        compatibilityProblem(m.assetgrove?.api, m.peerDependencies, core) === undefined,
-    )
+  const loadable = Object.entries(body.versions ?? {}).filter(
+    ([version, m]) =>
+      semver.valid(version) !== null &&
+      (semver.prerelease(version) === null || preview) &&
+      m.deprecated === undefined &&
+      compatibilityProblem(m.assetgrove?.api, m.peerDependencies, core) === undefined,
+  );
+  const matching = loadable
+    .filter(([, m]) => allowBuildsOf(m) !== null)
     .sort(([a], [b]) => semver.rcompare(a, b));
   const best = matching[0];
   if (best === undefined)
     throw new ExtensionError(
       "extension_refused",
-      `extension "${name}": no published version of "${pkg}" declares an api and core peer range this Assetgrove ${core ?? "(unknown version)"} loads`,
+      loadable.length > 0
+        ? `extension "${name}": every published version of "${pkg}" this Assetgrove ${core ?? "(unknown version)"} loads (${loadable.map(([v]) => v).join(", ")}) declares an assetgrove.allowBuilds that is not a list of npm package names`
+        : `extension "${name}": no published version of "${pkg}" declares an api and core peer range this Assetgrove ${core ?? "(unknown version)"} loads`,
     );
   return {
     package: pkg,
@@ -160,15 +163,47 @@ export function packageManagerOf(cwd: string): {
 export const CORE_DECLINED_BUILDS: readonly string[] = ["cbor-extract"];
 
 /**
+ * The packages whose builds the project at `dir` has already decided in its pnpm-workspace.yaml
+ * (`allowBuilds` keys, or the older `onlyBuiltDependencies` and `ignoredBuiltDependencies` lists).
+ * Core leaves those decisions as they are. An unreadable file decides nothing.
+ */
+export function decidedBuilds(dir: string): Set<string> {
+  let doc: unknown;
+  try {
+    doc = parseYaml(readFileSync(join(dir, "pnpm-workspace.yaml"), "utf8"));
+  } catch {
+    return new Set();
+  }
+  if (typeof doc !== "object" || doc === null) return new Set();
+  const w = doc as Record<string, unknown>;
+  const names: unknown[] = [
+    ...(typeof w["allowBuilds"] === "object" && w["allowBuilds"] !== null
+      ? Object.keys(w["allowBuilds"])
+      : []),
+    ...(Array.isArray(w["onlyBuiltDependencies"]) ? w["onlyBuiltDependencies"] : []),
+    ...(Array.isArray(w["ignoredBuiltDependencies"]) ? w["ignoredBuiltDependencies"] : []),
+  ];
+  return new Set(names.filter((n): n is string => typeof n === "string"));
+}
+
+/** `argv` as one line a POSIX shell runs as given: an argument with a shell character is quoted. */
+export function shellLine(argv: readonly string[]): string {
+  return argv
+    .map((arg) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`))
+    .join(" ");
+}
+
+/**
  * The command that adds `pkg@version` to the project as a dev dependency. Under pnpm each of
- * `allowBuilds` is allowed to run its build script and core's declined builds are refused; the
- * spec stays last.
+ * `allowBuilds` is allowed to run its build script and each of `decline` (core's declined builds,
+ * less those the project already decided) is refused; the spec stays last.
  */
 export function installCommand(
   pm: PackageManager,
   pkg: string,
   version: string,
   allowBuilds: readonly string[] = [],
+  decline: readonly string[] = CORE_DECLINED_BUILDS,
 ): string[] {
   const spec = `${pkg}@${version}`;
   if (pm === "npm") return ["npm", "install", "-D", spec];
@@ -178,10 +213,9 @@ export function installCommand(
     "add",
     "-D",
     ...allowBuilds.flatMap((name) => ["--allow-build", name]),
-    ...CORE_DECLINED_BUILDS.filter((name) => !allowBuilds.includes(name)).flatMap((name) => [
-      "--allow-build",
-      `!${name}`,
-    ]),
+    ...decline
+      .filter((name) => !allowBuilds.includes(name))
+      .flatMap((name) => ["--allow-build", `!${name}`]),
     spec,
   ];
 }
@@ -224,7 +258,7 @@ export class InstallError extends Error {
       redact(
         allowCommand === null
           ? message
-          : `${message}; pnpm ignored the build scripts of ${ignoredBuilds.join(", ")}: run ${allowCommand.join(" ")} to allow them`,
+          : `${message}; pnpm ignored the build scripts of ${ignoredBuilds.join(", ")}: run ${shellLine(allowCommand)} to allow them`,
       ),
       options,
     );
@@ -285,7 +319,7 @@ export async function installPack(
     outcome = await run(argv, cwd);
   } catch (error) {
     throw new InstallError(
-      `${argv.join(" ")} could not start in ${cwd}: ${error instanceof Error ? error.message : String(error)}`,
+      `${shellLine(argv)} could not start in ${cwd}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   if (outcome.status === 0) return;
@@ -296,7 +330,7 @@ export async function installPack(
   );
   const spec = argv.length - 1;
   throw new InstallError(
-    `${argv.join(" ")} exited ${outcome.status} in ${cwd}: ${outcome.stderr.trim().split("\n").slice(-3).join(" ")}`,
+    `${shellLine(argv)} exited ${outcome.status} in ${cwd}: ${outcome.stderr.trim().split("\n").slice(-3).join(" ")}`,
     {
       ignoredBuilds,
       allowCommand:

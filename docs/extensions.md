@@ -60,7 +60,7 @@ An adapter's provider declares its billing: `settle` (`reported` or `declared`) 
 
 ## http
 
-`c.fetch` in an adapter's `create(c)`, and `context.http(adapter, c)`, refuse any host outside the adapter's `fixedHosts` and, when `endpointFromSettings`, the host of the entry's `baseURL`. They follow redirects themselves and check each hop's host before requesting it. Credentials are dropped when a hop changes origin. A refused request fails with exit 4 `provider_error` (provider code `host_refused`).
+`c.fetch` in an adapter's `create(c)`, and `context.http(adapter, c)`, refuse any host outside the adapter's `fixedHosts` and, when `endpointFromSettings`, the host of the entry's `baseURL`. They follow redirects, checking each hop's host first. Credentials are dropped when a hop changes origin. A refused request exits 4 `provider_error` (`host_refused`).
 
 It guards provider-steered URLs, not pack code. A pack's SDK must take the injected `fetch` (`new SomeSdk({ fetch: c.fetch })`). An SDK that cannot is a recorded exception in [decisions.md](decisions.md#a-packs-network-goes-through-the-injected-fetch-414).
 
@@ -197,7 +197,7 @@ An `audio` kind's output is a WAV. Each check gets it decoded as `input.audio`, 
 
 A kind may declare `frames: "single" | "strip"`. Core's `still` is `single` and `sprite-strip` is `strip`. A kind with no `frames` has no frames.
 
-A `strip` kind's output carries `output.fields.frames`, a `FrameLayout`: `{ count, width, height, order?, durationMs? }`, `count` frames side by side in one row. `sprite-strip` copies `durationMs` from the profile's `frames.durationMs`. Core checks the layout after `generate`: positive whole numbers, and an image of `count × width` by `height`. A candidate that fails is not shown. Core records `frame` and `frameCount` in the candidate's provenance parameters.
+A `strip` kind's output carries `output.fields.frames`, a `FrameLayout`: `{ count, width, height, order?, durationMs? }`, `count` frames side by side in one row. `sprite-strip` copies `durationMs` from the profile's `frames.durationMs`. Core checks the layout after `generate`: positive whole numbers, and an image of `count × width` by `height`. A failing candidate is not shown. Core records `frame` and `frameCount` in the candidate's provenance parameters.
 
 | Feature                                               | A `strip` kind                                                                                 | Any other kind                                                     |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -267,7 +267,7 @@ return built.files.map((f) => ({ path: `resources/${f.path}`, content: f.content
 - **Declared only.** Another pack's or an undeclared tool exits 2 `command_refused`. So does a settings path that is not an absolute path to a file, or a Windows `.cmd` or `.bat`.
 - **Identified by bytes.** A run's identity hashes the executable, the argv, the tool id and every file the argv names. A file counts when named after an option's `=` or under a named directory. A link in a named directory exits 2 `command_refused`. Keep per-asset data out of named paths.
 - **Approved first.** Nothing runs until the approval holds: an entry in `commands.approved`, a person's recorded approval (attended), or the settings' `delegation` with the `command` scope. Otherwise it exits 8 `confirmation_required` with `assetgrove confirm <hash>`. The approval lapses when any hashed byte changes ([settings.md](settings.md#pack-settings)).
-- **Scratch only.** The tool runs in a new temp directory outside the game project, with the key-free environment and no shell. Target data reaches it only through `files` or `stdin`. The result holds the files it left there, new or changed, its `exitCode`, and redacted `stdout` and `stderr`. A tool that cannot start or passes `timeoutMs` (default 10 minutes) exits 2 `invalid_input`. `ownConfig: true` gives it fresh per-user config, data and cache directories.
+- **Scratch only.** The tool runs in a new temp directory outside the game project, key-free and without a shell. Target data reaches it only through `files` or `stdin`. The result holds the files it left there, new or changed, its `exitCode`, and redacted `stdout` and `stderr`. A tool that cannot start or passes `timeoutMs` (default 10 minutes) exits 2 `invalid_input`. `ownConfig: true` gives it fresh per-user config, data and cache directories.
 - **Written by core.** The preset returns the tool's output as its files, under the usual [path checks](#engine-presets). The result lists each run under `handoff[i].tools`. A run in `write` is also a step of the provenance record's `commands`.
 
 An adapter gets the same runner as `c.run` for its own pack's tools ([local style route](local-style.md)). Absent in inspection and conformance, such an adapter refuses to generate. In conformance, a preset's `run` refuses every tool.
@@ -280,7 +280,7 @@ Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platform
 
 `SetupContext` is `{ stateDir, dir, search, download, log }`, `dir` = `<stateDir>/models`. Files come only through `download({ urls, version, sha256 | sha512, path })`:
 
-- A file already there with that hash is not fetched again.
+- A file already there with that hash is kept.
 - Bytes are hashed before the file moves into place; a mismatch deletes it and exits 4 (`hash_mismatch`), trying no other URL.
 - A URL silent 60 seconds is given up; all failing exits 4 (`setup_failed`).
 
@@ -288,7 +288,7 @@ Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platform
 
 ## Adding a pack
 
-`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one settings change taking `settings change` options, then runs setup. Unknown names exit 2; unaccepted changes exit 8; `install_failed` exits 4.
+`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it in one settings change (`settings change` options), then runs setup. Under pnpm, each npm package name in the pack's `assetgrove.allowBuilds` goes as `--allow-build`; a malformed list rules that version out. Exits: unknown name 2, unaccepted change 8, `install_failed` 4.
 
 ## Test kit
 
@@ -300,7 +300,7 @@ Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platform
 - Samples: `sampleBible()`, `bibleMarkdown(view?)`, `sampleProfile()`, `samplePng()`, `sampleWav(options?)`, `asepriteFile(input)`, `extensionContext(name, write?, settings?)` (holding `settings` from the start), `RefusingCaller`.
 - `assertConformance(entry, options)` (and `runConformance`, which returns the report): the conformance suite.
 
-The conformance suite loads the entry as core does and creates each adapter. It generates each kind on the scripted provider from `options.kinds[<kind>]` (`{ spec, bible?, profile?, output?, script? }`, required for every kind). An importing kind's `output` is imported instead. It runs every `exact` check twice and every `model` check once, writes each preset's sample and runs its `check`. `options.settings` is checked as core checks the pack's block. It fails a pack that reaches the global `fetch`, an exact check that calls, throws or answers differently, and a reason for an undeclared check.
+The suite loads the entry as core does and creates each adapter. It generates each kind on the scripted provider from `options.kinds[<kind>]` (`{ spec, bible?, profile?, output?, script? }`, required for every kind). An importing kind's `output` is imported instead. It runs every `exact` check twice and every `model` check once, writes each preset's sample and runs its `check`. `options.settings` is checked as core checks the pack's block. It fails a pack that reaches the global `fetch`, an exact check that calls, throws or answers differently, and a reason for an undeclared check.
 
 ```ts
 import { assertConformance } from "@clockgrove/assetgrove/testing";
@@ -312,7 +312,7 @@ test("the pack conforms", () =>
   }));
 ```
 
-A kind's `generate` may return `artifacts`. `stage` writes them to `<run>/c<n>-<kind-slug>/` (`ext:tile` writes to `c1-ext-tile/`). A name the path rules refuse is written under a safe name, recorded in the candidate's `artifactNames`.
+A kind's `generate` may return `artifacts`. `stage` writes them to `<run>/c<n>-<kind-slug>/` (`ext:tile`: `c1-ext-tile/`). A name the path rules refuse is written under a safe name, recorded in the candidate's `artifactNames`.
 
 ## Loading
 
@@ -322,7 +322,7 @@ Only packages named in the developer settings' `extensions` array load:
 { "extensions": ["assetgrove-ext-example"] }
 ```
 
-Each loads once, when the CLI or MCP server starts; a dependency or shared file never loads one. Names resolve from `node_modules` in the working directory or a parent. Before importing, core checks that it speaks `assetgrove.api` and the peer range admits its version, pre-releases included.
+Each loads once, when the CLI or MCP server starts; a dependency or shared file never loads one. Names resolve from `node_modules` in the working directory or a parent. Before importing, core checks it speaks `assetgrove.api` and the peer range admits its version, pre-releases included.
 
 | Exit code | Code                    | When                                                                                                                                                                             |
 | --------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
