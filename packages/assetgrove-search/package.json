@@ -21,6 +21,11 @@
   "assetgrove": {
     "api": 3,
     "entry": "./dist/extension.js",
+    "allowBuilds": [
+      "onnxruntime-node",
+      "protobufjs",
+      "sharp"
+    ],
     "downloads": [
       {
         "path": "siglip2-base/config.json",
