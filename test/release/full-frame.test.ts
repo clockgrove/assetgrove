@@ -10,7 +10,13 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FULL_FRAME_CHECK, FULL_FRAME_LINE } from "../../src/full-frame.ts";
+import {
+  FULL_FRAME_CHECK,
+  FULL_FRAME_LINE,
+  FULL_FRAME_SKIPPED,
+  fullFrameOf,
+} from "../../src/full-frame.ts";
+import { createPlan } from "../../src/planning.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
@@ -225,7 +231,9 @@ test("a full-frame still is asked opaque and delivered whole: alpha 255 at the f
     skipped: string[];
     flattened: number;
   };
-  assert.ok(recorded.skipped.includes("background removal"));
+  assert.deepEqual(recorded.skipped, [...FULL_FRAME_SKIPPED]);
+  assert.equal(recorded.reason, fullFrameOf(scene)!.reason);
+  assert.ok(full.reason.includes(recorded.reason), full.reason);
   assert.equal(recorded.flattened, 48 * 64, "the transparent half was made opaque");
   assert.equal(c.provenance.parameters["matteBackgrounds"], undefined);
 });
@@ -239,6 +247,36 @@ test("with no frame size from the spec or the profile, a full-frame still keeps 
   assert.deepEqual(c.fields["bounds"], { x: 0, y: 0, width: 96, height: 64 });
 });
 
+test("a full-frame still given only one of frames.width and frames.height is refused, as a plain still is", async () => {
+  const { frames: _frames, ...painted } = syntheticProfile();
+  for (const spec of [
+    { ...scene, frames: { width: 40 } },
+    { ...scene, frames: { height: 40 } },
+    { ...scene, fullFrame: false, frames: { width: 40 } },
+  ])
+    await assert.rejects(stageOne(spec, painted, { image: sceneWithHoles }), {
+      name: "InputError",
+      message: /no frame size/,
+    });
+});
+
+test("plan refuses a full-frame still, asked or defaulted by a composition reference, rather than cut it out", async () => {
+  const w = await syntheticWorld();
+  const biblePath = await syntheticBibleMd(w);
+  const profilePath = join(w.dir, "profile.json");
+  await writeFile(profilePath, JSON.stringify(syntheticProfile()));
+  const composition = { image: "layout.png", landmarks: [] };
+  const refused = /plan cuts every still out; a full-frame still/;
+  for (const spec of [scene, { ...scene, fullFrame: undefined, composition }]) {
+    const specPath = join(w.dir, "plan-spec.json");
+    await writeFile(specPath, JSON.stringify(spec));
+    await assert.rejects(createPlan({ biblePath, specPath, profilePath }), {
+      name: "InputError",
+      message: refused,
+    });
+  }
+});
+
 test("a still with a composition reference is full-frame, with its landmarks checked, unless its spec sets fullFrame to false", async () => {
   const composition = {
     image: "layout.png",
@@ -247,7 +285,16 @@ test("a still with a composition reference is full-frame, with its landmarks che
   const spec: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle", composition };
   const staged = (await stageOne(spec)).run;
   const whole = staged.candidates[0]!;
-  assert.ok(whole.provenance.parameters["fullFrame"] !== undefined);
+  const recorded = whole.provenance.parameters["fullFrame"] as {
+    reason: string;
+    skipped: string[];
+  };
+  assert.deepEqual(recorded.skipped, [...FULL_FRAME_SKIPPED]);
+  assert.equal(
+    recorded.reason,
+    "the spec has a composition reference, and does not set fullFrame to false",
+  );
+  assert.equal(recorded.reason, fullFrameOf(spec)!.reason);
   assert.ok(whole.reasons.some((r) => r.check === FULL_FRAME_CHECK));
   assert.ok(whole.reasons.some((r) => r.check === "landmark"));
   const { run, provider } = await stageOne({ ...spec, fullFrame: false });

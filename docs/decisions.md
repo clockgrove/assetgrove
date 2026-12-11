@@ -1135,10 +1135,11 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 
 ## A still can be a whole opaque scene (#954)
 
-A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. The profile's style (`apply-style`) still applies, or the bible palette when it has none. Bounds are the whole frame.
+A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. A half-given frame size is refused. The profile's style (`apply-style`) still applies, or the bible palette when it has none. Bounds are the whole frame.
 
 - **Composition default.** A still with a `composition` (#916) is full-frame unless its spec sets `fullFrame: false`: a layout covers the whole frame, and background removal cut its ground into holes.
 - **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict's `transparency`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
 - **Still run.** Palette, frame count, `output-settings`, `landmark`, vision identity and perspective, and the judge's style check.
+- **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
 - **Unchanged.** A still without one is pinned byte for byte to 90889ec (`test/release/full-frame.test.ts`).
 - **Measured** live: the seed layout on `google/gemini-nano-banana-3` ([full-frame.md](../bench/composition/full-frame.md)).

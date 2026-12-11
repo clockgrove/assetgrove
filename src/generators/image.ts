@@ -348,10 +348,11 @@ async function finish(
 function stillGrid(spec: AssetSpec, profile: TargetProfile): FrameGrid {
   const single = { ...spec, frames: { ...spec.frames, count: 1 } };
   if (fullFrameOf(spec) === undefined) return frameGrid(single, profile, 1);
-  const sized =
-    (spec.frames?.width ?? profile.frames?.width) !== undefined &&
-    (spec.frames?.height ?? profile.frames?.height) !== undefined;
-  if (!sized) return { frame: { width: 0, height: 0 }, count: 1, unsized: true };
+  const width = spec.frames?.width ?? profile.frames?.width;
+  const height = spec.frames?.height ?? profile.frames?.height;
+  if (width === undefined && height === undefined)
+    return { frame: { width: 0, height: 0 }, count: 1, unsized: true };
+  // A half-given size goes on to `frameGrid`, whose `frameSize` refuses it as for any other still.
   const { artHeight: _artHeight, ...grid } = frameGrid(single, profile, 1);
   return grid;
 }
