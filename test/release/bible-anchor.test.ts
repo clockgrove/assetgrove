@@ -131,6 +131,25 @@ test("bible anchor add refuses each bad field with invalid_input naming it and w
     assert.equal(await readFile(bible, "utf8"), text);
     assert.equal(existsSync(join(w.bibleDir, "anchors")), false);
   }
+  for (const role of [[], ["--role", ""]]) {
+    const r = await cli([
+      "bible",
+      "anchor",
+      "add",
+      "--bible",
+      bible,
+      "--image",
+      image,
+      ...role,
+      "--json",
+    ]);
+    assert.equal(r.code, 2, r.stdout);
+    const out = doc(r.stdout);
+    assert.equal(out.error.code, "invalid_input");
+    assert.equal(out.field, "role");
+    assert.deepEqual(out.allowed, ["positive", "negative"]);
+    assert.equal(await readFile(bible, "utf8"), text);
+  }
 });
 
 test("the bible tool's anchor-add and anchor-remove actions edit the anchors", async () => {

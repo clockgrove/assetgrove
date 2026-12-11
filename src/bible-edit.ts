@@ -43,7 +43,8 @@ export class BibleFieldError extends InputError {
   }
 }
 
-const ROLES = ["positive", "negative"] as const;
+/** The roles an anchor takes. */
+export const ROLES = ["positive", "negative"] as const;
 type AnchorRole = (typeof ROLES)[number];
 
 async function load(biblePath: string): Promise<BibleDocument> {

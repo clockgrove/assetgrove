@@ -2,6 +2,7 @@ import { BIBLE_PRESETS } from "../bible.ts";
 import {
   addBibleAnchor,
   BibleFieldError,
+  ROLES,
   removeBibleAnchor,
   writeBibleSwatch,
 } from "../bible-edit.ts";
@@ -30,10 +31,12 @@ interface BibleArgs {
 
 const ACTIONS = ["describe", "preset", "preview", "swatch", "anchor-add", "anchor-remove"];
 
-function need(args: BibleArgs, key: keyof BibleArgs): string {
+function need(args: BibleArgs, key: keyof BibleArgs, allowed?: readonly string[]): string {
   const value = args[key];
   if (typeof value !== "string" || value.trim() === "")
-    throw new BibleFieldError(key, `bible ${args.action} needs --${key}`);
+    throw new BibleFieldError(key, `bible ${args.action} needs --${key}`, {
+      ...(allowed !== undefined && { allowed }),
+    });
   return value;
 }
 
@@ -134,9 +137,10 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       );
     if (action === "preview") {
       if (!args.look) throw new InputError("bible preview requires --look");
-      if (!args.stylePreset) throw new InputError("bible preview requires --style-preset");
-      if (!Object.hasOwn(BIBLE_PRESETS, args.stylePreset)) {
-        const message = `unknown style preset ${args.stylePreset}; use one of ${PRESET_IDS}`;
+      if (!args.stylePreset || !Object.hasOwn(BIBLE_PRESETS, args.stylePreset)) {
+        const message = args.stylePreset
+          ? `unknown style preset ${args.stylePreset}; use one of ${PRESET_IDS}`
+          : `bible preview requires --style-preset; use one of ${PRESET_IDS}`;
         const fields = { field: "stylePreset", allowed: Object.keys(BIBLE_PRESETS) };
         return refusal("invalid_input", message, fields, message);
       }
@@ -179,7 +183,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
           ? await addBibleAnchor({
               biblePath: need(args, "bible"),
               image: need(args, "image"),
-              role: need(args, "role"),
+              role: need(args, "role", ROLES),
               ...(args.subject !== undefined && { subject: args.subject }),
               ...(args.look !== undefined && { look: args.look }),
               ...(args.view !== undefined && { view: args.view }),
