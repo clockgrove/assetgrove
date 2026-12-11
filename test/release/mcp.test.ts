@@ -1421,6 +1421,17 @@ async function compareRow(row: Row): Promise<void> {
       item["type"] === "image" ? { ...listed[i], blob: item["data"] } : item["resource"],
     );
     assert.deepEqual(carried, contents, label);
+  } else if (row.tool === "doctor") {
+    // doctor reports which process it ran in (#940): the server over MCP, the CLI otherwise;
+    // every other field is the same.
+    const server = (result.structuredContent as { server: Doc }).server;
+    assert.equal(server["from"], "server", label);
+    assert.equal((document["server"] as Doc)["from"], "cli", label);
+    assert.deepEqual(
+      normalise({ ...(result.structuredContent as Doc), server: { ...server, from: "cli" } }),
+      normalise(document),
+      label,
+    );
   } else {
     assert.deepEqual(normalise(result.structuredContent), normalise(document), label);
   }
