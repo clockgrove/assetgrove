@@ -1,3 +1,4 @@
+import { loadSourceReference } from "../image/region.ts";
 import { runCapParts } from "../budget.ts";
 import { resolve } from "node:path";
 import {
@@ -50,6 +51,10 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   if ((args.from === undefined) === (args.keyPose === undefined)) {
     throw new InputError("give exactly one of --from <frame> or --key-pose <image>");
   }
+  const keyPoseHash =
+    args.keyPose !== undefined
+      ? (await loadSourceReference(args.keyPose, "--key-pose", "approved key pose")).sha256
+      : undefined;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings, DEFAULT_FIX_CAP_USD);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
@@ -75,6 +80,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   const work = await buildWorkPlan(fixFrameCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["strip", "profile", "spec", "keyPose", "provenance", "bible"],
+    ...(keyPoseHash !== undefined && { hashes: { keyPose: keyPoseHash } }),
     // Without --provenance the fix reads the strip's sidecar when it exists.
     reads: { provenance: `${args.strip}.provenance.json` },
     // The edit prompt names the family and the subject and carries the note.
@@ -138,7 +144,8 @@ limits, and needs no key.`,
       },
       keyPose: {
         type: "string",
-        description: "the approved key pose to edit from",
+        description:
+          "the approved key pose to edit from; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
         placeholder: "<image>",
       },
       out: {

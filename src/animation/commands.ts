@@ -26,7 +26,8 @@ import {
 } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
 import { requireInsideProject } from "../bible.ts";
-import { loadReference, sniffMediaType } from "../request.ts";
+import { loadSourceReference, splitImageArg } from "../image/region.ts";
+import { sniffMediaType } from "../request.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import { familyLayout, readImport } from "../sheet/import.ts";
@@ -668,10 +669,19 @@ export async function runFixFrame(options: {
     provenance = { ...provenance, digitalSourceType: origin };
   }
   if ("keyPose" in options.from)
-    requireInsideProject([options.from.keyPose], process.cwd(), "the key pose");
+    requireInsideProject(
+      [splitImageArg(options.from.keyPose, "--key-pose").path],
+      process.cwd(),
+      "the key pose",
+    );
   const keyPose =
     "keyPose" in options.from
-      ? await loadReference(options.from.keyPose, "approved key pose", process.cwd())
+      ? await loadSourceReference(
+          options.from.keyPose,
+          "--key-pose",
+          "approved key pose",
+          process.cwd(),
+        )
       : undefined;
   const budget = new Budget(
     options.capUsd,

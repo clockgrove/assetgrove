@@ -20,7 +20,14 @@ import { DIGITAL_SOURCE_TYPES, readDigitalSourceType, sourceDeclaration } from "
 import type { DigitalSourceType } from "../metadata.ts";
 import type { OriginRecord } from "../origin.ts";
 import { sha256, sniffMediaType } from "../request.ts";
-import type { AssetSpec, Provenance, Reason, StyleBible, TargetProfile } from "../types.ts";
+import type {
+  AssetSpec,
+  Provenance,
+  SourceRegion,
+  Reason,
+  StyleBible,
+  TargetProfile,
+} from "../types.ts";
 
 export interface MediaImportOptions {
   spec: AssetSpec;
@@ -28,6 +35,8 @@ export interface MediaImportOptions {
   profile: TargetProfile;
   sheet: Uint8Array;
   sheetPath: string;
+  /** Set when `sheet` is a region of the file at `sheetPath`. */
+  sheetRegion?: SourceRegion;
   tool: string;
   origin: OriginRecord | undefined;
   digitalSourceType?: DigitalSourceType;
@@ -123,8 +132,11 @@ export async function importMedia(
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType, declarer());
+  // A crop carries no metadata: a region's embedded source type is the whole file's.
   const digitalSourceType =
-    readDigitalSourceType(bytes, mediaType) ??
+    (options.sheetRegion
+      ? options.sheetRegion.digitalSourceType
+      : readDigitalSourceType(bytes, mediaType)) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const runDir = resolve(options.runDir);
@@ -149,7 +161,13 @@ export async function importMedia(
     finishedAt: at,
     costUsd: 0,
     calls: [],
-    sheet: { path: options.sheetPath, sha256: sheetSha, mediaType, tool: options.tool },
+    sheet: {
+      path: options.sheetPath,
+      sha256: options.sheetRegion?.sha256 ?? sheetSha,
+      mediaType: options.sheetRegion?.mediaType ?? mediaType,
+      tool: options.tool,
+      ...(options.sheetRegion && { region: options.sheetRegion.selector }),
+    },
   };
   const candidate: StagedCandidate = {
     id: "c1",

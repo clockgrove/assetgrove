@@ -203,6 +203,19 @@ export interface LoadedReference {
   mediaType: string;
   bytes: Uint8Array;
   sha256: string;
+  /** Set when the bytes are a region of the file (src/image/region.ts). */
+  region?: SourceRegion;
+}
+
+/**
+ * A region cropped from a source image: its selector, and the whole file's sha256, media type and
+ * embedded digital source type (a crop carries no metadata, so the file's mark is kept here).
+ */
+export interface SourceRegion {
+  selector: string;
+  sha256: string;
+  mediaType: string;
+  digitalSourceType?: DigitalSourceType;
 }
 
 /**
@@ -568,9 +581,10 @@ export interface Provenance {
   editableSource?: EditableSource;
   /**
    * For a file the developer already had, staged as given by `stage-source` (a still image): its
-   * file name, the sha256 of its bytes and the media type they are.
+   * file name, the sha256 of its bytes and the media type they are, and the region staged when the
+   * source named one.
    */
-  sourceFile?: { name: string; sha256: string; mediaType: string };
+  sourceFile?: { name: string; sha256: string; mediaType: string; region?: string };
   /**
    * Set beside `madeOutsideAssetgrove` when the media's mark (another tool's) says a model made it:
    * that digital source type, and that Assetgrove checked no licence grant for it. It stays when a

@@ -12,6 +12,7 @@ import { basename, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
+import { readSourceImage, splitImageArg } from "../image/region.ts";
 import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
 import { alphaThreshold } from "../style.ts";
 import type { Raster } from "../image/raster.ts";
@@ -32,7 +33,14 @@ import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
 import type { OriginRecord } from "../origin.ts";
 import type { ApprovalGate } from "../approvals.ts";
-import type { AssetSpec, EditableSource, Point, Provenance, TargetProfile } from "../types.ts";
+import type {
+  AssetSpec,
+  EditableSource,
+  Point,
+  Provenance,
+  SourceRegion,
+  TargetProfile,
+} from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
 import { stageStill } from "./still.ts";
@@ -78,6 +86,8 @@ export interface SourceInput {
   spec: AssetSpec;
   profile: TargetProfile;
   digitalSourceType: DigitalSourceType;
+  /** The region of the file `bytes` crops, when `--source` names one. */
+  region?: SourceRegion;
 }
 
 /** A still's or sound's own source type; a file too broken to read it from is bad input, named. */
@@ -104,19 +114,33 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
       "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, of a single-frame kind (such as still), or of an audio kind (sfx, ambience or music)",
     );
   const { value: profile } = await loadProfile(options.profile);
-  const bytes = await readBytes(options.source, "source");
+  let path = options.source;
+  let bytes: Uint8Array;
+  let region: SourceRegion | undefined;
+  if (frames === "single" && !sound) {
+    const image = await readSourceImage(options.source, "--source");
+    ({ path, bytes, region } = image);
+  } else {
+    const split = splitImageArg(options.source, "--source");
+    if (split.selector !== undefined)
+      throw new InputError("--source takes a region only for an image kind");
+    bytes = await readBytes(options.source, "source");
+  }
+  // A crop carries no metadata: the embedded source type is the whole file's.
+  const whole = region === undefined ? bytes : await readBytes(path, "source");
   const declaration =
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType, declarer());
   // A still or sound that carries its own source type keeps it; an .aseprite file embeds none.
   const digitalSourceType =
-    (frames === "single" || sound ? embeddedSourceType(bytes, options.source) : undefined) ??
+    (frames === "single" || sound ? embeddedSourceType(whole, path) : undefined) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const input: SourceInput = {
-    path: options.source,
+    path,
     bytes,
+    ...(region !== undefined && { region }),
     spec: spec.value,
     profile,
     digitalSourceType,

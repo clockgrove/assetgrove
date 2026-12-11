@@ -15,6 +15,10 @@ A paid command (one `estimate` takes) runs in two steps.
 
 [Commands](../SKILL.md#commands) lists which commands write into the target. Where a section says a person confirms, a [delegation](../SKILL.md#delegation) may answer within its scopes.
 
+## Image regions
+
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels) or `<file>#xywh=percent:<x>,<y>,<w>,<h>`. Only that box is used; records name the file's sha256 and region. A bad box exits 2 `invalid_input`. A file existing exactly as written is read whole.
+
 ## Setup
 
 ### `init`
@@ -181,13 +185,11 @@ MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `
 stage-source --source <file> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--origin <origin.json>] [--json]
 ```
 
-Stages a file the developer already has as candidate `c1`, with no model call, no key and no spend. The spec's kind decides what the file is:
+Stages a file the developer already has as candidate `c1`: no model call, key or spend. The spec's kind decides what the file is:
 
-| Kind                                | File                                                                 | Staged as                                                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| strip (`sprite-strip`)              | Aseprite                                                             | The frames of the tag named `animationFamily` (every frame when untagged), layers composited.               |
-| single frame (`still`)              | PNG, JPEG or WebP                                                    | The pixels as drawn, as a PNG.                                                                              |
-| audio (`sfx`, `ambience`, `music`)  | WAV, Ogg or M4A                                                      | The kind's WAV master, which must pass the kind's checks (exit 2). Ogg and M4A need `audio.ffmpeg`.         |
+- A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
+- A single-frame kind (`still`): a PNG, JPEG or WebP. Stages the pixels as drawn, or the [region](#image-regions)'s, as a PNG.
+- An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass the kind's checks (exit 2). Ogg and M4A need `audio.ffmpeg`.
 
 An image's canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.
 
@@ -306,11 +308,9 @@ fill-facings --target <game dir> --spec <spec.json> --bible <BIBLE.md> --profile
 
 Fills the facings a character lacks for one action, as the profile's `animation.facings` requires. The spec names the character (`subject`, else `assetId`), the `action` and `frames`. Each missing facing is one step:
 
-| Step       | When                                                                     | Cost |
-| ---------- | ------------------------------------------------------------------------ | ---- |
-| `mirror`   | The opposite facing exists or is generated in this request.               | free |
-| `generate` | Nothing can be mirrored, or the facing is in the spec's `generateFacings` (else the profile's `animation.facings.generate`). | one sheet |
-| `render`   | A generated facing, when the spec names a rigged `.glb` as `model`. Needs the profile's `camera`. | free |
+- `mirror` (free): the opposite facing exists or is generated in this request.
+- `generate` (one sheet): nothing can be mirrored, or the facing is in the spec's `generateFacings` (else the profile's `animation.facings.generate`).
+- `render` (free): a generated facing, when the spec names a rigged `.glb` as `model`. Needs the profile's `camera`.
 
 A mirror source with no declared source type refuses the request. A failed direction is listed with its spend, the others run, and the command exits 5. Writes one import per direction, nothing into the target. See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
@@ -340,11 +340,9 @@ animation-qa (--strip <strip.png> --family <name> --profile <profile.json> | --i
 
 Checks a strip against its motion template, and for loop and continuity on pixels. Vision calls judge identity flicker and holes; `--no-vision` skips them and spends nothing. Writes a QA report, onion-skin sheet and looping preview per family into `--out`.
 
-| Form       | Checks                                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------------------------- |
-| `--strip`  | One strip.                                                                                                |
-| `--import` | Every family `write-families` wrote from that import.                                                     |
-| `--action` | Every direction of the action in the library, then the directions against each other. Writes `<subject>-<action>.directions.json`. |
+- `--strip` checks one strip.
+- `--import` checks every family `write-families` wrote from that import.
+- `--action` checks every direction of the action in the library, then the directions against each other, and writes `<subject>-<action>.directions.json`.
 
 Exits 5 when a check fails, naming its frame or the directions.
 

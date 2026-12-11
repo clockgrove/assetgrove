@@ -24,6 +24,7 @@ import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import jpeg from "jpeg-js";
 import { decodeImage, encodePng } from "../image/raster.ts";
+import { loadSourceReference, splitImageArg } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
@@ -305,9 +306,11 @@ export async function generateVideoCycle(
     ...(options.now !== undefined && { now: options.now }),
   });
   const inputs = await loadBibleInputs(spec, bible, options.bibleDir);
-  const given = [spec.keyPose, options.firstFrame, options.lastFrame].filter(
-    (p): p is string => p !== undefined,
-  );
+  const given = [
+    spec.keyPose,
+    options.firstFrame && splitImageArg(options.firstFrame, "--first-frame", options.specDir).path,
+    options.lastFrame && splitImageArg(options.lastFrame, "--last-frame", options.specDir).path,
+  ].filter((p): p is string => p !== undefined && p !== "");
   if (given.length > 0) requireInsideProject(given, options.specDir, "the video's frames");
   const keyPose: LoadedReference[] = spec.keyPose
     ? [await loadReference(spec.keyPose, "key pose (approved)", options.specDir)]
@@ -315,7 +318,12 @@ export async function generateVideoCycle(
   const start =
     keyPose[0] ??
     (options.firstFrame !== undefined
-      ? await loadReference(options.firstFrame, "first frame", options.specDir)
+      ? await loadSourceReference(
+          options.firstFrame,
+          "--first-frame",
+          "first frame",
+          options.specDir,
+        )
       : (options.lockReferences ?? identity?.references)?.[0]);
   if (start === undefined)
     throw new InputError(
@@ -323,7 +331,7 @@ export async function generateVideoCycle(
     );
   const end =
     options.lastFrame !== undefined
-      ? await loadReference(options.lastFrame, "last frame", options.specDir)
+      ? await loadSourceReference(options.lastFrame, "--last-frame", "last frame", options.specDir)
       : undefined;
   const inlineBytes = VIDEO_INLINE_LIMIT / (end !== undefined ? 2 : 1);
   const frames = {
@@ -385,7 +393,11 @@ export async function generateVideoCycle(
   const columns = sheetColumns(grid.count);
   const sheet = encodePng(joinSheet(chosen, columns, GUTTER, borderColour(chosen[0] as Raster)));
   const model = routes[VIDEO_OPERATION]!.model;
-  const ref = (r: LoadedReference) => ({ path: r.path, sha256: r.sha256 });
+  const ref = (r: LoadedReference) => ({
+    path: r.path,
+    sha256: r.region?.sha256 ?? r.sha256,
+    ...(r.region && { region: r.region.selector }),
+  });
   // The transforms between the frame given and the frame sent: composited onto the flat colour,
   // then encoded (and shrunk) to go inline.
   const sent = (r: SentFrame) => ({

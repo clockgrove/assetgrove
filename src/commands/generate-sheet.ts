@@ -19,6 +19,7 @@ import { checkSpecValues } from "../paths.ts";
 import type { AssetSpec } from "../types.ts";
 import { loadBible } from "../bible.ts";
 import { loadIdentity } from "../identity.ts";
+import { loadSourceReference } from "../image/region.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import { formatImport } from "./import.ts";
 import { dryRunOutcome, formatStyleReferences, refusal, usd } from "./result.ts";
@@ -71,6 +72,15 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
   const video = args.technique === "video";
   if (!video && (args.firstFrame !== undefined || args.lastFrame !== undefined))
     throw new InputError("--first-frame and --last-frame belong to --technique video");
+  const frameHashes: Record<string, string> = {};
+  for (const [name, option, role] of [
+    ["firstFrame", "--first-frame", "first frame"],
+    ["lastFrame", "--last-frame", "last frame"],
+  ] as const) {
+    const given = args[name];
+    if (given !== undefined)
+      frameHashes[name] = (await loadSourceReference(resolve(given), option, role)).sha256;
+  }
   const spec = await readJson<AssetSpec>(args.spec);
   const bible = await loadStyleBible(args.bible);
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.
@@ -143,6 +153,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile", "brief", "lockBible", "firstFrame", "lastFrame"],
+    hashes: frameHashes,
     reads: {
       ...bibleFiles,
       ...choice.reads,
@@ -271,12 +282,14 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       },
       firstFrame: {
         type: "string",
-        description: "with --technique video: the clip's first frame when the spec has no keyPose",
+        description:
+          "with --technique video: the clip's first frame when the spec has no keyPose; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
         placeholder: "<image>",
       },
       lastFrame: {
         type: "string",
-        description: "with --technique video: the frame the clip ends on (in-betweening)",
+        description:
+          "with --technique video: the frame the clip ends on (in-betweening); <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
         placeholder: "<image>",
       },
       runs: RUNS_PROPERTY,

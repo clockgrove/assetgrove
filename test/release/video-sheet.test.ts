@@ -287,6 +287,44 @@ test("without a key pose the clip starts from the identity lock's first referenc
   assert.equal(firstFrame.sent.sha256, (await sent())[0]!.first);
 });
 
+test("--first-frame and --last-frame regions send the boxes and record the file's sha256 with each region", {
+  skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
+}, async () => {
+  const { keyPose: _keyPose, ...spec } = shelterSpec;
+  const { world, base } = await files(spec);
+  const clip = await syntheticClip(world.dir);
+  // Two figures side by side (#926): the first frame is the left box, the last frame the right.
+  const poses = createRaster(80, 40);
+  for (let y = 10; y < 30; y++)
+    for (let x = 0; x < 80; x++)
+      if (x % 40 >= 10 && x % 40 < 30)
+        poses.data.set(x < 40 ? [48, 80, 128, 255] : [128, 48, 80, 255], (y * 80 + x) * 4);
+  const file = join(world.dir, "poses.png");
+  const bytes = encodePng(poses);
+  await writeFile(file, bytes);
+  const { r, sent } = await videoRun(world.dir, base, clip, [
+    ...["--first-frame", `${file}#xywh=0,0,40,40`, "--last-frame", `${file}#xywh=40,0,40,40`],
+  ]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const parameters = JSON.parse(r.stdout).generation.parameters;
+  const requests = await sent();
+  for (const [name, x, request] of [
+    ["firstFrame", 0, requests[0]!.first],
+    ["lastFrame", 40, requests[0]!.last],
+  ] as const) {
+    const f = parameters[name];
+    assert.deepEqual([f.path, f.sha256, f.region], [file, hashOf(bytes), `xywh=${x},0,40,40`]);
+    assert.equal(f.sent.sha256, request);
+  }
+  // The last frame sent is the right box, 40 x 40, its centre the right figure's colour.
+  const last = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
+  assert.equal(last.width, 40);
+  assert.deepEqual(
+    [...last.data.subarray((20 * 40 + 20) * 4, (20 * 40 + 20) * 4 + 4)],
+    [128, 48, 80, 255],
+  );
+});
+
 test("an undecodable paid clip is kept with its record and spend", {
   skip: executable === undefined && "no ffmpeg on PATH, which decodes a video",
 }, async () => {
