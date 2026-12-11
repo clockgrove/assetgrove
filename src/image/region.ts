@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
+import { readDigitalSourceType } from "../metadata.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
 import { createRaster, decodeImage, encodePng } from "./raster.ts";
@@ -116,11 +117,17 @@ export async function readSourceImage(
     );
   if (box.width === 0 || box.height === 0)
     throw new InputError(`${option} ${value}: the region has zero size`);
+  const embedded = readDigitalSourceType(file, mediaType);
   return {
     path,
     bytes: encodePng(crop(image, box)),
     mediaType: "image/png",
-    region: { selector, sha256: sha256(file), mediaType },
+    region: {
+      selector,
+      sha256: sha256(file),
+      mediaType,
+      ...(embedded !== undefined && { digitalSourceType: embedded }),
+    },
   };
 }
 

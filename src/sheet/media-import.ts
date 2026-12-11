@@ -132,8 +132,11 @@ export async function importMedia(
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType, declarer());
+  // A crop carries no metadata: a region's embedded source type is the whole file's.
   const digitalSourceType =
-    readDigitalSourceType(bytes, mediaType) ??
+    (options.sheetRegion
+      ? options.sheetRegion.digitalSourceType
+      : readDigitalSourceType(bytes, mediaType)) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const runDir = resolve(options.runDir);

@@ -207,11 +207,15 @@ export interface LoadedReference {
   region?: SourceRegion;
 }
 
-/** A region cropped from a source image: its selector, and the whole file's sha256 and media type. */
+/**
+ * A region cropped from a source image: its selector, and the whole file's sha256, media type and
+ * embedded digital source type (a crop carries no metadata, so the file's mark is kept here).
+ */
 export interface SourceRegion {
   selector: string;
   sha256: string;
   mediaType: string;
+  digitalSourceType?: DigitalSourceType;
 }
 
 /**

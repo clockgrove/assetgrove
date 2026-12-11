@@ -469,7 +469,10 @@ export async function importSheet(
     );
   }
   const origin = options.origin === undefined ? undefined : parseOrigin(options.origin);
-  const embedded = readDigitalSourceType(options.sheet, sniffMediaType(options.sheet));
+  // A crop carries no metadata: a region's embedded source type is the whole file's.
+  const embedded = options.sheetRegion
+    ? options.sheetRegion.digitalSourceType
+    : readDigitalSourceType(options.sheet, sniffMediaType(options.sheet));
   const declaration =
     options.digitalSourceType === undefined
       ? undefined

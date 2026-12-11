@@ -21,13 +21,34 @@ import {
   setPixel,
 } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
+import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
-import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { libraryProfile } from "../fixtures/library.ts";
+import { syntheticSheet } from "../fixtures/sheet.ts";
+import { syntheticStrip } from "../fixtures/strip.ts";
+import {
+  drawSubject,
+  syntheticBibleMd,
+  syntheticProfile,
+  syntheticWorld,
+} from "../fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
 approve(SCRIPT);
+const ANIMATION_SCRIPT = fileURLToPath(new URL("../fixtures/animation-script.ts", import.meta.url));
+approve(ANIMATION_SCRIPT);
+
+/** `inner` drawn at (`x`, `y`) on a canvas of `width` x `height` filled with `inner`'s corner pixel. */
+function placed(inner: Raster, x: number, y: number, width: number, height: number): Raster {
+  const out = createRaster(width, height);
+  const fill = getPixel(inner, 0, 0);
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) setPixel(out, i, j, fill);
+  for (let j = 0; j < inner.height; j++)
+    for (let i = 0; i < inner.width; i++) setPixel(out, x + i, y + j, getPixel(inner, i, j));
+  return out;
+}
 
 /** A raster whose every pixel differs from its neighbours, so a misplaced box shows. */
 function pattern(width: number, height: number): Raster {
@@ -116,6 +137,91 @@ test("stage-source --source sheet.png#xywh=… stages a 64 x 64 candidate with t
   assert.equal(doc(read.stdout)["sourceFile"].region, undefined);
   const wholeStaged = join(doc(read.stdout)["runDir"], "c1.png");
   assert.deepEqual(decodeImage(new Uint8Array(await readFile(wholeStaged))), whole);
+});
+
+test("import --sheet with a region imports the box, records the file's sha256 with the region, and keeps the file's embedded AI source type", async () => {
+  const w = await world();
+  await writeFile(w.profile, JSON.stringify(libraryProfile()));
+  const sheet = decodeImage(syntheticSheet().png);
+  // A sheet marked as generated, inside a larger image; a crop carries no metadata of its own.
+  const file = join(w.dir, "scan.png");
+  const bytes = embedDigitalSourceType(
+    encodePng(placed(sheet, 16, 8, sheet.width + 32, sheet.height + 24)),
+    "image/png",
+    DIGITAL_SOURCE_TYPES.generated,
+  );
+  await writeFile(file, bytes);
+  const selector = `xywh=16,8,${sheet.width},${sheet.height}`;
+  const r = await cli(
+    [
+      ...["import", "--sheet", `${file}#${selector}`, "--profile", w.profile, "--asset", "fern"],
+      ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports")],
+      ...["--digital-source-type", "digitalCreation", "--json"],
+    ],
+    { cwd: w.dir },
+  );
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const imported = doc(r.stdout);
+  assert.deepEqual(imported["sheet"], {
+    path: file,
+    sha256: sha256(bytes),
+    mediaType: "image/png",
+    tool: "synthetic",
+    region: selector,
+  });
+  // The embedded AI mark wins over the human-made declaration, as it does for the whole file.
+  assert.equal(imported["digitalSourceType"], DIGITAL_SOURCE_TYPES.generated);
+  // The frames are those of the sheet alone, at the same boxes: the import saw only the region.
+  const plainPath = join(w.dir, "plain.png");
+  await writeFile(plainPath, syntheticSheet().png);
+  const plain = await cli(
+    [
+      ...["import", "--sheet", plainPath, "--profile", w.profile, "--asset", "fern"],
+      ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports"), "--json"],
+    ],
+    { cwd: w.dir },
+  );
+  assert.equal(plain.code, 0, plain.stdout + plain.stderr);
+  const boxes = (d: ReturnType<typeof doc>) => d["frames"].map((f: { box: unknown }) => f.box);
+  assert.ok(boxes(imported).length > 0);
+  assert.deepEqual(boxes(imported), boxes(doc(plain.stdout)));
+});
+
+test("fix-frame --key-pose with a region edits from the box and records the file's sha256 with the region", async () => {
+  const w = await world();
+  const { strip } = syntheticStrip({ count: 8, style: "painterly", motion: "walk", floatFrame: 3 });
+  const stripPath = join(w.dir, "walk.png");
+  await writeFile(stripPath, encodePng(strip));
+  const profile = {
+    ...syntheticProfile(),
+    frames: { width: 64, height: 64, durationMs: 100 },
+  };
+  await writeFile(w.profile, JSON.stringify(profile));
+  await writeFile(
+    `${stripPath}.provenance.json`,
+    JSON.stringify({
+      ...{ generator: "sheet-import", route: "import:hand", models: ["hand"], prompt: "imported" },
+      ...{ parameters: {}, requestIds: [], referenceHashes: [], bibleVersion: "1" },
+      ...{ license: "MIT", providerTerms: [], costUsd: 0, calls: [] },
+      ...{ startedAt: "2026-11-08T00:00:00.000Z", finishedAt: "2026-11-08T00:00:00.000Z" },
+    }),
+  );
+  // The key pose is frame 2 of a sheet of poses: the strip itself.
+  const r = await cli(
+    [
+      ...["fix-frame", "--strip", stripPath, "--family", "walk", "--profile", w.profile],
+      ...["--frame", "3", "--key-pose", `${stripPath}#xywh=64,0,64,64`],
+      ...["--out", join(w.dir, "fixed"), "--provider-script", ANIMATION_SCRIPT, "--json"],
+    ],
+    { cwd: w.dir },
+  );
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const fixed = doc(r.stdout);
+  assert.deepEqual(fixed["fix"].from, {
+    keyPose: { path: stripPath, sha256: sha256(encodePng(strip)), region: "xywh=64,0,64,64" },
+  });
+  const provenance = JSON.parse(await readFile(fixed["provenancePath"], "utf8"));
+  assert.deepEqual(provenance.fixes[0].from, fixed["fix"].from);
 });
 
 test("a region outside the image, of zero size or malformed exits 2 invalid_input naming the option, and writes nothing", async () => {
