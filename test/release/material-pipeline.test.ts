@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
@@ -773,7 +774,7 @@ test("compression commands run together and the outputs keep their serial order"
     const others=async()=>(await readdir(dirname(out))).filter(n=>n.endsWith('.started')).length>1;
     for(let i=0;i<200&&!(await others());i++)await new Promise(r=>setTimeout(r,50));
     if(!(await others()))process.exit(3);
-    await import(${JSON.stringify(compressor)});`,
+    await import(${JSON.stringify(pathToFileURL(compressor!).href)});`,
   );
   f.config.compression!.command = [node, waiter, input!, `--output=${output}`];
   approveProfile(f.options.profile, { profileDir: f.dir });

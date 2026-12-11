@@ -17,6 +17,7 @@ import {
   BLOCK,
   GitRequiredError,
   LfsRequiredError,
+  lfsFilters,
   lfsSize,
   lfsVersion,
   requireLfsMedia,
@@ -88,6 +89,14 @@ test("one batched check-attr answers a library larger than Node's default output
 test("requireLfsMedia outside a work tree is git_required", () => {
   const plain = dir();
   assert.throws(() => requireLfsMedia([join(plain, "new/dir/a.png")]), GitRequiredError);
+});
+
+test("outside a work tree check-attr cannot answer, even when git exits before reading every path", () => {
+  // More paths than a pipe holds: git stops at once outside a work tree and closes its input, so
+  // the write fails with EPIPE whatever the load; that is git's answer, not a failure to run it.
+  const plain = dir();
+  const media = Array.from({ length: 2_000 }, (_, i) => join(plain, `${"x".repeat(100)}-${i}.png`));
+  assert.equal(lfsFilters(plain, media), undefined);
 });
 
 test("with core.autocrlf true, written records come back byte-identical", () => {

@@ -34,7 +34,7 @@ import {
 import type { CastMember, IdentityRecordCheck } from "../../src/identity.ts";
 import { IDENTITY_ENFORCE_BAR, evaluateIdentity, rocAuc } from "../../src/identity-eval.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
-import { sha256 } from "../../src/request.ts";
+import { loadReference, sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
@@ -454,7 +454,14 @@ test("identity-eval scores a local labelled set, logs every call and recommends 
     { image: "d.png", subject: "fox", same: false, qa: false },
   ];
   const scores = [4, 3, 1, 0];
-  for (const c of cases) await writeFile(join(f.root, c.image), png(16, 16));
+  // Cases are scored concurrently: each case's image is distinct, and the scripted model finds
+  // the case by the candidate it is shown, never by call order.
+  const byCandidate = new Map<string, number>();
+  for (const [i, c] of cases.entries()) {
+    await writeFile(join(f.root, c.image), png(16, 16 + i));
+    const candidate = forDecision(await loadReference(c.image, "candidate", f.root));
+    byCandidate.set(sha256(candidate.bytes), scores[i]!);
+  }
   const casesPath = join(f.root, "cases.json");
   await writeFile(casesPath, JSON.stringify({ cases }));
   const logPath = join(f.root, "log", "identity.jsonl");
@@ -469,8 +476,8 @@ test("identity-eval scores a local labelled set, logs every call and recommends 
       },
       // The record check agrees, so the record is trusted and its cases are measured.
       vision: () => ({ text: CONSISTENT, costUsd: 0 }),
-      decide: (_request, index) => ({
-        answer: { type: "score", score: scores[index]! },
+      decide: (request) => ({
+        answer: { type: "score", score: byCandidate.get(sha256(request.images[0]!.bytes))! },
         confidence: 0.6,
         costUsd: 0.00002,
       }),

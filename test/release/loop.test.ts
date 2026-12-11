@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { throwIfStopped } from "../../src/concurrent.ts";
 import { InputError, JobStoppedError, ProviderError } from "../../src/errors.ts";
 import type {
   Billing,
@@ -29,7 +30,7 @@ import { pick } from "../../src/handoff.ts";
 import { planStage, stage } from "../../src/loop.ts";
 import type { StageOptions } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
-import { failImageCall, overlapPeak } from "../fixtures/overlap.ts";
+import { overlapPeak } from "../fixtures/overlap.ts";
 import { imagePricingForecastUsd } from "../../src/image-output.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
@@ -701,14 +702,58 @@ test("candidates generate in parallel, and their results, order and call records
 test("a fatal candidate's refused run records the earlier candidates: staged, or stopped mid-generation (#878)", async () => {
   const world = await syntheticWorld();
   const provider = scriptedProvider();
-  // c1 answers at once; c2 is still generating when c3's job stops.
-  failImageCall(provider, 3, new JobStoppedError("the job is in an unknown state"), [0, 0, 80, 20]);
+  // c1 finishes its calls before c3's job stops; c2 is still generating then. Each still call
+  // finds its candidate by its seed and waits on the event it needs, never on call order or time.
+  const runId = "r-00000000000000d8";
+  const seeds = [0, 1, 2].map((index) =>
+    Number.parseInt(sha256(new TextEncoder().encode(`${runId}:${index}`)).slice(0, 8), 16),
+  );
+  let firstDone!: () => void;
+  const first = new Promise<void>((resolve) => (firstDone = resolve));
+  let thirdFailed!: () => void;
+  const third = new Promise<void>((resolve) => (thirdFailed = resolve));
+  const analyze = provider.analyzeImages.bind(provider);
+  provider.analyzeImages = async (request) => {
+    // Only c1 gets past its still call before c3 fails, so the first vision call is c1's last call.
+    const answer = await analyze(request);
+    firstDone();
+    return answer;
+  };
+  const generate = provider.generateImage.bind(provider);
+  provider.generateImage = async (request) => {
+    const index = seeds.indexOf(request.seed as number);
+    assert.notEqual(index, -1, "each still call carries its candidate's seed");
+    if (index === 2) {
+      await first;
+      thirdFailed();
+      throw new JobStoppedError("the job is in an unknown state");
+    }
+    if (index === 1) {
+      await third;
+      // Answers once the run has stopped: c2's next call is refused.
+      for (let turn = 0; ; turn++) {
+        assert.ok(turn < 10_000, "the run stopped after c3 failed");
+        await new Promise((resolve) => setImmediate(resolve));
+        try {
+          throwIfStopped();
+        } catch {
+          break;
+        }
+      }
+    }
+    return generate(request);
+  };
   await assert.rejects(
-    stage({ ...options(world, provider, stillSpec), candidates: 3 }),
+    stage({
+      ...options(world, provider, stillSpec),
+      // A route that takes a seed, so each still call names its candidate.
+      routes: { ...defaultRoutes, still: { ...defaultRoutes.still, supportsSeed: true } },
+      candidates: 3,
+      runId,
+    }),
     JobStoppedError,
   );
-  const [runId] = await readdir(world.runsDir);
-  const run = JSON.parse(await readFile(join(world.runsDir, runId!, "run.json"), "utf8"));
+  const run = JSON.parse(await readFile(join(world.runsDir, runId, "run.json"), "utf8"));
   const errors = run.errors.map((e: string) => e.split(":")[0]);
   const ids = run.candidates.map((c: { id: string }) => c.id);
   assert.deepEqual([ids, errors], [["c1"], ["candidate 2", "candidate 3"]]);
