@@ -4,10 +4,10 @@ Ask: a pixel art game sprite 48 pixels tall (40 to 56), in the game's approved p
 
 Judge: perplexity/pplx-decider-v1.2
 
-| arm     | model and settings                                                                                                                        | candidates | passes  | output-settings | art-size | pixel-grid | edge-halo | drawn | cut-out | drawing faults | matte faults | reported quality | h2h w/l/t | total cost | cost per pass | mean s per call |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------- | --------------- | -------- | ---------- | --------- | ----- | ------- | -------------- | ------------ | ---------------- | --------- | ---------- | ------------- | --------------- |
-| nb3     | google/gemini-nano-banana-3 the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame             | 20         | 1 (5%)  | 1               | 1        | 1          | 1         | 1     | 1       | 0              | 0            | none ×20         | 0/0/0     | $1.595     | $1.595        | 83.2            |
-| default | openai/gpt-image-2 the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal | 9          | 1 (11%) | 1               | 1        | 1          | 1         | 1     | 1       | 0              | 0            | high ×9          | 0/0/0     | $2.600     | $2.600        | 187.4           |
+| arm     | model and settings                                                                                                                        | candidates | passes | output-settings | art-size | pixel-grid | edge-halo | drawn | cut-out | drawing faults | matte faults | reported quality | h2h w/l/t | total cost | cost per pass | mean s per call |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ | --------------- | -------- | ---------- | --------- | ----- | ------- | -------------- | ------------ | ---------------- | --------- | ---------- | ------------- | --------------- |
+| nb3     | google/gemini-nano-banana-3 the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame             | 20         | 1 (5%) | 1               | 1        | 1          | 1         | 1     | 1       | 0              | 0            | none ×20         | 0/0/0     | $1.595     | $1.595        | 83.2            |
+| default | openai/gpt-image-2 the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal | 17         | 1 (6%) | 1               | 1        | 1          | 1         | 1     | 1       | 0              | 0            | high ×17         | 0/0/0     | $4.674     | $4.674        | 161.6           |
 
 Checks:
 
@@ -53,6 +53,14 @@ Candidates:
 | a treasure chest             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
 | a blue potion bottle         | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
 | a wooden signpost            | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a yellow chick               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a grey cat sitting           | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a garden gnome hat on a post | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a leafy tree                 | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a brass key                  | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a loaf of bread              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a watering can               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a campfire                   | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
 
 Other calls:
 

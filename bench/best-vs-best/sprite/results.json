@@ -2134,6 +2134,534 @@
         }
       },
       "made": "default-wooden-signpost.made.png"
+    },
+    {
+      "subject": "a yellow chick",
+      "arm": "default",
+      "file": "default-yellow-chick.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.26190378000000003,
+        "ms": 115597,
+        "requestId": "gen_01M9K4SY78QEEBZT405SYN4SRR",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (33x44 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-yellow-chick.made.png"
+    },
+    {
+      "subject": "a grey cat sitting",
+      "arm": "default",
+      "file": "default-grey-cat-sitting.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25677028,
+        "ms": 122148,
+        "requestId": "gen_01M9K4XSCZ8A15FJG01FRMDGFH",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (38x46 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-grey-cat-sitting.made.png"
+    },
+    {
+      "subject": "a garden gnome hat on a post",
+      "arm": "default",
+      "file": "default-garden-gnome-hat-on-a-post.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25769184,
+        "ms": 115742,
+        "requestId": "gen_01M9K51GWV8C75R4GCGA705E56",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (20x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-garden-gnome-hat-on-a-post.made.png"
+    },
+    {
+      "subject": "a leafy tree",
+      "arm": "default",
+      "file": "default-leafy-tree.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25885278,
+        "ms": 128527,
+        "requestId": "gen_01M9K5529VZ9BHK43EASED20XZ",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (42x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-leafy-tree.made.png"
+    },
+    {
+      "subject": "a brass key",
+      "arm": "default",
+      "file": "default-brass-key.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25839076000000005,
+        "ms": 114405,
+        "requestId": "gen_01M9K58Z68HAYVAB0XAMT31MQH",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (20x47 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-brass-key.made.png"
+    },
+    {
+      "subject": "a loaf of bread",
+      "arm": "default",
+      "file": "default-loaf-of-bread.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25862728,
+        "ms": 193284,
+        "requestId": "gen_01M9K5CEYJENEYZ17Y7AN3B8RT",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (62x51 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-loaf-of-bread.made.png"
+    },
+    {
+      "subject": "a watering can",
+      "arm": "default",
+      "file": "default-watering-can.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.26111778,
+        "ms": 132271,
+        "requestId": "gen_01M9K5JBXA3291QCTM130G5NWB",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (65x52 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-watering-can.made.png"
+    },
+    {
+      "subject": "a campfire",
+      "arm": "default",
+      "file": "default-campfire.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.26098526000000005,
+        "ms": 138305,
+        "requestId": "gen_01M9K5PCWE2KA4GQ3J4EM0VXJ4",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": false,
+          "detail": "frame 1 was not resampled: the grid found has cells 20.078 image pixels wide but 11.011 tall, not square art pixels"
+        },
+        "pixel-fit": {
+          "passed": false,
+          "detail": "the art (736x884 px) is larger than the 96x96 frame, and pixel art is not shrunk; frame 1's art is 736x884 px, not the asked 48 px art height (40 to 56): no art-pixel grid was recovered (the grid found has cells 20.078 image pixels wide but 11.011 tall, not square art pixels), so it is not resampled"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-campfire.made.png"
     }
   ],
   "headToHead": [],
