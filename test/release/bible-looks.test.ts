@@ -131,7 +131,7 @@ test("pixel art asks the model for twice the asked art height, only when one is 
   const refs = await loadBibleInputs(spec, world.bible, world.bibleDir);
   const profile = (rendering: "pixel" | "painterly") =>
     ({ frames: { width: 64, height: 64 }, style: { rendering } }) as never;
-  const ask = /Pixel art about 96 art pixels tall/;
+  const ask = /about 96 art pixels from its top to its bottom/;
   const asked = { ...spec, frames: { artHeight: 48 } };
   const pixel = frameGrid(asked, profile("pixel"), 1);
   assert.equal(pixel.artHeight, 48);
@@ -142,8 +142,8 @@ test("pixel art asks the model for twice the asked art height, only when one is 
     frameGrid(spec, profile("pixel"), 1),
   ]) {
     assert.equal(g.artHeight, undefined);
-    assert.doesNotMatch(buildStillPrompt(spec, world.bible, g, refs), /Pixel art about/);
-    assert.doesNotMatch(stillLayout(spec, world.bible, g, refs).subject, /Pixel art about/);
+    assert.doesNotMatch(buildStillPrompt(spec, world.bible, g, refs), /art pixels from its top/);
+    assert.doesNotMatch(stillLayout(spec, world.bible, g, refs).subject, /art pixels from its top/);
   }
 });
 

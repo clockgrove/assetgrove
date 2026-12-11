@@ -249,8 +249,11 @@ export function buildStillPrompt(
     `Game sprite for the style bible version ${bible.version}.`,
     subjectLine(spec, bible),
     pose,
-    `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
-    ...pixelAskLines(grid),
+    ...(grid.artHeight === undefined
+      ? [
+          `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
+        ]
+      : pixelAskLines(grid)),
     `Reference images, in order: ${[...refs.subject.map((r) => r.role), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
     ...styleLines(spec, bible),
   ].join("\n");
@@ -341,10 +344,17 @@ export function scaledLine(grid: FrameGrid, what = "The image"): string {
   return `${what} will be scaled down to ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette clear and readable.`;
 }
 
+/**
+ * Under pixel rendering with an asked art height, the size lines that replace the frame-size line:
+ * the subject's own height in art pixels, `PIXEL_ASK_FACTOR` times the asked height, measured from
+ * its top to its bottom whatever its width, since models otherwise size a wide subject by its width.
+ */
 function pixelAskLines(grid: FrameGrid): string[] {
   if (grid.artHeight === undefined) return [];
+  const tall = grid.artHeight * PIXEL_ASK_FACTOR;
   return [
-    `Pixel art about ${grid.artHeight * PIXEL_ASK_FACTOR} art pixels tall: every art pixel one crisp square block of the same size, no smoothing or blur.`,
+    `Detailed pixel art on a fine grid: the subject itself measures about ${tall} art pixels from its top to its bottom, whatever its width (a wide subject is wider than ${tall} art pixels, never shorter), and fills most of the image's height.`,
+    "Every art pixel is one crisp square block of image pixels, all the same size; no smoothing, blur or anti-aliasing.",
   ];
 }
 
@@ -367,8 +377,7 @@ export function stillLayout(
         subjectLine(spec, bible),
         pose,
         "One whole subject, uncropped and centred, on a plain background.",
-        scaledLine(grid),
-        ...pixelAskLines(grid),
+        ...(grid.artHeight === undefined ? [scaledLine(grid)] : pixelAskLines(grid)),
       ].join("\n"),
       note,
     ),

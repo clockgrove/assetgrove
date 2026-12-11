@@ -395,6 +395,13 @@ export function styleFrames(
     );
     fitStep = fit.step;
     arts = fit.items.map((item) => item.raster);
+    // A frame whose grid regrid refused, recovered on a grid fit-art found in its matted art, is on
+    // that grid now.
+    const again = (fit.step.report?.["perInput"] ?? []) as Array<{ regrid?: PixelGrid }>;
+    detections = detections.map((d, f) => {
+      const regrid = again[f]?.regrid;
+      return d.rejected && regrid ? { grid: regrid } : d;
+    });
     // A grid still found in the fitted art means art pixels larger than one frame pixel.
     left = arts.map((art) => detectPixelGrid(art).grid);
   }
