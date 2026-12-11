@@ -23,7 +23,7 @@ The contract is api 3. `@clockgrove/assetgrove/extension` exports `EXTENSION_API
 
 | Type               | Shape                                                                                                                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup?, downloadOrigins? }`                                                                                                                                                         |
+| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup?, downloadOrigins?, unsupported? }`                                                                                                                                           |
 | `ExtensionContext` | `{ api: 3, z, raster, qa, prompt, audio, http, run, log, settings }` ([below](#the-context))                                                                                                                                                                        |
 | `AssetKind`        | `kind`, `planCandidate(spec, profile, routes)`, `generate(ctx)`, and optional `checks`, `stability`, `operations`, `specSchema`, `profileSchema`, `frames`, `media` and import hooks                                                                                |
 | `EnginePreset`     | `name`, `optionsSchema`, async `write(ctx, options, read)`, `check(ctx, options, files, read)`, and optional `scope`, `supports`, `warnings`, `seal`, `usage` and `doctor` ([engine presets](#engine-presets))                                                      |
@@ -283,7 +283,7 @@ A pack may declare `setup(ctx)` to install what it needs. `assetgrove extensions
 - A hash mismatch deletes the file and exits 4 `provider_error` (`hash_mismatch`), without trying another URL.
 - A URL that fails or sends nothing for 60 seconds is given up for the next. When all fail: exit 4 (`setup_failed`).
 
-A pack that downloads lists the `https://host[:port]` origins it fetches from in `downloadOrigins`; `assetgrove doctor` checks that each answers (skipped with `--offline`).
+A pack that downloads lists the `https://host[:port]` origins it fetches from in `downloadOrigins`; `assetgrove doctor` checks that each answers (skipped with `--offline`). A pack that loads but cannot run on this OS and CPU sets `unsupported` to why, naming the platform; `doctor` reports it `unsupported`.
 
 `assetgrove extensions setup godot` downloads Godot 4.7.2, pinned to its published SHA512. `assetgrove extensions setup search` downloads the pinned SigLIP2 files; with the `scripted` or `route` embedder there is nothing to download.
 

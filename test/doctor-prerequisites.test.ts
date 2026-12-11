@@ -129,6 +129,29 @@ test("a pack that cannot run here is unsupported naming the platform; an absent 
   assert.equal(byId(list, "pack:assetgrove-fixture-absent")!.status, "missing");
 });
 
+test("a pack that loads but says it cannot run here is unsupported naming the platform", async () => {
+  const source = await readFile(join(fixture, "index.js"), "utf8");
+  const entry = source.replace(
+    'name: "fixture",',
+    `name: "fixture",\n    unsupported: "no build for ${platformName()}",`,
+  );
+  assert.notEqual(entry, source);
+  const name = "assetgrove-fixture-loads-elsewhere";
+  const dir = await packProject(name, entry);
+  const settings = { extensions: [name], path: settingsPath, providers: {} };
+  const registry = await loadExtensions(settings, dir, () => {}, { tolerant: true });
+  const list = await checkPrerequisites({
+    targetDir: dir,
+    settings,
+    extensions: registry,
+    offline: true,
+  });
+  assertShape(list);
+  const pack = byId(list, `pack:${name}`)!;
+  assert.deepEqual([pack.status, pack.blocks], ["unsupported", `pack:${name}`]);
+  assert.ok(pack.detail.includes(platformName()), pack.detail);
+});
+
 test("each origin a loaded pack downloads from is asked once; one that does not answer is missing", async () => {
   const server = createServer((_req, res) => res.writeHead(200).end());
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
