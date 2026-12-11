@@ -1,0 +1,109 @@
+{
+  "judge": "perplexity/pplx-decider-v1.2",
+  "walk": {
+    "before": {
+      "strips": 24,
+      "noImage": 0,
+      "passes": 12,
+      "facing": {
+        "passed": 20,
+        "wrong": 4
+      },
+      "animationQa": 19,
+      "silhouetteOver": 5,
+      "legMotion": 22,
+      "passingPose": 22,
+      "cutOut": 24,
+      "generationUsd": 2.1446
+    },
+    "firstAttempt": {
+      "strips": 24,
+      "noImage": 0,
+      "passes": 12,
+      "facing": {
+        "passed": 21,
+        "wrong": 3
+      },
+      "animationQa": 20,
+      "silhouetteOver": 3,
+      "legMotion": 23,
+      "passingPose": 16,
+      "cutOut": 24,
+      "generationUsd": 2.0572
+    },
+    "after": {
+      "strips": 24,
+      "noImage": 0,
+      "passes": 13,
+      "facing": {
+        "passed": 22,
+        "wrong": 2
+      },
+      "animationQa": 21,
+      "silhouetteOver": 3,
+      "legMotion": 24,
+      "passingPose": 18,
+      "cutOut": 24,
+      "generationUsd": 2.0093
+    }
+  },
+  "style": {
+    "before": {
+      "candidates": 20,
+      "styleScorePasses": 20,
+      "meanStyleScore": 0.979,
+      "headToHead": {
+        "default": {
+          "wins": 1,
+          "losses": 18,
+          "ties": 1
+        },
+        "default-8": {
+          "wins": 0,
+          "losses": 18,
+          "ties": 2
+        }
+      },
+      "generationUsd": 1.2313,
+      "headToHeadUsd": 0.0054
+    },
+    "firstAttempt": {
+      "candidates": 20,
+      "styleScorePasses": 20,
+      "meanStyleScore": 0.989,
+      "headToHead": {
+        "default": {
+          "wins": 0,
+          "losses": 18,
+          "ties": 2
+        },
+        "default-8": {
+          "wins": 1,
+          "losses": 18,
+          "ties": 1
+        }
+      },
+      "generationUsd": 1.2082,
+      "headToHeadUsd": 0.0054
+    },
+    "after": {
+      "candidates": 20,
+      "styleScorePasses": 20,
+      "meanStyleScore": 0.991,
+      "headToHead": {
+        "default": {
+          "wins": 0,
+          "losses": 20,
+          "ties": 0
+        },
+        "default-8": {
+          "wins": 1,
+          "losses": 18,
+          "ties": 1
+        }
+      },
+      "generationUsd": 1.198,
+      "headToHeadUsd": 0.0054
+    }
+  }
+}

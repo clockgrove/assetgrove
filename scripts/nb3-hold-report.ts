@@ -5,6 +5,7 @@
  *
  *   node scripts/nb3-hold-report.ts
  */
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { OUT, ROOT, type Results } from "./best-vs-best-lib.ts";
@@ -69,7 +70,9 @@ const summary = {
   style: {
     before: styleCounts(await load("style"), "nb3"),
     firstAttempt: styleCounts(await load("style-918-first"), "nb3-918"),
-    after: styleCounts(await load("style-918"), "nb3-918"),
+    after: existsSync(join(OUT, "style-918", "results.json"))
+      ? styleCounts(await load("style-918"), "nb3-918")
+      : undefined,
   },
 };
 await mkdir(join(ROOT, "bench/nb3-hold"), { recursive: true });
