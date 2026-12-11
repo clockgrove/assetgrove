@@ -1,6 +1,6 @@
 # Assetgrove search commands
 
-One section per command: its usage, flags, and the MCP tool that serves it with its arguments. Every command takes `--help` and `--json`, and needs the search package listed in the developer settings. A free request writes only under the state directory: the index and the sheet. A paid request also writes its run directory under `--runs`.
+One section per command: its usage, flags, and the MCP tool that serves it with its arguments. Every command takes `--help` and `--json` and needs the search package listed in the developer settings. A free request writes only under the state directory: the index and the sheet; a paid one also its run directory under `--runs`.
 
 With the local model nothing spends, except `find --outliers`. With a hosted embedder (`search.embedder: "route"`), `search index` and a `find` with words or an image file are paid requests too. A paid request takes:
 
@@ -79,6 +79,15 @@ assetgrove extensions setup search [--json]
 Downloads the pinned SigLIP2 model to `<stateDir>/models` from Hugging Face, else the project's release mirror, and checks each file's sha256. A failed download or a mismatch exits 4 `provider_error`. Needs no project.
 
 MCP tool: `extensions_setup`, argument `name` (`search`).
+
+## Near matches in the plan step
+
+The plan step of `plan`, `stage`, `apply` and `generate-sheet` returns `nearMatches: {searched, reason?, libraryCount, considered, matches, sheet?}` in `--json`, dry runs, MCP and spend forms:
+
+- `libraryCount`: picks in the library; `considered`: those of the spec's kind.
+- `searched: false` carries `reason`: `pack-off` (package not loaded), `setting-off` (`search.nearMatch: false`), `library-empty` (no pick of the kind), `platform` (with `platform`) or `model-missing` (with `fix`).
+- `matches`: each `{address, rank, score, kind, subject, title?, why}`, `[]` when nothing ranks; `why` is `{words, references}`: whether the words ranked it, which reference images it resembles.
+- `sheet`: their contact sheet. A failed search has `error`.
 
 ## Search paths in the asset tree
 
