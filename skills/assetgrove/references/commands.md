@@ -24,13 +24,17 @@ A paid command (one `estimate` takes) runs in two steps.
 ### `init`
 
 ```text
-init --directory <target> --profile-preset <id> --style-preset <id> --world <name> [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
 ```
 
 Sets up a target repository and returns the steps a person takes next. Never interactive. Calls no model and spends nothing.
 
-- Writes the target profile, `.assetgrove/profile.json`, from preset `sprite-32` or `sprite-64`.
-- Writes the style bible, `.assetgrove/art-direction/BIBLE.md`, and its presets, from preset `cozy-storybook`, `flat-cartoon-kids` or `dark-gritty-isometric`. `--look <file.json>` overrides it with a caller's look; refusals name `field`.
+- Writes the target profile, `.assetgrove/profile.json`, from a profile preset (default `sprite-32`):
+  - `sprite-32` suits pixel-art sprites: 32x32 frames, binary alpha, crisp edges.
+  - `sprite-64` suits smooth, antialiased sprites: 64x64 frames, soft alpha.
+  - `painted` suits a world of painted stills and scenes: no sprite frame size, so a still keeps its own size, soft alpha, files named by `assetId` alone. Sprite strips under it need the spec's `frames`.
+- Writes the style bible, `.assetgrove/art-direction/BIBLE.md`, and its presets, from preset `cozy-storybook` (the default), `flat-cartoon-kids` or `dark-gritty-isometric`. `--look <file.json>` overrides it with a caller's look: each key the look sets wins, and the preset fills the rest; refusals name `field`.
+- `--world` defaults to the target directory's name.
 - Writes the prompt template, the `art-direction` skill in `.claude/skills/` and `.agents/skills/`, and `.gitignore` rules for the output folders.
 - Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
 - Idempotent. A differing file exits 2 `invalid_input` with `conflicts` unless `--overwrite`. A tracked key exits 2 `key_tracked`, and a folder outside Git exits 2 `git_required`. Each writes nothing.
@@ -38,6 +42,7 @@ Sets up a target repository and returns the steps a person takes next. Never int
 
 It returns:
 
+- `defaults`: each option init filled and the value it used (`profilePreset`, `stylePreset`, `world`); `{}` when every one was passed.
 - `steps` (`{id, status, detail}`): the guard, files, Git LFS, the key recipe for `--harness` (`claude-code`, `claude-code-cloud`, `copilot-cli`, `codex`, `other`), `settings` (call `settings_change`), `spend-check` and notices.
 - `bibleQuestions` to draft the bible with the developer, and `audioQuestions` for `audio.loudness`, which has no default.
 - `providers`: each route's operation, host, provider terms and retention.
