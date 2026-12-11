@@ -308,6 +308,8 @@ export function measure(
       .sort((a, b) => b.lab[0] - a.lab[0])[0];
     white = neutral?.xyz;
   }
+  // A black white has no chromaticity to adapt from.
+  if (white !== undefined && !(white[1] > 0)) white = undefined;
   const pixels = adaptAll(captured, white === undefined ? undefined : bradford(white));
   const total = pixels.reduce((n, p) => n + p.count, 0);
   const clusters = cluster(pixels, colours);
