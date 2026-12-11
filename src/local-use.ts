@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { InputError } from "./errors.ts";
+import { splitImageArg } from "./image/region.ts";
 
 /** The uses an image can be marked with; unset, it may be sent. */
 export const IMAGE_USES = ["local"] as const;
@@ -246,8 +247,21 @@ export function localSends(
   const refused: RefusedLocalImage[] = [];
   const seen = new Set<string>();
   for (const send of sends) {
-    const marked = send.option !== undefined && hasLocalSuffix(send.path);
-    const path = marked ? send.path.slice(0, send.path.lastIndexOf("#")) : send.path;
+    // An option's value may carry a region, a mask and `use=local`: the file is its path alone, so
+    // a file a bible marks is found whatever suffix it is given with.
+    let path = send.path;
+    let marked = false;
+    if (send.option !== undefined) {
+      try {
+        const arg = splitImageArg(send.path, send.option, send.baseDir);
+        path = arg.path;
+        marked = arg.use === "local";
+      } catch {
+        // A malformed suffix: the command reports it when it reads the value.
+        marked = hasLocalSuffix(send.path);
+        if (send.path.includes("#")) path = send.path.slice(0, send.path.lastIndexOf("#"));
+      }
+    }
     const file = resolve(send.baseDir ?? process.cwd(), path);
     const mark = marked ? { path, from: suffixSource(send.option as string) } : localMarkOf(file);
     if (mark === undefined) continue;

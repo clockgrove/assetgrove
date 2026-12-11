@@ -428,6 +428,7 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
       bytes,
       sha256: sha256(bytes),
       ...(image.region && { region: image.region }),
+      ...(image.local && { local: image.local }),
     });
   }
   return photos;

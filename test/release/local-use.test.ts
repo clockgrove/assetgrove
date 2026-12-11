@@ -177,6 +177,16 @@ test("bible anchor add keeps #use=local on the anchor, and look segment and bibl
     "--json",
   ]);
   assert.equal(seg.code, 0, seg.stdout + seg.stderr);
+  const segmented = JSON.parse(seg.stdout);
+  assert.match(segmented.source, /&use=local$/);
+  assert.deepEqual(
+    segmented.localImages.map((i: { sha256: string }) => i.sha256),
+    [
+      createHash("sha256")
+        .update(await readFile(image))
+        .digest("hex"),
+    ],
+  );
   const swatch = join(w.dir, "swatch.png");
   const sw = await cli(["bible", "swatch", "--bible", bible, "--out", swatch, "--json"]);
   assert.equal(sw.code, 0, sw.stdout + sw.stderr);

@@ -506,6 +506,9 @@ async function prepareOutliers(args: FindArgs & { outliers: string }, ctx: RunCo
       : [];
   const work = await buildWorkPlan(findCommand, args, {
     inputs: [],
+    // The judged members and the typical sheet's: a media file marked local is refused (#939).
+    sends:
+      pending.length > 0 ? resolved.flatMap((m) => (m.image ? [{ path: m.image.path }] : [])) : [],
     jobs,
     ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(providers, jobs),

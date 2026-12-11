@@ -115,12 +115,35 @@ test("a command not given the project's bible still refuses an image that bible 
   const bible = await projectBible(root, (data) => {
     data.anchors.positive = [{ path: "../../sheet.png", role: "sheet", use: "local" }];
   });
-  const out = await cli([...flags, "--dry-run"], { cwd: root });
+  // A region or mask suffix on the value does not hide the file's mark.
+  for (const suffix of ["", "#xywh=percent:0,0,100,100"]) {
+    const sheet = flags.indexOf("--sheet") + 1;
+    flags[sheet] = `${join(root, "sheet.png")}${suffix}`;
+    const out = await cli([...flags, "--dry-run"], { cwd: root });
+    assert.equal(out.code, 2, out.stdout + out.stderr);
+    const [image] = JSON.parse(out.stdout).error.localImages;
+    assert.equal(image.path, "../../sheet.png");
+    assert.deepEqual(image.from, { bible: realpathSync(bible), entry: "anchors.positive[0]" });
+    assert.equal(image.command, "import");
+  }
+});
+
+test("card describe refuses an asset whose media a style reference marks local", async () => {
+  const lib = fixtureLibrary();
+  const script = fileURLToPath(new URL("../fixtures/describe-script.ts", import.meta.url));
+  approve(script);
+  const bible = await projectBible(lib.dir, (data) => {
+    data.styleReferences = [{ asset: "rock", rights: "own", use: "local" }];
+  });
+  const out = await cli([
+    ...["card", "describe", join(lib.root, "rock.md"), "--target", lib.dir],
+    ...["--provider-script", script, "--json", "--dry-run"],
+  ]);
   assert.equal(out.code, 2, out.stdout + out.stderr);
   const [image] = JSON.parse(out.stdout).error.localImages;
-  assert.equal(image.path, "../../sheet.png");
-  assert.deepEqual(image.from, { bible: realpathSync(bible), entry: "anchors.positive[0]" });
-  assert.equal(image.command, "import");
+  assert.deepEqual(image.from, { bible, entry: "styleReferences[0]" });
+  assert.equal(image.command, "card describe");
+  assert.match(image.route, /:vision:/);
 });
 
 test("a hosted search leaves out every image the project's bible marks local, and lists each", async () => {

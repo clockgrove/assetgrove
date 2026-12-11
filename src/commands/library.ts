@@ -392,6 +392,8 @@ async function prepareJudge(args: JudgeStaleArgs, ctx: RunContext) {
   ];
   const work = await buildWorkPlan(libraryJudgeStaleCommand, args, {
     inputs: [],
+    // Each thumbnail is the asset's media or its renders: a media file marked local is refused (#939).
+    sends: pending.map(({ subject }) => ({ path: subject.media })),
     hashes: {
       bible: sha256Hex(readFileSync(biblePath)),
       pending: sha256Hex(
