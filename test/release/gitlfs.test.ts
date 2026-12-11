@@ -93,7 +93,7 @@ test("requireLfsMedia outside a work tree is git_required", () => {
 
 test("outside a work tree check-attr cannot answer, even when git exits before reading every path", () => {
   // More paths than a pipe holds: git stops at once outside a work tree and closes its input, so
-  // the write fails with EPIPE whatever the load; that is git's answer, not a failure to run it.
+  // the write fails with EPIPE (EOF on Windows) whatever the load; that is git's answer, not a failure to run it.
   const plain = dir();
   const media = Array.from({ length: 2_000 }, (_, i) => join(plain, `${"x".repeat(100)}-${i}.png`));
   assert.equal(lfsFilters(plain, media), undefined);
