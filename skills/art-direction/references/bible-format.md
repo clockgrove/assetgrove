@@ -37,6 +37,20 @@ Every image path must resolve inside the project root. The prose's `Do's and Don
 - **Style references** go with `stage` of a still, `generate-sheet`, `plan` and `apply`, after the request's own references, up to the route's `styleReferences` count. Never with edits or turnarounds.
 - **A brief** adjusts only what `adjustable` lists. Any other departure from the bible is refused, naming the field.
 
+## Passing a look
+
+A tool that already knows the world's look writes it to a JSON file and passes it to `init --look <file.json>` (the MCP `init` tool takes it as `look`):
+
+```json
+{
+  "axes": { "rendering": "pixel", "shading": "flat" },
+  "tone": { "audience": "teen", "moodRange": ["tense", "wry"], "contentLimits": ["no gore"] },
+  "tokens": { "palette": { "ink": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.1, 0.1, 0.2] } } } }
+}
+```
+
+It may also set `perspectiveDescription`, `subjects` and `adjustable`. Any other key is refused. Fields it leaves out come from `--style-preset`, and `adjustable.mood` defaults to `tone.moodRange`. Palette colours must be literal sRGB `color` tokens. A refused value exits 2 `invalid_input`, naming it in `field`, and writes nothing. Anchors, identity locks and reference images are added afterwards.
+
 ## Changing the bible
 
 1. Edit the front matter, or run `assetgrove bible preset --bible BIBLE.md --preset <preset>`.
