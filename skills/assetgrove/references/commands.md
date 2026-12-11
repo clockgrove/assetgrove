@@ -54,7 +54,7 @@ bible preset --bible <BIBLE.md> --preset <preset> [--json]
 bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
 ```
 
-`describe` validates and prints a bible as JSON, with `warnings` for non-`accent` palette colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors and locks; `apply` then refuses older plans. `preview` prints `init --look`'s BIBLE.md, writing nothing; `--json` adds `fromLook`, `fromPreset`. Local. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible as JSON, with `warnings` for non-`accent` palette colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors and locks; `apply` then refuses older plans. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`. Local. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`.
 
@@ -64,7 +64,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`,
 migrate <file> --kind <kind> [--json]
 ```
 
-Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file lacking one, and moves an older target profile forward, in place, keeping Markdown comments, key order and prose. A current file is left alone; a newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
+Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file lacking one, and moves an older target profile forward, in place, keeping Markdown comments, key order and prose. A current file is untouched; a newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
 
 MCP tool: `migrate`, arguments `file`, `kind`.
 
@@ -214,7 +214,7 @@ MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digita
 render-sprite --model <model.glb> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--json]
 ```
 
-Renders a `.glb` at the profile's `camera` into candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies. `fields.groundPoint` records the ground point. A profile without a camera, a missing clip, or a model that does not fit the frame exits 2; the scale is never changed. The source type is `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
+Renders a `.glb` at the profile's `camera` as candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies; `fields.groundPoint` records the ground point. A profile without a camera, a missing clip, or a model too big for the frame exits 2; scale never changes. The source type is `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
 MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digitalSourceType`.
 
@@ -224,7 +224,7 @@ MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digita
 materials --albedo <painted.png> --spec <spec.json> --profile <profile.json> --derivation <derivation.json> --out <directory> [--cap <usd>] [--work-item <label>] [--digital-source-type <IPTC code or URI>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Derives the material channels `style.materials` requests from a painted albedo and checks them. It writes renditions into `--out`, runs the target's compression and lit-preview commands, and judges the images with vision QA. Each command needs an approval of its hash, as `pick`'s validator does (exit 8). Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
+Derives the material channels `style.materials` requests from a painted albedo and checks them. It writes renditions to `--out`, runs the target's compression and lit-preview commands, and judges the images with vision QA. Each command needs its hash approved, as `pick`'s validator does (exit 8). Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
 
 MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out`, `cap`, `workItem`, `digitalSourceType`, `runs`, `round`.
 
@@ -325,7 +325,7 @@ Fills the facings a character lacks for one action, as the profile's `animation.
 - `generate` (one sheet): nothing can be mirrored, or the facing is in the spec's `generateFacings` (else the profile's `animation.facings.generate`).
 - `render` (free): a generated facing, when the spec names a rigged `.glb` as `model`. Needs the profile's `camera`.
 
-A mirror source with no declared source type refuses the request. A failed direction is listed with its spend, the others run, and the command exits 5. Writes one import per direction, nothing into the target. See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
+A mirror source with no declared source type refuses the request. A failed direction is listed with its spend, the others run, and the command exits 5. Writes one import per direction, none into the target. See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
 MCP tool: `fill_facings`, arguments `target`, `spec`, `bible`, `profile`, `cap`, `imports`, `lockBible`, `identityMode`, `maxHalo`, `workItem`, `digitalSourceType`, `runs`, `round`.
 
@@ -422,7 +422,7 @@ MCP tool: `look_segment`, arguments `image`, `exclude`, `include`, `out`, `previ
 identity-eval [--bible <BIBLE.md>] --cases <cases.json> [--profile <profile.json>] [--log <identity-eval.jsonl>] [--record] [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Scores a local labelled image set against identity locks: accuracy per threshold, the recommended threshold and agreement with the cases' QA verdicts. Logs each case to `--log`. `--record` writes the recommended threshold to `identity-thresholds.json` beside `--bible`, which enforce mode requires; it needs `--bible`. Never filters or approves. Keep set and log local. See [identity-lock scoring](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#identity-lock-scoring).
+Scores a local labelled image set against identity locks: accuracy per threshold, the recommended threshold and agreement with the cases' QA verdicts. Logs cases to `--log`. `--record` writes the recommended threshold to `identity-thresholds.json` beside `--bible`, which enforce mode requires; it needs `--bible`. Never filters or approves. Keep set and log local. See [identity-lock scoring](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#identity-lock-scoring).
 
 MCP tool: `identity_eval`, arguments `bible`, `cases`, `profile`, `log`, `record`, `cap`, `workItem`, `runs`, `round`.
 
@@ -492,7 +492,7 @@ MCP tool: `pick`, arguments `run`, `candidate`, `target`, `profile`, `duplicate`
 pick --batch <file.json> [--json]
 ```
 
-Picks one candidate of each of several runs with one confirmation. The file is a JSON list of `{run, candidate?, target?, profile?}`, each under pick's rules. The form lists each entry's subject, run, candidate and whether it approves an identity lock; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would answer each pick alone. `entry` names a failing entry; `entries` lists each outcome in order. See [Batch picks](../SKILL.md#batch-picks).
+Picks one candidate of each of several runs under one confirmation. The file is a JSON list of `{run, candidate?, target?, profile?}`, each under pick's rules. The form lists each entry's subject, run, candidate and whether it approves an identity lock; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would for each pick alone. `entry` names a failing entry; `entries` lists each outcome in order. See [Batch picks](../SKILL.md#batch-picks).
 
 MCP tool: `pick_batch`, arguments `entries`.
 
@@ -703,7 +703,7 @@ See [docs/storage.md](https://github.com/clockgrove/assetgrove/blob/main/docs/st
 storage set <asset> --level <level> [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Sets a picked asset's storage level: `public`, `private` or `local`. A looser level than the card's exits 2 `storage_level_looser`. A restricted level lists the media in the card's `storage.files` and adds it to the managed block of `<target>/.gitignore`. Media Git already tracks is listed under `tracked`.
+Sets a picked asset's storage level: `public`, `private` or `local`. A looser level than the card's exits 2 `storage_level_looser`. A restricted level lists the media in the card's `storage.files` and adds it to the managed block of `<target>/.gitignore`. Media Git already tracks goes under `tracked`.
 
 MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
 
@@ -723,7 +723,7 @@ MCP tool: `storage_push`, arguments `target`, `profile`.
 storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Writes each private asset's media that is missing or differs here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build needing the media.
+Writes each private asset's media missing or differing here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build needing the media.
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
@@ -797,7 +797,7 @@ MCP tool: `atlas_check`, arguments `target`, `profile`.
 disclosure [<root>] [--selected <media-path>]... [--out <file>] [--json]
 ```
 
-Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and provider terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. `--selected` (repeatable, from the library root) limits it to a release's files. `--out` writes the summary as Markdown inside the current directory. It makes no claim of legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
+Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. `--selected` (repeatable, from the library root) limits it to a release's files. `--out` writes the summary as Markdown inside the current directory. It claims no legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
 
 MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media paths).
 
@@ -847,7 +847,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`. The pr
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. Paid runs retry them at start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run that ended with per-call costs unreported. A ledger-provider gap above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
 
