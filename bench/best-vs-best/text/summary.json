@@ -14,9 +14,9 @@
         "exact-words": 20
       },
       "headToHead": {
-        "wins": 2,
-        "losses": 13,
-        "ties": 5
+        "wins": 5,
+        "losses": 7,
+        "ties": 8
       },
       "totalCostUsd": 1.179033,
       "costPerPassUsd": 0.05895165,
@@ -33,9 +33,9 @@
         "exact-words": 19
       },
       "headToHead": {
-        "wins": 13,
-        "losses": 2,
-        "ties": 5
+        "wins": 7,
+        "losses": 5,
+        "ties": 8
       },
       "totalCostUsd": 0.18226999999999996,
       "costPerPassUsd": 0.00959315789473684,

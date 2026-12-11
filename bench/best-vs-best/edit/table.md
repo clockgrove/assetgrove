@@ -6,8 +6,8 @@ Judge: perplexity/pplx-decider-v1.2
 
 | arm     | model and settings                                                          | candidates | passes   | change-made | identity | outside-change | at asked size | h2h w/l/t | total cost | cost per pass | mean s per call |
 | ------- | --------------------------------------------------------------------------- | ---------- | -------- | ----------- | -------- | -------------- | ------------- | --------- | ---------- | ------------- | --------------- |
-| nb3     | google/gemini-nano-banana-3 1K, the edit route moved to it, labelled layout | 20         | 15 (75%) | 20          | 19       | 16             | 7             | 6/0/14    | $0.827     | $0.055        | 25.4            |
-| default | bfl/flux-kontext-pro the `edit` route as shipped                            | 20         | 0 (0%)   | 18          | 19       | 1              | 9             | 0/6/14    | $0.800     | none          | 6.1             |
+| nb3     | google/gemini-nano-banana-3 1K, the edit route moved to it, labelled layout | 20         | 15 (75%) | 20          | 19       | 16             | 7             | 20/0/0    | $0.827     | $0.055        | 25.4            |
+| default | bfl/flux-kontext-pro the `edit` route as shipped                            | 20         | 0 (0%)   | 18          | 19       | 1              | 9             | 0/20/0    | $0.800     | none          | 6.1             |
 
 Checks:
 
@@ -19,3 +19,4 @@ Checks:
 Notes:
 
 - Sources: test 1's 20 default stills (`../sprite/default-*.png`), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.
+- Head-to-head: the judge is shown the source sprite (image 1) before the candidates and given the edit's own asked change.

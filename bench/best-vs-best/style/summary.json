@@ -15,8 +15,8 @@
       },
       "headToHead": {
         "wins": 1,
-        "losses": 34,
-        "ties": 5
+        "losses": 36,
+        "ties": 3
       },
       "totalCostUsd": 1.23127035,
       "costPerPassUsd": 0.0615635175,
@@ -33,9 +33,9 @@
         "style": 20
       },
       "headToHead": {
-        "wins": 17,
+        "wins": 18,
         "losses": 1,
-        "ties": 2
+        "ties": 1
       },
       "totalCostUsd": 1.352815,
       "costPerPassUsd": 0.06764075,
@@ -52,9 +52,9 @@
         "style": 20
       },
       "headToHead": {
-        "wins": 17,
+        "wins": 18,
         "losses": 0,
-        "ties": 3
+        "ties": 2
       },
       "totalCostUsd": 1.971724999999999,
       "costPerPassUsd": 0.09858624999999996,

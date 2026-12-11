@@ -2,7 +2,7 @@
 
 Six live tests of `google/gemini-nano-banana-3`, each on the settings it is sold on, against each operation's default as shipped. The repository's checks score every candidate. A two-order head-to-head on a decision model judges every subject. No person judged a candidate during the run. The decision is recorded in [`docs/decisions.md`](../../docs/decisions.md#nano-banana-3-best-against-best-873-2026-12-10).
 
-The first run was on 2026-12-10. An audit found tests 1 to 4 unsound. The walk prompt asked for no step order, and the judge was never told the direction. The poses check could not fail. Test 1's checkerboard hid the matte's holes. Test 4's anchors were all the default model's own output. So the same day, tests 2, 3 and 4 were rerun from scratch and test 1 was re-checked and re-judged; their first results are replaced, not kept. Tests 5 (edit) and 6 (text) stand as first run.
+The first run was on 2026-12-10. An audit found tests 1 to 4 unsound. The walk prompt asked for no step order, and the judge was never told the direction. The poses check could not fail. Test 1's checkerboard hid the matte's holes. Test 4's anchors were all the default model's own output. So the same day, tests 2, 3 and 4 were rerun from scratch and test 1 was re-checked and re-judged; their first results are replaced, not kept. Tests 5 (edit) and 6 (text) stand as first run, apart from their head-to-heads, re-judged with each subject's own ask.
 
 ## The bench
 
@@ -17,7 +17,8 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 - Test 1 shows each arm's 1:1 cut-out (`*.cutout.png`) over flat magenta, so holes and halos show.
 - Test 2 shows each arm's staged strip (`*.strip.png`, frames in order) over magenta, and the ask names the character and the direction.
 - Test 3 shows the character's approved turnaround first.
-- Test 4 shows one held-out anchor first, and Nano Banana 3 has one head-to-head against each default arm.
+- Test 4 shows one held-out anchor first, balanced so each model's anchors are shown in half the pairs, and Nano Banana 3 has one head-to-head against each default arm.
+- Test 5 shows the source sprite first.
 - Tests 5 and 6 show a light checkerboard where anything is transparent.
 
 ## Each test's directory
@@ -47,9 +48,9 @@ The rerun finished on 2026-12-10, and every test is complete. Per test and arm: 
 | 1 sprite (`still`) | 20/20, 7/8/5, $0.041, 10.7 s             | `openai/gpt-image-2` 17/20, 8/7/5, $0.009, 11.2 s                                  | pixel grid, edge halo, drawn, cut-out ([table](sprite/table.md))                                           |
 | 2 walk (`sheet`)   | 4/24, 22/1/1, $0.536, 64.3 s             | `openai/gpt-image-2` 3/24, 1/22/1, $0.305, 37.8 s                                  | frames, animation QA, edge halo, cut-out, facing, leg motion ≥ 0.25, passing pose ([table](walk/table.md)) |
 | 3 poses (`still`)  | 11/12, 6/4/2, $0.070, 63.3 s             | `openai/gpt-image-2` 12/12, 4/6/2, $0.034, 71.4 s                                  | identity, pose ([table](poses/table.md))                                                                   |
-| 4 style (`still`)  | 8 anchors: 20/20, 1/34/5, $0.062, 49.2 s | 4 anchors: 20/20, 17/1/2, $0.068, 42.8 s; 8 anchors: 20/20, 17/0/3, $0.099, 40.9 s | style score ≥ 0.7 ([table](style/table.md))                                                                |
-| 5 edit (`edit`)    | 15/20, 6/0/14, $0.055, 25.4 s            | `bfl/flux-kontext-pro` 0/20, 0/6/14, no pass, 6.1 s                                | change made, identity, pixels changed outside ≤ 5% ([table](edit/table.md))                                |
-| 6 text (`still`)   | 20/20, 2/13/5, $0.059, 20.4 s            | `openai/gpt-image-2` 19/20, 13/2/5, $0.010, 11.5 s                                 | reads the exact words ([table](text/table.md))                                                             |
+| 4 style (`still`)  | 8 anchors: 20/20, 1/36/3, $0.062, 49.2 s | 4 anchors: 20/20, 18/1/1, $0.068, 42.8 s; 8 anchors: 20/20, 18/0/2, $0.099, 40.9 s | style score ≥ 0.7 ([table](style/table.md))                                                                |
+| 5 edit (`edit`)    | 15/20, 20/0/0, $0.055, 25.4 s            | `bfl/flux-kontext-pro` 0/20, 0/20/0, no pass, 6.1 s                                | change made, identity, pixels changed outside ≤ 5% ([table](edit/table.md))                                |
+| 6 text (`still`)   | 20/20, 5/7/8, $0.059, 20.4 s             | `openai/gpt-image-2` 19/20, 7/5/8, $0.010, 11.5 s                                  | reads the exact words ([table](text/table.md))                                                             |
 
 What the counts say:
 
@@ -57,7 +58,7 @@ What the counts say:
 - **2.** Neither model reliably draws a walk. The default fails mostly as not a walk: of its 23 sheets that sliced into 6 frames, 16 never reach a passing pose and 6 barely move their legs. Nano Banana 3 fails mostly on animation QA (13 of 24) and faces the wrong way in 4. The judge still prefers Nano Banana 3's strips in 22 of 24 subjects.
 - **3.** With the pose checked, both models draw the asked pose. Nano Banana 3 missed one pose (pose 7).
 - **4.** Every candidate passes the style score at 0.7, so the check does not separate the arms. The head-to-head prefers the default with either anchor count. With anchors half from each model, neither model is favoured by its own anchors.
-- **5, 6.** These stand as first run.
+- **5, 6.** The candidates and checks stand as first run. The head-to-head was re-judged with each subject's own ask: the edit's asked change with the source sprite shown first, and the sign's exact words. Before that it got only the test's general ask, which left 14 of 20 edits tied and could not weigh the wording. Re-judged, Nano Banana 3 wins all 20 edits, and the text head-to-head is close (5 wins, 7 losses, 8 ties) where the exact-words check passes 20/20 against 19/20.
 
 ## #864's recommendation
 
@@ -66,7 +67,7 @@ What the counts say:
 - **`still`, transparent sprites (1):** switch. 20/20 against 17/20, at about 4× the cost per pass.
 - **`sheet`, walk (2):** switch by the rule, 4/24 against 3/24. The margin is one strip, and both pass rates are low.
 - **`still`, new poses (3):** stay. 11/12 against 12/12.
-- **`still`, style hold (4):** a tie at 20/20, so cost decides, and Nano Banana 3 is cheaper per pass ($0.062 against $0.068). The head-to-head disagrees (1 win, 34 losses).
+- **`still`, style hold (4):** a tie at 20/20, so cost decides, and Nano Banana 3 is cheaper per pass ($0.062 against $0.068). The head-to-head disagrees (1 win, 36 losses).
 - **`edit` (5):** switch. 15/20 against 0/20.
 - **`still`, text (6):** switch. 20/20 against 19/20, at about 6× the cost per pass.
 

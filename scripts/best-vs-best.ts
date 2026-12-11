@@ -467,7 +467,7 @@ const text: Test = {
     extraCalls: [],
     candidates: [],
     headToHead: [],
-    notes: [],
+    notes: ["Head-to-head: the judge is given each sign's own ask, its exact words included."],
   }),
   arms: () => [
     {
@@ -518,6 +518,10 @@ const text: Test = {
       value: p,
     };
     return { checks: { "exact-words": v }, passed: v.passed };
+  },
+  askOf: (subject) => {
+    const sign = SIGNS.find((x) => x.id === subject.split("#")[0])!;
+    return `${sign.what} as a game prop, reading exactly "${sign.words}" (spelt and capitalised exactly so), legible, with no other words, letters or numbers`;
   },
 };
 
@@ -1178,7 +1182,7 @@ const style: Test = {
     notes: [
       "Rerun of 2026-12-10's first run, whose anchors were all the default model's own output. Anchors (`anchors/`): each model drew the same six objects in the look once, alone on white; objects 1-4 are style anchors, sent alternating between the two models (so 4 anchors are 2 + 2 and 8 are 4 + 4), and objects 5-6 of each model are the four held-out anchors the style score reads. Every arm gets the same anchors.",
       "Each candidate's own subject reference is #867's grey clay render, and the request is the product's still prompt (`buildStillPrompt`, the labelled `stillLayout` on Nano Banana 3). The style score reads the candidate as made.",
-      "Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number, so each model's anchors are shown equally often.",
+      "Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number offset by the subject's place, so across the 20 pairs of each pairing each held-out anchor is shown 5 times and each model's anchors 10 times.",
     ],
   }),
   arms: () => [
@@ -1246,8 +1250,12 @@ const style: Test = {
   },
   context: async ({ subject }) => {
     const held = await heldOutAnchors();
+    // Offset by the subject's place: 5 candidates a subject would otherwise show the first
+    // model's anchors 3 times in 5 for every subject (12 of 20 pairs, not 10).
+    const [id, n] = subject.split("#");
+    const place = STYLE_SUBJECTS.findIndex((x) => x.id === id);
     return {
-      images: [held[(Number(subject.split("#")[1]) - 1) % held.length]!],
+      images: [held[(place + Number(n) - 1) % held.length]!],
       says: "a held-out anchor of the game's approved art, another subject in the same look",
     };
   },
@@ -1350,6 +1358,7 @@ const edit: Test = {
     headToHead: [],
     notes: [
       "Sources: test 1's 20 default stills (`../sprite/default-*.png`), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.",
+      "Head-to-head: the judge is shown the source sprite (image 1) before the candidates and given the edit's own asked change.",
     ],
   }),
   arms: () => [
@@ -1442,6 +1451,18 @@ const edit: Test = {
       checks,
       passed: Object.values(checks).every((v) => v.passed),
       ...artSizeOf(decodeImage(bytes)),
+    };
+  },
+  askOf: (subject) => {
+    const e = EDITS.find((x) => slug(x.subject) === subject)!;
+    return `the source sprite of image 1 (${e.subject}) with exactly this one change made: ${e.change}; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was`;
+  },
+  context: async ({ subject }) => {
+    const file = `default-${subject}.png`;
+    const bytes = new Uint8Array(await readFile(join(testDir("sprite"), file)));
+    return {
+      images: [png(judgeView(bytes), "source", file)],
+      says: "the source sprite before the edit",
     };
   },
 };

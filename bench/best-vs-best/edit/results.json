@@ -1605,145 +1605,166 @@
     {
       "subject": "blue-potion-bottle",
       "arms": ["nb3", "default"],
-      "orders": ["default", "nb3"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a blue potion bottle) with exactly this one change made: make the cork stopper red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
     },
     {
       "subject": "grey-cat-sitting",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
-    },
-    {
-      "subject": "campfire",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
-    },
-    {
-      "subject": "garden-gnome-hat-on-a-post",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a grey cat sitting) with exactly this one change made: give the cat bright blue eyes; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
     },
     {
       "subject": "brass-key",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a brass key) with exactly this one change made: set a red gem in the middle of the key's round bow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0001346
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a garden gnome hat on a post) with exactly this one change made: make the hat blue instead of red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013452
     },
     {
       "subject": "apple",
       "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (an apple) with exactly this one change made: make the leaf yellow instead of green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00009076
+      "costUsd": 0.00013432
     },
     {
-      "subject": "lit-candle",
+      "subject": "campfire",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a campfire) with exactly this one change made: make the flames blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013424
     },
     {
       "subject": "leafy-tree",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a leafy tree) with exactly this one change made: add a few red apples among the leaves; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013444
     },
     {
-      "subject": "loaf-of-bread",
+      "subject": "lit-candle",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a lit candle) with exactly this one change made: make the candle flame blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013428
     },
     {
       "subject": "red-mushroom",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a red mushroom) with exactly this one change made: make the cap purple, keeping its white spots; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013444
     },
     {
       "subject": "round-clay-pot",
       "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a round clay pot) with exactly this one change made: paint the zigzag band around the pot blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00009076
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a loaf of bread) with exactly this one change made: dust the top crust with white flour; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0001344
     },
     {
       "subject": "small-green-shrub",
       "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a small green shrub) with exactly this one change made: add small pink flowers to the shrub; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00009076
-    },
-    {
-      "subject": "snail",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00009076
-    },
-    {
-      "subject": "stone-lantern",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
-    },
-    {
-      "subject": "treasure-chest",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00009076
-    },
-    {
-      "subject": "watering-can",
-      "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "costUsd": 0.00013448
     },
     {
       "subject": "wooden-barrel",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a wooden barrel) with exactly this one change made: paint a red X on the front of the barrel; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "snail",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a snail) with exactly this one change made: make the snail's shell blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "watering-can",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a watering can) with exactly this one change made: make the sprinkler head on the spout yellow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "stone-lantern",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a stone lantern) with exactly this one change made: make the lantern's window glow red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "treasure-chest",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a treasure chest) with exactly this one change made: make the chest's lock silver instead of gold; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013444
     },
     {
       "subject": "wooden-chair",
       "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a wooden chair) with exactly this one change made: put a red cushion on the seat; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00009076
+      "costUsd": 0.00013436
     },
     {
       "subject": "wooden-signpost",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a wooden signpost) with exactly this one change made: paint the arrow board green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013432
     },
     {
       "subject": "yellow-chick",
       "arms": ["nb3", "default"],
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00009076
+      "ask": "the source sprite of image 1 (a yellow chick) with exactly this one change made: give the chick a small blue bow on top of its head; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013456
     }
   ],
   "notes": [
-    "Sources: test 1's 20 default stills (`../sprite/default-*.png`), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made."
+    "Sources: test 1's 20 default stills (`../sprite/default-*.png`), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.",
+    "Head-to-head: the judge is shown the source sprite (image 1) before the candidates and given the edit's own asked change."
   ]
 }

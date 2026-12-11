@@ -6,9 +6,9 @@ Judge: perplexity/pplx-decider-v1.2
 
 | arm       | model and settings                                                                   | candidates | passes    | style | h2h w/l/t | total cost | cost per pass | mean s per call |
 | --------- | ------------------------------------------------------------------------------------ | ---------- | --------- | ----- | --------- | ---------- | ------------- | --------------- |
-| nb3       | google/gemini-nano-banana-3 1:1, 1K, 8 style anchors, labelled layout                | 20         | 20 (100%) | 20    | 1/34/5    | $1.231     | $0.062        | 49.2            |
-| default   | openai/gpt-image-2 the `still` route as shipped: 1024x1024, its 4 style anchors      | 20         | 20 (100%) | 20    | 17/1/2    | $1.353     | $0.068        | 42.8            |
-| default-8 | openai/gpt-image-2 the `still` route with 8 style anchors (its route takes up to 16) | 20         | 20 (100%) | 20    | 17/0/3    | $1.972     | $0.099        | 40.9            |
+| nb3       | google/gemini-nano-banana-3 1:1, 1K, 8 style anchors, labelled layout                | 20         | 20 (100%) | 20    | 1/36/3    | $1.231     | $0.062        | 49.2            |
+| default   | openai/gpt-image-2 the `still` route as shipped: 1024x1024, its 4 style anchors      | 20         | 20 (100%) | 20    | 18/1/1    | $1.353     | $0.068        | 42.8            |
+| default-8 | openai/gpt-image-2 the `still` route with 8 style anchors (its route takes up to 16) | 20         | 20 (100%) | 20    | 18/0/2    | $1.972     | $0.099        | 40.9            |
 
 Checks:
 
@@ -33,4 +33,4 @@ Notes:
 
 - Rerun of 2026-12-10's first run, whose anchors were all the default model's own output. Anchors (`anchors/`): each model drew the same six objects in the look once, alone on white; objects 1-4 are style anchors, sent alternating between the two models (so 4 anchors are 2 + 2 and 8 are 4 + 4), and objects 5-6 of each model are the four held-out anchors the style score reads. Every arm gets the same anchors.
 - Each candidate's own subject reference is #867's grey clay render, and the request is the product's still prompt (`buildStillPrompt`, the labelled `stillLayout` on Nano Banana 3). The style score reads the candidate as made.
-- Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number, so each model's anchors are shown equally often.
+- Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number offset by the subject's place, so across the 20 pairs of each pairing each held-out anchor is shown 5 times and each model's anchors 10 times.
