@@ -387,6 +387,9 @@ export function stillLayout(
         pose,
         "One whole subject, uncropped and centred, on a plain background.",
         ...(grid.artHeight === undefined ? [scaledLine(grid)] : pixelAskLines(grid)),
+        // The palette restated beside the subject (#918): Nano Banana 3 drew the subject's own
+        // colours when the palette was named only in the look text before the images.
+        `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
       ].join("\n"),
       note,
     ),

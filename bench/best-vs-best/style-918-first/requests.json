@@ -1,5 +1,5 @@
 {
-  "what": "style-918: the first job (gardener#1) as the gateway SDK posts it, captured at fetch and never sent",
+  "what": "style-918 (first attempt): the first job (gardener#1) as the gateway SDK posts it, captured at fetch and never sent",
   "endpoint": "/v4/ai/language-model",
   "model": "google/gemini-nano-banana-3",
   "parts": [

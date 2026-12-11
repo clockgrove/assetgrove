@@ -1,6 +1,6 @@
 {
-  "test": "style-918",
-  "title": "Style hold, after #918",
+  "test": "style-918-first",
+  "title": "Style hold, #918 first attempt (reference order and closing line only)",
   "ask": "a game asset of the asked subject drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the game's approved art",
   "checks": {
     "style": "the set audit's style score (`stylePrompt`, image 1 against the four held-out anchors, two drawn by each model) on the `vision` route as shipped (google/gemini-3-flash), passing at 0.7 or more (#867's bar)"
@@ -1178,6 +1178,7 @@
     }
   ],
   "notes": [
+    "#918's first after-run, kept as evidence: the call's own references first, style references nearest the subject, a closing style line. Superseded by `style-918/`, which also restates the palette beside the subject.",
     "#918's after-run of test 4 (`style/`): the same subjects, the same 8 style anchors and held-out anchors (`style/anchors/`), route (1:1, 1K) and style score. The request is the labelled `stillLayout` as #918 ships it: the call's own references first, the style references nearest the subject text, and a closing line that the rendering comes from the style references.",
     "Head-to-head: each Nano Banana 3 candidate against #873's committed candidate of the same subject and index from each default arm (`style/default-*`, `style/default-8-*`), with the same held-out anchor shown first."
   ]

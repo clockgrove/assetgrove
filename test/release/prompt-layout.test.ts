@@ -146,6 +146,7 @@ test("Gemini route: the look, each subject reference, the perspective sample, th
   assert.equal(t[5], STYLE_REFERENCE_LABEL);
   assert.match(t[6]!, /^Subject: fern/);
   assert.ok(t[6]!.endsWith(STYLE_REFERENCE_CLOSE));
+  assert.match(t[6]!, /^Colour it only in the palette's colours \(#/m);
   assert.equal(still.prompt, t.join("\n"));
   // The frame edit: the key pose with its label, then the style; the sheet: style last.
   assert.deepEqual(shape(edit), ["t", "t", 0, "t", 1, "t"]);

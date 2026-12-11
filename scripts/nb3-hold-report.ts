@@ -1,7 +1,7 @@
 /**
  * #918's before and after counts: Nano Banana 3 on #873's committed results (`walk/`, `style/`,
- * arm `nb3`) against #918's after-runs (`walk-918/`, `style-918/`, arm `nb3-918`; the walk's
- * first attempt, `walk-918-first/`, kept as evidence), on the same checks. Writes `bench/nb3-hold/summary.json` and prints it. No call is made.
+ * arm `nb3`) against #918's after-runs (`walk-918/`, `style-918/`, arm `nb3-918`; each first
+ * attempt, `walk-918-first/` and `style-918-first/`, kept as evidence), on the same checks. Writes `bench/nb3-hold/summary.json` and prints it. No call is made.
  *
  *   node scripts/nb3-hold-report.ts
  */
@@ -68,6 +68,7 @@ const summary = {
   },
   style: {
     before: styleCounts(await load("style"), "nb3"),
+    firstAttempt: styleCounts(await load("style-918-first"), "nb3-918"),
     after: styleCounts(await load("style-918"), "nb3-918"),
   },
 };
