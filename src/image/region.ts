@@ -1,9 +1,10 @@
 /**
  * A region of a source image named with its path: `<file>#xywh=<x>,<y>,<w>,<h>` in pixels or
  * `<file>#xywh=percent:<x>,<y>,<w>,<h>`, the media-fragment box the library's review records use
- * (src/library/review.ts). Every option that takes a source image reads it through here, so the
- * command sees only the region's pixels. A file that exists exactly as written, `#` included, is
- * that file.
+ * (src/library/review.ts), and a mask, `<file>#mask=<mask.png>` or `<file>#xywh=…&mask=<mask.png>`,
+ * whose excluded pixels become transparent. Every option that takes a source image reads it through
+ * here, so the command sees only the region's included pixels. A file that exists exactly as
+ * written, `#` included, is that file.
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -12,39 +13,51 @@ import { InputError } from "../errors.ts";
 import { readDigitalSourceType } from "../metadata.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
-import { createRaster, decodeImage, encodePng } from "./raster.ts";
+import { createRaster, decodeImage, decodePng, encodePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
 import { decodeWebp } from "./webp-decode.ts";
 
 /** The syntax, as error messages and help name it. */
 export const REGION_SYNTAX =
-  "<file>#xywh=<x>,<y>,<w>,<h> (pixels) or <file>#xywh=percent:<x>,<y>,<w>,<h>";
+  "<file>#xywh=<x>,<y>,<w>,<h> (pixels), <file>#xywh=percent:<x>,<y>,<w>,<h>, <file>#mask=<mask.png> or <file>#xywh=<x>,<y>,<w>,<h>&mask=<mask.png>";
 
 const NUMBER = "(\\d+(?:\\.\\d+)?)";
 const BOX = new RegExp(`^xywh=(pixel:|percent:)?${NUMBER},${NUMBER},${NUMBER},${NUMBER}$`);
 
-/** An option's value split into its file and, when it names one, its region's selector. */
+/** An option's value split into its file and, when it names them, its region's selector and mask path. */
 export interface ImageArg {
   path: string;
   selector?: string;
+  mask?: string;
 }
 
 /** Splits `value` (an option `option`'s); a malformed suffix is bad input naming the option. */
 export function splitImageArg(value: string, option: string, baseDir = process.cwd()): ImageArg {
   const at = value.lastIndexOf("#");
   if (at < 0 || existsSync(resolve(baseDir, value))) return { path: value };
-  const selector = value.slice(at + 1);
+  const fragment = value.slice(at + 1);
+  const join = fragment.indexOf("&mask=");
+  const [selector, mask] = fragment.startsWith("mask=")
+    ? [undefined, fragment.slice("mask=".length)]
+    : join >= 0
+      ? [fragment.slice(0, join), fragment.slice(join + "&mask=".length)]
+      : [fragment, undefined];
+  if (mask === "")
+    throw new InputError(
+      `${option} ${value}: "#${fragment}" names no mask; write ${REGION_SYNTAX}`,
+    );
+  if (selector === undefined) return { path: value.slice(0, at), mask: mask as string };
   const match = BOX.exec(selector);
   if (!match)
     throw new InputError(
-      `${option} ${value}: "#${selector}" is not a region; write ${REGION_SYNTAX}`,
+      `${option} ${value}: "#${fragment}" is not a region; write ${REGION_SYNTAX}`,
     );
   const [, unit, ...parts] = match;
   const [, , w, h] = parts.map(Number) as [number, number, number, number];
   if (unit !== "percent:" && parts.some((p) => p?.includes(".")))
     throw new InputError(`${option} ${value}: a pixel region takes whole numbers`);
   if (w === 0 || h === 0) throw new InputError(`${option} ${value}: the region has zero size`);
-  return { path: value.slice(0, at), selector };
+  return { path: value.slice(0, at), selector, ...(mask !== undefined && { mask }) };
 }
 
 /** The pixel box `selector` names in a `width` x `height` image; undefined when it does not fit. */
@@ -71,6 +84,58 @@ function crop(src: Raster, box: { x: number; y: number; width: number; height: n
   return out;
 }
 
+/**
+ * Reads mask `maskPath` (against the working directory) for a `width` x `height` image: one flag per
+ * pixel, set where the mask includes it. An alpha mask (PNG colour types 4 and 6) includes alpha at
+ * least 128; any other PNG its grey value (an RGB pixel's luma) at least 128.
+ */
+async function readMask(
+  maskPath: string,
+  option: string,
+  value: string,
+  width: number,
+  height: number,
+) {
+  const full = resolve(maskPath);
+  let bytes: Uint8Array;
+  let mask: Raster;
+  try {
+    bytes = new Uint8Array(await readFile(full));
+    if (sniffMediaType(bytes) !== "image/png") throw new Error("it is not a PNG");
+    mask = decodePng(bytes);
+  } catch (error) {
+    throw new InputError(
+      `cannot read ${option} ${value}'s mask ${full}: ${(error as Error).message}`,
+      {
+        cause: error,
+      },
+    );
+  }
+  if (mask.width !== width || mask.height !== height)
+    throw new InputError(
+      `${option} ${value}: the mask is ${mask.width}x${mask.height}, not the ${width}x${height} it masks`,
+    );
+  // The IHDR colour type: 4 is grey with alpha, 6 RGBA.
+  const alpha = bytes[25] === 4 || bytes[25] === 6;
+  const d = mask.data;
+  const included = new Uint8Array(width * height);
+  let any = false;
+  for (let p = 0; p < included.length; p++) {
+    const i = p * 4;
+    const level = alpha
+      ? (d[i + 3] as number)
+      : Math.round(
+          0.299 * (d[i] as number) + 0.587 * (d[i + 1] as number) + 0.114 * (d[i + 2] as number),
+        );
+    if (level >= 128) {
+      included[p] = 1;
+      any = true;
+    }
+  }
+  if (!any) throw new InputError(`${option} ${value}: the mask includes no pixel`);
+  return { included, sha256: sha256(bytes) };
+}
+
 /** A source image as a command uses it: the region's pixels when one is named, else the file's bytes. */
 export interface SourceImage {
   /** The file's path, as given, without the region. */
@@ -90,7 +155,7 @@ export async function readSourceImage(
   option: string,
   baseDir = process.cwd(),
 ): Promise<SourceImage> {
-  const { path, selector } = splitImageArg(value, option, baseDir);
+  const { path, selector, mask } = splitImageArg(value, option, baseDir);
   const full = resolve(baseDir, path);
   let file: Uint8Array;
   try {
@@ -101,29 +166,47 @@ export async function readSourceImage(
     });
   }
   const mediaType = sniffMediaType(file);
-  if (selector === undefined) return { path, bytes: file, mediaType };
+  if (selector === undefined && mask === undefined) return { path, bytes: file, mediaType };
   let image: Raster;
   try {
     image = mediaType === "image/webp" ? await decodeWebp(file, path) : decodeImage(file);
   } catch (error) {
-    throw new InputError(`${option} ${path}: a region needs a PNG, JPEG or WebP image`, {
+    throw new InputError(`${option} ${path}: a region or mask needs a PNG, JPEG or WebP image`, {
       cause: error,
     });
   }
-  const box = regionBox(selector, image.width, image.height);
-  if (box === undefined)
-    throw new InputError(
-      `${option} ${value}: the region lies outside the ${image.width}x${image.height} image`,
+  if (selector !== undefined) {
+    const box = regionBox(selector, image.width, image.height);
+    if (box === undefined)
+      throw new InputError(
+        `${option} ${value}: the region lies outside the ${image.width}x${image.height} image`,
+      );
+    if (box.width === 0 || box.height === 0)
+      throw new InputError(`${option} ${value}: the region has zero size`);
+    image = crop(image, box);
+  }
+  let maskRecord: SourceRegion["mask"];
+  if (mask !== undefined) {
+    const { included, sha256: maskHash } = await readMask(
+      mask,
+      option,
+      value,
+      image.width,
+      image.height,
     );
-  if (box.width === 0 || box.height === 0)
-    throw new InputError(`${option} ${value}: the region has zero size`);
+    included.forEach((inside, p) => {
+      if (!inside) image.data.fill(0, p * 4, p * 4 + 4);
+    });
+    maskRecord = { path: mask, sha256: maskHash };
+  }
   const embedded = readDigitalSourceType(file, mediaType);
   return {
     path,
-    bytes: encodePng(crop(image, box)),
+    bytes: encodePng(image),
     mediaType: "image/png",
     region: {
-      selector,
+      ...(selector !== undefined && { selector }),
+      ...(maskRecord && { mask: maskRecord }),
       sha256: sha256(file),
       mediaType,
       ...(embedded !== undefined && { digitalSourceType: embedded }),
@@ -151,9 +234,20 @@ export async function loadSourceReference(
   };
 }
 
-/** How a record names a source: the file's sha256 and media type, and the region when there is one. */
+/** The record fields naming a source's region and mask beside the file: `region` and `mask`, each when given. */
+export function regionFields(region: SourceRegion | undefined): {
+  region?: string;
+  mask?: { path: string; sha256: string };
+} {
+  return {
+    ...(region?.selector !== undefined && { region: region.selector }),
+    ...(region?.mask !== undefined && { mask: region.mask }),
+  };
+}
+
+/** How a record names a source: the file's sha256 and media type, and the region and mask when given. */
 export function sourceRecord(ref: { sha256: string; mediaType: string; region?: SourceRegion }) {
   return ref.region
-    ? { sha256: ref.region.sha256, mediaType: ref.region.mediaType, region: ref.region.selector }
+    ? { sha256: ref.region.sha256, mediaType: ref.region.mediaType, ...regionFields(ref.region) }
     : { sha256: ref.sha256, mediaType: ref.mediaType };
 }

@@ -283,13 +283,13 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
       firstFrame: {
         type: "string",
         description:
-          "with --technique video: the clip's first frame when the spec has no keyPose; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
+          "with --technique video: the clip's first frame when the spec has no keyPose; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, keeps only the pixels the mask includes",
         placeholder: "<image>",
       },
       lastFrame: {
         type: "string",
         description:
-          "with --technique video: the frame the clip ends on (in-betweening); <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
+          "with --technique video: the frame the clip ends on (in-betweening); <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, keeps only the pixels the mask includes",
         placeholder: "<image>",
       },
       runs: RUNS_PROPERTY,
