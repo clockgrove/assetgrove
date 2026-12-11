@@ -45,7 +45,6 @@ import { RUN_RECORD_FILE, openRunDir, runIdOfDir, writeRunRecord } from "./dir.t
 import { Journal, withRunScope } from "./journal.ts";
 import type { RunScope } from "./journal.ts";
 import { RunInProgressError, acquireRunLock } from "./lock.ts";
-import type { NearMatches } from "../search/near-match.ts";
 
 export const STATE_FILE = "state.json";
 
@@ -128,7 +127,7 @@ export function spendShown(
     options?: Record<string, unknown>;
   },
   candidates?: number,
-  nearMatches?: NearMatches,
+  nearMatches?: WorkPlan["nearMatches"],
 ): { summary: string; details: Record<string, unknown> } {
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
   const region = body.options?.["region"];

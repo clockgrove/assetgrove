@@ -71,7 +71,9 @@ export interface WorkPlan {
    * what it found or why it did not (design section 7.6); set by every command that searches.
    * Never part of the digest: a changing index must not void a confirmation.
    */
-  nearMatches?: NearMatches;
+  nearMatches?: Omit<NearMatches, "error">;
+  /** Why the near-match search failed; the plan went on without it. */
+  searchError?: string;
   /** The request's style references; kept out of the digest, the chosen files are in `inputs` through reads. */
   styleReferences?: StyleReferencePlan;
   /** sha256 hex of the canonical JSON of the request (`requestDigest`). */
@@ -531,7 +533,12 @@ export async function buildWorkPlan(
     runDir: runDirOf(resolve(runs), digest),
   };
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
-  if (parts.near !== undefined) plan.nearMatches = parts.near;
+  if (parts.near !== undefined) {
+    // A failed search stays the plan's `searchError`, beside the object.
+    const { error, ...nearMatches } = parts.near;
+    plan.nearMatches = nearMatches;
+    if (error !== undefined) plan.searchError = error;
+  }
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;
 }

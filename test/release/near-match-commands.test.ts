@@ -119,7 +119,7 @@ function listsThePick(name: string, d: Doc): void {
   assert.equal(near.matches.length, 1, `${name} matches`);
   assert.match(near.matches[0].address, /^asset:\/\/test-grove\//, name);
   assert.ok(near.sheet && existsSync(near.sheet), `${name} sheet`);
-  assert.equal(near.error, undefined, name);
+  assert.equal(d["searchError"], undefined, name);
 }
 
 test("the plan step of plan, stage, apply and generate-sheet lists the near match the slot returns", async () => {

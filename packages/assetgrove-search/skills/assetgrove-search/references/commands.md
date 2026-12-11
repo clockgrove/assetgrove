@@ -84,10 +84,10 @@ MCP tool: `extensions_setup`, argument `name` (`search`).
 
 The plan step of `plan`, `stage`, `apply` and `generate-sheet` returns `nearMatches: {searched, reason?, libraryCount, considered, matches, sheet?}` in `--json`, dry runs, MCP and spend forms:
 
-- `libraryCount`: picks in the library; `considered`: those of the spec's kind.
+- `libraryCount`: picks in the library; `considered`: those of its kind.
 - `searched: false` carries `reason`: `pack-off` (package not loaded), `setting-off` (`search.nearMatch: false`), `library-empty` (no pick of the kind), `platform` (with `platform`) or `model-missing` (with `fix`).
-- `matches`: each `{address, rank, score, kind, subject, title?, why}`, `[]` when nothing ranks; `why` is `{words, references}`: whether the words ranked it, which reference images it resembles.
-- `sheet`: their contact sheet. A failed search has `error`.
+- `matches`: each `{address, rank, score, kind, subject, title?, why}`, `[]` when nothing ranks; `why` is `{words, references}`: whether words ranked it, which reference images it resembles.
+- `sheet`: their contact sheet. A failed search sets `searchError` beside it.
 
 ## Search paths in the asset tree
 

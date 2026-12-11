@@ -44,7 +44,8 @@ export interface NearMatch {
 /**
  * Whether the plan step searched for near matches, over what, and what it found or why it did not
  * look. `searched: false` always carries `reason`; `platform` names the platform, and
- * `model-missing` gives the `fix`. A search that failed otherwise has `error`; the plan goes on.
+ * `model-missing` gives the `fix`. A search that failed otherwise has `error`, which the plan
+ * step reports as its `searchError`; the plan goes on.
  */
 export interface NearMatches {
   searched: boolean;
