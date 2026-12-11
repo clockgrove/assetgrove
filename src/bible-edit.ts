@@ -207,11 +207,14 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
   const listed = [...data.anchors.positive, ...data.anchors.negative].filter(
     (a) => a.path === path,
   );
+  // An entry without `license` takes the bible's referenceLicense, so a repeat whose
+  // --license equals it (the first add set it) is the same entry.
+  const effective = (a: BibleReference) =>
+    JSON.stringify(Object.entries({ ...a, license: a.license ?? data.referenceLicense }).sort());
   const same =
     listed.length === 1 &&
     data.anchors[role].includes(listed[0]!) &&
-    JSON.stringify(Object.entries(listed[0]!).sort()) ===
-      JSON.stringify(Object.entries(entry).sort());
+    effective(listed[0]!) === effective(entry);
   const fileThere =
     existsSync(target) && sha256(new Uint8Array(await readFile(target))) === image.sha256;
   if (same && fileThere)
@@ -252,9 +255,17 @@ export async function removeBibleAnchor(options: {
   cwd?: string;
 }) {
   const document = await load(options.biblePath);
-  const wanted = resolve(options.cwd ?? process.cwd(), options.path);
+  const real = (file: string) => {
+    try {
+      return realpathSync.native(file);
+    } catch {
+      return file;
+    }
+  };
+  const wanted = real(resolve(options.cwd ?? process.cwd(), options.path));
   const matches = (path: unknown) =>
-    typeof path === "string" && (path === options.path || resolve(document.dir, path) === wanted);
+    typeof path === "string" &&
+    (path === options.path || real(resolve(document.dir, path)) === wanted);
   const { positive, negative } = document.data.anchors;
   const removed = [...positive, ...negative].filter((a) => matches(a.path));
   if (!removed.length)

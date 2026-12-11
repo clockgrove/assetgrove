@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
@@ -11,6 +11,7 @@ import { readSourceImage } from "../../src/image/region.ts";
 import { paletteSwatch } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
+import { gitTarget } from "../fixtures/git.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a parsed result document
@@ -138,4 +139,54 @@ test("the bible tool's anchor-add and anchor-remove actions edit the anchors", a
   assert.equal((remove.structuredContent as { ok: boolean }).ok, true);
   assert.deepEqual((await describeBible(bible)).anchors.negative, []);
   await client.close();
+});
+
+test("bible anchor add again changes nothing when the first add set the bible's referenceLicense", async () => {
+  const w = await syntheticWorld();
+  const dir = gitTarget(join(w.dir, "fresh"));
+  const init = await cli(["init", "--directory", dir, "--world", "Fresh", "--json"]);
+  assert.equal(init.code, 0, init.stdout + init.stderr);
+  const bible = (doc(init.stdout).files as { path: string; role: string }[]).find(
+    (f) => f.role === "bible",
+  )!.path;
+  await writeFile(bible, (await readFile(bible, "utf8")).replace(/^referenceLicense:.*\n/m, ""));
+  assert.equal((await loadBible(bible)).data.referenceLicense, undefined);
+  const args = ["bible", "anchor", "add", "--bible", bible, "--image", join(w.dir, "key-pose.png")];
+  const fields = ["--role", "positive", "--license", "CC-BY-4.0", "--json"];
+  const first = await cli([...args, ...fields]);
+  assert.equal(first.code, 0, first.stdout + first.stderr);
+  assert.equal(doc(first.stdout).referenceLicense, "CC-BY-4.0");
+  const text = await readFile(bible, "utf8");
+  const again = await cli([...args, ...fields]);
+  assert.equal(again.code, 0, again.stdout);
+  assert.equal(doc(again.stdout).changed, false);
+  assert.equal(doc(again.stdout).lookChanged, false);
+  assert.equal(await readFile(bible, "utf8"), text);
+});
+
+test("bible anchor remove finds the anchor by real path when --bible goes through a symlink", async () => {
+  const { w, image } = await world();
+  const link = join(w.dir, "linked-bible");
+  await symlink(w.bibleDir, link);
+  const bible = join(link, "BIBLE.md");
+  const add = await cli([
+    "bible",
+    "anchor",
+    "add",
+    "--bible",
+    bible,
+    "--image",
+    image,
+    "--role",
+    "negative",
+    "--json",
+  ]);
+  assert.equal(add.code, 0, add.stdout + add.stderr);
+  const path = doc(add.stdout).anchor.path;
+  const removed = await cli([
+    ...["bible", "anchor", "remove", "--bible", bible],
+    ...["--path", join(w.bibleDir, path), "--json"],
+  ]);
+  assert.equal(removed.code, 0, removed.stdout + removed.stderr);
+  assert.deepEqual((await describeBible(bible)).anchors.negative, []);
 });

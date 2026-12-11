@@ -53,7 +53,7 @@ A tool passes a look as a JSON file to `init --look <file.json>` (MCP `init`'s `
 }
 ```
 
-It may also set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects`, `adjustable`, a palette colour's `role` and the tokens `light`, `rim`, `outline`, `fog` (`colour`, `density`) and `saturation` (`min`, `max`). Any other key is refused. Each key set replaces the preset's; the rest come from `--style-preset`; `adjustable.mood` defaults to `tone.moodRange`. Colours are literal sRGB `color` tokens; a `hex` matches the 8-bit-rounded components. Numbers are `number` tokens within 0..1, `min` ≤ `max`. A refused value exits 2 `invalid_input` naming `field` and writes nothing. Anchors come later (`bible anchor add`). `bible preview --look <file.json> --style-preset <id> [--world <name>]` prints that BIBLE.md, writing nothing; `--json` adds `fromLook` and `fromPreset`.
+It may also set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects`, `adjustable`, a palette colour's `role` and the tokens `light`, `rim`, `outline`, `fog` (`colour`, `density`), `valueRange` (`min`, `max`) and `saturation` (`min`, `max`). Any other key is refused. Each key set replaces the preset's; the rest come from `--style-preset`; `adjustable.mood` defaults to `tone.moodRange`. Colours are literal sRGB `color` tokens; a `hex` matches the 8-bit-rounded components. Numbers are `number` tokens within 0..1, `min` ≤ `max`. A refused value exits 2 `invalid_input` naming `field` and writes nothing. Anchors come later (`bible anchor add`). `bible preview --look <file.json> --style-preset <id> [--world <name>]` prints that BIBLE.md, writing nothing; `--json` adds `fromLook` and `fromPreset`.
 
 ## Changing the bible
 
