@@ -113,7 +113,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         type: "array",
         items: { type: "string" },
         description:
-          "a photo of the subject; repeat for each photo; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
+          "a photo of the subject; repeat for each photo; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, keeps only the pixels the mask includes",
         placeholder: "<file>",
       },
       bible: {
