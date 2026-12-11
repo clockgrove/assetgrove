@@ -276,3 +276,44 @@ test("a strip's frames share one fit factor, from the tallest, and art still in 
   assert.equal(coarse.grid!.frames[0]!.art?.height, 16);
   assert.equal(pixelFitReason(coarse.grid!).passed, false);
 });
+
+test("a still drawn coarser than asked is redrawn finer, at most twice, then refused by pixel-fit naming both sizes (#913)", async () => {
+  const w = await syntheticWorld();
+  const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
+  approveProfile(profile, { targetDir: w.targetDir });
+  for (const [fineFrom, calls, passed] of [
+    [1, 2, true],
+    [9, 3, false],
+  ] as const) {
+    let call = 0;
+    // Coarse art (about 16 art pixels tall for the asked 24) until call `fineFrom`, then finer.
+    const drawFrame = () =>
+      call++ < fineFrom
+        ? unevenUpscale(pixelSprite(20, 3), 12)
+        : unevenUpscale(pixelSprite(60, 3), 12);
+    const { run } = await stage({
+      spec: {
+        kind: "still",
+        assetId: `den${calls}`,
+        subject: "den",
+        animationFamily: "idle",
+        frames: { width: 64, height: 64, artHeight: 24 },
+      },
+      specDir: w.dir,
+      bible: w.bible,
+      bibleDir: w.bibleDir,
+      profile,
+      routes: defaultRoutes,
+      provider: scriptedProvider({ drawFrame }),
+      providerName: "scripted",
+      generators: imageGenerators,
+      runsDir: w.runsDir,
+      candidates: 1,
+    });
+    assert.equal(call, calls);
+    const reasons = run.candidates[0]?.reasons ?? run.rejections?.[0]?.reasons ?? [];
+    const fit = reasons.find((r) => r.check === "pixel-fit")!;
+    assert.equal(fit.passed, passed, fit.reason);
+    if (!passed) assert.ok(fit.reason.includes("24 px"), fit.reason);
+  }
+});
