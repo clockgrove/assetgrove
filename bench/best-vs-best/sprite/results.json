@@ -4121,281 +4121,161 @@
   "headToHead": [
     {
       "subject": "a stone lantern",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a stone lantern, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     },
     {
       "subject": "a small green shrub",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a small green shrub, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003824
     },
     {
       "subject": "a round clay pot",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a round clay pot, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000382
     },
     {
       "subject": "a red mushroom",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a red mushroom, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     },
     {
       "subject": "an apple",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of an apple, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003812
     },
     {
       "subject": "a wooden barrel",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a wooden barrel, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     },
     {
       "subject": "a treasure chest",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a treasure chest, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00003816
     },
     {
       "subject": "a grey cat sitting",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a grey cat sitting, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000382
     },
     {
       "subject": "a yellow chick",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a yellow chick, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     },
     {
       "subject": "a wooden signpost",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a wooden signpost, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000382
     },
     {
       "subject": "a garden gnome hat on a post",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a garden gnome hat on a post, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003832
     },
     {
       "subject": "a blue potion bottle",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a blue potion bottle, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000382
     },
     {
       "subject": "a leafy tree",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a leafy tree, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000382
     },
     {
       "subject": "a brass key",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a brass key, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00003816
     },
     {
       "subject": "a loaf of bread",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a loaf of bread, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.0000382
     },
     {
       "subject": "a watering can",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a watering can, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     },
     {
       "subject": "a snail",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a snail, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     },
     {
       "subject": "a campfire",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a campfire, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003836
     },
     {
       "subject": "a wooden chair",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a wooden chair, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00003816
     },
     {
       "subject": "a lit candle",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a pixel art game sprite of a lit candle, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00003816
     }

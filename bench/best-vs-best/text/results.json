@@ -2023,286 +2023,164 @@
   "headToHead": [
     {
       "subject": "exit#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a glowing green emergency exit sign as a game prop, reading exactly \"EXIT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00012244
     },
     {
       "subject": "bakery#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a painted wooden shop sign hanging from an iron bracket as a game prop, reading exactly \"FRESH BREAD\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00012272
     },
     {
       "subject": "inn#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a carved wooden inn sign as a game prop, reading exactly \"The Sleepy Fox Inn\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00012256
     },
     {
       "subject": "exit#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a glowing green emergency exit sign as a game prop, reading exactly \"EXIT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00012244
     },
     {
       "subject": "inn#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a carved wooden inn sign as a game prop, reading exactly \"The Sleepy Fox Inn\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00012256
     },
     {
       "subject": "bakery#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a painted wooden shop sign hanging from an iron bracket as a game prop, reading exactly \"FRESH BREAD\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00012272
     },
     {
       "subject": "danger#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a red and white warning sign on a post in the snow as a game prop, reading exactly \"DANGER: THIN ICE\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012288
     },
     {
       "subject": "danger#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a red and white warning sign on a post in the snow as a game prop, reading exactly \"DANGER: THIN ICE\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012288
     },
     {
       "subject": "potion#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a parchment price label tied to a potion bottle as a game prop, reading exactly \"Healing Potion 25g\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.0001228
     },
     {
       "subject": "potion#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a parchment price label tied to a potion bottle as a game prop, reading exactly \"Healing Potion 25g\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.0001228
     },
     {
       "subject": "mine#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a weathered plank sign nailed above a mine entrance as a game prop, reading exactly \"Old Mine Shaft 2\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00012276
     },
     {
       "subject": "mine#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a weathered plank sign nailed above a mine entrance as a game prop, reading exactly \"Old Mine Shaft 2\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012276
     },
     {
       "subject": "market#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a chalkboard sandwich sign on a cobbled street as a game prop, reading exactly \"Market Day Saturday\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00012268
     },
     {
       "subject": "market#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a chalkboard sandwich sign on a cobbled street as a game prop, reading exactly \"Market Day Saturday\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00012268
     },
     {
       "subject": "ferry#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a blue enamel timetable sign at a wooden pier as a game prop, reading exactly \"FERRY 10 AM\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "default",
-        "nb3"
-      ],
+      "orders": ["default", "nb3"],
       "winner": "tie",
       "costUsd": 0.00012276
     },
     {
       "subject": "keep#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a crooked hand-painted board on a fence as a game prop, reading exactly \"KEEP OUT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012264
     },
     {
       "subject": "keep#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a crooked hand-painted board on a fence as a game prop, reading exactly \"KEEP OUT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012264
     },
     {
       "subject": "ferry#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a blue enamel timetable sign at a wooden pier as a game prop, reading exactly \"FERRY 10 AM\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012276
     },
     {
       "subject": "library#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small brass plaque on a library wall as a game prop, reading exactly \"Quiet Please\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00012256
     },
     {
       "subject": "library#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small brass plaque on a library wall as a game prop, reading exactly \"Quiet Please\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00012256
     }
   ],
-  "notes": [
-    "Head-to-head: the judge is given each sign's own ask, its exact words included."
-  ]
+  "notes": ["Head-to-head: the judge is given each sign's own ask, its exact words included."]
 }
