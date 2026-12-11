@@ -152,3 +152,32 @@ test("stage-source reads a #use=local source and records it local, by sha256", a
     },
   ]);
 });
+
+test("bible anchor add keeps #use=local on the anchor, and look segment and bible swatch read a local image as usual", async () => {
+  const w = await syntheticWorld();
+  const bible = await syntheticBibleMd(w);
+  const image = join(w.dir, "key-pose.png");
+  const add = await cli([
+    ...["bible", "anchor", "add", "--bible", bible, "--image", `${image}#use=local`],
+    ...["--role", "positive", "--license", "CC-BY-4.0", "--json"],
+  ]);
+  assert.equal(add.code, 0, add.stdout + add.stderr);
+  const added = JSON.parse(add.stdout).anchor;
+  assert.equal(added.use, "local");
+  const listed = (await loadBible(bible)).data.anchors.positive.find((a) => a.path === added.path);
+  assert.equal(listed?.use, "local");
+  const out = join(w.dir, "mask.png");
+  const seg = await cli([
+    "look",
+    "segment",
+    "--image",
+    `${image}#use=local`,
+    "--out",
+    out,
+    "--json",
+  ]);
+  assert.equal(seg.code, 0, seg.stdout + seg.stderr);
+  const swatch = join(w.dir, "swatch.png");
+  const sw = await cli(["bible", "swatch", "--bible", bible, "--out", swatch, "--json"]);
+  assert.equal(sw.code, 0, sw.stdout + sw.stderr);
+});

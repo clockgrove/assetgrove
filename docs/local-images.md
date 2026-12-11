@@ -20,7 +20,7 @@ anchors:
 
 Every command sees the marks of its project's own bible (`.assetgrove/art-direction/BIBLE.md` of `--target`, else of the working directory's project), whether or not it is given that bible, and of any other bible it loads. A `styleReferences` entry naming a library asset marks that asset's file too.
 
-A source image on the command line takes the suffix `#use=local`, alone or joined with `&` to a region or mask: `--sheet scan.png#use=local`, `--photo shot.jpg#xywh=10,10,200,200&use=local`.
+A source image on the command line takes the suffix `#use=local`, alone or joined with `&` to a region or mask: `--sheet scan.png#use=local`, `--photo shot.jpg#xywh=10,10,200,200&use=local`. `bible anchor add --image print.jpg#use=local` lists the anchor with `use: local`.
 
 ## What happens
 
@@ -48,6 +48,6 @@ A local image that the request would not send does not stop it: a still of anoth
 
 With a hosted embedder (`search.embedder: "route"`), `search index` and `find` leave local images out of what they embed and list each in the result's `leftOut`; `find --like` refuses a local file.
 
-Commands that only read an image keep working on it: `bible describe`, and the local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
+Commands that only read an image keep working on it: `bible describe`, `bible swatch`, `look segment` and the other local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
 
 As a last guard, the call layer refuses any local image a plan step did not declare, before that call is reserved.

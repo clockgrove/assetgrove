@@ -133,7 +133,7 @@ function dropAnchors(doc: ReturnType<typeof parseDocument>, matches: (path: unkn
 
 export interface AnchorAddOptions {
   biblePath: string;
-  /** The image, optionally with a region (`<file>#xywh=...`, src/image/region.ts). */
+  /** The image, optionally with a region or `use=local` (`<file>#xywh=...`, src/image/region.ts). */
   image: string;
   role: string;
   subject?: string;
@@ -203,6 +203,8 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     ...(look !== undefined && { look }),
     ...(view !== undefined && { view }),
     ...(license !== undefined && data.referenceLicense !== undefined && { license }),
+    // `#use=local` on --image (or a mark the bible already holds) stays on the entry (#939).
+    ...(image.local !== undefined && { use: "local" as const }),
   };
   const listed = [...data.anchors.positive, ...data.anchors.negative].filter(
     (a) => a.path === path,
