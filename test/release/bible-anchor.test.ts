@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { describeBible, loadBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { readSourceImage } from "../../src/image/region.ts";
-import { paletteSwatch } from "../../src/request.ts";
+import { paletteSwatch, sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -69,25 +69,34 @@ test("bible anchor add copies a region and lists it, again changes nothing, remo
   });
   const cropped = await readSourceImage(`${image}#xywh=0,0,16,8`, "--image");
   assert.deepEqual(new Uint8Array(await readFile(join(w.bibleDir, entry.path))), cropped.bytes);
+  assert.equal(added.source, `${image}#xywh=0,0,16,8`);
+  assert.deepEqual(added.region, { x: 0, y: 0, w: 16, h: 8 });
+  assert.deepEqual([added.width, added.height, added.mediaType], [16, 8, "image/png"]);
+  assert.equal(added.bytes, cropped.bytes.length);
+  assert.equal(added.sha256, sha256(cropped.bytes));
+  assert.deepEqual(added.anchors.at(-1), { path: entry.path, role: "positive" });
+  assert.equal(added.anchors.length, before.data.anchors.positive.length + 1);
+  assert.deepEqual(added.undo.mcp, {
+    tool: "bible",
+    arguments: { action: "anchor-remove", bible, path: entry.path },
+  });
 
   const text = await readFile(bible, "utf8");
   const again = await cli([...args, ...fields, "--license", "CC-BY-4.0", "--json"]);
   assert.equal(again.code, 0, again.stdout);
   assert.equal(doc(again.stdout).changed, false);
+  assert.equal(doc(again.stdout).undo, null);
   assert.equal(await readFile(bible, "utf8"), text);
 
-  const removed = await cli([
-    "bible",
-    "anchor",
-    "remove",
-    "--bible",
-    bible,
-    "--path",
-    entry.path,
-    "--json",
-  ]);
+  // The undo command, split back into its words, is the remove that unlists the anchor.
+  const [program, ...words] = added.undo.command.split(" ") as string[];
+  assert.equal(program, "assetgrove");
+  const removed = await cli(words.map((word) => word.replace(/^'(.*)'$/, "$1")));
   assert.equal(removed.code, 0, removed.stdout);
-  assert.equal(doc(removed.stdout).lookChanged, true);
+  const out = doc(removed.stdout);
+  assert.equal(out.lookChanged, true);
+  assert.deepEqual([out.path, out.role, out.fileKept], [entry.path, "positive", true]);
+  assert.deepEqual(out.anchors, added.anchors.slice(0, -1));
   const final = await describeBible(bible);
   assert.deepEqual(final.anchors, before.data.anchors);
   assert.equal(final.version, before.data.version);
@@ -101,6 +110,7 @@ test("bible anchor add refuses each bad field with invalid_input naming it and w
     ["image", ["--image", join(w.dir, "missing.png")]],
     ["image", ["--image", bible]],
     ["view", ["--view", "top"]],
+    ["role", ["--role", "neutral"]],
     ["subject", ["--subject", "nobody"]],
     ["look", ["--look", "day"]],
     ["license", ["--license", "Bogus-1.0"]],
@@ -116,26 +126,47 @@ test("bible anchor add refuses each bad field with invalid_input naming it and w
     const out = doc(r.stdout);
     assert.equal(out.error.code, "invalid_input");
     assert.equal(out.field, field, extra.join(" "));
+    if (field === "role") assert.deepEqual(out.allowed, ["positive", "negative"]);
+    if (field === "view") assert.ok(out.allowed.includes("three-quarter"));
     assert.equal(await readFile(bible, "utf8"), text);
     assert.equal(existsSync(join(w.bibleDir, "anchors")), false);
+  }
+  for (const role of [[], ["--role", ""]]) {
+    const r = await cli([
+      "bible",
+      "anchor",
+      "add",
+      "--bible",
+      bible,
+      "--image",
+      image,
+      ...role,
+      "--json",
+    ]);
+    assert.equal(r.code, 2, r.stdout);
+    const out = doc(r.stdout);
+    assert.equal(out.error.code, "invalid_input");
+    assert.equal(out.field, "role");
+    assert.deepEqual(out.allowed, ["positive", "negative"]);
+    assert.equal(await readFile(bible, "utf8"), text);
   }
 });
 
 test("the bible tool's anchor-add and anchor-remove actions edit the anchors", async () => {
-  const { w, bible, image } = await world();
+  const { bible, image } = await world();
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
   const add = await client.callTool({
     name: "bible",
     arguments: { action: "anchor-add", bible, image, role: "negative", license: "LicenseRef-mine" },
   });
-  const added = add.structuredContent as { ok: boolean; anchor: { path: string } };
+  // biome-ignore lint/suspicious/noExplicitAny: the tool's result document
+  const added = add.structuredContent as any;
   assert.equal(added.ok, true, JSON.stringify(added));
   assert.equal((await describeBible(bible)).anchors.negative.at(-1)!.path, added.anchor.path);
-  const remove = await client.callTool({
-    name: "bible",
-    arguments: { action: "anchor-remove", bible, path: join(w.bibleDir, added.anchor.path) },
-  });
+  assert.deepEqual([added.source, added.region], [image, null]);
+  assert.equal(added.sha256, sha256(new Uint8Array(await readFile(image))));
+  const remove = await client.callTool({ name: "bible", arguments: added.undo.mcp.arguments });
   assert.equal((remove.structuredContent as { ok: boolean }).ok, true);
   assert.deepEqual((await describeBible(bible)).anchors.negative, []);
   await client.close();
@@ -189,4 +220,27 @@ test("bible anchor remove finds the anchor by real path when --bible goes throug
   ]);
   assert.equal(removed.code, 0, removed.stdout + removed.stderr);
   assert.deepEqual((await describeBible(bible)).anchors.negative, []);
+});
+
+test("bible preview names the allowed values of a refused style preset and look value", async () => {
+  const { w } = await world();
+  const look = join(w.dir, "look.json");
+  await writeFile(look, JSON.stringify({ axes: { shading: "glossy" } }));
+  const preset = await cli(["bible", "preview", "--look", look, "--style-preset", "x", "--json"]);
+  assert.equal(doc(preset.stdout).field, "stylePreset");
+  assert.ok(doc(preset.stdout).allowed.includes("cozy-storybook"));
+  const args = [
+    "bible",
+    "preview",
+    "--look",
+    look,
+    "--style-preset",
+    "flat-cartoon-kids",
+    "--json",
+  ];
+  const value = doc((await cli(args)).stdout);
+  assert.deepEqual(
+    [value.field, value.allowed],
+    ["axes.shading", ["soft", "cel-2-3-tone", "flat"]],
+  );
 });

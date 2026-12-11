@@ -28,4 +28,4 @@ Use this when the look comes from a reference image: a painting, a poster, a sca
    assetgrove bible anchor add --bible BIBLE.md --image ref.png#xywh=<x>,<y>,<w>,<h> --role positive --license <id> --json
    ```
 
-   It copies the image into the bible's folder and lists it; `bible anchor remove --bible BIBLE.md --path <path>` unlists one and keeps the file. Neither bumps `version`: bump it yourself when the look changed.
+   It copies the image into the bible's folder and lists it. Its JSON says what it took and wrote: `source` (the `--image` value), `region` (`{x, y, w, h}`, null without `#xywh=`), the copy's `width`, `height`, `mediaType`, `bytes` and `sha256`, and `anchors`, the bible's anchors after the change. Show the person the anchor from these; there is no need to read the bible back. `undo.command` is the exact `bible anchor remove` that takes it out again (`undo.mcp` gives the `bible` tool's arguments); it unlists the anchor and keeps the file, returning `path`, `role`, `fileKept` and `anchors`. Neither bumps `version`: bump it yourself when the look changed. A refused option names `field`, and `allowed` when it takes one of a fixed set.

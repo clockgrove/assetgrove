@@ -9,11 +9,14 @@ import { InputError } from "./errors.ts";
 /** A refused look value; `field` is its dotted path in the look file. */
 export class LookError extends InputError {
   readonly field: string;
+  /** The values `field` takes, when it takes one of a fixed set. */
+  readonly allowed: readonly string[] | undefined;
 
-  constructor(field: string, problem: string) {
+  constructor(field: string, problem: string, allowed?: readonly string[]) {
     super(problem.startsWith(`${field} `) ? problem : `${field}: ${problem}`);
     this.name = "LookError";
     this.field = field;
+    this.allowed = allowed;
   }
 }
 
@@ -42,6 +45,7 @@ function obj(value: unknown, field: string, allowed: readonly string[]): Obj {
       throw new LookError(
         field === "look" ? key : `${field}.${key}`,
         `unknown key; use ${allowed.join(", ")}`,
+        allowed,
       );
   return value as Obj;
 }
@@ -54,7 +58,7 @@ function text(value: unknown, field: string): string {
 
 function oneOf(value: unknown, field: string, values: readonly string[]): string {
   if (typeof value !== "string" || !values.includes(value))
-    throw new LookError(field, `must be one of ${values.join(", ")}`);
+    throw new LookError(field, `must be one of ${values.join(", ")}`, values);
   return value;
 }
 
@@ -89,12 +93,12 @@ function colour(value: unknown, field: string, inherited: unknown, withRole = fa
   ]);
   if (token["$extensions"] !== undefined) role(token["$extensions"], field);
   if ((token["$type"] ?? inherited) !== "color")
-    throw new LookError(field, '$type must be "color"');
+    throw new LookError(field, '$type must be "color"', ["color"]);
   const literal = token["$value"];
   if (typeof literal !== "object" || literal === null || Array.isArray(literal))
     throw new LookError(field, "must be a literal sRGB colour, not an alias");
   const v = obj(literal, `${field}.$value`, ["colorSpace", "components", "alpha", "hex"]);
-  if (v["colorSpace"] !== "srgb") throw new LookError(field, 'colorSpace must be "srgb"');
+  if (v["colorSpace"] !== "srgb") throw new LookError(field, 'colorSpace must be "srgb"', ["srgb"]);
   const parts = v["components"];
   if (!Array.isArray(parts) || parts.length !== 3)
     throw new LookError(field, "components must be three numbers from 0 to 1");
@@ -118,7 +122,7 @@ function colour(value: unknown, field: string, inherited: unknown, withRole = fa
 function numberToken(value: unknown, field: string): { $type: "number"; $value: number } {
   const token = obj(value, field, ["$type", "$value", "$description"]);
   if (token["$type"] !== undefined && token["$type"] !== "number")
-    throw new LookError(field, '$type must be "number"');
+    throw new LookError(field, '$type must be "number"', ["number"]);
   return { ...token, $type: "number", $value: unit(token["$value"], field) };
 }
 
@@ -139,7 +143,7 @@ function bounds(tokens: Obj, name: "valueRange" | "saturation", target: Obj): vo
 function palette(value: unknown): void {
   const group = obj(value, "tokens.palette", Object.keys((value as Obj) ?? {}));
   if (group["$type"] !== undefined && group["$type"] !== "color")
-    throw new LookError("tokens.palette", '$type must be "color"');
+    throw new LookError("tokens.palette", '$type must be "color"', ["color"]);
   const names = Object.keys(group).filter((name) => !name.startsWith("$"));
   if (names.length === 0) throw new LookError("tokens.palette", "must hold at least one colour");
   for (const name of names) {

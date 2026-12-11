@@ -2,6 +2,7 @@ import { BIBLE_PRESETS } from "../bible.ts";
 import {
   addBibleAnchor,
   BibleFieldError,
+  ROLES,
   removeBibleAnchor,
   writeBibleSwatch,
 } from "../bible-edit.ts";
@@ -30,12 +31,20 @@ interface BibleArgs {
 
 const ACTIONS = ["describe", "preset", "preview", "swatch", "anchor-add", "anchor-remove"];
 
-function need(args: BibleArgs, key: keyof BibleArgs): string {
+function need(args: BibleArgs, key: keyof BibleArgs, allowed?: readonly string[]): string {
   const value = args[key];
   if (typeof value !== "string" || value.trim() === "")
-    throw new BibleFieldError(key, `bible ${args.action} needs --${key}`);
+    throw new BibleFieldError(key, `bible ${args.action} needs --${key}`, {
+      ...(allowed !== undefined && { allowed }),
+    });
   return value;
 }
+
+/** A refused field, with the values it takes when they are a fixed set. */
+const refused = (error: BibleFieldError | LookError) => ({
+  field: error.field,
+  ...(error.allowed !== undefined && { allowed: error.allowed }),
+});
 
 const PRESET_IDS = Object.keys(BIBLE_PRESETS).join(", ");
 
@@ -128,10 +137,12 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       );
     if (action === "preview") {
       if (!args.look) throw new InputError("bible preview requires --look");
-      if (!args.stylePreset) throw new InputError("bible preview requires --style-preset");
-      if (!Object.hasOwn(BIBLE_PRESETS, args.stylePreset)) {
-        const message = `unknown style preset ${args.stylePreset}; use one of ${PRESET_IDS}`;
-        return refusal("invalid_input", message, { field: "stylePreset" }, message);
+      if (!args.stylePreset || !Object.hasOwn(BIBLE_PRESETS, args.stylePreset)) {
+        const message = args.stylePreset
+          ? `unknown style preset ${args.stylePreset}; use one of ${PRESET_IDS}`
+          : `bible preview requires --style-preset; use one of ${PRESET_IDS}`;
+        const fields = { field: "stylePreset", allowed: Object.keys(BIBLE_PRESETS) };
+        return refusal("invalid_input", message, fields, message);
       }
       try {
         const preview = await previewBible({
@@ -142,7 +153,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         return { exitCode: 0, fields: { ...preview }, human: preview.bible.replace(/\n$/, "") };
       } catch (error) {
         if (!(error instanceof LookError)) throw error;
-        return refusal("invalid_input", error.message, { field: error.field }, error.message);
+        return refusal("invalid_input", error.message, refused(error), error.message);
       }
     }
     if (action === "describe" || action === "preset") {
@@ -172,7 +183,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
           ? await addBibleAnchor({
               biblePath: need(args, "bible"),
               image: need(args, "image"),
-              role: need(args, "role"),
+              role: need(args, "role", ROLES),
               ...(args.subject !== undefined && { subject: args.subject }),
               ...(args.look !== undefined && { look: args.look }),
               ...(args.view !== undefined && { view: args.view }),
@@ -186,7 +197,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       return { exitCode: 0, fields: { ...result }, human: `${what}\n${result.notice}` };
     } catch (error) {
       if (error instanceof BibleFieldError)
-        return refusal("invalid_input", error.message, { field: error.field }, error.message);
+        return refusal("invalid_input", error.message, refused(error), error.message);
       throw error;
     }
   },

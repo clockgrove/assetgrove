@@ -19,7 +19,8 @@ import {
   type BibleDocument,
 } from "./bible.ts";
 import { InputError } from "./errors.ts";
-import { loadSourceReference } from "./image/region.ts";
+import { loadSourceReference, regionBox } from "./image/region.ts";
+import { imageSize } from "./model3d/scene.ts";
 import { REFERENCE_VIEWS } from "./model3d/views.ts";
 import { paletteSwatch, sha256 } from "./request.ts";
 import type { BibleReference } from "./types.ts";
@@ -27,15 +28,23 @@ import type { BibleReference } from "./types.ts";
 /** A refused value of a bible command; `field` names the option (`image`, `view`, `license`...). */
 export class BibleFieldError extends InputError {
   readonly field: string;
+  /** The values `field` takes, when it takes one of a fixed set. */
+  readonly allowed: readonly string[] | undefined;
 
-  constructor(field: string, message: string, options?: ErrorOptions) {
+  constructor(
+    field: string,
+    message: string,
+    options?: ErrorOptions & { allowed?: readonly string[] },
+  ) {
     super(message, options);
     this.name = "BibleFieldError";
     this.field = field;
+    this.allowed = options?.allowed;
   }
 }
 
-const ROLES = ["positive", "negative"] as const;
+/** The roles an anchor takes. */
+export const ROLES = ["positive", "negative"] as const;
 type AnchorRole = (typeof ROLES)[number];
 
 async function load(biblePath: string): Promise<BibleDocument> {
@@ -46,6 +55,25 @@ async function load(biblePath: string): Promise<BibleDocument> {
       throw new BibleFieldError("bible", error.message, { cause: error });
     throw error;
   }
+}
+
+/** Every anchor of the bible at `path`, positive then negative, as its path and role. */
+async function anchorList(path: string) {
+  const { anchors } = (await loadBible(path)).data;
+  return ROLES.flatMap((role) => anchors[role].map((a) => ({ path: a.path, role })));
+}
+
+/** `value` as one POSIX shell word. */
+const shellWord = (value: string) =>
+  /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+
+/** The `bible anchor remove` that unlists `path`, as a command line and as the bible tool's arguments. */
+function removeCommand(biblePath: string, path: string) {
+  const args = ["bible", "anchor", "remove", "--bible", biblePath, "--path", path, "--json"];
+  return {
+    command: ["assetgrove", ...args].map(shellWord).join(" "),
+    mcp: { tool: "bible", arguments: { action: "anchor-remove", bible: biblePath, path } },
+  };
 }
 
 /** What an anchor command says about the look and `version`. */
@@ -151,7 +179,9 @@ export interface AnchorAddOptions {
  */
 export async function addBibleAnchor(options: AnchorAddOptions) {
   if (!(ROLES as readonly string[]).includes(options.role))
-    throw new BibleFieldError("role", `role must be positive or negative, got "${options.role}"`);
+    throw new BibleFieldError("role", `role must be positive or negative, got "${options.role}"`, {
+      allowed: ROLES,
+    });
   const role = options.role as AnchorRole;
   const document = await load(options.biblePath);
   const data = document.data;
@@ -164,13 +194,17 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     throw new BibleFieldError(
       "subject",
       `subject "${subject}" is not defined in the bible's subjects or identities`,
+      { allowed: [...Object.keys(data.subjects ?? {}), ...Object.keys(data.identities)] },
     );
   if (look !== undefined && !Object.hasOwn(data.looks ?? {}, look))
-    throw new BibleFieldError("look", `look "${look}" is not defined in the bible's looks`);
+    throw new BibleFieldError("look", `look "${look}" is not defined in the bible's looks`, {
+      allowed: Object.keys(data.looks ?? {}),
+    });
   if (view !== undefined && !Object.hasOwn(REFERENCE_VIEWS, view))
     throw new BibleFieldError(
       "view",
       `view "${view}" is not one of ${Object.keys(REFERENCE_VIEWS).join(", ")}`,
+      { allowed: Object.keys(REFERENCE_VIEWS) },
     );
   if (license !== undefined && !isLicenseId(license))
     throw new BibleFieldError(
@@ -217,12 +251,32 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     effective(listed[0]!) === effective(entry);
   const fileThere =
     existsSync(target) && sha256(new Uint8Array(await readFile(target))) === image.sha256;
+  const size = imageSize(image.bytes);
+  let region = null;
+  if (image.region?.selector !== undefined) {
+    const original = imageSize(new Uint8Array(await readFile(resolve(cwd, image.path))));
+    const box = original && regionBox(image.region.selector, original.width, original.height);
+    if (box) region = { x: box.x, y: box.y, w: box.width, h: box.height };
+  }
+  /** What was taken, the file the anchor lists, and the bible's anchors after `changed`. */
+  const facts = async (changed: boolean) => ({
+    source: options.image,
+    region,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+    mediaType: image.mediaType,
+    bytes: image.bytes.length,
+    sha256: image.sha256,
+    undo: changed ? removeCommand(document.path, path) : null,
+    anchors: await anchorList(document.path),
+  });
   if (same && fileThere)
     return {
       bible: document.path,
       anchor: entry,
       image: target,
       copied: false,
+      ...(await facts(false)),
       ...lookNotice(document, false),
     };
   const source = await readFile(document.path, "utf8");
@@ -243,6 +297,7 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     anchor: entry,
     image: target,
     copied: !fileThere,
+    ...(await facts(true)),
     ...(data.referenceLicense === undefined && { referenceLicense: license }),
     ...lookNotice(document, true),
   };
@@ -281,10 +336,15 @@ export async function removeBibleAnchor(options: {
   const source = await readFile(document.path, "utf8");
   const text = edit(document, source, "path", (doc) => dropAnchors(doc, matches));
   await writeFile(document.path, text);
+  const kept = removed.map((a) => resolve(document.dir, a.path));
   return {
     bible: document.path,
+    path: removed[0]!.path,
+    role: positive.includes(removed[0]!) ? "positive" : "negative",
+    fileKept: existsSync(kept[0]!),
+    anchors: await anchorList(document.path),
     removed,
-    kept: removed.map((a) => resolve(document.dir, a.path)),
+    kept,
     ...lookNotice(document, true),
   };
 }

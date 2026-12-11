@@ -57,7 +57,7 @@ bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|ne
 bible anchor remove --bible <BIBLE.md> --path <path>
 ```
 
-`describe` validates and prints a bible, with `warnings` for non-`accent` palette colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors and locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible and lists it; `anchor remove` unlists one, keeping the file (actions `anchor-add`, `anchor-remove`). Neither bumps `version`. Local. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
 
@@ -81,7 +81,7 @@ Changes nothing.
 
 - `path`: the settings file, whether it exists, and the config and state directories.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
-- `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). With a refused environment variable, it lists it and reads no provider.
+- `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). A refused environment variable is listed; no provider is read.
 
 MCP tool: `settings`, argument `action`.
 
@@ -94,7 +94,7 @@ settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [-
 Proposes a change only a person's confirmation writes: caps, a provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` (checked blob ids) and `extensions` packages.
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
-- `--limit-kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` is written only with `acceptUnlimited`; otherwise the result lists it under `notWritten`.
+- `--limit-kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` needs `acceptUnlimited`, else it goes under `notWritten`.
 - An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
 - An unknown provider, hold id or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
@@ -159,7 +159,7 @@ Compiles a reviewable generation plan (`assetgrove-plan/1`) into `--out`. Never 
 
 - The compiler model writes the prompt and negatives in one call, recorded in the run's `compiler.json`. Without a provider, a marked template fallback is recorded.
 - `--run-options` holds only `candidates`, `seed`, `strictness`, `exploration` and `capUsd` (exit 2 otherwise).
-- The forecast covers every call the later `apply` makes too.
+- The forecast covers the later `apply`'s calls too.
 
 Show the person the plan's prompts, clamps and forecast.
 
@@ -289,7 +289,7 @@ MCP tool: `request_change`, arguments `address`, `region`, `keepRest`, `candidat
 import --sheet <sheet.png> --profile <profile.json> --asset <id> --tool <name> [--origin <origin.json>] [--spec <spec.json>] [--bible <BIBLE.md>] [--subject <name>] [--hints idle,walk-right,...] [--frames <count>] [--grid <columns>] [--components] [--max-halo <fraction>] [--no-propose] [--propose-labels] [--cap <usd>] [--work-item <label>] [--imports .assetgrove/imports] [--digital-source-type <IPTC code or URI>] [--provider-script <module>] [--lock-bible <BIBLE.md>] [--identity-mode <off|shadow|enforce>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Slices a contact sheet from any tool into frames under `--imports` and removes the background to the profile's style. A vision model proposes animation families in `<import>/grouping.json`, status `proposed`. The person confirms or edits them, and `write-families` writes them.
+Slices a contact sheet from any tool into frames under `--imports` and removes the background to the profile's style. A vision model proposes animation families in `<import>/grouping.json`, status `proposed`. A person confirms or edits them; `write-families` writes them.
 
 - `--no-propose` skips the grouping call.
 - `--frames` refuses a sheet not slicing into exactly that many figures (exit 2).
@@ -479,7 +479,7 @@ pick --run <turnaround run> [--candidate <id>] [--json]
 Writes the chosen candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Free.
 
 - **Confirmation.** Headless settings and a `pick` delegation must name `--candidate` (exit 2 without one). Otherwise a record, an MCP form or the TTY answers, or it exits 8.
-- **Validator.** It runs only with an approval of its command hash (`commands.approved` or `<configDir>/approvals/<hash>.json`), else pick asks or exits 8 before writing. A rejection exits 6.
+- **Validator.** It needs its command hash approved (`commands.approved` or `<configDir>/approvals/<hash>.json`), else pick asks or exits 8 before writing. A rejection exits 6.
 - **Licence.** An output the target's licence or a third-party origin's terms do not allow exits 7 before writing.
 - **Duplicates.** A candidate whose bytes match a tracked version exits 2 with `outcome` `decision-required` and `duplicates`. `--duplicate existing-version` (with `--existing-version`) returns that reference, `keep-separate` admits it separately, `exit` writes nothing. The first two need a person.
 - **Labels.** `--labels` confirms a generated tile sheet's labels (`c<n>-<kind>/labels.json`, maybe corrected). Only a person confirms them.
@@ -550,7 +550,7 @@ Hands off a person's edit of a picked asset's file as its next version. `--origi
 
 - Runs the free QA checks on the edit (exit 5 on failure). An audio edit must be a WAV; `notRun` names the recipe checks it skips.
 - A person confirms it as a pick; headless settings exit 8. Only a person runs it.
-- Renders the hand-off again from the asset's run, signs the file with C2PA credentials naming the original, and runs the validator under pick's rules. A failure (exit 6) records no version and puts back every file.
+- Re-renders the hand-off from the asset's run, signs the file with C2PA credentials naming the original, and runs the validator under pick's rules. A failure (exit 6) records no version and puts back every file.
 - A file equal to the current or an older version exits 2 `version_exists`.
 
 MCP tool: `library_adopt`, arguments `address`, `asset`, `original`, `target`, `profile`, `bible`.
@@ -886,7 +886,7 @@ mcp [--read-only] [--target <dir>] [--work-item <label>] [--provider-script <mod
 Serves one MCP tool per command but `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok. File paths are local to the server.
 
 - A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run goes on if the client drops; repeating the request resumes it.
-- It serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
+- Serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
 - `--read-only` serves only tools that never write, pick or spend.
 - A TLS or proxy variable the settings' `environment.allow` does not list exits 2 `settings_invalid`.
 
