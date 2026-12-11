@@ -29,6 +29,7 @@ type Doc = Record<string, any>;
 const PACK = "assetgrove-switch-pack";
 const OTHER = "assetgrove-other-pack";
 const OLD = "assetgrove-old-pack";
+const BROKEN = "assetgrove-broken-pack";
 const home = process.cwd();
 let project = "";
 
@@ -57,6 +58,11 @@ before(async () => {
   await pack(PACK, "1.2.3", 3);
   await pack(OTHER, "0.4.0", 3);
   await pack(OLD, "0.1.0", 1);
+  await pack(BROKEN, "0.2.0", 3);
+  await writeFile(
+    join(project, "node_modules", BROKEN, "index.js"),
+    "throw new Error('broken');\n",
+  );
   // Packages resolve from the current project, as a CLI run in it resolves them.
   process.chdir(project);
 });
@@ -172,6 +178,20 @@ test("an already-listed package is unchanged; an accepted form adds another and 
       .filter((n) => n.startsWith("extension")),
     ["extension"],
   );
+});
+
+test("a confirmed pack whose entry cannot load is not written", async () => {
+  useAttended();
+  const bytes = read();
+  const form: ConfirmPort = {
+    method: "elicitation",
+    confirm: async () => true,
+    edit: async () => ({}),
+  };
+  const r = await run(["settings", "change", "--extension", BROKEN], form);
+  assert.equal(r.exitCode, 2);
+  assert.equal(r.error?.code, "extension_refused");
+  assert.equal(read(), bytes);
 });
 
 test("with no settings file, a confirmed change creates it with the format line and reports its path", async () => {

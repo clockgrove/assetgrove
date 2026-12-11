@@ -15,7 +15,7 @@ import type { ConfirmRequest } from "./confirm/prompt.ts";
 import { withConfigOverride } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { ExtensionError } from "./extensions/errors.ts";
-import { proposedPack } from "./extensions/registry.ts";
+import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
 import { CORE_ADAPTERS, createProvider } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
@@ -421,8 +421,9 @@ function current(text: string): Pick<Settings, "providers" | "extensions"> & {
  * provider entries exist and which holds are acknowledged are read from the file as it is now,
  * not from `settings` (an earlier change may have written since they were loaded).
  * The result is loaded as settings from a trial file beside it, and a provider entry the change
- * creates is made by its core adapter as every run context does, before it replaces the file; a
- * change the settings or the adapter would refuse is not written (exit 2 `settings_invalid`).
+ * creates is made by its core adapter and an extension package it adds is loaded, as every run
+ * context does, before it replaces the file; a change the settings, the adapter or the extension
+ * loader would refuse is not written (exit 2).
  */
 export async function applySettingsChange(
   settings: Settings,
@@ -518,6 +519,9 @@ export async function applySettingsChange(
     const env = withConfigOverride(trial);
     const loaded = loadSettings({ env });
     if (created !== undefined) createProvider(created, loaded.providers[created]!, { env, path });
+    // A pack the person confirmed is loaded as every run context would load it, so a pack whose
+    // entry cannot load is refused here rather than written and refused by every later command.
+    if (added.length > 0) await loadExtensions({ ...loaded, path }, cwd);
   } finally {
     await rm(trial, { force: true });
   }
