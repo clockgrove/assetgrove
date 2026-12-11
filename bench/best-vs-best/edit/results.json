@@ -1764,7 +1764,7 @@
     }
   ],
   "notes": [
-    "Sources: test 1's 20 default stills (`../sprite/default-*.png`), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.",
+    "Sources: #873's test 1 default stills (`sources/default-*.png`, moved from `../sprite/` when #914 reran test 1), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.",
     "Head-to-head: the judge is shown the source sprite (image 1) before the candidates and given the edit's own asked change."
   ]
 }

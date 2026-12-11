@@ -24,10 +24,10 @@ import { createRaster, decodeImage, encodePng, opaqueBox } from "../src/image/ra
 import { resampleTo } from "../src/image/resample.ts";
 import type { AssetSpec, Reason, StyleBible, TargetProfile } from "../src/types.ts";
 import { sampleProfile } from "../src/testing/samples.ts";
-import { benchRoutes, NB3, openBench, pool, ROOT } from "./best-vs-best-lib.ts";
+import { benchRoutes, NB3, openBench, pixelBible, pool, ROOT } from "./best-vs-best-lib.ts";
 
 const DIR = process.env["PIXEL_SIZE_DIR"] ?? join(ROOT, "bench/pixel-size");
-const SPRITES = join(ROOT, "bench/best-vs-best/sprite");
+const SPRITES = join(ROOT, "bench/best-vs-best/edit/sources");
 const slug = (s: string) => s.replace(/^an? /, "").replace(/\W+/g, "-");
 const ASKED = 48;
 const BAND = [40, 56] as const;
@@ -62,61 +62,12 @@ const ARMS = [
   { id: "nano-banana-3", model: NB3, routes: benchRoutes(NB3, ["still"]) },
 ];
 
-/** A neutral 32-colour palette of our own; the profile keeps full colour, so it only guides. */
-const PALETTE = [
-  "#000000",
-  "#1a1c2c",
-  "#3b3b4f",
-  "#5d5d70",
-  "#8b8b9c",
-  "#c2c2d1",
-  "#f4f4f4",
-  "#ffffff",
-  "#5a2d1a",
-  "#8a4b2a",
-  "#b8743c",
-  "#e0a96d",
-  "#f2d5a0",
-  "#6b1e1e",
-  "#b22b2b",
-  "#e84a3a",
-  "#f08a3c",
-  "#f7c64a",
-  "#fff17a",
-  "#2e5a1e",
-  "#4c8a2e",
-  "#7cc24a",
-  "#b8e070",
-  "#1e3a5a",
-  "#2e6ab0",
-  "#4aa0e0",
-  "#8ad0f0",
-  "#4a2e6a",
-  "#8a4ab0",
-  "#d07ad0",
-  "#a0705a",
-  "#705040",
-];
-
 const profile: TargetProfile = sampleProfile({
   frames: { width: FRAME.width, height: FRAME.height, maxEdge: 256 },
   style: { rendering: "pixel" },
 });
 
-const bible: StyleBible = {
-  format: "assetgrove-style-bible/1",
-  version: "pixel-size-913",
-  referenceLicense: "NOASSERTION",
-  palette: PALETTE,
-  references: SUBJECTS.map((subject) => ({
-    path: `refs/${slug(subject)}.png`,
-    role: "subject reference",
-    subject,
-  })),
-  perspective: "perspective.png",
-  perspectiveDescription: "flat side view, the subject seen straight on",
-  notes: ["pixel art game sprite with a limited palette and a dark outline"],
-};
+const bible: StyleBible = pixelBible(SUBJECTS);
 
 interface Result {
   arm: string;
@@ -286,7 +237,7 @@ async function runOne(
 }
 
 /**
- * Each subject's reference: #873's default-arm drawing of it (`bench/best-vs-best/sprite/`), averaged
+ * Each subject's reference: #873's default-arm drawing of it (`bench/best-vs-best/edit/sources/`), averaged
  * down 32 times and smoothly enlarged 8 times, so it shows the subject's identity with no pixel grid
  * of its own to steer the art's size.
  */

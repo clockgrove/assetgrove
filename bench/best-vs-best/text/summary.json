@@ -11,11 +11,15 @@
       "passes": 20,
       "passRate": 1,
       "checks": {
+        "output-settings": 20,
         "exact-words": 20
       },
+      "reportedQuality": {
+        "none": 20
+      },
       "headToHead": {
-        "wins": 5,
-        "losses": 7,
+        "wins": 7,
+        "losses": 5,
         "ties": 8
       },
       "totalCostUsd": 1.179033,
@@ -27,19 +31,23 @@
       "model": "openai/gpt-image-2",
       "settings": "the `still` route as shipped (1024x1024)",
       "candidates": 20,
-      "passes": 19,
-      "passRate": 0.95,
+      "passes": 20,
+      "passRate": 1,
       "checks": {
-        "exact-words": 19
+        "output-settings": 20,
+        "exact-words": 20
+      },
+      "reportedQuality": {
+        "high": 20
       },
       "headToHead": {
-        "wins": 7,
-        "losses": 5,
+        "wins": 5,
+        "losses": 7,
         "ties": 8
       },
-      "totalCostUsd": 0.18226999999999996,
-      "costPerPassUsd": 0.00959315789473684,
-      "meanCallSeconds": 11.5202
+      "totalCostUsd": 4.220750000000001,
+      "costPerPassUsd": 0.21103750000000004,
+      "meanCallSeconds": 99.06375
     }
   ]
 }

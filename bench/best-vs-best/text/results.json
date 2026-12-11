@@ -3,6 +3,7 @@
   "title": "Text in the image",
   "ask": "a game prop sign or label that reads exactly the asked words, legible, with no other text",
   "checks": {
+    "output-settings": "#915's comparison of the asked output settings with what the provider reported and what came back (size or ratio and tier, quality, background, format); a candidate whose output does not match what was asked fails",
     "exact-words": "a Boolean decision on perplexity/pplx-decider-v1.2: the image reads exactly the asked words, no other words, nothing misspelt"
   },
   "judge": "perplexity/pplx-decider-v1.2",
@@ -36,13 +37,30 @@
         "references": 0,
         "costUsd": 0.055512,
         "ms": 21510,
-        "requestId": "gen_01M9FM00A584HGNDD24C2SZ51Z"
+        "requestId": "gen_01M9FM00A584HGNDD24C2SZ51Z",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
-          "detail": "probability the words are exact 1.00",
-          "value": 0.997457821499212
+          "detail": "probability the words are exact 0.99",
+          "value": 0.9880140924234686
         }
       },
       "passed": true
@@ -65,13 +83,30 @@
         "references": 0,
         "costUsd": 0.061497,
         "ms": 19195,
-        "requestId": "gen_01M9FM0FQYKHTX2JZPNXA8ABWH"
+        "requestId": "gen_01M9FM0FQYKHTX2JZPNXA8ABWH",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9978858041171538
+          "value": 0.9980320259364489
         }
       },
       "passed": true
@@ -94,13 +129,30 @@
         "references": 0,
         "costUsd": 0.055581,
         "ms": 14922,
-        "requestId": "gen_01M9FM12G86JER11Y3W9QQS7CM"
+        "requestId": "gen_01M9FM12G86JER11Y3W9QQS7CM",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9980979867030959
+          "value": 0.998833066426285
         }
       },
       "passed": true
@@ -123,13 +175,30 @@
         "references": 0,
         "costUsd": 0.056316,
         "ms": 22464,
-        "requestId": "gen_01M9FM1H2QN4EKWSKYZ7XSFGJG"
+        "requestId": "gen_01M9FM1H2QN4EKWSKYZ7XSFGJG",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9983842395091811
+          "value": 0.9989236726027458
         }
       },
       "passed": true
@@ -152,13 +221,30 @@
         "references": 0,
         "costUsd": 0.0559515,
         "ms": 19783,
-        "requestId": "gen_01M9FM2715E3NM01JRS96M751H"
+        "requestId": "gen_01M9FM2715E3NM01JRS96M751H",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 0.98",
-          "value": 0.980158796629898
+          "value": 0.9849529615896937
         }
       },
       "passed": true
@@ -181,13 +267,30 @@
         "references": 0,
         "costUsd": 0.0563115,
         "ms": 16974,
-        "requestId": "gen_01M9FM2TBSNVPPQH6EBW0GEC9N"
+        "requestId": "gen_01M9FM2TBSNVPPQH6EBW0GEC9N",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9976183576662184
+          "value": 0.9977833993696696
         }
       },
       "passed": true
@@ -210,13 +313,30 @@
         "references": 0,
         "costUsd": 0.0570255,
         "ms": 13976,
-        "requestId": "gen_01M9FM3AYVC27YB5APB9NM4TEG"
+        "requestId": "gen_01M9FM3AYVC27YB5APB9NM4TEG",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
-          "detail": "probability the words are exact 0.99",
-          "value": 0.9928442544119627
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9952993237709623
         }
       },
       "passed": true
@@ -239,13 +359,30 @@
         "references": 0,
         "costUsd": 0.060963,
         "ms": 26140,
-        "requestId": "gen_01M9FM3RJZCR34XP4JDJRWMBP0"
+        "requestId": "gen_01M9FM3RJZCR34XP4JDJRWMBP0",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9969459167834098
+          "value": 0.9974720613189345
         }
       },
       "passed": true
@@ -268,13 +405,30 @@
         "references": 0,
         "costUsd": 0.059055,
         "ms": 18555,
-        "requestId": "gen_01M9FM4J3TKTMAFF38Z1ZPYH8E"
+        "requestId": "gen_01M9FM4J3TKTMAFF38Z1ZPYH8E",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9977557827797449
+          "value": 0.998407981443471
         }
       },
       "passed": true
@@ -297,13 +451,30 @@
         "references": 0,
         "costUsd": 0.0585675,
         "ms": 16117,
-        "requestId": "gen_01M9FM548M84BWVA7VPV59BEWH"
+        "requestId": "gen_01M9FM548M84BWVA7VPV59BEWH",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.997724625229757
+          "value": 0.9987918634828232
         }
       },
       "passed": true
@@ -326,13 +497,30 @@
         "references": 0,
         "costUsd": 0.056787,
         "ms": 27209,
-        "requestId": "gen_01M9FM5KZW1N92N71M2RNXDMG0"
+        "requestId": "gen_01M9FM5KZW1N92N71M2RNXDMG0",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 0.99",
-          "value": 0.9908569656047055
+          "value": 0.9930756890418778
         }
       },
       "passed": true
@@ -355,13 +543,30 @@
         "references": 0,
         "costUsd": 0.060552,
         "ms": 18851,
-        "requestId": "gen_01M9FM6EJCZZXVB6P3F6M2MHDE"
+        "requestId": "gen_01M9FM6EJCZZXVB6P3F6M2MHDE",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9971739949743205
+          "value": 0.9981116408558501
         }
       },
       "passed": true
@@ -384,13 +589,30 @@
         "references": 0,
         "costUsd": 0.0628125,
         "ms": 20836,
-        "requestId": "gen_01M9FM70ZJ4YQYQQ4PYFMZW1VD"
+        "requestId": "gen_01M9FM70ZJ4YQYQQ4PYFMZW1VD",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9974348553269899
+          "value": 0.9982696724825229
         }
       },
       "passed": true
@@ -413,13 +635,30 @@
         "references": 0,
         "costUsd": 0.0596325,
         "ms": 25718,
-        "requestId": "gen_01M9FM7NBAM6K53ETDEFP20V1Q"
+        "requestId": "gen_01M9FM7NBAM6K53ETDEFP20V1Q",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9960397090676933
+          "value": 0.9985408582836659
         }
       },
       "passed": true
@@ -442,13 +681,30 @@
         "references": 0,
         "costUsd": 0.0607635,
         "ms": 19828,
-        "requestId": "gen_01M9FM8EERNTMR4PMQ3EJBNMDX"
+        "requestId": "gen_01M9FM8EERNTMR4PMQ3EJBNMDX",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9964843111973015
+          "value": 0.9968574343549735
         }
       },
       "passed": true
@@ -471,13 +727,30 @@
         "references": 0,
         "costUsd": 0.0602835,
         "ms": 20326,
-        "requestId": "gen_01M9FM91VC8PPK0RG4S8TX7R87"
+        "requestId": "gen_01M9FM91VC8PPK0RG4S8TX7R87",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9977452818301847
+          "value": 0.9984693510972513
         }
       },
       "passed": true
@@ -500,13 +773,30 @@
         "references": 0,
         "costUsd": 0.0616725,
         "ms": 20063,
-        "requestId": "gen_01M9FM9NRBAJA5HAM6QM8TP3CV"
+        "requestId": "gen_01M9FM9NRBAJA5HAM6QM8TP3CV",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
-          "detail": "probability the words are exact 0.99",
-          "value": 0.9943269431338713
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9951075118444829
         }
       },
       "passed": true
@@ -529,13 +819,30 @@
         "references": 0,
         "costUsd": 0.062085,
         "ms": 20925,
-        "requestId": "gen_01M9FMA9AEPBVJE535JACBGAZ5"
+        "requestId": "gen_01M9FMA9AEPBVJE535JACBGAZ5",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 0.99",
-          "value": 0.9906363945299145
+          "value": 0.9921929587171754
         }
       },
       "passed": true
@@ -558,13 +865,30 @@
         "references": 0,
         "costUsd": 0.0596685,
         "ms": 28136,
-        "requestId": "gen_01M9FMAXRC4AQ73T6QQ56S6Q58"
+        "requestId": "gen_01M9FMAXRC4AQ73T6QQ56S6Q58",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9958280799922963
+          "value": 0.9977993938037039
         }
       },
       "passed": true
@@ -587,13 +911,30 @@
         "references": 0,
         "costUsd": 0.057996,
         "ms": 17452,
-        "requestId": "gen_01M9FMBS81M1CT3KDAQMNX9146"
+        "requestId": "gen_01M9FMBS81M1CT3KDAQMNX9146",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "2K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "2048x2048",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 2K, outputFormat png; provider reported nothing; returned size 2048x2048, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9972313485545964
+          "value": 0.9985727773928883
         }
       },
       "passed": true
@@ -606,18 +947,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006205,
-        "ms": 12992,
-        "requestId": "gen_01M9FMCA9A88H5W10QV6SXFHHW"
+        "costUsd": 0.211045,
+        "ms": 97836,
+        "requestId": "gen_01M9K6Q0CGASYN6D5K1EH560PS",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9973837863480114
+          "value": 0.9981529371161343
         }
       },
       "passed": true
@@ -630,18 +1001,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006205,
-        "ms": 11022,
-        "requestId": "gen_01M9FMCQ0QNCCG9M173BAC0P0V"
+        "costUsd": 0.211045,
+        "ms": 95172,
+        "requestId": "gen_01M9K6SZWCZM80F0M0WYPEENAV",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9981963829461673
+          "value": 0.9974102809461977
         }
       },
       "passed": true
@@ -654,18 +1055,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006185,
-        "ms": 12491,
-        "requestId": "gen_01M9FMD1RRFDZ8H4399XG1E1F3"
+        "costUsd": 0.211025,
+        "ms": 96799,
+        "requestId": "gen_01M9K6WWTJE74YN317WWVM5ZMV",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9952874470575722
+          "value": 0.9986986528079003
         }
       },
       "passed": true
@@ -678,21 +1109,51 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006185,
-        "ms": 10506,
-        "requestId": "gen_01M9FMDDZ9BHEWCZMP33BQEBXZ"
-      },
-      "checks": {
-        "exact-words": {
-          "passed": false,
-          "detail": "probability the words are exact 0.02",
-          "value": 0.019490691125916518
+        "costUsd": 0.211025,
+        "ms": 97837,
+        "requestId": "gen_01M9K6ZVBPVE9AW9CZXCBV6CVP",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
         }
       },
-      "passed": false
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
+        "exact-words": {
+          "passed": true,
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9986493770625487
+        }
+      },
+      "passed": true
     },
     {
       "subject": "exit#1",
@@ -702,18 +1163,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.00617,
-        "ms": 8932,
-        "requestId": "gen_01M9FMDR82QK82TBQCWGD3F6NS"
+        "costUsd": 0.21101,
+        "ms": 94025,
+        "requestId": "gen_01M9K72TY28KNC06BRJ84BMMF2",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9976239071969633
+          "value": 0.9976575942913584
         }
       },
       "passed": true
@@ -726,18 +1217,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.00617,
-        "ms": 9644,
-        "requestId": "gen_01M9FME0YNJVKNC6NG59GMBK93"
+        "costUsd": 0.21101,
+        "ms": 91445,
+        "requestId": "gen_01M9K75PQZCENY4706G4S6SPTW",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9969766813698384
+          "value": 0.9980412993840476
         }
       },
       "passed": true
@@ -750,18 +1271,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.013515,
-        "ms": 13055,
-        "requestId": "gen_01M9FMEAC624T07BP4HCA4C814"
+        "costUsd": 0.211065,
+        "ms": 156406,
+        "requestId": "gen_01M9K7B6KGDDNA5CMSGXPJ8E6T",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
-          "detail": "probability the words are exact 0.97",
-          "value": 0.9741854378940609
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9960732505770105
         }
       },
       "passed": true
@@ -774,18 +1325,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.013515,
-        "ms": 12279,
-        "requestId": "gen_01M9FMEQ45CGPKDZ8V4ED0NQB9"
+        "costUsd": 0.211065,
+        "ms": 89750,
+        "requestId": "gen_01M9K7DYXMAPRM279CMYCRGR37",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
-          "detail": "probability the words are exact 0.99",
-          "value": 0.9913121291849359
+          "detail": "probability the words are exact 1.00",
+          "value": 0.997121235895214
         }
       },
       "passed": true
@@ -798,18 +1379,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.013495,
-        "ms": 13581,
-        "requestId": "gen_01M9FMF34XR67R5KKXGKW2JQ2N"
+        "costUsd": 0.211045,
+        "ms": 94996,
+        "requestId": "gen_01M9K7GPHKHDN8HS0NNHYXCEC3",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9979831256232892
+          "value": 0.9985190160420906
         }
       },
       "passed": true
@@ -822,18 +1433,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.013495,
-        "ms": 12667,
-        "requestId": "gen_01M9FMFGDAFNK899B25RR3ZP8Q"
+        "costUsd": 0.211045,
+        "ms": 98181,
+        "requestId": "gen_01M9K7KKACW5YYD40CC1K7YGTQ",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9962161209316852
+          "value": 0.9984832145022314
         }
       },
       "passed": true
@@ -846,18 +1487,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.0135,
-        "ms": 14315,
-        "requestId": "gen_01M9FMFWRFSJJBV0GWVPSX55WZ"
+        "costUsd": 0.21105,
+        "ms": 95952,
+        "requestId": "gen_01M9K7PK750PP3RQAGW3N3YK9E",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9976248067595385
+          "value": 0.9987354407552043
         }
       },
       "passed": true
@@ -870,18 +1541,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.0135,
-        "ms": 14444,
-        "requestId": "gen_01M9FMGARDP7DK0R90RKWWV4ZC"
+        "costUsd": 0.21105,
+        "ms": 94304,
+        "requestId": "gen_01M9K7SGXK3K18254YADA4RJM9",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9982197630296836
+          "value": 0.9987988234187604
         }
       },
       "passed": true
@@ -894,18 +1595,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.01349,
-        "ms": 12005,
-        "requestId": "gen_01M9FMGRW09SH9RV9TK1Q3AW6Z"
+        "costUsd": 0.21104,
+        "ms": 95956,
+        "requestId": "gen_01M9K7WD0R5GD5PY2Q3449S6E9",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9972578769979832
+          "value": 0.9974650092570021
         }
       },
       "passed": true
@@ -918,18 +1649,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.01349,
-        "ms": 12283,
-        "requestId": "gen_01M9FMH4K9RDH9V05BBEPRRWT7"
+        "costUsd": 0.21104,
+        "ms": 98073,
+        "requestId": "gen_01M9K7ZAQEEKEECNF3ETFF7TD3",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9958837148680987
+          "value": 0.9983188950523216
         }
       },
       "passed": true
@@ -942,18 +1703,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006205,
-        "ms": 9412,
-        "requestId": "gen_01M9FMHGJYTRR4YMR4MYAW63K6"
+        "costUsd": 0.211045,
+        "ms": 96689,
+        "requestId": "gen_01M9K82AJ538NFNDXT601KK58S",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9965781026892117
+          "value": 0.9950462753608112
         }
       },
       "passed": true
@@ -966,18 +1757,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006205,
-        "ms": 10162,
-        "requestId": "gen_01M9FMHSRWY0XN4489TJJ4ACCK"
+        "costUsd": 0.211045,
+        "ms": 94385,
+        "requestId": "gen_01M9K858YEKJ8CSX7SW80MH0P3",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9960919667216982
+          "value": 0.9983698439458886
         }
       },
       "passed": true
@@ -990,18 +1811,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006185,
-        "ms": 10642,
-        "requestId": "gen_01M9FMJ3QBFAJ1M0G0GYD76Y53"
+        "costUsd": 0.211025,
+        "ms": 99857,
+        "requestId": "gen_01M9K8853VAM2BZQXZK4DRVRZP",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9958607970017795
+          "value": 0.995483862000414
         }
       },
       "passed": true
@@ -1014,18 +1865,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006185,
-        "ms": 11933,
-        "requestId": "gen_01M9FMJE3JJY4D4NG1PB9ZB9VP"
+        "costUsd": 0.211025,
+        "ms": 105337,
+        "requestId": "gen_01M9K8B6MFAKKYCANAGRYASMHD",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
-          "detail": "probability the words are exact 0.99",
-          "value": 0.9942860633874648
+          "detail": "probability the words are exact 1.00",
+          "value": 0.9958655666333737
         }
       },
       "passed": true
@@ -1038,18 +1919,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006185,
-        "ms": 8694,
-        "requestId": "gen_01M9FMJSR57V9NEWEBNS8K4SQY"
+        "costUsd": 0.211025,
+        "ms": 94709,
+        "requestId": "gen_01M9K8EDG8AN0ZVQRKMJFHE7AP",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9959515495888156
+          "value": 0.9966798735708873
         }
       },
       "passed": true
@@ -1062,18 +1973,48 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 0,
-        "costUsd": 0.006185,
-        "ms": 9345,
-        "requestId": "gen_01M9FMK27X9DC7SFXZXKNTRZX1"
+        "costUsd": 0.211025,
+        "ms": 93566,
+        "requestId": "gen_01M9K8HA05SGXAPTS30Y56EHPD",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "exact-words": {
           "passed": true,
           "detail": "probability the words are exact 1.00",
-          "value": 0.9966031246276198
+          "value": 0.9974719903782368
         }
       },
       "passed": true
@@ -1081,44 +2022,36 @@
   ],
   "headToHead": [
     {
-      "subject": "exit#2",
-      "arms": ["nb3", "default"],
-      "ask": "a glowing green emergency exit sign as a game prop, reading exactly \"EXIT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00011488
-    },
-    {
       "subject": "exit#1",
       "arms": ["nb3", "default"],
       "ask": "a glowing green emergency exit sign as a game prop, reading exactly \"EXIT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["default", "default"],
       "winner": "default",
-      "costUsd": 0.00011488
+      "costUsd": 0.00012244
     },
     {
       "subject": "bakery#1",
       "arms": ["nb3", "default"],
       "ask": "a painted wooden shop sign hanging from an iron bracket as a game prop, reading exactly \"FRESH BREAD\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00011516
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00012272
     },
     {
       "subject": "inn#2",
       "arms": ["nb3", "default"],
       "ask": "a carved wooden inn sign as a game prop, reading exactly \"The Sleepy Fox Inn\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.000115
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00012256
     },
     {
-      "subject": "bakery#2",
+      "subject": "exit#2",
       "arms": ["nb3", "default"],
-      "ask": "a painted wooden shop sign hanging from an iron bracket as a game prop, reading exactly \"FRESH BREAD\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
+      "ask": "a glowing green emergency exit sign as a game prop, reading exactly \"EXIT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["default", "default"],
       "winner": "default",
-      "costUsd": 0.00011516
+      "costUsd": 0.00012244
     },
     {
       "subject": "inn#1",
@@ -1126,7 +2059,15 @@
       "ask": "a carved wooden inn sign as a game prop, reading exactly \"The Sleepy Fox Inn\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["default", "default"],
       "winner": "default",
-      "costUsd": 0.000115
+      "costUsd": 0.00012256
+    },
+    {
+      "subject": "bakery#2",
+      "arms": ["nb3", "default"],
+      "ask": "a painted wooden shop sign hanging from an iron bracket as a game prop, reading exactly \"FRESH BREAD\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.00012272
     },
     {
       "subject": "danger#1",
@@ -1134,23 +2075,23 @@
       "ask": "a red and white warning sign on a post in the snow as a game prop, reading exactly \"DANGER: THIN ICE\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00011532
+      "costUsd": 0.00012288
     },
     {
       "subject": "danger#2",
       "arms": ["nb3", "default"],
       "ask": "a red and white warning sign on a post in the snow as a game prop, reading exactly \"DANGER: THIN ICE\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00011532
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00012288
     },
     {
       "subject": "potion#2",
       "arms": ["nb3", "default"],
       "ask": "a parchment price label tied to a potion bottle as a game prop, reading exactly \"Healing Potion 25g\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00011524
+      "orders": ["nb3", "default"],
+      "winner": "tie",
+      "costUsd": 0.0001228
     },
     {
       "subject": "potion#1",
@@ -1158,15 +2099,7 @@
       "ask": "a parchment price label tied to a potion bottle as a game prop, reading exactly \"Healing Potion 25g\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["default", "default"],
       "winner": "default",
-      "costUsd": 0.00011524
-    },
-    {
-      "subject": "mine#1",
-      "arms": ["nb3", "default"],
-      "ask": "a weathered plank sign nailed above a mine entrance as a game prop, reading exactly \"Old Mine Shaft 2\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["default", "nb3"],
-      "winner": "tie",
-      "costUsd": 0.0001152
+      "costUsd": 0.0001228
     },
     {
       "subject": "mine#2",
@@ -1174,15 +2107,23 @@
       "ask": "a weathered plank sign nailed above a mine entrance as a game prop, reading exactly \"Old Mine Shaft 2\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["nb3", "default"],
       "winner": "tie",
-      "costUsd": 0.0001152
+      "costUsd": 0.00012276
+    },
+    {
+      "subject": "mine#1",
+      "arms": ["nb3", "default"],
+      "ask": "a weathered plank sign nailed above a mine entrance as a game prop, reading exactly \"Old Mine Shaft 2\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00012276
     },
     {
       "subject": "market#1",
       "arms": ["nb3", "default"],
       "ask": "a chalkboard sandwich sign on a cobbled street as a game prop, reading exactly \"Market Day Saturday\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00011512
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00012268
     },
     {
       "subject": "market#2",
@@ -1190,23 +2131,7 @@
       "ask": "a chalkboard sandwich sign on a cobbled street as a game prop, reading exactly \"Market Day Saturday\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["nb3", "default"],
       "winner": "tie",
-      "costUsd": 0.00011512
-    },
-    {
-      "subject": "ferry#2",
-      "arms": ["nb3", "default"],
-      "ask": "a blue enamel timetable sign at a wooden pier as a game prop, reading exactly \"FERRY 10 AM\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["default", "nb3"],
-      "winner": "tie",
-      "costUsd": 0.0001152
-    },
-    {
-      "subject": "keep#1",
-      "arms": ["nb3", "default"],
-      "ask": "a crooked hand-painted board on a fence as a game prop, reading exactly \"KEEP OUT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00011508
+      "costUsd": 0.00012268
     },
     {
       "subject": "ferry#1",
@@ -1214,7 +2139,15 @@
       "ask": "a blue enamel timetable sign at a wooden pier as a game prop, reading exactly \"FERRY 10 AM\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["default", "nb3"],
       "winner": "tie",
-      "costUsd": 0.0001152
+      "costUsd": 0.00012276
+    },
+    {
+      "subject": "keep#1",
+      "arms": ["nb3", "default"],
+      "ask": "a crooked hand-painted board on a fence as a game prop, reading exactly \"KEEP OUT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00012264
     },
     {
       "subject": "keep#2",
@@ -1222,7 +2155,15 @@
       "ask": "a crooked hand-painted board on a fence as a game prop, reading exactly \"KEEP OUT\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00011508
+      "costUsd": 0.00012264
+    },
+    {
+      "subject": "ferry#2",
+      "arms": ["nb3", "default"],
+      "ask": "a blue enamel timetable sign at a wooden pier as a game prop, reading exactly \"FERRY 10 AM\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00012276
     },
     {
       "subject": "library#1",
@@ -1230,15 +2171,15 @@
       "ask": "a small brass plaque on a library wall as a game prop, reading exactly \"Quiet Please\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
       "orders": ["nb3", "default"],
       "winner": "tie",
-      "costUsd": 0.000115
+      "costUsd": 0.00012256
     },
     {
       "subject": "library#2",
       "arms": ["nb3", "default"],
       "ask": "a small brass plaque on a library wall as a game prop, reading exactly \"Quiet Please\" (spelt and capitalised exactly so), legible, with no other words, letters or numbers",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.000115
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00012256
     }
   ],
   "notes": ["Head-to-head: the judge is given each sign's own ask, its exact words included."]

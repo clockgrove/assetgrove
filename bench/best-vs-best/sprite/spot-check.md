@@ -1,32 +1,32 @@
 # Spot check: Transparent sprite
 
-- a stone lantern: nb3 passed every check but lost to default
-  - nb3-stone-lantern.png
-  - default-stone-lantern.png
 - a wooden barrel: default passed every check but lost to nb3
   - nb3-wooden-barrel.png
   - default-wooden-barrel.png
-- a treasure chest: nb3 passed every check but lost to default
-  - nb3-treasure-chest.png
-  - default-treasure-chest.png
-- a small green shrub: nb3 passed every check but lost to default
-  - nb3-small-green-shrub.png
-  - default-small-green-shrub.png
-- a round clay pot: nb3 passed every check but lost to default
+- a round clay pot: default passed every check but lost to nb3
   - nb3-round-clay-pot.png
   - default-round-clay-pot.png
+- a stone lantern: default passed every check but lost to nb3
+  - nb3-stone-lantern.png
+  - default-stone-lantern.png
+- a leafy tree: default passed every check but lost to nb3
+  - nb3-leafy-tree.png
+  - default-leafy-tree.png
+- an apple: default passed every check but lost to nb3
+  - nb3-apple.png
+  - default-apple.png
+- a wooden chair: default passed every check but lost to nb3
+  - nb3-wooden-chair.png
+  - default-wooden-chair.png
+- a lit candle: default passed every check but lost to nb3
+  - nb3-lit-candle.png
+  - default-lit-candle.png
+- a red mushroom: default passed every check but lost to nb3
+  - default-red-mushroom.png
+  - nb3-red-mushroom.png
 - a yellow chick: default passed every check but lost to nb3
-  - nb3-yellow-chick.png
   - default-yellow-chick.png
-- a grey cat sitting: nb3 passed every check but lost to default
-  - nb3-grey-cat-sitting.png
+  - nb3-yellow-chick.png
+- a grey cat sitting: default passed every check but lost to nb3
   - default-grey-cat-sitting.png
-- a brass key: default passed every check but lost to nb3
-  - nb3-brass-key.png
-  - default-brass-key.png
-- a loaf of bread: nb3 passed every check but lost to default
-  - nb3-loaf-of-bread.png
-  - default-loaf-of-bread.png
-- a snail: nb3 passed every check but lost to default
-  - nb3-snail.png
-  - default-snail.png
+  - nb3-grey-cat-sitting.png
