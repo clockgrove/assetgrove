@@ -36,7 +36,9 @@ type P = ScriptedProvider;
 type Records = readonly CallRecord[];
 type Held = { held: number };
 const all: Only = () => true;
-export const OVERLAP_TIMEOUT = { timeout: 20_000 };
+// A hang (calls that never overlap) never ends, so this only has to outlast the slowest runner:
+// look-dev's groom-and-markings test takes ~8 s on Linux and passed 20 s on a loaded Windows one.
+export const OVERLAP_TIMEOUT = { timeout: 60_000 };
 // Holds the first `count` answered calls of `method` that `only` accepts until all are in flight,
 // then releases them last first (#879): a serial caller times out; a concurrent one does not.
 export function overlapCalls(p: ScriptedProvider, method: Method, count: number, only?: Only) {
