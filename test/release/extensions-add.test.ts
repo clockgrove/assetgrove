@@ -49,6 +49,7 @@ const registry: Record<string, Doc> = {
       "1.0.0": published(3),
       "1.1.0": published(3, ">=0.2.0", { deprecated: "broken" }),
       "2.0.0": published(3, ">=99.0.0"),
+      "1.2.0-beta.1": published(3),
     },
   },
   "@clockgrove/assetgrove-old": { versions: { "0.1.0": published(1) } },

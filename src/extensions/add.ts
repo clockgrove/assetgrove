@@ -9,11 +9,10 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import semver from "semver";
-import { ProviderError } from "../errors.ts";
+import { InputError, ProviderError } from "../errors.ts";
 import { ExtensionError } from "./errors.ts";
 import { resolvePackage } from "./registry.ts";
 import { compatibilityProblem, coreVersion } from "./version.ts";
-import { InputError } from "../errors.ts";
 
 /** Where published versions are read from. */
 export const NPM_REGISTRY = "https://registry.npmjs.org";
@@ -49,7 +48,8 @@ interface PublishedManifest {
 
 /**
  * The newest published version of `pkg` this core loads: its declared `api` is one core speaks
- * and its peer range admits core's version (deprecated versions are passed over). Exit 2 before
+ * and its peer range admits core's version (deprecated versions are passed over, and
+ * pre-releases unless core is one). Exit 2 before
  * anything is installed: `extension_unavailable` when the registry has no such package,
  * `extension_refused` when no version matches. A registry that cannot be read exits 4.
  */
@@ -81,10 +81,13 @@ export async function chooseVersion(
     );
   const body = (await res.json()) as { versions?: Record<string, PublishedManifest> };
   const core = coreVersion();
+  // A pre-release is chosen only for a pre-release core, as npm's latest tag passes them over.
+  const preview = core !== null && semver.valid(core) !== null && semver.prerelease(core) !== null;
   const matching = Object.entries(body.versions ?? {})
     .filter(
       ([version, m]) =>
         semver.valid(version) !== null &&
+        (semver.prerelease(version) === null || preview) &&
         m.deprecated === undefined &&
         compatibilityProblem(m.assetgrove?.api, m.peerDependencies, core) === undefined,
     )
