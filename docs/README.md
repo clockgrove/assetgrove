@@ -21,6 +21,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [target-profile.md](target-profile.md): spec, style bible, target profile.
 - [generation-knobs.md](generation-knobs.md): options that steer a run.
 - [style-references.md](style-references.md): your art steering new images.
+- [local-images.md](local-images.md): images read but never sent to a model.
 - [prompt-policy.md](prompt-policy.md): refused prompts.
 
 ## Make each kind of asset

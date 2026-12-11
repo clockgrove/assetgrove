@@ -91,7 +91,12 @@ export async function stageSound(
         ...parameters,
         ...("decodedBy" in decoded && { decodedBy: decoded.decodedBy, tool: decoded.tool }),
       },
-      sourceFile: { name, sha256: sha256(bytes), mediaType },
+      sourceFile: {
+        name,
+        sha256: sha256(bytes),
+        mediaType,
+        ...(input.local && { use: "local" as const }),
+      },
       steps: [metadataStep(input.digitalSourceType, [])],
     },
   };

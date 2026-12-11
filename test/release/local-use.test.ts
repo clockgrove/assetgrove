@@ -4,6 +4,7 @@
  * each local image read.
  */
 import "../fixtures/env.ts";
+import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -119,4 +120,35 @@ test("the Caller refuses a local reference before it reserves, and the read is r
       ],
     );
   });
+});
+
+test("stage-source reads a #use=local source and records it local, by sha256", async () => {
+  const w = await syntheticWorld();
+  approveProfile(w.profile, { targetDir: w.dir });
+  const profile = join(w.dir, "profile.json");
+  await writeFile(profile, JSON.stringify(w.profile));
+  const spec = join(w.dir, "still.json");
+  const frames = { width: 96, height: 96 };
+  await writeFile(spec, JSON.stringify({ kind: "still", assetId: "crate", frames }));
+  const r = await cli(
+    [
+      ...["stage-source", "--source", "key-pose.png#xywh=0,0,96,96&use=local", "--spec", spec],
+      ...["--profile", profile, "--runs", w.runsDir, "--digital-source-type", "digitalCreation"],
+      "--json",
+    ],
+    { cwd: w.dir },
+  );
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const run = JSON.parse(r.stdout);
+  const hash = await sha(join(w.dir, "key-pose.png"));
+  assert.equal(run.sourceFile.use, "local");
+  assert.equal(run.sourceFile.sha256, hash);
+  assert.deepEqual(run.localImages, [
+    {
+      path: "key-pose.png",
+      sha256: hash,
+      use: "local",
+      from: { suffix: "#use=local", option: "--source" },
+    },
+  ]);
 });

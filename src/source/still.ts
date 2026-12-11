@@ -74,6 +74,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
         sha256: input.region?.sha256 ?? sha256(bytes),
         mediaType: input.region?.mediaType ?? mediaType,
         ...regionFields(input.region),
+        ...(input.local && { use: "local" as const }),
       },
       steps: [metadataStep(input.digitalSourceType, [pixelHash(image)])],
     },

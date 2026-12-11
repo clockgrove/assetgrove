@@ -17,7 +17,7 @@ A paid command (one `estimate` takes) runs in two steps.
 
 ## Image regions
 
-`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256). A bad box or mask exits 2 `invalid_input`. A file existing as written is read whole.
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside) turn transparent. Records name region and mask; a bad one exits 2 `invalid_input`. A file existing as written is read whole. `#use=local` (or `&use=local`) keeps it from models ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
 
 ## Setup
 

@@ -628,6 +628,8 @@ export interface Provenance {
     mediaType: string;
     region?: string;
     mask?: { path: string; sha256: string };
+    /** `local` when the source was marked `#use=local` (#939): it may be read, never sent. */
+    use?: "local";
   };
   /**
    * Set beside `madeOutsideAssetgrove` when the media's mark (another tool's) says a model made it:
