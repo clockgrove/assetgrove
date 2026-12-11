@@ -66,7 +66,7 @@ export interface FindResult {
   builtFrom: BuiltFrom | undefined;
 }
 
-const assetOf = (h: Hit): string => `${h.row.tree}\0${h.row.id}`;
+export const assetOf = (h: Hit): string => `${h.row.tree}\0${h.row.id}`;
 
 /** Keeps each asset's first row, in the order given: its best view in that ranking. */
 export function bestViewPerAsset(hits: Hit[]): Hit[] {

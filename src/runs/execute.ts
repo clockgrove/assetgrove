@@ -98,7 +98,13 @@ function refused(
 
 /** The fields every executed run adds to its command's result. */
 function runFields(plan: WorkPlan, reused: boolean): Record<string, unknown> {
-  return { runId: runIdOfDir(plan.runDir), runDir: plan.runDir, digest: plan.digest, reused };
+  return {
+    runId: runIdOfDir(plan.runDir),
+    runDir: plan.runDir,
+    digest: plan.digest,
+    reused,
+    ...(plan.nearMatches !== undefined && { nearMatches: plan.nearMatches }),
+  };
 }
 
 /** Whether a request needs a spend confirmation: all but a forecast of 0 on free providers. */
@@ -121,8 +127,7 @@ export function spendShown(
     options?: Record<string, unknown>;
   },
   candidates?: number,
-  nearMatches?: readonly { address: string; rank: number; sharedText?: { title?: string } }[],
-  nearMatchSheet?: string,
+  nearMatches?: WorkPlan["nearMatches"],
 ): { summary: string; details: Record<string, unknown> } {
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
   const region = body.options?.["region"];
@@ -136,28 +141,17 @@ export function spendShown(
       (regions
         ? `${summary}; regions: ${regions.map((r, i) => `${i + 1}) ${r}`).join("; ")}`
         : summary) +
-      (nearMatches !== undefined && nearMatches.length > 0
-        ? `; existing picked assets to look at before spending (ranked closest to the request, not checked as matches): ${nearMatches
-            .map(
-              (m, n) =>
-                `${n + 1}. ${m.address}${m.sharedText?.title ? ` "${m.sharedText.title}"` : ""}`,
-            )
+      (nearMatches !== undefined && nearMatches.matches.length > 0
+        ? `; existing picked assets to look at before spending (ranked closest to the request, not checked as matches): ${nearMatches.matches
+            .map((m, n) => `${n + 1}. ${m.address}${m.title ? ` "${m.title}"` : ""}`)
             .join(", ")}` +
-          (nearMatchSheet !== undefined ? `; contact sheet: ${nearMatchSheet}` : "")
+          (nearMatches.sheet !== undefined ? `; contact sheet: ${nearMatches.sheet}` : "")
         : ""),
     details: {
       command: body.command,
       jobs: body.jobs,
       ...(candidates !== undefined && { candidates }),
-      ...(nearMatches !== undefined &&
-        nearMatches.length > 0 && {
-          nearMatches: nearMatches.map((m) => ({
-            rank: m.rank,
-            address: m.address,
-            ...(m.sharedText?.title && { title: m.sharedText.title }),
-          })),
-          ...(nearMatchSheet !== undefined && { nearMatchSheet }),
-        }),
+      ...(nearMatches !== undefined && { nearMatches }),
       ...(regions && { regions }),
       forecastUsd: body.forecastUsd,
       capUsd: body.capUsd,
@@ -182,7 +176,7 @@ export function spendRequest(command: string, round: number, plan: WorkPlan): Ki
   return {
     kind: "spend",
     id: plan.digest,
-    ...spendShown(plan.digest, body, plan.candidates, plan.nearMatches, plan.nearMatchSheet),
+    ...spendShown(plan.digest, body, plan.candidates, plan.nearMatches),
     body,
   };
 }

@@ -25,6 +25,7 @@ import type {
 import type { Embedder } from "./embedder.ts";
 import { SearchError } from "./errors.ts";
 import {
+  assetOf,
   bestViewPerAsset,
   mergeByScore,
   rankAcross,
@@ -609,10 +610,14 @@ export async function nearMatchesWith(
   const wordVec =
     !options.paid && words !== "" ? (await embedder.embedTexts([words]))[0] : undefined;
   const refVecs: Float32Array[] = [];
+  const refIndex: number[] = [];
   if (!options.paid) {
-    if (q.references.length > 0) refVecs.push(...(await embedder.embedImages(q.references)));
+    if (q.references.length > 0) {
+      refVecs.push(...(await embedder.embedImages(q.references)));
+      refVecs.forEach((_, i) => refIndex.push(i));
+    }
   } else {
-    for (const bytes of q.references) {
+    for (const [index, bytes] of q.references.entries()) {
       const sha256 = sha256Hex(bytes);
       for (const { store, tree } of searched) {
         const found = await store.query({
@@ -625,6 +630,7 @@ export async function nearMatchesWith(
         const vec = found.find((h) => h.row.imageVec)?.row.imageVec;
         if (vec) {
           refVecs.push(vec);
+          refIndex.push(index);
           break;
         }
       }
@@ -651,12 +657,33 @@ export async function nearMatchesWith(
       across({ vector: { column: "textVec", value: wordVec }, limit: pool }),
     );
   }
-  const lists: Hit[][] = [rrf(await Promise.all(wordLists))];
+  const wordRanking = rrf(await Promise.all(wordLists));
+  const lists: Hit[][] = [wordRanking];
   for (const value of refVecs) {
     lists.push(await across({ vector: { column: "imageVec", value }, limit: pool }));
   }
   const ranked = rrf(lists);
-  const hits = bestViewPerAsset(ranked).slice(0, q.limit).map(toHit);
+  // A signal ranked an asset when the asset is among that ranking's first `limit` assets: each
+  // vector query returns its whole pool whatever the distance, so being in the pool says nothing.
+  const top = (list: Hit[]): Set<string> => {
+    const assets = new Set<string>();
+    for (const h of list) {
+      if (assets.size >= q.limit) break;
+      assets.add(assetOf(h));
+    }
+    return assets;
+  };
+  const byWords = top(wordRanking);
+  const byRef = lists.slice(1).map(top);
+  const hits = bestViewPerAsset(ranked)
+    .slice(0, q.limit)
+    .map((h, i) => ({
+      ...toHit(h, i),
+      why: {
+        words: byWords.has(assetOf(h)),
+        references: byRef.flatMap((set, n) => (set.has(assetOf(h)) ? [refIndex[n] as number] : [])),
+      },
+    }));
   if (!remote) {
     return { hits, fresh: refreshed, builtFrom: (await local.store.builtFrom(local.tree)) ?? null };
   }
@@ -727,8 +754,29 @@ async function forecast(
 
 export const searchSlot: SearchSlot = { find, outliers, index, status, nearMatch, forecast };
 
-/** Core's entry: refuses on darwin-x64 before LanceDB or Transformers.js is imported. */
-export default function searchExtension(context: ExtensionContext): Extension {
-  assertSupportedPlatform();
-  return { api: context.api, name: "search", search: searchSlot, setup };
+/**
+ * Core's entry. On darwin-x64 the pack still loads, so a command that does not need search runs
+ * and the plan step can say it did not search (reason `platform`); every call of its slot and its
+ * setup refuses with `extension_unavailable`, reason `platform`, before LanceDB or Transformers.js
+ * is imported.
+ */
+export default function searchExtension(
+  context: ExtensionContext,
+  here: { platform: string; arch: string } = { platform: process.platform, arch: process.arch },
+): Extension {
+  const checked =
+    <A extends unknown[], R>(f: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      assertSupportedPlatform(here);
+      return f(...args);
+    };
+  const search: SearchSlot = {
+    find: checked(find),
+    outliers: checked(outliers),
+    index: checked(index),
+    status: checked(status),
+    nearMatch: checked(nearMatch),
+    forecast: checked(forecast),
+  };
+  return { api: context.api, name: "search", search, setup: checked(setup) };
 }

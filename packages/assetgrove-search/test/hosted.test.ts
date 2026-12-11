@@ -267,13 +267,15 @@ test("reads with a hosted embedder use stored vectors only; find with words is a
   ]);
   const unreferenced = await planStep();
   assert.equal(unreferenced.exitCode, 0, JSON.stringify(unreferenced.error));
+  const matchesOf = (o: Outcome) =>
+    (o.fields["nearMatches"] as { matches: { address: string }[] }).matches;
   assert.equal(unreferenced.fields["searchError"], undefined);
-  assert.ok(((unreferenced.fields["nearMatches"] ?? []) as unknown[]).length > 0);
+  assert.ok(matchesOf(unreferenced).length > 0);
   for (const hit of strips) {
     const outcome = await planStep(join(lib.dir, hit.path));
     assert.equal(outcome.exitCode, 0, JSON.stringify(outcome.error));
     assert.equal(outcome.fields["searchError"], undefined, hit.address);
-    const near = (outcome.fields["nearMatches"] ?? []) as { address: string }[];
+    const near = matchesOf(outcome);
     assert.equal(near[0]?.address, hit.address, "the reference's stored vector ranks it first");
   }
   assert.equal(total(), before, "no provider call from a read or a plan step");

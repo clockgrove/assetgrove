@@ -59,10 +59,11 @@ The `search` block of the developer settings ([docs/settings.md](../../docs/sett
 
 ## Near matches before paid generation
 
-With the pack loaded and `search.nearMatch` on, the plan step of `plan`, `stage`, `apply` and `generate-sheet` lists up to three picked assets in `WorkPlan.nearMatches`, with a sheet. They are ranked closest to the request: its kind, subject and brief as words, fused with image similarity to its references. The references are the spec's key pose, its subject's identity turnaround and, for `stage` and `generate-sheet`, the bible's subject references for its subject; never the style anchors.
+The plan step of `plan`, `stage`, `apply` and `generate-sheet` always says whether it searched, in `nearMatches` (described in [the command reference](skills/assetgrove-search/references/commands.md#near-matches-in-the-plan-step)). With the pack loaded and `search.nearMatch` on, it lists up to three picked assets of the spec's kind, ranked closest to the request: its kind, subject and brief as words, fused with image similarity to its references. The references are the spec's key pose, its subject's identity turnaround and, for `stage` and `generate-sheet`, the bible's subject references for its subject; never the style anchors.
 
 - Only the kind filters, and no similarity number cuts the list. The person at the spend confirmation judges whether one serves.
 - The spend form names them; the request digest leaves them out. A failed search never stops the plan.
+- With no pick of the kind, nothing loads the model.
 - With a hosted embedder nothing is embedded before the person confirms. The list then searches the index as it stands, by stored vectors and full text.
 
 ## Limits

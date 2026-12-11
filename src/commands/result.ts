@@ -9,6 +9,7 @@ import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
 import type { SpendLedger, SpendStatus } from "../spend.ts";
 import type { Failure, Outcome, WorkPlan } from "./types.ts";
+import { nearMatchLine } from "../search/near-match.ts";
 
 /**
  * The one result document of a command: its fields, then the contract fields no field shadows.
@@ -146,6 +147,14 @@ export function dryRunOutcome(
   const hits = work.promptPolicy?.hits ?? [];
   const text = [
     human,
+    ...(work.nearMatches !== undefined
+      ? [
+          nearMatchLine({
+            ...work.nearMatches,
+            ...(work.searchError !== undefined && { error: work.searchError }),
+          }),
+        ]
+      : []),
     // The plan step calls no model: a hit it did not refuse is decided when the run starts.
     ...(hits.length > 0
       ? [
