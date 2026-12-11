@@ -22,37 +22,37 @@ Checks:
 
 Candidates:
 
-| subject                      | arm     | reported quality | asked                                                             | returned                                            | art size | result |
-| ---------------------------- | ------- | ---------------- | ----------------------------------------------------------------- | --------------------------------------------------- | -------- | ------ |
-| an apple                     | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | 45x48    | pass   |
-| an apple                     | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 45x47    | pass   |
-| a round clay pot             | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a wooden barrel              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a red mushroom               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a small green shrub          | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a stone lantern              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a treasure chest             | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a blue potion bottle         | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a wooden signpost            | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a yellow chick               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a grey cat sitting           | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a garden gnome hat on a post | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a leafy tree                 | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a brass key                  | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a loaf of bread              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a watering can               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a campfire                   | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a snail                      | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a wooden chair               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a lit candle                 | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | fail:  |
-| a round clay pot             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a wooden barrel              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a red mushroom               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a small green shrub          | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a stone lantern              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a treasure chest             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a blue potion bottle         | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
-| a wooden signpost            | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | fail:  |
+| subject                      | arm     | reported quality | asked                                                             | returned                                            | art size | result      |
+| ---------------------------- | ------- | ---------------- | ----------------------------------------------------------------- | --------------------------------------------------- | -------- | ----------- |
+| an apple                     | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | 45x48    | pass        |
+| an apple                     | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 45x47    | pass        |
+| a round clay pot             | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a wooden barrel              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a red mushroom               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a small green shrub          | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a stone lantern              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a treasure chest             | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a blue potion bottle         | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a wooden signpost            | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a yellow chick               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a grey cat sitting           | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a garden gnome hat on a post | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a leafy tree                 | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a brass key                  | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a loaf of bread              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a watering can               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a campfire                   | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a snail                      | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a wooden chair               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a lit candle                 | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
+| a round clay pot             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a wooden barrel              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a red mushroom               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a small green shrub          | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a stone lantern              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a treasure chest             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a blue potion bottle         | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| a wooden signpost            | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
 
 Other calls:
 

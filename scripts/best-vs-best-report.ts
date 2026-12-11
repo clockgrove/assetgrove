@@ -193,9 +193,11 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
         ...(pixelSize ? [c.artSize ? `${c.artSize.width}x${c.artSize.height}` : "-"] : []),
         c.error
           ? `no image: ${c.error.replace(/\|/g, "/").slice(0, 80)}`
-          : c.passed
-            ? "pass"
-            : `fail: ${failing.join(", ")}`,
+          : Object.keys(c.checks).length === 0
+            ? "not checked"
+            : c.passed
+              ? "pass"
+              : `fail: ${failing.join(", ")}`,
       ]);
     }),
     ...(r.extraCalls.length > 0
