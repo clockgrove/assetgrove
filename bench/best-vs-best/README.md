@@ -2,7 +2,7 @@
 
 Six live tests of `google/gemini-nano-banana-3`, each on the settings it is sold on, against each operation's default as shipped. The repository's checks score every candidate. A two-order head-to-head on a decision model judges every subject. No person judged a candidate during the run. The decision is recorded in [`docs/decisions.md`](../../docs/decisions.md#nano-banana-3-best-against-best-873-2026-12-10).
 
-The run began on 2026-12-10. It stopped part-way through test 2 when the gateway key ran out of credit (HTTP 402). It resumed the same day once the key had credit again, and every step picked up from the committed results.
+The first run was on 2026-12-10. An audit found tests 1 to 4 unsound. The walk prompt asked for no step order, and the judge was never told the direction. The poses check could not fail. Test 1's checkerboard hid the matte's holes. Test 4's anchors were all the default model's own output. So the same day, test 2, 3 and 4 were rerun from scratch and test 1 was re-checked and re-judged; their first results are replaced, not kept. Tests 5 (edit) and 6 (text) stand as first run.
 
 ## The bench
 
@@ -12,7 +12,13 @@ The run began on 2026-12-10. It stopped part-way through test 2 when the gateway
 
 The judge for every decision check and head-to-head is `perplexity/pplx-decider-v1.2`. #870 re-judged #867's walk sheets on two newer decision models and no verdict moved, which supports keeping today's judge.
 
-**Head-to-head.** The judge sees both arms' candidates for one subject and picks the better game asset for the test's ask. It is asked twice, once in each image order. A win counts only when both orders agree; otherwise the subject is a tie. A small candidate is scaled up by a whole factor, nearest pixel, and a transparent one is laid over a checkerboard. A model may read only an image's colour channels, so without the checkerboard it would see whatever a transparent pixel hides. Test 1 shows each arm's 1:1 cut-out (`*.cutout.png`), and test 2 shows each arm's staged strip (`*.strip.png`). Where an arm meets two others (test 4), it has one head-to-head against each.
+**Head-to-head.** The judge sees both arms' candidates for one subject and picks the better game asset for that subject's own ask (recorded with each result). It is asked twice, once in each image order. A win counts only when both orders agree; otherwise the subject is a tie. A small candidate is scaled up by a whole factor, nearest pixel, and a transparent one is laid over a backdrop, since a model reads only an image's colour channels.
+
+- Test 1 shows each arm's 1:1 cut-out (`*.cutout.png`) over flat magenta, so holes and halos show.
+- Test 2 shows each arm's staged strip (`*.strip.png`, frames in order) over magenta, and the ask names the character and the direction.
+- Test 3 shows the character's approved turnaround first.
+- Test 4 shows one held-out anchor first, and Nano Banana 3 has one head-to-head against each default arm.
+- Tests 5 and 6 show a light checkerboard where anything is transparent.
 
 ## Each test's directory
 
@@ -26,10 +32,18 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 | 1 transparent sprite        | [`sprite/`](sprite/) | #867's 20 pixel-grid props and characters                     |
 | 2 walk strip                | [`walk/`](walk/)     | 2 characters × 4 directions × 3 repeats                       |
 | 3 same character, new poses | [`poses/`](poses/)   | 12 poses and expressions of the lamplighter's lock            |
-| 4 style hold                | [`style/`](style/)   | #867's style-references subjects and seed art                 |
+| 4 style hold                | [`style/`](style/)   | #867's style-references subjects, anchors from both models    |
 | 5 targeted edit             | [`edit/`](edit/)     | 20 edits of test 1's default stills, each changing one detail |
 | 6 text in the image         | [`text/`](text/)     | 10 signs with exact wording, 2 candidates per sign per model  |
 
-**Probe (test 1).** The gateway refuses a transparent background on `openai/gpt-image-2`: HTTP 400, "Transparent background is not supported for this model". So the default model's own transparency is not an arm. Nano Banana 3 honours `background: "transparent"`.
+**Probe (test 1).** The gateway refuses a transparent background on `openai/gpt-image-2`: HTTP 400, "Transparent background is not supported for this model". So the default model's own transparency is not an arm. Nano Banana 3 honours `background: "transparent"`. Both calls are in `sprite/results.json` under `extraCalls`.
 
-The results and #864's recommendation per operation are in the decision entry.
+## State of the rerun
+
+The rerun stopped on 2026-12-10, when the gateway refused every call for lack of credit (HTTP 402). Done so far:
+
+- Test 1 is re-checked and re-judged (see [`sprite/table.md`](sprite/table.md)). Nano Banana 3 passes 20/20. The default passes 17/20, and its 3 failures are matte faults: the drawn decision passed and the cut-out failed. The head-to-head over magenta is 7 wins, 8 losses and 5 ties for Nano Banana 3.
+- Test 2 has 23 of its 48 candidates, not yet checked or judged.
+- Tests 3 and 4 have not started.
+
+Each step resumes from the committed results once the key has credit: `node scripts/best-vs-best.ts <test> all` for `walk`, `poses` and `style`, then `node scripts/best-vs-best-report.ts`. The results table and #864's recommendation follow then.

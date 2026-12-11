@@ -1,0 +1,639 @@
+{
+  "test": "walk",
+  "title": "Walk strip",
+  "ask": "a walk cycle strip of one game character facing the asked direction, frames in order: a real walk, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+  "checks": {
+    "frames": "the sheet slices into exactly 6 figures (`sliceSheet`, the import's slicer)",
+    "animation-qa": "animation QA of the 128 px strip (`animationQa`, walk template: beats contact, passing, contact, passing; edge halo among its checks)",
+    "edge-halo": "animation QA's edge-halo check alone",
+    "cut-out": "stage's cut-out decision on the strip's frames (#364), on perplexity/pplx-decider-v1.2",
+    "facing": "a choice decision on perplexity/pplx-decider-v1.2: the strip faces the asked direction; any other answer fails",
+    "leg-motion": "not a walk when the legs barely change: the largest change of the legs' silhouette (bottom 25% of the figure) between any two frames must be at least 0.25 (the bar)",
+    "passing-pose": "not a walk when no frame reaches a passing pose: a Boolean decision on perplexity/pplx-decider-v1.2 that some frame has the feet together, passing at 0.5"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "one transparent row of 6 frames, 8:1 (its widest ratio), 2K"
+    },
+    "default": {
+      "model": "openai/gpt-image-2",
+      "settings": "the `sheet` route as shipped (1536x1024, 3 x 2 grid, opaque)"
+    }
+  },
+  "extraCalls": [],
+  "candidates": [
+    {
+      "subject": "lamplighter-south#1",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.082263,
+        "ms": 35895,
+        "requestId": "gen_01M9H677N5EDK071FEPYTZVPQQ"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-south#1",
+      "arm": "default",
+      "file": "default-lamplighter-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029082,
+        "ms": 15182,
+        "requestId": "gen_01M9H68APHQ5TQ1AMXKYSVE03M"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-south#2",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.083118,
+        "ms": 38399,
+        "requestId": "gen_01M9H68SER30NNX4DA80B1EG78"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-south#2",
+      "arm": "default",
+      "file": "default-lamplighter-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029082,
+        "ms": 15328,
+        "requestId": "gen_01M9H69Z4R5ZNQ8R6JY0VHKV71"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-south#3",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0784905,
+        "ms": 40603,
+        "requestId": "gen_01M9H6ADYC6JGEVP17E4ZVYRDY"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-south#3",
+      "arm": "default",
+      "file": "default-lamplighter-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029082,
+        "ms": 16341,
+        "requestId": "gen_01M9H6BNP3G1FV25XNP2BFNBCR"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-north#1",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.080088,
+        "ms": 51496,
+        "requestId": "gen_01M9H6C6WGGSTJW0Q19CQJPZK7"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-north#1",
+      "arm": "default",
+      "file": "default-lamplighter-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059952,
+        "ms": 23805,
+        "requestId": "gen_01M9H6DRBB3VBJJRRPEF9E87PE"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-north#2",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0680805,
+        "ms": 25782,
+        "requestId": "gen_01M9H6EF54XP390S2A6Q2WJDXZ"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-north#2",
+      "arm": "default",
+      "file": "default-lamplighter-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029082,
+        "ms": 16867,
+        "requestId": "gen_01M9H6F8C014S7ABQAVPFAQAKJ"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-north#3",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.102828,
+        "ms": 64599,
+        "requestId": "gen_01M9H6FRQ5JBFGPFB4TN0RNS1A"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-north#3",
+      "arm": "default",
+      "file": "default-lamplighter-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059952,
+        "ms": 29415,
+        "requestId": "gen_01M9H6HQV4GW0BSFGHRX37V8AS"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.091989,
+        "ms": 41172,
+        "requestId": "gen_01M9H6JN88FVY6A27TEG6YW80E"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arm": "default",
+      "file": "default-lamplighter-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029077,
+        "ms": 14244,
+        "requestId": "gen_01M9H6KWV07XC0B1A8B0S521XX"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-east#2",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0939615,
+        "ms": 47299,
+        "requestId": "gen_01M9H6MAPCC9H7XPP4M43KQZ76"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-east#2",
+      "arm": "default",
+      "file": "default-lamplighter-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059947,
+        "ms": 26877,
+        "requestId": "gen_01M9H6NRWCEWBEVDESHMKZRA81"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.1050015,
+        "ms": 60886,
+        "requestId": "gen_01M9H6PK85PSADZ9HNB0594076"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arm": "default",
+      "file": "default-lamplighter-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029077,
+        "ms": 18380,
+        "requestId": "gen_01M9H6REN37N4Y0EHFM3SPJCWZ"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-west#1",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.1163715,
+        "ms": 71817,
+        "requestId": "gen_01M9H6S3BRN5K4CN0T53JXCFAQ"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-west#1",
+      "arm": "default",
+      "file": "default-lamplighter-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059947,
+        "ms": 27619,
+        "requestId": "gen_01M9H6V6TTQ2Z3PRMS0VAM56C7"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-west#2",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0797265,
+        "ms": 42674,
+        "requestId": "gen_01M9H6W20GJK42DSRZ0N2X5VYH"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-west#2",
+      "arm": "default",
+      "file": "default-lamplighter-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029077,
+        "ms": 17188,
+        "requestId": "gen_01M9H6XBG0XJWVX8B60FF95RWX"
+      },
+      "checks": {},
+      "passed": false
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arm": "nb3",
+      "file": "nb3-lamplighter-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0842565,
+        "ms": 40110,
+        "requestId": "gen_01M9H6XW5Q414KBJETREPMT21R"
+      },
+      "checks": {},
+      "passed": false
+    }
+  ],
+  "headToHead": [],
+  "notes": [
+    "Rerun of 2026-12-10's first run, whose results are replaced: both arms get the prompt the shipped `sheet` route sends for a walk (`buildSheetPrompt` with the walk template's `motionLines` and the facing lines) and the same references (the turnaround as subject reference and perspective, the palette swatch). Nano Banana 3's prompt differs only in the layout line (one row of 6 cells) and the background line (transparent).",
+    "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made."
+  ]
+}
