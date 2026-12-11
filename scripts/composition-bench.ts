@@ -20,16 +20,22 @@
  * `node scripts/composition-bench.ts recheck` runs the shipped landmark check again on each
  * delivered PNG already made (decision calls only) and replaces its landmark results, adding the
  * check's calls to its cost.
+ * `node scripts/composition-bench.ts full-frame` is #954's live measure: the same spec, which its
+ * composition now makes full-frame, on `google/gemini-nano-banana-3` (`FULL_FRAME_CANDIDATES`, 3 by
+ * default). Per candidate: the delivered PNG's size and how many of its pixels are not opaque, the
+ * `full-frame` and `landmark` reasons of its QA record and its `fullFrame` provenance. Results go to
+ * `full-frame.json` and `full-frame.md`; candidates already made are kept.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { LandmarkResult } from "../src/composition.ts";
+import { FULL_FRAME_CHECK } from "../src/full-frame.ts";
 import { checkLandmarks } from "../src/composition.ts";
 import { stillGenerator } from "../src/generators/image.ts";
 import { createRaster, decodeImage, encodePng, getPixel, setPixel } from "../src/image/raster.ts";
 import type { Raster } from "../src/image/raster.ts";
-import type { AssetSpec, Landmark, StyleBible, TargetProfile } from "../src/types.ts";
+import type { AssetSpec, Landmark, Reason, StyleBible, TargetProfile } from "../src/types.ts";
 import { sampleProfile } from "../src/testing/samples.ts";
 import { benchRoutes, NB3, openBench, pool, ROOT } from "./best-vs-best-lib.ts";
 
@@ -265,6 +271,125 @@ async function runOne(
   }
 }
 
+interface FullFrameResult {
+  candidate: number;
+  file?: string;
+  size?: { width: number; height: number };
+  /** Pixels of the delivered file whose alpha is not 255. */
+  notOpaque?: number;
+  /** The candidate's QA reasons of the `full-frame` and `landmark` checks, as recorded. */
+  reasons?: Reason[];
+  fullFrame?: unknown;
+  landmarks?: LandmarkResult[];
+  kept: boolean;
+  error?: string;
+  costUsd: number;
+  calls: Array<{ operation: string; model: string; costUsd: number; requestId: string }>;
+}
+
+/** #954: the seed layout staged full-frame on Nano Banana 3, each delivered file checked for alpha. */
+async function fullFrame(bench: ReturnType<typeof openBench>): Promise<void> {
+  const path = join(DIR, "full-frame.json");
+  const arm = ARMS.find((a) => a.id === "nano-banana-3")!;
+  const count = Number(process.env["FULL_FRAME_CANDIDATES"] ?? 3);
+  const doc: { issue: 954; model: string; results: FullFrameResult[] } = existsSync(path)
+    ? JSON.parse(await readFile(path, "utf8"))
+    : { issue: 954, model: arm.model, results: [] };
+  for (let candidate = 1; candidate <= count; candidate++) {
+    if (doc.results.some((r) => r.candidate === candidate && r.error === undefined)) continue;
+    doc.results = doc.results.filter((r) => r.candidate !== candidate);
+    const what = `composition full-frame ${candidate}`;
+    const caller = bench.caller(arm.routes, what);
+    const costs = () => {
+      const calls = caller.records.map((c) => ({
+        operation: c.operation,
+        model: c.model,
+        costUsd: c.costUsd,
+        requestId: c.requestId,
+      }));
+      return { calls, costUsd: calls.reduce((s, c) => s + c.costUsd, 0) };
+    };
+    let result: FullFrameResult;
+    try {
+      const made = await bench.cleared(what, () =>
+        stillGenerator.generate({
+          spec,
+          specDir: DIR,
+          bible,
+          bibleDir: DIR,
+          profile,
+          call: caller,
+          index: candidate - 1,
+          seed: 954 + candidate,
+        }),
+      );
+      const file = `full-frame-${arm.id}-${candidate}.png`;
+      await writeFile(join(DIR, file), made.output.bytes);
+      const delivered = decodeImage(made.output.bytes);
+      let notOpaque = 0;
+      for (let i = 3; i < delivered.data.length; i += 4) if (delivered.data[i] !== 255) notOpaque++;
+      const recorded = made.parameters["composition"] as {
+        landmarks: LandmarkResult[];
+        kept: boolean;
+      };
+      result = {
+        candidate,
+        file,
+        size: { width: delivered.width, height: delivered.height },
+        notOpaque,
+        reasons: made.qa.reasons.filter((r) => [FULL_FRAME_CHECK, "landmark"].includes(r.check)),
+        fullFrame: made.parameters["fullFrame"],
+        landmarks: recorded.landmarks,
+        kept: recorded.kept,
+        ...costs(),
+      };
+    } catch (error) {
+      if ((error as Error).name.includes("Budget")) throw error;
+      result = {
+        candidate,
+        kept: false,
+        error: (error as Error).message.slice(0, 300),
+        ...costs(),
+      };
+    }
+    doc.results.push(result);
+    doc.results.sort((a, b) => a.candidate - b.candidate);
+    await writeFile(path, `${JSON.stringify(doc, null, 2)}\n`);
+    const said =
+      result.error ??
+      `${result.notOpaque} pixels not opaque, landmarks ${result.kept ? "kept" : "moved"}`;
+    console.log(`full-frame ${candidate}: ${said} $${result.costUsd.toFixed(4)}`);
+  }
+  const rows = doc.results.map((r) => {
+    const at = (name: string) => {
+      const l = r.landmarks?.find((x) => x.name === name);
+      return l ? `${l.distance} px ${l.within ? "within" : "out"}` : "-";
+    };
+    const size = r.size ? `${r.size.width}x${r.size.height}` : "-";
+    const outcome = r.error
+      ? `error: ${r.error.replace(/\|/g, "/").slice(0, 120)}`
+      : r.kept
+        ? "kept"
+        : "moved";
+    return `| ${r.candidate} | ${size} | ${r.notOpaque ?? "-"} | ${LANDMARKS.map((l) => at(l.name)).join(" | ")} | ${outcome} | $${r.costUsd.toFixed(4)} |`;
+  });
+  const intro = `The seed layout \`layout.png\` staged through the shipped \`still\` generator on \`${arm.model}\`. Its composition reference makes it full-frame: no background removal, every pixel opaque. Landmarks and tolerances as in [table.md](table.md).`;
+  await writeFile(
+    join(DIR, "full-frame.md"),
+    [
+      "# A still can be a whole opaque scene (#954)",
+      "",
+      intro,
+      "",
+      `| candidate | size | pixels not opaque | ${LANDMARKS.map((l) => l.name).join(" | ")} | landmarks | cost |`,
+      `| --------- | ---- | ----------------- | ${LANDMARKS.map(() => "---").join(" | ")} | --------- | ---- |`,
+      ...rows,
+      "",
+    ].join("\n"),
+  );
+  console.log(`composition: bench ledger spent $${bench.spentUsd().toFixed(4)} in all`);
+}
+
 await mkdir(DIR, { recursive: true });
 for (const [name, raster] of [
   ["layout.png", layoutRaster],
@@ -300,6 +425,10 @@ if (wanted[0] === "control") {
   }
   await writeFile(join(DIR, "control.json"), `${JSON.stringify(control, null, 2)}\n`);
   console.log(JSON.stringify(control.map((c) => c.landmarks.map((l) => l.within))));
+  process.exit(0);
+}
+if (wanted[0] === "full-frame") {
+  await fullFrame(bench);
   process.exit(0);
 }
 if (wanted[0] === "recheck") {
