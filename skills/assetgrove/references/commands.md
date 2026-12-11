@@ -130,7 +130,9 @@ Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the 
 
 With `--profile` it also returns `findings` `{code, path, line?, problem, correction, presets}` and `errors` (a preset whose doctor fails). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (a plan refused, as ElevenLabs' free tier, or unreadable) and `restricted-media-tracked` (private or local media tracked in a public repository).
 
-No model call; read-only; exits 0.
+`ready` `{now, blocking, fixes}`: `now` is false if a `now` prerequisite is not ok; `fixes` run in order. `later` `[{id, blocks, fix}]`: the rest not ok.
+
+No model call; read-only. Exits 2 `not_ready` if `ready.now` is false, else 0.
 
 MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`.
 

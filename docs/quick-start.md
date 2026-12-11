@@ -44,13 +44,14 @@ Never put the key in the game repository or its `.mcp.json`.
 
 ## 3. doctor
 
-Before `init`, check every prerequisite. It calls no model, spends nothing and always exits 0:
+Before `init`, check every prerequisite. It needs no profile, calls no model and spends nothing:
 
 ```sh
+git lfs install
 npx assetgrove doctor --json
 ```
 
-Fix every `prerequisites` entry with `blocks: "now"` before `init`, as its `fix` says; one that blocks a pack or provider can wait.
+Read `ready.now`. When false, doctor exits 2 and `ready.fixes` lists the steps in order. `later` can wait.
 
 Before the first paid step, have the agent call the `doctor` tool: `keySeen` says whether the server sees each provider's key.
 
@@ -60,7 +61,6 @@ Ask the agent to set up Assetgrove. It runs the `init` tool, the same as:
 
 ```sh
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World" --json
-git lfs install
 ```
 
 Every option but `--directory` has a default: `--profile-preset sprite-32` (use `painted` for a world of painted stills and scenes), `--style-preset cozy-storybook` and `--world` the folder's name. The result's `defaults` lists each one init filled.
