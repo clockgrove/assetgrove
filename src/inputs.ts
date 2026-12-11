@@ -150,7 +150,7 @@ export async function specForQa(
 export async function profileContext(path: string | undefined) {
   if (path === undefined) return {};
   const profile = (await loadProfile(path)).value;
-  const frames = profile.frames as Partial<TargetProfile["frames"]> | undefined;
+  const frames = profile.frames;
   return {
     ...(profile.style !== undefined && { style: resolveStyle(profile.style) }),
     ...(frames?.width !== undefined &&

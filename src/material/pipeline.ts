@@ -1,4 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { frameSize } from "../frames.ts";
 import { declarer, portablePath, portablePaths, portableText } from "../machine-identity.ts";
 import { dirname, join, resolve } from "node:path";
 import { concurrentCalls } from "../calls.ts";
@@ -178,8 +179,7 @@ export async function runMaterials(options: {
   if (!derivation || !derivation.maps)
     throw new InputError("material derivation maps are required");
   const grid = {
-    width: spec.frames?.width ?? profile.frames.width,
-    height: spec.frames?.height ?? profile.frames.height,
+    ...frameSize(spec, profile),
     count: spec.frames?.count ?? 1,
   };
   if (Object.values(grid).some((n) => !Number.isInteger(n) || n < 1))

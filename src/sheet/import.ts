@@ -1,4 +1,5 @@
 import { declarer } from "../machine-identity.ts";
+import { frameSize } from "../frames.ts";
 import { parseOrigin } from "../origin.ts";
 /**
  * The sheet import path: a raw contact sheet (from Assetgrove's own sheet generation, another tool
@@ -450,7 +451,7 @@ export async function importSheet(
     );
   }
   const style = resolveStyle(profile.style, options.bible?.palette);
-  const frame = options.frame ?? { width: profile.frames.width, height: profile.frames.height };
+  const frame = options.frame ?? frameSize(undefined, profile);
   const anchor = options.anchor ?? defaultAnchor(frame);
   const asked = pixelRendering(profile.style) ? options.artHeight : undefined;
   if (asked !== undefined && (!Number.isInteger(asked) || asked < 1 || asked > frame.height))
@@ -623,8 +624,8 @@ export async function importSheet(
     frame,
     anchor,
     ...(asked !== undefined && { artHeight: asked }),
-    ...((options.durationMs ?? profile.frames.durationMs) !== undefined && {
-      durationMs: options.durationMs ?? profile.frames.durationMs,
+    ...((options.durationMs ?? profile.frames?.durationMs) !== undefined && {
+      durationMs: options.durationMs ?? profile.frames?.durationMs,
     }),
     slice: {
       mode: slicing.mode,
@@ -940,9 +941,8 @@ export function familyHandoffStandIn(spec: AssetSpec, profile: TargetProfile): A
     ...(spec.fields !== undefined && { fields: spec.fields }),
     frames: {
       count: 1,
-      width: profile.frames.width,
-      height: profile.frames.height,
-      ...(profile.frames.durationMs !== undefined && { durationMs: profile.frames.durationMs }),
+      ...frameSize(undefined, profile),
+      ...(profile.frames?.durationMs !== undefined && { durationMs: profile.frames.durationMs }),
     },
     anchor: { x: 0, y: 0 },
   };

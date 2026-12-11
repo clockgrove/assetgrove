@@ -8,6 +8,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { BIBLE_PATH } from "../../src/init.ts";
 import { tempProject } from "../../src/testing/index.ts";
 
 test("a profile from the painted preset has no frame size and stages and picks a still at its own size", async () => {
@@ -49,6 +50,38 @@ test("a profile from the painted preset has no frame size and stages and picks a
     );
     assert.equal(manifest.source.path, "assets/source/glade.png");
     assert.deepEqual([manifest.frames.width, manifest.frames.height], [40, 24]);
+  } finally {
+    project.close();
+  }
+});
+
+test("stage on a painted profile takes the spec's frame size and refuses a still with none", async () => {
+  const project = tempProject();
+  try {
+    project.writeSettings();
+    const init = await project.cli([
+      "init",
+      "--directory",
+      project.dir,
+      "--profile-preset",
+      "painted",
+    ]);
+    assert.equal(init.code, 0, init.stdout + init.stderr);
+    const spec = join(project.dir, "glade.json");
+    const stage = () =>
+      project.cli([
+        ...["stage", "--spec", spec, "--bible", join(project.dir, BIBLE_PATH)],
+        ...["--profile", join(project.dir, ".assetgrove", "profile.json")],
+        ...["--runs", join(project.dir, "runs"), "--dry-run", "--json"],
+      ]);
+    const still = { kind: "still", assetId: "glade", subject: "a forest glade at dawn" };
+    await writeFile(spec, JSON.stringify(still));
+    const unsized = await stage();
+    assert.equal(unsized.code, 2, unsized.stdout + unsized.stderr);
+    assert.match(unsized.stdout + unsized.stderr, /invalid_input[\s\S]*no frame size/);
+    await writeFile(spec, JSON.stringify({ ...still, frames: { width: 640, height: 360 } }));
+    const sized = await stage();
+    assert.equal(sized.code, 0, sized.stdout + sized.stderr);
   } finally {
     project.close();
   }

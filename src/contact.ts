@@ -209,8 +209,8 @@ export function stripQaFlags(
         // The spec's anchor, else the bottom centre of the frame, as animation-qa takes it.
         anchor: spec.anchor ?? { x: Math.floor(frame.width / 2), y: frame.height - 1 },
         family: spec.animationFamily ?? "strip",
-        ...((spec.frames?.durationMs ?? profile.frames.durationMs) !== undefined && {
-          durationMs: (spec.frames?.durationMs ?? profile.frames.durationMs) as number,
+        ...((spec.frames?.durationMs ?? profile.frames?.durationMs) !== undefined && {
+          durationMs: (spec.frames?.durationMs ?? profile.frames?.durationMs) as number,
         }),
         ...(spec.gait !== undefined && { gait: spec.gait }),
         ...(spec.template !== undefined && { template: spec.template }),

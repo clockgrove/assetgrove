@@ -34,7 +34,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const mediaType = sniffMediaType(bytes);
   const image = await decodeStill(bytes, mediaType, name);
   // A profile with no frame size (the painted preset) takes a still at its own size.
-  const sized = profile.frames as Partial<TargetProfile["frames"]> | undefined;
+  const sized = profile.frames;
   const width = spec.frames?.width ?? sized?.width ?? image.width;
   const height = spec.frames?.height ?? sized?.height ?? image.height;
   const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
