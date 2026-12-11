@@ -2,7 +2,7 @@
  * `look segment` (#932): proposes a mask of the art in a reference image, so a look can be measured
  * from the art alone through the `#mask=` suffix (src/image/region.ts). Local and free.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { sniffMediaType } from "../request.ts";
@@ -20,6 +20,18 @@ interface LookSegmentArgs {
   include?: string[];
   out?: string;
   preview?: string;
+}
+
+/**
+ * What a path names on disk, so two spellings of one file compare equal: an existing file's device and
+ * inode (a symlink, a hard link or another letter case on a case-insensitive volume all reach the same
+ * one); otherwise its real parent directory and its name, as a new file there would be created.
+ */
+async function fileIdentity(file: string): Promise<string> {
+  const info = await stat(file).catch(() => undefined);
+  if (info !== undefined) return `inode:${info.dev}:${info.ino}`;
+  const parent = await realpath(dirname(resolve(file))).catch(() => dirname(resolve(file)));
+  return `path:${join(parent, basename(file))}`;
 }
 
 const BOX = /^(\d+),(\d+),(\d+),(\d+)$/;
@@ -140,9 +152,10 @@ Deterministic and free: no model call.`,
         ? [["--preview", args.preview, "the preview"] as [string, string, string]]
         : []),
     ];
+    const identities = await Promise.all(files.map(([, file]) => fileIdentity(file)));
     for (const [i, [option, file, what]] of files.entries())
-      for (const [, otherFile, otherWhat] of files.slice(0, i))
-        if (resolve(file) === resolve(otherFile))
+      for (const [j, [, , otherWhat]] of files.slice(0, i).entries())
+        if (identities[i] === identities[j])
           throw new InputError(
             `${option} ${option === "--out" ? args.out : file}: ${what} ${file} would overwrite ${otherWhat}; give each file its own path`,
           );

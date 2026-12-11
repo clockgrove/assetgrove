@@ -6,7 +6,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -290,6 +290,10 @@ test("output paths that collide with each other or the image, or an art mask pat
   const bytes = encodePng(draw(true));
   await writeFile(file, bytes);
   await writeFile(join(d, "m.art.png"), bytes);
+  // Other spellings of ref.png: a symlink to it, and a path through a symlinked directory.
+  await symlink(file, join(d, "link.png"));
+  await mkdir(join(d, "sub"));
+  await symlink(d, join(d, "sub", "up"));
   const cases: [string, string[]][] = [
     ["--out", ["--image", file, "--out", file]],
     ["--out", ["--image", join(d, "m.art.png"), "--out", join(d, "m.png")]],
@@ -297,6 +301,13 @@ test("output paths that collide with each other or the image, or an art mask pat
     ["--preview", ["--image", file, "--out", join(d, "n.png"), "--preview", join(d, "n.png")]],
     ["--preview", ["--image", file, "--out", join(d, "n.png"), "--preview", file]],
     ["--out", ["--image", file, "--out", join(d, "a b#c.png")]],
+    ["--out", ["--image", file, "--out", join(d, "link.png")]],
+    ["--out", ["--image", join(d, "link.png"), "--out", file]],
+    ["--preview", ["--image", file, "--out", join(d, "n.png"), "--preview", join(d, "link.png")]],
+    [
+      "--preview",
+      ["--image", file, "--out", join(d, "n.png"), "--preview", join(d, "sub", "up", "n.png")],
+    ],
   ];
   for (const [option, args] of cases) {
     const r = await cli(["look", "segment", ...args, "--json"]);
@@ -306,7 +317,7 @@ test("output paths that collide with each other or the image, or an art mask pat
     assert.ok(error.message.startsWith(option), error.message);
     assert.deepEqual(new Uint8Array(await readFile(file)), bytes);
     assert.deepEqual(new Uint8Array(await readFile(join(d, "m.art.png"))), bytes);
-    for (const name of ["m.png", "n.png", "n.art.png", "a b#c.art.png"])
+    for (const name of ["m.png", "n.png", "n.art.png", "a b#c.art.png", "link.art.png"])
       assert.equal(existsSync(join(d, name)), false, name);
   }
 });
