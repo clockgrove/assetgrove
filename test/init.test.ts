@@ -125,6 +125,17 @@ async function checkSkill(path: string): Promise<void> {
   assert.ok(text.split("\n").length < 500, `${path}: under 500 lines`);
 }
 
+test("a bible written from a preset alone matches the pinned file byte for byte", async () => {
+  const dir = tempDir();
+  const result = await cli(initArgs(dir));
+  assert.equal(result.code, 0, result.stderr);
+  const pinned = new URL("./fixtures/bible/cozy-storybook-init.txt", import.meta.url);
+  assert.equal(
+    await readFile(join(dir, ".assetgrove", "art-direction", "BIBLE.md"), "utf8"),
+    await readFile(pinned, "utf8"),
+  );
+});
+
 test("init asks for audio.loudness, offering the EBU R128 reference and writing nothing", async () => {
   const dir = tempDir();
   const result = await cli(initArgs(dir));

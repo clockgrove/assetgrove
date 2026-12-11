@@ -1,6 +1,7 @@
 import { HARNESSES } from "../keys.ts";
 import { InitConflictError, InitRefusedError, initProject, PROFILE_PRESETS } from "../init.ts";
 import { BIBLE_PRESETS } from "../bible.ts";
+import { LookError } from "../bible-look.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
@@ -13,6 +14,7 @@ interface InitArgs {
   harness?: string;
   providers?: string;
   overwrite?: boolean;
+  look?: string;
 }
 
 export const initCommand = defineCommand<InitArgs>({
@@ -24,7 +26,9 @@ export const initCommand = defineCommand<InitArgs>({
 template (.assetgrove/prompts/default.md), the art-direction skill in .claude/skills and
 .agents/skills, and .gitignore rules for the output folders. Never interactive and idempotent: an
 identical file is left alone, and a differing one exits 2 invalid_input, writing nothing, unless
---overwrite. Never writes a key, the settings file or a project-scope harness config.
+--overwrite. --look <file.json> sets the bible's look (axes, tone, tokens.palette, perspectiveDescription,
+subjects, adjustable) from the caller; a value the bible format refuses exits 2 invalid_input naming
+the field, writing nothing. Never writes a key, the settings file or a project-scope harness config.
 
 Returns steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
 written), files, the key recipe's steps for --harness (needs-person), settings (needs-person: the
@@ -67,6 +71,12 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
           "comma-separated adapter ids (core's or a listed pack's) whose roles the settings step suggests",
         placeholder: "<adapterId,...>",
       },
+      look: {
+        type: "string",
+        description:
+          "a JSON file with the bible's look (axes, tone, tokens.palette, perspectiveDescription, subjects, adjustable); what it leaves out comes from the style preset",
+        placeholder: "<file.json>",
+      },
       overwrite: {
         type: "boolean",
         description: "replace project files that differ from what init writes",
@@ -91,6 +101,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
               .map((id) => id.trim())
               .filter(Boolean),
           }),
+          ...(args.look !== undefined && { look: args.look }),
           ...(args.overwrite === true && { overwrite: true }),
         },
         {
@@ -145,6 +156,13 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
           "invalid_input",
           error.message,
           { files: [], conflicts: error.conflicts },
+          error.message,
+        );
+      if (error instanceof LookError)
+        return refusal(
+          "invalid_input",
+          error.message,
+          { files: [], field: error.field },
           error.message,
         );
       throw error;

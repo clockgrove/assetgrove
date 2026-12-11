@@ -5,7 +5,7 @@ description: Load when generating or reviewing art for a world using Assetgrove,
 
 # Art direction
 
-A world's look lives in its style bible, `.assetgrove/art-direction/BIBLE.md`, which the target repository owns. `assetgrove init` writes it, and a target-owned `art-direction` skill that links it.
+A world's look lives in its style bible, `.assetgrove/art-direction/BIBLE.md`, which the target repository owns. `assetgrove init` writes it, and a target-owned `art-direction` skill that links it. A tool that already knows the look passes it as `init --look <file.json>`; see [passing a look](references/bible-format.md#passing-a-look).
 
 Before generating or reviewing art, read the bible: its front matter, its positive and negative anchor images, and its Do's and Don'ts. A brief adjusts only what the bible's `adjustable` section allows.
 
