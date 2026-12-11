@@ -42,12 +42,14 @@ export interface SetupRun {
  * Runs the setup of the extension `name` that `registry` loaded, reporting each download's
  * progress: a line to the log at a terminal, a `{event: "progress", extension, file, downloaded,
  * total}` event when the caller reads events (`--json`), and the MCP request's progress
- * notifications. Exit 2 for a name not loaded or a pack with no setup.
+ * notifications. Exit 2 for a name not loaded or a pack with no setup. Each file in place is pushed
+ * to `records` as it lands, so a caller still has them when the setup fails part-way.
  */
 export async function runPackSetup(
   name: string,
   registry: ExtensionRegistry,
   ctx: RunContext,
+  records: SetupRecord[] = [],
 ): Promise<SetupRun> {
   const loaded = registry.extensions;
   const found = loaded.get(name);
@@ -58,7 +60,6 @@ export async function runPackSetup(
   const setup = found.extension.setup;
   if (setup === undefined) throw new InputError(`extension "${name}" declares no setup`);
   const declared = registry.loaded.find((e) => e.name === name)?.downloads ?? [];
-  const records: SetupRecord[] = [];
   const report = (p: DownloadProgress) => {
     if (ctx.events) ctx.events({ event: "progress", extension: name, ...p });
     else ctx.log(`[${name}] ${progressLine(p)}`);
@@ -82,10 +83,12 @@ export async function runPackSetup(
   );
   return {
     setup: records,
-    totalBytes: records.reduce((sum, r) => sum + r.bytes, 0),
+    totalBytes: bytesOf(records),
     result: (result as Record<string, unknown> | undefined) ?? {},
   };
 }
+
+const bytesOf = (records: SetupRecord[]) => records.reduce((sum, r) => sum + r.bytes, 0);
 
 const MB = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
@@ -201,6 +204,13 @@ export async function addExtension(
   const pm = packageManagerOf(cwd);
   const command = installCommand(pm.name, pkg, chosen.version);
   const steps: Step[] = [];
+  const identity = {
+    package: pkg,
+    version: chosen.version,
+    api: chosen.api,
+    packageManager: pm.name,
+    lockfile: pm.lockfile,
+  };
   const present = installedVersion(pkg, pm.dir);
   if (present === chosen.version)
     steps.push({
@@ -215,7 +225,22 @@ export async function addExtension(
       // A package manager can fail after adding the package (pnpm refusing unapproved build scripts).
       if (error instanceof Error && installedVersion(pkg, pm.dir) === chosen.version)
         error.message += `; ${pkg}@${chosen.version} is in node_modules but its install did not finish, so it is neither listed nor set up`;
-      throw error;
+      const failure = classify(error);
+      steps.push(
+        { step: "install", outcome: "failed", reason: failure.message },
+        { step: "settings", outcome: "skipped", reason: "the install failed" },
+        { step: "setup", outcome: "skipped", reason: "the install failed" },
+      );
+      const fields = {
+        ...identity,
+        installed: false,
+        installCommand: command,
+        settings: { path: ctx.settings.path, written: [], confirmation: null },
+        setup: [],
+        totalBytes: 0,
+        steps,
+      };
+      return { exitCode: EXIT[failure.code], fields, human: humanAdd(fields), error: failure };
     }
     steps.push({ step: "install", outcome: "done" });
   }
@@ -231,11 +256,7 @@ export async function addExtension(
         : null,
   };
   const base = {
-    package: pkg,
-    version: chosen.version,
-    api: chosen.api,
-    packageManager: pm.name,
-    lockfile: pm.lockfile,
+    ...identity,
     installed: steps[0]?.outcome === "done",
     installCommand: command,
     settings,
@@ -283,6 +304,8 @@ export async function addExtension(
       ? { step: "settings", outcome: "done" }
       : { step: "settings", outcome: "skipped", reason: `extensions already lists ${pkg}` },
   );
+  // Each file setup has in place, kept when it fails part-way.
+  const records: SetupRecord[] = [];
   try {
     // The pack loads only as every pack does: from the developer settings, read again now.
     const fresh = loadSettings({ ...(ctx.env && { env: ctx.env }) });
@@ -300,14 +323,14 @@ export async function addExtension(
       const fields = { ...base, setup: [], totalBytes: 0, steps };
       return { exitCode: 0, fields, human: humanAdd(fields) };
     }
-    const run = await runPackSetup(loaded.name, registry, { ...ctx, settings: fresh });
+    const run = await runPackSetup(loaded.name, registry, { ...ctx, settings: fresh }, records);
     steps.push({ step: "setup", outcome: "done" });
     const fields = { ...base, setup: run.setup, totalBytes: run.totalBytes, steps };
     return { exitCode: 0, fields, human: humanAdd(fields) };
   } catch (error) {
     const failure = classify(error);
     steps.push({ step: "setup", outcome: "failed", reason: failure.message });
-    const fields = { ...base, setup: [], totalBytes: declared, steps };
+    const fields = { ...base, setup: records, totalBytes: bytesOf(records), steps };
     return { exitCode: EXIT[failure.code], fields, human: humanAdd(fields), error: failure };
   }
 }
@@ -345,7 +368,7 @@ export const extensionsAddCommand = defineCommand<AddArgs>({
   summary:
     "install an extension pack at the version core loads, list it in the settings with one confirmation, and run its setup",
   details: `Switches on the pack <name> in one step. <name> is an extension name (search is
-@clockgrove/assetgrove-search) or a package name. The newest published version whose declared api
+@clockgrove/assetgrove-search); any other package exits 2 before anything is read or installed. The newest published version whose declared api
 and peer range this Assetgrove loads is read from ${NPM_REGISTRY}; an unknown name or no matching
 version exits 2 naming it before anything is installed. The project's package manager, named by
 the nearest lockfile (pnpm-lock.yaml, package-lock.json, yarn.lock, bun.lock; npm without one),
@@ -354,19 +377,21 @@ one settings change lists it, with the caps, provider limit, holds and blobs the
 (as settings change takes them), so a person confirms all of it in one form. Once that is
 accepted, the pack loads from the settings and its setup runs (progress as extensions setup
 reports it). A declined, headless or pending confirmation exits 8 and leaves the package installed
-and unlisted; confirmation then names the id and the confirm command. The result:
+and unlisted; confirmation then names the id and the confirm command. assetgrove confirm <id>
+writes the settings only: rerun extensions add (or extensions setup <name>) to run the setup. The result:
 {package, version, api, packageManager, lockfile, installed, installCommand, settings: {path,
 written, confirmation}, setup: [{file, bytes, sha256, path, seconds}], totalBytes, steps}; each
 step (install, settings, setup) says done, skipped, waiting, declined or failed, and why when it
-did not run. totalBytes is what setup downloaded, or what the pack declares it will. A failed
-install exits 4. Free; writes the project's dependencies, the settings once confirmed and the
+did not run. totalBytes is what setup has in place, or what the pack declares it will. A failed
+install exits 4 and a failed setup exits as its error does, each with every field and the files
+already in place. Free; writes the project's dependencies, the settings once confirmed and the
 state directory.`,
   input: {
     type: "object",
     properties: {
       name: {
         type: "string",
-        description: "the pack's extension name, such as search, or its package name",
+        description: "the pack's extension name, such as search",
         placeholder: "<name>",
       },
       ...changeProperties,

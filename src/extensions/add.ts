@@ -20,17 +20,20 @@ export const NPM_REGISTRY = "https://registry.npmjs.org";
 /** The scope core's own packs are published under: `search` is `@clockgrove/assetgrove-search`. */
 const PACK_PREFIX = "@clockgrove/assetgrove-";
 const EXTENSION_NAME = /^[a-z][a-z0-9-]*$/;
-const PACKAGE_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 
-/** The package an `extensions add` name means: a pack's extension name, or a package name. */
+/**
+ * The package an `extensions add` name means: `search` or `@clockgrove/assetgrove-search` is
+ * `@clockgrove/assetgrove-search`. Any other package name exits 2 before the registry is read,
+ * since the install runs before a person confirms anything: a package outside core's own packs is
+ * installed by hand and listed with settings change.
+ */
 export function packageOf(name: string): string {
-  if (name.includes("/") || name.startsWith("@")) {
-    if (!PACKAGE_NAME.test(name)) throw new InputError(`"${name}" is not a package name`);
-    return name;
-  }
-  if (!EXTENSION_NAME.test(name))
-    throw new InputError(`"${name}" is neither an extension name nor a package name`);
-  return `${PACK_PREFIX}${name}`;
+  const bare = name.startsWith(PACK_PREFIX) ? name.slice(PACK_PREFIX.length) : name;
+  if (!EXTENSION_NAME.test(bare))
+    throw new InputError(
+      `"${name}" is not one of core's packs: extensions add takes an extension name such as search (${PACK_PREFIX}<name>); install any other package by hand and list it with settings change`,
+    );
+  return `${PACK_PREFIX}${bare}`;
 }
 
 /** The published version `extensions add` installs and the api it declares. */
@@ -58,7 +61,7 @@ export async function chooseVersion(
   pkg: string,
   doFetch: typeof fetch = fetch,
 ): Promise<ChosenVersion> {
-  const url = `${NPM_REGISTRY}/${pkg.replace("/", "%2f")}`;
+  const url = `${NPM_REGISTRY}/${pkg.replaceAll("/", "%2f")}`;
   let res: Response;
   try {
     res = await doFetch(url, {
