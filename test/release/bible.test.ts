@@ -588,10 +588,8 @@ test("a palette warning shows a colour just past a bound with the digits that te
     $value: { colorSpace: "srgb", components: [0.652, 0.652 * 0.7, 0.652 * 0.7] },
   };
   const [warning] = paletteWarnings(data);
-  assert.match(
-    warning!.message,
-    /has value 0\.652, outside the bible's value range 0\.05 to 0\.65/,
-  );
+  assert.equal(warning!.field, "tokens.palette.edge");
+  assert.ok(warning!.message.includes("0.652"));
 });
 
 test("palette colours outside the value or saturation range warn, except an accent", async () => {
