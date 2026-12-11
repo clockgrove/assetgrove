@@ -175,6 +175,8 @@ export interface InitStep {
   command?: string;
   /** For a key step: the rules the recipe's step adds to the harness's user settings. */
   rules?: unknown;
+  /** A key step's harness config keys and their values. */
+  settings?: Record<string, boolean>;
   /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
   suggestedRoles?: Record<string, SuggestedRole>;
 }
@@ -620,6 +622,7 @@ export async function initProject(
         status: "needs-person",
         detail: `${step.title}. ${step.text}`,
         ...(step.rules && { rules: step.rules }),
+        ...(step.settings && { settings: step.settings }),
       }),
     ),
     {

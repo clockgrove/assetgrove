@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PRESETS } from "../handoff/presets/index.ts";
 import { projectDoctor, sortFindings } from "../handoff/doctor.ts";
@@ -10,11 +11,16 @@ import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
 import { checkPrerequisites } from "../prerequisites.ts";
+import { keyValue } from "../env.ts";
+import { InputError } from "../errors.ts";
+import { type Harness, HARNESSES, keyRecipe } from "../keys.ts";
+import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
 
 interface DoctorArgs {
   profile?: string;
   target?: string;
   offline?: boolean;
+  harness?: string;
 }
 
 export const doctorCommand = defineCommand<DoctorArgs>({
@@ -31,6 +37,12 @@ version core supports (node), each pack the settings list and whether it runs on
 (pack:<package>), each configured provider's key variable, set or not, never its value
 (provider-key:<id>), and whether each origin a loaded pack downloads from answers a HEAD
 (host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
+Every result also has server {from, startedAt, version}: the process that ran this check (from "server"
+on an MCP call, "cli" on the command line, where the shell's environment is not the server's), and
+keys, one {provider, keyEnv, keySeen, fix} per configured provider: whether that process sees the key
+variable, never its value or length; fix, when unseen, names the harness's plugin-registered step and
+its reconnect. --harness picks the harness (default: from the MCP client's name, else other); harness
+{id, source} says which, source "argument", "client" or "default".
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
@@ -57,6 +69,10 @@ the vendor's free subscription endpoint.`,
         type: "boolean",
         description: "skip the check that each host a listed pack downloads from answers",
       },
+      harness: {
+        type: "string",
+        description: `the harness whose key steps the fix names: ${HARNESSES.join(", ")} (default: from the MCP client, else other)`,
+      },
       target: {
         type: "string",
         description: "the target directory (default: the current directory)",
@@ -68,6 +84,10 @@ the vendor's free subscription endpoint.`,
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args, ctx) {
     const targetDir = resolve(args.target ?? ".");
+    const from = ctx.via === "mcp" ? "server" : "cli";
+    const server = { from, startedAt: startedAt(), version: packageVersion() };
+    const harness = harnessOf(args.harness, ctx.client);
+    const keys = keyReports(ctx, harness, from);
     const prerequisites = await checkPrerequisites({
       targetDir,
       settings: ctx.settings,
@@ -80,12 +100,20 @@ the vendor's free subscription endpoint.`,
         `${p.id}  ${p.status}  blocks ${p.blocks}\n  ${p.detail}${p.fix !== null ? `\n  fix: ${p.fix}` : ""}`,
     );
     const delegation = ctx.settings.delegation;
+    const processLines = [
+      `server  from ${server.from}  started ${server.startedAt}  version ${server.version}`,
+      `harness  ${harness.id}  (${harness.source})`,
+      ...keys.map(
+        (k) =>
+          `key:${k.provider}  ${k.keyEnv}  ${k.keySeen ? "seen" : "not seen"}${k.fix ? `\n  fix: ${k.fix}` : ""}`,
+      ),
+    ];
     const withDelegation = (text: string) =>
-      delegation ? `${text}\n${delegationLine(delegation)}` : text;
+      `${delegation ? `${text}\n${delegationLine(delegation)}` : text}\n${processLines.join("\n")}`;
     if (args.profile === undefined)
       return {
         exitCode: 0,
-        fields: { prerequisites, ...(delegation && { delegation }) },
+        fields: { server, harness, keys, prerequisites, ...(delegation && { delegation }) },
         human: withDelegation(listed.join("\n")),
       };
     const profile = (await loadProfile(resolve(args.profile))).value;
@@ -108,6 +136,9 @@ the vendor's free subscription endpoint.`,
     return {
       exitCode: 0,
       fields: {
+        server,
+        harness,
+        keys,
         prerequisites,
         findings: report.findings,
         errors: report.errors,
@@ -158,4 +189,78 @@ async function accountFindings(ctx: RunContext): Promise<CoreFinding[]> {
     }
   }
   return findings;
+}
+
+function startedAt(): string {
+  return new Date(Date.now() - process.uptime() * 1000).toISOString();
+}
+
+function packageVersion(): string {
+  const url = new URL("../../package.json", import.meta.url);
+  return (JSON.parse(readFileSync(url, "utf8")) as { version: string }).version;
+}
+
+/** The harness the fix names: the `harness` argument, else inferred from the MCP client's name. */
+function harnessOf(
+  given: string | undefined,
+  client: string | undefined,
+): { id: Harness; source: "argument" | "client" | "default" } {
+  if (given !== undefined) {
+    if (!(HARNESSES as readonly string[]).includes(given))
+      throw new InputError(`unknown harness "${given}"; use one of: ${HARNESSES.join(", ")}`);
+    return { id: given as Harness, source: "argument" };
+  }
+  const inferred =
+    client === undefined
+      ? undefined
+      : /claude/i.test(client)
+        ? "claude-code"
+        : /codex/i.test(client)
+          ? "codex"
+          : /copilot/i.test(client)
+            ? "copilot-cli"
+            : undefined;
+  return inferred ? { id: inferred, source: "client" } : { id: "other", source: "default" };
+}
+
+/** Whether this process sees each configured provider's key variable; never the value. */
+function keyReports(ctx: RunContext, harness: DoctorHarness, from: "server" | "cli") {
+  const providers = ctx.settings.providers as Settings["providers"] | undefined;
+  const adapters = ctx.extensions?.adapters ?? CORE_ADAPTERS;
+  const reports: Array<{ provider: string; keyEnv: string; keySeen: boolean; fix: string | null }> =
+    [];
+  for (const id of Object.keys(providers ?? {}).sort()) {
+    const entry = providers![id]!;
+    const keyEnv = entry.keyEnv ?? adapterOf(id, entry, adapters)?.defaultKeyEnv;
+    if (keyEnv === undefined) continue;
+    const keySeen = (keyValue(keyEnv, ctx.env) ?? "") !== "";
+    reports.push({
+      provider: id,
+      keyEnv,
+      keySeen,
+      fix: keySeen ? null : keyFix(harness, keyEnv, from),
+    });
+  }
+  return reports;
+}
+
+export type DoctorHarness = ReturnType<typeof harnessOf>;
+
+/**
+ * The fix for a key this process does not see: the harness's plugin-registered step with its
+ * reconnect, and the recipe's first step (user scope, or the cloud's secret) as the alternative.
+ */
+export function keyFix(harness: DoctorHarness, keyEnv: string, from: "server" | "cli"): string {
+  const steps = keyRecipe(harness.id).steps;
+  const plugin = steps.find((s) => s.id === `${harness.id}.plugin-registered`)!;
+  const alternative = steps[0]!.id;
+  const inferred =
+    harness.source === "argument"
+      ? ""
+      : ` The harness ${harness.id} is ${harness.source === "client" ? "inferred from the MCP client's name" : "the default"}; pass harness to name another.`;
+  const own =
+    from === "cli"
+      ? ` This is the CLI's own process, not the server's: call the MCP doctor tool to see the server's.`
+      : "";
+  return `${keyEnv} is not in this process's environment. Follow key:${plugin.id}${plugin.reconnect ? ` (${plugin.reconnect})` : ""}, or key:${alternative} instead, then call doctor again.${inferred}${own}`;
 }

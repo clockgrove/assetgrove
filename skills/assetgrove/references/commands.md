@@ -1,12 +1,12 @@
 # Assetgrove commands
 
-One section per command: usage, behaviour, and its MCP tool with arguments. `assetgrove <command> --help` prints the rules. Every command takes `--help`; every command except `mcp` takes `--json`.
+One section per command: usage, behaviour and MCP tool with arguments. Every command takes `--help`, which prints its rules; every command but `mcp` takes `--json`.
 
 ## How paid commands run
 
 A paid command (one `estimate` takes) runs in two steps.
 
-- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read. `estimate` returns it too.
+- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read.
 - **Real run.** A person confirms the spend, by headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
 - The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
 - Repeating a finished request returns its run with `reused: true`, calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
@@ -121,16 +121,18 @@ MCP tool: `extensions_setup`, argument `name`.
 ### `doctor`
 
 ```text
-doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--json]
+doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--json]
 ```
 
-Run it before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` is `ok`, `missing` or `unsupported`; `blocks` is `now` (needed for `init` and a first generation), `pack:<package>` or `provider:<id>`; `fix` is the step, `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>` and `host:<host>` (a pack's download origin answers; `--offline` skips). A pack that cannot load does not stop it.
+Run it before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init` and a first generation), `pack:<package>` or `provider:<id>`; `fix` the step, `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin answers; `--offline` skips). A pack that cannot load stops nothing.
 
-With `--profile` it also returns hygiene `findings` `{code, path, line?, problem, correction, presets}` and `errors` (a preset whose doctor fails). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (a plan refused, as ElevenLabs' free tier, or unreadable) and `restricted-media-tracked` (private or local media tracked in a public repository).
+Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, fix}`, never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
+
+With `--profile` it also returns `findings` `{code, path, line?, problem, correction, presets}` and `errors` (a preset whose doctor fails). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (a plan refused, as ElevenLabs' free tier, or unreadable) and `restricted-media-tracked` (private or local media tracked in a public repository).
 
 No model call; read-only; exits 0.
 
-MCP tool: `doctor`, arguments `profile`, `target`, `offline`.
+MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`.
 
 ## Generating
 
@@ -202,7 +204,7 @@ MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digita
 render-sprite --model <model.glb> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--json]
 ```
 
-Renders a `.glb` at the profile's `camera` into candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies. The ground point is recorded as `fields.groundPoint`. A profile without a camera, a missing clip, or a model that does not fit the frame exits 2; the scale is never changed. The source type is `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
+Renders a `.glb` at the profile's `camera` into candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies. `fields.groundPoint` records the ground point. A profile without a camera, a missing clip, or a model that does not fit the frame exits 2; the scale is never changed. The source type is `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
 MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digitalSourceType`.
 
@@ -470,7 +472,7 @@ MCP tool: `pick`, arguments `run`, `candidate`, `target`, `profile`, `duplicate`
 pick --batch <file.json> [--json]
 ```
 
-Picks one candidate of each of several runs with one confirmation. The file is a JSON list of `{run, candidate?, target?, profile?}`, each under pick's rules. The form lists each entry's subject, run, candidate and whether it approves an identity lock; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would answer each pick alone. A failing entry is named in `entry`; `entries` lists each outcome in order. See [Batch picks](../SKILL.md#batch-picks).
+Picks one candidate of each of several runs with one confirmation. The file is a JSON list of `{run, candidate?, target?, profile?}`, each under pick's rules. The form lists each entry's subject, run, candidate and whether it approves an identity lock; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would answer each pick alone. `entry` names a failing entry; `entries` lists each outcome in order. See [Batch picks](../SKILL.md#batch-picks).
 
 MCP tool: `pick_batch`, arguments `entries`.
 
@@ -775,7 +777,7 @@ MCP tool: `atlas_check`, arguments `target`, `profile`.
 disclosure [<root>] [--selected <media-path>]... [--out <file>] [--json]
 ```
 
-Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and provider terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. Repeat `--selected` (paths from the library root) to report on a release's files only. `--out` writes the summary as Markdown inside the current directory. It makes no claim of legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
+Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and provider terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. `--selected` (repeatable, from the library root) limits it to a release's files. `--out` writes the summary as Markdown inside the current directory. It makes no claim of legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
 
 MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media paths).
 

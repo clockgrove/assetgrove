@@ -463,6 +463,7 @@ async function callTool(
   delete callCtx.prompt;
   if (port) callCtx.prompt = port;
   if (client.name !== undefined) callCtx.client = client.name;
+  callCtx.via = "mcp";
   const outcome = await runCommand(spec, full, callCtx);
   const asked = port?.asked();
   if (asked === undefined || outcome.error?.code !== "confirmation_required") return outcome;
