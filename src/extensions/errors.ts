@@ -13,10 +13,17 @@ export type ExtensionErrorCode =
 
 export class ExtensionError extends InputError {
   readonly code: ExtensionErrorCode;
-  constructor(code: ExtensionErrorCode, message: string, options?: ErrorOptions) {
+  /** True when the pack's own entry said it cannot run on this platform (`extension_unavailable`). */
+  readonly platform?: true;
+  constructor(
+    code: ExtensionErrorCode,
+    message: string,
+    options?: ErrorOptions & { platform?: true },
+  ) {
     super(message, options);
     this.name = "ExtensionError";
     this.code = code;
+    if (options?.platform) this.platform = true;
   }
 }
 

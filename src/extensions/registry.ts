@@ -77,6 +77,17 @@ interface RegistryEntry {
   settings?: Record<string, unknown>;
 }
 
+/**
+ * A listed pack a tolerant load (`doctor`) left out: `missing` when it does not resolve or core
+ * refuses it, `platform` when its entry says it cannot run on this OS and CPU.
+ */
+export interface UnloadedPack {
+  package: string;
+  reason: "missing" | "platform";
+  code: string;
+  message: string;
+}
+
 /** The package that fills the search slot, named when a search-only command is refused. */
 export const SEARCH_PACKAGE = "@clockgrove/assetgrove-search";
 
@@ -105,6 +116,8 @@ export class ExtensionRegistry {
     string,
     { extension: Extension; package: string; settings: Readonly<Record<string, unknown>> }
   >;
+  /** The listed packs a tolerant load left out (`loadExtensions` with `tolerant`); else empty. */
+  unloaded: readonly UnloadedPack[] = [];
 
   constructor(extensions: ReadonlyArray<RegistryEntry>, settingsPath?: string) {
     const names = new Set<string>();
@@ -466,6 +479,7 @@ async function loadOne(
     if ((error as { code?: unknown } | null)?.code === "extension_unavailable")
       throw new ExtensionError("extension_unavailable", `${line}: ${messageOf(error)}`, {
         cause: error,
+        platform: true,
       });
     throw new ExtensionError(
       "extension_refused",
@@ -635,6 +649,22 @@ export function checkExtension(value: unknown, line: string): Extension {
   }
   if (ext.setup !== undefined && typeof ext.setup !== "function")
     throw refuse("its setup must be a function");
+  if (ext.downloadOrigins !== undefined) {
+    const origins: unknown = ext.downloadOrigins;
+    const isOrigin = (value: unknown): boolean => {
+      if (typeof value !== "string") return false;
+      try {
+        const url = new URL(value);
+        return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
+      } catch {
+        return false;
+      }
+    };
+    if (!Array.isArray(origins) || !origins.every(isOrigin))
+      throw refuse('its downloadOrigins must be a list of http(s) origins ("https://host[:port]")');
+  }
+  if (ext.unsupported !== undefined && typeof ext.unsupported !== "string")
+    throw refuse("its unsupported must be a string");
   if (ext.settingsSchema !== undefined && !isZod(ext.settingsSchema))
     throw refuse("its settingsSchema must be a zod schema");
   for (const adapter of ext.adapters ?? []) {
@@ -704,6 +734,7 @@ export async function loadExtensions(
     Partial<Pick<Settings, "routes" | "roles" | "providers" | "extensionSettings">>,
   cwd: string = process.cwd(),
   log?: (line: string) => void,
+  options: { tolerant?: boolean } = {},
 ): Promise<ExtensionRegistry> {
   const listed = settings.extensions;
   const seen = new Set<string>();
@@ -716,11 +747,32 @@ export async function loadExtensions(
     seen.add(name);
   }
   const loaded = [];
-  for (const [i, name] of listed.entries())
-    loaded.push(
-      await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name], log),
-    );
+  const unloaded: UnloadedPack[] = [];
+  for (const [i, name] of listed.entries()) {
+    try {
+      loaded.push(
+        await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name], log),
+      );
+    } catch (error) {
+      // A tolerant load (doctor) records a pack it cannot load and goes on without it.
+      if (
+        !options.tolerant ||
+        !(error instanceof ExtensionError) ||
+        error.code === "extension_conflict"
+      )
+        throw error;
+      unloaded.push({
+        package: name,
+        reason: error.platform ? "platform" : "missing",
+        code: error.code,
+        message: error.message,
+      });
+    }
+  }
   const registry = new ExtensionRegistry([CORE_ENTRY, ...loaded], settings.path);
+  registry.unloaded = unloaded;
+  // Without every listed pack, a route to a left-out pack's adapter cannot be checked.
+  if (unloaded.length > 0) return registry;
   if (settings.routes !== undefined)
     registry.checkRoutes({ routes: settings.routes, path: settings.path });
   if (settings.providers !== undefined)

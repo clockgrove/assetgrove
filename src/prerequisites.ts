@@ -1,0 +1,236 @@
+/**
+ * What `doctor` checks before `init` (issue #934): every prerequisite of the next step and of each
+ * later feature, in one list. Read-only and free: Git is only asked, a provider's key variable is
+ * checked for presence (never read out), and a pack's download origins get one `HEAD` each.
+ */
+import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import { promisify } from "node:util";
+import type { Env } from "./env.ts";
+import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import type { ExtensionRegistry } from "./extensions/registry.ts";
+import { adapterOf, CORE_ADAPTERS } from "./providers/adapter.ts";
+import type { Settings } from "./settings.ts";
+
+const execGit = promisify(execFile);
+
+export type PrerequisiteStatus = "ok" | "missing" | "unsupported";
+
+/** One prerequisite: whether it holds, what it blocks (`now`, or `<kind>:<name>`) and the fix. */
+export interface Prerequisite {
+  id: string;
+  status: PrerequisiteStatus;
+  blocks: string;
+  detail: string;
+  /** The command or step that fixes it; null when it holds. */
+  fix: string | null;
+}
+
+export interface PrerequisiteInput {
+  targetDir: string;
+  /** A context built without them (a preset's own doctor run) checks no packs or keys. */
+  settings: Partial<Pick<Settings, "extensions" | "providers">>;
+  extensions?: Pick<ExtensionRegistry, "extensions" | "unloaded" | "adapters">;
+  env?: Env;
+  /** Skip the download-host checks. */
+  offline?: boolean;
+  /** Tests swap the host check's `fetch`; the global one otherwise. */
+  fetch?: typeof fetch;
+  /** How long a host may take to answer; default 5 seconds. */
+  hostTimeoutMs?: number;
+}
+
+/** This OS and CPU as packs name them (`darwin-x64`). */
+export function platformName(): string {
+  return `${process.platform}-${process.arch}`;
+}
+
+/** Every prerequisite, in a fixed order: Git, Git LFS, its hooks, Node, packs, keys, hosts. */
+export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prerequisite[]> {
+  const env = input.env;
+  const gitEnv = gitReadOnlyEnv(env);
+  const git = async (
+    args: string[],
+    cwd: string | null = input.targetDir,
+  ): Promise<string | undefined> => {
+    try {
+      const { stdout } = await execGit("git", args, { ...(cwd !== null && { cwd }), env: gitEnv });
+      return stdout.trim();
+    } catch {
+      return undefined;
+    }
+  };
+  const list: Prerequisite[] = [];
+  const add = (p: Omit<Prerequisite, "fix"> & { fix?: string }): void => {
+    list.push({ ...p, fix: p.status === "ok" ? null : (p.fix ?? null) });
+  };
+
+  const inRepo = (await git(["rev-parse", "--is-inside-work-tree"])) === "true";
+  add({
+    id: "git-repository",
+    status: inRepo ? "ok" : "missing",
+    blocks: "now",
+    detail: inRepo
+      ? `${input.targetDir} is in a Git work tree`
+      : `${input.targetDir} is not inside a Git work tree; init and every pick need one`,
+    fix: "git init",
+  });
+
+  // Whether LFS is installed does not depend on the target, which may not exist yet.
+  const lfsVersion = await git(["lfs", "version"], null);
+  add({
+    id: "git-lfs",
+    status: lfsVersion !== undefined ? "ok" : "missing",
+    blocks: "now",
+    detail:
+      lfsVersion !== undefined
+        ? lfsVersion
+        : "Git LFS is not installed (git lfs version fails); the library's media is stored in LFS",
+    fix: "install Git LFS (https://git-lfs.com), then run git lfs install in the repository",
+  });
+
+  let hooks = false;
+  if (inRepo) {
+    const hook = await git(["rev-parse", "--git-path", "hooks/pre-push"]);
+    if (hook !== undefined) {
+      try {
+        const path = isAbsolute(hook) ? hook : join(input.targetDir, hook);
+        hooks = /\bgit[ -]lfs\b/.test(readFileSync(path, "utf8"));
+      } catch {
+        hooks = false;
+      }
+    }
+  }
+  add({
+    id: "git-lfs-hooks",
+    status: hooks ? "ok" : "missing",
+    blocks: "now",
+    detail: hooks
+      ? "the repository's pre-push hook runs Git LFS"
+      : inRepo
+        ? "the repository's Git LFS hooks are not set: a push would not upload its media"
+        : "there is no repository to set Git LFS hooks in",
+    fix:
+      lfsVersion === undefined
+        ? "install Git LFS (https://git-lfs.com), then run git lfs install in the repository"
+        : inRepo
+          ? "git lfs install"
+          : "git init, then git lfs install",
+  });
+
+  const minimum = nodeMinimum();
+  const major = Number(process.versions.node.split(".")[0]);
+  const nodeOk = minimum === undefined || major >= minimum;
+  add({
+    id: "node",
+    status: nodeOk ? "ok" : "unsupported",
+    blocks: "now",
+    detail: `Node ${process.versions.node}; Assetgrove needs ${minimum !== undefined ? `${minimum} or later` : "the version its package.json names"}`,
+    fix: minimum !== undefined ? `install Node ${minimum} or later` : "install a current Node",
+  });
+
+  const unloaded = new Map((input.extensions?.unloaded ?? []).map((u) => [u.package, u]));
+  // A pack that loads but cannot run here (search on darwin-x64) says so in `unsupported`.
+  for (const [, loaded] of input.extensions?.extensions ?? new Map())
+    if (loaded.extension.unsupported !== undefined && !unloaded.has(loaded.package))
+      unloaded.set(loaded.package, {
+        package: loaded.package,
+        reason: "platform",
+        code: "extension_unavailable",
+        message: loaded.extension.unsupported,
+      });
+  for (const name of input.settings.extensions ?? []) {
+    const failed = unloaded.get(name);
+    const blocks = `pack:${name}`;
+    if (failed === undefined)
+      add({ id: blocks, status: "ok", blocks, detail: `${name} loads on ${platformName()}` });
+    else if (failed.reason === "platform")
+      add({
+        id: blocks,
+        status: "unsupported",
+        blocks,
+        detail: `${name} does not run on ${platformName()}: ${failed.message}`,
+        fix: `run the features of ${name} on another platform, or remove it from the settings' extensions`,
+      });
+    else
+      add({
+        id: blocks,
+        status: "missing",
+        blocks,
+        detail: failed.message,
+        fix: `npm install -D ${name} in the project, or remove it from the settings' extensions`,
+      });
+  }
+
+  const adapters = input.extensions?.adapters ?? CORE_ADAPTERS;
+  const providers = input.settings.providers ?? {};
+  for (const id of Object.keys(providers).sort()) {
+    const entry = providers[id]!;
+    const keyEnv = entry.keyEnv ?? adapterOf(id, entry, adapters)?.defaultKeyEnv;
+    if (keyEnv === undefined) continue;
+    const set = (keyValue(keyEnv, env) ?? "") !== "";
+    add({
+      id: `provider-key:${id}`,
+      status: set ? "ok" : "missing",
+      blocks: `provider:${id}`,
+      detail: set ? `${keyEnv} is set` : `${keyEnv} is not set; calls routed to ${id} fail`,
+      fix: `set ${keyEnv} in the environment the server or command runs in (never in a file)`,
+    });
+  }
+
+  if (!input.offline) {
+    const origins = new Map<string, string[]>();
+    for (const [, loaded] of input.extensions?.extensions ?? new Map())
+      for (const origin of loaded.extension.downloadOrigins ?? [])
+        origins.set(origin, [...(origins.get(origin) ?? []), loaded.package]);
+    const doFetch = input.fetch ?? fetch;
+    const timeout = input.hostTimeoutMs ?? 5000;
+    const checked = await Promise.all(
+      [...origins].map(async ([origin, packages]) => {
+        try {
+          const res = await doFetch(`${origin}/`, {
+            method: "HEAD",
+            redirect: "manual",
+            signal: AbortSignal.timeout(timeout),
+          });
+          return { origin, packages, error: undefined, status: res.status };
+        } catch (error) {
+          return {
+            origin,
+            packages,
+            error: error instanceof Error ? error.message : String(error),
+            status: 0,
+          };
+        }
+      }),
+    );
+    for (const { origin, packages, error, status } of checked) {
+      const host = new URL(origin).host;
+      add({
+        id: `host:${host}`,
+        status: error === undefined ? "ok" : "missing",
+        blocks: `pack:${packages[0]}`,
+        detail:
+          error === undefined
+            ? `${origin} answers (HTTP ${status}); ${packages.join(", ")} downloads from it`
+            : `${origin} does not answer (${error}); ${packages.join(", ")} downloads from it`,
+        fix: `allow ${host} through the network or proxy, then run doctor again`,
+      });
+    }
+  }
+  return list;
+}
+
+/** The lowest Node major core's package.json `engines.node` admits (`>=24`). */
+function nodeMinimum(): number | undefined {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      engines?: { node?: unknown };
+    };
+    const match = /(\d+)/.exec(String(pkg.engines?.node ?? ""));
+    return match ? Number(match[1]) : undefined;
+  } catch {
+    return undefined;
+  }
+}

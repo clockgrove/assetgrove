@@ -51,7 +51,7 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Set up a target
 
-1. Run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and provider limit (the person confirms), and `spend check`.
+1. Run `doctor` and fix each `blocks: "now"` prerequisite. Run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and provider limit (the person confirms), and `spend check`.
 2. Draft the bible with the person from `bibleQuestions`. Show them `providers`: where each route sends data.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
@@ -167,5 +167,6 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 | Each provider with a pending cost lookup (gateway, Tripo)                    | `spend reconcile`, and the start of each paid run. Free.                                                                         |
 | The store `storage.store` names (Git)                                        | `storage push` and `storage fetch`.                                                                                              |
 | The hosts a pack's setup names                                               | `extensions setup`.                                                                                                              |
+| The download origin of each listed pack's setup (`HEAD`, such as `huggingface.co`, `github.com`) | `doctor` without `--offline`, when a listed pack declares them. Free. |
 
 Nothing else reaches a host. `--provider-script` reaches none. `pick` and `write-families` run the target's validator command locally.

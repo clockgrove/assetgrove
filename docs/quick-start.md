@@ -41,7 +41,17 @@ Each step carries its id from the Claude Code recipe; [keys.md](keys.md#claude-c
 
 Never put the key in the game repository or a project-scope `.mcp.json`.
 
-## 3. init
+## 3. doctor
+
+Before `init`, check every prerequisite. It needs no profile, calls no model and spends nothing, and always exits 0:
+
+```sh
+npx assetgrove doctor --json
+```
+
+Fix every `prerequisites` entry with `blocks: "now"` before `init`; `fix` says how. An entry that blocks a pack or provider can wait for that feature.
+
+## 4. init
 
 Ask the agent to set up Assetgrove. It runs the `init` tool, the same as:
 
@@ -67,7 +77,7 @@ It refuses a repository that tracks a key, and never writes a key, the settings 
 
 It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question, which has no default. Its `providers` field says where each route sends data; providers may retain what they receive.
 
-## 4. Settings: caps and the provider's limit
+## 5. Settings: caps and the provider's limit
 
 The developer settings are one file per user, outside every repository. Make its folder (`configDir`: `~/.config/assetgrove` by default, `%APPDATA%\assetgrove` on Windows):
 
@@ -81,7 +91,7 @@ The agent calls `settings_change` with the caps and your provider's limit. Only 
 npx assetgrove spend check
 ```
 
-## 5. A first asset
+## 6. A first asset
 
 Ask the agent for an asset. It writes a spec, forecasts it for free (`--dry-run`), plans, generates with `apply`, and hands you the run directory and candidate ids. A still's `animationFamily` names its image, as `fern/idle.png`.
 
@@ -102,7 +112,7 @@ npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target . # tim
 
 `pick` writes the image, its manifest (the file your game reads), its provenance (model, prompt, cost) and its card (the asset's library page). Its review is pending until a person runs `npx assetgrove approve`. It warns that the content credentials use Assetgrove's local development certificate; name your own before release ([settings.md](settings.md#content-credentials)).
 
-## 6. Open it in Godot, and commit
+## 7. Open it in Godot, and commit
 
 Import headless so the `.import` files are committed with the asset, and keep Godot's cache out of Git. Godot's exit code misses import errors: check its output for lines starting `ERROR:`, `SCRIPT ERROR:` or `USER ERROR:`.
 

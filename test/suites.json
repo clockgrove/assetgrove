@@ -1,6 +1,7 @@
 [
   { "file": "test/decision-table.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/doc-budgets.test.ts", "suite": "change", "reason": "contract" },
+  { "file": "test/doctor-prerequisites.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/env-names.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/frame-name-guard.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/gate.test.ts", "suite": "change", "reason": "contract" },

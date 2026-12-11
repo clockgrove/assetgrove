@@ -153,6 +153,7 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
       packLog: (m) => line(io.stderr, m),
+      ...(spec.reportsPacks && { tolerantPacks: true }),
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args),
     });

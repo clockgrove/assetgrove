@@ -325,9 +325,14 @@ export function formStateCodec(
  * settings_change or by hand holds from the next call. The settings file is checked against the
  * call's target and input files too.
  */
-async function callContext(server: RunContext, args: Arguments): Promise<RunContext> {
+async function callContext(
+  server: RunContext,
+  args: Arguments,
+  spec?: CommandSpec,
+): Promise<RunContext> {
   return createRunContext({
     log: server.log,
+    ...(spec?.reportsPacks && { tolerantPacks: true }),
     ...(server.env && { env: server.env }),
     ...(server.providerScript !== undefined && { providerScript: server.providerScript }),
     ...(server.workItem !== undefined && { workItem: server.workItem }),
@@ -449,7 +454,7 @@ async function callTool(
   const full = commandArgs(spec, args, ctx);
   let fresh: RunContext;
   try {
-    fresh = await callContext(ctx, full);
+    fresh = await callContext(ctx, full, spec);
   } catch (error) {
     return errorOutcome(error);
   }

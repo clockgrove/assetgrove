@@ -23,7 +23,7 @@ The contract is api 3. `@clockgrove/assetgrove/extension` exports `EXTENSION_API
 
 | Type               | Shape                                                                                                                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup? }`                                                                                                                                                                           |
+| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup?, downloadOrigins?, unsupported? }`                                                                                                                                           |
 | `ExtensionContext` | `{ api: 3, z, raster, qa, prompt, audio, http, run, log, settings }` ([below](#the-context))                                                                                                                                                                        |
 | `AssetKind`        | `kind`, `planCandidate(spec, profile, routes)`, `generate(ctx)`, and optional `checks`, `stability`, `operations`, `specSchema`, `profileSchema`, `frames`, `media` and import hooks                                                                                |
 | `EnginePreset`     | `name`, `optionsSchema`, async `write(ctx, options, read)`, `check(ctx, options, files, read)`, and optional `scope`, `supports`, `warnings`, `seal`, `usage` and `doctor` ([engine presets](#engine-presets))                                                      |
@@ -270,7 +270,7 @@ return built.files.map((f) => ({ path: `resources/${f.path}`, content: f.content
 - **Scratch only.** The tool runs in a new temp directory outside the game project, with the key-free environment and no shell. Target data reaches it only through `files` or `stdin`. The result holds the files it left there, new or changed, its `exitCode`, and redacted `stdout` and `stderr`. A tool that cannot start or passes `timeoutMs` (default 10 minutes) exits 2 `invalid_input`. `ownConfig: true` gives it fresh per-user config, data and cache directories.
 - **Written by core.** The preset returns the tool's output as its files, under the usual [path checks](#engine-presets). The result lists each run under `handoff[i].tools`. A run in `write` is also a step of the provenance record's `commands`.
 
-An adapter gets the same runner as `c.run` for its own pack's tools ([local style route](local-style.md)). It is absent in inspection and conformance, so such an adapter refuses to generate without it. In conformance, a preset's `run` refuses every tool.
+An adapter gets the same runner as `c.run` for its own pack's tools ([local style route](local-style.md)). Absent in inspection and conformance, such an adapter refuses to generate. In conformance, a preset's `run` refuses every tool.
 
 ## Setup
 
@@ -279,11 +279,13 @@ A pack may declare `setup(ctx)` to install what it needs. `assetgrove extensions
 `SetupContext` is `{ stateDir, dir, search, download, log }`, with `dir` = `<stateDir>/models`. Every file comes through `download({ urls, version, sha256 | sha512, path })`, pinned to a version and exactly one hash:
 
 - A file already at `dir/path` with that hash is not fetched again.
-- The bytes stream to a partial file and are hashed before the file moves into place.
-- A hash mismatch deletes the file and exits 4 `provider_error` (`hash_mismatch`), without trying another URL.
-- A URL that fails or sends nothing for 60 seconds is given up for the next. When all fail: exit 4 (`setup_failed`).
+- Bytes stream to a partial file, hashed before it moves into place.
+- A hash mismatch deletes the file and exits 4 `provider_error` (`hash_mismatch`), trying no other URL.
+- A URL failing or stalling 60 seconds yields to the next. When all fail: exit 4 (`setup_failed`).
 
-`assetgrove extensions setup godot` downloads Godot 4.7.2, pinned to its published SHA512. `assetgrove extensions setup search` downloads the pinned SigLIP2 files; with the `scripted` or `route` embedder there is nothing to download.
+`doctor` checks each `downloadOrigins` origin (`https://host[:port]`) answers, unless `--offline`.
+
+`assetgrove extensions setup godot` downloads Godot 4.7.2, pinned to its published SHA512. `assetgrove extensions setup search` downloads the pinned SigLIP2 files; the `scripted` and `route` embedders need none.
 
 ## Test kit
 
@@ -333,7 +335,7 @@ Commands, transform operations, formats, spend, confirmation, licences, the prom
 
 ## The search slot
 
-`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory that throws with code `extension_unavailable` is refused with that code.
+`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory throwing `extension_unavailable` is refused with that code. A pack loaded where it cannot run (search on darwin-x64) sets `unsupported` to why; `doctor` reports it.
 
 Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`); without them, a remote store is refused. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step and marks each hit's `why`: whether the words ranked it, and which of the query's references; core turns that into the plan step's `nearMatches`.
 

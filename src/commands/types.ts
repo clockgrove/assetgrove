@@ -147,6 +147,11 @@ export interface CommandSpec<A = Record<string, unknown>> {
    * tool list leave the command out and a call exits 2 `extension_unavailable`.
    */
   requires?: "search";
+  /**
+   * True when a listed pack that cannot load is reported by the command (doctor's prerequisites)
+   * rather than refused before it runs (`extensions.unloaded`).
+   */
+  reportsPacks?: true;
   /** False when the command prints no JSON document (it takes no --json). Defaults to true. */
   json?: false;
   /** The free plan step of a paid command: no provider call, no ledger entry (design section 6). */

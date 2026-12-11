@@ -36,7 +36,7 @@ asset://assetgrove-sample-set/robot/  pending
 
 ## Quick start
 
-At a terminal, in a game's Git repository, with Node 24 and Git LFS. Steps 1–4 forecast without a key and spend nothing; step 5 needs one. Through Claude Code, follow [quick-start.md](docs/quick-start.md) instead.
+In a game's Git repository, with Node 24 and Git LFS. Steps 1–5 spend nothing and need no key; step 6 needs one. For Claude Code, see [quick-start.md](docs/quick-start.md).
 
 **1. Install** a pinned version (`<v>` from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove)):
 
@@ -61,7 +61,13 @@ echo "node_modules/" >> .gitignore
 
 `npx assetgrove settings check` then reports `limit declared` for `gateway`.
 
-**3. Set up the repository:**
+**3. Run `doctor`**; fix each `blocks: "now"` entry:
+
+```sh
+npx assetgrove doctor --json
+```
+
+**4. Set up the repository:**
 
 ```sh
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World"
@@ -70,7 +76,7 @@ git lfs install
 
 `init` writes the profile, a starter bible and Git LFS rules, and lists what is left.
 
-**4. Forecast without a key.** Describe one asset and dry-run its plan:
+**5. Forecast without a key.** Dry-run one asset's plan:
 
 ```sh
 mkdir -p specs && echo '{ "kind": "still", "assetId": "fern", "animationFamily": "idle" }' > specs/fern.json
@@ -78,9 +84,9 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --dry-run
 ```
 
-Success prints `dry run: plan, … nothing spent`, the forecast and the spend left under each limit. It writes no plan file. Behind a proxy or a custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
+Success prints `dry run: plan, … nothing spent`, the forecast and spend left per limit, and writes no plan file. Behind a proxy or a custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
 
-**5. Generate with a provider key (paid)**, the key never in a file:
+**6. Generate with a provider key (paid)**, the key never in a file:
 
 ```sh
 export AI_GATEWAY_API_KEY=...
@@ -89,15 +95,15 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
 npx assetgrove apply .assetgrove/runs/fern-plan.json
 ```
 
-`plan` asks you to confirm the spend; `apply` lists the candidates that passed QA. Compare them in the run directory's `contact.png`.
+`plan` asks you to confirm the spend; `apply` lists the candidates that passed QA. Compare them in `contact.png` in the run directory.
 
-**6. Pick one**, then commit what it writes:
+**7. Pick one**, then commit what it writes:
 
 ```sh
 npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target .
 ```
 
-`pick` writes the asset, your manifest, a provenance record and a library card. Its review stays pending until a person runs `approve` ([review records](docs/library.md#review-records)). `npx assetgrove --help` lists every command; the [command reference](skills/assetgrove/references/commands.md) details each.
+`pick` writes the asset, your manifest, a provenance record and a library card. Its review stays pending until a person runs `approve` ([review records](docs/library.md#review-records)). `npx assetgrove --help` lists every command; the [command reference](skills/assetgrove/references/commands.md) details them.
 
 ## Where to go next
 
@@ -106,7 +112,7 @@ npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target .
 - [settings.md](docs/settings.md), [keys.md](docs/keys.md): providers, caps, keys.
 - [handoff.md](docs/handoff.md): engine presets and atlases.
 - [extensions.md](docs/extensions.md): writing a pack.
-- [All docs](docs/README.md), by task.
+- [All docs](docs/README.md).
 
 ## Get help
 
