@@ -583,11 +583,22 @@ export function createProviders(
     script?: Script;
     adapters?: readonly ProviderAdapter[];
     toolScope?: Omit<ToolScope, "pack">;
+    /**
+     * Leaves out a provider whose adapter is not among `adapters` instead of refusing it: a
+     * tolerant pack load (`doctor`) left out the pack that may supply it.
+     */
+    skipUnknownAdapters?: boolean;
   } = {},
 ): ConfiguredProvider[] {
+  const { skipUnknownAdapters, ...rest } = options;
+  const adapters = options.adapters ?? CORE_ADAPTERS;
   return Object.keys(settings.providers)
     .sort()
-    .map((id) => createProvider(id, settings.providers[id]!, { ...options, path: settings.path }));
+    .filter(
+      (id) =>
+        !skipUnknownAdapters || adapterOf(id, settings.providers[id]!, adapters) !== undefined,
+    )
+    .map((id) => createProvider(id, settings.providers[id]!, { ...rest, path: settings.path }));
 }
 
 /**

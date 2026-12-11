@@ -113,10 +113,13 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     options.tolerantPacks ? { tolerant: true } : {},
   );
   // Each provider is made by its adapter now, so an adapter-aware refusal (an unknown adapter, a
-  // baseURL the adapter does not take) exits 2 settings_invalid before any command runs.
+  // baseURL the adapter does not take) exits 2 settings_invalid before any command runs. When a
+  // tolerant load left a pack out, a provider whose adapter that pack may supply is left out too,
+  // so doctor reports the pack rather than refusing.
   const configured = createProviders(settings, {
     ...(options.env && { env: options.env }),
     adapters: extensions.adapters,
+    ...(extensions.unloaded.length > 0 && { skipUnknownAdapters: true }),
   });
   // Every key variable in play is redacted from here on, whether or not a guard runs: each
   // provider's and each adapter's default.

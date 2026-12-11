@@ -204,3 +204,31 @@ test("the MCP doctor tool runs without a profile and returns the CLI's prerequis
     await client.close();
   }
 });
+
+test("a provider whose adapter a left-out pack supplies does not stop doctor from listing the pack", async () => {
+  writeSettings({
+    extensions: ["assetgrove-fixture-absent"],
+    providers: {
+      scripted: { limit: { ...SCRIPTED_LIMIT } },
+      x: { adapter: "absent-adapter", limit: { kind: "prepaid", usd: 5 } },
+    },
+  });
+  const dir = bareGitTarget(await temp("assetgrove-doctor-absent-adapter-"));
+  const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
+  const list = JSON.parse(r.stdout).prerequisites as Prerequisite[];
+  assertShape(list);
+  assert.equal(byId(list, "pack:assetgrove-fixture-absent")!.status, "missing");
+});
+
+test("Git LFS installed does not depend on the target directory existing", async () => {
+  const present = await checkPrerequisites({
+    targetDir: await temp("assetgrove-doctor-lfs-"),
+    settings: {},
+  });
+  const absent = await checkPrerequisites({
+    targetDir: join(await temp("assetgrove-doctor-gone-"), "absent"),
+    settings: {},
+  });
+  assert.deepEqual(byId(absent, "git-lfs"), byId(present, "git-lfs"));
+});

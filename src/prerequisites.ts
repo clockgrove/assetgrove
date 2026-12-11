@@ -50,9 +50,12 @@ export function platformName(): string {
 export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prerequisite[]> {
   const env = input.env;
   const gitEnv = gitReadOnlyEnv(env);
-  const git = async (args: string[]): Promise<string | undefined> => {
+  const git = async (
+    args: string[],
+    cwd: string | null = input.targetDir,
+  ): Promise<string | undefined> => {
     try {
-      const { stdout } = await execGit("git", args, { cwd: input.targetDir, env: gitEnv });
+      const { stdout } = await execGit("git", args, { ...(cwd !== null && { cwd }), env: gitEnv });
       return stdout.trim();
     } catch {
       return undefined;
@@ -74,7 +77,8 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
     fix: "git init",
   });
 
-  const lfsVersion = await git(["lfs", "version"]);
+  // Whether LFS is installed does not depend on the target, which may not exist yet.
+  const lfsVersion = await git(["lfs", "version"], null);
   add({
     id: "git-lfs",
     status: lfsVersion !== undefined ? "ok" : "missing",

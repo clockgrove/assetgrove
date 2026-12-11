@@ -32,7 +32,6 @@ version core supports (node), each pack the settings list and whether it runs on
 (provider-key:<id>), and whether each origin a loaded pack downloads from answers a HEAD
 (host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
-what it finds of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
 (init's) to LFS, .wav and .ogg included, and names the types it does not (lfs-rules-outdated).
@@ -41,8 +40,8 @@ against its remotes' addresses), each private or local asset's media Git tracks 
 restricted-media-tracked finding.
 Each configured provider whose adapter reads its account's plan (ElevenLabs' tier) is read, and a
 plan it refuses, or a reading that fails, is a provider-account finding.
-Read-only: it never writes the target, the settings or Git, and reads nothing in .git or the
-settings and state directories. A report is not a failure: exit 0 with or without findings. A preset
+Read-only: it never writes the target, the settings or Git, and reads nothing in .git but the
+repository's hooks/pre-push file, and nothing in the settings and state directories. A report is not a failure: exit 0 with or without findings. A preset
 whose doctor fails is listed as unknown and does not stop the others. A provider-account finding's
 path is the settings file as given, not a target path. No model call, no spend: the account read is
 the vendor's free subscription endpoint.`,
@@ -132,6 +131,7 @@ async function accountFindings(ctx: RunContext): Promise<CoreFinding[]> {
   const configured = createProviders(ctx.settings, {
     ...(ctx.env && { env: ctx.env }),
     ...(ctx.extensions && { adapters: ctx.extensions.adapters }),
+    ...((ctx.extensions?.unloaded.length ?? 0) > 0 && { skipUnknownAdapters: true }),
   });
   const path = ctx.settings.path ?? "settings";
   const findings: CoreFinding[] = [];
