@@ -14,9 +14,11 @@ import {
   applySettingsChange,
   checkChange,
   editedChange,
+  normalChange,
+  resolvePacks,
   settingsRequest,
 } from "../settings-write.ts";
-import type { ChangeResult, SettingsChange } from "../settings-write.ts";
+import type { ChangeResult, ProposedPack, SettingsChange } from "../settings-write.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext } from "./types.ts";
@@ -192,10 +194,15 @@ interface SettingsChangeArgs {
   acceptUnlimited?: boolean;
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
+  extension?: string[];
+  extensions?: string[];
 }
 
-/** The change a call proposes, from its flat arguments; exit 2 for a limit field with no provider. */
-function proposedChange(args: SettingsChangeArgs): SettingsChange {
+/**
+ * The change a call proposes, from its flat arguments and the extension packages it adds as they
+ * resolved; exit 2 for a limit field with no provider.
+ */
+function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]): SettingsChange {
   const caps: SettingsChange["caps"] = {};
   for (const field of CAP_FIELDS) if (args[field] !== undefined) caps[field] = args[field];
   const limitFields = [args.limitKind, args.limitUsd, args.limitPeriod, args.acceptUnlimited];
@@ -218,15 +225,17 @@ function proposedChange(args: SettingsChangeArgs): SettingsChange {
     }),
     ...(args.acknowledgeHolds !== undefined && { acknowledgeHolds: args.acknowledgeHolds }),
     ...(args.acknowledgeBlobs !== undefined && { acknowledgeBlobs: args.acknowledgeBlobs }),
+    ...(packs.length > 0 && { extensions: packs }),
   };
 }
 
-function changeOutcome(result: ChangeResult, method: string, id: string): Outcome {
+function changeOutcome(result: ChangeResult, method: string | null, id: string | null): Outcome {
   const human = [
     result.written.length > 0
       ? `wrote ${result.written.join(", ")} to ${result.path} (confirmed by ${method})`
       : `wrote nothing to ${result.path}`,
     ...result.notWritten.map((n) => `  not written: ${n.field}: ${n.reason}`),
+    ...result.unchanged.map((name) => `  unchanged: extensions already lists ${name}`),
   ].join("\n");
   return { exitCode: 0, fields: { id, method, ...result }, human };
 }
@@ -234,20 +243,27 @@ function changeOutcome(result: ChangeResult, method: string, id: string): Outcom
 export const settingsChangeCommand = defineCommand<SettingsChangeArgs>({
   name: "settings change",
   tool: "settings_change",
-  summary: "propose caps, a provider limit, hold or file acknowledgements for a person to confirm",
+  summary:
+    "propose caps, a provider limit, hold or file acknowledgements or extension packs for a person to confirm",
   details: `Proposes a change to the developer settings that only a person's confirmation writes:
 the caps (--run-usd, --daily-usd, --work-item-usd), one provider's limit (--provider with
 --limit-kind, --limit-usd, --limit-period and --accept-unlimited) and spend holds to acknowledge
 (--acknowledge-holds) and Git blob ids of files whose key-named assignments are not live keys
-(--acknowledge-blobs, written to keyGuard.acknowledgedBlobs). An MCP client with form elicitation shows the person a form with the
+(--acknowledge-blobs, written to keyGuard.acknowledgedBlobs) and extension packages to add to the
+extensions list (--extension <package>, repeatable; the tool's extensions argument). Each package
+must resolve from the project (the current directory) and declare an api and core peer range this
+Assetgrove loads; the confirmation names it with the version that resolved, and a package already
+listed is reported unchanged and not written again. An MCP client with form elicitation shows the person a form with the
 proposed values filled in; on accept the values the person submitted are written. Without one it
 exits 8 confirmation_required, the request saved to <stateDir>/pending/<id>.json, and
 \`assetgrove confirm <id>\` at a terminal writes it (method terminal). Writes only those fields and
-a confirmedBy entry per field path; every other byte of the file stays as it was. A limit for a
+a confirmedBy entry per field path (extensions.<package> per package added); every other byte of the file stays as it was. A limit for a
 core adapter id with no provider entry creates the entry with only limit. Kind unlimited is written
 only with acceptUnlimited true. Headless settings exit 8 confirmation_required and write nothing.
 Exits 2 for a provider that is neither in the settings nor a core adapter id, a hold id
-<stateDir>/holds.jsonl does not list, or a blob id that is not 40 or 64 hex digits. Declining exits 8 confirmation_declined.`,
+<stateDir>/holds.jsonl does not list, a blob id that is not 40 or 64 hex digits, or a package that
+does not resolve or whose api core does not load, before anything is asked. Declining exits 8
+confirmation_declined. With no settings file, a write creates one; the result names its path.`,
   input: {
     type: "object",
     properties: {
@@ -300,6 +316,21 @@ Exits 2 for a provider that is neither in the settings nor a core adapter id, a 
           "the Git blob ids of tracked files whose key-named assignments are not live keys (keyGuard.acknowledgedBlobs)",
         placeholder: "<blob>",
       },
+      extension: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "an extension package to add to the extensions list, resolved from the project; repeatable",
+        placeholder: "<package>",
+        cliOnly: true,
+      },
+      extensions: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "the extension packages to add to the extensions list, each resolved from the project",
+        toolOnly: true,
+      },
     },
     additionalProperties: false,
   },
@@ -307,14 +338,30 @@ Exits 2 for a provider that is neither in the settings nor a core adapter id, a 
   confirm: "settings",
   async run(args, ctx) {
     const settings = ctx.settings;
-    const change = proposedChange(args);
+    // Every package is checked from the project before anything is asked; none is imported.
+    const packs = resolvePacks(
+      [...(args.extension ?? []), ...(args.extensions ?? [])],
+      process.cwd(),
+    );
+    const listed = new Set(settings.extensions);
+    const unchanged = packs.filter((p) => listed.has(p.package)).map((p) => p.package);
+    const change = proposedChange(
+      args,
+      packs.filter((p) => !listed.has(p.package)),
+    );
+    if (unchanged.length > 0 && Object.keys(normalChange(change)).length === 0)
+      return changeOutcome(
+        { path: settings.path, written: [], notWritten: [], unchanged },
+        null,
+        null,
+      );
     checkChange(change, settings);
     const request = settingsRequest(settings.path, change);
     if (settings.mode === "headless") {
       return refusal(
         "confirmation_required",
         "headless settings cannot change the developer settings: a person runs settings change with attended settings",
-        { id: request.id, kind: request.kind, request: request.details, written: [] },
+        { id: request.id, kind: request.kind, request: request.details, written: [], unchanged },
         describeRequest(request),
       );
     }
@@ -332,12 +379,16 @@ Exits 2 for a provider that is neither in the settings nor a core adapter id, a 
         method: "elicitation",
         ...(channel?.client !== undefined && { client: channel.client }),
       });
-      return changeOutcome(result, "elicitation", request.id);
+      return changeOutcome(
+        { ...result, unchanged: [...unchanged, ...result.unchanged] },
+        "elicitation",
+        request.id,
+      );
     }
     await savePending(settings.stateDir, request);
     throw new ConfirmationError(
       "confirmation_required",
-      `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}`,
+      `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}${unchanged.length > 0 ? ` (unchanged, already listed: ${unchanged.join(", ")})` : ""}`,
       {
         kind: "settings",
         id: request.id,

@@ -283,6 +283,7 @@
   { "file": "test/release/search-reader.test.ts", "suite": "release" },
   { "file": "test/release/settings-cli.test.ts", "suite": "release" },
   { "file": "test/release/settings-confirm.test.ts", "suite": "release" },
+  { "file": "test/release/settings-extensions.test.ts", "suite": "release" },
   { "file": "test/release/settings-fresh.test.ts", "suite": "release" },
   { "file": "test/release/settings.test.ts", "suite": "release" },
   { "file": "test/release/shared-settings.test.ts", "suite": "release" },
