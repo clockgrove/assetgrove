@@ -19,7 +19,7 @@ import { createRaster, decodeImage, encodePng } from "../src/image/raster.ts";
 import type { Raster } from "../src/image/raster.ts";
 import { resampleTo } from "../src/image/resample.ts";
 import { blit } from "../src/sheet/import.ts";
-import { checker, OUT } from "./best-vs-best-lib.ts";
+import { checker, OUT, reportedQuality } from "./best-vs-best-lib.ts";
 import type { Results } from "./best-vs-best-lib.ts";
 
 const CELL = 160;
@@ -58,6 +58,10 @@ function shortModel(model: string): string {
 /** The font's glyph set only: other characters become `-` (a space is blank). */
 const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9\-:_. ]/g, "-");
 
+/** How many of `values` are each value, as `{ value: count }`. */
+const countBy = (values: string[]) =>
+  values.reduce<Record<string, number>>((o, v) => ({ ...o, [v]: (o[v] ?? 0) + 1 }), {});
+
 function summarize(r: Results) {
   const arms = Object.entries(r.arms).map(([arm, info]) => {
     const mine = r.candidates.filter((c) => c.arm === arm);
@@ -76,9 +80,11 @@ function summarize(r: Results) {
       passes,
       passRate: mine.length === 0 ? 0 : passes / mine.length,
       checks,
-      ...(mine.some((c) => c.artSize) && {
-        atAskedSize: mine.filter((c) => c.artSize?.atAskedSize).length,
-      }),
+      reportedQuality: countBy(mine.map(reportedQuality)),
+      ...(r.checks["art-size"] === undefined &&
+        mine.some((c) => c.artSize) && {
+          atAskedSize: mine.filter((c) => c.artSize?.atAskedSize).length,
+        }),
       ...(r.checks["drawn"] !== undefined && {
         faults: {
           drawing: mine.filter((c) => c.fault === "drawing").length,
@@ -98,6 +104,7 @@ function summarize(r: Results) {
 function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
   const pixel = s.arms.some((a) => a.atAskedSize !== undefined);
   const faults = s.arms.some((a) => a.faults !== undefined);
+  const pixelSize = r.candidates.some((c) => c.artSize);
   const header = [
     "arm",
     "model and settings",
@@ -106,6 +113,7 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     ...Object.keys(r.checks),
     ...(pixel ? ["at asked size"] : []),
     ...(faults ? ["drawing faults", "matte faults"] : []),
+    "reported quality",
     "h2h w/l/t",
     "total cost",
     "cost per pass",
@@ -119,6 +127,9 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     ...Object.keys(r.checks).map((id) => a.checks[id]),
     ...(pixel ? [a.atAskedSize ?? 0] : []),
     ...(faults ? [a.faults?.drawing ?? 0, a.faults?.matte ?? 0] : []),
+    Object.entries(a.reportedQuality)
+      .map(([q, n]) => `${q} ×${n}`)
+      .join(", "),
     `${a.headToHead.wins}/${a.headToHead.losses}/${a.headToHead.ties}`,
     fmt(a.totalCostUsd),
     a.costPerPassUsd === null ? "none" : fmt(a.costPerPassUsd),
@@ -148,6 +159,45 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
           "- drawing faults: candidates whose drawn decision failed; matte faults: candidates whose drawn decision passed but whose cut-out failed",
         ]
       : []),
+    "- reported quality: the quality the provider reported it made each candidate at (#915); `none`: the provider reports no quality (Gemini models); `not recorded`: no output record",
+    "",
+    "Candidates:",
+    "",
+    line([
+      "subject",
+      "arm",
+      "reported quality",
+      "asked",
+      "returned",
+      ...(pixelSize ? ["art size"] : []),
+      "result",
+    ]),
+    line(["---", "---", "---", "---", "---", ...(pixelSize ? ["---"] : []), "---"]),
+    ...r.candidates.map((c) => {
+      const o = c.call.output;
+      const text = (x: object | undefined) =>
+        x === undefined
+          ? "-"
+          : Object.entries(x)
+              .map(([k, v]) => `${k} ${String(v)}`)
+              .join(", ");
+      const failing = Object.entries(c.checks)
+        .filter(([, v]) => !v.passed)
+        .map(([id]) => id);
+      return line([
+        c.subject,
+        c.arm,
+        reportedQuality(c),
+        text(o?.requested),
+        text(o?.returned),
+        ...(pixelSize ? [c.artSize ? `${c.artSize.width}x${c.artSize.height}` : "-"] : []),
+        c.error
+          ? `no image: ${c.error.replace(/\|/g, "/").slice(0, 80)}`
+          : c.passed
+            ? "pass"
+            : `fail: ${failing.join(", ")}`,
+      ]);
+    }),
     ...(r.extraCalls.length > 0
       ? [
           "",
