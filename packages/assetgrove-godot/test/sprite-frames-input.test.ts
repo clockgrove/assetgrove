@@ -108,7 +108,7 @@ test("an existing SpriteFrames reaches scratch with the developer's textures and
 });
 
 test("the build compares a resource from before the record with the frame count of the strip the target held", async () => {
-  const width = sampleProfile().frames.width;
+  const width = sampleProfile().frames?.width as number;
   /** A PNG's first 24 bytes: its signature and an IHDR of `columns` frames. */
   const png = (columns: number) => {
     const bytes = new Uint8Array(24);
@@ -151,7 +151,7 @@ test("a family with a known frame layout carries its own frame size and speed; o
     [second!.frameWidth, second!.frameHeight, second!.speed],
     [undefined, undefined, undefined],
   );
-  assert.equal(input.frameWidth, sampleProfile().frames.width);
+  assert.equal(input.frameWidth, sampleProfile().frames?.width);
 });
 
 test("a target without the resource builds a new one: no existing, no .tres in scratch", async () => {
