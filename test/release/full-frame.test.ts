@@ -10,12 +10,8 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import {
-  FULL_FRAME_CHECK,
-  FULL_FRAME_LINE,
-  FULL_FRAME_SKIPPED,
-  fullFrameOf,
-} from "../../src/full-frame.ts";
+import { FULL_FRAME_CHECK, FULL_FRAME_SKIPPED, fullFrameOf } from "../../src/full-frame.ts";
+import { FULL_FRAME_LINE } from "../../src/request.ts";
 import { createPlan } from "../../src/planning.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
