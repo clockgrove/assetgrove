@@ -84,7 +84,7 @@ test("a wide layout's larger sheet raises the turnaround sheet's planned cost bo
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
   assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
-  assert.equal(sheet.estimatedCostUsd, square.estimatedCostUsd * 1.5);
+  assert.equal(sheet.estimatedCostUsd, Math.round(square.estimatedCostUsd * 1.5 * 1e6) / 1e6);
   const subject = plan.find((p) => p.operation === "turnaround-subject")!;
   assert.equal(subject.estimatedCostUsd, defaultRoutes["turnaround-subject"]?.estimatedCostUsd);
   // A square layout at the route's own size keeps the route's bound.
@@ -555,7 +555,8 @@ test("candidates and their view decisions run at once, and the record is a seria
     profile: world.profile,
     routes: defaultRoutes,
     provider,
-    capUsd: 1,
+    // Three high-quality sheets at their worst case (#915) and their decisions.
+    capUsd: 2,
     runDir,
     candidates: 3,
   });

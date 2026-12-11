@@ -731,13 +731,17 @@ export class Caller {
     // What the call asks of its output, compared after it with what came back (#915).
     const requested = requestedOutput(route, languageImage);
     const compared = this.serve(route, operation).provider.outputChecked !== false;
+    // Never above the route's estimate, which `resolveRoute` holds at or above the worst case.
     if (route.imagePricing !== undefined)
-      forecastUsd = imagePricingForecastUsd(route.imagePricing, {
-        promptBytes: Buffer.byteLength(prompt),
-        references: references.length,
-        ...(requested.size !== undefined && { size: requested.size }),
-        ...(requested.quality !== undefined && { quality: requested.quality }),
-      });
+      forecastUsd = Math.min(
+        route.estimatedCostUsd,
+        imagePricingForecastUsd(route.imagePricing, {
+          promptBytes: Buffer.byteLength(prompt),
+          references: references.length,
+          ...(requested.size !== undefined && { size: requested.size }),
+          ...(requested.quality !== undefined && { quality: requested.quality }),
+        }),
+      );
     const parameters: Record<string, unknown> = {
       ...(route.size !== undefined && { size: route.size }),
       ...(languageImage !== undefined && { languageImage }),
