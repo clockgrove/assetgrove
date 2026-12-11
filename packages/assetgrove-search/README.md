@@ -4,21 +4,13 @@ The search pack for Assetgrove. It finds the assets a project already has, by wo
 
 ## Install
 
-```sh
-npm install -D @clockgrove/assetgrove-search@<v>
-```
-
-`<v>` is the version of `@clockgrove/assetgrove` you use. List the pack under `extensions` in the developer settings; installed alone, it loads nothing:
-
-```json
-{ "extensions": ["@clockgrove/assetgrove-search"] }
-```
-
-Download the model once:
+In the game's project:
 
 ```sh
-npx assetgrove extensions setup search
+npx assetgrove extensions add search
 ```
+
+It installs the version that matches your `@clockgrove/assetgrove`, proposes listing it under `extensions` in the developer settings (installed alone, it loads nothing) and, once a person confirms, downloads the model. To do it by hand: `npm install -D @clockgrove/assetgrove-search@<v>`, list it, then run `npx assetgrove extensions setup search`.
 
 Setup downloads the pinned SigLIP2 files to `<stateDir>/models` and checks each against the hashes in `src/model-manifest.json`. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run.
 
