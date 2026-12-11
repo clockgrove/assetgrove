@@ -787,7 +787,7 @@ MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media path
 estimate <command> [--args <json>] [--work-item <label>] [--provider-script <module>] [--json]
 ```
 
-Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the sha256 of the request, so the same request gives the same digest. Exits 3 when the forecast is over a cap. A free or unknown command, or a call that spends nothing under these settings, exits 2.
+Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the request's sha256. Exits 3 when the forecast is over a cap. A free or unknown command, or a call that spends nothing under these settings, exits 2.
 
 MCP tool: `estimate`, arguments `command`, `args`, `workItem`.
 
@@ -809,15 +809,15 @@ What it shows is rebuilt from what the id hashes. Without a TTY, a pending reque
 ### `spend`
 
 ```text
-spend <status|check> [--provider <id>] [--work-item <label>] [--provider-script <module>] [--json]
+spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile.json>] [--provider-script <module>] [--json]
 ```
 
-- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' spend and the work item's spend. It also lists each spend hold, whether it is acknowledged, and `expiredLookups`.
-- `check`: per provider (`--provider` narrows it), whether a limit is declared and whether the provider's balance verifies it. Only a `prepaid` limit with `usd` can be verified; a balance above it exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
+- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
+- `check`: per provider (`--provider` narrows it), whether a limit is declared and the balance verifies it. Only a `prepaid` limit with `usd` can be verified; a balance above it exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
 
 Spends and writes nothing.
 
-MCP tool: `spend`, arguments `action`, `provider`, `workItem`. The provider script flag is CLI-only.
+MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`. The provider script flag is CLI-only.
 
 ### `spend reconcile`
 
@@ -825,7 +825,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`. The provider scri
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Every paid command then exits 3 `spend_hold` until the hold's id is in `spend.acknowledgedHolds`. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
 

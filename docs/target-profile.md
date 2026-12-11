@@ -36,7 +36,7 @@ The shared files carry a `format` line as their first field: `assetgrove-target-
 
 ## Style bible
 
-`init` writes the style bible to `.assetgrove/art-direction/BIBLE.md`; every command that takes `--bible` reads it. `plan` and `apply` compile its constitution ([generation-knobs.md](generation-knobs.md#four-layers)). Part of its front matter:
+`init` writes the style bible to `.assetgrove/art-direction/BIBLE.md`, which `--bible` reads. `plan` and `apply` compile its constitution ([generation-knobs.md](generation-knobs.md#four-layers)). Part of its front matter:
 
 ```yaml
 anchors:
@@ -55,7 +55,7 @@ subjects:
     bounds: { widthM: 1.6, heightM: 0.9, depthM: 1.2 }
 ```
 
-[bible-format.md](../skills/art-direction/references/bible-format.md) describes every field. The model gets image references: the subject's references (the positive anchors naming it, then its identity lock's images), the perspective sample and a palette swatch. A subject with no references is refused. The prompt is composed from these fields and the spec, never typed freehand.
+[bible-format.md](../skills/art-direction/references/bible-format.md) describes every field. The model gets the subject's references (the positive anchors naming it, then its identity lock's images), the perspective sample and a palette swatch; a subject with none is refused. The prompt is composed from these fields and the spec, never freehand.
 
 ## Target profile
 
@@ -102,7 +102,7 @@ subjects:
 }
 ```
 
-An unknown top-level field exits 2, listing the known fields. A field of the wrong type exits 2, naming its path. A profile may not carry `providers` or `extensionSettings`; those live in the [developer settings](settings.md).
+An unknown top-level field exits 2, listing the known fields; a wrongly typed field exits 2, naming its path. A profile may not carry `providers` or `extensionSettings`; those live in the [developer settings](settings.md).
 
 Other fields: `identity` ([generation-knobs.md](generation-knobs.md#identity-lock-scoring)), `textures` ([handoff.md](handoff.md#ktx2-textures)), `camera`, the fixed camera `render-sprite` draws at ([rendered-sprites.md](rendered-sprites.md)), `model3d` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)), `animation` ([animation.md](animation.md)), and the sections below.
 
@@ -115,7 +115,7 @@ Other fields: `identity` ([generation-knobs.md](generation-knobs.md#identity-loc
 - **Provenance.** Each pick writes its provenance record at `layout.provenance`, inside the manifest when the template embeds `"{{provenance}}"`, or else beside the media as `<media path>.provenance.json`. Paths in the record are relative to the record's own file, with `/`. A file outside the target is named by file name and `sha256`. A provenance or manifest folder named from `{{output.sha256}}` is refused before writing: the mark is embedded before the hash is known. Use the hash in a file name. Each call records `costSource` (`provider` or `estimate`) and `requestIdSource` (`provider`, or `local` when Assetgrove made the ID).
 - **Project root.** Reference paths in the bible and the images a request names (`keyPose`, an identity-eval case's `image`, `fix-frame --key-pose`) must resolve, symlinks followed, inside the project root. The root is the nearest ancestor of the naming file's directory holding `.git` or `.assetgrove`, else that directory; the home directory never counts. A path outside it exits 2 before any provider call.
 - **Validator.** `validator.command` is an argv array, run without a shell in the target directory after the pick is written, with `{{manifest}}` and `{{media}}` replaced. A non-zero exit is a rejection (exit 6 `validator_rejected`). It runs only with an approval tied to its hash ([decisions.md](decisions.md#command-approvals-are-hashed-relative-to-the-git-top-level-shims-are-refused)). Without one it exits 8 `confirmation_required` before writing. A person may accept it in an MCP form or at a TTY, or approve it with `assetgrove confirm <hex>`.
-- **Review.** Assetgrove sets the field at `review.path` to `review.pending` and never writes another value there.
+- **Review.** Assetgrove sets the field at `review.path` to `review.pending`, and never another value.
 - **Media.** Each output declares its media type and extension; the target's `.gitattributes` decides what Git LFS stores.
 
 ### Kind-specific layout
@@ -136,9 +136,9 @@ Other fields: `identity` ([generation-knobs.md](generation-knobs.md#identity-loc
 }
 ```
 
-Make a manifest field optional when icons lack it: `"animationFamily": "{{spec.animationFamily?}}"`.
+Make a field icons lack optional: `"animationFamily": "{{spec.animationFamily?}}"`.
 
-Each override must stay under the library root: the explicit `library.root`, else the prefix of the top-level `layout.media`. Loading refuses an escaping path, naming the kind and field. A profile with an override and neither root is refused.
+Each override must stay under the library root: `library.root`, else the prefix of the top-level `layout.media`. Loading refuses an escaping path, naming the kind and field, and an override with neither root.
 
 ## Audio
 
@@ -155,7 +155,7 @@ The optional `audio` block sets what audio masters are made to and checked again
 | `setSpreadLu`        | LU a variant set's member may sit from the set's median loudness.                                                                             | 2                                         |
 | `delivery`           | `formats` (`wav`, `vorbis`, `opus`, `aac`) and `masterInSourceOnly`: what the target ships of a picked sound ([audio.md](audio.md#contract)). | `{ "formats": ["wav"] }`                  |
 
-`loudness` has no default. An audio request on a profile without it exits 2 at plan, before any spend. A headless setup may set `audio.loudness` in the [developer settings](settings.md); the profile's block wins. `init` offers the [EBU R 128](https://tech.ebu.ch/publications/r128) reference (-23 LUFS, -1 dBTP) but never writes it. A `music`, `ambience` or `sfx` block overrides `target`, `tolerance` and `truePeakCeiling` for that kind; `encoderHeadroom` is block-wide.
+`loudness` has no default: an audio request on a profile without it exits 2 at plan. A headless setup may set `audio.loudness` in the [developer settings](settings.md); the profile's block wins. `init` offers the [EBU R 128](https://tech.ebu.ch/publications/r128) reference (-23 LUFS, -1 dBTP) but never writes it. A `music`, `ambience` or `sfx` block overrides `target`, `tolerance` and `truePeakCeiling` for that kind; `encoderHeadroom` is block-wide.
 
 ```json
 {
@@ -193,11 +193,11 @@ The optional `library` block places the asset library ([library.md](library.md))
 "handoff": [{ "preset": "manifest" }]
 ```
 
-That is the default. Every hand-off (`pick`, `write-families`) runs these steps:
+The default. Every hand-off (`pick`, `write-families`):
 
-1. Each entry's `options` is checked against its preset's schema. An unknown preset, an invalid option, an empty list, an empty `kinds`, or a kind no entry applies to exits 2 and writes nothing. The entries that apply to the asset's kind run, in list order.
+1. Checks each entry's `options` against its preset's schema. An unknown preset, an invalid option, an empty list or `kinds`, or a kind no entry applies to exits 2, writing nothing. The entries applying to the asset's kind run in list order.
 2. The media, its sidecars, its provenance and each preset's files are written. Every path is checked first.
-3. Each preset reads back what it wrote. A failure exits 6 `handoff_check_failed`, with `error.problems` as `{ preset, problem }`; the validator does not run and the pick is not recorded.
+3. Each preset reads back what it wrote. A failure exits 6 `handoff_check_failed` (`error.problems`: `{ preset, problem }`), running no validator and recording no pick.
 4. The approved validator runs.
 
 Core's presets are `manifest` (the template at `layout.manifest`), `atlas-json`, `aseprite-json`, [`atlas-pack`](handoff.md#packed-atlas-pages), [`unity`](handoff.md#unity) and [`tiled`](handoff.md#tiled) ([handoff.md](handoff.md)). A file written over the manifest fails the `manifest` check. Packs add presets ([extensions.md](extensions.md#engine-presets)).
@@ -234,15 +234,15 @@ This profile for a Godot game packs strips and stills onto atlas pages but leave
 | `prop-3d`, `character-3d`                       | `manifest`, `godot:gltf`                        |
 | `sfx`, `ambience`, `music`                      | `manifest`, `godot:audio`                       |
 
-A preset supports kinds by name and trait. `godot:tile-set` supports the tiles pack's kinds and `godot:gltf` kinds that declare `media: "model"`. Another kind runs through them only from an entry whose `kinds` names it. When only every-kind presets such as `manifest` ran, the result's `handoffWarnings` names each entry left out, and `pick` prints it.
+A preset supports kinds by name and trait: `godot:tile-set` the tiles pack's kinds, `godot:gltf` kinds declaring `media: "model"`. Another kind runs through them only from an entry whose `kinds` names it. When only every-kind presets such as `manifest` ran, the result's `handoffWarnings` names each entry left out, and `pick` prints it.
 
 The result's `handoff` lists the presets that ran. `atlas check` compares an `atlas-pack` entry that names `kinds` only with picked sprites of those kinds. `assetgrove doctor` and the replacement preview ask every preset of the profile.
 
 ## Spend
 
-`spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the developer settings' `caps.dailyUsd` and `caps.workItemUsd` ([settings.md](settings.md#caps-and-ledger)); they never raise them. A paid call or run that would cross a cap exits 3 `cap_refused` before any provider call; `error.limit` holds `name` (`daily`, `work-item` or `project`), `workItem`, `target`, `limitUsd`, `spentUsd`, `requestedUsd` and `ledger`. When more than one limit would be crossed, the refusal names the one with the least left. `--dry-run` reports what is left under each cap in `spend.limits` and `withinLimits`. Free calls, such as a provider script's, are never recorded or refused by these caps; the run's own `--cap` still applies.
+`spend.dailyLimitUsd`, `spend.workItemLimitUsd` and `spend.projectLimitUsd` only lower spending, never raising a settings cap ([settings.md](settings.md#caps-and-ledger)) or the run's `capUsd`. A paid call or run that would cross one exits 3 `cap_refused` before any provider call, naming the limit with least left in `error.limit`: `name` (`daily`, `work-item` or `project`), `workItem`, `target`, `limitUsd`, `spentUsd`, `requestedUsd`, `ledger`. `--dry-run` reports what is left in `spend.limits` and `withinLimits`. Free calls are never counted.
 
-`spend.projectLimitUsd` caps the project's total: everything the ledger records for this profile's target, over all time. The target is the real path of the profile file. Every paid call made under the profile records it as `target` in `<stateDir>/spend.jsonl`, so only this project's calls count. The limit is one more cap beside the others. It raises none of the developer settings' caps and does not change the run's `capUsd`. A call or run that would pass it exits 3 `cap_refused` with `error.limit.name` `project`. While the profile sets the limit, every `cap_refused` also carries `error.project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, where `forecastUsd` is what the refused request needed. `assetgrove spend status --profile <profile.json>` shows the project's total against its limit, and its `--json` carries the same `project` object, with `forecastUsd` 0 (`null` when the profile sets no limit). Calls made before the target was recorded, or with no profile file, count toward no project.
+`spend.projectLimitUsd` caps the ledger's total for the profile's target, the profile file's real path, recorded on each paid call. While set, every `cap_refused` carries `error.project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, the forecast being the refused request's. `spend status --profile <profile.json>` shows the total against the limit; its `--json` `project` is that object (`forecastUsd` 0), else `null`.
 
 ## Relightable materials
 
@@ -268,7 +268,7 @@ The optional `release` block sets what a release delivery (`assetgrove deliver -
 - Each `licenseWindows` entry names one SPDX licence id (or `id WITH exception`) and an optional inclusive `from` and `until` (`YYYY-MM-DD`).
 - `timeZone`, an IANA zone, is required with `licenseWindows`. The delivery date is the calendar date in that zone, so use the licence's zone.
 
-Bad fields, dates, zones or licence ids are refused when the profile is read.
+Bad fields, dates, zones or licence ids are refused on reading.
 
 ## Project rules
 
@@ -309,4 +309,4 @@ Each finding's status is `passed`, `failed` or `unavailable`; unavailable eviden
 - Hand-off checks the spec, the resulting card and the media; an error blocks the pick.
 - Library checks and card edits check the card and the media; an error fails the check or blocks the edit.
 
-A `warning` reports without blocking.
+A `warning` never blocks.
