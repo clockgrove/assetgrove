@@ -489,7 +489,7 @@ test("a finished search index or find is run again, not replayed: rebuilds alter
 });
 
 test("with the local model find and search index embed nothing and take no tracked-key guard; only find --outliers pays", async () => {
-  const name = ["AI", "GATEWAY", "API", "KEY"].join("_");
+  const name = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
   const value = `agk-test-${"0123456789abcdef".split("").reverse().join("")}-synthetic`;
   const repo = realpathSync(mkdtempSync(join(home, "repo-")));
   execFileSync("git", ["init", "-q", repo]);

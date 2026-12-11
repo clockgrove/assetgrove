@@ -20,7 +20,7 @@ after(async () => {
   await Promise.all(clients.map((c) => c.close()));
 });
 
-const GATEWAY = ["AI", "GATEWAY", "API", "KEY"].join("_");
+const GATEWAY = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
 /** A synthetic key value, built at run time so no tracked file holds it. */
 const KEY_VALUE = `agk-test-${"fedcba9876543210".split("").reverse().join("")}-synthetic`;
 const BEARER = `sk-test-${"9".repeat(4)}abcdefghijklmnop`;

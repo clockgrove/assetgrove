@@ -360,7 +360,7 @@ test("on Windows a validator resolving to a .cmd file exits 2 command_refused", 
 });
 
 test("an approved validator runs without any key variable, and its output is redacted", async () => {
-  const gateway = ["AI", "GATEWAY", "API", "KEY"].join("_");
+  const gateway = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
   const own = "ASSETGROVE_TEST_RELAY_KEY";
   const gatewayValue = `vck-${"0123456789abcdef".split("").reverse().join("")}-synthetic`;
   const ownValue = `rk-${"fedcba9876543210".split("").reverse().join("")}-synthetic`;

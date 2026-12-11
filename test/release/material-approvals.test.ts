@@ -195,7 +195,7 @@ test("ops --json does not list material-encode, and a recipe naming it exits 2",
 });
 
 test("a material command runs without any key variable, and its output and failure are redacted", async () => {
-  const gateway = ["AI", "GATEWAY", "API", "KEY"].join("_");
+  const gateway = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
   const value = `vck-${"0123456789abcdef".split("").reverse().join("")}-synthetic`;
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-material-env-"));
   await writeFile(join(dir, "leak.txt"), value);
