@@ -2,7 +2,7 @@
 
 `turnaround` redraws a subject from its photos, in the bible's look, as turnaround candidates: front, three-quarter, side and back views of the subject alone. A person picks one, and its views become the subject's references and identity lock for character and 3D runs. A turnaround needs photos; a description alone is not enough.
 
-The subject may be a character, a prop or a structure. Ordinary scene photos work, since a check rejects any view that shows more than the subject. Tight crops help: less scene means less for the model to draw by mistake.
+The subject may be a character, a prop or a structure. Ordinary scene photos work, since a check rejects any view that shows more than the subject. Tight crops help: less scene means less for the model to draw by mistake. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
