@@ -1062,14 +1062,16 @@ Part of #864: each #866 sample script ran live on the same inputs, with and with
 
 Part of #864, after #867, #869 and #870. Nano Banana 3 runs against each operation's default in six live tests, each model on its best settings. The repository's checks score every candidate, and a two-order head-to-head on `perplexity/pplx-decider-v1.2`, the judge #870's result supports, judges every subject. No person judges a candidate during the run. Results, tables and spot-check lists are in the [bench README](../bench/best-vs-best/README.md).
 
-**The defaults stay** until the rerun is complete and the maintainer decides. The first run's walk, poses and style tests were unsound and are being rerun; the rerun stopped when the gateway's credit ran out.
+**No default changes here.** Choosing one stays the maintainer's call. From these automated scores, #864's rule recommends:
 
-- **1 transparent sprite (`still`):** re-judged over magenta. Nano Banana 3 passes 20/20, the default 17/20, every failure a matte fault.
-- **2 walk strip (`sheet`):** rerun in progress (23 of 48 made).
-- **3 new poses (`still`):** rerun not started.
-- **4 style hold (`still`):** rerun not started.
-- **5 targeted edit (`edit`):** stands. Nano Banana 3 passes 15/20 and `bfl/flux-kontext-pro` 0/20, which redraws the whole sprite.
-- **6 text in the image (`still`):** stands. Nano Banana 3 passes 20/20 and the default 19/20.
+- **1 transparent sprite (`still`):** switch. 20/20 against 17/20, and every default failure is a matte fault.
+- **2 walk strip (`sheet`):** switch, but only by one strip: 4/24 against 3/24.
+- **3 new poses (`still`):** stay. 11/12 against 12/12.
+- **4 style hold (`still`):** a tie at 20/20, which cost breaks for Nano Banana 3. The head-to-head prefers the default.
+- **5 targeted edit (`edit`):** switch. 15/20 against `bfl/flux-kontext-pro`'s 0/20.
+- **6 text in the image (`still`):** switch. 20/20 against 19/20.
+
+[Results](../bench/best-vs-best/README.md#results), [spot-check lists](../bench/best-vs-best/README.md#spot-check-lists).
 
 ## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
 

@@ -27,3 +27,5 @@ The checks: `still` and `edit`, `pixel-grid` after `regrid` at 64 px; `still` st
 Each script's header says how to re-measure.
 
 The walk sheets re-judged with newer decision models (#870): [`rejudge/`](rejudge/README.md).
+
+The best-against-best comparison that followed (#873), each model on its best settings: [`bench/best-vs-best/`](../best-vs-best/README.md#results).
