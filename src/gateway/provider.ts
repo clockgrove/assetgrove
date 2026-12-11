@@ -80,8 +80,44 @@ export interface TokenCounts {
   reasoning?: number;
 }
 
+/** The output settings a provider reports it used for an image (#915), each only when reported. */
+export interface ReportedImageSettings {
+  size?: string;
+  quality?: string;
+  background?: string;
+  outputFormat?: string;
+}
+
+const REPORTED_IMAGE_KEYS = ["size", "quality", "background", "outputFormat"] as const;
+
+/**
+ * The settings in a result's provider metadata: the first entry of the first vendor's `images`
+ * array (the gateway's own entry skipped), each key kept only when it is a non-empty string.
+ */
+export function reportedImageSettings(metadata: unknown): ReportedImageSettings | undefined {
+  if (typeof metadata !== "object" || metadata === null) return undefined;
+  for (const [vendor, entry] of Object.entries(metadata)) {
+    if (vendor === "gateway" || typeof entry !== "object" || entry === null) continue;
+    const images: unknown = (entry as { images?: unknown }).images;
+    const first: unknown = Array.isArray(images) ? images[0] : undefined;
+    if (typeof first !== "object" || first === null) continue;
+    const reported: ReportedImageSettings = {};
+    for (const key of REPORTED_IMAGE_KEYS) {
+      const value = (first as Record<string, unknown>)[key];
+      if (typeof value === "string" && value !== "") reported[key] = value;
+    }
+    if (Object.keys(reported).length > 0) return reported;
+  }
+  return undefined;
+}
+
 export interface ImageResult extends ProviderResult {
   images: ImageInput[];
+  /**
+   * The settings the provider reports it made the first image with (OpenAI reports size, quality,
+   * background and outputFormat per image); absent when it reports none.
+   */
+  reported?: ReportedImageSettings;
 }
 
 export interface VisionRequest {
