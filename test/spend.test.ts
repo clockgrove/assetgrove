@@ -3,12 +3,13 @@ import { cleared } from "./fixtures/env.ts";
 import { approve } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { cli } from "../src/testing/index.ts";
 import { Budget, BudgetExceededError } from "../src/budget.ts";
 import { Caller } from "../src/calls.ts";
@@ -16,7 +17,7 @@ import { InputError, ProviderError } from "../src/errors.ts";
 import { ScriptedProvider } from "../src/gateway/scripted.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { DEFAULT_CAPS } from "../src/settings.ts";
-import { SpendLedger, SpendLimitError } from "../src/spend.ts";
+import { SpendLedger, SpendLimitError, markTarget } from "../src/spend.ts";
 import { ledgerPath as fixtureLedger, stateDir, writeSettings } from "./fixtures/env.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -175,6 +176,56 @@ test("reservations count at their estimate until settled, then at their cost; a 
     ],
   );
   assert.ok(lines.every((e) => typeof e.at === "string" && typeof e.id === "string"));
+});
+
+test("a profile's spend.projectLimitUsd caps its target's ledger total, counts no other target and raises no cap", async () => {
+  const path = await ledgerPath();
+  const base = ledger(path, { dailyUsd: 3 });
+  const a = base.forProfile(markTarget({ spend: { projectLimitUsd: 1 } }, "/p/a/profile.json"));
+  const b = base.forProfile(markTarget({}, "/p/b/profile.json"));
+  a.reserve(0.6, "the still call", "scripted:still:m");
+  b.reserve(1.5, "the still call", "scripted:still:m");
+  a.reserve(0.4, "the edit call", "scripted:edit:m"); // exactly at the limit
+  const project = { target: "/p/a/profile.json", projectLimitUsd: 1, spentUsd: 1 };
+  assert.deepEqual(a.status().project, { ...project, remainingUsd: 0, forecastUsd: 0 });
+  assert.equal(b.status().project, null);
+  assert.throws(
+    () => a.reserve(0.01, "the edit call", "scripted:edit:m"),
+    (error: unknown) =>
+      error instanceof SpendLimitError &&
+      error.limit === "project" &&
+      error.message.includes("spend.projectLimitUsd") &&
+      isDeepStrictEqual(error.project, { ...project, remainingUsd: 0, forecastUsd: 0.01 }),
+  );
+  const targets = (await readFile(path, "utf8"))
+    .trim()
+    .split("\n")
+    .map((x) => JSON.parse(x))
+    .filter((e) => e.op === "reserve")
+    .map((e) => e.target);
+  assert.deepEqual(targets, [project.target, "/p/b/profile.json", project.target, project.target]);
+
+  // A higher project limit raises no settings cap: the daily cap still refuses, naming the lowest
+  // limit, with the project's numbers beside it; so does the run's own cap.
+  const high = base.forProfile(markTarget({ spend: { projectLimitUsd: 50 } }, "/p/c/profile.json"));
+  assert.equal(limit(high, "daily")?.limitUsd, 3);
+  assert.throws(
+    () => high.check(1, "the run"),
+    (error: unknown) =>
+      error instanceof SpendLimitError &&
+      error.limit === "daily" &&
+      error.project?.remainingUsd === 50 &&
+      error.project.forecastUsd === 1,
+  );
+  assert.throws(
+    () => new Budget(0.2, high).reserve(0.3, "the call", "scripted:still:m"),
+    (error: unknown) =>
+      error instanceof BudgetExceededError &&
+      !(error instanceof SpendLimitError) &&
+      error.project?.projectLimitUsd === 50,
+  );
+  // A limit with no profile file to name its target is refused, never left unapplied.
+  assert.throws(() => base.forProfile({ spend: { projectLimitUsd: 1 } }), InputError);
 });
 
 test("the daily limit counts the last 24 hours; the work-item limit counts all time", async () => {
@@ -502,6 +553,45 @@ test("two paid runs whose combined forecast crosses the work-item limit: the sec
   // Another work item still has room under the daily limit.
   const other = await cli(args.map((a) => (a === "obj-72" ? "obj-73" : a)));
   assert.equal(other.code, 0, other.stderr);
+});
+
+test("a paid run past the profile's spend.projectLimitUsd exits 3, and spend status shows the project's total", async () => {
+  const { world, args, callCount } = await stageWorld(true);
+  const profile = join(world.dir, "profile.json");
+  await writeFile(profile, JSON.stringify({ ...world.profile, spend: { projectLimitUsd: 0.5 } }));
+  const target = realpathSync(profile);
+  const path = await freshLedger();
+  const first = await cli(args);
+  assert.equal(first.code, 0, first.stderr);
+  const reserves = (await readFile(path, "utf8"))
+    .trim()
+    .split("\n")
+    .map((x) => JSON.parse(x))
+    .filter((e) => e.op === "reserve");
+  assert.ok(reserves.length > 0 && reserves.every((e) => e.target === target));
+
+  const status = await cliJson(["spend", "status", "--profile", profile, "--json"]);
+  const project = status.project as Record<string, number>;
+  assert.equal(status.target, target);
+  assert.equal(project.projectLimitUsd, 0.5);
+  assert.ok(Math.abs(project.spentUsd! - 0.32) < 1e-9);
+  assert.ok(Math.abs(project.remainingUsd! - 0.18) < 1e-9);
+  assert.equal(project.forecastUsd, 0);
+  assert.equal((await cliJson(["spend", "status", "--json"])).project, null);
+
+  const calls = await callCount();
+  const second = await cli([...args, "--round", "2"]);
+  assert.equal(second.code, 3);
+  const { error } = JSON.parse(second.stdout);
+  assert.equal(error.code, "cap_refused");
+  assert.match(error.message, /spend\.projectLimitUsd/);
+  assert.equal(error.limit.name, "project");
+  assert.equal(error.project.target, target);
+  assert.equal(error.project.projectLimitUsd, 0.5);
+  assert.ok(Math.abs(error.project.spentUsd - 0.32) < 1e-9);
+  assert.ok(Math.abs(error.project.remainingUsd - 0.18) < 1e-9);
+  assert.ok(Math.abs(error.project.forecastUsd - 0.322) < 1e-9);
+  assert.equal(await callCount(), calls);
 });
 
 test("free scripted runs over the caps are not refused and write nothing to the ledger", async () => {

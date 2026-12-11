@@ -13,7 +13,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Budget, resolveRunCap, type CapSource } from "./budget.ts";
-import { ledgerFor } from "./spend.ts";
+import { ledgerFor, markTarget, targetOf } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, concurrentCalls } from "./calls.ts";
 import { ConcurrentStopError, InputError, ProviderError } from "./errors.ts";
@@ -455,11 +455,12 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     options.briefPath === undefined
       ? {}
       : (await readJson<GenerationBrief>(options.briefPath)).value;
-  const profile = structuredClone(
+  const loadedProfile =
     options.profilePath === undefined
       ? DEFAULT_PROFILE
-      : (await loadProfile(options.profilePath)).value,
-  );
+      : (await loadProfile(options.profilePath)).value;
+  // A clone drops the profile's target; the spend ledger needs it.
+  const profile = markTarget(structuredClone(loadedProfile), targetOf(loadedProfile));
   // Before any paid call: the paths the hand-off will write for this spec can be written.
   const ruleFindings = evaluateProjectRules({
     rules: profile.rules,

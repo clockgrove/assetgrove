@@ -21,7 +21,9 @@ import type { TargetProfile } from "./types.ts";
  * Provider spend across runs. A run's `Budget` caps that run alone; this ledger caps what every
  * run with the same developer settings spends together: a daily cap over the last 24 hours, and a
  * cap per work item (an Objective, a campaign or a session label). Both come from the settings'
- * `caps`; a target profile's `spend` may lower them, never raise them.
+ * `caps`; a target profile's `spend` may lower them, never raise them. A target profile may also
+ * set `spend.projectLimitUsd`, a cap on all that the ledger records for its target (the profile's
+ * file): every reservation made under a profile records that target.
  *
  * The ledger is an append-only JSON Lines file, `<stateDir>/spend.jsonl`. Every paid call appends
  * a reservation of its estimate before it is made and a settlement with its actual cost after. A
@@ -63,13 +65,15 @@ export function ledgerFor(
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EPSILON = 1e-9;
 
-export type SpendLimitName = "daily" | "work-item";
+export type SpendLimitName = "daily" | "work-item" | "project";
 export type LimitSource = "settings" | "profile";
 
 export interface SpendLimitStatus {
   limit: SpendLimitName;
   /** The work item the limit counts, for the work-item limit. */
   workItem?: string;
+  /** The target the limit counts, for the project limit. */
+  target?: string;
   limitUsd: number;
   source: LimitSource;
   spentUsd: number;
@@ -82,21 +86,66 @@ export interface SpendStatus {
   caps: { runUsd: number; dailyUsd: number; workItemUsd: number };
   /** Null when no work item is named: only the daily limit applies then. */
   workItem: string | null;
+  /** The target profile's file the reservations record; null without one. */
+  target: string | null;
   limits: SpendLimitStatus[];
+  /** The target's total against the profile's `spend.projectLimitUsd`; null when it sets none. */
+  project: ProjectSpend | null;
+}
+
+/**
+ * A target's total against its profile's `spend.projectLimitUsd`: what an agent tells a person is
+ * left. `forecastUsd` is what the refused request needed, 0 in a status.
+ */
+export interface ProjectSpend {
+  target: string;
+  projectLimitUsd: number;
+  spentUsd: number;
+  remainingUsd: number;
+  forecastUsd: number;
+}
+
+/**
+ * The key of a loaded target profile's target: the real path of its file (`markTarget`). A symbol,
+ * so a profile's JSON and digests never carry it; enumerable, so a spread copy keeps it.
+ */
+export const PROFILE_TARGET: unique symbol = Symbol("assetgrove.profileTarget");
+
+type Targeted = { [PROFILE_TARGET]?: string };
+
+/** Marks a loaded profile with its target. Returns the profile. */
+export function markTarget<T extends object>(profile: T, target: string | undefined): T {
+  if (target !== undefined) (profile as Targeted)[PROFILE_TARGET] = target;
+  return profile;
+}
+
+/** The target a profile was loaded from, when it was loaded from a file. */
+export function targetOf(profile: object | undefined): string | undefined {
+  const target = (profile as Targeted | undefined)?.[PROFILE_TARGET];
+  return typeof target === "string" ? target : undefined;
 }
 
 /** A call or run refused because it would cross a cross-run limit. Exit 3, like the run's cap. */
 export class SpendLimitError extends BudgetExceededError {
   readonly limit: SpendLimitName;
   readonly workItem: string | undefined;
+  readonly target: string | undefined;
   readonly limitUsd: number;
   readonly spentUsd: number;
   readonly ledger: string;
-  constructor(status: SpendLimitStatus, requestedUsd: number, what: string, ledger: string) {
+  constructor(
+    status: SpendLimitStatus,
+    requestedUsd: number,
+    what: string,
+    ledger: string,
+    project?: ProjectSpend,
+  ) {
     super(status.limitUsd, status.spentUsd, requestedUsd, what);
     this.name = "SpendLimitError";
     this.limit = status.limit;
     this.workItem = status.workItem;
+    this.target = status.target;
+    if (project !== undefined) this.project = project;
     this.limitUsd = status.limitUsd;
     this.spentUsd = status.spentUsd;
     this.ledger = ledger;
@@ -108,9 +157,10 @@ export class SpendLimitError extends BudgetExceededError {
 }
 
 export function limitLabel(status: SpendLimitStatus): string {
-  return status.limit === "daily"
-    ? `$${status.limitUsd.toFixed(2)} daily limit (last 24 hours)`
-    : `$${status.limitUsd.toFixed(2)} work-item limit for "${status.workItem}"`;
+  if (status.limit === "daily") return `$${status.limitUsd.toFixed(2)} daily limit (last 24 hours)`;
+  if (status.limit === "project")
+    return `$${status.limitUsd.toFixed(2)} project limit (spend.projectLimitUsd) for ${status.target}`;
+  return `$${status.limitUsd.toFixed(2)} work-item limit for "${status.workItem}"`;
 }
 
 type Entry =
@@ -120,6 +170,7 @@ type Entry =
       at: string;
       route: string;
       workItem?: string;
+      target?: string;
       amountUsd: number;
     } & ReserveMeta)
   | { op: "settle"; id: string; at: string; costUsd: number; requestId?: string };
@@ -161,6 +212,8 @@ export interface LedgerEntry {
   runId?: string;
   callKey?: string;
   workItem?: string;
+  /** The target profile's file the call was made for. */
+  target?: string;
   /** The reserved estimate. */
   amountUsd: number;
   /** The settled cost, absent while unsettled. */
@@ -180,6 +233,10 @@ interface LimitSetting {
 interface LedgerOptions {
   path: string;
   workItem?: string;
+  /** The target profile's file every reservation records. */
+  target?: string;
+  /** The profile's `spend.projectLimitUsd`, counting the target's reservations. */
+  projectLimit?: number;
   caps: { runUsd: number; dailyUsd: number; workItemUsd: number };
   daily: LimitSetting;
   workItemLimit: LimitSetting;
@@ -192,11 +249,15 @@ interface Rec {
   at: number;
   cost: number;
   workItem: string | undefined;
+  target: string | undefined;
   /** Counted in the daily sum: `at` is inside the window of the last sync. */
   live: boolean;
   /** Its place in the ledger among the reservations read. */
   seq: number;
 }
+
+/** The spend inside the daily window, on the work item, and on the target. */
+type Sums = [daily: number, item: number, project: number];
 
 /** What was read of one ledger file so far, with the running sums over it. */
 class LedgerCache {
@@ -212,6 +273,8 @@ class LedgerCache {
   private since = Number.NEGATIVE_INFINITY;
   daily = 0;
   item = 0;
+  /** All that each target's reservations count. */
+  private projects = new Map<string, number>();
   /** A sum was adjusted rather than only added to, so its last digits may drift. */
   drifted = false;
 
@@ -230,17 +293,28 @@ class LedgerCache {
     this.since = Number.NEGATIVE_INFINITY;
     this.daily = 0;
     this.item = 0;
+    this.projects.clear();
     this.drifted = false;
+  }
+
+  /** What the target's reservations count, from the running sums. */
+  project(target: string | undefined): number {
+    return target === undefined ? 0 : (this.projects.get(target) ?? 0);
+  }
+
+  private addProject(rec: Rec, delta: number): void {
+    if (rec.target !== undefined)
+      this.projects.set(rec.target, (this.projects.get(rec.target) ?? 0) + delta);
   }
 
   /**
    * Moves the window to `since` and reads the lines appended since the last call. Returns the new
-   * reservations, each with the sums of the entries before it.
+   * reservations, each with the sums of the entries before it, `project` counting `target`'s.
    */
-  sync(path: string, since: number): { id: string; before: [daily: number, item: number] }[] {
+  sync(path: string, since: number, target?: string): { id: string; before: Sums }[] {
     const entries = this.readNew(path);
     this.slide(since);
-    const added: { id: string; rec: Rec; before: [daily: number, item: number] }[] = [];
+    const added: { id: string; rec: Rec; before: Sums }[] = [];
     for (const entry of entries) {
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
@@ -253,6 +327,7 @@ class LedgerCache {
           if (later.rec.seq <= rec.seq) continue;
           if (rec.live) later.before[0] += delta;
           if (this.counts(rec)) later.before[1] += delta;
+          if (target !== undefined && rec.target === target) later.before[2] += delta;
         }
         this.recost(rec, entry.costUsd);
         continue;
@@ -262,12 +337,14 @@ class LedgerCache {
         at,
         cost: this.settled.get(entry.id) ?? entry.amountUsd,
         workItem: entry.workItem,
+        target: entry.target,
         live: at > this.since,
         seq: this.seq++,
       };
       this.recs.set(entry.id, rec);
-      added.push({ id: entry.id, rec, before: [this.daily, this.item] });
+      added.push({ id: entry.id, rec, before: [this.daily, this.item, this.project(target)] });
       if (this.counts(rec)) this.item += rec.cost;
+      this.addProject(rec, rec.cost);
       if (rec.live) this.daily += rec.cost;
       if (!Number.isNaN(at)) this.insert(rec);
     }
@@ -280,15 +357,17 @@ class LedgerCache {
   }
 
   /** The sums, added up afresh in ledger order when adjusting may have left them off in the last digits. */
-  sums(): [daily: number, item: number] {
-    if (!this.drifted) return [this.daily, this.item];
+  sums(target: string | undefined): Sums {
+    if (!this.drifted) return [this.daily, this.item, this.project(target)];
     let daily = 0;
     let item = 0;
+    let project = 0;
     for (const rec of this.recs.values()) {
       if (rec.live) daily += rec.cost;
       if (this.counts(rec)) item += rec.cost;
+      if (target !== undefined && rec.target === target) project += rec.cost;
     }
-    return [daily, item];
+    return [daily, item, project];
   }
 
   private recost(rec: Rec, cost: number): void {
@@ -296,6 +375,7 @@ class LedgerCache {
     this.drifted ||= delta !== 0;
     rec.cost = cost;
     if (this.counts(rec)) this.item += delta;
+    this.addProject(rec, delta);
     if (rec.live) this.daily += delta;
   }
 
@@ -377,6 +457,7 @@ class LedgerCache {
 export class SpendLedger {
   readonly path: string;
   readonly workItem: string | undefined;
+  readonly target: string | undefined;
   private readonly options: LedgerOptions;
   private readonly now: () => Date;
   private readonly cache: LedgerCache;
@@ -386,6 +467,7 @@ export class SpendLedger {
     this.options = { ...options, cache: this.cache };
     this.path = options.path;
     this.workItem = options.workItem;
+    this.target = options.target;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -408,16 +490,40 @@ export class SpendLedger {
     });
   }
 
-  /** This ledger with the target profile's `spend` limits: each lowers its cap, never raises it. */
+  /**
+   * This ledger with the target profile's `spend` limits: each lowers its cap, never raises it.
+   * A profile loaded from a file (`markTarget`) makes its reservations record that target, and its
+   * `spend.projectLimitUsd` caps all that the ledger records for the target.
+   */
   forProfile(profile: Pick<TargetProfile, "spend"> | undefined): SpendLedger {
     const spend = profile?.spend;
-    if (spend === undefined) return this;
-    if (typeof spend !== "object" || spend === null || Array.isArray(spend))
+    const target = targetOf(profile);
+    if (spend === undefined && target === undefined) return this;
+    if (
+      spend !== undefined &&
+      (typeof spend !== "object" || spend === null || Array.isArray(spend))
+    )
       throw new InputError("profile spend must be an object");
-    const daily = profileLimit(spend.dailyLimitUsd, "spend.dailyLimitUsd");
-    const item = profileLimit(spend.workItemLimitUsd, "spend.workItemLimitUsd");
+    const daily = profileLimit(spend?.dailyLimitUsd, "spend.dailyLimitUsd");
+    const item = profileLimit(spend?.workItemLimitUsd, "spend.workItemLimitUsd");
+    const project = profileLimit(spend?.projectLimitUsd, "spend.projectLimitUsd");
+    if (project !== undefined && target === undefined)
+      throw new InputError(
+        "profile spend.projectLimitUsd needs the profile's file, whose path names the project the limit counts",
+      );
+    const same = target === this.options.target;
+    const earlier = same ? this.options.projectLimit : undefined;
+    const projectLimit =
+      project === undefined
+        ? earlier
+        : earlier === undefined
+          ? project
+          : Math.min(earlier, project);
+    const { projectLimit: _projectLimit, target: _target, ...options } = this.options;
     return new SpendLedger({
-      ...this.options,
+      ...options,
+      ...(target !== undefined && { target }),
+      ...(projectLimit !== undefined && { projectLimit }),
       daily: withProfile(this.options.daily, daily),
       workItemLimit: withProfile(this.options.workItemLimit, item),
     });
@@ -426,18 +532,35 @@ export class SpendLedger {
   /** Spend against each limit that applies, from the ledger as it is now. */
   status(): SpendStatus {
     this.cache.sync(this.path, this.now().getTime() - DAY_MS);
+    const limits = this.limits(...this.cache.sums(this.target));
     return {
       ledger: this.path,
       caps: { ...this.options.caps },
       workItem: this.workItem ?? null,
-      limits: this.limits(...this.cache.sums()),
+      target: this.target ?? null,
+      limits,
+      project: projectSpend(limits, 0) ?? null,
     };
+  }
+
+  /**
+   * The target's total against the profile's `spend.projectLimitUsd`, with `forecastUsd` the
+   * amount asked for; undefined when no project limit applies.
+   */
+  project(forecastUsd: number): ProjectSpend | undefined {
+    if (this.options.projectLimit === undefined || this.target === undefined) return undefined;
+    this.cache.sync(this.path, this.now().getTime() - DAY_MS);
+    return projectSpend(this.limits(...this.cache.sums(this.target)), forecastUsd);
   }
 
   /** Throws `SpendLimitError` when `amountUsd` more would cross a limit. Records nothing. */
   check(amountUsd: number, what: string): void {
     this.cache.sync(this.path, this.now().getTime() - DAY_MS);
-    this.assertFits(this.limits(this.cache.daily, this.cache.item), amountUsd, what);
+    this.assertFits(
+      this.limits(this.cache.daily, this.cache.item, this.cache.project(this.target)),
+      amountUsd,
+      what,
+    );
   }
 
   /**
@@ -457,9 +580,10 @@ export class SpendLedger {
       ...(meta.callKey !== undefined && { callKey: meta.callKey }),
       ...(meta.ceilingUsd !== undefined && { ceilingUsd: meta.ceilingUsd }),
       ...(this.workItem !== undefined && { workItem: this.workItem }),
+      ...(this.target !== undefined && { target: this.target }),
       amountUsd,
     });
-    const added = this.cache.sync(this.path, this.now().getTime() - DAY_MS);
+    const added = this.cache.sync(this.path, this.now().getTime() - DAY_MS, this.target);
     const mine = added.findIndex((e) => e.id === id);
     try {
       if (mine < 0) throw new Error(`spend ledger ${this.path} lost a reservation`);
@@ -513,6 +637,7 @@ export class SpendLedger {
         ...(e.runId !== undefined && { runId: e.runId }),
         ...(e.callKey !== undefined && { callKey: e.callKey }),
         ...(e.workItem !== undefined && { workItem: e.workItem }),
+        ...(e.target !== undefined && { target: e.target }),
         amountUsd: e.amountUsd,
         ...(settle !== undefined && { costUsd: settle.costUsd, settledAt: settle.at }),
         ...(typeof settle?.requestId === "string" && { requestId: settle.requestId }),
@@ -543,14 +668,24 @@ export class SpendLedger {
   private assertFits(limits: SpendLimitStatus[], amountUsd: number, what: string): void {
     // Nothing to spend is never refused, even when actual costs have run past a limit.
     if (amountUsd <= 0) return;
+    let crossed: SpendLimitStatus | undefined;
     for (const limit of limits) {
       if (limit.spentUsd + amountUsd > limit.limitUsd + EPSILON)
-        throw new SpendLimitError(limit, amountUsd, what, this.path);
+        if (crossed === undefined || limit.remainingUsd < crossed.remainingUsd) crossed = limit;
     }
+    // The refusal names the lowest limit that applies: the one with the least left.
+    if (crossed !== undefined)
+      throw new SpendLimitError(
+        crossed,
+        amountUsd,
+        what,
+        this.path,
+        projectSpend(limits, amountUsd),
+      );
   }
 
-  /** Each applicable limit, given the spend inside the daily window and on this work item. */
-  private limits(daily: number, item: number): SpendLimitStatus[] {
+  /** Each applicable limit, given the spend inside the daily window, on this work item and on the target. */
+  private limits(daily: number, item: number, project: number): SpendLimitStatus[] {
     const status = (
       limit: SpendLimitName,
       setting: LimitSetting,
@@ -560,6 +695,7 @@ export class SpendLedger {
       return {
         limit,
         ...(limit === "work-item" && { workItem: this.workItem }),
+        ...(limit === "project" && { target: this.target }),
         limitUsd: usd,
         source,
         spentUsd,
@@ -570,6 +706,16 @@ export class SpendLedger {
       status("daily", this.options.daily, daily),
       ...(this.workItem !== undefined
         ? [status("work-item", this.options.workItemLimit, item)]
+        : []),
+      // The project limit has no settings cap: it is the profile's alone, and lowers no other.
+      ...(this.options.projectLimit !== undefined && this.target !== undefined
+        ? [
+            status(
+              "project",
+              { settings: Number.POSITIVE_INFINITY, profile: this.options.projectLimit },
+              project,
+            ),
+          ]
         : []),
     ];
   }
@@ -625,9 +771,23 @@ function isEntry(value: unknown): value is Entry {
       typeof e["amountUsd"] === "number" &&
       Number.isFinite(e["amountUsd"]) &&
       (e["workItem"] === undefined || typeof e["workItem"] === "string") &&
+      (e["target"] === undefined || typeof e["target"] === "string") &&
       ["provider", "runId", "callKey"].every((k) => e[k] === undefined || typeof e[k] === "string")
     );
   return e["op"] === "settle" && typeof e["costUsd"] === "number" && Number.isFinite(e["costUsd"]);
+}
+
+/** The project limit among `limits` as `ProjectSpend`, asked `forecastUsd`; undefined without one. */
+function projectSpend(limits: SpendLimitStatus[], forecastUsd: number): ProjectSpend | undefined {
+  const project = limits.find((l) => l.limit === "project");
+  if (project?.target === undefined) return undefined;
+  return {
+    target: project.target,
+    projectLimitUsd: project.limitUsd,
+    spentUsd: project.spentUsd,
+    remainingUsd: project.remainingUsd,
+    forecastUsd,
+  };
 }
 
 function effective(setting: LimitSetting): { usd: number; source: LimitSource } {
