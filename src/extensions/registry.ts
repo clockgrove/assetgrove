@@ -12,6 +12,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXTENSION_API } from "../extension/api.ts";
+import { declaredDownloads, downloadsOn } from "../extension/setup.ts";
+import type { DeclaredDownload } from "../extension/setup.ts";
 import { bindExtensionSettings, createExtensionContext } from "../extension/context.ts";
 import type {
   AssetKind,
@@ -52,6 +54,10 @@ export interface LoadedExtension {
   tools?: string[];
   /** True when it declares a setup (`assetgrove extensions setup <name>`). */
   setup?: true;
+  /** The setup downloads its package.json declares (`assetgrove.downloads`), when it declares any. */
+  downloads?: DeclaredDownload[];
+  /** The bytes setup downloads on this machine, by those declarations. */
+  downloadBytes?: number;
 }
 
 /** A tool a loaded pack declares, with the pack's validated settings its executable is read from. */
@@ -356,7 +362,7 @@ function trackedByAnyProject(paths: readonly string[]): boolean {
 interface Manifest {
   version?: unknown;
   peerDependencies?: unknown;
-  assetgrove?: { api?: unknown; entry?: unknown };
+  assetgrove?: { api?: unknown; entry?: unknown; downloads?: unknown };
 }
 
 function messageOf(error: unknown): string {
@@ -372,7 +378,12 @@ function readPack(
   name: string,
   cwd: string,
   line: string,
-): { dir: string; manifest: Manifest; declared: NonNullable<Manifest["assetgrove"]> } {
+): {
+  dir: string;
+  manifest: Manifest;
+  declared: NonNullable<Manifest["assetgrove"]>;
+  downloads: DeclaredDownload[];
+} {
   if (!PACKAGE_NAME.test(name)) {
     throw new ExtensionError("extension_unavailable", `${line} is not a package name`);
   }
@@ -404,7 +415,10 @@ function readPack(
   }
   const problem = compatibilityProblem(declared.api, manifest.peerDependencies, coreVersion());
   if (problem !== undefined) throw new ExtensionError("extension_refused", `${line} ${problem}`);
-  return { dir, manifest, declared };
+  const downloads = declaredDownloads(declared.downloads);
+  if (typeof downloads === "string")
+    throw new ExtensionError("extension_refused", `${line}: its package.json's ${downloads}`);
+  return { dir, manifest, declared, downloads };
 }
 
 /**
@@ -420,6 +434,11 @@ export function proposedPack(
   return { package: name, version: typeof manifest.version === "string" ? manifest.version : null };
 }
 
+/** The setup downloads the package `name` declares, as it resolves from `cwd`; nothing is imported. */
+export function packDownloads(name: string, cwd: string): DeclaredDownload[] {
+  return readPack(name, cwd, `extension package "${name}"`).downloads;
+}
+
 /** Checks one listed package and imports its entry; every refusal is before the import. */
 async function loadOne(
   name: string,
@@ -430,7 +449,7 @@ async function loadOne(
   log: ((line: string) => void) | undefined,
 ): Promise<RegistryEntry> {
   const line = `extensions[${index}] "${name}" of ${settingsPath}`;
-  const { dir, manifest, declared } = readPack(name, cwd, line);
+  const { dir, manifest, declared, downloads } = readPack(name, cwd, line);
   if (typeof declared.entry !== "string" || declared.entry === "") {
     throw new ExtensionError("extension_refused", `${line}: assetgrove.entry must name a file`);
   }
@@ -496,6 +515,10 @@ async function loadOne(
       package: name,
       version: typeof manifest.version === "string" ? manifest.version : null,
       entry: realEntry,
+      ...(downloads.length > 0 && {
+        downloads,
+        downloadBytes: downloadsOn(downloads).totalBytes,
+      }),
     },
     settings,
   };

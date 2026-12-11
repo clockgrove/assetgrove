@@ -1,0 +1,328 @@
+/**
+ * extensions add (issue #935): the version whose api core loads, installed with the lockfile's
+ * package manager, one settings change folding the cap options, and the pack's setup once that is
+ * accepted; refusals before anything is installed, and an unlisted install when no one accepts.
+ */
+import "../fixtures/env.ts";
+import { settingsPath, useAttended, useHeadless } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { addExtension } from "../../src/commands/extensions.ts";
+import { failureOutcome } from "../../src/commands/result.ts";
+import type { AddDeps } from "../../src/commands/extensions.ts";
+import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
+import { Client } from "@modelcontextprotocol/client";
+
+// biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+type Doc = Record<string, any>;
+
+const PKG = "@clockgrove/assetgrove-switch";
+const BODY = Buffer.from("switch model bytes");
+const SHA = createHash("sha256").update(BODY).digest("hex");
+const home = process.cwd();
+let project = "";
+let server: Server;
+let base = "";
+
+const published = (api: number, peer = ">=0.2.0", extra: Doc = {}) => ({
+  peerDependencies: { "@clockgrove/assetgrove": peer },
+  assetgrove: { api, entry: "./index.js" },
+  ...extra,
+});
+
+/** The registry's documents by package; anything else is a 404. */
+const registry: Record<string, Doc> = {
+  [PKG]: {
+    versions: {
+      "0.1.0": published(1),
+      "1.0.0": published(3),
+      "1.1.0": published(3, ">=0.2.0", { deprecated: "broken" }),
+      "2.0.0": published(3, ">=99.0.0"),
+      "1.2.0-beta.1": published(3),
+    },
+  },
+  "@clockgrove/assetgrove-old": { versions: { "0.1.0": published(1) } },
+};
+// A package outside core's packs that declares a matching api: extensions add still refuses it.
+registry["@other/pack"] = registry[PKG]!;
+
+const fakeFetch = (async (url: string | URL) => {
+  const name = decodeURIComponent(String(url).split("/").pop() ?? "");
+  const doc = registry[name];
+  return doc === undefined
+    ? new Response("{}", { status: 404 })
+    : new Response(JSON.stringify(doc), { status: 200 });
+}) as typeof fetch;
+
+const pin = (path: string, sha256: string) => ({
+  urls: [`${base}/model`],
+  version: "v1",
+  sha256,
+  path,
+});
+
+/** A package manager that writes the pack into node_modules, as `pnpm add` would. */
+const installs: string[][] = [];
+const fakeRun: AddDeps["run"] = async (argv, cwd) => {
+  installs.push([...argv]);
+  const version = argv.at(-1)!.split("@").at(-1)!;
+  const dir = join(cwd, "node_modules", ...PKG.split("/"));
+  await mkdir(dir, { recursive: true });
+  const manifest = {
+    name: PKG,
+    version,
+    type: "module",
+    ...published(3),
+    assetgrove: {
+      api: 3,
+      entry: "./index.js",
+      downloads: [{ path: "switch/model.bin", bytes: BODY.length }],
+    },
+  };
+  await writeFile(join(dir, "package.json"), JSON.stringify(manifest));
+  await writeFile(join(dir, "pins.json"), JSON.stringify([pin("switch/model.bin", SHA)]));
+  // The pins are read at setup time, so a test can change them after the module is imported.
+  await writeFile(
+    join(dir, "index.js"),
+    `import { readFileSync } from "node:fs";\nexport default { api: 3, name: "switch", async setup(ctx) { for (const p of JSON.parse(readFileSync(new URL("./pins.json", import.meta.url), "utf8"))) await ctx.download(p); return {}; } };\n`,
+  );
+  return { status: 0, stderr: "" };
+};
+const deps: AddDeps = { fetch: fakeFetch, run: fakeRun };
+
+before(async () => {
+  server = createServer((_req, res) => {
+    res.writeHead(200, { "content-length": String(BODY.length) }).end(BODY);
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  project = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-ext-add-")));
+  await writeFile(join(project, "package.json"), JSON.stringify({ name: "a-game", private: true }));
+  await writeFile(join(project, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+  process.chdir(project);
+});
+after(async () => {
+  process.chdir(home);
+  server.close();
+  await rm(project, { recursive: true, force: true });
+});
+
+const read = (): string => readFileSync(settingsPath, "utf8");
+
+async function add(args: Doc, prompt?: ConfirmPort, events?: Doc[], with_: AddDeps = deps) {
+  const ctx = {
+    settings: loadSettings(),
+    log: () => {},
+    ...(prompt && { prompt }),
+    ...(events && { events: (e: Doc) => void events.push(e) }),
+  };
+  return addExtension({ name: "switch", ...args } as never, ctx, with_).catch(failureOutcome);
+}
+
+test("an unknown name, no matching version or a bad option exits 2 naming it before anything is installed", async () => {
+  useAttended();
+  const bytes = read();
+  const unknown = await add({ name: "nosuch" });
+  assert.equal(unknown.exitCode, 2);
+  assert.equal(unknown.error?.code, "extension_unavailable");
+  assert.match(unknown.error!.message, /@clockgrove\/assetgrove-nosuch/);
+  const old = await add({ name: "old" });
+  assert.equal(old.error?.code, "extension_refused");
+  assert.match(old.error!.message, /assetgrove-old/);
+  for (const name of ["@other/pack", "other/pack"]) {
+    const other = await add({ name });
+    assert.equal(other.error?.code, "invalid_input", name);
+    assert.match(other.error!.message, /not one of core's packs/);
+  }
+  const option = await add({ limitUsd: 5 });
+  assert.equal(option.exitCode, 2);
+  assert.deepEqual(installs, []);
+  assert.equal(read(), bytes);
+});
+
+test("headless or pending confirmation leaves the pack installed and unlisted, and says so", async () => {
+  useHeadless();
+  const headless = await add({});
+  assert.equal(headless.exitCode, 8);
+  assert.deepEqual(installs, [["pnpm", "add", "-D", `${PKG}@1.0.0`]]);
+  const f = headless.fields as Doc;
+  assert.deepEqual(
+    [f["package"], f["version"], f["api"], f["packageManager"], f["installed"]],
+    [PKG, "1.0.0", 3, "pnpm", true],
+  );
+  assert.deepEqual(f["settings"]["written"], []);
+  assert.equal(f["settings"]["confirmation"], null);
+  assert.deepEqual(
+    f["steps"].map((s: Doc) => [s.step, s.outcome]),
+    [
+      ["install", "done"],
+      ["settings", "declined"],
+      ["setup", "skipped"],
+    ],
+  );
+  assert.equal(f["totalBytes"], BODY.length);
+  assert.equal(JSON.parse(read())["extensions"]?.length ?? 0, 0);
+
+  useAttended();
+  const pending = await add({ runUsd: 4 });
+  assert.equal(pending.error?.code, "confirmation_required");
+  const p = pending.fields as Doc;
+  assert.equal(p["installed"], false, "already installed at 1.0.0");
+  assert.equal(p["steps"][0].outcome, "skipped");
+  assert.equal(p["settings"]["confirmation"].id, pending.error!.confirmation!.id);
+  assert.equal(
+    p["settings"]["confirmation"].command,
+    `assetgrove confirm ${p["settings"]["confirmation"].id}`,
+  );
+  assert.equal(p["steps"][1].outcome, "waiting");
+
+  const declined = await add(
+    {},
+    { method: "elicitation", confirm: async () => false, edit: async () => undefined },
+  );
+  assert.equal(declined.error?.code, "confirmation_declined");
+  assert.equal(JSON.parse(read())["extensions"]?.length ?? 0, 0);
+});
+
+test("one accepted form writes the caps, the limit and the pack, then setup runs with progress", async () => {
+  useAttended();
+  const asked: ConfirmRequest[] = [];
+  const form: ConfirmPort = {
+    method: "elicitation",
+    confirm: async () => true,
+    edit: async (request) => {
+      asked.push(request);
+      return {};
+    },
+  };
+  const events: Doc[] = [];
+  const r = await add(
+    { runUsd: 3, provider: "scripted", limitKind: "prepaid", limitUsd: 50 },
+    form,
+    events,
+  );
+  assert.equal(r.exitCode, 0, JSON.stringify(r.error));
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0]!.details["caps.runUsd"], 3);
+  assert.equal(asked[0]!.details["limit.usd"], 50);
+  assert.equal(asked[0]!.details["extensions"], `${PKG}@1.0.0`);
+  const doc = JSON.parse(read()) as Doc;
+  assert.deepEqual(doc["extensions"], [PKG]);
+  assert.equal(doc["caps"]["runUsd"], 3);
+  const f = r.fields as Doc;
+  assert.ok(f["settings"]["written"].includes(`extensions.${PKG}`));
+  assert.equal(f["setup"].length, 1);
+  const [record] = f["setup"] as Doc[];
+  assert.deepEqual(
+    [record!.file, record!.bytes, record!.sha256],
+    ["switch/model.bin", BODY.length, SHA],
+  );
+  assert.equal(typeof record!.seconds, "number");
+  assert.equal(f["totalBytes"], BODY.length);
+  assert.deepEqual(events.at(-1), {
+    event: "progress",
+    extension: "switch",
+    file: "switch/model.bin",
+    downloaded: BODY.length,
+    total: BODY.length,
+  });
+
+  // extensions lists the declared size; setup --json writes progress events as JSON lines.
+  const listed = await cli(["extensions", "--json"]);
+  const pack = (JSON.parse(listed.stdout) as Doc)["extensions"].find((e: Doc) => e.package === PKG);
+  assert.deepEqual(pack.downloads, [{ path: "switch/model.bin", bytes: BODY.length }]);
+  await rm(record!.path);
+  const setup = await cli(["extensions", "setup", "switch", "--json"]);
+  assert.equal(setup.code, 0, setup.stderr);
+  const lines = setup.stderr.split("\n").filter((l) => l.startsWith("{"));
+  assert.deepEqual(JSON.parse(lines.at(-1)!), events.at(-1));
+  assert.equal((JSON.parse(setup.stdout) as Doc)["totalBytes"], BODY.length);
+  await rm(record!.path);
+  const terminal = await cli(["extensions", "setup", "switch"]);
+  assert.ok(terminal.stderr.split("\n").some((l) => l.startsWith("[switch] switch/model.bin")));
+
+  const again = await add({}, form);
+  assert.equal(again.exitCode, 0);
+  assert.equal((again.fields as Doc)["steps"][1].outcome, "skipped");
+  assert.equal((again.fields as Doc)["setup"][0].seconds, 0);
+});
+
+test("the extensions_add tool takes the name and settings change's options, and refuses as the CLI does", async () => {
+  const client = new Client({ name: "assetgrove-ext-add-test", version: "0.0.0" });
+  await connectMcp(client);
+  try {
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === "extensions_add")!;
+    for (const arg of [
+      "name",
+      "runUsd",
+      "provider",
+      "limitKind",
+      "acknowledgeHolds",
+      "acknowledgeBlobs",
+    ])
+      assert.ok(arg in (tool.inputSchema.properties ?? {}), arg);
+    const refused = await client.callTool({
+      name: "extensions_add",
+      arguments: { name: "Not A Name" },
+    });
+    const cliRefused = await cli(["extensions", "add", "Not A Name", "--json"]);
+    assert.equal(cliRefused.code, 2);
+    assert.deepEqual(refused.structuredContent, JSON.parse(cliRefused.stdout));
+  } finally {
+    await client.close();
+  }
+});
+
+test("a failed install or a setup failing part-way still reports what happened", async () => {
+  useAttended();
+  const form: ConfirmPort = {
+    method: "elicitation",
+    confirm: async () => true,
+    edit: async () => ({}),
+  };
+  await rm(join(project, "node_modules"), { recursive: true, force: true });
+  const failing: AddDeps = { fetch: fakeFetch, run: async () => ({ status: 1, stderr: "ERR" }) };
+  const broken = await add({}, form, undefined, failing);
+  assert.equal(broken.exitCode, 4);
+  const b = broken.fields as Doc;
+  assert.deepEqual(
+    [b["package"], b["version"], b["packageManager"], b["installed"]],
+    [PKG, "1.0.0", "pnpm", false],
+  );
+  assert.deepEqual(
+    b["steps"].map((s: Doc) => [s.step, s.outcome]),
+    [
+      ["install", "failed"],
+      ["settings", "skipped"],
+      ["setup", "skipped"],
+    ],
+  );
+
+  // The second download's pin is wrong: the first file's record is still in the result.
+  await fakeRun(["pnpm", "add", "-D", `${PKG}@1.0.0`], project);
+  await writeFile(
+    join(project, "node_modules", ...PKG.split("/"), "pins.json"),
+    JSON.stringify([pin("switch/model.bin", SHA), pin("switch/bad.bin", "0".repeat(64))]),
+  );
+  const partial = await add({}, form);
+  assert.notEqual(partial.exitCode, 0);
+  const p = partial.fields as Doc;
+  assert.equal(p["steps"].at(-1).outcome, "failed");
+  assert.deepEqual(
+    p["setup"].map((r: Doc) => r.file),
+    ["switch/model.bin"],
+  );
+  assert.equal(p["totalBytes"], BODY.length);
+});

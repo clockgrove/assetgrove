@@ -1346,11 +1346,18 @@ export default {
   },
 ];
 
-// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded, and
-// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts.
+// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded,
+// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts,
+// and extensions_add, which reads a package registry, in test/release/extensions-add.test.ts.
 const compared = new Set(
   commands
-    .filter((c) => c.tool !== null && c.requires !== "search" && c.tool !== "extensions_setup")
+    .filter(
+      (c) =>
+        c.tool !== null &&
+        c.requires !== "search" &&
+        c.tool !== "extensions_setup" &&
+        c.tool !== "extensions_add",
+    )
     .map((c) => c.tool as string),
 );
 // One server per scripted provider; the shared one serves every row that names none.
@@ -1418,6 +1425,17 @@ async function compareRow(row: Row): Promise<void> {
       item["type"] === "image" ? { ...listed[i], blob: item["data"] } : item["resource"],
     );
     assert.deepEqual(carried, contents, label);
+  } else if (row.tool === "doctor") {
+    // doctor reports which process it ran in (#940): the server over MCP, the CLI otherwise;
+    // every other field is the same.
+    const server = (result.structuredContent as { server: Doc }).server;
+    assert.equal(server["from"], "server", label);
+    assert.equal((document["server"] as Doc)["from"], "cli", label);
+    assert.deepEqual(
+      normalise({ ...(result.structuredContent as Doc), server: { ...server, from: "cli" } }),
+      normalise(document),
+      label,
+    );
   } else {
     assert.deepEqual(normalise(result.structuredContent), normalise(document), label);
   }

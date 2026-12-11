@@ -274,18 +274,21 @@ An adapter gets the same runner as `c.run` for its own pack's tools ([local styl
 
 ## Setup
 
-A pack may declare `setup(ctx)` to install what it needs. `assetgrove extensions setup <name>` (MCP tool `extensions_setup`) runs it, spending nothing and writing only under the state directory. An unknown name or a pack without `setup` exits 2 `invalid_input`.
+`assetgrove extensions setup <name>` (MCP tool `extensions_setup`) runs a pack's `setup(ctx)`, spending nothing, writing only under the state directory; unknown names or no `setup` exit 2.
 
-`SetupContext` is `{ stateDir, dir, search, download, log }`, with `dir` = `<stateDir>/models`. Every file comes through `download({ urls, version, sha256 | sha512, path })`, pinned to a version and exactly one hash:
+Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platforms?}]`). Progress: stderr lines, or `{event, extension, file, downloaded, total}` with `--json`. Results add `setup: [{file, bytes, sha256, path, seconds}]` and `totalBytes`.
 
-- A file already at `dir/path` with that hash is not fetched again.
-- Bytes stream to a partial file, hashed before it moves into place.
-- A hash mismatch deletes the file and exits 4 `provider_error` (`hash_mismatch`), trying no other URL.
-- A URL failing or stalling 60 seconds yields to the next. When all fail: exit 4 (`setup_failed`).
+`SetupContext` is `{ stateDir, dir, search, download, log }`, `dir` = `<stateDir>/models`. Files come only through `download({ urls, version, sha256 | sha512, path })`:
+
+- A file already there with that hash is not fetched again.
+- Bytes are hashed before the file moves into place; a mismatch deletes it and exits 4 (`hash_mismatch`), trying no other URL.
+- A URL silent 60 seconds is given up; all failing exits 4 (`setup_failed`).
 
 `doctor` checks each `downloadOrigins` origin (`https://host[:port]`) answers, unless `--offline`.
 
-`assetgrove extensions setup godot` downloads Godot 4.7.2, pinned to its published SHA512. `assetgrove extensions setup search` downloads the pinned SigLIP2 files; the `scripted` and `route` embedders need none.
+## Adding a pack
+
+`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one settings change taking `settings change` options, then runs setup. Unknown names exit 2 before installing; unaccepted changes exit 8.
 
 ## Test kit
 
@@ -319,7 +322,7 @@ Only packages named in the developer settings' `extensions` array load:
 { "extensions": ["assetgrove-ext-example"] }
 ```
 
-Each loads once per process, when the CLI or MCP server starts; a dependency or shared file never loads one. A name resolves from the working directory's `node_modules` or a parent's. Before importing, core checks that `assetgrove.api` is one it speaks and the peer range admits its version, pre-releases included.
+Each loads once, when the CLI or MCP server starts; a dependency or shared file never loads one. Names resolve from `node_modules` in the working directory or a parent. Before importing, core checks that it speaks `assetgrove.api` and the peer range admits its version, pre-releases included.
 
 | Exit code | Code                    | When                                                                                                                                                                             |
 | --------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -329,7 +332,7 @@ Each loads once per process, when the CLI or MCP server starts; a dependency or 
 
 Why settings alone load code: [decisions](decisions.md#extensions-load-only-from-developer-settings).
 
-`assetgrove extensions [--json]` (MCP tool `extensions`) lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, plus `tools` and `setup: true` when present. `assetgrove init` lists every loaded pack's adapters, accepts them in `--providers`, and includes their hosts and key variables in the key recipes.
+`assetgrove extensions [--json]` (MCP tool `extensions`) lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, plus `tools`, `setup: true` and `downloads` when present. `assetgrove init` lists every loaded pack's adapters, accepts them in `--providers`, and includes their hosts and key variables in the key recipes.
 
 Commands, transform operations, formats, spend, confirmation, licences, the prompt policy and provenance stay in core.
 
@@ -337,6 +340,6 @@ Commands, transform operations, formats, spend, confirmation, licences, the prom
 
 `search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory throwing `extension_unavailable` is refused with that code. A pack loaded where it cannot run (search on darwin-x64) sets `unsupported` to why; `doctor` reports it.
 
-Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`); without them, a remote store is refused. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step and marks each hit's `why`: whether the words ranked it, and which of the query's references; core turns that into the plan step's `nearMatches`.
+Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`), and is refused without them. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step, each hit's `why` naming whether the words or which references ranked it; core makes that the step's `nearMatches`.
 
 With `search.embedder: "route"`, the context's `embedder` carries the `embeddings` role's route. Its `embed(input)` exists only inside a confirmed paid run of `search index` or `find`, where each call is capped and recorded in the ledger. The optional `forecast(request, context)` counts what a request would embed; its `state` hash enters the request digest. An index built by another embedder exits 2 `embedder_changed`.

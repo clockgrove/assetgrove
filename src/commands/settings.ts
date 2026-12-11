@@ -1,4 +1,5 @@
 import { ConfirmationError } from "../approvals.ts";
+import type { SettingsConfirmation } from "../approvals.ts";
 import { savePending } from "../confirm/pending.ts";
 import { describeRequest } from "../confirm/prompt.ts";
 import { envUses, refusedVariables } from "../env.ts";
@@ -18,7 +19,12 @@ import {
   resolvePacks,
   settingsRequest,
 } from "../settings-write.ts";
-import type { ChangeResult, ProposedPack, SettingsChange } from "../settings-write.ts";
+import type {
+  ChangeResult,
+  ProposedPack,
+  SettingsChange,
+  SettingsRequest,
+} from "../settings-write.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext } from "./types.ts";
@@ -183,7 +189,8 @@ Read-only: never writes the settings; settings change proposes a change for a pe
   },
 });
 
-interface SettingsChangeArgs {
+/** The options of `settings change`, which `extensions add` takes too. */
+export interface SettingsChangeArgs {
   runUsd?: number;
   dailyUsd?: number;
   workItemUsd?: number;
@@ -202,7 +209,7 @@ interface SettingsChangeArgs {
  * The change a call proposes, from its flat arguments and the extension packages it adds as they
  * resolved; exit 2 for a limit field with no provider.
  */
-function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]): SettingsChange {
+export function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]): SettingsChange {
   const caps: SettingsChange["caps"] = {};
   for (const field of CAP_FIELDS) if (args[field] !== undefined) caps[field] = args[field];
   const limitFields = [args.limitKind, args.limitUsd, args.limitPeriod, args.acceptUnlimited];
@@ -227,6 +234,93 @@ function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]): Settin
     ...(args.acknowledgeBlobs !== undefined && { acknowledgeBlobs: args.acknowledgeBlobs }),
     ...(packs.length > 0 && { extensions: packs }),
   };
+}
+
+/** What proposing a settings change came to. */
+export type Proposal =
+  | {
+      /** Every proposed package is listed already and nothing else was proposed. */
+      state: "unchanged";
+      request: undefined;
+      result: ChangeResult;
+      method: null;
+      unchanged: string[];
+    }
+  | {
+      /** A person accepted the form and the change was written. */
+      state: "written";
+      request: SettingsRequest;
+      result: ChangeResult;
+      method: "elicitation";
+      unchanged: string[];
+    }
+  | {
+      /** Headless settings: no one can be asked, nothing was written. */
+      state: "headless" | "declined" | "pending";
+      request: SettingsRequest;
+      unchanged: string[];
+    };
+
+/** The `error.confirmation` of a settings request that waits on `assetgrove confirm <id>`. */
+export function settingsConfirmation(request: SettingsRequest): SettingsConfirmation {
+  return {
+    kind: "settings",
+    id: request.id,
+    summary: request.summary,
+    confirmCommand: `assetgrove confirm ${request.id}`,
+  };
+}
+
+/**
+ * Proposes the change `args` and the resolved `packs` make as one request, and asks a person: an
+ * MCP form writes what they accept; with no form the request is saved to
+ * `<stateDir>/pending/<id>.json` for `assetgrove confirm <id>` (state `pending`). Headless settings
+ * write nothing. A package `extensions` already lists is reported unchanged. Exit 2 for a change
+ * `checkChange` refuses, before anything is asked.
+ */
+export async function proposeSettingsChange(
+  args: SettingsChangeArgs,
+  packs: ProposedPack[],
+  ctx: RunContext,
+): Promise<Proposal> {
+  const settings = ctx.settings;
+  const listed = new Set(settings.extensions);
+  const unchanged = packs.filter((p) => listed.has(p.package)).map((p) => p.package);
+  const change = proposedChange(
+    args,
+    packs.filter((p) => !listed.has(p.package)),
+  );
+  if (unchanged.length > 0 && Object.keys(normalChange(change)).length === 0)
+    return {
+      state: "unchanged",
+      request: undefined,
+      result: { path: settings.path, written: [], notWritten: [], unchanged },
+      method: null,
+      unchanged,
+    };
+  checkChange(change, settings);
+  const request = settingsRequest(settings.path, change);
+  if (settings.mode === "headless") return { state: "headless", request, unchanged };
+  const prompt = ctx.prompt;
+  if (prompt?.method === "elicitation" && prompt.edit) {
+    const content = await prompt.edit(request);
+    if (content === undefined) return { state: "declined", request, unchanged };
+    const accepted = editedChange(request.body.change, content);
+    const channel = prompt.recordFields?.(request);
+    const result = await applySettingsChange(settings, accepted, {
+      method: "elicitation",
+      ...(channel?.client !== undefined && { client: channel.client }),
+    });
+    return {
+      state: "written",
+      request,
+      result: { ...result, unchanged: [...unchanged, ...result.unchanged] },
+      method: "elicitation",
+      unchanged,
+    };
+  }
+  await savePending(settings.stateDir, request);
+  return { state: "pending", request, unchanged };
 }
 
 function changeOutcome(result: ChangeResult, method: string | null, id: string | null): Outcome {
@@ -337,64 +431,35 @@ confirmation_declined. With no settings file, a write creates one; the result na
   effect: { readOnly: false, spends: "never", writes: "settings" },
   confirm: "settings",
   async run(args, ctx) {
-    const settings = ctx.settings;
     // Every package is checked from the project before anything is asked; none is imported.
     const packs = resolvePacks(
       [...(args.extension ?? []), ...(args.extensions ?? [])],
       process.cwd(),
     );
-    const listed = new Set(settings.extensions);
-    const unchanged = packs.filter((p) => listed.has(p.package)).map((p) => p.package);
-    const change = proposedChange(
-      args,
-      packs.filter((p) => !listed.has(p.package)),
-    );
-    if (unchanged.length > 0 && Object.keys(normalChange(change)).length === 0)
-      return changeOutcome(
-        { path: settings.path, written: [], notWritten: [], unchanged },
-        null,
-        null,
-      );
-    checkChange(change, settings);
-    const request = settingsRequest(settings.path, change);
-    if (settings.mode === "headless") {
-      return refusal(
-        "confirmation_required",
-        "headless settings cannot change the developer settings: a person runs settings change with attended settings",
-        { id: request.id, kind: request.kind, request: request.details, written: [], unchanged },
-        describeRequest(request),
-      );
-    }
-    const prompt = ctx.prompt;
-    if (prompt?.method === "elicitation" && prompt.edit) {
-      const content = await prompt.edit(request);
-      if (content === undefined)
+    const proposal = await proposeSettingsChange(args, packs, ctx);
+    const unchanged = proposal.unchanged;
+    if (proposal.state === "unchanged" || proposal.state === "written")
+      return changeOutcome(proposal.result, proposal.method, proposal.request?.id ?? null);
+    const request = proposal.request;
+    switch (proposal.state) {
+      case "headless":
+        return refusal(
+          "confirmation_required",
+          "headless settings cannot change the developer settings: a person runs settings change with attended settings",
+          { id: request.id, kind: request.kind, request: request.details, written: [], unchanged },
+          describeRequest(request),
+        );
+      case "declined":
         throw new ConfirmationError(
           "confirmation_declined",
           `the settings change ${request.id} was declined`,
         );
-      const accepted = editedChange(request.body.change, content);
-      const channel = prompt.recordFields?.(request);
-      const result = await applySettingsChange(settings, accepted, {
-        method: "elicitation",
-        ...(channel?.client !== undefined && { client: channel.client }),
-      });
-      return changeOutcome(
-        { ...result, unchanged: [...unchanged, ...result.unchanged] },
-        "elicitation",
-        request.id,
-      );
+      case "pending":
+        throw new ConfirmationError(
+          "confirmation_required",
+          `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}${unchanged.length > 0 ? ` (unchanged, already listed: ${unchanged.join(", ")})` : ""}`,
+          settingsConfirmation(request),
+        );
     }
-    await savePending(settings.stateDir, request);
-    throw new ConfirmationError(
-      "confirmation_required",
-      `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}${unchanged.length > 0 ? ` (unchanged, already listed: ${unchanged.join(", ")})` : ""}`,
-      {
-        kind: "settings",
-        id: request.id,
-        summary: request.summary,
-        confirmCommand: `assetgrove confirm ${request.id}`,
-      },
-    );
   },
 });

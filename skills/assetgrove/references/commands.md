@@ -74,11 +74,11 @@ MCP tool: `migrate`, arguments `file`, `kind`.
 settings <path|show|check> [--json]
 ```
 
-Reads the developer settings and changes nothing.
+Changes nothing.
 
 - `path`: the settings file, whether it exists, and the config and state directories.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
-- `check`: per provider, whether a key is present, whether a limit is declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). With a refused environment variable, it lists it and reads no provider.
+- `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). With a refused environment variable, it lists it and reads no provider.
 
 MCP tool: `settings`, argument `action`.
 
@@ -92,7 +92,7 @@ Proposes a change only a person's confirmation writes: caps, a provider's `limit
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--limit-kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` is written only with `acceptUnlimited`; otherwise the result lists it under `notWritten`.
-- An MCP form writes what the person submits; otherwise it exits 8 and saves the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
+- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
 - An unknown provider, hold id or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
@@ -104,7 +104,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each extension the settings' `extensions` list loaded, as `{name, package, version, entry, kinds, presets, adapters}`. An extension loads only when the settings list its package and it resolves from the project. Its declared `api` must also match, and Git must not track its entry. Otherwise every command exits 2 `extension_unavailable`, `extension_refused` or `extension_conflict`. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each extension the settings' `extensions` list loaded: `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package that is missing, declares another `api` or has a Git-tracked entry makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -114,9 +114,19 @@ MCP tool: `extensions`, no arguments.
 extensions setup <name> [--json]
 ```
 
-Runs the setup of the loaded extension `<name>`, such as the search model download. Each download is pinned to the version and sha256 the extension ships, under `<stateDir>/models`. A mismatch deletes the file and exits 4. An unknown name, or an extension with no setup, exits 2. Free.
+Runs loaded extension `<name>`'s setup: hash-pinned files land in `<stateDir>/models` (mismatch: exit 4); progress: stderr (`{event, file, downloaded, total}` with `--json`). Returns `setup: [{file, bytes, sha256, path, seconds}]`, `totalBytes`. Unknown names or no setup exit 2. Free.
 
 MCP tool: `extensions_setup`, argument `name`.
+
+### `extensions add`
+
+```text
+extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--provider --limit-kind [--limit-usd] [--limit-period] [--accept-unlimited]] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
+```
+
+Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one `settings change` with these options, then runs setup. Unknown names or versions exit 2 first; unaccepted, it exits 8 unlisted. Returns each step's outcome.
+
+MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
 
 ### `doctor`
 
@@ -452,7 +462,7 @@ pick --run <run directory> --target <target directory> [--candidate <id>] [--pro
 pick --run <turnaround run> [--candidate <id>] [--json]
 ```
 
-Writes the chosen candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Calls no model and spends nothing.
+Writes the chosen candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Free.
 
 - **Confirmation.** Headless settings and a `pick` delegation must name `--candidate` (exit 2 without one). Otherwise a record, an MCP form or the TTY answers, or it exits 8.
 - **Validator.** It runs only with an approval of its command hash (`commands.approved` or `<configDir>/approvals/<hash>.json`), else pick asks or exits 8 before writing. A rejection exits 6.
@@ -482,7 +492,7 @@ MCP tool: `pick_batch`, arguments `entries`.
 intake <file> --target <target directory> [--profile <profile>] [--json]
 ```
 
-Hashes a file's bytes and lists every exact match in the target's library under `matches`, historical versions included. `outcome` is `distinct`, or `decision-required` with the outcomes `existing-version`, `keep-separate` and `exit` that pick chooses for a staged candidate. Same name or look with different bytes is distinct. An unfetched Git LFS pointer exits 2. Read-only and free.
+Lists every exact byte match in the target's library under `matches`, historical versions included. `outcome` is `distinct`, or `decision-required` with the outcomes `existing-version`, `keep-separate` and `exit` that pick chooses for a staged candidate. Different bytes are distinct, whatever the name or look. An unfetched Git LFS pointer exits 2. Read-only and free.
 
 MCP tool: `intake`, arguments `file`, `target`, `profile`.
 
@@ -537,7 +547,7 @@ MCP tool: `library_adopt`, arguments `address`, `asset`, `original`, `target`, `
 card edit <address> [--title <text>] [--description <text>] [--tag <tag>]... [--label <label>]... [--body <markdown>] [--field <name=value>]... [--json]
 ```
 
-Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only for an edit the person asked for.
+Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only for edits the person asked for.
 
 MCP tool: `card_edit`, arguments `address`, `title`, `description`, `tag`, `label`, `body`, `field`.
 
@@ -547,7 +557,7 @@ MCP tool: `card_edit`, arguments `address`, `title`, `description`, `tag`, `labe
 card describe [<address>] [--propose] [--missing] [--target <dir>] [--profile <profile.json>] [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Has a vision model write a card's `description` and `tags`, for one asset or, with `--missing`, every card without a description. Text a person wrote is never overwritten; such cards are listed under `skipped`. `--propose` writes a proposal file in the run directory instead and returns its path, for `card accept`. Labels are proposed only from the project vocabulary.
+Has a vision model write a card's `description` and `tags`, for one asset or, with `--missing`, every card without a description. Text a person wrote is never overwritten; such cards are `skipped`. `--propose` writes a proposal file in the run directory instead and returns its path, for `card accept`. Labels come only from the project vocabulary.
 
 MCP tool: `card_describe`, arguments `address`, `propose`, `missing`, `target`, `profile`, `cap`, `workItem`, `runs`, `round`.
 
@@ -569,7 +579,7 @@ MCP tool: `card_accept`, arguments `proposal`, `field`.
 library check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Checks the library under the profile's `library.root`. Every pick needs a card and a review record, each card's machine fields must match the records, and media must be in Git LFS. A file that differs only in layout is listed under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
+Checks the library under the profile's `library.root`. Every pick needs a card and a review record, each card's machine fields must match the records, and media must be in Git LFS. A file differing only in layout is under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
 MCP tool: `library_check`, arguments `target`, `profile`.
 
@@ -649,7 +659,7 @@ MCP tool: `library_drift`, arguments `target`, `profile`, `bible`.
 library judge-stale [--target <dir>] [--profile <profile.json>] [--bible <bible>] [--asset <id>]... [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset with no local thumbnail stays unjudged (`noThumbnail`). A bible with no version exits 2. Rerunning a finished request replays its journal, so a lost cache refills free.
+For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset with no local thumbnail stays unjudged (`noThumbnail`). A bible with no version exits 2. Rerunning a finished request replays its journal free.
 
 MCP tool: `library_judge_stale`, arguments `target`, `profile`, `bible`, `asset`, `cap`, `workItem`, `runs`, `round`.
 
@@ -669,7 +679,7 @@ MCP tool: `ls`, arguments `address`, `target` (default: the server's project).
 cat <address> [--target <dir>] [--out <file>] [--json]
 ```
 
-Reads any address of the tree and returns `{address, contents}`, as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB is replaced by a pointer with `tooLarge: true`. `--out` (CLI only) writes the file the address names. Read-only over MCP.
+Reads any address of the tree and returns `{address, contents}`, as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB becomes a pointer with `tooLarge: true`. `--out` (CLI only) writes the addressed file. Read-only over MCP.
 
 MCP tool: `cat`, arguments `address`, `target` (default: the server's project).
 
@@ -757,7 +767,7 @@ deliver --selection <delivery.json> --out <directory> [--profile <profile.json>]
 
 Delivers exact library versions through project recipes, with a `delivery.json` manifest, all or nothing. A missing item or a collision exits 2 before any write.
 
-A release delivery (no `--preview`, no `--draft`) is the release gate. It refuses a placeholder version (`placeholder_selected`) and a third-party asset whose terms do not allow commercial use, modification and redistribution (`origin_terms`). When the profile's `release` policy asks, it also refuses an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` report the same findings without refusing. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
+A release delivery (no `--preview`, no `--draft`) is the release gate. It refuses a placeholder version (`placeholder_selected`) and a third-party asset whose terms do not allow commercial use, modification and redistribution (`origin_terms`). When the profile's `release` policy asks, it also refuses an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` report them without refusing. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
 
 MCP tool: `deliver`, arguments `selection`, `out`, `profile`, `preview`, `draft`.
 
@@ -767,7 +777,7 @@ MCP tool: `deliver`, arguments `selection`, `out`, `profile`, `preview`, `draft`
 atlas check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Re-reads every `atlas-pack` atlas the profile lists. Each page must match its recorded sha256, and each KTX2 page must decode within its error. Every picked sprite must be in the index with matching pixels. Exits 6 `handoff_check_failed` naming each page or frame; a profile without `atlas-pack` exits 2. Offline, so a game's CI can run it.
+Re-reads every `atlas-pack` atlas the profile lists. Each page must match its recorded sha256, each KTX2 page decode within its error. Every picked sprite must be in the index with matching pixels. Exits 6 `handoff_check_failed` naming each page or frame; a profile without `atlas-pack` exits 2. Offline, for a game's CI.
 
 MCP tool: `atlas_check`, arguments `target`, `profile`.
 
@@ -789,7 +799,7 @@ MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media path
 estimate <command> [--args <json>] [--work-item <label>] [--provider-script <module>] [--json]
 ```
 
-Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the request's sha256. Exits 3 when the forecast is over a cap. A free or unknown command, or a call that spends nothing under these settings, exits 2.
+Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the request's sha256. A forecast over a cap exits 3. A free or unknown command, or one free under these settings, exits 2.
 
 MCP tool: `estimate`, arguments `command`, `args`, `workItem`.
 
