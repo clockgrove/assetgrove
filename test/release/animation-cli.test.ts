@@ -401,7 +401,7 @@ test("animation-qa: --no-vision needs no key; an undeclared family's template ch
   assert.deepEqual(doc(declared).templateDecisions, []);
 });
 
-test("animation-qa: --spec declares the gait; a four-legged walk passes under it", async () => {
+test("animation-qa: --spec declares the gait; a four-legged walk is measured and passes under it", async () => {
   const root = await mkdtemp(join(tmpdir(), "assetgrove-anim-gait-"));
   const walk = quadrupedWalk(8);
   await writeFile(join(root, "walk.png"), encodePng(joinStrip(walk.frames)));
@@ -423,17 +423,23 @@ test("animation-qa: --spec declares the gait; a four-legged walk passes under it
     ...["--profile", join(root, "profile.json"), "--out", join(root, "qa")],
     ...["--anchor", "80,70", "--no-vision", "--json"],
   ];
-  // No gait declared: the two-legged rule fails the four-legged walk.
+  // No gait declared: the two-legged rule measures stride to stride over the bottom 15% (#912).
   const without = await cli(args);
-  assert.equal(without.code, 5, without.stderr);
-  const failed = doc(without).families[0].reasons.filter((x: { passed: boolean }) => !x.passed);
-  assert.deepEqual(
-    [...new Set(failed.map((x: { check: string }) => x.check))],
-    ["footprint-drift"],
+  const plain = doc(without).families[0];
+  assert.equal(plain.gait, undefined);
+  const plainDrift = plain.reasons.find((x: { check: string }) => x.check === "footprint-drift");
+  assert.match(
+    plainDrift.reason,
+    /one stride \(4 frames\) earlier \(footprint over the bottom 15% of the figure\)/,
   );
   const withSpec = await cli([...args, "--spec", join(root, "spec.json")]);
   assert.equal(withSpec.code, 0, withSpec.stdout + withSpec.stderr);
   const family = doc(withSpec).families[0];
   assert.equal(family.gait, "quadruped");
   assert.equal(family.passed, true);
+  const drift = family.reasons.find((x: { check: string }) => x.check === "footprint-drift");
+  assert.match(
+    drift.reason,
+    /loop's mean footprint centre .*\(gait quadruped; footprint over the bottom 30% of the figure\)/,
+  );
 });
