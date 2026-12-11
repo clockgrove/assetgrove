@@ -47,8 +47,16 @@ export function decodeImage(bytes: Uint8Array): Raster {
 
 /** Decodes any PNG pngjs reads (palette, grey, RGB, RGBA, 16-bit) into 8-bit RGBA. */
 export function decodePng(bytes: Uint8Array): Raster {
+  return decodePngWithAlpha(bytes).raster;
+}
+
+/** As decodePng, with whether the file carries an alpha channel (PNG colour type 4 or 6), as pngjs reads it. */
+export function decodePngWithAlpha(bytes: Uint8Array): { raster: Raster; alpha: boolean } {
   const png = PNG.sync.read(Buffer.from(bytes));
-  return { width: png.width, height: png.height, data: new Uint8Array(png.data) };
+  return {
+    raster: { width: png.width, height: png.height, data: new Uint8Array(png.data) },
+    alpha: png.colorType === 4 || png.colorType === 6,
+  };
 }
 
 function writePng(

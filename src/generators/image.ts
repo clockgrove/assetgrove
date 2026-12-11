@@ -38,14 +38,22 @@ import {
   withNote,
   loadReference,
   sha256,
+  stillReferences,
   subjectOf,
 } from "../request.ts";
+import {
+  checkLandmarks,
+  LANDMARK_CALLS_PER_LANDMARK,
+  LANDMARK_CHECK,
+  loadComposition,
+  requireComposable,
+} from "../composition.ts";
 import type { FrameGrid } from "../request.ts";
 import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
-import { CUTOUT_OPERATION } from "../routes.ts";
+import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, Box, LoadedReference, Point, Reason } from "../types.ts";
 import type { GeneratedCandidate, Generator, GeneratorContext, PlannedCall } from "./generator.ts";
@@ -53,6 +61,21 @@ import { CUTOUT_CHECK, declarationOf, IMAGE_QA_CHECKS } from "../qa/stability.ts
 
 /** The checks an image kind's reasons name: image QA's and the cut-out's (src/qa/stability.ts). */
 const IMAGE_KIND_CHECKS = [...IMAGE_QA_CHECKS, CUTOUT_CHECK].map(declarationOf);
+
+/**
+ * The still's landmark check (#916, src/composition.ts): declared so its reasons are judged as a
+ * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
+ */
+const STILL_CHECKS = [
+  ...IMAGE_KIND_CHECKS,
+  {
+    name: LANDMARK_CHECK,
+    mode: "model" as const,
+    version: "1",
+    source: "decision" as const,
+    operation: LANDMARK_OPERATION,
+  },
+];
 
 function plannedCall(routes: Routes, operation: string): PlannedCall {
   const route = routes[operation];
@@ -155,6 +178,10 @@ async function finish(
   refs: LoadedReference[],
   prompt: string,
   parameters: Record<string, unknown>,
+  /** A check of the delivered strip, run beside the judges: its reasons and recorded parameters. */
+  delivered?: (
+    strip: Raster,
+  ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
@@ -246,7 +273,14 @@ async function finish(
   });
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let verdict!: string;
+  let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
+    reasons: [],
+    parameters: {},
+  };
   await concurrentCalls([
+    async () => {
+      if (delivered) checked = await delivered(strip);
+    },
     async () => {
       cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
     },
@@ -271,10 +305,11 @@ async function finish(
         palette,
       },
     },
-    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout]),
+    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout], checked.reasons),
     prompt,
     parameters: {
       ...recorded,
+      ...checked.parameters,
       frame: grid.frame,
       frameCount: grid.count,
       anchor,
@@ -342,21 +377,29 @@ function refinePrompt(subject: string, art: Raster, times: number): string {
 /** A still image: one text-and-reference generation, post-processed to a single frame. */
 export const stillGenerator: Generator = {
   kind: "still",
-  checks: IMAGE_KIND_CHECKS,
+  checks: STILL_CHECKS,
   media: "image",
   frames: "single",
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
-  operations: { still: "image", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
+  operations: {
+    still: "image",
+    [CUTOUT_OPERATION]: "decisions",
+    [LANDMARK_OPERATION]: "decisions",
+    vision: "vision",
+  },
   planCandidate: (spec, profile, routes) => {
     // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
     thresholdsFor(profile);
     const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
     // Under an asked art height, each refinement round is reserved too.
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
+    // A composition's landmarks are each located on every candidate (#916).
+    const landmarks = (spec.composition?.landmarks.length ?? 0) * LANDMARK_CALLS_PER_LANDMARK;
     return [
       ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
       plannedCall(routes, CUTOUT_OPERATION),
+      ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
       plannedCall(routes, "vision"),
     ];
   },
@@ -366,8 +409,12 @@ export const stillGenerator: Generator = {
       ctx.profile,
       1,
     );
-    const inputs = await loadBibleInputs(ctx.spec, ctx.bible, ctx.bibleDir);
-    const refs = [...inputs.subject, inputs.perspective, inputs.palette];
+    const composition = await loadComposition(ctx.spec, ctx.specDir);
+    const inputs = {
+      ...(await loadBibleInputs(ctx.spec, ctx.bible, ctx.bibleDir)),
+      ...(composition !== undefined && { composition }),
+    };
+    const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
     const { image, prompt } = await ctx.call.imageSent("still", flat, refs, ctx.seed, {
       layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
@@ -391,7 +438,29 @@ export const stillGenerator: Generator = {
       refined.push({ art: { width: art.width, height: art.height }, prompt: again });
     }
     const qaRefs = [...inputs.subject, inputs.perspective];
-    return finish(ctx, grid, [raster], qaRefs, prompt, refined.length > 0 ? { refined } : {});
+    // Each landmark is located in the delivered image, after background removal and fitting (#916).
+    const located =
+      composition === undefined
+        ? undefined
+        : async (strip: Raster) => {
+            const { results, reasons } = await checkLandmarks(ctx.call, composition, strip);
+            const image = {
+              path: composition.reference.path,
+              sha256: composition.reference.sha256,
+              ...composition.size,
+            };
+            const kept = results.every((r) => r.within);
+            return { reasons, parameters: { composition: { image, landmarks: results, kept } } };
+          };
+    return finish(
+      ctx,
+      grid,
+      [raster],
+      qaRefs,
+      prompt,
+      { ...(refined.length > 0 && { refined }) },
+      located,
+    );
   },
 };
 
@@ -425,6 +494,7 @@ export const spriteStripGenerator: Generator = {
   operations: { edit: "edit", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
   planCandidate(spec, profile, routes) {
     const grid = frameGrid(spec, profile, 1);
+    requireComposable(spec, "strip");
     requireAnimationFamily(spec);
     requireKeyPose(spec);
     thresholdsFor(profile);

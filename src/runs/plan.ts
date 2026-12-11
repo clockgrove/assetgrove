@@ -405,11 +405,16 @@ export function styleBibleReads(
 /** The key pose an asset spec names, as `<arg>/keyPose`; none when it names none. */
 export function specReads(
   arg: string,
-  spec: { value: { keyPose?: unknown }; dir: string },
+  spec: { value: { keyPose?: unknown; composition?: unknown }; dir: string },
 ): Record<string, string> {
-  return typeof spec.value.keyPose === "string"
-    ? { [`${arg}/keyPose`]: resolve(spec.dir, spec.value.keyPose) }
-    : {};
+  const image = (spec.value.composition as { image?: unknown } | undefined)?.image;
+  return {
+    ...(typeof spec.value.keyPose === "string" && {
+      [`${arg}/keyPose`]: resolve(spec.dir, spec.value.keyPose),
+    }),
+    // A still's composition reference (#916): a changed layout image is another request.
+    ...(typeof image === "string" && { [`${arg}/composition.image`]: resolve(spec.dir, image) }),
+  };
 }
 
 /**

@@ -66,6 +66,11 @@ export interface AssetSpec {
   anchor?: Point;
   /** Path (relative to the spec file) of an author-approved key pose; frames are edits of it. */
   keyPose?: string;
+  /**
+   * `still`: a composition reference (#916), the caller's image of the scene's layout, relative to
+   * the spec file, and the named landmarks in it the candidate must keep in place.
+   */
+  composition?: Composition;
   /** Extra values the target profile's manifest template may read, such as `semantic`. */
   fields?: Record<string, unknown>;
   /** `character-3d`: the animation families to retarget onto the rig, for example `["idle"]`. */
@@ -81,6 +86,22 @@ export interface AssetSpec {
   tier?: string;
   /** `character-3d`, `prop-3d`: the class (`character`, `prop`) a class-nested tier's budgets (and class-nested `model3d.budgets`) are read under; `prop` by default for `prop-3d`, `character` for `character-3d`. */
   tierClass?: string;
+}
+
+/** A still's composition reference and its landmarks (#916), all given by the caller. */
+export interface Composition {
+  /** The layout image, relative to the spec file. */
+  image: string;
+  landmarks: Landmark[];
+}
+
+/** A named place in the composition image, in its pixels from the top-left corner. */
+export interface Landmark {
+  name: string;
+  x: number;
+  y: number;
+  /** How far, in the composition image's pixels, the candidate's landmark may lie from (x, y). */
+  tolerance: number;
 }
 
 /** Whether the developer marks art as theirs (`own`) or licensed for use as a generation reference (`licensed`). */
@@ -212,7 +233,10 @@ export interface LoadedReference {
  * embedded digital source type (a crop carries no metadata, so the file's mark is kept here).
  */
 export interface SourceRegion {
-  selector: string;
+  /** The box's selector (`xywh=…`), when one is given. */
+  selector?: string;
+  /** The mask applied, when one is given: its path as written and the sha256 of its file. */
+  mask?: { path: string; sha256: string };
   sha256: string;
   mediaType: string;
   digitalSourceType?: DigitalSourceType;
@@ -277,7 +301,7 @@ export interface TargetProfile {
   acceptedLicenses?: string[];
   /** Free values for the manifest template, for example `{ "creator": "My Studio" }`. */
   values?: Record<string, unknown>;
-  frames: { width: number; height: number; maxEdge?: number; durationMs?: number };
+  frames?: { width: number; height: number; maxEdge?: number; durationMs?: number };
   /** The fixed camera `render-sprite` draws a 3D model at; without it that command refuses. */
   camera?: SpriteCamera;
   /**
@@ -589,7 +613,13 @@ export interface Provenance {
    * file name, the sha256 of its bytes and the media type they are, and the region staged when the
    * source named one.
    */
-  sourceFile?: { name: string; sha256: string; mediaType: string; region?: string };
+  sourceFile?: {
+    name: string;
+    sha256: string;
+    mediaType: string;
+    region?: string;
+    mask?: { path: string; sha256: string };
+  };
   /**
    * Set beside `madeOutsideAssetgrove` when the media's mark (another tool's) says a model made it:
    * that digital source type, and that Assetgrove checked no licence grant for it. It stays when a

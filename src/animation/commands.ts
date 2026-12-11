@@ -252,7 +252,7 @@ export function stripTarget(options: {
     path: options.path,
     frame,
     anchor: options.anchor ?? defaultAnchor(frame),
-    ...(options.profile.frames.durationMs !== undefined && {
+    ...(options.profile.frames?.durationMs !== undefined && {
       durationMs: options.profile.frames.durationMs,
     }),
     style: qaStyle(options.profile),

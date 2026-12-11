@@ -86,6 +86,12 @@ async function write(
   const fresh: string[] = [];
   const animations: BuildInput["animations"] = [];
   const named = new Map<string, string>();
+  // A painted profile has no frame size (#936); a SpriteFrames resource needs one.
+  const frames = ctx.profile.frames;
+  if (frames === undefined)
+    throw new GodotInputError(
+      "a SpriteFrames resource needs the target profile's frames (width and height); this profile has none",
+    );
   for (const family of ctx.families) {
     const animation = animationName(family);
     const other = named.get(animation);
@@ -110,16 +116,14 @@ async function write(
     const width = previous === undefined ? undefined : pngWidth(previous);
     const layout = family.frames;
     const previousFrames =
-      width === undefined
-        ? undefined
-        : Math.floor(width / (layout?.width ?? ctx.profile.frames.width));
+      width === undefined ? undefined : Math.floor(width / (layout?.width ?? frames.width));
     animations.push({
       name: animation,
       texture: `res://${at}`,
       ...(layout !== undefined && {
         frameWidth: layout.width,
         frameHeight: layout.height,
-        speed: speedOf(layout.durationMs ?? ctx.profile.frames.durationMs),
+        speed: speedOf(layout.durationMs ?? frames.durationMs),
       }),
       loop: options.loop,
       ...(previousFrames !== undefined && previousFrames > 0 && { previousFrames }),
@@ -147,9 +151,9 @@ async function write(
     fresh: fresh.map((media) => `res://${inProject(project, media, "the media")}`),
     options: options.import,
     ...(uid !== undefined && { uid }),
-    frameWidth: ctx.profile.frames.width,
-    frameHeight: ctx.profile.frames.height,
-    speed: speedOf(ctx.profile.frames.durationMs),
+    frameWidth: frames.width,
+    frameHeight: frames.height,
+    speed: speedOf(frames.durationMs),
     animations,
   };
   files[INPUT_PATH] = JSON.stringify(input, null, 2);

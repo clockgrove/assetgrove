@@ -16,6 +16,21 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
   action: z.string().optional(),
   facing: z.enum(FACINGS).optional(),
   keyPose: z.string().optional(),
+  composition: z
+    .strictObject({
+      image: z.string().min(1),
+      landmarks: z
+        .array(
+          z.strictObject({
+            name: z.string().trim().min(1),
+            x: z.number().min(0),
+            y: z.number().min(0),
+            tolerance: z.number().positive(),
+          }),
+        )
+        .min(1),
+    })
+    .optional(),
   fields: z.record(z.string(), z.unknown()).optional(),
 });
 

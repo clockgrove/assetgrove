@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
-import { framesOf } from "../frames.ts";
+import { frameSize, framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { readSourceImage, splitImageArg } from "../image/region.ts";
 import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
@@ -122,8 +122,8 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     ({ path, bytes, region } = image);
   } else {
     const split = splitImageArg(options.source, "--source");
-    if (split.selector !== undefined)
-      throw new InputError("--source takes a region only for an image kind");
+    if (split.selector !== undefined || split.mask !== undefined)
+      throw new InputError("--source takes a region or mask only for an image kind");
     bytes = await readBytes(options.source, "source");
   }
   // A crop carries no metadata: the embedded source type is the whole file's.
@@ -247,8 +247,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
     tag = found.name;
     frames = Array.from({ length: found.to - found.from + 1 }, (_, i) => found.from + i);
   }
-  const width = spec.frames?.width ?? profile.frames.width;
-  const height = spec.frames?.height ?? profile.frames.height;
+  const { width, height } = frameSize(spec, profile);
   const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
   if (doc.width !== width || doc.height !== height)
     throw new InputError(
@@ -279,7 +278,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
   const png = embedDigitalSourceType(encodePng(strip), "image/png", input.digitalSourceType);
 
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
+  const durationMs = spec.frames?.durationMs ?? profile.frames?.durationMs;
   const fieldFrames = {
     count: frames.length,
     width,

@@ -7,7 +7,8 @@
 import { z } from "zod";
 import { decodeImage } from "./image/raster.ts";
 import type { MediaTrait } from "./media.ts";
-import type { MediaOutput } from "./types.ts";
+import { InputError } from "./errors.ts";
+import type { AssetSpec, MediaOutput, TargetProfile } from "./types.ts";
 
 /** How a kind's output is cut into frames: one image, or a strip of frames in one row. */
 export type FramesTrait = "single" | "strip";
@@ -123,4 +124,21 @@ export function withLayoutParameters(
       `kind ${kind}'s parameters record frame and frameCount that disagree with its output's frame layout`,
     );
   return parameters;
+}
+
+/**
+ * The frame size the spec gives, else the profile's. A painted profile has none (#936), so with no
+ * size from the spec either this is refused as `invalid_input`.
+ */
+export function frameSize(
+  spec: Pick<AssetSpec, "frames"> | undefined,
+  profile: Pick<TargetProfile, "frames">,
+): { width: number; height: number } {
+  const width = spec?.frames?.width ?? profile.frames?.width;
+  const height = spec?.frames?.height ?? profile.frames?.height;
+  if (width === undefined || height === undefined)
+    throw new InputError(
+      "no frame size: the target profile has no frames, so give the spec frames.width and frames.height",
+    );
+  return { width, height };
 }

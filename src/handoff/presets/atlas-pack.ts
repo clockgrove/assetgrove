@@ -150,7 +150,7 @@ function spriteOf(ctx: PresetContext): Sprite {
       `preset "atlas-pack": the strip is smaller than its ${count} frames of ${width}x${height}`,
     );
   }
-  const wanted = g["durationMs"] ?? ctx.profile.frames.durationMs;
+  const wanted = g["durationMs"] ?? ctx.profile.frames?.durationMs;
   const duration = posInt(wanted) ? wanted : 100;
   return {
     id,

@@ -1,0 +1,1113 @@
+{
+  "issue": 916,
+  "landmarks": [
+    {
+      "name": "stone tower",
+      "x": 384,
+      "y": 128,
+      "tolerance": 51
+    },
+    {
+      "name": "pond",
+      "x": 128,
+      "y": 384,
+      "tolerance": 51
+    }
+  ],
+  "prompts": {
+    "nano-banana-3": "Look and style of the image:\nPalette, use only these colours: #2b2b2b, #5a5a5a, #8c8c8c, #c8c8c8, #f0f0f0, #4a3a2a, #7a5c3a, #b08850, #d8c090, #2e5a1e, #4c8a2e, #7cc24a, #1e3a5a, #2e6ab0, #6aa8e0, #8a2a2a.\nStyle note: hand-painted game backdrop with soft shading and muted colours\nSubject reference (subject reference): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.\nComposition reference, the scene's layout: Keep this layout and these positions exactly: every block, path and landmark stays where it is, at the same size, in a frame of the same shape. Landmarks: \"stone tower\" at 75% across and 25% down; \"pond\" at 25% across and 75% down. Take no rendering from it: none of its colours, lines, shading or texture.\nPerspective sample: match only its camera angle (seen from straight above, top-down), nothing else.\nPalette swatch: use only these colours.\nSubject: village, a small village seen from straight above: grey stone houses, a dirt path, a round stone tower and a pond.\nDraw a single still image of the subject.\nFill the whole image with the scene, laid out as the composition reference shows.\nThe image will be scaled down to 512x512 px, so keep the silhouette clear and readable.",
+    "gpt-image-2": "Game sprite for the style bible version composition-916.\nSubject: village, a small village seen from straight above: grey stone houses, a dirt path, a round stone tower and a pond.\nFill the whole image with the scene, laid out as the composition reference shows.\nIt will be scaled to a 512x512 px frame, so keep the silhouette readable.\nReference images, in order: subject reference, composition reference, perspective sample, palette swatch. Match the subject's identity to the subject references and the camera angle to the perspective sample.\nComposition reference: Keep this layout and these positions exactly: every block, path and landmark stays where it is, at the same size, in a frame of the same shape. Landmarks: \"stone tower\" at 75% across and 25% down; \"pond\" at 25% across and 75% down. Take no rendering from it: none of its colours, lines, shading or texture.\nPalette, use only these colours: #2b2b2b, #5a5a5a, #8c8c8c, #c8c8c8, #f0f0f0, #4a3a2a, #7a5c3a, #b08850, #d8c090, #2e5a1e, #4c8a2e, #7cc24a, #1e3a5a, #2e6ab0, #6aa8e0, #8a2a2a.\nStyle note: hand-painted game backdrop with soft shading and muted colours"
+  },
+  "results": [
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "candidate": 1,
+      "kept": true,
+      "file": "gpt-image-2-1.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 357.5,
+            "y": 112.8
+          },
+          "distance": 30.5,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 132.6,
+            "y": 345.3
+          },
+          "distance": 39,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.22394,
+          "requestId": "gen_01M9J253PHEA9F61P5YY3SSXPJ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J2F6D19SE74BTNBCEVVANB"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J2N690A6ND2828FAMV7VJM"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J2NC9TKV415M1NA9S8Q86T"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J2NHZG10MVEQ78ETSHW3QK"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J2NYHM55S8PS37MN41KK5N"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0071775,
+          "requestId": "gen_01M9J2NRH8ZDY0340NDSH4B8VH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54HG3Z2QQ2RR82DVSBSRH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54JMZ7KTDF2ZEWVTKHYS2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54KX229NF7JD4ZYD61RDV"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54MVDMXF3G2JGATHYX0GK"
+        }
+      ],
+      "costUsd": 0.23130648,
+      "ms": 572696
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "candidate": 2,
+      "kept": false,
+      "file": "gpt-image-2-2.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 320.6,
+            "y": 137.5
+          },
+          "distance": 64.1,
+          "resolution": 36.2,
+          "within": false
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 130.4,
+            "y": 355.8
+          },
+          "distance": 28.3,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.22394,
+          "requestId": "gen_01M9J3AQM7RJ0MT92Y765FFSGT"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J3KZZRRDP77QEXWBEFMMKS"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J3M7A59ED6MQG3ARP18RH8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J3MCQQ79MPTMDK03P9Q2DM"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J3MJSS0JMXF0TEVWKAANYS"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J3MST4Y1A2NVDTJSBDRNY2"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0058425,
+          "requestId": "gen_01M9J3MR1KBEC6MFZBKG9W6441"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54NNWQHXFTHE95TXS15BT"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54PBCFFM34PJ0VZAG876W"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54Q7NVTC07JK5GPJ04SBE"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54RKQQAXWJN127X05NAET"
+        }
+      ],
+      "costUsd": 0.22997148,
+      "ms": 339714
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "candidate": 3,
+      "kept": true,
+      "file": "gpt-image-2-3.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 342.1,
+            "y": 127.6
+          },
+          "distance": 41.9,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 131.4,
+            "y": 376.4
+          },
+          "distance": 8.3,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.22394,
+          "requestId": "gen_01M9J2FYXXJ6PFT73KKM19GK4G"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J2N6B6W5HCT63A5QW5TJVX"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J2NCTR0M0A2S1P0QZYM54F"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J2NG8JN9B1X2TVD9YMGYE1"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J2NRVRC6463AJ34ZC3HC0H"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J2P2CCJEKFS6JH33J7EEQ0"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0085485,
+          "requestId": "gen_01M9J2NZVS1T6X9WT4NNVXTD9F"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54SQJ6RVVE9JB6MFZQWKJ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54TAH7TN0AWJZHHCMQPVK"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54V41EMKAXZFT4WRH1JRP"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54VMVGJDVPBH58VEWWPVH"
+        }
+      ],
+      "costUsd": 0.23267748,
+      "ms": 281839
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "candidate": 4,
+      "kept": true,
+      "file": "gpt-image-2-4.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 377.1,
+            "y": 96
+          },
+          "distance": 32.7,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 137.5,
+            "y": 344.2
+          },
+          "distance": 40.9,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.22394,
+          "requestId": "gen_01M9J2PZ9GNAV506CHTHSSJFCE"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J2ZXESTBJ93B799C7VD2V0"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J31S1JK2EHEJ3K89HY5XN2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J31WAJFABWFN55RDQXM6Q2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J31Y05GNZ1ANNXX9KMV66A"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J3235MHC380DWDZ737VNNY"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0061185,
+          "requestId": "gen_01M9J321XT4TH31RRJTRJPBX8E"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54W5X399WXVK0DVKRYMF3"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54WPVXFXS73V6BZ8J5TY8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54X63WXH2T95P3NGWGHA9"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54XR7PZ6QM4WJD7VGNKRH"
+        }
+      ],
+      "costUsd": 0.23024748,
+      "ms": 399209
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "candidate": 5,
+      "kept": true,
+      "file": "gpt-image-2-5.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 368.3,
+            "y": 118.6
+          },
+          "distance": 18.3,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 131.9,
+            "y": 373.7
+          },
+          "distance": 11,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.22394,
+          "requestId": "gen_01M9J3F5ZQP0GN0GR832XVGVHT"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J3M217BH1KNK2G8W0D95CF"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J3MBK50DRHA807EPMGVMXT"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J3MKJSNKBAGYHNDM5ZKRNV"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J3MV0YY37E520JHZTXVC0Q"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J3N44PKAVGE0TEG8ZB7CNZ"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0121305,
+          "requestId": "gen_01M9J3N0HHE65D4P38212ZSR58"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54YCDBKBHRVEX4J1MSTSZ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54YXARQTYQRN6JTJGMXAM"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54ZFMS1Q35MSMMYCSGBKK"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J5503W22SMN18QTQ2A9MGE"
+        }
+      ],
+      "costUsd": 0.23625948,
+      "ms": 361991
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "candidate": 1,
+      "kept": true,
+      "file": "nano-banana-3-1.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 375.2,
+            "y": 132.7
+          },
+          "distance": 10,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 128.2,
+            "y": 376.8
+          },
+          "distance": 7.2,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0649215,
+          "requestId": "gen_01M9J1ZVSDEBGB412MQXYGPBE0"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J21NA6RTWR5R3KBQQRPZCJ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J2271V8048P66X8B81D04N"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J22V2JNJQ7VHNRSY6TXY5W"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J239GQVWY614CV9T5DCAN6"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J23W591WQRAQNHKRXN923T"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0117645,
+          "requestId": "gen_01M9J23PBHEY09H4EESQJP1GH2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J550RHDGCVGEQY96R5K667"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J5516ZWNW8B9FJMC60MMHD"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J551SVNXMEP5FY4B27NKXZ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J5529S26YMJEE34VVV8SVQ"
+        }
+      ],
+      "costUsd": 0.07687498,
+      "ms": 157835
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "candidate": 2,
+      "kept": true,
+      "file": "nano-banana-3-2.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 369.9,
+            "y": 145.8
+          },
+          "distance": 22.7,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 125.8,
+            "y": 377.8
+          },
+          "distance": 6.6,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0743415,
+          "requestId": "gen_01M9J309GZXCGVDERTS702MR8B"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J31T2PXRSPYPDE9MWDV1QM"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J31WXWCMC4GMQZN9Q0RH8W"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J31Z06EC92FXK6WJS0SRE4"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J3230S194NHWW0GCDVVWT7"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J32707CE41G7QFEFPJTW25"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0112725,
+          "requestId": "gen_01M9J326JC1DYK3JYW0QQAW1VH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J552TF5FYW2BEP3MWV4SWD"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J55398P650DFZBMX7A3A7Y"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J553RTE459RZ400DED3MY2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J5549RAEQE76J1A88WX3Q3"
+        }
+      ],
+      "costUsd": 0.08580298000000001,
+      "ms": 105207
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "candidate": 3,
+      "kept": true,
+      "file": "nano-banana-3-3.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 375,
+            "y": 138.4
+          },
+          "distance": 13.8,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 129.6,
+            "y": 377.2
+          },
+          "distance": 7,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0645165,
+          "requestId": "gen_01M9J3383K9PZVBH28V0ZB2KEX"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J35R9T0477HB4EBWZ35HJZ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J35TZQGCE5QWRT4C4FKJ9D"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J35XFZMC7RDPS6B7ZYTKAS"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J360YV4GAHEX8RFV83V40M"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J367G9KP0YEVB5JEHTY2XA"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0127965,
+          "requestId": "gen_01M9J364GYWGCW993GYS1403V5"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J554VT5G014BP0GVZG4ECS"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J555A6QYAD6RJ441AMHY5X"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J555R4Z50AS6FMC2N9MFG7"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J556895XXRF0GW8QCXBEB4"
+        }
+      ],
+      "costUsd": 0.07750198000000001,
+      "ms": 152404
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "candidate": 4,
+      "kept": true,
+      "file": "nano-banana-3-4.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 375.5,
+            "y": 137.4
+          },
+          "distance": 12.7,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 129.3,
+            "y": 376.9
+          },
+          "distance": 7.2,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.076779,
+          "requestId": "gen_01M9J34AW4XCK4CVAKCT6FDTHB"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J35STH614XTYAKFE44E25P"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J35WA1REY17365N3QPJ9QN"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J360P9FCV163QY8KHFZ5NG"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J363V0GZNREAVYGTMDSTKE"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J36GJRQPAM0GPAZSAGWP4V"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0080565,
+          "requestId": "gen_01M9J3692HNEC4H9GSSDQ2NW1W"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J556M7QEGAQZ1T7HQJV1F6"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J5570S0FTR183PRZMYE5P8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J557EPW78AGD75G9J6X3Q8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J557Y0MTFSP08PBDX38WQ3"
+        }
+      ],
+      "costUsd": 0.08502448,
+      "ms": 129104
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "candidate": 5,
+      "kept": true,
+      "file": "nano-banana-3-5.png",
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 373,
+            "y": 135
+          },
+          "distance": 13,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 132,
+            "y": 373.4
+          },
+          "distance": 11.3,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0751215,
+          "requestId": "gen_01M9J37E61R9X187DX39FTAH23"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J38TDP7XCK9NVGKRBAT1TA"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000275,
+          "requestId": "gen_01M9J391N38M7F3P41QV255YJH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J39BFFPKQKZGT789RR0P12"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002746,
+          "requestId": "gen_01M9J39RBX1VHMJWFG2BBANPWE"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00003058,
+          "requestId": "gen_01M9J3A1KP2TAM3WMA8TQQRKRZ"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0047295,
+          "requestId": "gen_01M9J39ZJ06Z7A8THRV3RYSFHC"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J558KVBB7SMKVEFB15NK0V"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J559EFCRXMVTXTP0D37ZSV"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J55A50W7JF3J0N9B066N1T"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J55B03MTJJZ3TYW5GJFC0S"
+        }
+      ],
+      "costUsd": 0.08003998,
+      "ms": 109726
+    }
+  ]
+}

@@ -226,6 +226,11 @@ export function formatPlan(plan: StagePlan): string {
         .join(", ")}` + (of.length > 0 ? ` (${of.join(", ")})` : ""),
     );
   }
+  if (plan.composition) {
+    lines.push(`composition reference: ${plan.composition.image}`);
+    for (const l of plan.composition.landmarks)
+      lines.push(`  landmark ${l.name} at (${l.x}, ${l.y}), tolerance ${l.tolerance} px`);
+  }
   lines.push(
     `per candidate: ${plan.perCandidate.length} call(s)` +
       (plan.perRequest.length > 0 ? `; per request: ${plan.perRequest.length} call(s)` : ""),

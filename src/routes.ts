@@ -20,6 +20,8 @@ import type { OutputGrant } from "./types.ts";
 
 export const IDENTITY_CAST_OPERATION = "identity-cast";
 export const LOOKDEV_OPERATION = "lookdev";
+/** The most references a look-dev restyle call sends beside its flat render. */
+export const LOOKDEV_REFERENCES = 3;
 export const LOOKDEV_LOCATE_OPERATION = "lookdev-locate";
 export const LOOKDEV_GROOM_OPERATION = "lookdev-groom";
 export const LOOKDEV_MARKINGS_OPERATION = "lookdev-markings";
@@ -61,6 +63,11 @@ export const STYLE_OUTLIER_OPERATION = "style-outlier";
  * cut-out over a contrasting colour.
  */
 export const CUTOUT_OPERATION = "cutout";
+/**
+ * Where a landmark of a still's composition reference lies in a candidate (#916): two Score
+ * decisions per landmark (across, then down), shown the candidate the image model returned.
+ */
+export const LANDMARK_OPERATION = "landmark";
 /**
  * Which side of the character a one-sided feature (a sword hand, an eye patch) is on in a
  * candidate direction (#820): one choice decision per sided feature of the identity lock and per
@@ -820,6 +827,20 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
+  // Where each landmark of a still's composition reference lies in a candidate (#916): two Score
+  // decisions per landmark, on the same typed decision model and bound as the cut-out check.
+  [LANDMARK_OPERATION]: {
+    model: "perplexity/pplx-decider-v1.2",
+    estimatedCostUsd: 0.001,
+    outputGrant: {
+      license: "LicenseRef-perplexity-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
+    providerTermsAsOf: "2026-11-17",
+  },
   // Which side of the character a sided feature is on in a filled facing (#820): one choice
   // decision per feature and facing, on the same typed decision model and bound.
   [HANDEDNESS_OPERATION]: {
@@ -1170,6 +1191,29 @@ export const defaultRoutes: Routes = {
   },
 };
 
+/**
+ * The date each default route's model's prices were listed (#937), by model id: the gateway
+ * listing or measurement its estimate comments name, else the survey that read its terms. Every
+ * core adapter's default route has one (`src/prices.ts`).
+ */
+export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
+  "openai/gpt-image-2": "2026-12-10",
+  "gpt-image-2": "2026-12-10",
+  "bfl/flux-kontext-pro": "2026-11-07",
+  "google/gemini-3-flash": "2026-12-04",
+  "perplexity/pplx-decider-v1.2": "2026-11-08",
+  "openai/gpt-6.1-terra": "2026-11-11",
+  "gpt-6.1-terra": "2026-11-14",
+  "klingai/kling-v2.6-i2v": "2026-12-04",
+  "tripo/v2.5-20250123": "2026-11-10",
+  "tripo/animate-rig": "2026-11-10",
+  "tripo/animate-retarget-v2.5-20260210": "2026-11-10",
+  "stable-audio-2.5": "2026-11-18",
+  eleven_text_to_sound_v3: "2026-11-18",
+  "claude-sonnet-5-5": "2026-11-14",
+  "claude-haiku-5-5": "2026-11-14",
+};
+
 /** The 3D operations, served by Tripo; every other core default is a gateway route. */
 const MODEL3D_OPERATIONS = new Set(["model3d", "rig3d", "clips3d"]);
 
@@ -1214,6 +1258,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [MOTION_TEMPLATE_OPERATION]: "decisions",
   [STYLE_OUTLIER_OPERATION]: "decisions",
   [CUTOUT_OPERATION]: "decisions",
+  [LANDMARK_OPERATION]: "decisions",
   [HANDEDNESS_OPERATION]: "decisions",
   [SHEET_BLOB_OPERATION]: "decisions",
   [STYLE_VERDICT_OPERATION]: "decisions",
