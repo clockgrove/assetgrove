@@ -218,7 +218,7 @@ Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass 
 | `caps.dailyUsd`    | Everything recorded in the last 24 hours.                                                      | $10     |
 | `caps.workItemUsd` | One work item, named by `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies. | $5      |
 
-A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps, a project total included ([target-profile.md](target-profile.md#spend)). Only a person raises a cap, here.
+A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps ([target-profile.md](target-profile.md#spend)). Only a person raises a cap, here.
 
 Spend refusals exit 3:
 
