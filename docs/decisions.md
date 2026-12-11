@@ -1124,3 +1124,11 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 - **Check.** Per landmark, two Score decisions (across, down) on `landmark`, the decision model's route, shown only the delivered image, after background removal and fitting. Perplexity takes at most 10 levels: each is a tenth-wide band, its centre the position, half a band each way recorded as `resolution`. Each result is a `landmark` reason, `within` or `out`, and `parameters.composition` in provenance. The reasons are advisory: an `out` candidate is staged and marked, never filtered or approved.
 - **Measured** live on the seed layout `bench/composition/layout.png` (blocks, a path, a tower, a pond), 5 candidates per route, through the bench cap and ledger: every landmark kept on 4 of 5 `openai/gpt-image-2` (`high`, $1.16; one tower 64 px off) and 5 of 5 `google/gemini-nano-banana-3` ($0.41, within 23 px). Negative control: each route's first candidate turned 180° puts both landmarks out, 329 to 350 px away ([table](../bench/composition/table.md), `control.json`).
 - **Open.** Background removal still cuts a full-scene still's ground into holes; the delivered file is not yet a backdrop.
+
+## Hand-written segmentation in `look segment` (#932)
+
+`look segment` finds the art in a reference image with two classical passes: a flood fill from the image's edges through the border's most common colour (the background), then a test for a band of one colour just inside it (a mat, frame or torn paper border). Both are written in the repository, about 250 lines, over the raster already decoded by `pngjs`, `jpeg-js` and `@jsquash/webp`, which are existing dependencies. No dependency was added.
+
+- **Looked at.** `sharp` needs a native binary. `jimp` and `image-js` would add a dependency and a second decoder for two short passes; neither offers the band test, and the flood fill is the smaller part. `opencv.js` is an 8 MB WASM build for two classical passes.
+- **Determinism.** The mask, the preview and the printed parts must be byte-for-byte the same on every run and machine. A fixed scan order over 8-bit pixels and integer dimming give that; no library looked at promises byte-identical output.
+- **Revisit** if segmentation needs more than these two passes (for example soft edges or learned detection), as that would justify a library.
