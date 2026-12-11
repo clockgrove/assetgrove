@@ -1,0 +1,64 @@
+{
+  "test": "style",
+  "title": "Style hold",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": [
+    {
+      "arm": "nb3",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, 8 style anchors, labelled layout",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "style": 20
+      },
+      "headToHead": {
+        "wins": 1,
+        "losses": 34,
+        "ties": 5
+      },
+      "totalCostUsd": 1.23127035,
+      "costPerPassUsd": 0.0615635175,
+      "meanCallSeconds": 49.24525
+    },
+    {
+      "arm": "default",
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped: 1024x1024, its 4 style anchors",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "style": 20
+      },
+      "headToHead": {
+        "wins": 17,
+        "losses": 1,
+        "ties": 2
+      },
+      "totalCostUsd": 1.352815,
+      "costPerPassUsd": 0.06764075,
+      "meanCallSeconds": 42.7955
+    },
+    {
+      "arm": "default-8",
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route with 8 style anchors (its route takes up to 16)",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "style": 20
+      },
+      "headToHead": {
+        "wins": 17,
+        "losses": 0,
+        "ties": 3
+      },
+      "totalCostUsd": 1.971724999999999,
+      "costPerPassUsd": 0.09858624999999996,
+      "meanCallSeconds": 40.85155
+    }
+  ]
+}

@@ -2785,337 +2785,193 @@
   "headToHead": [
     {
       "subject": "lamplighter-north#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00002012
     },
     {
       "subject": "lamplighter-south#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00002008
     },
     {
       "subject": "lamplighter-south#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00002008
     },
     {
       "subject": "lamplighter-south#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00002008
     },
     {
       "subject": "lamplighter-north#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00002012
     },
     {
       "subject": "lamplighter-north#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00002012
     },
     {
       "subject": "lamplighter-east#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000202
     },
     {
       "subject": "lamplighter-west#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000202
     },
     {
       "subject": "lamplighter-east#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000202
     },
     {
       "subject": "lamplighter-west#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0000202
     },
     {
       "subject": "lamplighter-west#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.0000202
     },
     {
       "subject": "lamplighter-east#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.0000202
     },
     {
       "subject": "courier-south#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001972
     },
     {
       "subject": "courier-south#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001972
     },
     {
       "subject": "courier-north#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001976
     },
     {
       "subject": "courier-north#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001976
     },
     {
       "subject": "courier-north#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001976
     },
     {
       "subject": "courier-south#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00007732
     },
     {
       "subject": "courier-east#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001984
     },
     {
       "subject": "courier-west#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001984
     },
     {
       "subject": "courier-west#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001984
     },
     {
       "subject": "courier-east#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001984
     },
     {
       "subject": "courier-west#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001984
     },
     {
       "subject": "courier-east#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00001984
     }

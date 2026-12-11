@@ -779,169 +779,97 @@
   "headToHead": [
     {
       "subject": "pose-2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) sitting on a wooden crate: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "default",
-        "nb3"
-      ],
+      "orders": ["default", "nb3"],
       "winner": "tie",
       "costUsd": 0.00013536
     },
     {
       "subject": "pose-4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) jumping with both feet off the ground: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013544
     },
     {
       "subject": "pose-1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) waving hello with the free hand: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "default",
-        "nb3"
-      ],
+      "orders": ["default", "nb3"],
       "winner": "tie",
       "costUsd": 0.0001354
     },
     {
       "subject": "pose-3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) running fast: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013524
     },
     {
       "subject": "pose-5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) crouching low: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013532
     },
     {
       "subject": "pose-6",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) lighting a street lamp with the lantern pole raised high: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00013556
     },
     {
       "subject": "pose-12",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) an angry expression, frowning with clenched fist: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013556
     },
     {
       "subject": "pose-8",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) pointing into the distance: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013532
     },
     {
       "subject": "pose-7",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) bowing politely: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00013528
     },
     {
       "subject": "pose-10",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) laughing with the head tilted back: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.0001354
     },
     {
       "subject": "pose-11",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) yawning sleepily, eyes half closed: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013548
     },
     {
       "subject": "pose-9",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) a surprised expression, eyes wide and mouth open: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00013552
     }

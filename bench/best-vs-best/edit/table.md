@@ -14,6 +14,7 @@ Checks:
 - change-made: a Boolean decision on perplexity/pplx-decider-v1.2: the asked change was made
 - identity: the identity score against the source as the approved reference (`scoreIdentity`, threshold 0.68), on perplexity/pplx-decider-v1.2
 - outside-change: the share of the figure's pixels changed outside the edited detail's box (`compareRasters`), passing at or under 5% (compare's `changed_outside_region` limit)
+- at asked size (#872): the recovered art is 40 to 56 px tall; a column of its own, not part of the pass
 
 Notes:
 
