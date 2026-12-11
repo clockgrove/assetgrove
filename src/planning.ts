@@ -66,7 +66,7 @@ import { filteringState, mergeFiltering, STYLE_SCORE_CHECK } from "./qa/stabilit
 import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
 import { writeContact } from "./contact.ts";
-import { framesOf, isStripKind } from "./frames.ts";
+import { frameSize, framesOf, isStripKind } from "./frames.ts";
 import { mediaOf } from "./media.ts";
 import type { KindTraits } from "./frames.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
@@ -519,10 +519,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const colorRule =
     doc.data.colorRule === "palette" || profileStyle.color.rule === "palette" ? "palette" : "full";
   const effectivePalette = profileStyle.color.palette;
-  const frame = {
-    width: spec.frames?.width ?? profile.frames.width,
-    height: spec.frames?.height ?? profile.frames.height,
-  };
+  const frame = frameSize(spec, profile);
   const frameCount = strip ? (spec.frames?.count ?? 1) : 1;
   // The asked art height, checked against the frame as stage checks it (#913).
   const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
@@ -545,7 +542,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     !Number.isInteger(frame.height) ||
     frame.width < 1 ||
     frame.height < 1 ||
-    (profile.frames.maxEdge !== undefined &&
+    (profile.frames?.maxEdge !== undefined &&
       Math.max(frame.width, frame.height) > profile.frames.maxEdge)
   )
     throw new InputError("invalid planned frame dimensions or count");
@@ -1875,9 +1872,9 @@ export async function applyPlan(
           frames: {
             ...prepared.postprocess.frame,
             count: prepared.postprocess.frameCount,
-            ...((prepared.spec.frames?.durationMs ?? prepared.profile.frames.durationMs) !==
+            ...((prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs) !==
               undefined && {
-              durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames.durationMs,
+              durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs,
             }),
           },
           anchor: prepared.spec.anchor ?? {

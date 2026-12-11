@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
-import { framesOf } from "../frames.ts";
+import { frameSize, framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { readSourceImage, splitImageArg } from "../image/region.ts";
 import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
@@ -247,8 +247,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
     tag = found.name;
     frames = Array.from({ length: found.to - found.from + 1 }, (_, i) => found.from + i);
   }
-  const width = spec.frames?.width ?? profile.frames.width;
-  const height = spec.frames?.height ?? profile.frames.height;
+  const { width, height } = frameSize(spec, profile);
   const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
   if (doc.width !== width || doc.height !== height)
     throw new InputError(
@@ -279,7 +278,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
   const png = embedDigitalSourceType(encodePng(strip), "image/png", input.digitalSourceType);
 
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
+  const durationMs = spec.frames?.durationMs ?? profile.frames?.durationMs;
   const fieldFrames = {
     count: frames.length,
     width,

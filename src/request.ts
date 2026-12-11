@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { frameSize } from "./frames.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
@@ -182,12 +183,9 @@ export function frameGrid(
   profile: TargetProfile,
   defaultCount: number,
 ): FrameGrid {
-  const frame = {
-    width: spec.frames?.width ?? profile.frames.width,
-    height: spec.frames?.height ?? profile.frames.height,
-  };
+  const frame = frameSize(spec, profile);
   const count = spec.frames?.count ?? defaultCount;
-  const max = profile.frames.maxEdge;
+  const max = profile.frames?.maxEdge;
   if (max !== undefined && (frame.width > max || frame.height > max)) {
     throw new InputError(
       `frame ${frame.width}x${frame.height} exceeds the profile's ${max} px frame edge`,
@@ -203,7 +201,7 @@ export function frameGrid(
       `frames.artHeight ${artHeight} must be a whole number from 1 to the frame height ${frame.height}`,
     );
   }
-  const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
+  const durationMs = spec.frames?.durationMs ?? profile.frames?.durationMs;
   const grid: FrameGrid =
     durationMs === undefined ? { frame, count } : { frame, count, durationMs };
   if (artHeight !== undefined && pixelRendering(profile.style)) grid.artHeight = artHeight;

@@ -1,5 +1,12 @@
 import { HARNESSES } from "../keys.ts";
-import { InitConflictError, InitRefusedError, initProject, PROFILE_PRESETS } from "../init.ts";
+import {
+  DEFAULT_PROFILE_PRESET,
+  DEFAULT_STYLE_PRESET,
+  InitConflictError,
+  InitRefusedError,
+  initProject,
+  PROFILE_PRESETS,
+} from "../init.ts";
 import { BIBLE_PRESETS } from "../bible.ts";
 import { LookError } from "../bible-look.ts";
 import { refusal } from "./result.ts";
@@ -8,9 +15,9 @@ import { delegationLine } from "../confirm/delegation.ts";
 
 interface InitArgs {
   directory: string;
-  profilePreset: string;
-  stylePreset: string;
-  world: string;
+  profilePreset?: string;
+  stylePreset?: string;
+  world?: string;
   harness?: string;
   providers?: string;
   overwrite?: boolean;
@@ -32,7 +39,10 @@ tokens.saturation {min, max}, tokens.outline, perspectiveDescription, subjects, 
 caller; each key it sets replaces the preset's. A value the bible format refuses exits 2
 invalid_input naming the field, writing nothing. Never writes a key, the settings file or a project-scope harness config.
 
-Returns steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
+--profile-preset defaults to ${DEFAULT_PROFILE_PRESET}, --style-preset to ${DEFAULT_STYLE_PRESET} and --world to the
+target directory's name; defaults lists each option init filled and the value it used.
+
+Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
 written), files, the key recipe's steps for --harness (needs-person), settings (needs-person: the
 agent calls settings_change), spend-check (to-run) and two notices; bibleQuestions to draft the
 bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
@@ -40,7 +50,9 @@ values and their source); adapters, each adapter of a listed extension pack with
 variable; packSettings, each listed pack's settings (its extensionSettings block with the pack's
 defaults filled, never written by init); providers, each route's data flow; and files [{path, role, status}].
 
-Profile presets: ${Object.keys(PROFILE_PRESETS).join(", ")}.
+Profile presets: sprite-32 (pixel sprites, 32x32 frames, crisp binary alpha), sprite-64 (smooth
+sprites, 64x64 frames, soft alpha), painted (painted stills and scenes: no frame size, a still keeps
+its own size, soft alpha).
 Style presets: ${Object.keys(BIBLE_PRESETS).join(", ")}.
 Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
   input: {
@@ -53,15 +65,19 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       },
       profilePreset: {
         type: "string",
-        description: `the target profile preset: ${Object.keys(PROFILE_PRESETS).join(", ")}`,
+        description: `the target profile preset: ${Object.keys(PROFILE_PRESETS).join(", ")} (default ${DEFAULT_PROFILE_PRESET})`,
         placeholder: "<id>",
       },
       stylePreset: {
         type: "string",
-        description: `the style bible preset: ${Object.keys(BIBLE_PRESETS).join(", ")}`,
+        description: `the style bible preset: ${Object.keys(BIBLE_PRESETS).join(", ")} (default ${DEFAULT_STYLE_PRESET})`,
         placeholder: "<id>",
       },
-      world: { type: "string", description: "the world's name", placeholder: "<name>" },
+      world: {
+        type: "string",
+        description: "the world's name (default: the target directory's name)",
+        placeholder: "<name>",
+      },
       harness: {
         type: "string",
         description: `the harness whose key recipe the steps give: ${HARNESSES.join(", ")}`,
@@ -84,7 +100,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
         description: "replace project files that differ from what init writes",
       },
     },
-    required: ["directory", "profilePreset", "stylePreset", "world"],
+    required: ["directory"],
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "target" },
@@ -93,9 +109,9 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       const result = await initProject(
         {
           directory: args.directory,
-          profilePreset: args.profilePreset,
-          stylePreset: args.stylePreset,
-          world: args.world,
+          ...(args.profilePreset !== undefined && { profilePreset: args.profilePreset }),
+          ...(args.stylePreset !== undefined && { stylePreset: args.stylePreset }),
+          ...(args.world !== undefined && { world: args.world }),
           ...(args.harness !== undefined && { harness: args.harness }),
           ...(args.providers !== undefined && {
             providers: args.providers
@@ -114,6 +130,9 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       );
       const delegation = ctx.settings.delegation;
       const human = [
+        ...Object.entries(result.defaults).map(
+          ([option, value]) => `[default] ${option}: ${value}`,
+        ),
         ...result.steps.map((step) => `[${step.status}] ${step.id}: ${step.detail}`),
         "",
         "Bible questions:",

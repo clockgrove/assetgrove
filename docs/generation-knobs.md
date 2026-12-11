@@ -11,7 +11,7 @@ assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-sto
 assetgrove bible describe --bible .assetgrove/art-direction/BIBLE.md --json
 ```
 
-Profile presets are `sprite-32` and `sprite-64`. Style presets are `cozy-storybook` (soft painterly storybook), `flat-cartoon-kids` (bold outlines, flat shading) and `dark-gritty-isometric` (restrained colour, worn surfaces, isometric camera).
+Profile presets are `sprite-32`, `sprite-64` and `painted`. Style presets are `cozy-storybook` (soft painterly storybook), `flat-cartoon-kids` (bold outlines, flat shading) and `dark-gritty-isometric` (restrained colour, worn surfaces, isometric camera).
 
 `init` writes, among other files, `.assetgrove/profile.json`, `.assetgrove/art-direction/BIBLE.md` with copies of the style presets in `.assetgrove/art-direction/presets/`, `.assetgrove/prompts/default.md`, and an `art-direction` skill in `.claude/skills/` and `.agents/skills/`. Commit them.
 

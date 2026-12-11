@@ -4,7 +4,7 @@
  * file or a project-scope harness config, and it is idempotent: a second run changes nothing.
  */
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, BIBLE_PRESETS, serializeBible } from "./bible.ts";
@@ -76,17 +76,69 @@ function spriteProfile(size: number, crisp: boolean): TargetProfile {
   } as TargetProfile;
 }
 
+/**
+ * A profile for painted stills and scenes: soft alpha, no sprite frame size (a still keeps its own
+ * size), and files keyed by the asset id alone.
+ */
+function paintedProfile(): TargetProfile {
+  return {
+    format: formatLine("target-profile"),
+    name: "my-game",
+    license: "NOASSERTION",
+    style: { alpha: { mode: "soft" }, color: { rule: "full" }, edges: "antialiased" },
+    values: { creator: "" },
+    layout: {
+      media: "assets/source/{{spec.assetId}}.{{output.extension}}",
+      manifest: "assets/manifests/{{spec.assetId}}.json",
+    },
+    manifest: {
+      assetManifestVersion: 1,
+      assetId: "{{spec.assetId}}",
+      source: {
+        kind: "generated",
+        path: "{{output.path}}",
+        mediaType: "{{output.mediaType}}",
+        creator: "{{profile.creator}}",
+        tool: "assetgrove",
+      },
+      license: "{{profile.license}}",
+      provenance: { prompt: "{{provenance.prompt}}", references: "{{provenance.referenceHashes}}" },
+      review: { status: "pending" },
+      frames: "{{output.frames}}",
+      bounds: "{{output.bounds}}",
+      palette: "{{output.palette?}}",
+      contentHash: "{{output.sha256}}",
+    },
+    review: { path: "review.status", pending: "pending" },
+  } as unknown as TargetProfile;
+}
+
 /** The target profile presets init starts from. */
 export const PROFILE_PRESETS: Record<string, () => TargetProfile> = {
   "sprite-32": () => spriteProfile(32, true),
   "sprite-64": () => spriteProfile(64, false),
+  painted: paintedProfile,
 };
+
+/** The presets init uses when the caller names none. */
+export const DEFAULT_PROFILE_PRESET = "sprite-32";
+export const DEFAULT_STYLE_PRESET = "cozy-storybook";
+
+/** The options init filled because the caller left them out, with the value it used. */
+export interface InitDefaults {
+  profilePreset?: string;
+  stylePreset?: string;
+  world?: string;
+}
 
 export interface InitOptions {
   directory: string;
-  profilePreset: string;
-  stylePreset: string;
-  world: string;
+  /** Default {@link DEFAULT_PROFILE_PRESET}. */
+  profilePreset?: string;
+  /** Default {@link DEFAULT_STYLE_PRESET}; a `look` overrides what it sets. */
+  stylePreset?: string;
+  /** Default: the target directory's name. */
+  world?: string;
   harness?: string;
   providers?: string[];
   overwrite?: boolean;
@@ -167,6 +219,8 @@ export interface PackSettings {
 }
 
 export interface InitResult {
+  /** Each option init filled, with the value it used; `{}` when every one was passed. */
+  defaults: InitDefaults;
   steps: InitStep[];
   adapters: PackAdapter[];
   packSettings: PackSettings[];
@@ -238,8 +292,23 @@ function skillText(world: string): string {
   return `---\n${stringify({ name: ART_DIRECTION_SKILL, description: `Load when generating or reviewing art for ${world}.` })}---\n# Art direction\n\nRead [the style bible](../../../${BIBLE_PATH}), including its positive and negative anchor paths and Do's and Don'ts.\nSee [starting presets](../../../.assetgrove/art-direction/presets/) for visual alternatives. The bible is a constitution; briefs cannot override it.\nTo change the bible, follow [the BIBLE.md reference](${BIBLE_FORMAT_URL}): every field, which commands read it, and how to change it safely.\n`;
 }
 
+type ResolvedOptions = InitOptions &
+  Required<Pick<InitOptions, "profilePreset" | "stylePreset" | "world">>;
+
+/** The options with each one left out filled by its default, and which ones were. */
+export function withDefaults(options: InitOptions): {
+  options: ResolvedOptions;
+  defaults: InitDefaults;
+} {
+  const defaults: InitDefaults = {};
+  if (options.profilePreset === undefined) defaults.profilePreset = DEFAULT_PROFILE_PRESET;
+  if (options.stylePreset === undefined) defaults.stylePreset = DEFAULT_STYLE_PRESET;
+  if (options.world === undefined) defaults.world = basename(resolve(options.directory));
+  return { options: { ...options, ...defaults } as ResolvedOptions, defaults };
+}
+
 /** Every project file init wants and its content, apart from .gitignore. */
-async function desiredFiles(directory: string, options: InitOptions): Promise<Desired[]> {
+async function desiredFiles(directory: string, options: ResolvedOptions): Promise<Desired[]> {
   const profile = PROFILE_PRESETS[options.profilePreset];
   if (!profile)
     throw new InputError(
@@ -298,7 +367,8 @@ async function existing(path: string): Promise<string | undefined> {
  * differing one refused (exit 2, before anything is written) unless `overwrite`. .gitignore gains
  * the rules it lacks and keeps every other line.
  */
-export async function writeProjectFiles(options: InitOptions): Promise<InitFile[]> {
+export async function writeProjectFiles(given: InitOptions): Promise<InitFile[]> {
+  const { options } = withDefaults(given);
   const directory = resolve(options.directory);
   const desired = await desiredFiles(directory, options);
   const current = await Promise.all(desired.map((file) => existing(file.path)));
@@ -462,9 +532,10 @@ export function searchSteps(directory: string, settings: Settings): InitStep[] {
  * anything is written), the project files, then the steps that remain.
  */
 export async function initProject(
-  options: InitOptions,
+  given: InitOptions,
   context: { settings: Settings; env?: Env; extensions?: ExtensionRegistry },
 ): Promise<InitResult> {
+  const { options, defaults } = withDefaults(given);
   const adapters = context.extensions?.adapters ?? CORE_ADAPTERS;
   const harness = checkOptions(options, adapters);
   const directory = resolve(options.directory);
@@ -570,6 +641,7 @@ export async function initProject(
     },
   ];
   return {
+    defaults,
     steps,
     adapters: packAdapters,
     packSettings,

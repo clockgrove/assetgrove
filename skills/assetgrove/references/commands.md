@@ -24,24 +24,25 @@ A paid command (one `estimate` takes) runs in two steps.
 ### `init`
 
 ```text
-init --directory <target> --profile-preset <id> --style-preset <id> --world <name> [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
 ```
 
-Sets up a target repository and returns the steps a person takes next. Never interactive. Calls no model and spends nothing.
+Sets up a target repository and returns a person's next steps. Never interactive; calls no model, spends nothing. `--world` defaults to the folder name.
 
-- Writes the target profile, `.assetgrove/profile.json`, from preset `sprite-32` or `sprite-64`.
-- Writes the style bible, `.assetgrove/art-direction/BIBLE.md`, and its presets, from preset `cozy-storybook`, `flat-cartoon-kids` or `dark-gritty-isometric`. `--look <file.json>` overrides it with a caller's look; refusals name `field`.
-- Writes the prompt template, the `art-direction` skill in `.claude/skills/` and `.agents/skills/`, and `.gitignore` rules for the output folders.
+- Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and scenes; no frame size).
+- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins; refusals name `field`.
+- Writes the prompt template, `art-direction` skill (in `.claude/skills/` and `.agents/skills/`) and output-folder `.gitignore` rules.
 - Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
-- Idempotent. A differing file exits 2 `invalid_input` with `conflicts` unless `--overwrite`. A tracked key exits 2 `key_tracked`, and a folder outside Git exits 2 `git_required`. Each writes nothing.
+- Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git.
 - Never commits, runs `git lfs install`, or writes a key, the settings file or a harness config.
 
 It returns:
 
+- `defaults`: each option init filled, with its value.
 - `steps` (`{id, status, detail}`): the guard, files, Git LFS, the key recipe for `--harness` (`claude-code`, `claude-code-cloud`, `copilot-cli`, `codex`, `other`), `settings` (call `settings_change`), `spend-check` and notices.
-- `bibleQuestions` to draft the bible with the developer, and `audioQuestions` for `audio.loudness`, which has no default.
+- `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default).
 - `providers`: each route's operation, host, provider terms and retention.
-- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with their defaults (never written), `files`, and `delegation` when one is set.
+- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with their defaults (never written), `files`, and any `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `harness`, `providers`, `overwrite`.
 

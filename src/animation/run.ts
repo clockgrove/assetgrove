@@ -3,6 +3,7 @@
  * motion template, the optional identity-flicker and holes decisions, and the onion-skin sheet
  * and looping preview the person picking looks at.
  */
+import { frameSize } from "../frames.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { concurrentCalls } from "../calls.ts";
@@ -39,7 +40,7 @@ export function defaultAnchor(frame: Size): Point {
 
 /** The profile's frame size. */
 export function profileFrame(profile: TargetProfile): Size {
-  return { width: profile.frames.width, height: profile.frames.height };
+  return frameSize(undefined, profile);
 }
 
 /** Whether a strip loops: its template's say; with no template, it does not (nothing says it does). */
@@ -179,7 +180,7 @@ export async function qaStrip(options: StripQaOptions): Promise<StripQaResult> {
   if (anchor.x < 0 || anchor.x >= frame.width || anchor.y < 0 || anchor.y >= frame.height) {
     throw new InputError(`anchor ${anchor.x},${anchor.y} lies outside the frame`);
   }
-  const durationMs = options.durationMs ?? profile.frames.durationMs ?? DEFAULT_DURATION_MS;
+  const durationMs = options.durationMs ?? profile.frames?.durationMs ?? DEFAULT_DURATION_MS;
   const split = splitStrip(options.strip, frame);
   // Validate templates and thresholds before any spend.
   thresholdsFor(profile);

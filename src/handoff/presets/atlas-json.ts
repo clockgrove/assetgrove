@@ -51,7 +51,7 @@ export function stripGeometry(ctx: PresetContext, preset: string): StripGeometry
     );
   }
   const family = spec["animationFamily"];
-  const duration = frames["durationMs"] ?? ctx.profile.frames.durationMs;
+  const duration = frames["durationMs"] ?? ctx.profile.frames?.durationMs;
   return {
     assetId,
     animation: typeof family === "string" && family !== "" ? family : assetId,

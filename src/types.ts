@@ -280,7 +280,7 @@ export interface TargetProfile {
   acceptedLicenses?: string[];
   /** Free values for the manifest template, for example `{ "creator": "My Studio" }`. */
   values?: Record<string, unknown>;
-  frames: { width: number; height: number; maxEdge?: number; durationMs?: number };
+  frames?: { width: number; height: number; maxEdge?: number; durationMs?: number };
   /** The fixed camera `render-sprite` draws a 3D model at; without it that command refuses. */
   camera?: SpriteCamera;
   /**

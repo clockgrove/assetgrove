@@ -50,6 +50,8 @@ npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy
 git lfs install
 ```
 
+Every option but `--directory` has a default: `--profile-preset sprite-32` (use `painted` for a world of painted stills and scenes), `--style-preset cozy-storybook` and `--world` the folder's name. The result's `defaults` lists each one init filled.
+
 `init` writes:
 
 | File                                 | Holds                                                        |
