@@ -1,20 +1,20 @@
 # A bible from a reference image
 
-Use this when the look comes from a reference image: a painting, a poster, a scan. It is local and classical, makes no model call and spends nothing.
+Use this when the look comes from a reference image: a painting, a poster, a scan. Assetgrove only measures, locally: no model call, no spend. You write the axes, tone and subjects from looking at the image.
 
-1. Segment the art.
+1. Sample the art.
 
    ```text
-   assetgrove look segment --image ref.png --out ref.mask.png --preview ref.preview.png --json
+   assetgrove look sample --image ref.png --swatches ref.swatches.png --json
    ```
 
-   Add `--exclude <x>,<y>,<w>,<h>` for each piece of lettering, seal, logo or watermark you see, and `--include <x>,<y>,<w>,<h>` for art the detection missed. You decide what a mark is by looking; Assetgrove does not recognise marks. Boxes are in the file's pixels, and an exclude wins over an include.
+   Given no `#mask=`, it first segments the image as `look segment` does and measures only the `art`. It writes `ref.preview.png`, `ref.mask.png` and `ref.mask.art.png` beside the swatches, and prints `parts` and `source` as `look segment` does. It also prints `look` (the palette, value range and saturation tokens), `colours` with their roles (`ground`, `ink`, `mid-1`…, `accent-1`…), the `whitePoint` it used and what it `measured`.
 
-2. Look at the preview before measuring. Pixels outside the mask are dimmed and its outline is magenta. Rerun with boxes until only the art is bright. The mat, frame or torn border should be dim.
+2. Look at the preview and the swatches. In the preview, pixels left out are dimmed and the mask's outline is magenta: the background, mat, frame or torn border should be dim. The swatches show one block per colour, grouped by role.
 
-3. Measure the look from the art alone. Assetgrove has no command yet that measures a look, so read palette, value and texture from the bright pixels of the preview. Keep the printed `source` string (`ref.png#xywh=…&mask=ref.mask.art.png`): any option that takes a source image (`--photo`, `--source`, `--sheet`, …) reads only the art through it, and a measuring command will take it unchanged. Do not pass the reference to `stage-source` to measure it: that stages it as a candidate asset in a run.
+3. Re-run with `--exclude <x>,<y>,<w>,<h>` (the file's pixels) only where a mark should not count, and `--include` for art the detection missed. Marks are excluded by your judgement, not by kind: a watermark or a caption that only adds noise goes, but a seal that carries the work's only accent colour stays in. Against a visible colour cast, `--white-point <x>,<y>,<w>,<h>` names a box that should be neutral; `--white-point none` measures colour as captured.
 
-4. Write the bible from what you measured: put the look and colours in a [look file](bible-format.md#passing-a-look) and run `assetgrove init --look <file.json>`, following [the BIBLE.md reference](bible-format.md).
+4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `init --look <file.json>` ([passing a look](bible-format.md#passing-a-look)). Follow [the BIBLE.md reference](bible-format.md).
 
 5. Show the person the palette exactly as image models receive it. It calls no model.
 
@@ -29,3 +29,5 @@ Use this when the look comes from a reference image: a painting, a poster, a sca
    ```
 
    It copies the image into the bible's folder and lists it. Its JSON says what it took and wrote: `source` (the `--image` value), `region` (`{x, y, w, h}`, null without `#xywh=`), the copy's `width`, `height`, `mediaType`, `bytes` and `sha256`, and `anchors`, the bible's anchors after the change. Show the person the anchor from these; there is no need to read the bible back. `undo.command` is the exact `bible anchor remove` that takes it out again (`undo.mcp` gives the `bible` tool's arguments); it unlists the anchor and keeps the file, returning `path`, `role`, `fileKept` and `anchors`. Neither bumps `version`: bump it yourself when the look changed. A refused option names `field`, and `allowed` when it takes one of a fixed set.
+
+To segment separately, run `look segment --image ref.png --out ref.mask.png --preview ref.preview.png`, look at the preview, then sample with the mask: `look sample --image <source>`, where `source` is what `look segment` printed. Any option that takes a source image reads only the art through `source`. Do not pass the reference to `stage-source` to measure it: that stages it as a candidate asset in a run.

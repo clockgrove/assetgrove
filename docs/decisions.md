@@ -1143,3 +1143,12 @@ A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for 
 - **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
 - **Unchanged.** A still without one is pinned byte for byte to 90889ec (`test/release/full-frame.test.ts`).
 - **Measured** live: the seed layout on `google/gemini-nano-banana-3` ([full-frame.md](../bench/composition/full-frame.md)).
+
+## Colour measurement in `look sample` with colorjs.io (#923)
+
+`look sample` converts sRGB to XYZ, OKLab and OKLCH, measures colour differences (ΔE OK) and adapts colours to a white point (the Bradford transform) with `colorjs.io` (MIT, maintained by the editors of CSS Color 4). Only the clustering is written in the repository: weighted k-means over an OKLab grid with deterministic seeds, then merging clusters closer than ΔE OK 0.05.
+
+- **Looked at.** `culori` has OKLab and ΔE but no chromatic adaptation. `chroma-js` has neither ΔE OK nor adaptation. Clustering packages (`ml-kmeans`, `skmeans`) seed at random, would add a dependency for a short loop, and do not merge by colour difference.
+- **Loading.** colorjs.io's type declarations reference the DOM library, which clashes with Node's web types under this repository's `tsconfig.json`. `src/image/sample.ts` imports it by a specifier TypeScript does not follow and declares the few functions it uses.
+- **Determinism.** Fixed seeds, a fixed iteration cap and key-ordered sums give byte-identical output on the same image and options.
+- **Revisit** if colorjs.io's types stop referencing the DOM library: import it statically then.

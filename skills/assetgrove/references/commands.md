@@ -11,9 +11,9 @@ A paid command (one `estimate` takes) runs in two steps.
 - The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
 - A repeated finished request returns its run with `reused: true`, calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
-- The run's first call is the prompt policy's model check when the request carries prompt text. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
+- When the request carries prompt text, its first call is the prompt policy's model check. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
 
-[Commands](../SKILL.md#commands) lists the commands that write into the target. A [delegation](../SKILL.md#delegation) may answer a person's confirmation within its scopes.
+[Commands](../SKILL.md#commands) lists commands that write into the target. A [delegation](../SKILL.md#delegation) may answer a person's confirmation within its scopes.
 
 ## Image regions
 
@@ -107,7 +107,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each loaded extension, as `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package that is missing, declares another `api` or has a Git-tracked entry makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each loaded extension, as `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package missing, declaring another `api` or with a Git-tracked entry makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -228,7 +228,7 @@ MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digita
 materials --albedo <painted.png> --spec <spec.json> --profile <profile.json> --derivation <derivation.json> --out <directory> [--cap <usd>] [--work-item <label>] [--digital-source-type <IPTC code or URI>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Derives the material channels `style.materials` requests from a painted albedo and checks them. It writes renditions to `--out`, runs the target's compression and lit-preview commands, and judges the images with vision QA. Each command needs its hash approved, as `pick`'s validator does (exit 8). Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
+Derives the material channels `style.materials` requests from a painted albedo and checks them. It writes renditions to `--out`, runs the target's compression and lit-preview commands and judges them with vision QA. Each command needs its hash approved, as `pick`'s validator does (exit 8). Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
 
 MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out`, `cap`, `workItem`, `digitalSourceType`, `runs`, `round`.
 
@@ -268,7 +268,7 @@ MCP tool: `vary`, arguments `run`, `candidate`, `count`, `cap`, `workItem`, `run
 request-change <address> --region "<x,y,w,h|mask=PATH|t=START,END> [frame N|view N] [ref PATH]... : <note>" [--region ...] [--keep-rest] [--candidates 2] [--bible <path>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Makes candidates of a new version from regions marked on an asset's current version. A box is pixels, or percent when every value ends in `%`.
+Makes a new version's candidates from regions marked on the current version. A box is pixels, or percent when every value ends in `%`.
 
 | Asset            | Regions                     | Job                                                                                                   |
 | ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -408,13 +408,23 @@ Repaints a picked 3D character's base colour in the bible's look, gives the eyes
 
 MCP tool: `look_dev`, arguments `model`, `provenance`, `spec`, `bible`, `profile`, `cap`, `runs`, `workItem`, `round`.
 
+### `look sample`
+
+```text
+look sample --image <file>[#xywh=…][&mask=…] [--colours 12] [--white-point auto|none|<box>] [--segment auto|none] [--exclude <box>]... [--include <box>]... [--swatches <png>] [--json]
+```
+
+Measures the art's colours into `{look, colours, whitePoint, measured}`, its `look` for `init`. Segments first unless `#mask=` or `--segment none`. Free.
+
+MCP tool: `look_sample`, arguments `image`, `colours`, `whitePoint`, `segment`, `exclude`, `include`, `swatches`.
+
 ### `look segment`
 
 ```text
 look segment --image <file>[#xywh=…] [--exclude <x>,<y>,<w>,<h>]... [--include <x>,<y>,<w>,<h>]... --out <mask.png> [--preview <preview.png>] [--json]
 ```
 
-Proposes a `#mask=` mask of the art, leaving out edge-connected `background`, a one-colour `frame` band and `--exclude` boxes; `--include` boxes stay in (exclude wins). Prints `{mask, source, parts: [{role, share, box}]}`; source-image options take `source`. `--preview` dims what it leaves out. Free.
+Writes a `#mask=` mask of the art without edge-connected `background`, one-colour `frame` and `--exclude` boxes (`--include` keeps; exclude wins). Prints `{mask, source, parts}`; source-image options take `source`. `--preview` dims the rest. Free.
 
 MCP tool: `look_segment`, arguments `image`, `exclude`, `include`, `out`, `preview`.
 
@@ -581,7 +591,7 @@ MCP tool: `card_describe`, arguments `address`, `propose`, `missing`, `target`, 
 card accept <proposal> --field <description|labels>... [--json]
 ```
 
-Applies the named fields of a proposal `card describe` wrote. A person confirms it as a pick; headless settings do not accept. A stale source, an edit to a selected field since the proposal, or a label outside the vocabulary refuses the write. Free. Only a person runs it.
+Applies the named fields of a proposal `card describe` wrote. A person confirms it as a pick, never headless settings. A stale source, an edit to a selected field since the proposal, or a label outside the vocabulary refuses the write. Free. Only a person runs it.
 
 MCP tool: `card_accept`, arguments `proposal`, `field`.
 
@@ -653,7 +663,7 @@ MCP tool: `library_relations`, arguments `target`, `profile`, `asset`, `sha256`.
 library diff [--target <dir>] --base <ref> --head <ref> [--json]
 ```
 
-Compares committed asset versions, labels, reviews and tracked renditions between two Git refs, as Markdown for a pull request or as JSON. No checkout or fetch. Read-only.
+Compares committed asset versions, labels, reviews and tracked renditions between two Git refs, as Markdown for a pull request or JSON. No checkout or fetch. Read-only.
 
 MCP tool: `library_diff`, arguments `target`, `base`, `head`.
 
@@ -693,7 +703,7 @@ MCP tool: `ls`, arguments `address`, `target` (default: the server's project).
 cat <address> [--target <dir>] [--out <file>] [--json]
 ```
 
-Reads any address of the tree, returning `{address, contents}` as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB is a `tooLarge: true` pointer. `--out` (CLI only) writes the addressed file. Read-only over MCP.
+Returns any tree address's `{address, contents}`, as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB becomes a `tooLarge: true` pointer. `--out` (CLI only) writes the addressed file. Read-only over MCP.
 
 MCP tool: `cat`, arguments `address`, `target` (default: the server's project).
 
@@ -749,7 +759,7 @@ MCP tool: `op`, arguments `operation`, `inputs`, `out`, `params`, `profile`, `di
 recipe <recipe.json> <input...> --out <path> [--profile <profile.json>] [--digital-source-type <IPTC code or URI>] [--json]
 ```
 
-Runs a recipe file's operations in order, deterministically, and writes the outputs and a provenance record to `--out`. Local.
+Runs a recipe file's operations in order, deterministically, writing outputs and a provenance record to `--out`. Local.
 
 MCP tool: `recipe`, arguments `recipe`, `inputs`, `out`, `profile`, `digitalSourceType`.
 
@@ -813,7 +823,7 @@ MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media path
 estimate <command> [--args <json>] [--work-item <label>] [--provider-script <module>] [--json]
 ```
 
-Runs a paid command's plan step, returning what its dry run prints with `--json`, under its name. `--args` holds the command's tool arguments. The digest is the request's sha256. A forecast exceeding a cap exits 3. A free or unknown command, or one free under these settings, exits 2.
+Runs a paid command's plan step, returning its dry run's JSON under that command's name. `--args` holds its tool arguments. The digest is the request's sha256. A forecast exceeding a cap exits 3. A free or unknown command, or one free under these settings, exits 2.
 
 MCP tool: `estimate`, arguments `command`, `args`, `workItem`.
 
