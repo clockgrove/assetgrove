@@ -28,12 +28,7 @@ import { connectMcp } from "../../src/testing/mcp.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticStrip } from "../fixtures/strip.ts";
-import {
-  drawSubject,
-  syntheticBibleMd,
-  syntheticProfile,
-  syntheticWorld,
-} from "../fixtures/synthetic.ts";
+import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
 approve(SCRIPT);
@@ -43,8 +38,7 @@ approve(ANIMATION_SCRIPT);
 /** `inner` drawn at (`x`, `y`) on a canvas of `width` x `height` filled with `inner`'s corner pixel. */
 function placed(inner: Raster, x: number, y: number, width: number, height: number): Raster {
   const out = createRaster(width, height);
-  const fill = getPixel(inner, 0, 0);
-  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) setPixel(out, i, j, fill);
+  for (let i = 0; i < out.data.length; i += 4) out.data.set(inner.data.subarray(0, 4), i);
   for (let j = 0; j < inner.height; j++)
     for (let i = 0; i < inner.width; i++) setPixel(out, x + i, y + j, getPixel(inner, i, j));
   return out;
@@ -152,35 +146,24 @@ test("import --sheet with a region imports the box, records the file's sha256 wi
   );
   await writeFile(file, bytes);
   const selector = `xywh=16,8,${sheet.width},${sheet.height}`;
-  const r = await cli(
-    [
-      ...["import", "--sheet", `${file}#${selector}`, "--profile", w.profile, "--asset", "fern"],
-      ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports")],
-      ...["--digital-source-type", "digitalCreation", "--json"],
-    ],
-    { cwd: w.dir },
-  );
+  const args = [
+    ...["import", "--sheet", `${file}#${selector}`, "--profile", w.profile, "--asset", "fern"],
+    ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports")],
+    ...["--digital-source-type", "digitalCreation", "--json"],
+  ];
+  const r = await cli(args, { cwd: w.dir });
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const imported = doc(r.stdout);
-  assert.deepEqual(imported["sheet"], {
-    path: file,
-    sha256: sha256(bytes),
-    mediaType: "image/png",
-    tool: "synthetic",
-    region: selector,
-  });
+  const recorded = { path: file, sha256: sha256(bytes), mediaType: "image/png", region: selector };
+  assert.deepEqual(imported["sheet"], { ...recorded, tool: "synthetic" });
   // The embedded AI mark wins over the human-made declaration, as it does for the whole file.
   assert.equal(imported["digitalSourceType"], DIGITAL_SOURCE_TYPES.generated);
   // The frames are those of the sheet alone, at the same boxes: the import saw only the region.
   const plainPath = join(w.dir, "plain.png");
   await writeFile(plainPath, syntheticSheet().png);
-  const plain = await cli(
-    [
-      ...["import", "--sheet", plainPath, "--profile", w.profile, "--asset", "fern"],
-      ...["--tool", "synthetic", "--no-propose", "--imports", join(w.dir, "imports"), "--json"],
-    ],
-    { cwd: w.dir },
-  );
+  const plain = await cli([...args.slice(0, 2), plainPath, ...args.slice(3, -3), "--json"], {
+    cwd: w.dir,
+  });
   assert.equal(plain.code, 0, plain.stdout + plain.stderr);
   const boxes = (d: ReturnType<typeof doc>) => d["frames"].map((f: { box: unknown }) => f.box);
   assert.ok(boxes(imported).length > 0);
@@ -192,11 +175,9 @@ test("fix-frame --key-pose with a region edits from the box and records the file
   const { strip } = syntheticStrip({ count: 8, style: "painterly", motion: "walk", floatFrame: 3 });
   const stripPath = join(w.dir, "walk.png");
   await writeFile(stripPath, encodePng(strip));
-  const profile = {
-    ...syntheticProfile(),
-    frames: { width: 64, height: 64, durationMs: 100 },
-  };
-  await writeFile(w.profile, JSON.stringify(profile));
+  const frames = { width: 64, height: 64, durationMs: 100 };
+  const profile = JSON.parse(await readFile(w.profile, "utf8"));
+  await writeFile(w.profile, JSON.stringify({ ...profile, frames }));
   await writeFile(
     `${stripPath}.provenance.json`,
     JSON.stringify({
@@ -206,7 +187,7 @@ test("fix-frame --key-pose with a region edits from the box and records the file
       ...{ startedAt: "2026-11-08T00:00:00.000Z", finishedAt: "2026-11-08T00:00:00.000Z" },
     }),
   );
-  // The key pose is frame 2 of a sheet of poses: the strip itself.
+  // The key pose is frame 2 of the strip.
   const r = await cli(
     [
       ...["fix-frame", "--strip", stripPath, "--family", "walk", "--profile", w.profile],
@@ -230,80 +211,29 @@ test("a region outside the image, of zero size or malformed exits 2 invalid_inpu
   await writeFile(file, encodePng(pattern(64, 64)));
   const spec = join(w.dir, "still.json");
   await writeFile(spec, JSON.stringify({ kind: "still", assetId: "crate" }));
+  const [bible, profile] = [w.bible, w.profile];
   const cases: [string, string[]][] = [
-    [
-      "--photo",
-      [
-        "turnaround",
-        "--subject",
-        "fern",
-        "--photo",
-        `${file}#xywh=32,32,33,8`,
-        "--bible",
-        w.bible,
-        "--profile",
-        w.profile,
-        "--provider-script",
-        SCRIPT,
-      ],
-    ],
-    [
-      "--source",
-      ["stage-source", "--source", `${file}#xywh=0,0,0,8`, "--spec", spec, "--profile", w.profile],
-    ],
-    [
-      "--sheet",
-      [
-        "import",
-        "--sheet",
-        `${file}#xywh=1,2,3`,
-        "--profile",
-        w.profile,
-        "--asset",
-        "crate",
-        "--tool",
-        "brush",
-      ],
-    ],
+    ["--photo", ["turnaround", "--subject", "fern", "--photo", `${file}#xywh=32,32,33,8`]],
+    ["--source", ["stage-source", "--source", `${file}#xywh=0,0,0,8`, "--spec", spec]],
+    ["--sheet", ["import", "--sheet", `${file}#xywh=1,2,3`, "--asset", "crate", "--tool", "brush"]],
     [
       "--last-frame",
       [
-        "generate-sheet",
-        "--technique",
-        "video",
-        "--first-frame",
-        `${file}#xywh=0,0,64,64`,
-        "--last-frame",
-        `${file}#xywh=0,64,8,8`,
-        "--spec",
-        spec,
-        "--bible",
-        w.bible,
-        "--profile",
-        w.profile,
+        ...["generate-sheet", "--technique", "video", "--first-frame", `${file}#xywh=0,0,64,64`],
+        ...["--last-frame", `${file}#xywh=0,64,8,8`, "--spec", spec, "--bible", bible],
       ],
     ],
     [
       "--key-pose",
       [
-        "fix-frame",
-        "--key-pose",
-        `${file}#crop=0,0,8,8`,
-        "--strip",
-        file,
-        "--family",
-        "idle",
-        "--frame",
-        "1",
-        "--profile",
-        w.profile,
-        "--out",
-        w.runs,
+        ...["fix-frame", "--key-pose", `${file}#crop=0,0,8,8`, "--strip", file],
+        ...["--family", "idle", "--frame", "1", "--out", w.runs],
       ],
     ],
   ];
   for (const [option, args] of cases) {
-    const r = await cli([...args, "--runs", w.runs, "--json"]);
+    const extra = option === "--photo" ? ["--bible", bible, "--provider-script", SCRIPT] : [];
+    const r = await cli([...args, ...extra, "--profile", profile, "--runs", w.runs, "--json"]);
     assert.equal(r.code, 2, `${option}: ${r.stdout}${r.stderr}`);
     const error = doc(r.stdout)["error"];
     assert.equal(error.code, "invalid_input");
@@ -314,12 +244,7 @@ test("a region outside the image, of zero size or malformed exits 2 invalid_inpu
   await connectMcp(client, { target: w.dir });
   const viaMcp = await client.callTool({
     name: "stage_source",
-    arguments: {
-      source: `${file}#xywh=percent:60,0,50,10`,
-      spec,
-      profile: w.profile,
-      runs: w.runs,
-    },
+    arguments: { source: `${file}#xywh=percent:60,0,50,10`, spec, profile, runs: w.runs },
   });
   const error = (viaMcp.structuredContent as { error: { code: string; message: string } }).error;
   assert.equal(error.code, "invalid_input");

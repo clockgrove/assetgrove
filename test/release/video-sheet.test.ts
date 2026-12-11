@@ -308,16 +308,14 @@ test("--first-frame and --last-frame regions send the boxes and record the file'
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const parameters = JSON.parse(r.stdout).generation.parameters;
   const requests = await sent();
-  assert.deepEqual(
-    [parameters.firstFrame.path, parameters.firstFrame.sha256, parameters.firstFrame.region],
-    [file, hashOf(bytes), "xywh=0,0,40,40"],
-  );
-  assert.deepEqual(
-    [parameters.lastFrame.path, parameters.lastFrame.sha256, parameters.lastFrame.region],
-    [file, hashOf(bytes), "xywh=40,0,40,40"],
-  );
-  assert.equal(parameters.firstFrame.sent.sha256, requests[0]!.first);
-  assert.equal(parameters.lastFrame.sent.sha256, requests[0]!.last);
+  for (const [name, x, request] of [
+    ["firstFrame", 0, requests[0]!.first],
+    ["lastFrame", 40, requests[0]!.last],
+  ] as const) {
+    const f = parameters[name];
+    assert.deepEqual([f.path, f.sha256, f.region], [file, hashOf(bytes), `xywh=${x},0,40,40`]);
+    assert.equal(f.sent.sha256, request);
+  }
   // The last frame sent is the right box, 40 x 40, its centre the right figure's colour.
   const last = decodeImage(new Uint8Array(await readFile(join(world.dir, "sent-last.png"))));
   assert.equal(last.width, 40);
