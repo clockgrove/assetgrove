@@ -29,7 +29,7 @@ init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world
 
 Sets up a target repository, returning a person's next steps. Never interactive; calls no model. `--world` defaults to the folder name.
 
-- Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and scenes; no frame size).
+- Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and `fullFrame` scenes; no frame size).
 - Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
 - Writes the prompt template, `art-direction` skill (in `.claude/skills/` and `.agents/skills/`) and output-folder `.gitignore` rules.
 - Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
@@ -187,7 +187,7 @@ Generates candidates within the cap and stages those that pass QA, with reasons 
 
 - Filtered candidates stay in the run (`run.json`'s `rejections`), listed under `filtered` and tinted in `contact.png`. None passing exits 5.
 - A `sprite-strip` spec needs an approved `keyPose`.
-- `fullFrame` (`still`, default with `composition`): whole, opaque, uncut.
+- `fullFrame` (`still`, default with `composition`): opaque, uncut.
 - A `character-3d` spec makes rigged, animated `.glb` candidates from the subject's approved turnaround, through Tripo (`TRIPO_API_KEY`). A `prop-3d` spec makes static `.glb` props sized by `heightM` or a `bounds` box.
 - Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
 

@@ -12,11 +12,17 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { FULL_FRAME_CHECK, FULL_FRAME_LINE } from "../../src/full-frame.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
+import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
-import { CUTOUT_OPERATION, defaultRoutes, LANDMARK_OPERATION } from "../../src/routes.ts";
+import {
+  CUTOUT_OPERATION,
+  defaultRoutes,
+  LANDMARK_OPERATION,
+  resolveRoute,
+} from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
@@ -28,6 +34,21 @@ import {
 } from "../fixtures/synthetic.ts";
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** A still route on Nano Banana 3, whose request takes the labelled layout. */
+const nb3: Routes = {
+  ...defaultRoutes,
+  still: resolveRoute(
+    {
+      roles: {},
+      routes: {
+        still: { provider: "gw", model: "google/gemini-nano-banana-3", styleReferences: 4 },
+      },
+    } as never,
+    "still",
+    [{ id: "gw", adapter: gatewayAdapter }],
+  ),
+};
 
 async function stageOne(
   spec: AssetSpec,
@@ -65,8 +86,12 @@ async function stageOne(
 
 test("a still that does not ask for a full frame is byte-for-byte the base commit's (90889ec): file, QA reasons and provenance parameters", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
-  const pins = async (profile?: TargetProfile) => {
-    const { run, provider } = await stageOne(plain, profile);
+  const pins = async (profile?: TargetProfile, routes?: Routes) => {
+    const { run, provider } = await stageOne(
+      plain,
+      profile,
+      routes === undefined ? {} : { routes },
+    );
     const c = run.candidates[0]!;
     // Every call's operation and prompt: the image request, the cut-out decision and the vision verdict.
     const sent = provider.calls.map((call) => {
@@ -84,7 +109,9 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
     style: { alpha: { mode: "binary" }, color: { rule: "palette" } },
   });
   assert.deepEqual(
-    [await pins(), await pins(styled)],
+    // The flat layout (gpt-image-2) on both profiles, pinned on 90889ec, and the labelled layout
+    // (Nano Banana 3), pinned on main at a7d469a, after #918 changed it.
+    [await pins(), await pins(styled), await pins(undefined, nb3)],
     [
       [
         "00f71584d95eca77e397a2445c0648734b06e1f97b51d446a2204412a13527c0",
@@ -97,6 +124,12 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
         "e850e9a8126a5bff037e963ab2d57c518b8a18f52f0a1ea99c6349ee2d817bd5",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
         "96ee5ab4078fc7b7d4ae1fd29a1fbd8c9c2c00950df8339679b5e9bd9a3a1671",
+      ],
+      [
+        "e8c235887cd7911229196407f839686378e687efc72397edf0c0da9fd8f62e71",
+        "c13a7cae6e81af6692618bfeccc812d45ff00dc684c403277b948629f3b917a9",
+        "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
+        "09bdac58768a22ca7fdf8f59ff8b60a67762453b90b04dea7519dbe60103c130",
       ],
     ],
   );
