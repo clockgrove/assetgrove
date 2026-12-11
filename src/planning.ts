@@ -1570,7 +1570,7 @@ export async function applyPlan(
   const loadedIdentity =
     check && prepared.identity ? await loadIdentity(doc, prepared.identity.subject) : undefined;
   if (check && !loadedIdentity) throw new InputError("stale plan: identity changed since planning");
-  const cast = check?.question === "cast" && loadedIdentity ? await loadCast(doc) : undefined;
+  const cast = check?.question === "cast" && loadedIdentity ? await sendableCast(doc) : undefined;
   let recordCheck: IdentityRecordCheck | undefined;
   const pairs: Array<{ qa: boolean; identity: boolean }> = [];
   let unscored = 0;
@@ -2112,21 +2112,39 @@ function isLocal(doc: BibleDocument, path: string): boolean {
   return localMarkOf(resolve(doc.dir, path)) !== undefined;
 }
 
+/** Every image an identity check sends of subject `name`'s lock: its turnaround and references. */
+function lockFiles(doc: BibleDocument, name: string): string[] {
+  const lock = doc.data.identities[name];
+  return lock ? [lock.turnaround, ...(lock.references ?? [])] : [];
+}
+
+/** Whether any image of subject `name`'s lock is local: its identity is then never sent. */
+function lockIsLocal(doc: BibleDocument, name: string): boolean {
+  return lockFiles(doc, name).some((path) => isLocal(doc, path));
+}
+
+/** The cast an identity-cast check sends: every lock with no local image (#939). */
+async function sendableCast(doc: BibleDocument): Promise<Awaited<ReturnType<typeof loadCast>>> {
+  return (await loadCast(doc)).filter((m) => !lockIsLocal(doc, m.record.subject));
+}
+
 /**
- * The images planning leaves out of every request (#939): the local anchors, the local identity
- * turnaround and the local style references the request would otherwise send to `route`.
+ * The images planning leaves out of every request (#939): the local anchors, the local images of
+ * the subject's identity lock (of every lock when `cast`, the identity-cast check being planned)
+ * and the local style references the request would otherwise send to `route`.
  */
 export function leftOutImages(
   doc: BibleDocument,
   spec: AssetSpec,
   route: string,
+  cast = false,
 ): RefusedLocalImage[] {
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
-  const lock = doc.data.identities[subjectOf(spec)];
+  const locks = cast ? Object.keys(doc.data.identities).sort() : [subjectOf(spec)];
   const files = [
     ...doc.data.anchors.positive.filter(forLook).map((r) => r.path),
     ...doc.data.anchors.negative.filter(forLook).map((r) => r.path),
-    ...(lock ? [lock.turnaround] : []),
+    ...locks.flatMap((name) => lockFiles(doc, name)),
     ...(doc.data.styleReferences ?? []).filter(forLook).flatMap((r) => r.anchor ?? []),
   ];
   return localSends(
@@ -2155,7 +2173,8 @@ async function referencesFor(
   const subject = subjectOf(spec);
   if (spec.keyPose) requireInsideProject([spec.keyPose], specDir, "the spec's keyPose");
   const lock = doc.data.identities[subject];
-  const sent = lock && !isLocal(doc, lock.turnaround) ? lock : undefined;
+  // A lock with any local image is left out whole: the identity check would send all of them.
+  const sent = lock && !lockIsLocal(doc, subject) ? lock : undefined;
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
   const refs = await Promise.all([
     ...doc.data.anchors.positive

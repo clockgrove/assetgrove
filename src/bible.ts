@@ -658,7 +658,9 @@ export async function loadBible(
     dirname(full),
     full,
   );
-  markBible(full, dirname(full), parsed.data);
+  // Imported here: local-marks.ts reaches the project and library modules, which import this one.
+  const { localAssetFiles } = await import("./local-marks.ts");
+  markBible(full, dirname(full), parsed.data, await localAssetFiles(dirname(full), parsed.data));
   return {
     path: full,
     dir: dirname(full),

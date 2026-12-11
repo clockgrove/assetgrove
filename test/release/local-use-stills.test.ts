@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { encodePng } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
+import { stillSends } from "../../src/style-references.ts";
 import {
   drawSubject,
   syntheticBibleMd,
@@ -89,4 +90,23 @@ test("a --photo with the use=local suffix refuses a turnaround, naming the optio
   assert.equal(out.code, 2, out.stdout + out.stderr);
   const [image] = JSON.parse(out.stdout).error.localImages;
   assert.deepEqual(image.from, { suffix: "#use=local", option: "--photo" });
+});
+
+test("a 3D spec declares every reference of its subject, whatever its look", () => {
+  const bible = {
+    version: "1",
+    palette: [],
+    references: [{ path: "refs/den-night.png", role: "prop", subject: "den", look: "night" }],
+  };
+  const sent = (kind: string) =>
+    stillSends({
+      spec: { value: { kind, assetId: "den", animationFamily: "idle" }, dir: "/spec" },
+      bible: { value: bible, dir: "/bible" },
+      jobs: [],
+      operations: [],
+    }).map((s) => s.path);
+  // The 3D generators send it (src/model3d/generator.ts, prop.ts); a still of no look does not.
+  assert.deepEqual(sent("prop-3d"), ["refs/den-night.png"]);
+  assert.deepEqual(sent("character-3d"), ["refs/den-night.png"]);
+  assert.deepEqual(sent("still"), []);
 });

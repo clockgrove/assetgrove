@@ -18,6 +18,8 @@ anchors:
 
 `local` is the only value; another is refused when the bible loads, exit 2 `invalid_input`. Unset, the image may be sent.
 
+Every command sees the marks of its project's own bible (`.assetgrove/art-direction/BIBLE.md` of `--target`, else of the working directory's project), whether or not it is given that bible, and of any other bible it loads. A `styleReferences` entry naming a library asset marks that asset's file too.
+
 A source image on the command line takes the suffix `#use=local`, alone or joined with `&` to a region or mask: `--sheet scan.png#use=local`, `--photo shot.jpg#xywh=10,10,200,200&use=local`.
 
 ## What happens
@@ -42,7 +44,9 @@ A command that would send a local image's pixels to a provider, as a reference, 
 
 A local image that the request would not send does not stop it: a still of another subject goes ahead.
 
-`plan` and `apply` do not refuse. They leave local images out of every request they build and list each in the plan's `leftOut`, with the same fields. A local identity lock leaves the identity check out too.
+`plan` and `apply` do not refuse. They leave local images out of every request they build and list each in the plan's `leftOut`, with the same fields. A local identity lock, or a lock with any local reference, is left out with its identity check; an identity-cast check leaves out every other lock with a local image.
+
+With a hosted embedder (`search.embedder: "route"`), `search index` and `find` leave local images out of what they embed and list each in the result's `leftOut`; `find --like` refuses a local file.
 
 Commands that only read an image keep working on it: `bible describe`, and the local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
 

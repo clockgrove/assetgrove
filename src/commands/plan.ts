@@ -7,7 +7,7 @@ import { isStripKind } from "../frames.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { loadBible } from "../bible.ts";
 import { styleBibleOf } from "../bible-view.ts";
-import { PROMPT_POLICY_OPERATION } from "../routes.ts";
+import { IDENTITY_CAST_OPERATION, PROMPT_POLICY_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { chooseStyleReferences, localStyleAssets } from "../style-references.ts";
 import { localMarkOf } from "../local-use.ts";
@@ -73,7 +73,12 @@ async function leftOutOf(
     ? []
     : await localStyleAssets(styleBibleOf(doc), doc.dir, stateDir);
   return [
-    ...leftOutImages(doc, spec.value, route),
+    ...leftOutImages(
+      doc,
+      spec.value,
+      route,
+      jobs.some((j) => j.operation === IDENTITY_CAST_OPERATION),
+    ),
     ...assets.map((image) => ({ ...image, command: "plan", route })),
   ];
 }

@@ -12,12 +12,17 @@ const sha = async (path: string) =>
     .update(await readFile(path))
     .digest("hex");
 
-async function planWith(edit: Parameters<typeof syntheticBibleMd>[1]) {
+async function planWith(edit: Parameters<typeof syntheticBibleMd>[1], profileEdit = {}) {
   const w = await syntheticWorld();
+  // An image no anchor names, only a lock.
+  await writeFile(
+    join(w.bibleDir, "refs/extra.png"),
+    await readFile(join(w.bibleDir, "refs/den.png")),
+  );
   const bible = await syntheticBibleMd(w, edit);
   const profile = join(w.dir, "profile.json");
   const spec = join(w.dir, "spec.json");
-  await writeFile(profile, JSON.stringify(syntheticProfile()));
+  await writeFile(profile, JSON.stringify({ ...syntheticProfile(), ...profileEdit }));
   await writeFile(
     spec,
     JSON.stringify({ kind: "still", assetId: "fern", animationFamily: "idle" }),
@@ -62,6 +67,7 @@ test("plan leaves a local anchor and a local identity lock out of every request 
       signatureFeatures: ["dark mask"],
       proportions: "round",
       palette: ["#292433"],
+      references: ["refs/extra.png"],
       use: "local",
     };
   });
@@ -74,6 +80,9 @@ test("plan leaves a local anchor and a local identity lock out of every request 
   assert.equal(sheet?.["sha256"], await sha(join(w.bibleDir, "refs/fern-sheet.png")));
   assert.deepEqual(sheet?.["from"], { bible, entry: "anchors.positive[0]" });
   assert.deepEqual(turn?.["from"], { bible, entry: "identities.fern" });
+  // The lock's references would have been sent by the identity check too.
+  const extra = left.find((i) => i["path"] === "refs/extra.png");
+  assert.deepEqual(extra?.["from"], { bible, entry: "identities.fern" });
   for (const image of [sheet, turn]) {
     assert.equal(image?.["use"], "local");
     assert.equal(image?.["command"], "plan");
@@ -89,4 +98,31 @@ test("plan leaves a local style reference out and lists it", async () => {
   const [image] = fields.leftOut ?? [];
   assert.equal(image?.["sha256"], await sha(join(w.bibleDir, "refs/den.png")));
   assert.deepEqual(image?.["from"], { bible, entry: "styleReferences[0]" });
+});
+
+test("plan leaves another subject's local lock out of the identity cast and lists it", async () => {
+  const lock = (turnaround: string, use?: "local") => ({
+    version: "1",
+    approved: true as const,
+    turnaround,
+    signatureFeatures: ["dark mask"],
+    proportions: "round",
+    palette: ["#292433"],
+    ...(use && { use }),
+  });
+  const { bible, saved, fields } = await planWith(
+    (b) => {
+      b.identities["fern"] = lock("refs/fern-turnaround.png");
+      b.identities["den"] = {
+        ...lock("refs/den.png"),
+        references: ["refs/extra.png"],
+        use: "local",
+      };
+    },
+    { identity: { mode: "shadow", question: "cast" } },
+  );
+  assert.ok(saved.operations.includes("identity-cast"), saved.operations.join(","));
+  const den = (fields.leftOut ?? []).find((i) => i["path"] === "refs/extra.png");
+  assert.deepEqual(den?.["from"], { bible, entry: "identities.den" });
+  assert.match(String(den?.["route"]), /:still:/);
 });

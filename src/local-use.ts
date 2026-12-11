@@ -4,9 +4,9 @@
  * its image with the suffix `#use=local`. Assetgrove records the statement and enforces it; it
  * does not judge rights.
  *
- * The marks a command sees are those of the bibles it loaded (`loadBible` registers them), held in
- * a scope that `runCommand` opens for one command; outside a command, one process-wide scope is
- * used. The readers (`loadReference`, `readSourceImage`, `loadSourceReference`) tag a local image
+ * The marks a command sees are those of its project's own bible (`runCommand` registers them when
+ * it opens the command's scope, src/local-marks.ts) and of every bible it loads (`loadBible`),
+ * held in that scope; outside a command, one process-wide scope is used. The readers (`loadReference`, `readSourceImage`, `loadSourceReference`) tag a local image
  * and note the read, so provenance can record it. A request that would send one is refused, exit 2
  * `invalid_input`: by its plan step before anything is reserved (src/runs/plan.ts), and by
  * `Caller.record` for any image a plan step did not declare (src/calls.ts).
@@ -53,10 +53,12 @@ interface LocalScope {
   /** Each loaded bible's marks, by the bible's path: a file's real path, or `asset:<id>`. */
   bibles: Map<string, Map<string, Mark>>;
   reads: Map<string, LocalImage>;
+  /** The local images a command left out of what it sends, rather than refusing (search's reader). */
+  leftOut: Map<string, RefusedLocalImage>;
 }
 
 const storage = new AsyncLocalStorage<LocalScope>();
-const processScope: LocalScope = { bibles: new Map(), reads: new Map() };
+const processScope: LocalScope = { bibles: new Map(), reads: new Map(), leftOut: new Map() };
 
 function current(): LocalScope {
   return storage.getStore() ?? processScope;
@@ -64,7 +66,7 @@ function current(): LocalScope {
 
 /** Runs `fn` as command `command`, with its own marks and reads. */
 export function withLocalScope<T>(command: string, fn: () => Promise<T>): Promise<T> {
-  return storage.run({ command, bibles: new Map(), reads: new Map() }, fn);
+  return storage.run({ command, bibles: new Map(), reads: new Map(), leftOut: new Map() }, fn);
 }
 
 /** The command running, when one is. */
@@ -92,8 +94,17 @@ interface MarkableBible {
   styleReferences?: { anchor?: string; asset?: string; use?: string }[];
 }
 
-/** Registers the local images of the bible at `path` (in folder `dir`), replacing its earlier marks. */
-export function markBible(path: string, dir: string, bible: MarkableBible): void {
+/**
+ * Registers the local images of the bible at `path` (in folder `dir`), replacing its earlier marks.
+ * A style reference naming a library asset is marked by its id and, when `assetFiles` resolves the
+ * id, by its media file too, so a command that sends that file by path is refused as well.
+ */
+export function markBible(
+  path: string,
+  dir: string,
+  bible: MarkableBible,
+  assetFiles: ReadonlyMap<string, string> = new Map(),
+): void {
   const marks = new Map<string, Mark>();
   const add = (file: string, entry: string) => {
     const key = fileKey(resolve(dir, file));
@@ -110,11 +121,12 @@ export function markBible(path: string, dir: string, bible: MarkableBible): void
   (bible.styleReferences ?? []).forEach((entry, i) => {
     if (entry.use !== "local") return;
     if (entry.anchor !== undefined) add(entry.anchor, `styleReferences[${i}]`);
-    else if (entry.asset !== undefined && !marks.has(`asset:${entry.asset}`))
-      marks.set(`asset:${entry.asset}`, {
-        path: entry.asset,
-        from: { bible: path, entry: `styleReferences[${i}]` },
-      });
+    else if (entry.asset !== undefined && !marks.has(`asset:${entry.asset}`)) {
+      const mark = { path: entry.asset, from: { bible: path, entry: `styleReferences[${i}]` } };
+      marks.set(`asset:${entry.asset}`, mark);
+      const file = assetFiles.get(entry.asset);
+      if (file !== undefined && !marks.has(fileKey(file))) marks.set(fileKey(file), mark);
+    }
   });
   const bibles = current().bibles;
   if (marks.size > 0) bibles.set(path, marks);
@@ -195,6 +207,16 @@ export function noteRead(
 /** Notes a local image read elsewhere (a library asset's file). */
 export function noteLocalImage(image: LocalImage): void {
   current().reads.set(`${image.sha256}\0${image.path}`, image);
+}
+
+/** Notes a local image the command left out of what it sends. */
+export function noteLeftOut(image: RefusedLocalImage): void {
+  current().leftOut.set(`${image.sha256}\0${image.path}\0${image.route}`, image);
+}
+
+/** Every local image the command left out of what it sends, in the order left out. */
+export function localLeftOut(): RefusedLocalImage[] {
+  return [...current().leftOut.values()];
 }
 
 /** Every local image the command has read, in the order read. */

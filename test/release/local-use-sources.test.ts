@@ -1,13 +1,20 @@
 /** The commands that send an image refuse exactly the local ones they would send (#939). */
-import { approve } from "../fixtures/env.ts";
+import { approve, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import type { ArtBible } from "../../src/bible.ts";
+import { BIBLE_PATH } from "../../src/init.ts";
+import { markProjectBible } from "../../src/local-marks.ts";
+import { localLeftOut, withLocalScope } from "../../src/local-use.ts";
+import { createLibraryReader } from "../../src/search/reader.ts";
+import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -89,4 +96,62 @@ test("import sends only its own subject's lock, so another subject's local lock 
   const flags = await importFlags(root, join(root, "sheet.png"));
   const out = await cli([...flags, "--lock-bible", bible, "--dry-run"]);
   assert.equal(out.code, 0, out.stdout + out.stderr);
+});
+
+async function projectBible(root: string, edit: (data: ArtBible) => void): Promise<string> {
+  const data = structuredClone(BIBLE_PRESETS["cozy-storybook"]!);
+  data.referenceLicense = "NOASSERTION";
+  data.world = "Synthetic";
+  edit(data);
+  const bible = join(root, BIBLE_PATH);
+  await mkdir(dirname(bible), { recursive: true });
+  await writeFile(bible, serializeBible(data, "# Synthetic\n\n## Do's and Don'ts\nDo.\n"));
+  return bible;
+}
+
+test("a command not given the project's bible still refuses an image that bible marks local", async () => {
+  const root = await mkdtemp(join(tmpdir(), "local-sources-"));
+  const flags = await importFlags(root, join(root, "sheet.png"));
+  const bible = await projectBible(root, (data) => {
+    data.anchors.positive = [{ path: "../../sheet.png", role: "sheet", use: "local" }];
+  });
+  const out = await cli([...flags, "--dry-run"], { cwd: root });
+  assert.equal(out.code, 2, out.stdout + out.stderr);
+  const [image] = JSON.parse(out.stdout).error.localImages;
+  assert.equal(image.path, "../../sheet.png");
+  assert.deepEqual(image.from, { bible: realpathSync(bible), entry: "anchors.positive[0]" });
+  assert.equal(image.command, "import");
+});
+
+test("a hosted search leaves out every image the project's bible marks local, and lists each", async () => {
+  const lib = fixtureLibrary();
+  await writeFile(join(lib.dir, "anchor.png"), encodePng(createRaster(4, 4)));
+  const bible = await projectBible(lib.dir, (data) => {
+    data.anchors.positive = [{ path: "../../anchor.png", role: "mood", use: "local" }];
+    // A library asset marked local through its style-reference entry is marked by its file too.
+    data.styleReferences = [{ asset: "lantern", rights: "own", use: "local" }];
+  });
+  const settings = { folders: [], candidates: false };
+  await withLocalScope("search index", async () => {
+    await markProjectBible(lib.dir);
+    const all = await (await createLibraryReader({ dir: lib.dir, stateDir, settings })).list();
+    assert.ok(all.some((i) => i.id === "lantern") && all.some((i) => i.path === "anchor.png"));
+    const reader = await createLibraryReader({
+      dir: lib.dir,
+      stateDir,
+      settings,
+      sendsTo: "p:embed:m",
+    });
+    const sent = await reader.list();
+    assert.ok(!sent.some((i) => i.id === "lantern" || i.path === "anchor.png"));
+    const left = localLeftOut();
+    assert.deepEqual(
+      left.map((i) => i.from).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+      [
+        { bible, entry: "anchors.positive[0]" },
+        { bible, entry: "styleReferences[0]" },
+      ],
+    );
+    assert.ok(left.every((i) => i.route === "p:embed:m" && i.sha256.length === 64));
+  });
 });

@@ -22,6 +22,8 @@ import {
 import type { ImageSend, LocalImage } from "./local-use.ts";
 import { loadReference, sha256, subjectOf } from "./request.ts";
 import { routesOf } from "./runs/plan.ts";
+import { CHARACTER_3D_KIND, PROP_3D_KIND } from "./model3d/profile.ts";
+import { subjectBibleReferences } from "./model3d/views.ts";
 import type { PlanJob } from "./runs/plan.ts";
 
 import type { Route } from "./routes.ts";
@@ -297,12 +299,15 @@ export function stillSends(input: {
   const { spec, bible } = input;
   const routes = routesFor(input.jobs, input.operations);
   const subject = subjectOf(spec.value);
-  const refs = (Array.isArray(bible.value.references) ? bible.value.references : []).filter(
-    (r) =>
-      r.subject === subject &&
-      r.role !== "perspective" &&
-      (r.look === undefined || r.look === spec.value.look),
-  );
+  // The 3D generators send every reference of the subject, whatever its look.
+  const refs = [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind)
+    ? subjectBibleReferences(spec.value, bible.value)
+    : (Array.isArray(bible.value.references) ? bible.value.references : []).filter(
+        (r) =>
+          r.subject === subject &&
+          r.role !== "perspective" &&
+          (r.look === undefined || r.look === spec.value.look),
+      );
   const image = (spec.value.composition as { image?: unknown } | undefined)?.image;
   return [
     ...refs.map((r) => ({ path: r.path, baseDir: bible.dir, ...routes })),
