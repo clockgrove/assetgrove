@@ -260,7 +260,7 @@ export async function addExtension(
     steps.push({
       step: "setup",
       outcome: "skipped",
-      reason: `${pkg} is installed but not listed in the developer settings, so it does not load; once it is listed, run assetgrove extensions setup ${args.name}`,
+      reason: `${pkg} is installed but not listed in the developer settings, so it does not load; once it is listed, run assetgrove extensions setup ${pkg.replace(/^@clockgrove\/assetgrove-/, "")}`,
     });
     const fields = { ...base, setup: [], totalBytes: declared, steps };
     const code = proposal.state === "declined" ? "confirmation_declined" : "confirmation_required";
