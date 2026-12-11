@@ -81,9 +81,7 @@ The steps are [transform](transform.md) operations. Importing is `slice → matt
 
 ## Pixel rendering
 
-Under a profile's `style.rendering: "pixel"`, a `generate-sheet` spec's `frames.artHeight` asks each frame's art height in art pixels (#913). The sheet prompt asks each figure at twice that height. After the matte, `fit-art` ([transform.md](transform.md#operations)) recovers each frame's art-pixel grid and resamples art taller than asked onto the asked grid. One factor, from the tallest frame, serves the whole sheet, so the frames keep their relative sizes. `frames/` keeps the fitted art, one art pixel per image pixel.
-
-Each frame's `checks` gain `pixel-grid` (no art pixels larger than one image pixel are left) and `pixel-fit`. `pixel-fit` fails, naming the art's size and the asked one, when the art is more than a sixth off the asked height or larger than the frame. Art drawn coarser than asked is never enlarged, so it fails too. `write-families` refuses a family using any such frame. It registers every family at scale 1 with no per-family normalisation, and refuses frames the frame would clip, since pixel art is never shrunk. `import.json` records the asked height as `artHeight`, and `steps` gains the `fit-art` step.
+Under `style.rendering: "pixel"`, a spec's `frames.artHeight` asks each frame's art height (#913). After the matte, `fit-art` ([transform.md](transform.md#operations)) resamples finer art onto the asked grid, one factor per sheet. Each frame gains `pixel-grid` and `pixel-fit` checks; `pixel-fit` fails, naming both sizes, beyond a sixth off, and `write-families` refuses such frames. Coarser art is never enlarged.
 
 ## Style profile
 
