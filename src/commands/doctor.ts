@@ -5,12 +5,13 @@ import { projectDoctor, sortFindings } from "../handoff/doctor.ts";
 import { loadProfile } from "../inputs.ts";
 import type { DoctorFinding } from "../handoff/presets/index.ts";
 import { createProviders } from "../providers/adapter.ts";
+import { EXIT } from "../errors.ts";
 import { redact } from "../redact.ts";
 import type { Settings } from "../settings.ts";
 import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
-import { checkPrerequisites } from "../prerequisites.ts";
+import { checkPrerequisites, readiness } from "../prerequisites.ts";
 import { keyValue } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe } from "../keys.ts";
@@ -31,7 +32,11 @@ export const doctorCommand = defineCommand<DoctorArgs>({
   details: `Run it first, before init or any paid step. Lists every prerequisite under prerequisites,
 each {id, status, blocks, detail, fix}: status ok, missing or unsupported; blocks "now" (needed for
 init and a first generation) or the later feature it blocks (pack:<package>, provider:<id>); fix the
-command or step to take (null when ok). It checks a Git work tree at the target (git-repository),
+command or step to take (null when ok). It also returns ready {now, blocking, fixes}: now is false
+when a prerequisite that blocks "now" is missing or unsupported, blocking lists their ids and fixes
+the steps to run, in order, without repeats; and later [{id, blocks, fix}] for the prerequisites
+that block only a later feature. With ready.now false the first line of the text output says what
+blocks init and the first fix. It checks a Git work tree at the target (git-repository),
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
@@ -53,7 +58,8 @@ restricted-media-tracked finding.
 Each configured provider whose adapter reads its account's plan (ElevenLabs' tier) is read, and a
 plan it refuses, or a reading that fails, is a provider-account finding.
 Read-only: it never writes the target, the settings or Git, and reads nothing in .git but the
-repository's hooks/pre-push file, and nothing in the settings and state directories. A report is not a failure: exit 0 with or without findings. A preset
+repository's hooks/pre-push file, and nothing in the settings and state directories. It exits 2 (not_ready) when ready.now is false,
+else 0, with or without findings. A preset
 whose doctor fails is listed as unknown and does not stop the others. A provider-account finding's
 path is the settings file as given, not a target path. No model call, no spend: the account read is
 the vendor's free subscription endpoint.`,
@@ -95,6 +101,11 @@ the vendor's free subscription endpoint.`,
       ...(ctx.env && { env: ctx.env }),
       ...(args.offline && { offline: true }),
     });
+    const { ready, later } = readiness(prerequisites);
+    const blockedLine = `init blocked by ${ready.blocking.join(", ")}; first fix: ${ready.fixes[0]}`;
+    const outcome = ready.now
+      ? { exitCode: 0 }
+      : { exitCode: EXIT.not_ready, error: { code: "not_ready" as const, message: blockedLine } };
     const listed = prerequisites.map(
       (p) =>
         `${p.id}  ${p.status}  blocks ${p.blocks}\n  ${p.detail}${p.fix !== null ? `\n  fix: ${p.fix}` : ""}`,
@@ -108,12 +119,14 @@ the vendor's free subscription endpoint.`,
           `key:${k.provider}  ${k.keyEnv}  ${k.keySeen ? "seen" : "not seen"}${k.fix ? `\n  fix: ${k.fix}` : ""}`,
       ),
     ];
-    const withDelegation = (text: string) =>
-      `${delegation ? `${text}\n${delegationLine(delegation)}` : text}\n${processLines.join("\n")}`;
+    const withDelegation = (text: string) => {
+      const full = `${delegation ? `${text}\n${delegationLine(delegation)}` : text}\n${processLines.join("\n")}`;
+      return ready.now ? full : `${blockedLine}\n${full}`;
+    };
     if (args.profile === undefined)
       return {
-        exitCode: 0,
-        fields: { server, harness, keys, prerequisites, ...(delegation && { delegation }) },
+        ...outcome,
+        fields: { server, harness, keys, prerequisites, ready, later, ...(delegation && { delegation }) },
         human: withDelegation(listed.join("\n")),
       };
     const profile = (await loadProfile(resolve(args.profile))).value;
@@ -134,12 +147,14 @@ the vendor's free subscription endpoint.`,
     const lines = report.errors.map((e) => `${e.preset}: doctor unknown: ${e.error}`);
     const human = [...blocks, ...lines].join("\n") || "no findings";
     return {
-      exitCode: 0,
+      ...outcome,
       fields: {
         server,
         harness,
         keys,
         prerequisites,
+        ready,
+        later,
         findings: report.findings,
         errors: report.errors,
         ...(delegation && { delegation }),
