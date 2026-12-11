@@ -23,6 +23,7 @@ const RENDERING = ["painterly", "naturalistic", "flat-cartoon", "pixel", "stylis
 const SHADING = ["soft", "cel-2-3-tone", "flat"];
 const WEIGHT = ["none", "thin", "bold"];
 const AUDIENCE = ["young-kids", "all-ages", "teen", "mature"];
+const TOKEN_KEYS = ["palette", "light", "rim", "fog", "valueRange", "saturation", "outline"];
 const TEXT_AXES = ["realism", "proportions", "detailDensity", "texture", "lightingKey"];
 
 export async function readLook(path: string): Promise<unknown> {
@@ -73,15 +74,50 @@ function colour(value: unknown, field: string, inherited: unknown): void {
   const token = obj(value, field, ["$type", "$value", "$description"]);
   if ((token["$type"] ?? inherited) !== "color")
     throw new LookError(field, '$type must be "color"');
-  const v = obj(token["$value"], `${field}.$value`, ["colorSpace", "components", "alpha", "hex"]);
+  const literal = token["$value"];
+  if (typeof literal !== "object" || literal === null || Array.isArray(literal))
+    throw new LookError(field, "must be a literal sRGB colour, not an alias");
+  const v = obj(literal, `${field}.$value`, ["colorSpace", "components", "alpha", "hex"]);
   if (v["colorSpace"] !== "srgb") throw new LookError(field, 'colorSpace must be "srgb"');
   const parts = v["components"];
   if (!Array.isArray(parts) || parts.length !== 3)
     throw new LookError(field, "components must be three numbers from 0 to 1");
   parts.forEach((part) => unit(part, field));
   if (v["alpha"] !== undefined) unit(v["alpha"], field);
-  if (v["hex"] !== undefined && !(typeof v["hex"] === "string" && /^#[\da-f]{6}$/i.test(v["hex"])))
+  if (v["hex"] === undefined) return;
+  if (!(typeof v["hex"] === "string" && /^#[\da-f]{6}$/i.test(v["hex"])))
     throw new LookError(field, "hex must be a six-digit hex colour");
+  const rounded = `#${(parts as number[])
+    .map((part) =>
+      Math.round(part * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+  if (v["hex"].toLowerCase() !== rounded)
+    throw new LookError(field, `hex ${v["hex"]} disagrees with its components (${rounded})`);
+}
+
+/** A DTCG `number` token from 0 to 1, written with its `$type`. */
+function numberToken(value: unknown, field: string): { $type: "number"; $value: number } {
+  const token = obj(value, field, ["$type", "$value", "$description"]);
+  if (token["$type"] !== undefined && token["$type"] !== "number")
+    throw new LookError(field, '$type must be "number"');
+  return { ...token, $type: "number", $value: unit(token["$value"], field) };
+}
+
+/** Merges the look's `min`/`max` number tokens for `tokens.<name>` and checks their order. */
+function bounds(tokens: Obj, name: "valueRange" | "saturation", target: Obj): void {
+  const field = `tokens.${name}`;
+  const pair = obj(tokens[name], field, ["min", "max"]);
+  const merged = { ...((target[name] as Obj | undefined) ?? {}) };
+  for (const key of ["min", "max"] as const)
+    if (pair[key] !== undefined) merged[key] = numberToken(pair[key], `${field}.${key}`);
+  const min = (merged["min"] as Obj | undefined)?.["$value"];
+  const max = (merged["max"] as Obj | undefined)?.["$value"];
+  if (typeof min === "number" && typeof max === "number" && min > max)
+    throw new LookError(field, `min ${min} is above max ${max}`);
+  target[name] = merged;
 }
 
 function palette(value: unknown): void {
@@ -106,6 +142,7 @@ export function applyLook(base: ArtBible, look: unknown): ArtBible {
     "perspectiveDescription",
     "subjects",
     "adjustable",
+    "colorRule",
   ]);
   const merged = structuredClone(base);
   if (top["axes"] !== undefined) {
@@ -141,12 +178,33 @@ export function applyLook(base: ArtBible, look: unknown): ArtBible {
       merged.tone.contentLimits = texts(tone["contentLimits"], "tone.contentLimits");
   }
   if (top["tokens"] !== undefined) {
-    const tokens = obj(top["tokens"], "tokens", ["palette"]);
+    const tokens = obj(top["tokens"], "tokens", TOKEN_KEYS);
+    const target = merged.tokens;
     if (tokens["palette"] !== undefined) {
       palette(tokens["palette"]);
-      merged.tokens["palette"] = structuredClone(tokens["palette"]);
+      target["palette"] = structuredClone(tokens["palette"]);
     }
+    for (const name of ["light", "rim", "outline"] as const)
+      if (tokens[name] !== undefined) {
+        colour(tokens[name], `tokens.${name}`, undefined);
+        target[name] = structuredClone(tokens[name]);
+      }
+    if (tokens["fog"] !== undefined) {
+      const fog = obj(tokens["fog"], "tokens.fog", ["colour", "density"]);
+      const into = { ...((target["fog"] as Obj | undefined) ?? {}) };
+      if (fog["colour"] !== undefined) {
+        colour(fog["colour"], "tokens.fog.colour", undefined);
+        into["colour"] = structuredClone(fog["colour"]);
+      }
+      if (fog["density"] !== undefined)
+        into["density"] = numberToken(fog["density"], "tokens.fog.density");
+      target["fog"] = into;
+    }
+    if (tokens["valueRange"] !== undefined) bounds(tokens, "valueRange", target);
+    if (tokens["saturation"] !== undefined) bounds(tokens, "saturation", target);
   }
+  if (top["colorRule"] !== undefined)
+    merged.colorRule = oneOf(top["colorRule"], "colorRule", ["full", "palette"]) as never;
   if (top["perspectiveDescription"] !== undefined)
     merged.perspectiveDescription = text(top["perspectiveDescription"], "perspectiveDescription");
   if (top["subjects"] !== undefined) {

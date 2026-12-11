@@ -26,9 +26,11 @@ export const initCommand = defineCommand<InitArgs>({
 template (.assetgrove/prompts/default.md), the art-direction skill in .claude/skills and
 .agents/skills, and .gitignore rules for the output folders. Never interactive and idempotent: an
 identical file is left alone, and a differing one exits 2 invalid_input, writing nothing, unless
---overwrite. --look <file.json> sets the bible's look (axes, tone, tokens.palette, perspectiveDescription,
-subjects, adjustable) from the caller; a value the bible format refuses exits 2 invalid_input naming
-the field, writing nothing. Never writes a key, the settings file or a project-scope harness config.
+--overwrite. --look <file.json> sets the bible's look (axes, tone, colorRule, tokens.palette,
+tokens.light, tokens.rim, tokens.fog {colour, density}, tokens.valueRange {min, max},
+tokens.saturation {min, max}, tokens.outline, perspectiveDescription, subjects, adjustable) from the
+caller; each key it sets replaces the preset's. A value the bible format refuses exits 2
+invalid_input naming the field, writing nothing. Never writes a key, the settings file or a project-scope harness config.
 
 Returns steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
 written), files, the key recipe's steps for --harness (needs-person), settings (needs-person: the
@@ -74,7 +76,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       look: {
         type: "string",
         description:
-          "a JSON file with the bible's look (axes, tone, tokens.palette, perspectiveDescription, subjects, adjustable); what it leaves out comes from the style preset",
+          "a JSON file with the bible's look (axes, tone, colorRule, tokens.palette, tokens.light, tokens.rim, tokens.fog, tokens.valueRange, tokens.saturation, tokens.outline, perspectiveDescription, subjects, adjustable); what it leaves out comes from the style preset",
         placeholder: "<file.json>",
       },
       overwrite: {
