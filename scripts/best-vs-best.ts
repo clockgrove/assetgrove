@@ -1081,6 +1081,7 @@ const walk: Test = {
       "Rerun of 2026-12-10's first run, whose results are replaced: both arms get the prompt the shipped `sheet` route sends for a walk (`buildSheetPrompt` with the walk template's `motionLines` and the facing lines) and the same references (the turnaround as subject reference and perspective, the palette swatch). Nano Banana 3's prompt differs only in the layout line (one row of 6 cells) and the background line (transparent).",
       "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made.",
       "Animation QA re-checked on 2026-12-11 (the `qa` step, no new call) with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure), not the lowest foot. Before it, passes were 4/24 (Nano Banana 3) and 3/24 (default).",
+      "#914's rerun (2026-12-11): the default's strips regenerated on the `sheet` route as #915 ships it (`quality: \"high\"`); Nano Banana 3's strips kept, their inputs unchanged. Every strip checked and judged again with #915's output comparison and each candidate's metadata beside it.",
     ],
   }),
   arms: () => [
@@ -1468,6 +1469,7 @@ const style: Test = {
       "Rerun of 2026-12-10's first run, whose anchors were all the default model's own output. Anchors (`anchors/`): each model drew the same six objects in the look once, alone on white; objects 1-4 are style anchors, sent alternating between the two models (so 4 anchors are 2 + 2 and 8 are 4 + 4), and objects 5-6 of each model are the four held-out anchors the style score reads. Every arm gets the same anchors.",
       "Each candidate's own subject reference is #867's grey clay render, and the request is the product's still prompt (`buildStillPrompt`, the labelled `stillLayout` on Nano Banana 3). The style score reads the candidate as made.",
       "Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number offset by the subject's place, so across the 20 pairs of each pairing each held-out anchor is shown 5 times and each model's anchors 10 times.",
+      "#914's rerun (2026-12-11): both default arms regenerated on the `still` route as #915 ships it (`quality: \"high\"`), with the same anchors; Nano Banana 3's candidates and the anchors kept, their inputs unchanged. Every candidate checked and judged again with #915's output comparison and each candidate's metadata beside it.",
     ],
   }),
   arms: () => [

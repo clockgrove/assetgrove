@@ -1075,14 +1075,16 @@ Part of #864: each #866 sample script ran live on the same inputs, with and with
 
 Part of #864, after #867, #869 and #870. Nano Banana 3 runs against each operation's default in six live tests, each model on its best settings. The repository's checks score every candidate, and a two-order head-to-head on `perplexity/pplx-decider-v1.2`, the judge #870's result supports, judges every subject. No person judges a candidate during the run. Results, tables and spot-check lists are in the [bench README](../bench/best-vs-best/README.md).
 
-**No default changes here.** Choosing one stays the maintainer's call. From these automated scores, #864's rule recommends:
+#914 reran tests 1, 2, 3, 4 and 6 on 2026-12-11 with `gpt-image-2` at `quality: "high"` (#915): test 1 on both arms with #913's pixel-art sizing, elsewhere Nano Banana 3's candidates kept. Every candidate is checked for #915's asked against returned settings, and every judge reads each candidate's metadata. The counts below are #914's.
 
-- **1 transparent sprite (`still`):** switch. 20/20 against 17/20, and every default failure is a matte fault.
-- **2 walk strip (`sheet`):** switch. 12/24 against 4/24, re-checked on #912's footprint check.
-- **3 new poses (`still`):** stay. 11/12 against 12/12.
-- **4 style hold (`still`):** a tie at 20/20, which cost breaks for Nano Banana 3. The head-to-head prefers the default.
-- **5 targeted edit (`edit`):** switch. 15/20 against `bfl/flux-kontext-pro`'s 0/20.
-- **6 text in the image (`still`):** switch. 20/20 against 19/20.
+**No default changes here.** Choosing one stays the maintainer's call. From these automated scores, #864's rule recommends switching every operation:
+
+- **1 transparent sprite (`still`):** a tie at 18/20; cost ($0.096 against $0.303 per pass).
+- **2 walk strip (`sheet`):** 5/24 against 4/24.
+- **3 new poses (`still`):** a tie at 11/12; cost ($0.070 against $0.260).
+- **4 style hold (`still`):** a tie at 20/20; cost ($0.062 against $0.269). The head-to-head prefers the default.
+- **5 targeted edit (`edit`):** 15/20 against `bfl/flux-kontext-pro`'s 0/20.
+- **6 text in the image (`still`):** a tie at 20/20; cost ($0.059 against $0.211).
 
 [Results](../bench/best-vs-best/README.md#results), [spot-check lists](../bench/best-vs-best/README.md#spot-check-lists).
 

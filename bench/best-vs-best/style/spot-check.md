@@ -1,23 +1,14 @@
 # Spot check: Style hold
 
+- gardener#1: nb3 passed every check but lost to default-8
+  - nb3-gardener-1.png
+  - default-8-gardener-1.png
 - gardener#1: nb3 passed every check but lost to default
   - nb3-gardener-1.png
   - default-gardener-1.png
 - gardener#3: nb3 passed every check but lost to default-8
   - nb3-gardener-3.png
   - default-8-gardener-3.png
-- gardener#1: nb3 passed every check but lost to default-8
-  - nb3-gardener-1.png
-  - default-8-gardener-1.png
-- gardener#3: nb3 passed every check but lost to default
-  - nb3-gardener-3.png
-  - default-gardener-3.png
-- gardener#2: nb3 passed every check but lost to default
-  - nb3-gardener-2.png
-  - default-gardener-2.png
-- gardener#2: nb3 passed every check but lost to default-8
-  - nb3-gardener-2.png
-  - default-8-gardener-2.png
 - gardener#4: nb3 passed every check but lost to default
   - nb3-gardener-4.png
   - default-gardener-4.png
@@ -27,6 +18,15 @@
 - gardener#5: nb3 passed every check but lost to default
   - nb3-gardener-5.png
   - default-gardener-5.png
-- gardener#5: nb3 passed every check but lost to default-8
-  - nb3-gardener-5.png
-  - default-8-gardener-5.png
+- owl#1: nb3 passed every check but lost to default
+  - nb3-owl-1.png
+  - default-owl-1.png
+- owl#1: nb3 passed every check but lost to default-8
+  - nb3-owl-1.png
+  - default-8-owl-1.png
+- owl#2: nb3 passed every check but lost to default
+  - nb3-owl-2.png
+  - default-owl-2.png
+- owl#2: nb3 passed every check but lost to default-8
+  - nb3-owl-2.png
+  - default-8-owl-2.png
