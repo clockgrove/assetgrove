@@ -84,6 +84,22 @@ const REFUSED: Array<[string, unknown, string]> = [
     { adjustable: { mood: ["calm", "frantic"] } },
     "adjustable.mood",
   ],
+  ["a subject without a description", { subjects: { fox: {} } }, "subjects.fox.description"],
+  [
+    "an adjustable entry that overrides the constitution",
+    { adjustable: { mood: ["calm"], palette: ["red"] } },
+    "adjustable.palette",
+  ],
+  [
+    "adjustable bounds outside the token bounds",
+    { adjustable: { mood: ["calm"], saturation: { min: 0, max: 1.5 } } },
+    "adjustable.saturation",
+  ],
+  [
+    "an outline colour naming no token",
+    { axes: { outline: { colour: "{palette.nope}" } } },
+    "axes.outline.colour",
+  ],
 ];
 
 test("a look the bible format refuses exits 2 invalid_input naming the field and writes nothing", async () => {

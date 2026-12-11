@@ -11,7 +11,7 @@ export class LookError extends InputError {
   readonly field: string;
 
   constructor(field: string, problem: string) {
-    super(`${field}: ${problem}`);
+    super(problem.startsWith(`${field} `) ? problem : `${field}: ${problem}`);
     this.name = "LookError";
     this.field = field;
   }
@@ -166,6 +166,42 @@ export function applyLook(base: ArtBible, look: unknown): ArtBible {
   for (const mood of merged.adjustable.mood)
     if (!merged.tone.moodRange.includes(mood))
       throw new LookError("adjustable.mood", `${mood} is outside tone.moodRange`);
-  validateBible(merged);
+  try {
+    validateBible(merged);
+  } catch (error) {
+    if (!(error instanceof InputError) || error instanceof LookError) throw error;
+    throw new LookError(lookField(error.message, merged, top), error.message);
+  }
   return merged;
+}
+
+const BARE_FIELDS: Record<string, string> = {
+  rendering: "axes.rendering",
+  shading: "axes.shading",
+  "outline.weight": "axes.outline.weight",
+  "outline.colour": "axes.outline.colour",
+  audience: "tone.audience",
+  moodRange: "tone.moodRange",
+  contentLimits: "tone.contentLimits",
+};
+
+/** The look field a refusal from `validateBible` concerns, read from its message. */
+function lookField(message: string, merged: ArtBible, top: Obj): string {
+  const outline = merged.axes.outline.colour.slice(1, -1);
+  const outlineField =
+    (top["axes"] as Obj | undefined)?.["outline"] !== undefined &&
+    ((top["axes"] as Obj)["outline"] as Obj)["colour"] !== undefined
+      ? "axes.outline.colour"
+      : "tokens.palette";
+  if (message.startsWith(`tokens.${outline} `) || message.endsWith(` ${outline}`))
+    return outlineField;
+  if (/^(?:bible )?palette /.test(message)) return "tokens.palette";
+  if (message.startsWith("adjustable moods")) return "adjustable.mood";
+  const path = /^(?:invalid )?([\w$-]+(?:(?:\.[\w$-]+)|\[\d+\])*)/.exec(message)?.[1] ?? "";
+  for (const [bare, field] of Object.entries(BARE_FIELDS))
+    if (path === bare || path.startsWith(`${bare}.`)) return field;
+  const head = path.split(/[.[]/)[0] ?? "";
+  if (["axes", "tone", "tokens", "subjects", "adjustable", "perspectiveDescription"].includes(head))
+    return path.replace(/\.(min|max)$/, "");
+  return "look";
 }
