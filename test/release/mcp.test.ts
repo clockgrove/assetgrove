@@ -684,6 +684,15 @@ const rows: Row[] = [
     },
   },
   {
+    tool: "look_segment",
+    prepare: async () => {
+      const dir = join(work, "segment");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "ref.png"), encodePng(drawSubject(48)));
+      return { image: join(dir, "ref.png"), exclude: ["0,0,4,4"], out: join(dir, "m.png") };
+    },
+  },
+  {
     tool: "vary",
     prepare: async () => {
       // Variations edit a still, so this row stages one beside the world's sprite-strip run.
