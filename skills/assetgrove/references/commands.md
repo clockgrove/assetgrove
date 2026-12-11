@@ -124,13 +124,13 @@ MCP tool: `extensions_setup`, argument `name`.
 doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--json]
 ```
 
-Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (needed to `init`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips).
+Run it before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
 
 Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, fix}`, never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
-With `--profile` it also returns `findings` `{code, path, line?, problem, correction, presets}` and `errors` (a failed preset doctor). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (a plan refused or unreadable) and `restricted-media-tracked` (private or local media in a public repository).
+`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories).
 
-`ready` `{now, blocking, fixes}`: `now` false if a `now` prerequisite is not ok, exiting 2 `not_ready` (else 0); `fixes` ordered. `later` `[{id, blocks, fix}]`: the rest not ok. Read-only.
+`ready` `{now, blocking, fixes}`: `now` false if a `now` prerequisite fails, exiting 2 `not_ready`; `fixes` ordered. `later` `[{id, blocks, fix}]`: the others failing. No model call; read-only.
 
 MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`.
 
