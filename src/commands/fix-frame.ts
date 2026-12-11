@@ -145,7 +145,7 @@ limits, and needs no key.`,
       keyPose: {
         type: "string",
         description:
-          "the approved key pose to edit from; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
+          "the approved key pose to edit from; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, keeps only the pixels the mask includes",
         placeholder: "<image>",
       },
       out: {

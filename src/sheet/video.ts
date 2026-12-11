@@ -24,7 +24,7 @@ import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import jpeg from "jpeg-js";
 import { decodeImage, encodePng } from "../image/raster.ts";
-import { loadSourceReference, splitImageArg } from "../image/region.ts";
+import { loadSourceReference, regionFields, splitImageArg } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
@@ -396,7 +396,7 @@ export async function generateVideoCycle(
   const ref = (r: LoadedReference) => ({
     path: r.path,
     sha256: r.region?.sha256 ?? r.sha256,
-    ...(r.region && { region: r.region.selector }),
+    ...regionFields(r.region),
   });
   // The transforms between the frame given and the frame sent: composited onto the flat colour,
   // then encoded (and shrunk) to go inline.
