@@ -36,6 +36,7 @@ import {
   LOOKDEV_MARKING_OPERATION,
   LOOKDEV_MARKINGS_OPERATION,
   LOOKDEV_OPERATION,
+  LOOKDEV_REFERENCES,
 } from "../../routes.ts";
 import type { Routes } from "../../routes.ts";
 import { ledgerFor } from "../../spend.ts";
@@ -206,9 +207,6 @@ export interface LookdevPlan {
 function seasonsOf(settings: LookdevSettings): string[] {
   return settings.seasons ?? [SINGLE_GROOM];
 }
-
-/** The most references a restyle call sends beside its flat render. */
-const LOOKDEV_REFERENCES = 3;
 
 /** The calls one look-dev makes and their estimate, computed without spending anything. */
 export function planLookdev(

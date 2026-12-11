@@ -84,7 +84,13 @@ export interface TurnaroundRecord {
   runId: string;
   subject: string;
   bible: { path: string; sha256: string };
-  photos: { label: string; sha256: string; mediaType: string; region?: string }[];
+  photos: {
+    label: string;
+    sha256: string;
+    mediaType: string;
+    region?: string;
+    mask?: { path: string; sha256: string };
+  }[];
   /** The sheet's grid: the subject's declared proportions shape its cells. */
   layout: TurnaroundLayout;
   candidates: TurnaroundCandidate[];

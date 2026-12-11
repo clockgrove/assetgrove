@@ -122,8 +122,8 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     ({ path, bytes, region } = image);
   } else {
     const split = splitImageArg(options.source, "--source");
-    if (split.selector !== undefined)
-      throw new InputError("--source takes a region only for an image kind");
+    if (split.selector !== undefined || split.mask !== undefined)
+      throw new InputError("--source takes a region or mask only for an image kind");
     bytes = await readBytes(options.source, "source");
   }
   // A crop carries no metadata: the embedded source type is the whole file's.

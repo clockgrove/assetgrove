@@ -212,7 +212,10 @@ export interface LoadedReference {
  * embedded digital source type (a crop carries no metadata, so the file's mark is kept here).
  */
 export interface SourceRegion {
-  selector: string;
+  /** The box's selector (`xywh=…`), when one is given. */
+  selector?: string;
+  /** The mask applied, when one is given: its path as written and the sha256 of its file. */
+  mask?: { path: string; sha256: string };
   sha256: string;
   mediaType: string;
   digitalSourceType?: DigitalSourceType;
@@ -589,7 +592,13 @@ export interface Provenance {
    * file name, the sha256 of its bytes and the media type they are, and the region staged when the
    * source named one.
    */
-  sourceFile?: { name: string; sha256: string; mediaType: string; region?: string };
+  sourceFile?: {
+    name: string;
+    sha256: string;
+    mediaType: string;
+    region?: string;
+    mask?: { path: string; sha256: string };
+  };
   /**
    * Set beside `madeOutsideAssetgrove` when the media's mark (another tool's) says a model made it:
    * that digital source type, and that Assetgrove checked no licence grant for it. It stays when a
