@@ -14,7 +14,7 @@ Use this when the look comes from a reference image: a painting, a poster, a sca
 
 3. Re-run with `--exclude <x>,<y>,<w>,<h>` (the file's pixels) only where a mark should not count, and `--include` for art the detection missed. Marks are excluded by your judgement, not by kind: a watermark or a caption that only adds noise goes, but a seal that carries the work's only accent colour stays in. Against a visible colour cast, `--white-point <x>,<y>,<w>,<h>` names a box that should be neutral; `--white-point none` measures colour as captured.
 
-4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `init --look <file.json>` ([passing a look](bible-format.md#passing-a-look)). Follow [the BIBLE.md reference](bible-format.md).
+4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `init --look <file.json>` ([passing a look](bible-format.md#passing-a-look)).
 
 5. Show the person the palette exactly as image models receive it. It calls no model.
 
