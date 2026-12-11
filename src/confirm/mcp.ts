@@ -16,6 +16,7 @@ import type { ClientCapabilities, ElicitRequestFormParams } from "@modelcontextp
 import { ConfirmationError } from "../approvals.ts";
 import { PlanChangedError } from "../planning.ts";
 import { LIMIT_KINDS } from "../settings.ts";
+import { packLabel } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
 import { describeRequest } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
@@ -162,6 +163,14 @@ function settingsFields(change: SettingsChange): FormProperties {
       description:
         "the tracked file contents (blob ids) a person has checked hold no live key, comma-separated",
       default: change.acknowledgeBlobs.join(", "),
+    };
+  if (change.extensions !== undefined)
+    properties["extensions"] = {
+      type: "string",
+      title: "extensions",
+      description:
+        "the extension packages to add, each with the version that resolves from the project, comma-separated; remove one to leave it out",
+      default: change.extensions.map(packLabel).join(", "),
     };
   return properties;
 }

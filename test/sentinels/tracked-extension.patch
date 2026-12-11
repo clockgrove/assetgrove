@@ -1,6 +1,6 @@
 Must fail: test/extensions.test.ts
 --- a/src/extensions/registry.ts
 +++ b/src/extensions/registry.ts
-@@ -410 +410 @@
+@@ -440 +440 @@
 -  if (trackedByAnyProject([entry, realEntry])) {
 +  if (false && trackedByAnyProject([entry, realEntry])) {
