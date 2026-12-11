@@ -8,7 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { planLookdev } from "../../src/model3d/lookdev/command.ts";
 import { defaultRoutePrices, renderPriceTable } from "../../src/prices.ts";
+import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
+import type { Routes } from "../../src/routes.ts";
+import type { TargetProfile } from "../../src/types.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
@@ -71,13 +75,17 @@ test("settings show and init list every default route's price with no settings f
   }
 });
 
-test("docs/settings.md lists the table renderPriceTable returns", () => {
-  const doc = readFileSync(
-    fileURLToPath(new URL("../../docs/settings.md", import.meta.url)),
-    "utf8",
-  );
+/** A markdown table's cells, without the padding and rule widths the formatter sets. */
+const cells = (table: string) =>
+  table
+    .trim()
+    .split("\n")
+    .map((row) => row.split("|").map((c) => c.trim().replace(/^-+$/, "-")));
+
+test("docs/prices.md lists the table renderPriceTable returns", () => {
+  const doc = readFileSync(fileURLToPath(new URL("../../docs/prices.md", import.meta.url)), "utf8");
   const [, rest = ""] = doc.replaceAll("\r\n", "\n").split("<!-- prices:start -->\n");
-  assert.equal((rest.split("\n<!-- prices:end -->")[0] ?? "").trim(), renderPriceTable());
+  assert.deepEqual(cells(rest.split("\n<!-- prices:end -->")[0] ?? ""), cells(renderPriceTable()));
 });
 
 test("a turnaround dry run forecasts the listed price of its default run", async () => {
@@ -100,4 +108,29 @@ test("a turnaround dry run forecasts the listed price of its default run", async
   assert.equal(dry["plan"].calls, listed?.callsPerRun);
   assert.ok(Math.abs(dry["plan"].estimateUsd - (listed?.runUsd ?? 0)) < 1e-9);
   assert.equal(dry["plan"].perCall[0].estimatedCostUsd, listed?.reservationUsd);
+});
+
+test("a look-dev plan forecasts each restyle at its route's listed reservation", () => {
+  const profile = {
+    format: "assetgrove-target-profile/1",
+    name: "lookdev-prices",
+    license: "MIT",
+    frames: { width: 32, height: 32 },
+    model3d: {
+      format: "glb",
+      budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+      units: "m",
+      groom: { sizePx: 256 },
+    },
+  } as unknown as TargetProfile;
+  const listed = defaultRoutePrices().filter((p) => p.route === "lookdev");
+  assert.ok(listed.length > 0);
+  for (const price of listed) {
+    const adapter = CORE_ADAPTERS.find((a) => a.id === price.provider);
+    const plan = planLookdev(profile, (adapter?.defaultRoutes ?? {}) as Routes);
+    const restyles = plan.calls.filter((c) => c.operation === "lookdev");
+    assert.ok(restyles.length > 0, price.provider);
+    for (const call of restyles)
+      assert.ok(Math.abs(call.estimatedCostUsd - price.reservationUsd) < 1e-6, price.provider);
+  }
 });

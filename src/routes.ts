@@ -20,6 +20,8 @@ import type { OutputGrant } from "./types.ts";
 
 export const IDENTITY_CAST_OPERATION = "identity-cast";
 export const LOOKDEV_OPERATION = "lookdev";
+/** The most references a look-dev restyle call sends beside its flat render. */
+export const LOOKDEV_REFERENCES = 3;
 export const LOOKDEV_LOCATE_OPERATION = "lookdev-locate";
 export const LOOKDEV_GROOM_OPERATION = "lookdev-groom";
 export const LOOKDEV_MARKINGS_OPERATION = "lookdev-markings";

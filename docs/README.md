@@ -13,6 +13,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [settings.md](settings.md): providers, routes, caps, limits, delegation and refused environment variables.
 - [keys.md](keys.md): keeping keys from the agent.
 - [models.md](models.md): default routes, local-only setup.
+- [prices.md](prices.md): each default route's list price, before any key.
 - [testing-hosts.md](testing-hosts.md): the MCP server checked per harness.
 
 ## Describe and steer what you make

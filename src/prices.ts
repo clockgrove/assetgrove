@@ -8,6 +8,9 @@ import { imagePricingForecastUsd } from "./image-output.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import {
   AUDIO_OPERATION,
+  imageCallEstimateUsd,
+  LOOKDEV_OPERATION,
+  LOOKDEV_REFERENCES,
   PRICES_LISTED_ON,
   roleOf,
   type Route,
@@ -35,7 +38,10 @@ export interface RoutePrice {
   size: string | null;
   /** The reference images `usd` assumes; null when the price does not depend on them. */
   references: number | null;
-  /** The reservation one call on the route makes: the worst case the estimates use, USD. */
+  /**
+   * The reservation one call on the route makes: the worst case the estimates use, at the images
+   * the operation's plan sends (the route's maximum unless the plan sends fewer), USD.
+   */
   reservationUsd: number;
   /** The date (YYYY-MM-DD) the prices were listed. */
   listedOn: string;
@@ -51,6 +57,14 @@ export interface RoutePrice {
  */
 const PRICED = (adapter: ProviderAdapter) =>
   adapter.id !== "scripted" && Object.keys(adapter.defaultRoutes ?? {}).length > 0;
+
+/**
+ * The images an operation's plan forecasts each of its calls at, where that is fewer than the
+ * route's maximum: a look-dev restyle sends its flat render and at most three references.
+ */
+const PLANNED_IMAGES: Readonly<Record<string, number>> = {
+  [LOOKDEV_OPERATION]: 1 + LOOKDEV_REFERENCES,
+};
 
 const usd = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -78,6 +92,8 @@ export function routePrice(operation: string, provider: string, route: Route): R
   if (listedOn === undefined)
     throw new Error(`no price date for the default route ${provider}:${operation}:${route.model}`);
   const pricing = route.imagePricing;
+  const planned = pricing === undefined ? undefined : PLANNED_IMAGES[operation];
+  const references = pricing === undefined ? null : Math.min(planned ?? 0, pricing.maxReferences);
   return {
     route: operation,
     provider,
@@ -88,15 +104,17 @@ export function routePrice(operation: string, provider: string, route: Route): R
         ? route.estimatedCostUsd
         : imagePricingForecastUsd(pricing, {
             promptBytes: 0,
-            references: 0,
+            references: references ?? 0,
             ...(size !== null && { size }),
             ...(quality !== null && { quality }),
           }),
     ),
     quality,
     size,
-    references: pricing === undefined ? null : 0,
-    reservationUsd: route.estimatedCostUsd,
+    references,
+    // What the operation's plan forecasts, and a call with as many images reserves at most.
+    reservationUsd:
+      planned === undefined ? route.estimatedCostUsd : usd(imageCallEstimateUsd(route, planned)),
     listedOn,
   };
 }
