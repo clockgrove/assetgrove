@@ -29,7 +29,7 @@ Every image path must resolve inside the project root. The prose's `Do's and Don
 
 ## Anchors and the swatch
 
-`assetgrove bible anchor add --bible BIBLE.md --image <file>[#xywh=…] --role positive|negative` copies the image (or region) under `anchors/` and lists it, with optional `--subject`, `--look`, `--view`, `--license`; repeating it changes nothing. `bible anchor remove --path <path>` unlists one and keeps the file. Neither changes `version`. `bible swatch --out <file.png>` writes the palette swatch models get.
+`assetgrove bible anchor add --bible BIBLE.md --image <file>[#xywh=…] --role positive|negative` copies the image (or region) under `anchors/` and lists it, with optional `--subject`, `--look`, `--view` and `--license`; repeating it changes nothing. `bible anchor remove --path <path>` unlists one, keeping the file. Neither changes `version`. Bad input exits 2 `invalid_input` naming `field`. `bible swatch --out <file.png>` writes the palette swatch models receive.
 
 ## Who reads what
 
@@ -38,7 +38,7 @@ Every image path must resolve inside the project root. The prose's `Do's and Don
   - a subject's references: positive anchors naming it (with a `look`, only for that look's specs), then its lock's turnaround and references; never negative anchors.
   - the palette, the perspective sample and its description;
   - style notes from every axis, the audience and each content limit.
-- **Style references** go with `stage` of a still, `generate-sheet`, `plan` and `apply`, after the request's own, up to the route's `styleReferences` count; never edits or turnarounds.
+- **Style references** go with `stage` of a still, `generate-sheet`, `plan` and `apply`, after the request's own, up to the route's `styleReferences` count; never with edits or turnarounds.
 - **A brief** adjusts only what `adjustable` lists; anything else is refused, naming the field.
 
 ## Passing a look
@@ -48,21 +48,19 @@ A tool passes a look as a JSON file to `init --look <file.json>` (MCP `init`'s `
 ```json
 {
   "tokens": {
-    "palette": { "ink": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.1, 0.1, 0.2] } } },
-    "valueRange": { "min": { "$type": "number", "$value": 0.1 }, "max": { "$type": "number", "$value": 0.95 } }
+    "palette": { "ink": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.1, 0.1, 0.2] } } }
   }
 }
 ```
 
-It may set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects`, `adjustable`, a palette colour's `role` and the tokens `light`, `rim`, `outline`, `fog` (`colour`, `density`) and `saturation` (`min`, `max`). Any other key is refused. Each key set replaces the preset's; the rest come from `--style-preset`; `adjustable.mood` defaults to `tone.moodRange`. Colours are literal sRGB `color` tokens; a `hex` matches the 8-bit-rounded components. Numbers are `number` tokens within 0..1, `min` ≤ `max`. A refused value exits 2 `invalid_input` naming `field`, writing nothing. `bible preview --look <file.json> --style-preset <id> [--world <name>]` prints that BIBLE.md, writing nothing; `--json` adds `fromLook` and `fromPreset`.
+It may also set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects`, `adjustable`, a palette colour's `role` and the tokens `light`, `rim`, `outline`, `fog` (`colour`, `density`) and `saturation` (`min`, `max`). Any other key is refused. Each key set replaces the preset's; the rest come from `--style-preset`; `adjustable.mood` defaults to `tone.moodRange`. Colours are literal sRGB `color` tokens; a `hex` matches the 8-bit-rounded components. Numbers are `number` tokens within 0..1, `min` ≤ `max`. A refused value exits 2 `invalid_input` naming `field` and writes nothing. Anchors come later (`bible anchor add`). `bible preview --look <file.json> --style-preset <id> [--world <name>]` prints that BIBLE.md, writing nothing; `--json` adds `fromLook` and `fromPreset`.
 
 ## Changing the bible
 
 1. Edit the front matter, or run `bible preset`, `bible anchor add` or `bible anchor remove`.
 2. Validate it: `assetgrove bible describe --bible BIBLE.md`. `warnings` names each non-`accent` palette colour whose HSV value or saturation leaves `valueRange` or `saturation`; it never fails.
 3. Change `version` when the look changes; `apply` refuses older plans.
-4. After changing an identity lock, run `identity-check --bible BIBLE.md --subject <name>` (paid).
-5. Refresh `styleReferences` when the look or an asset changes; drop one rejected or unlicensed.
-6. Give each new image a licence: `referenceLicense` or the anchor's `license`.
+4. After changing an identity lock, run `assetgrove identity-check --bible BIBLE.md --subject <name>` (paid).
+5. Refresh `styleReferences` when the look or a referenced asset changes; drop entries whose asset was rejected or licence ended.
 
 Run the target's own checks too.
