@@ -6,6 +6,7 @@
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -167,6 +168,26 @@ test("Gemini route: the composition reference comes after the subject references
     /Reference images, in order: character sheet, turnaround, composition reference, perspective sample, palette swatch\./,
   );
   assert.match(flat.prompt, /Composition reference: Keep this layout and these positions/);
+});
+
+const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+/** A request's pin: the sha256 of its JSON, each byte array replaced by its own hash. */
+const pin = (request: ImageRequest) =>
+  hash(
+    new TextEncoder().encode(
+      JSON.stringify(request, (_k, v) => (v instanceof Uint8Array ? `sha256:${hash(v)}` : v)),
+    ),
+  );
+
+test("without a composition reference the still request is byte-for-byte the base commit's (aa962fc) on both routes", async () => {
+  const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
+  assert.deepEqual(
+    [pin(await stillRequest(defaultRoutes, plain)), pin(await stillRequest(nb3, plain))],
+    [
+      "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
+      "02a3413dc06207b99552c1acb30241c94e67232d47aad12b91a1517bd91f15d5",
+    ],
+  );
 });
 
 /** Scripted landmark answers: the gate where the caller put it, the well far from it. */
