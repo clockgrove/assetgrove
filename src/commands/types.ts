@@ -84,6 +84,11 @@ export interface RunContext {
    * `notifications/progress` for a request that carries a progressToken).
    */
   progress?: (update: { progress: number; total: number; message: string }) => void;
+  /**
+   * Where a command's machine-readable events go while it runs (the CLI's `--json` writes each as
+   * one JSON line on stderr, stdout keeping its one result document); absent when no one reads them.
+   */
+  events?: (event: Record<string, unknown>) => void;
 }
 
 /** A refusal's code and message; a spend-limit refusal also names the limit and its numbers. */
