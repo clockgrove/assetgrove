@@ -58,8 +58,6 @@ const ALLOWED = [
   "AWS_CONFIG_FILE",
   "AWS_SHARED_CREDENTIALS_FILE",
   "AWS_ALLOW_HTTP",
-  // Set to true unless set, so cbor-x never loads its native addon (src/pure-cbor.ts).
-  "CBOR_NATIVE_ACCELERATION_DISABLED",
 ];
 
 /**

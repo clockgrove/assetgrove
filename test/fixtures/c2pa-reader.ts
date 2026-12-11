@@ -1,7 +1,9 @@
 /**
- * An independent C2PA reader for the tests: it shares no code with the writer (the CAI SDK and
- * `@auth0/cose`). exiftool (a separate JUMBF and CBOR implementation) extracts the manifest store
- * from the file; this file walks the JUMBF boxes, decodes CBOR with `cbor2`, and checks with
+ * An independent C2PA reader for the tests: it shares no code with the CAI SDK that writes the
+ * manifest; the writer's COSE_Sign1 (src/cose.ts) shares only the `cbor2` codec, and its bytes are
+ * pinned in test/release/content-credentials.test.ts. exiftool (a separate JUMBF and CBOR
+ * implementation) extracts the manifest store from the file; this file walks the JUMBF boxes,
+ * decodes CBOR with `cbor2`, and checks with
  * node:crypto that the COSE_Sign1 signature over the claim verifies with the leaf certificate of
  * its x5chain, that the chain verifies, that the claim's hashed URIs match their assertions, and
  * that the hard binding (`c2pa.hash.data`) matches the file's bytes.

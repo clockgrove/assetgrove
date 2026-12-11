@@ -2,8 +2,8 @@
  * C2PA content credentials (design section 6, assetgrove#251): a signed manifest in each PNG,
  * JPEG and WebP hand-off writes, beside the IPTC mark. The manifest is built, embedded and read
  * by the Content Authenticity Initiative's SDK (`@contentauth/c2pa-wasm`, c2pa-rs in
- * WebAssembly); its signer callback must return a whole COSE_Sign1, which `@auth0/cose` builds.
- * Assetgrove writes no JUMBF or COSE itself (docs/decisions.md).
+ * WebAssembly); its signer callback must return a whole COSE_Sign1, which `src/cose.ts` builds.
+ * Assetgrove writes no JUMBF itself (docs/decisions.md).
  *
  * The signer is the developer's certificate and key from the developer settings
  * (`contentCredentials`), or else a development certificate created once in the state directory.
@@ -17,12 +17,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as asn1js from "asn1js";
 import * as pkijs from "pkijs";
-import "./pure-cbor.ts";
-import type { Algorithms } from "@auth0/cose";
 import { initSync, WasmBuilder, WasmReader } from "@contentauth/c2pa-wasm";
 import type { DigitalSourceType } from "./metadata.ts";
 import { hasC2paChunk, modelText } from "./metadata.ts";
 import { SettingsError } from "./errors.ts";
+import type { CoseAlg } from "./cose.ts";
 
 /** The media types C2PA credentials are written into; `audio/mp4` is an AAC rendition (#553). */
 const SIGNABLE = new Set(["image/png", "image/jpeg", "image/webp", "audio/wav", "audio/mp4"]);
@@ -42,18 +41,7 @@ export function canCarryCredentials(mediaType: string): boolean {
   return SIGNABLE.has(mediaType);
 }
 
-type Alg = "es256" | "es384" | "ps256" | "ed25519";
-
-/** The COSE algorithm of each signing algorithm, from the COSE SDK's own table. */
-function coseAlg(algorithms: typeof Algorithms, alg: Alg): Algorithms {
-  const table: Record<Alg, Algorithms> = {
-    es256: algorithms.ES256,
-    es384: algorithms.ES384,
-    ps256: algorithms.PS256,
-    ed25519: algorithms.EdDSA,
-  };
-  return table[alg];
-}
+type Alg = CoseAlg;
 
 /** Which certificate signs, as recorded in provenance and results. */
 export interface SignerRecord {
@@ -374,32 +362,18 @@ const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes)
 
 /**
  * COSE_Sign1 with a detached payload and a `pad` header that fills the reserved space exactly. The
- * COSE SDK is imported here, on first use, so a process that signs nothing never loads it.
+ * COSE module is imported here, on first use, so a process that signs nothing never loads it.
  */
 export async function coseSign(
   signer: Pick<ContentSigner, "key" | "chain"> & { record: Pick<SignerRecord, "alg"> },
   claim: Uint8Array,
   size: number,
 ): Promise<Uint8Array> {
-  const { Algorithms, Headers, ProtectedHeaders, Sign1 } = await import("@auth0/cose");
-  const signed = await Sign1.sign(
-    new ProtectedHeaders([
-      [Headers.Algorithm, coseAlg(Algorithms, signer.record.alg)],
-      [Headers.X5Chain, signer.chain.length === 1 ? signer.chain[0]! : signer.chain],
-    ]),
-    undefined,
-    claim,
-    signer.key,
-  );
+  const { signDetached } = await import("./cose.ts");
   // The payload is detached (C2PA: the claim is the payload, carried beside the signature).
+  const signed = signDetached(signer.record.alg, signer.key, signer.chain, claim);
   const encode = (pad: number): Uint8Array =>
-    new Sign1(
-      // The protected header exactly as signed.
-      (signed as unknown as { encodedProtectedHeaders: Uint8Array }).encodedProtectedHeaders,
-      new Map([["pad", new Uint8Array(pad)]]) as unknown as Map<number, unknown>,
-      null as unknown as Uint8Array,
-      signed.signature,
-    ).encode();
+    signed.encode(new Map([["pad", new Uint8Array(pad)]]));
   let pad = 0;
   let out = encode(pad);
   for (let i = 0; i < 4 && out.length !== size; i++) {
