@@ -4,7 +4,7 @@
  * bible still refuses to send an image it marks; and the media file of each library asset a bible's
  * style reference marks local, so a command that sends that file by path is refused too.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseBible } from "./bible.ts";
 import { BIBLE_PATH } from "./init.ts";
@@ -51,8 +51,10 @@ export async function localAssetFiles(
  * does not parse marks nothing here; a command that loads it refuses it as before.
  */
 export async function markProjectBible(target?: string): Promise<void> {
-  const path = resolve(join(projectDir(target), BIBLE_PATH));
-  if (!existsSync(path)) return;
+  const found = resolve(join(projectDir(target), BIBLE_PATH));
+  if (!existsSync(found)) return;
+  // By its real path, as a --bible one is: on Windows the working directory keeps a junction's path.
+  const path = realpathSync(found);
   let data;
   try {
     data = parseBible(readFileSync(path, "utf8"), "style-bible", path).data;

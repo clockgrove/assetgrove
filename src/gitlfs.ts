@@ -138,12 +138,14 @@ export function lfsFilters(
   );
   // A git that is not installed cannot answer; any other failure to run is an error, never
   // "not a work tree". A git that exits before reading every path (outside a work tree it stops at
-  // once) closes its input early, so the write fails with EPIPE, at random under load for a short
-  // list: it ran, and its exit status is its answer.
+  // once) closes its input early, so the write fails with EPIPE (EOF on Windows), at random under
+  // load for a short list: it ran, and its exit status is its answer.
   const error = result.error as NodeJS.ErrnoException | undefined;
   if (error?.code === "ENOENT") return undefined;
   const exited =
-    error?.code === "EPIPE" && typeof result.status === "number" && result.status !== 0;
+    (error?.code === "EPIPE" || error?.code === "EOF") &&
+    typeof result.status === "number" &&
+    result.status !== 0;
   if (error && !exited) throw new Error(`could not run git check-attr: ${error.message}`);
   if (result.status !== 0) return undefined;
   // Each answer is path, attribute, value; they come back in the order asked.
