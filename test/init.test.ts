@@ -40,6 +40,7 @@ interface Result {
 
 /** The parsed --json output. */
 interface InitJson {
+  defaults: Record<string, string>;
   files: Array<{ path: string; role: string; status: string }>;
   steps: Array<{ id: string; status: string; tool?: string; detail: string }>;
   providers: unknown;
@@ -164,6 +165,23 @@ test("a second run changes nothing and reports done", async () => {
   assert.ok(second.json.files.length > 0);
   assert.ok(second.json.files.every((f: { status: string }) => f.status === "unchanged"));
   assert.equal(second.json.steps.find((s) => s.id === "files")!.status, "done");
+  assert.deepEqual(await snapshot(dir), before);
+});
+
+test("init with only --directory fills and lists its defaults, and naming them writes the same files", async () => {
+  const dir = tempDir();
+  const first = await cli(["init", "--directory", dir, "--json"]);
+  assert.equal(first.code, 0, first.stderr);
+  assert.deepEqual(first.json.defaults, {
+    profilePreset: "sprite-32",
+    stylePreset: "cozy-storybook",
+    world: basename(dir),
+  });
+  const before = await snapshot(dir);
+  const second = await cli(initArgs(dir, basename(dir)));
+  assert.equal(second.code, 0, second.stderr);
+  assert.deepEqual(second.json.defaults, {});
+  assert.ok(second.json.files.every((f) => f.status === "unchanged"));
   assert.deepEqual(await snapshot(dir), before);
 });
 

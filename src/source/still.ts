@@ -13,7 +13,7 @@ import { embedDigitalSourceType, metadataStep } from "../metadata.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { alphaThreshold } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
-import type { Point } from "../types.ts";
+import type { Point, TargetProfile } from "../types.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
 
 /** The file's pixels, by the decoder its own signature names. */
@@ -33,8 +33,10 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const name = basename(input.path);
   const mediaType = sniffMediaType(bytes);
   const image = await decodeStill(bytes, mediaType, name);
-  const width = spec.frames?.width ?? profile.frames.width;
-  const height = spec.frames?.height ?? profile.frames.height;
+  // A profile with no frame size (the painted preset) takes a still at its own size.
+  const sized = profile.frames as Partial<TargetProfile["frames"]> | undefined;
+  const width = spec.frames?.width ?? sized?.width ?? image.width;
+  const height = spec.frames?.height ?? sized?.height ?? image.height;
   const stated = spec.frames?.width !== undefined || spec.frames?.height !== undefined;
   if (image.width !== width || image.height !== height)
     throw new InputError(
@@ -43,7 +45,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const bounds = stripBounds(image, { width, height }, 1, alphaThreshold(profile.style));
   if (!bounds) throw new InputError(`${input.path} has no visible pixel`);
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
+  const durationMs = spec.frames?.durationMs ?? sized?.durationMs;
   return {
     bytes: embedDigitalSourceType(encodePng(image), "image/png", input.digitalSourceType),
     mediaType: "image/png",

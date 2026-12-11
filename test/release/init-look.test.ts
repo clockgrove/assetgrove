@@ -19,7 +19,7 @@ const colour = (components: number[], colorSpace = "srgb") => ({
   $value: { colorSpace, components },
 });
 
-async function init(look: unknown, stylePreset = "cozy-storybook") {
+async function init(look: unknown, stylePreset: string | null = "cozy-storybook") {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-look-")));
   temporary.push(dir);
   git(dir, ["init", "-q"]);
@@ -32,8 +32,7 @@ async function init(look: unknown, stylePreset = "cozy-storybook") {
       dir,
       "--profile-preset",
       "sprite-32",
-      "--style-preset",
-      stylePreset,
+      ...(stylePreset === null ? [] : ["--style-preset", stylePreset]),
       "--world",
       "Synthetic world",
       "--look",
@@ -70,6 +69,21 @@ test("a look sets the bible's values, the rest comes from the preset, and bible 
   assert.deepEqual(Object.keys(front.tokens.palette), ["ink", "sky"]);
   assert.equal(front.perspectiveDescription, "top-down, straight on");
   assert.equal(front.subjects.fox.description, "a small red fox");
+});
+
+test("a look with no --style-preset wins over the default preset, which fills the rest", async () => {
+  const { dir, result, json } = await init({ axes: { rendering: "pixel" } }, null);
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(json.defaults, { stylePreset: "cozy-storybook" });
+  const front = parse(
+    (await readFile(join(dir, ".assetgrove", "art-direction", "BIBLE.md"), "utf8")).split(
+      "---\n",
+    )[1]!,
+  );
+  const base = BIBLE_PRESETS["cozy-storybook"]!;
+  assert.equal(front.axes.rendering, "pixel");
+  assert.deepEqual(front.axes.outline, base.axes.outline);
+  assert.deepEqual(front.tone, base.tone);
 });
 
 const number = (value: number) => ({ $type: "number", $value: value });
