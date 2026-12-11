@@ -100,7 +100,7 @@ model it was measured on and stays advisory on any other (docs/decisions.md).
 Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
 exits 5 qa_found_nothing when no candidate passes.
 The photos are read where they are and go only to the turnaround route's provider; the records
-name each by a label, sha256 and media type, never its path.
+name each by a label, sha256, media type and region when one is given, never its path.
 --dry-run prints the planned calls, the cost forecast and the spend left under the daily and
 work-item limits, writes nothing and needs no key.
 A person then picks one candidate with pick --run (no --target), which writes its views beside
@@ -112,7 +112,8 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       photo: {
         type: "array",
         items: { type: "string" },
-        description: "a photo of the subject; repeat for each photo",
+        description:
+          "a photo of the subject; repeat for each photo; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
         placeholder: "<file>",
       },
       bible: {

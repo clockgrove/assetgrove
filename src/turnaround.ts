@@ -19,6 +19,7 @@ import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
 import type { DecisionQuestion, GenerationProvider } from "./gateway/provider.ts";
+import { readSourceImage, sourceRecord } from "./image/region.ts";
 import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import type { ReferenceView } from "./model3d/views.ts";
@@ -82,7 +83,7 @@ export interface TurnaroundRecord {
   runId: string;
   subject: string;
   bible: { path: string; sha256: string };
-  photos: { label: string; sha256: string; mediaType: string }[];
+  photos: { label: string; sha256: string; mediaType: string; region?: string }[];
   /** The sheet's grid: the subject's declared proportions shape its cells. */
   layout: TurnaroundLayout;
   candidates: TurnaroundCandidate[];
@@ -398,13 +399,9 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
   if (paths.length === 0) throw new InputError("a turnaround needs at least one photo");
   const photos: LoadedReference[] = [];
   for (const [i, path] of paths.entries()) {
-    const full = resolve(path);
-    let bytes: Uint8Array;
-    try {
-      bytes = new Uint8Array(await readFile(full));
-    } catch (error) {
-      throw new InputError(`cannot read the photo ${full}`, { cause: error });
-    }
+    const image = await readSourceImage(path, "--photo");
+    const { bytes } = image;
+    const full = resolve(image.path);
     const problem = referenceImageProblem(bytes);
     if (problem !== undefined) throw new InputError(`the photo ${full} ${problem}`);
     // The contact sheet shows every photo, and only PNG and JPEG decode here: refuse any
@@ -420,9 +417,10 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
     photos.push({
       role: "photo",
       path: `photo ${i + 1}`,
-      mediaType: sniffMediaType(bytes),
+      mediaType: image.mediaType,
       bytes,
       sha256: sha256(bytes),
+      ...(image.region && { region: image.region }),
     });
   }
   return photos;
@@ -673,7 +671,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     runId: basename(runDir),
     subject,
     bible: { path: resolve(options.biblePath), sha256: options.bibleSha256 },
-    photos: photos.map((p) => ({ label: p.path, sha256: p.sha256, mediaType: p.mediaType })),
+    photos: photos.map((p) => ({ label: p.path, ...sourceRecord(p) })),
     layout,
     candidates: results,
     filtering: [...filtering.values()],
