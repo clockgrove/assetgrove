@@ -1,0 +1,171 @@
+/**
+ * A caller's look for `init`: the parts of a style bible a JSON file may set. Assetgrove only
+ * validates the values and merges them over a preset; no model is called.
+ */
+import { readFile } from "node:fs/promises";
+import { validateBible, type ArtBible } from "./bible.ts";
+import { InputError } from "./errors.ts";
+
+/** A refused look value; `field` is its dotted path in the look file. */
+export class LookError extends InputError {
+  readonly field: string;
+
+  constructor(field: string, problem: string) {
+    super(`${field}: ${problem}`);
+    this.name = "LookError";
+    this.field = field;
+  }
+}
+
+type Obj = Record<string, unknown>;
+
+const RENDERING = ["painterly", "naturalistic", "flat-cartoon", "pixel", "stylised-3d"];
+const SHADING = ["soft", "cel-2-3-tone", "flat"];
+const WEIGHT = ["none", "thin", "bold"];
+const AUDIENCE = ["young-kids", "all-ages", "teen", "mature"];
+const TEXT_AXES = ["realism", "proportions", "detailDensity", "texture", "lightingKey"];
+
+export async function readLook(path: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(path, "utf8"));
+  } catch (error) {
+    throw new LookError("look", `cannot read ${path} as JSON: ${(error as Error).message}`);
+  }
+}
+
+function obj(value: unknown, field: string, allowed: readonly string[]): Obj {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new LookError(field, "must be an object");
+  for (const key of Object.keys(value))
+    if (!allowed.includes(key))
+      throw new LookError(
+        field === "look" ? key : `${field}.${key}`,
+        `unknown key; use ${allowed.join(", ")}`,
+      );
+  return value as Obj;
+}
+
+function text(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.trim() === "")
+    throw new LookError(field, "must be a non-empty string");
+  return value;
+}
+
+function oneOf(value: unknown, field: string, values: readonly string[]): string {
+  if (typeof value !== "string" || !values.includes(value))
+    throw new LookError(field, `must be one of ${values.join(", ")}`);
+  return value;
+}
+
+function texts(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.length === 0)
+    throw new LookError(field, "must be a non-empty array of strings");
+  return value.map((entry, i) => text(entry, `${field}[${i}]`));
+}
+
+function unit(value: unknown, field: string): number {
+  if (typeof value !== "number" || !(value >= 0 && value <= 1))
+    throw new LookError(field, "must be a number from 0 to 1");
+  return value;
+}
+
+function colour(value: unknown, field: string, inherited: unknown): void {
+  const token = obj(value, field, ["$type", "$value", "$description"]);
+  if ((token["$type"] ?? inherited) !== "color")
+    throw new LookError(field, '$type must be "color"');
+  const v = obj(token["$value"], `${field}.$value`, ["colorSpace", "components", "alpha", "hex"]);
+  if (v["colorSpace"] !== "srgb") throw new LookError(field, 'colorSpace must be "srgb"');
+  const parts = v["components"];
+  if (!Array.isArray(parts) || parts.length !== 3)
+    throw new LookError(field, "components must be three numbers from 0 to 1");
+  parts.forEach((part) => unit(part, field));
+  if (v["alpha"] !== undefined) unit(v["alpha"], field);
+  if (v["hex"] !== undefined && !(typeof v["hex"] === "string" && /^#[\da-f]{6}$/i.test(v["hex"])))
+    throw new LookError(field, "hex must be a six-digit hex colour");
+}
+
+function palette(value: unknown): void {
+  const group = obj(value, "tokens.palette", Object.keys((value as Obj) ?? {}));
+  if (group["$type"] !== undefined && group["$type"] !== "color")
+    throw new LookError("tokens.palette", '$type must be "color"');
+  const names = Object.keys(group).filter((name) => !name.startsWith("$"));
+  if (names.length === 0) throw new LookError("tokens.palette", "must hold at least one colour");
+  for (const name of names) {
+    if (/[.{}]/.test(name))
+      throw new LookError(`tokens.palette.${name}`, "name may not contain . { or }");
+    colour(group[name], `tokens.palette.${name}`, group["$type"]);
+  }
+}
+
+/** Validates `look` and returns `base` with it merged in; `base` is not changed. */
+export function applyLook(base: ArtBible, look: unknown): ArtBible {
+  const top = obj(look, "look", [
+    "axes",
+    "tone",
+    "tokens",
+    "perspectiveDescription",
+    "subjects",
+    "adjustable",
+  ]);
+  const merged = structuredClone(base);
+  if (top["axes"] !== undefined) {
+    const axes = obj(top["axes"], "axes", ["rendering", "outline", "shading", ...TEXT_AXES]);
+    const target = merged.axes as unknown as Obj;
+    for (const [key, value] of Object.entries(axes)) {
+      if (key === "rendering") target[key] = oneOf(value, "axes.rendering", RENDERING);
+      else if (key === "shading") target[key] = oneOf(value, "axes.shading", SHADING);
+      else if (key === "outline") {
+        const outline = obj(value, "axes.outline", ["weight", "colour"]);
+        if (outline["weight"] !== undefined)
+          merged.axes.outline.weight = oneOf(
+            outline["weight"],
+            "axes.outline.weight",
+            WEIGHT,
+          ) as never;
+        if (outline["colour"] !== undefined) {
+          const reference = text(outline["colour"], "axes.outline.colour");
+          if (!/^\{[^{}]+\}$/.test(reference))
+            throw new LookError("axes.outline.colour", "must be a token reference like {outline}");
+          merged.axes.outline.colour = reference;
+        }
+      } else target[key] = text(value, `axes.${key}`);
+    }
+  }
+  if (top["tone"] !== undefined) {
+    const tone = obj(top["tone"], "tone", ["audience", "moodRange", "contentLimits"]);
+    if (tone["audience"] !== undefined)
+      merged.tone.audience = oneOf(tone["audience"], "tone.audience", AUDIENCE) as never;
+    if (tone["moodRange"] !== undefined)
+      merged.tone.moodRange = texts(tone["moodRange"], "tone.moodRange");
+    if (tone["contentLimits"] !== undefined)
+      merged.tone.contentLimits = texts(tone["contentLimits"], "tone.contentLimits");
+  }
+  if (top["tokens"] !== undefined) {
+    const tokens = obj(top["tokens"], "tokens", ["palette"]);
+    if (tokens["palette"] !== undefined) {
+      palette(tokens["palette"]);
+      merged.tokens["palette"] = structuredClone(tokens["palette"]);
+    }
+  }
+  if (top["perspectiveDescription"] !== undefined)
+    merged.perspectiveDescription = text(top["perspectiveDescription"], "perspectiveDescription");
+  if (top["subjects"] !== undefined) {
+    const subjects = obj(top["subjects"], "subjects", Object.keys((top["subjects"] as Obj) ?? {}));
+    merged.subjects = structuredClone(subjects) as NonNullable<ArtBible["subjects"]>;
+  }
+  if (top["adjustable"] !== undefined) {
+    const adjustable = obj(
+      top["adjustable"],
+      "adjustable",
+      Object.keys((top["adjustable"] as Obj) ?? {}),
+    );
+    texts(adjustable["mood"], "adjustable.mood");
+    merged.adjustable = structuredClone(adjustable) as ArtBible["adjustable"];
+  } else if ((top["tone"] as Obj | undefined)?.["moodRange"] !== undefined)
+    merged.adjustable = { ...merged.adjustable, mood: [...merged.tone.moodRange] };
+  for (const mood of merged.adjustable.mood)
+    if (!merged.tone.moodRange.includes(mood))
+      throw new LookError("adjustable.mood", `${mood} is outside tone.moodRange`);
+  validateBible(merged);
+  return merged;
+}

@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, BIBLE_PRESETS, serializeBible } from "./bible.ts";
+import { applyLook, readLook } from "./bible-look.ts";
 import { routeDataFlows, type RouteDataFlow } from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
@@ -88,6 +89,8 @@ export interface InitOptions {
   harness?: string;
   providers?: string[];
   overwrite?: boolean;
+  /** A JSON file with the bible's look; what it leaves out comes from the style preset. */
+  look?: string;
 }
 
 export type FileRole =
@@ -246,9 +249,10 @@ async function desiredFiles(directory: string, options: InitOptions): Promise<De
     );
   if (!options.world.trim()) throw new InputError("world must be a non-empty string");
   const prose = bibleProse(options.world);
-  const data = structuredClone(style);
+  let data = structuredClone(style);
   data.world = options.world;
   data.referenceLicense = "NOASSERTION";
+  if (options.look !== undefined) data = applyLook(data, await readLook(options.look));
   const biblePath = join(directory, BIBLE_PATH);
   const template = await readFile(
     new URL("../skills/art-direction/default.md", import.meta.url),
