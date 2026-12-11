@@ -262,6 +262,29 @@ test("footprint drift: a walk that slides over the cycle fails each slid frame a
   assert.match(single[0]!.reason, /^frame 7: .* 9 px from frame 3's/);
 });
 
+test("footprint drift: a front-view walk whose planted foot alternates sides passes", () => {
+  // Two feet 32 px apart under a body; the planted foot is on the ground line and the other is
+  // lifted 2 px. Frames 1-4 plant the left foot, frames 5-8 the right: the lowest foot alone
+  // jumps 32 px between a frame and its phase one stride later, both feet together barely move.
+  const frames = Array.from({ length: 8 }, (_, k) => {
+    const r = createRaster(160, 80);
+    const paint = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) setPixel(r, x, y, [90, 80, 70, 255]);
+    };
+    paint(50, 30, 109, 60);
+    const [down, up] = k < 4 ? [60, 92] : [92, 60];
+    paint(down, 61, down + 7, 70);
+    paint(up, 61, up + 7, 68);
+    return r;
+  });
+  const r = checkAnimation(
+    { frames, frame: { width: 160, height: 80 }, anchor: { x: 80, y: 70 }, family: "walk" },
+    { template: templateFor("walk", templatesFor()), thresholds: thresholdsFor(), threshold: 128 },
+  );
+  assert.deepEqual(footFails(r), []);
+});
+
 /**
  * An asymmetric hop like Bram's crouch-hop (#38): the paw crouches at one x early in the cycle
  * and lands at another x late, 9 frames, so the cycle does not split into two like halves.
@@ -434,13 +457,14 @@ const quadFails = (input: ReturnType<typeof quadrupedWalk>, profile = {}, gait?:
     ),
   );
 
-test("gait: a four-legged walk fails the two-stride rule and passes under gait quadruped", () => {
+test("gait: a four-legged walk is held to the quadruped rule once a gait declares it", () => {
   const walk = quadrupedWalk(8);
-  // No gait declared: today's two-legged rule, which a four-legged walk fails (#45).
-  assert.deepEqual(
-    quadFails(walk).map((x) => x.frames),
-    [[5], [6], [7], [8]],
-  );
+  const footRule = (r: ReturnType<typeof animationQa>) =>
+    r.reasons.find((x) => x.check === "footprint-drift")!.reason;
+  // No gait declared: the walk template's own two-stride rule (#45).
+  const own = animationQa({ ...walk, family: "walk" }, {}, style("flat"));
+  assert.equal(own.gait, undefined);
+  assert.match(footRule(own), /one stride/);
   // The profile declares the gait: the walk template's quadruped rule applies and it passes.
   const profile = { animation: { gait: "quadruped" } };
   const r = animationQa({ ...walk, family: "walk" }, profile, style("flat"));
@@ -451,7 +475,9 @@ test("gait: a four-legged walk fails the two-stride rule and passes under gait q
     /within 11 px of the loop's mean footprint centre .* \(gait quadruped; footprint over the bottom 30% of the figure\)$/,
   );
   // The asset spec's gait wins over the profile's.
-  assert.equal(quadFails(walk, profile, "biped").length, 4);
+  const spec = animationQa({ ...walk, family: "walk", gait: "biped" }, profile, style("flat"));
+  assert.equal(spec.gait, "biped");
+  assert.match(footRule(spec), /one stride/);
   assert.deepEqual(quadFails(walk, {}, "quadruped"), []);
 });
 
@@ -468,11 +494,10 @@ test("gait: a four-legged walk whose legs slide in one frame fails that frame", 
 });
 
 test("gait: a gait the template does not list keeps the template's own rule and says so", () => {
-  const bad = quadFails(quadrupedWalk(8), {}, "biped");
-  assert.equal(bad.length, 4);
+  const r = animationQa({ ...quadrupedWalk(8), family: "walk", gait: "biped" }, {}, style("flat"));
   assert.match(
-    bad[0]!.reason,
-    /\(the walk template has no rule for gait biped, so its own applies\)$/,
+    r.reasons.find((x) => x.check === "footprint-drift")!.reason,
+    /the walk template has no rule for gait biped, so its own applies/,
   );
   // A template without gait rules (idle) is unaffected by the gait and does not mention it.
   const idle = animationQa(
