@@ -11,6 +11,7 @@ import type { DecisionQuestion } from "./gateway/provider.ts";
 import { decodeImage, encodeModelPng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { loadReference, sha256 } from "./request.ts";
+import type { FramesTrait } from "./frames.ts";
 import { LANDMARK_OPERATION } from "./routes.ts";
 import type { AssetSpec, Composition, Landmark, LoadedReference, Reason, Size } from "./types.ts";
 
@@ -38,7 +39,8 @@ export interface LandmarkResult {
 }
 
 /**
- * The spec's composition, checked: only a still takes one, its image lies inside the project and is
+ * The spec's composition, checked (the loop has refused one on a kind that is not single-frame,
+ * requireComposable): its image lies inside the project and is
  * a decodable image, and every landmark lies inside it with a unique name. Undefined without one.
  */
 export async function loadComposition(
@@ -47,7 +49,6 @@ export async function loadComposition(
 ): Promise<LoadedComposition | undefined> {
   const composition = spec.composition;
   if (composition === undefined) return undefined;
-  requireComposable(spec);
   uniqueNames(composition);
   requireInsideProject([composition.image], specDir, "the spec's composition.image");
   const reference = await loadReference(composition.image, "composition reference", specDir);
@@ -68,9 +69,12 @@ export async function loadComposition(
   return { reference, size, landmarks: composition.landmarks };
 }
 
-/** Refuses a composition on any kind but `still` (#916: edits are out of scope). */
-export function requireComposable(spec: AssetSpec): void {
-  if (spec.composition !== undefined && spec.kind !== "still")
+/**
+ * Refuses a composition on any kind but a single-frame one, the still (#916: edits are out of
+ * scope). It asks the kind's `frames` trait, never its name.
+ */
+export function requireComposable(spec: AssetSpec, frames: FramesTrait | undefined): void {
+  if (spec.composition !== undefined && frames !== "single")
     throw new InputError(
       `a composition reference applies to a still; a ${spec.kind} spec takes none`,
     );

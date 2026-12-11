@@ -486,7 +486,7 @@ export const spriteStripGenerator: Generator = {
   operations: { edit: "edit", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
   planCandidate(spec, profile, routes) {
     const grid = frameGrid(spec, profile, 1);
-    requireComposable(spec);
+    requireComposable(spec, "strip");
     requireAnimationFamily(spec);
     requireKeyPose(spec);
     thresholdsFor(profile);

@@ -154,7 +154,7 @@ export function planStage(options: {
   // Before any paid call: the paths the hand-off will write for this spec can be written.
   checkLayout(options.profile, options.spec);
   validateKindSpec(generator, options.spec);
-  requireComposable(options.spec);
+  requireComposable(options.spec, generator.frames);
   validateKindProfile(generator, options.profile);
   const perCandidate = generator.planCandidate(options.spec, options.profile, options.routes);
   const perRequest =
