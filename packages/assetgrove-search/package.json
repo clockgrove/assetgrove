@@ -20,7 +20,37 @@
   },
   "assetgrove": {
     "api": 3,
-    "entry": "./dist/extension.js"
+    "entry": "./dist/extension.js",
+    "downloads": [
+      {
+        "path": "siglip2-base/config.json",
+        "bytes": 435
+      },
+      {
+        "path": "siglip2-base/preprocessor_config.json",
+        "bytes": 394
+      },
+      {
+        "path": "siglip2-base/special_tokens_map.json",
+        "bytes": 636
+      },
+      {
+        "path": "siglip2-base/tokenizer.json",
+        "bytes": 34363039
+      },
+      {
+        "path": "siglip2-base/tokenizer_config.json",
+        "bytes": 47240
+      },
+      {
+        "path": "siglip2-base/onnx/vision_model.onnx",
+        "bytes": 371807752
+      },
+      {
+        "path": "siglip2-base/onnx/text_model_int8.onnx",
+        "bytes": 283438275
+      }
+    ]
   },
   "files": [
     "dist",
