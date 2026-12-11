@@ -144,6 +144,10 @@ Among core adapters, `settle` is `reported` for the gateway, Tripo, Stability an
 
 **A settle above the ceiling holds.** A call that costs more than its route's estimate settles at its cost and appends a spend hold with `reason: "settle-above-ceiling"`. The same applies when reconcile finds the higher cost later. A failed call keeps its reservation, unless its provider looks up a cost of zero.
 
+### Default route prices
+
+`init` and `settings show` list each default route's price (`prices`) with no settings file or key: [prices.md](prices.md).
+
 ## Roles and routes
 
 | Role                          | Operations                                                                                                                                                                                                                                                                                                                 | Capability          |

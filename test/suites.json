@@ -275,6 +275,7 @@
   { "file": "test/release/rig.test.ts", "suite": "release" },
   { "file": "test/release/route-fields.test.ts", "suite": "release" },
   { "file": "test/release/route-options.test.ts", "suite": "release" },
+  { "file": "test/release/route-prices.test.ts", "suite": "release" },
   { "file": "test/release/routes.test.ts", "suite": "release" },
   { "file": "test/release/scripted-decide.test.ts", "suite": "release" },
   { "file": "test/release/search-reader.test.ts", "suite": "release" },

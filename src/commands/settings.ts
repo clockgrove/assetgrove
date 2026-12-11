@@ -4,6 +4,7 @@ import { describeRequest } from "../confirm/prompt.ts";
 import { envUses, refusedVariables } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { checkLimit } from "../limits.ts";
+import { defaultRoutePrices } from "../prices.ts";
 import { createProviders } from "../providers/adapter.ts";
 import type { ConfiguredProvider } from "../providers/adapter.ts";
 import { LIMIT_KINDS } from "../settings.ts";
@@ -65,7 +66,9 @@ export const settingsCommand = defineCommand<SettingsArgs>({
   details: `Actions (the settings tool takes the action as its action argument):
   path   the settings file and whether it exists, the config and state directories
   show   the settings with every default filled; per provider the key variable's name and
-         whether it is set, never a key; per listed pack its settings with the pack's defaults
+         whether it is set, never a key; per listed pack its settings with the pack's defaults;
+         prices lists each default route's price (unit, list price, reservation, date), read
+         from core's route table, without a key
   check  per provider: key present, limit declared and verified against the provider's reading,
          where a call's cost comes from (settle: reported or declared), whether it can be looked
          up later (reconcile: lookup or unavailable); and the environment variables refused (when
@@ -127,7 +130,11 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         promptPolicy: s.promptPolicy,
         confirmedBy: s.confirmedBy,
       };
-      return { exitCode: 0, fields: { settings }, human: JSON.stringify(settings, null, 2) };
+      const fields = {
+        settings,
+        prices: defaultRoutePrices(),
+      };
+      return { exitCode: 0, fields, human: JSON.stringify(fields, null, 2) };
     }
     // A refused environment could redirect the key a reading sends, so nothing is read.
     const refused = refusedVariables(s.environment.allow, ctx.env, envUses(s));

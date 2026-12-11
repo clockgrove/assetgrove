@@ -20,6 +20,7 @@ import { adapterKeyEnv, HARNESSES, keyRecipe, type Harness } from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
+import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
 import { suggestRoles, type SuggestedRole } from "./providers/set.ts";
 import type { Settings } from "./settings.ts";
 import type { TargetProfile } from "./types.ts";
@@ -172,6 +173,8 @@ export interface InitResult {
   bibleQuestions: BibleQuestion[];
   audioQuestions: AudioQuestion[];
   providers: RouteDataFlow[];
+  /** Each default route's list price, read from core's route table with no key. */
+  prices: RoutePrice[];
   files: InitFile[];
 }
 
@@ -563,7 +566,7 @@ export async function initProject(
       id: "notice.retention",
       status: "notice",
       detail:
-        "Providers may retain what they receive, including prompts and reference images. providers lists each route's host, upstream vendor and the terms recorded for it.",
+        "Providers may retain what they receive, including prompts and reference images. providers lists each route's host, upstream vendor and the terms recorded for it. prices lists each default route's price per unit.",
     },
   ];
   return {
@@ -577,6 +580,7 @@ export async function initProject(
       adapters,
       ...(context.extensions && { operations: context.extensions.operations }),
     }),
+    prices: defaultRoutePrices(),
     files,
   };
 }
