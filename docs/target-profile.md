@@ -242,7 +242,7 @@ The result's `handoff` lists the presets that ran. `atlas check` compares an `at
 
 `spend.dailyLimitUsd`, `spend.workItemLimitUsd` and `spend.projectLimitUsd` only lower spending, never raising a settings cap ([settings.md](settings.md#caps-and-ledger)) or the run's `capUsd`. A paid call or run crossing one exits 3 `cap_refused` before calling, naming the limit with least left in `error.limit`: `name` (`daily`, `work-item` or `project`), `workItem`, `target`, `limitUsd`, `spentUsd`, `requestedUsd`, `ledger`. `--dry-run` reports what is left in `spend.limits` and `withinLimits`. Free calls never count.
 
-`spend.projectLimitUsd` caps the ledger's total for the profile's target, its file's real path, which each paid call under it records (`card`, `library`, `identity-check`, `search`, `find` take none). While set, every `cap_refused` carries `error.project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, forecasting the refused request. `spend status --profile <profile.json>` shows that total against the limit; its `--json` `project` is that object (`forecastUsd` 0), else `null`.
+`spend.projectLimitUsd` caps the ledger's total for the profile's target, its file's real path, which each paid call under it records (`card`, `library`, `identity-check`, `search`, `find` take none). `vary` and `request-change` read it from that file when they spend, not from `run.json`. While set, every `cap_refused` carries `error.project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, forecasting the refused request. `spend status --profile <profile.json>` shows that total against the limit; its `--json` `project` is that object (`forecastUsd` 0), else `null`.
 
 ## Relightable materials
 

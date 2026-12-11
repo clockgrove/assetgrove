@@ -1064,8 +1064,10 @@ test("request-change spends under the target its source run.json keeps, so the p
   const file = join(p.runs, "r1", "run.json");
   const target = join(p.dir, "profile.json");
   const run = JSON.parse(await readFile(file, "utf8"));
-  run.profile.spend = { projectLimitUsd: 0.01 };
   await writeFile(file, JSON.stringify({ ...run, target }));
+  // The limit is set in the profile's file after the run was staged: the file's limit applies.
+  const profile = { format: "assetgrove-target-profile/1", ...run.profile };
+  await writeFile(target, JSON.stringify({ ...profile, spend: { projectLimitUsd: 0.01 } }));
   const args = {
     address: p.card,
     region: ["0,0,10,10 : redder"],

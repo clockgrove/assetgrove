@@ -52,7 +52,7 @@ import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
 import { AssetIdError, writeAtomic } from "../library/write.ts";
-import { planStage, readRun, stage, writeRun } from "../loop.ts";
+import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
@@ -745,7 +745,7 @@ version is appended with answers naming the requests. The run that made the asse
     const runId = basename(dir);
     const recorded = await recordRequests(args, ctx, prepared, runId);
     const answers = recorded.annotations.map((a) => a.id);
-    const budget = new Budget(capUsd, ledgerFor(ledger, providers, source.profile));
+    const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(source)));
     const errors: string[] = [];
     const staged: StagedCandidate[] = [];
     const rows: CompareRow[] = [];
