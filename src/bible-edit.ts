@@ -107,7 +107,7 @@ function edit(
   const { front, prose } = splitFrontMatter(source);
   const doc = parseDocument(front);
   change(doc);
-  const text = `---\n${doc.toString()}---\n${prose}`;
+  const text = `---\n${doc.toString({ lineWidth: 0 })}---\n${prose}`;
   try {
     const parsed = parseBible(text, "style-bible", document.path);
     requireInsideProject(
