@@ -18,7 +18,7 @@ import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
 import type { Route } from "../routes.ts";
-import { chooseStyleReferences, fileHashes } from "../style-references.ts";
+import { chooseStyleReferences, fileHashes, stillSends } from "../style-references.ts";
 import { dryRunOutcome, formatPlan, formatRun, formatStyleReferences, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext, WorkPlan } from "./types.ts";
@@ -115,6 +115,7 @@ async function prepare(args: StageArgs, ctx: RunContext) {
   const work: WorkPlan = await buildWorkPlan(stageCommand, args, {
     near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
+    sends: stillSends({ spec, bible, jobs, operations, choice }),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile"],
     // The effective loudness block (the profile's, else the developer settings') sets the master's

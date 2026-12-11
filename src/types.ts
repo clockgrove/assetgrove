@@ -1,4 +1,5 @@
 /** Core data types. Everything game-specific reaches Assetgrove as one of these, as data. */
+import type { LocalImage } from "./local-use.ts";
 import type { DigitalSourceType } from "./metadata.ts";
 import type { MaterialProfile } from "./material/profile.ts";
 import type { TransformStep } from "./transform/types.ts";
@@ -124,6 +125,8 @@ export interface StyleReferenceEntry {
   kind?: string;
   /** A declared look; the entry is then sent only for that look. */
   look?: string;
+  /** `local`: its image may be read and measured, never sent to a provider (#939). */
+  use?: "local";
 }
 
 /** A style reference of a bible: the game's approved art that steers generation. */
@@ -136,6 +139,8 @@ export interface StyleReference {
   look?: string;
   /** anchor only: its licence, from the anchor or the bible's referenceLicense. */
   license?: string;
+  /** `local` when the entry or its anchor is marked so: never sent (#939). */
+  use?: "local";
 }
 
 export interface BibleReference {
@@ -154,6 +159,8 @@ export interface BibleReference {
   view?: string;
   /** This reference's licence (SPDX, `LicenseRef-*` or `NOASSERTION`); the bible's `referenceLicense` otherwise. */
   license?: string;
+  /** `local`: the image may be read and measured, never sent to a provider (#939). */
+  use?: "local";
 }
 
 /** A named look in the bible (characters, environment...): style notes for assets of that look. */
@@ -231,6 +238,8 @@ export interface LoadedReference {
   sha256: string;
   /** Set when the bytes are a region of the file (src/image/region.ts). */
   region?: SourceRegion;
+  /** Set when the image is marked `use: local` (src/local-use.ts): it is never sent to a provider. */
+  local?: LocalImage;
 }
 
 /**
@@ -625,6 +634,8 @@ export interface Provenance {
     mediaType: string;
     region?: string;
     mask?: { path: string; sha256: string };
+    /** `local` when the source was marked `#use=local` (#939): it may be read, never sent. */
+    use?: "local";
   };
   /**
    * Set beside `madeOutsideAssetgrove` when the media's mark (another tool's) says a model made it:

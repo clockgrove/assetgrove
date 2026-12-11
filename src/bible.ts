@@ -7,7 +7,9 @@ import { parse, stringify } from "yaml";
 import { homeDir } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine, readFormat } from "./formats.ts";
+import { IMAGE_USES, markBible } from "./local-use.ts";
 import { refuseSettingsBlocks } from "./shared-settings.ts";
+import type { ImageUse } from "./local-use.ts";
 import type {
   BibleReference,
   ReferenceLicense,
@@ -35,6 +37,8 @@ export interface IdentityLock {
   bounds?: SubjectBounds;
   /** Features that must stay on one side of the character, by the character's own left and right (#820). */
   sidedFeatures?: { feature: string; side: "left" | "right" }[];
+  /** `local`: the turnaround and every reference may be read and measured, never sent to a provider (#939). */
+  use?: ImageUse;
 }
 export interface ArtBible {
   /** `assetgrove-style-bible/<n>` (or `assetgrove-style-preset/<n>` in a preset file). */
@@ -94,6 +98,14 @@ export interface BibleDocument {
 }
 
 type Obj = Record<string, unknown>;
+
+/** An image entry's `use`, when it has one: one of `IMAGE_USES`. */
+function imageUse(value: unknown, label: string): void {
+  if (value !== undefined && !(IMAGE_USES as readonly unknown[]).includes(value))
+    throw new InputError(
+      `${label}.use must be ${IMAGE_USES.join(" or ")}, got ${JSON.stringify(value)}`,
+    );
+}
 function object(value: unknown, label: string): Obj {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new InputError(`${label} must be an object`);
@@ -441,6 +453,7 @@ export function validateBible(input: unknown): ArtBible {
       if (anchor["subject"] !== undefined) text(anchor["subject"], "anchor.subject");
       if (anchor["view"] !== undefined) text(anchor["view"], "anchor.view");
       if (anchor["license"] !== undefined) text(anchor["license"], "anchor.license");
+      imageUse(anchor["use"], `anchor ${String(anchor["path"])}`);
       if (anchor["look"] !== undefined && !Object.hasOwn(looks, anchor["look"] as string))
         throw new InputError(`anchor ${anchor["path"]} names undeclared look ${anchor["look"]}`);
     }
@@ -463,6 +476,7 @@ export function validateBible(input: unknown): ArtBible {
       } else text(entry["asset"], `${label}.asset`);
       choice(entry["rights"], ["own", "licensed"], `${label}.rights`);
       if (entry["kind"] !== undefined) text(entry["kind"], `${label}.kind`);
+      imageUse(entry["use"], label);
       if (entry["look"] !== undefined && !Object.hasOwn(looks, entry["look"] as string))
         throw new InputError(`${label} names undeclared look ${entry["look"]}`);
     });
@@ -552,6 +566,7 @@ export function validateBible(input: unknown): ArtBible {
     strings(lock["palette"], `identity.${name}.palette`);
     if (lock["references"] !== undefined)
       strings(lock["references"], `identity.${name}.references`);
+    imageUse(lock["use"], `identity.${name}`);
     for (const colour of lock["palette"] as string[]) hex(colour, `identity.${name}.palette`);
     if (lock["sidedFeatures"] !== undefined) {
       const sided = lock["sidedFeatures"];
@@ -643,6 +658,9 @@ export async function loadBible(
     dirname(full),
     full,
   );
+  // Imported here: local-marks.ts reaches the project and library modules, which import this one.
+  const { localAssetFiles } = await import("./local-marks.ts");
+  markBible(full, dirname(full), parsed.data, await localAssetFiles(dirname(full), parsed.data));
   return {
     path: full,
     dir: dirname(full),

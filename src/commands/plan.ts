@@ -7,10 +7,19 @@ import { isStripKind } from "../frames.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { loadBible } from "../bible.ts";
 import { styleBibleOf } from "../bible-view.ts";
+import { IDENTITY_CAST_OPERATION, PROMPT_POLICY_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
-import { chooseStyleReferences } from "../style-references.ts";
+import { chooseStyleReferences, localStyleAssets } from "../style-references.ts";
+import { localMarkOf } from "../local-use.ts";
+import type { RefusedLocalImage } from "../local-use.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
-import { planJobs, plannedReferenceHashes, savePlan } from "../planning.ts";
+import {
+  leftOutImages,
+  planJobs,
+  plannedReferenceHashes,
+  savePlan,
+  withoutLocalStyle,
+} from "../planning.ts";
 import type { GenerationBrief, SavedPlan } from "../planning.ts";
 import { planningContext, providerSet, spendLedger } from "../providers/index.ts";
 import {
@@ -21,7 +30,9 @@ import {
   specReads,
   buildWorkPlan,
   paidBy,
+  routesOf,
 } from "../runs/plan.ts";
+import type { PlanJob } from "../runs/plan.ts";
 import type { AssetSpec } from "../types.ts";
 import { dryRunOutcome, formatWork } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -45,6 +56,34 @@ interface PlanArgs {
   round?: number;
   runs?: string;
 }
+
+/** The images a plan leaves out, each with the route of the planned generation call. */
+async function leftOutOf(
+  args: PlanArgs,
+  jobs: readonly PlanJob[],
+  stateDir: string,
+): Promise<RefusedLocalImage[]> {
+  // The planned call's route: the first job that is not the prompt-policy check.
+  const job = jobs.find((j) => j.operation !== PROMPT_POLICY_OPERATION);
+  const spec = await readJson<AssetSpec>(args.spec);
+  const doc = await loadBible(args.bible);
+  const route = routesOf(job ? [job] : jobs).join(", ");
+  // A strip's planned call takes no style references, so it leaves none out.
+  const assets = isStripKind(spec.value.kind, CORE_REGISTRY)
+    ? []
+    : await localStyleAssets(styleBibleOf(doc), doc.dir, stateDir);
+  return [
+    ...leftOutImages(
+      doc,
+      spec.value,
+      route,
+      jobs.some((j) => j.operation === IDENTITY_CAST_OPERATION),
+    ),
+    ...assets.map((image) => ({ ...image, command: "plan", route })),
+  ];
+}
+
+const withLeftOut = (leftOut: RefusedLocalImage[]) => (leftOut.length > 0 ? { leftOut } : {});
 
 /** The plan step: every call plan and the apply after it can make, forecast from the routes alone. */
 async function prepare(args: PlanArgs, ctx: RunContext) {
@@ -74,7 +113,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   // A strip's planned call edits the approved key pose, which takes no style references.
   const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
   const choice = await chooseStyleReferences({
-    bible: styleBibleOf(doc),
+    bible: withoutLocalStyle(styleBibleOf(doc)),
     bibleDir: doc.dir,
     spec: spec.value,
     operations: strip ? [] : ["planned"],
@@ -84,8 +123,14 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     ctx,
     own: strip ? [] : await plannedReferenceHashes(doc, spec.value, spec.dir),
   });
+  // A local image is neither sent nor read into the request: it is listed in the result instead.
+  const bibleFiles = Object.fromEntries(
+    Object.entries(await bibleReads("bible", args.bible)).filter(
+      ([, path]) => localMarkOf(path) === undefined,
+    ),
+  );
   const reads = {
-    ...(await bibleReads("bible", args.bible)),
+    ...bibleFiles,
     ...specReads("spec", spec),
     ...forecast.reads,
     ...choice.reads,
@@ -101,6 +146,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     inputs: ["spec", "bible", "profile", "brief", "runOptions", "template"],
     reads,
+    sends: Object.values(reads).map((path) => ({ path })),
     jobs,
     capUsd: forecast.capUsd,
     ...(forecast.capSource && { capSource: forecast.capSource }),
@@ -192,7 +238,11 @@ Review the saved plan before apply; this command never generates images.`,
       );
       return {
         ...outcome,
-        fields: { ...outcome.fields, ruleFindings },
+        fields: {
+          ...outcome.fields,
+          ruleFindings,
+          ...withLeftOut(await leftOutOf(args, work.jobs, ctx.settings.stateDir)),
+        },
         human: [
           outcome.human,
           ...ruleFindings.map(
@@ -236,6 +286,12 @@ Review the saved plan before apply; this command never generates images.`,
       if (record !== undefined && typeof saved === "string")
         await writeConfirmation(configDir, { ...record, savedPlan: saved });
     }
-    return { exitCode: 0, fields: { ...result }, human: JSON.stringify(result, null, 2) };
+    const out = {
+      ...result,
+      ...withLeftOut(
+        ctx.run ? await leftOutOf(args, ctx.run.plan.jobs, ctx.settings.stateDir) : [],
+      ),
+    };
+    return { exitCode: 0, fields: out, human: JSON.stringify(out, null, 2) };
   },
 });

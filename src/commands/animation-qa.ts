@@ -39,8 +39,10 @@ import {
   bibleReads,
   jobOf,
   paidBy,
+  routesOf,
 } from "../runs/plan.ts";
 import type { PlanJob } from "../runs/plan.ts";
+import type { ImageSend } from "../local-use.ts";
 
 interface AnimationQaArgs {
   strip?: string;
@@ -196,9 +198,21 @@ async function prepare(args: AnimationQaArgs, ctx: RunContext) {
   if (holes > 0) jobs.push(jobOf("holes", routes.holes, holes));
   if (acrossPlan && acrossPlan.identityCalls > 0)
     jobs.push(jobOf("identity", routes.identity, acrossPlan.identityCalls));
+  // Only the identity calls send the lock's references; with no call, nothing is sent.
+  const identityRoutes = routesOf(jobs.filter((j) => j.operation === "identity"));
+  const sends: ImageSend[] = [
+    ...(jobs.length > 0 && args.strip !== undefined ? [{ path: args.strip }] : []),
+    ...(identityRoutes.length > 0 && args.bible !== undefined
+      ? Object.values(await bibleReads("bible", args.bible, [subject as string])).map((path) => ({
+          path,
+          routes: identityRoutes,
+        }))
+      : []),
+  ];
   const work = await buildWorkPlan(animationQaCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "strip", "profile", "import", "bible"],
+    sends,
     // Each library strip the run reads, and its provenance sidecar, so a changed set is a new run.
     ...(across && {
       reads: {

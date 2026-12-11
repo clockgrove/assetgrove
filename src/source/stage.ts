@@ -17,6 +17,7 @@ import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
 import { alphaThreshold } from "../style.ts";
 import type { Raster } from "../image/raster.ts";
 import { readBytes, readJson, loadProfile } from "../inputs.ts";
+import { noteRead, suffixSource } from "../local-use.ts";
 import { licenseFields } from "../license.ts";
 import { writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
@@ -88,6 +89,8 @@ export interface SourceInput {
   digitalSourceType: DigitalSourceType;
   /** The region of the file `bytes` crops, when `--source` names one. */
   region?: SourceRegion;
+  /** Set when `--source` is marked `#use=local` (#939). */
+  local?: boolean;
 }
 
 /** A still's or sound's own source type; a file too broken to read it from is bad input, named. */
@@ -117,14 +120,19 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   let path = options.source;
   let bytes: Uint8Array;
   let region: SourceRegion | undefined;
+  let local: boolean;
   if (frames === "single" && !sound) {
     const image = await readSourceImage(options.source, "--source");
     ({ path, bytes, region } = image);
+    local = image.local !== undefined;
   } else {
     const split = splitImageArg(options.source, "--source");
     if (split.selector !== undefined || split.mask !== undefined)
       throw new InputError("--source takes a region or mask only for an image kind");
-    bytes = await readBytes(options.source, "source");
+    local = split.use === "local";
+    path = split.path;
+    bytes = await readBytes(path, "source");
+    if (local) noteRead(resolve(path), path, bytes, suffixSource("--source"));
   }
   // A crop carries no metadata: the embedded source type is the whole file's.
   const whole = region === undefined ? bytes : await readBytes(path, "source");
@@ -141,6 +149,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     path,
     bytes,
     ...(region !== undefined && { region }),
+    ...(local && { local }),
     spec: spec.value,
     profile,
     digitalSourceType,

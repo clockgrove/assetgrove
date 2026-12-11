@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
+import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
 import type { LoadedComposition } from "./composition.ts";
 import { FULL_FRAME_LINE } from "./full-frame.ts";
@@ -105,7 +106,15 @@ export async function loadReference(
   }
   const problem = referenceImageProblem(bytes);
   if (problem) throw new InputError(`the ${role} image ${full} ${problem}`);
-  return { role, path, mediaType: sniffMediaType(bytes), bytes, sha256: sha256(bytes) };
+  const local = noteRead(full, path, bytes);
+  return {
+    role,
+    path,
+    mediaType: sniffMediaType(bytes),
+    bytes,
+    sha256: sha256(bytes),
+    ...(local && { local }),
+  };
 }
 
 /** A swatch image of the palette: one 16 px square per colour, in bible order. */

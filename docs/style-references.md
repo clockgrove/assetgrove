@@ -21,6 +21,7 @@ styleReferences:
 | `rights` | yes      | `own` (the developer's art) or `licensed` (licensed as a generation reference). The developer's statement; Assetgrove does not check it.                         |
 | `kind`   | no       | An asset kind such as `still`, or a subject kind: `character`, `prop`, `structure`.                                                                              |
 | `look`   | no       | A declared look. The entry goes only to assets of that look; one with no look only to assets with none. An anchor's own `look` applies when the entry sets none. |
+| `use`    | no       | `local`: never sent. A request that would send it exits 2; `plan` and `apply` leave it out ([local images](local-images.md)).                                    |
 
 `bible describe` validates the list. These are refused, exit 2 `invalid_input` at the plan step:
 
@@ -52,7 +53,7 @@ The plan step chooses per request:
 2. Entries whose `kind` matches the spec's or its subject's kind come first, entries with no `kind` next, the others last.
 3. When more match than the largest route takes, the search pack's `find` ranks them by the subject's first reference image. Without it, they keep the listed order.
 
-The chosen files are part of the request digest, so changing one is a new request.
+Changing a chosen file makes a new request.
 
 ## What the plan and provenance record
 
@@ -71,7 +72,7 @@ Each image call in the candidate's provenance (`calls[]`) records `styleReferenc
 
 Keep the list small and representative. Refresh it:
 
-- after approving art that shows the look better, such as the first characters or tiles of a new area;
+- after approving art that shows the look better;
 - when the bible's look changes: art approved under the old look teaches the old look;
-- when a referenced asset gets a new version (its hash changes, so later requests are new);
+- when a referenced asset gets a new version;
 - when an asset is rejected or its licence ends: drop the entry.

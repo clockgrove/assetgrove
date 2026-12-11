@@ -32,6 +32,8 @@ import {
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
+import { localMarkOf, localSends } from "./local-use.ts";
+import type { RefusedLocalImage } from "./local-use.ts";
 import { frameGrid, loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng } from "./image/raster.ts";
 import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./postprocess.ts";
@@ -61,7 +63,14 @@ import {
   scoreIdentity,
 } from "./identity.ts";
 import type { IdentityMode, IdentityQuestionKind, IdentityRecordCheck } from "./identity.ts";
-import type { AssetSpec, CallRecord, LoadedReference, Reason, TargetProfile } from "./types.ts";
+import type {
+  AssetSpec,
+  CallRecord,
+  LoadedReference,
+  Reason,
+  StyleBible,
+  TargetProfile,
+} from "./types.ts";
 import { filteringState, mergeFiltering, STYLE_SCORE_CHECK } from "./qa/stability.ts";
 import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
@@ -1568,7 +1577,7 @@ export async function applyPlan(
   const loadedIdentity =
     check && prepared.identity ? await loadIdentity(doc, prepared.identity.subject) : undefined;
   if (check && !loadedIdentity) throw new InputError("stale plan: identity changed since planning");
-  const cast = check?.question === "cast" && loadedIdentity ? await loadCast(doc) : undefined;
+  const cast = check?.question === "cast" && loadedIdentity ? await sendableCast(doc) : undefined;
   let recordCheck: IdentityRecordCheck | undefined;
   const pairs: Array<{ qa: boolean; identity: boolean }> = [];
   let unscored = 0;
@@ -2105,6 +2114,64 @@ export async function plannedReferenceHashes(
   return (await referencesFor(doc, spec, specDir)).references.map((r) => r.sha256);
 }
 
+/** Whether the bible marks the image at `path` (as the bible writes it) `use: local`. */
+function isLocal(doc: BibleDocument, path: string): boolean {
+  return localMarkOf(resolve(doc.dir, path)) !== undefined;
+}
+
+/** Every image an identity check sends of subject `name`'s lock: its turnaround and references. */
+function lockFiles(doc: BibleDocument, name: string): string[] {
+  const lock = doc.data.identities[name];
+  return lock ? [lock.turnaround, ...(lock.references ?? [])] : [];
+}
+
+/** Whether any image of subject `name`'s lock is local: its identity is then never sent. */
+function lockIsLocal(doc: BibleDocument, name: string): boolean {
+  return lockFiles(doc, name).some((path) => isLocal(doc, path));
+}
+
+/** The cast an identity-cast check sends: every lock with no local image (#939). */
+async function sendableCast(doc: BibleDocument): Promise<Awaited<ReturnType<typeof loadCast>>> {
+  return (await loadCast(doc)).filter((m) => !lockIsLocal(doc, m.record.subject));
+}
+
+/**
+ * The images planning leaves out of every request (#939): the local anchors, the local images of
+ * the subject's identity lock (of every lock when `cast`, the identity-cast check being planned)
+ * and the local style references the request would otherwise send to `route`.
+ */
+export function leftOutImages(
+  doc: BibleDocument,
+  spec: AssetSpec,
+  route: string,
+  cast = false,
+): RefusedLocalImage[] {
+  const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
+  const locks = cast ? Object.keys(doc.data.identities).sort() : [subjectOf(spec)];
+  const files = [
+    ...doc.data.anchors.positive.filter(forLook).map((r) => r.path),
+    ...doc.data.anchors.negative.filter(forLook).map((r) => r.path),
+    ...locks.flatMap((name) => lockFiles(doc, name)),
+    ...(doc.data.styleReferences ?? []).filter(forLook).flatMap((r) => r.anchor ?? []),
+  ];
+  return localSends(
+    "plan",
+    files.map((path) => ({ path, baseDir: doc.dir })),
+    [route],
+  );
+}
+
+/** The style view without its local references: none of them is chosen. */
+export function withoutLocalStyle(view: StyleBible): StyleBible {
+  return {
+    ...view,
+    references: view.references.filter((r) => r.use !== "local"),
+    ...(view.styleReferences && {
+      styleReferences: view.styleReferences.filter((r) => r.use !== "local"),
+    }),
+  };
+}
+
 async function referencesFor(
   doc: BibleDocument,
   spec: AssetSpec,
@@ -2113,21 +2180,25 @@ async function referencesFor(
   const subject = subjectOf(spec);
   if (spec.keyPose) requireInsideProject([spec.keyPose], specDir, "the spec's keyPose");
   const lock = doc.data.identities[subject];
+  // A lock with any local image is left out whole: the identity check would send all of them.
+  const sent = lock && !lockIsLocal(doc, subject) ? lock : undefined;
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
   const refs = await Promise.all([
     ...doc.data.anchors.positive
       .filter(forLook)
+      .filter((r) => !isLocal(doc, r.path))
       .map((r) => loadReference(r.path, `positive:${r.role}`, doc.dir)),
     ...doc.data.anchors.negative
       .filter(forLook)
+      .filter((r) => !isLocal(doc, r.path))
       .map((r) => loadReference(r.path, `negative:${r.role}`, doc.dir)),
-    ...(lock ? [loadReference(lock.turnaround, "identity:approved-turnaround", doc.dir)] : []),
+    ...(sent ? [loadReference(sent.turnaround, "identity:approved-turnaround", doc.dir)] : []),
     ...(spec.keyPose ? [loadReference(spec.keyPose, "key-pose:approved", specDir)] : []),
   ]);
   refs.push(paletteSwatch(biblePalette(doc.data)));
   return {
     references: refs,
-    ...(lock && { identity: { subject, version: lock.version, sha256: hash(lock) } }),
+    ...(sent && { identity: { subject, version: sent.version, sha256: hash(sent) } }),
   };
 }
 

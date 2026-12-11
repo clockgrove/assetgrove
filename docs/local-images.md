@@ -1,0 +1,53 @@
+# Images marked local
+
+Some images may be looked at and measured but never sent to a model: a photo of someone else's print, a film frame. Mark them `use: local` and Assetgrove keeps them away from every provider. Assetgrove records the statement and enforces it; it does not judge rights.
+
+## Marking an image
+
+In `BIBLE.md` ([bible format](../skills/art-direction/references/bible-format.md)), `use: local` goes on:
+
+- an anchor, positive or negative;
+- a `styleReferences` entry ([style references](style-references.md)); an entry whose anchor is local is local too;
+- an identity lock, `identities.<subject>.use`, which marks its turnaround and every reference.
+
+```yaml
+anchors:
+  positive:
+    - { path: refs/print-photo.jpg, role: mood, subject: fox, use: local }
+```
+
+`local` is the only value; another is refused when the bible loads, exit 2 `invalid_input`. Unset, the image may be sent.
+
+Every command sees the marks of its project's own bible (`.assetgrove/art-direction/BIBLE.md` of `--target`, else of the working directory's project), whether or not it is given that bible, and of any other bible it loads. A `styleReferences` entry naming a library asset marks that asset's file too.
+
+A source image on the command line takes the suffix `#use=local`, alone or joined with `&` to a region or mask: `--sheet scan.png#use=local`, `--photo shot.jpg#xywh=10,10,200,200&use=local`. `bible anchor add --image print.jpg#use=local` lists the anchor with `use: local`.
+
+## What happens
+
+A command that would send a local image's pixels to a provider, as a reference, a source to edit or a style reference, exits 2 `invalid_input` in its plan step, before anything is reserved or confirmed. `error.localImages` names each image:
+
+```json
+{
+  "path": "refs/print-photo.jpg",
+  "sha256": "…",
+  "use": "local",
+  "from": {
+    "bible": "/work/game/.assetgrove/art-direction/BIBLE.md",
+    "entry": "anchors.positive[0]"
+  },
+  "command": "stage",
+  "route": "gateway:still:google/gemini-nano-banana-3"
+}
+```
+
+`from` is the bible and its entry, or `{ "suffix": "#use=local", "option": "--sheet" }`. `route` is `provider:operation:model`; when the plan cannot tell which of its calls would carry the image, it lists each.
+
+A local image that the request would not send does not stop it: a still of another subject goes ahead.
+
+`plan` and `apply` do not refuse. They leave local images out of every request they build and list each in the plan's `leftOut`, with the same fields. A local identity lock, or a lock with any local reference, is left out with its identity check; an identity-cast check leaves out every other lock with a local image.
+
+With a hosted embedder (`search.embedder: "route"`), `search index` and `find` leave local images out of what they embed and list each in the result's `leftOut`; `find --like` refuses a local file.
+
+Commands that only read an image keep working on it: `bible describe`, `bible swatch`, `look segment` and the other local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
+
+As a last guard, the call layer refuses any local image a plan step did not declare, before that call is reserved.

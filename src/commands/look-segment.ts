@@ -12,6 +12,8 @@ import { crop, regionBox, splitImageArg } from "../image/region.ts";
 import { maskRaster, previewRaster, segment } from "../image/segment.ts";
 import type { PixelBox } from "../image/segment.ts";
 import { decodeWebp } from "../image/webp-decode.ts";
+import { LOCAL_SUFFIX, noteRead, suffixSource } from "../local-use.ts";
+import type { LocalImage } from "../local-use.ts";
 import { defineCommand } from "./types.ts";
 
 interface LookSegmentArgs {
@@ -38,13 +40,16 @@ const BOX = /^(\d+),(\d+),(\d+),(\d+)$/;
 
 /** Reads `--image`: the file's pixels, or its `#xywh=` region's, and where the region starts. */
 async function readImage(value: string) {
-  const { path, selector, mask } = splitImageArg(value, "--image");
+  const { path, selector, mask, use } = splitImageArg(value, "--image");
   if (mask !== undefined)
     throw new InputError(`--image ${value}: look segment takes a region, not a mask`);
   const full = resolve(path);
   let image: Raster;
+  let local: LocalImage | undefined;
   try {
     const bytes = new Uint8Array(await readFile(full));
+    // A local image is read as usual and recorded by sha256 (#939).
+    local = noteRead(full, path, bytes, use === "local" ? suffixSource("--image") : undefined);
     image =
       sniffMediaType(bytes) === "image/webp" ? await decodeWebp(bytes, path) : decodeImage(bytes);
   } catch (error) {
@@ -53,13 +58,13 @@ async function readImage(value: string) {
       { cause: error },
     );
   }
-  if (selector === undefined) return { path, image, origin: { x: 0, y: 0 } };
+  if (selector === undefined) return { path, image, origin: { x: 0, y: 0 }, local };
   const box = regionBox(selector, image.width, image.height);
   if (box === undefined || box.width === 0 || box.height === 0)
     throw new InputError(
       `--image ${value}: the region lies outside the ${image.width}x${image.height} image or has zero size`,
     );
-  return { path, image: crop(image, box), origin: { x: box.x, y: box.y } };
+  return { path, image: crop(image, box), origin: { x: box.x, y: box.y }, local };
 }
 
 /** Parses `option`'s boxes, in the file's pixels, into the segmented image's; each must lie inside it. */
@@ -98,7 +103,8 @@ one in an --include box is art whatever detection says; an exclude wins where th
 are <x>,<y>,<w>,<h> in the file's pixels. Prints {mask, source, parts: [{role, share, box}]} with
 roles art, background, frame and excluded; shares sum to 1 and each box {x, y, w, h} is in the
 file's pixels, null for a part with no pixels. source is <file>#xywh=<art box>&mask=<name>.art.png,
-the mask cropped to the art box and written beside --out, which every source-image option takes.
+the mask cropped to the art box and written beside --out, which every source-image option takes;
+it ends in &use=local when the image is marked local.
 --preview writes the image with every pixel outside the mask dimmed and the mask's outline drawn.
 An unreadable image, a box outside it, or no art left exits 2 invalid_input naming the option.
 Deterministic and free: no model call.`,
@@ -142,7 +148,7 @@ Deterministic and free: no model call.`,
       throw new InputError(
         `--out ${args.out}: the art mask ${artMask} would hold "#", which the printed source's #mask= cannot carry`,
       );
-    const { path, image, origin } = await readImage(args.image);
+    const { path, image, origin, local } = await readImage(args.image);
     // Each file the command reads or writes, the option naming it and what it is; no two may be one.
     const files: [string, string, string][] = [
       ["--image", path, "the image"],
@@ -176,7 +182,8 @@ Deterministic and free: no model call.`,
       box: inFile(p.box),
     }));
     const artBox = inFile(art.box)!;
-    const source = `${path}#xywh=${artBox.x},${artBox.y},${artBox.w},${artBox.h}&mask=${artMask}`;
+    // A local image keeps its mark on the suggested source, so the value passed on stays local.
+    const source = `${path}#xywh=${artBox.x},${artBox.y},${artBox.w},${artBox.h}&mask=${artMask}${local ? `&${LOCAL_SUFFIX}` : ""}`;
     const writes: [string, Raster][] = [
       [args.out, maskRaster(result)],
       [artMask, maskRaster(result, art.box)],

@@ -13,23 +13,25 @@
 | `looks`                  | no                   | Axis overrides keyed by look name (`character`, `environment`); a spec naming one gets its axes and anchors.                                                                                                                                                                   |
 | `tone`                   | yes                  | `audience` (`young-kids`, `all-ages`, `teen`, `mature`), `moodRange`, `contentLimits`.                                                                                                                                                                                                                    |
 | `adjustable`             | yes                  | What a brief may adjust: `mood` (a subset of `tone.moodRange`), enumerations, numeric bounds inside the tokens' ranges. Never audience, tone, palette, colour rule, identity, content limits, rendering or proportions.                                                                 |
-| `anchors`                | yes                  | `positive` and `negative` image lists. Each has `path` (relative to the bible), `role`, and optional `subject`, `look`, `view`, `license`.                                                                                                                                                         |
-| `styleReferences`        | no                   | Approved art sent with new-image calls. Each names an `anchor` (a positive anchor's path) or `asset` (an approved image's id). It sets `rights` (`own` or `licensed`), optionally `kind` and `look`. An imported asset needs supplier terms with `reference: yes`. See [style-references.md](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md). |
+| `anchors`                | yes                  | `positive` and `negative` image lists. Each has `path` (relative to the bible), `role`, and optional `subject`, `look`, `view`, `license`, `use`.                                                                                                                                                         |
+| `styleReferences`        | no                   | Approved art sent with new-image calls. Each names an `anchor` (a positive anchor's path) or `asset` (an approved image's id). It sets `rights` (`own` or `licensed`), optionally `kind`, `look` and `use`. An imported asset needs supplier terms with `reference: yes`. See [style-references.md](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md). |
 | `colorRule`              | yes                  | `full`, or `palette` to snap colours to the palette.                                                                                                                                                                                                                                                       |
 | `tokens`                 | yes                  | DTCG typed tokens: `palette` (at least one sRGB `color` token), `light`, `rim`, `fog.colour` and the outline colour token. The `number` tokens `fog.density`, `valueRange.min`/`max`, `saturation.min`/`max` lie within 0..1. A palette colour may set `"$extensions": {"assetgrove": {"role": ...}}`: `ground`, `ink`, `mid` or `accent` (outside the ranges on purpose: a highlight, glow or seal).                                                                          |
-| `identities`             | yes (may be `{}`)    | Identity locks keyed by subject: `version`, `approved: true`, `turnaround` (an approved image). Optional: `references`, `signatureFeatures`, `proportions`, `palette` (hex), `kind`, `bounds` (as in `subjects`, which wins). `sidedFeatures` lists `{feature, side}` (the character's own `left`/`right`). |
+| `identities`             | yes (may be `{}`)    | Identity locks keyed by subject: `version`, `approved: true`, `turnaround` (an approved image). Optional: `references`, `signatureFeatures`, `proportions`, `palette` (hex), `kind`, `bounds` (as in `subjects`, which wins). `sidedFeatures` lists `{feature, side}` (the character's own `left`/`right`). `use` covers its images. |
 | `referenceLicense`       | when it lists images | The terms of the anchors, lock images and perspective sample: an SPDX ID, `LicenseRef-*` or `NOASSERTION`. An anchor's `license` overrides it.                                                                                                                                         |
 | `perspective`            | for 2D stages        | The image whose camera angle stills, strips and sheets match.                                                                                                                                                                                                                                              |
 | `perspectiveDescription` | no                   | The view in words for vision QA, such as `isometric, three-quarter view from above`.                                                                                                                                                                                                                       |
 | `subjects`               | no                   | `{ <subject>: { description, kind?, bounds? } }`: plain words for prompt and QA. `kind` is `character` (default), `prop` or `structure`. `bounds` (`{ widthM, heightM, depthM }`, metres) shapes the turnaround's cells.                                                                        |
 
-An anchor's `view` is `front`, `left`, `right`, `back`, `three-quarter`, `sheet` (several views) or `detail`. `left` and `right` are the character's own. A 3D character request needs a `front` reference; without `view`, a model judges.
+An anchor's `view`: `front`, `left`, `right` (the character's own), `back`, `three-quarter`, `sheet` or `detail`; a 3D character needs `front`, else a model judges.
 
-Every image path must resolve inside the project root. The prose's `Do's and Don'ts` says how to read the anchors.
+Image paths resolve inside the project root; the prose's `Do's and Don'ts` reads anchors.
 
 ## Anchors and the swatch
 
 `assetgrove bible anchor add --bible BIBLE.md --image <file>[#xywh=…] --role positive|negative` copies the image (or region) under `anchors/` and lists it, with optional `--subject`, `--look`, `--view` and `--license`; repeating it changes nothing. `bible anchor remove --path <path>` unlists one, keeping the file. Neither changes `version`. Bad input exits 2 `invalid_input` naming `field`. `bible swatch --out <file.png>` writes the palette swatch models receive.
+
+`use: local` images never reach a model: sending one exits 2 `invalid_input`; `plan` and `apply` skip it ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
 
 ## Who reads what
 
@@ -62,5 +64,3 @@ It may also set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects
 3. Change `version` when the look changes; `apply` refuses older plans.
 4. After changing an identity lock, run `assetgrove identity-check --bible BIBLE.md --subject <name>` (paid).
 5. Refresh `styleReferences` when the look or a referenced asset changes; drop entries whose asset was rejected or licence ended.
-
-Run the target's own checks too.

@@ -42,7 +42,14 @@ import type { KindRequest } from "../confirm/index.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
 import type { WorkPlan } from "./plan.ts";
-import { RUN_RECORD_FILE, openRunDir, runIdOfDir, writeRunRecord } from "./dir.ts";
+import {
+  RUN_RECORD_FILE,
+  openRunDir,
+  recordLocalImages,
+  runIdOfDir,
+  writeRunRecord,
+} from "./dir.ts";
+import { localReads } from "../local-use.ts";
 import { Journal, withRunScope } from "./journal.ts";
 import type { RunScope } from "./journal.ts";
 import { RunInProgressError, acquireRunLock } from "./lock.ts";
@@ -411,6 +418,7 @@ export async function executeRun(options: {
         }),
       });
     }
+    await recordLocalImages(plan.runDir, localReads());
     if (reconcileCtx !== undefined && reconcile !== undefined) {
       const entries = await reconciled(reconcileCtx, reconcile);
       await recordReconcile(plan.runDir, entries);

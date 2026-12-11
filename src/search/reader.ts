@@ -18,6 +18,7 @@ import type {
 } from "../extension/api.ts";
 import { decodeImage } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
+import { currentCommand, localMarkOf, localSends, noteLeftOut } from "../local-use.ts";
 import { measureMedia } from "../library/media-metadata.ts";
 import { currentVersion } from "../library/review.ts";
 import { findGitDir, readMedia, MediaMissingError } from "../library/lfs.ts";
@@ -79,11 +80,23 @@ export async function createLibraryReader(options: {
   dir: string;
   stateDir: string;
   settings: Pick<SearchSettings, "folders" | "candidates">;
+  /**
+   * The hosted embedder's route (`provider:operation:model`) when what the reader lists is sent to
+   * one: an image marked `use: local` (#939) is then left out of every list, and noted as left out.
+   */
+  sendsTo?: string;
 }): Promise<LibraryReader> {
   const project: Project = await openProject(options.dir, options.stateDir);
   const { game } = project.library;
   const known = new Map<string, string>();
 
+  /** Whether the file at `abs` is left out, as a local image a hosted embedder would receive. */
+  const leftOut = (abs: string): boolean => {
+    if (options.sendsTo === undefined || localMarkOf(abs) === undefined) return false;
+    const command = currentCommand() ?? "search";
+    for (const image of localSends(command, [{ path: abs }], [options.sendsTo])) noteLeftOut(image);
+    return true;
+  };
   const base = (
     source: SearchSource,
     abs: string,
@@ -92,7 +105,7 @@ export async function createLibraryReader(options: {
     address: string,
   ): SearchLibraryItem | undefined => {
     const s = stat(abs);
-    if (!s) return undefined;
+    if (!s || leftOut(abs)) return undefined;
     known.set(path, abs);
     return { path, size: s.size, mtimeMs: s.mtimeMs, source, id, address, origin: "unknown" };
   };
@@ -108,6 +121,7 @@ export async function createLibraryReader(options: {
         if (error instanceof InputError) continue;
         throw error;
       }
+      if (leftOut(abs)) continue;
       const item = base("pick", abs, rel(abs), asset.id, `asset://${game}/${asset.id}`) ?? {
         path: rel(abs),
         size: 0,

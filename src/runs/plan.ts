@@ -11,6 +11,8 @@ import type { CallParameters, PlannedCallParameters } from "../call-parameters.t
 import { bibleReferences, loadBible } from "../bible.ts";
 import type { CapSource } from "../budget.ts";
 import { InputError } from "../errors.ts";
+import { localSends, refuseLocal } from "../local-use.ts";
+import type { ImageSend } from "../local-use.ts";
 import type { JsonSchemaObject } from "../commands/types.ts";
 import {
   collectPromptParts,
@@ -320,6 +322,12 @@ export interface WorkPlanParts {
   /** The request's style references (src/style-references.ts); kept out of the digest. */
   styleReferences?: StyleReferencePlan;
   /**
+   * The images the request would send to a provider (#939): one marked `use: local` is refused
+   * here, exit 2 `invalid_input`, before anything is reserved. Absent, every input file and every
+   * file of `reads` counts as sent, each to every route of `jobs`.
+   */
+  sends?: readonly ImageSend[];
+  /**
    * Content the request covers that is not a file it names (search's pending work, the sha256 of
    * the version a change request edits), name to sha256 hex: added to `inputs`, so they are in
    * the digest and other content is another request. A name in `inputs` given here is not read.
@@ -435,6 +443,26 @@ export async function bibleReads(
   return Object.fromEntries(paths.map((p) => [`${arg}/${p}`, resolve(doc.dir, p)]));
 }
 
+/** Each job's route, `provider:operation:model`. */
+export function routesOf(jobs: readonly PlanJob[]): string[] {
+  return [...new Set(jobs.map((j) => `${j.provider}:${j.operation}:${j.model}`))];
+}
+
+/** What a request sends when it does not say: its input files, as their options give them, and its reads. */
+function defaultSends(args: Record<string, unknown>, parts: WorkPlanParts): ImageSend[] {
+  const option = (name: string) => `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+  return [
+    ...parts.inputs.flatMap((name) => {
+      const value = args[name];
+      const values = Array.isArray(value) ? value : [value];
+      return values
+        .filter((v): v is string => typeof v === "string")
+        .map((path) => ({ path, option: option(name) }));
+    }),
+    ...Object.values(parts.reads ?? {}).map((path) => ({ path })),
+  ];
+}
+
 /**
  * A command's WorkPlan from its arguments: input hashes, options with the schema's defaults, the
  * merged jobs and their forecast, the digest and the run directory.
@@ -445,6 +473,9 @@ export async function buildWorkPlan(
   parts: WorkPlanParts,
 ): Promise<WorkPlan> {
   const args = given as Record<string, unknown>;
+  refuseLocal(
+    localSends(spec.name, parts.sends ?? defaultSends(args, parts), routesOf(parts.jobs)),
+  );
   const runsArg = parts.runsArg ?? "runs";
   const inputNames = new Set(parts.inputs);
   const paths: Record<string, string | undefined> = {};

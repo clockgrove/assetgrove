@@ -43,6 +43,7 @@ import type { WorkPlan } from "../runs/plan.ts";
 import { ledgerFor } from "../spend.ts";
 import { dryRunOutcome, formatWork } from "./result.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
+import type { ImageSend } from "../local-use.ts";
 import { createLibraryReader } from "../search/reader.ts";
 import type { LibraryReader } from "../search/reader.ts";
 import { writeFindSheet } from "../search/sheet.ts";
@@ -101,6 +102,11 @@ export async function searchCall(
     dir,
     stateDir: ctx.settings.stateDir,
     settings,
+    // What a hosted embedder would receive leaves out every image marked use: local (#939).
+    ...(settings.embedder === "route" &&
+      embedder !== undefined && {
+        sendsTo: `${embedder.route}:${EMBED_OPERATION}:${embedder.model}`,
+      }),
   }).catch((error: unknown) => {
     // Setup downloads the model, which needs no project.
     if (needsProject) throw error;
@@ -258,6 +264,7 @@ async function hostedPlan(
   ctx: RunContext,
   request: Parameters<NonNullable<SearchSlot["forecast"]>>[0],
   extra: Record<string, string> = {},
+  sends: readonly ImageSend[] = [],
 ): Promise<{ work: WorkPlan; forecast: SearchForecast; providers: ProviderSet }> {
   const { providers, route, embedder } = await embedRoute(args.providerScript, ctx);
   const { slot, context } = await searchCall(spec.name, args.target, ctx, true, embedder);
@@ -271,6 +278,7 @@ async function hostedPlan(
     paid: paidBy(providers, jobs),
     providers,
     candidates: 0,
+    sends,
     hashes: { "search/pending": forecast.state, ...extra },
   });
   return { work, forecast, providers };
@@ -498,6 +506,9 @@ async function prepareOutliers(args: FindArgs & { outliers: string }, ctx: RunCo
       : [];
   const work = await buildWorkPlan(findCommand, args, {
     inputs: [],
+    // The judged members and the typical sheet's: a media file marked local is refused (#939).
+    sends:
+      pending.length > 0 ? resolved.flatMap((m) => (m.image ? [{ path: m.image.path }] : [])) : [],
     jobs,
     ...runCapParts(args.cap, ctx.settings),
     paid: paidBy(providers, jobs),
@@ -607,7 +618,10 @@ async function findPlan(args: FindArgs, ctx: RunContext) {
     query.like !== undefined && "image" in query.like
       ? { "search/like": createHash("sha256").update(query.like.image).digest("hex") }
       : {};
-  return hostedPlan(findCommand, args, ctx, { find: query }, like);
+  // A --like image file is sent to the hosted embedder: one the bible marks local is refused (#939).
+  const sends =
+    args.like !== undefined && !args.like.startsWith("asset://") ? [{ path: args.like }] : [];
+  return hostedPlan(findCommand, args, ctx, { find: query }, like, sends);
 }
 
 export const findCommand: CommandSpec = defineCommand<FindArgs>({

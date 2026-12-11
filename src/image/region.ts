@@ -4,12 +4,16 @@
  * (src/library/review.ts), and a mask, `<file>#mask=<mask.png>` or `<file>#xywh=…&mask=<mask.png>`,
  * whose excluded pixels become transparent. Every option that takes a source image reads it through
  * here, so the command sees only the region's included pixels. A file that exists exactly as
- * written, `#` included, is that file.
+ * written, `#` included, is that file. The part `use=local`, alone or joined with `&` to the
+ * others (`<file>#use=local`, `<file>#xywh=…&use=local`), marks the image local (#939): it may be
+ * read, never sent to a provider (src/local-use.ts).
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
+import { LOCAL_SUFFIX, noteRead, suffixSource } from "../local-use.ts";
+import type { LocalImage } from "../local-use.ts";
 import { readDigitalSourceType } from "../metadata.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
@@ -19,7 +23,7 @@ import { decodeWebp } from "./webp-decode.ts";
 
 /** The syntax, as error messages and help name it. */
 export const REGION_SYNTAX =
-  "<file>#xywh=<x>,<y>,<w>,<h> (pixels), <file>#xywh=percent:<x>,<y>,<w>,<h>, <file>#mask=<mask.png> or <file>#xywh=<x>,<y>,<w>,<h>&mask=<mask.png>";
+  "<file>#xywh=<x>,<y>,<w>,<h> (pixels), <file>#xywh=percent:<x>,<y>,<w>,<h>, <file>#mask=<mask.png> or <file>#xywh=<x>,<y>,<w>,<h>&mask=<mask.png>, each optionally with &use=local (or <file>#use=local alone)";
 
 const NUMBER = "(\\d+(?:\\.\\d+)?)";
 const BOX = new RegExp(`^xywh=(pixel:|percent:)?${NUMBER},${NUMBER},${NUMBER},${NUMBER}$`);
@@ -29,13 +33,27 @@ export interface ImageArg {
   path: string;
   selector?: string;
   mask?: string;
+  /** `local` when the value carries the `use=local` part. */
+  use?: "local";
+}
+
+/** The fragment without its `use=local` part (first or last), and whether it had one. */
+function withoutUse(fragment: string): { rest: string; local: boolean } {
+  if (fragment === LOCAL_SUFFIX) return { rest: "", local: true };
+  if (fragment.startsWith(`${LOCAL_SUFFIX}&`))
+    return { rest: fragment.slice(LOCAL_SUFFIX.length + 1), local: true };
+  if (fragment.endsWith(`&${LOCAL_SUFFIX}`))
+    return { rest: fragment.slice(0, -LOCAL_SUFFIX.length - 1), local: true };
+  return { rest: fragment, local: false };
 }
 
 /** Splits `value` (an option `option`'s); a malformed suffix is bad input naming the option. */
 export function splitImageArg(value: string, option: string, baseDir = process.cwd()): ImageArg {
   const at = value.lastIndexOf("#");
   if (at < 0 || existsSync(resolve(baseDir, value))) return { path: value };
-  const fragment = value.slice(at + 1);
+  const { rest: fragment, local } = withoutUse(value.slice(at + 1));
+  const use = local ? { use: "local" as const } : {};
+  if (fragment === "") return { path: value.slice(0, at), ...use };
   const join = fragment.indexOf("&mask=");
   const [selector, mask] = fragment.startsWith("mask=")
     ? [undefined, fragment.slice("mask=".length)]
@@ -46,7 +64,7 @@ export function splitImageArg(value: string, option: string, baseDir = process.c
     throw new InputError(
       `${option} ${value}: "#${fragment}" names no mask; write ${REGION_SYNTAX}`,
     );
-  if (selector === undefined) return { path: value.slice(0, at), mask: mask as string };
+  if (selector === undefined) return { path: value.slice(0, at), mask: mask as string, ...use };
   const match = BOX.exec(selector);
   if (!match)
     throw new InputError(
@@ -57,7 +75,7 @@ export function splitImageArg(value: string, option: string, baseDir = process.c
   if (unit !== "percent:" && parts.some((p) => p?.includes(".")))
     throw new InputError(`${option} ${value}: a pixel region takes whole numbers`);
   if (w === 0 || h === 0) throw new InputError(`${option} ${value}: the region has zero size`);
-  return { path: value.slice(0, at), selector, ...(mask !== undefined && { mask }) };
+  return { path: value.slice(0, at), selector, ...(mask !== undefined && { mask }), ...use };
 }
 
 /** The pixel box `selector` names in a `width` x `height` image; undefined when it does not fit. */
@@ -145,6 +163,8 @@ export interface SourceImage {
   bytes: Uint8Array;
   mediaType: string;
   region?: SourceRegion;
+  /** Set when the image is marked local, by the option's suffix or a loaded bible (#939). */
+  local?: LocalImage;
 }
 
 /**
@@ -157,7 +177,7 @@ export async function readSourceImage(
   option: string,
   baseDir = process.cwd(),
 ): Promise<SourceImage> {
-  const { path, selector, mask } = splitImageArg(value, option, baseDir);
+  const { path, selector, mask, use } = splitImageArg(value, option, baseDir);
   const full = resolve(baseDir, path);
   let file: Uint8Array;
   try {
@@ -167,8 +187,11 @@ export async function readSourceImage(
       cause: error,
     });
   }
+  const read = noteRead(full, path, file, use === "local" ? suffixSource(option) : undefined);
+  const local = read ? { local: read } : {};
   const mediaType = sniffMediaType(file);
-  if (selector === undefined && mask === undefined) return { path, bytes: file, mediaType };
+  if (selector === undefined && mask === undefined)
+    return { path, bytes: file, mediaType, ...local };
   let image: Raster;
   try {
     image = mediaType === "image/webp" ? await decodeWebp(file, path) : decodeImage(file);
@@ -213,6 +236,7 @@ export async function readSourceImage(
       mediaType,
       ...(embedded !== undefined && { digitalSourceType: embedded }),
     },
+    ...local,
   };
 }
 
@@ -233,6 +257,7 @@ export async function loadSourceReference(
     bytes: image.bytes,
     sha256: sha256(image.bytes),
     ...(image.region && { region: image.region }),
+    ...(image.local && { local: image.local }),
   };
 }
 

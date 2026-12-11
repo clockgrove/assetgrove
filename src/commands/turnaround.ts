@@ -63,6 +63,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   const work = await buildWorkPlan(turnaroundCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile"],
+    sends: args.photo.map((path) => ({ path, option: "--photo" })),
     // The photos' hashes, not their paths: a path in `inputs` would be read as a prompt file.
     hashes: Object.fromEntries(photos.map((p, i) => [`photo/${i + 1}`, p.sha256])),
     reads: styleBibleReads("bible", bible),

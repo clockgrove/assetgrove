@@ -6,6 +6,8 @@ import { SettingsError } from "../env.ts";
 import { EXIT, InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { checkTrackedKeys } from "../guard.ts";
+import { localLeftOut, localReads, withLocalScope } from "../local-use.ts";
+import { markProjectBible } from "../local-marks.ts";
 import { redact } from "../redact.ts";
 import { executeRun } from "../runs/execute.ts";
 import { DEFAULT_ROUND } from "../runs/plan.ts";
@@ -190,6 +192,28 @@ function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
  * The command's log is redacted.
  */
 export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
+  return withLocalScope(spec.name, async () => {
+    // The project's own bible marks images local for every command, named or not (#939).
+    const target = (args as { target?: unknown }).target;
+    await markProjectBible(typeof target === "string" ? target : undefined);
+    const outcome = await runInScope(spec, args, ctx);
+    // Provenance of the images marked `use: local` the command read (#939), by sha256, and of
+    // those it left out of what it sent rather than refusing (a hosted search index).
+    const local = localReads();
+    const leftOut = localLeftOut();
+    if (local.length === 0 && leftOut.length === 0) return outcome;
+    return {
+      ...outcome,
+      fields: {
+        ...outcome.fields,
+        ...(local.length > 0 && { localImages: local }),
+        ...(leftOut.length > 0 && !("leftOut" in outcome.fields) && { leftOut }),
+      },
+    };
+  });
+}
+
+async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
   try {
     const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
     if (spec.requires === "search") {

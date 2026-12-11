@@ -13,7 +13,18 @@ import { InputError } from "./errors.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
+import {
+  LocalImageRefusedError,
+  currentCommand,
+  localAssetMark,
+  noteLocalImage,
+} from "./local-use.ts";
+import type { ImageSend, LocalImage } from "./local-use.ts";
 import { loadReference, sha256, subjectOf } from "./request.ts";
+import { routesOf } from "./runs/plan.ts";
+import { CHARACTER_3D_KIND, PROP_3D_KIND } from "./model3d/profile.ts";
+import { subjectBibleReferences } from "./model3d/views.ts";
+import type { PlanJob } from "./runs/plan.ts";
 
 import type { Route } from "./routes.ts";
 import { loadAssets, mediaPath, openProject, projectDir } from "./tree/project.ts";
@@ -48,6 +59,8 @@ export interface StyleReferenceChoice {
   references: LoadedReference[];
   /** `styleReference/<n>` to the chosen file, for the request digest. */
   reads: Record<string, string>;
+  /** The chosen files, each to the routes that take style references, for the plan step's `sends`. */
+  sends?: ImageSend[];
 }
 
 interface Resolved {
@@ -135,6 +148,11 @@ export async function chooseStyleReferences(input: {
       project.dir,
     );
     const kind = entry.kind ?? asset.kind;
+    const mark = localAssetMark(entry.ref);
+    if (mark !== undefined)
+      noteLocalImage(
+        (loaded.local = { path: mark.path, sha256: loaded.sha256, use: "local", from: mark.from }),
+      );
     resolved.push({
       entry,
       loaded,
@@ -220,8 +238,26 @@ export async function chooseStyleReferences(input: {
             .map((operation) => ({ operation, model: input.routes[operation]?.model ?? "" }))
         : [],
   };
+  const taking = input.operations.filter((op) => (input.routes[op]?.styleReferences ?? 0) > 0);
+  const routeNames = taking.map(
+    (op) => `${input.routes[op]?.provider ?? ""}:${op}:${input.routes[op]?.model ?? ""}`,
+  );
+  // A library asset's mark is by id, not by file, so it is refused here, before any reservation.
+  const local = chosen.filter((r) => r.loaded.local !== undefined && r.planned.source === "asset");
+  if (local.length > 0 && routeNames.length > 0)
+    throw new LocalImageRefusedError(
+      local.map((r) => ({
+        ...r.loaded.local!,
+        command: currentCommand() ?? "",
+        route: routeNames.join(", "),
+      })),
+    );
   return {
     plan,
+    sends: chosen.map((r) => ({
+      path: r.planned.path,
+      ...(routeNames.length > 0 && { routes: routeNames }),
+    })),
     references: chosen.map((r) => r.loaded),
     reads: Object.fromEntries(chosen.map((r, i) => [`styleReference/${i + 1}`, r.planned.path])),
   };
@@ -246,4 +282,78 @@ function realOf(path: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * What a still's request sends to its image operations: the subject's references, the perspective
+ * sample, the spec's key pose and composition image, and the chosen style references. A bible
+ * reference of another subject is not sent. Kinds with no image operation name no route.
+ */
+export function stillSends(input: {
+  spec: { value: AssetSpec; dir: string };
+  bible: { value: StyleBible; dir: string };
+  jobs: readonly PlanJob[];
+  operations: readonly string[];
+  choice?: StyleReferenceChoice;
+}): ImageSend[] {
+  const { spec, bible } = input;
+  const routes = routesFor(input.jobs, input.operations);
+  const subject = subjectOf(spec.value);
+  // The 3D generators send every reference of the subject, whatever its look.
+  const refs = [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind)
+    ? subjectBibleReferences(spec.value, bible.value)
+    : (Array.isArray(bible.value.references) ? bible.value.references : []).filter(
+        (r) =>
+          r.subject === subject &&
+          r.role !== "perspective" &&
+          (r.look === undefined || r.look === spec.value.look),
+      );
+  const image = (spec.value.composition as { image?: unknown } | undefined)?.image;
+  return [
+    ...refs.map((r) => ({ path: r.path, baseDir: bible.dir, ...routes })),
+    ...(typeof bible.value.perspective === "string"
+      ? [{ path: bible.value.perspective, baseDir: bible.dir, ...routes }]
+      : []),
+    ...(typeof spec.value.keyPose === "string"
+      ? [{ path: spec.value.keyPose, baseDir: spec.dir, ...routes }]
+      : []),
+    ...(typeof image === "string" ? [{ path: image, baseDir: spec.dir, ...routes }] : []),
+    ...(input.choice?.sends ?? []),
+  ];
+}
+
+/** `{ routes }` naming the jobs' routes of `operations`, or `{}` (every route) when none matches. */
+export function routesFor(
+  jobs: readonly PlanJob[],
+  operations: readonly string[],
+): { routes?: string[] } {
+  const named = routesOf(jobs.filter((j) => operations.includes(j.operation)));
+  return named.length > 0 ? { routes: named } : {};
+}
+
+/**
+ * The library assets a bible's style references mark `use: local` (#939), each as the local image
+ * it is (the asset id as its path, the sha256 of its file): what planning leaves out and lists.
+ * An asset that cannot be found is skipped; choosing references reports it.
+ */
+export async function localStyleAssets(
+  bible: StyleBible,
+  bibleDir: string,
+  stateDir: string,
+): Promise<LocalImage[]> {
+  const local = (bible.styleReferences ?? []).filter(
+    (e) => e.source === "asset" && localAssetMark(e.ref) !== undefined,
+  );
+  if (local.length === 0) return [];
+  const project = await openProject(projectDir(undefined, bibleDir), stateDir);
+  const assets = loadAssets(project);
+  const images: LocalImage[] = [];
+  for (const entry of local) {
+    const asset = assets.get(entry.ref);
+    if (asset === undefined) continue;
+    const bytes = await readFile(mediaPath(project, asset));
+    const mark = localAssetMark(entry.ref)!;
+    images.push({ path: mark.path, sha256: sha256(bytes), use: "local", from: mark.from });
+  }
+  return images;
 }
