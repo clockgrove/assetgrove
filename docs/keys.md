@@ -69,12 +69,29 @@ Limits:
   }
   ```
 
-- `key:copilot-cli.plugin-registered`: plugins have no sensitive setting, and the CLI's environment reaches the agent's shell too. Register at user scope (`copilot-cli.user-scope`) and disable the plugin's server in `/mcp`. Reconnect: `/restart`, or quit and start `copilot` again.
+- `key:copilot-cli.plugin-registered`: plugins declare no secret setting. Register at user scope (`copilot-cli.user-scope`) and disable the plugin's server in `/mcp`. Reconnect: `/restart`, or quit and start `copilot` again. `/mcp reload` also exists, but its behaviour is undocumented.
+- `key:copilot-cli.deny-read`: in `~/.copilot/settings.json`, turn the sandbox on, deny its commands `~/.copilot/mcp-config.json` and `<configDir>`, and stop a blocked command re-running unsandboxed (`sandbox.allowBypass` defaults to `true`):
+
+  ```json
+  {
+    "sandbox": {
+      "enabled": true,
+      "allowBypass": false,
+      "userPolicy": {
+        "filesystem": { "deniedPaths": ["~/.copilot/mcp-config.json", "<configDir>"] }
+      }
+    }
+  }
+  ```
+
+  Without this the agent's shell can read both. `--deny-tool read(...)` covers the read tool; the docs do not say it covers shell commands, so do not rely on it.
 - `key:copilot-cli.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
 Limits:
 
-- The CLI has no read deny for the agent's shell: it can read `~/.copilot/mcp-config.json` and `<configDir>`, and reach the provider hosts.
+- The sandbox is off by default: until `copilot-cli.deny-read` is applied, the agent's shell can read `~/.copilot/mcp-config.json` and `<configDir>`, and reach the provider hosts.
+
+Sources: [command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [config dir reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference), [add MCP servers](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers), [plugin reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference).
 
 ## Codex
 
@@ -87,13 +104,27 @@ Limits:
   env = { AI_GATEWAY_API_KEY = "<key>" }
   ```
 
-- `key:codex.plugin-registered`: host config cannot set a plugin server's launch settings. Set `[plugins.<plugin>.mcp_servers.<server>] enabled = false` in `~/.codex/config.toml` and register it yourself (`codex.user-scope`). Reconnect: quit and start Codex again.
-- `key:codex.shell-sandbox`: keep the shell sandboxed with the network off, so it cannot reach the provider hosts.
-- `key:codex.shell-env-policy`: set `shell_environment_policy` so the key variables are not passed to the agent's shell.
+- `key:codex.plugin-registered`: user config cannot set a plugin server's launch command. Turn the plugin's server off in `~/.codex/config.toml`, keying the plugin by its quoted `name@marketplace`, and register it yourself (`codex.user-scope`):
+
+  ```toml
+  [plugins."sample@test".mcp_servers.sample]
+  enabled = false
+  ```
+
+  Reconnect: there is no in-session reload; quit and start Codex again.
+- `key:codex.shell-sandbox`: keep the shell sandboxed with `sandbox_workspace_write.network_access` off, so it cannot reach the provider hosts.
+- `key:codex.shell-env-policy`: set `shell_environment_policy` so the key variables are not passed to the agent's shell. `ignore_default_excludes` defaults to `true`, which keeps variables named `KEY`, `SECRET` or `TOKEN`; set it to `false`, or filter the key variables by name in `shell_environment_policy.filters`:
+
+  ```toml
+  [shell_environment_policy]
+  ignore_default_excludes = false
+  ```
 
 Limits:
 
 - The agent's shell may still read `~/.codex/config.toml` unless the sandbox hides it, and with the network on it can reach the provider hosts.
+
+Sources: [config reference](https://learn.chatgpt.com/docs/config-file/config-reference), [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli), [slash commands](https://learn.chatgpt.com/docs/cli/slash-commands).
 
 ## Other harnesses
 

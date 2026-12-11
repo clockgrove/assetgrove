@@ -82,6 +82,7 @@ Here the key is in the session's environment, so the agent's shell can read it: 
 ```
 
 - `key:copilot-cli.plugin-registered`: no plugin way; register at user scope and disable the plugin's server, then `/restart`.
+- `key:copilot-cli.deny-read`: the sandbox is on, denies `~/.copilot/mcp-config.json` and `<configDir>`, and `sandbox.allowBypass` is `false`.
 - `key:copilot-cli.shell-env`: the key is not exported from the agent's shell profile.
 
 ## Codex
@@ -95,9 +96,9 @@ args = ["/abs/path/to/repo/src/cli.ts", "mcp"]
 env = { AI_GATEWAY_API_KEY = "<key>" }
 ```
 
-- `key:codex.plugin-registered`: no plugin way; disable the plugin's server in config, register it yourself, then restart Codex.
-- `key:codex.shell-sandbox`: the shell is sandboxed with the network off.
-- `key:codex.shell-env-policy`: `shell_environment_policy` keeps key variables out of the shell.
+- `key:codex.plugin-registered`: no plugin way; disable the plugin's server with `[plugins."<name>@<marketplace>".mcp_servers.<server>] enabled = false`, register it yourself, then quit and start Codex again.
+- `key:codex.shell-sandbox`: the shell is sandboxed with `sandbox_workspace_write.network_access` off.
+- `key:codex.shell-env-policy`: `shell_environment_policy` keeps key variables out of the shell, with `ignore_default_excludes = false` or the key variables filtered by name.
 
 ## Observations
 

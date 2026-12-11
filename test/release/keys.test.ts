@@ -77,6 +77,21 @@ test("every harness has a plugin-registered step with a reconnect", () => {
   }
 });
 
+test("copilot-cli denies its shell the MCP config and configDir; codex drops the default excludes", () => {
+  const steps = keyRecipe("copilot-cli", { configDir: "/home/a/.config/assetgrove" }).steps;
+  const deny = steps.find((step) => step.id === "copilot-cli.deny-read");
+  assert.deepEqual(deny?.rules?.sandboxDenyRead, [
+    "~/.copilot/mcp-config.json",
+    "/home/a/.config/assetgrove",
+  ]);
+  assert.match(deny?.text ?? "", /sandbox\.allowBypass to false/);
+  const codex = keyRecipe("codex").steps;
+  const policy = codex.find((step) => step.id === "codex.shell-env-policy")?.text ?? "";
+  assert.match(policy, /ignore_default_excludes/);
+  const plugin = codex.find((step) => step.id === "codex.plugin-registered")?.text ?? "";
+  assert.match(plugin, /\[plugins\."sample@test"\.mcp_servers\.sample\] enabled = false/);
+});
+
 test("an unknown harness throws", () => {
   assert.throws(() => keyRecipe("nope"), /Unknown harness/);
 });

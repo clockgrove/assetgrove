@@ -154,32 +154,41 @@ const RECIPES: Record<Harness, RecipeOf> = {
       PROJECT_SCOPE,
     ],
   }),
-  "copilot-cli": () => ({
-    harness: "copilot-cli",
-    steps: [
-      {
-        id: "copilot-cli.user-scope",
-        title: "Register in ~/.copilot/mcp-config.json with the key in the server's env",
-        text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
-      },
-      {
-        id: "copilot-cli.plugin-registered",
-        title: "Do not rely on a plugin to carry the key",
-        text: "Copilot CLI plugins have no sensitive setting: a plugin's local MCP server env values are literal or ${NAME} taken from the CLI's own environment, which the agent's shell also inherits. So there is no way to give a plugin-registered server the key safely. Register the server yourself at user scope (copilot-cli.user-scope) and disable the plugin's server in /mcp. Then run /restart (or quit and start copilot again) so the server sees the key.",
-        reconnect: "Run /restart, or quit and start copilot again.",
-      },
-      {
-        id: "copilot-cli.shell-env",
-        title: "Keep the key out of the agent's shell",
-        text: "Do not export the key from a shell profile the agent's shell starts with.",
-      },
-    ],
-    limits: [
-      AGENT_HOLDS_SHELL,
-      "The CLI has no read deny for the agent's shell: it can read ~/.copilot/mcp-config.json and configDir, and reach the provider hosts.",
-      PROJECT_SCOPE,
-    ],
-  }),
+  "copilot-cli": (dirs) => {
+    const configDir = plain(dirs.configDir ?? "<configDir>");
+    return {
+      harness: "copilot-cli",
+      steps: [
+        {
+          id: "copilot-cli.user-scope",
+          title: "Register in ~/.copilot/mcp-config.json with the key in the server's env",
+          text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
+        },
+        {
+          id: "copilot-cli.plugin-registered",
+          title: "Do not rely on a plugin to carry the key",
+          text: "Copilot CLI plugins declare no secret setting, so there is no way to give a plugin-registered server the key outside the agent's reach. Register the server yourself at user scope (copilot-cli.user-scope) and disable the plugin's server in /mcp. Then run /restart (or quit and start copilot again) so the server sees the key. /mcp reload also exists, but its behaviour is undocumented, so do not rely on it.",
+          reconnect: "Run /restart, or quit and start copilot again.",
+        },
+        {
+          id: "copilot-cli.deny-read",
+          title: "Deny the agent's shell reads of the MCP config and configDir",
+          text: `In ~/.copilot/settings.json turn the sandbox on (sandbox.enabled: true, or /sandbox enable), add ~/.copilot/mcp-config.json and ${configDir} to sandbox.userPolicy.filesystem.deniedPaths, and set sandbox.allowBypass to false, since by default a blocked command can re-run unsandboxed. Without this the agent's shell can read both. --deny-tool read(...) covers the read tool; the docs do not say it covers shell commands, so do not rely on it.`,
+          rules: { sandboxDenyRead: ["~/.copilot/mcp-config.json", configDir] },
+        },
+        {
+          id: "copilot-cli.shell-env",
+          title: "Keep the key out of the agent's shell",
+          text: "Do not export the key from a shell profile the agent's shell starts with.",
+        },
+      ],
+      limits: [
+        AGENT_HOLDS_SHELL,
+        "The sandbox is off by default: until copilot-cli.deny-read is applied, the agent's shell can read ~/.copilot/mcp-config.json and configDir, and reach the provider hosts.",
+        PROJECT_SCOPE,
+      ],
+    };
+  },
   codex: () => ({
     harness: "codex",
     steps: [
@@ -191,18 +200,18 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "codex.plugin-registered",
         title: "Do not rely on a plugin to carry the key",
-        text: "Codex host config cannot set a plugin server's launch settings: plugin manifests own how the MCP server is launched, and host config owns only enablement, auth and tool policy. So there is no way to give a plugin-registered server the key. Turn the plugin's server off with [plugins.<plugin>.mcp_servers.<server>] enabled = false in ~/.codex/config.toml and register it yourself (codex.user-scope). Then quit and start Codex again, because MCP servers start with the session.",
-        reconnect: "Quit and start Codex again; MCP servers start with the session.",
+        text: "Codex host config cannot set a plugin server's launch settings: plugin manifests own how the MCP server is launched, and host config owns only enablement, auth and tool policy. So there is no way to give a plugin-registered server the key. Turn the plugin's server off in ~/.codex/config.toml, keying the plugin by its quoted name@marketplace, for example [plugins.\"sample@test\".mcp_servers.sample] enabled = false, and register it yourself (codex.user-scope). There is no in-session reload: quit and start Codex again.",
+        reconnect: "Quit and start Codex again; there is no in-session reload.",
       },
       {
         id: "codex.shell-sandbox",
         title: "Keep the shell sandboxed with the network off",
-        text: "Run Codex with a sandboxed shell and no network access for it, so the shell cannot reach the provider hosts.",
+        text: "Run Codex with a sandboxed shell and leave sandbox_workspace_write.network_access off, so the shell cannot reach the provider hosts.",
       },
       {
         id: "codex.shell-env-policy",
         title: "Keep key variables out of the shell",
-        text: "Set shell_environment_policy so AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell.",
+        text: "Set shell_environment_policy so AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.",
       },
     ],
     limits: [
