@@ -4,13 +4,12 @@ Ask: a pixel art game sprite 48 pixels tall (40 to 56), in the game's approved p
 
 Judge: perplexity/pplx-decider-v1.2
 
-| arm     | model and settings                                                                                                                        | candidates | passes | output-settings | art-size | pixel-grid | edge-halo | drawn | cut-out | drawing faults | matte faults | reported quality | h2h w/l/t | total cost | cost per pass | mean s per call |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ | --------------- | -------- | ---------- | --------- | ----- | ------- | -------------- | ------------ | ---------------- | --------- | ---------- | ------------- | --------------- |
-| nb3     | google/gemini-nano-banana-3 the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame             | 20         | 1 (5%) | 1               | 1        | 1          | 1         | 1     | 1       | 0              | 0            | none ×20         | 0/0/0     | $1.595     | $1.595        | 83.2            |
-| default | openai/gpt-image-2 the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal | 17         | 1 (6%) | 1               | 1        | 1          | 1         | 1     | 1       | 0              | 0            | high ×17         | 0/0/0     | $4.674     | $4.674        | 161.6           |
+| arm | model and settings | candidates | passes | output-settings | art-size | pixel-grid | edge-halo | drawn | cut-out | drawing faults | matte faults | reported quality | h2h w/l/t | total cost | cost per pass | mean s per call |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nb3 | google/gemini-nano-banana-3 the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame | 20 | 20 (100%) | 20 | 20 | 20 | 20 | 20 | 20 | 0 | 0 | none ×20 | 16/2/2 | $1.595 | $0.080 | 83.2 |
+| default | openai/gpt-image-2 the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal | 20 | 18 (90%) | 20 | 19 | 19 | 20 | 19 | 18 | 1 | 1 | high ×20 | 2/16/2 | $5.448 | $0.303 | 156.5 |
 
 Checks:
-
 - output-settings: #915's comparison of the asked output settings with what the provider reported and what came back (size or ratio and tier, quality, background, format); a candidate whose output does not match what was asked fails
 - art-size: the delivered art is 40 to 56 px tall, 48 asked (#913's band, one sixth either side), measured as the delivered frame's opaque box
 - pixel-grid: the still generator's own pixel-grid check on the delivered frame: one art pixel per frame pixel (#823, #872, #913)
@@ -22,48 +21,50 @@ Checks:
 
 Candidates:
 
-| subject                      | arm     | reported quality | asked                                                             | returned                                            | art size | result      |
-| ---------------------------- | ------- | ---------------- | ----------------------------------------------------------------- | --------------------------------------------------- | -------- | ----------- |
-| an apple                     | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | 45x48    | pass        |
-| an apple                     | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 45x47    | pass        |
-| a round clay pot             | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a wooden barrel              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a red mushroom               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a small green shrub          | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a stone lantern              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a treasure chest             | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a blue potion bottle         | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a wooden signpost            | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a yellow chick               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a grey cat sitting           | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a garden gnome hat on a post | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a leafy tree                 | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a brass key                  | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a loaf of bread              | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a watering can               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a campfire                   | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a snail                      | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a wooden chair               | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a lit candle                 | nb3     | none             | aspectRatio 1:1, imageSize 1K, outputFormat png                   | size 1024x1024, transparent true, outputFormat png  | -        | not checked |
-| a round clay pot             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a wooden barrel              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a red mushroom               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a small green shrub          | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a stone lantern              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a treasure chest             | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a blue potion bottle         | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a wooden signpost            | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a yellow chick               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a grey cat sitting           | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a garden gnome hat on a post | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a leafy tree                 | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a brass key                  | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a loaf of bread              | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a watering can               | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
-| a campfire                   | default | high             | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | -        | not checked |
+| subject | arm | reported quality | asked | returned | art size | result |
+| --- | --- | --- | --- | --- | --- | --- |
+| an apple | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 45x48 | pass |
+| an apple | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 45x47 | pass |
+| a round clay pot | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 45x48 | pass |
+| a wooden barrel | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 38x48 | pass |
+| a red mushroom | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 46x48 | pass |
+| a small green shrub | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 56x54 | pass |
+| a stone lantern | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 24x48 | pass |
+| a treasure chest | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 59x48 | pass |
+| a blue potion bottle | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 31x48 | pass |
+| a wooden signpost | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 41x48 | pass |
+| a yellow chick | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 36x48 | pass |
+| a grey cat sitting | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 38x48 | pass |
+| a garden gnome hat on a post | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 18x47 | pass |
+| a leafy tree | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 40x48 | pass |
+| a brass key | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 18x41 | pass |
+| a loaf of bread | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 63x42 | pass |
+| a watering can | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 69x54 | pass |
+| a campfire | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 39x48 | pass |
+| a snail | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 73x48 | pass |
+| a wooden chair | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 30x48 | pass |
+| a lit candle | nb3 | none | aspectRatio 1:1, imageSize 1K, outputFormat png | size 1024x1024, transparent true, outputFormat png | 18x48 | pass |
+| a round clay pot | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 40x46 | pass |
+| a wooden barrel | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 36x48 | pass |
+| a red mushroom | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 35x41 | pass |
+| a small green shrub | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 37x40 | pass |
+| a stone lantern | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 25x48 | pass |
+| a treasure chest | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 53x44 | pass |
+| a blue potion bottle | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 37x51 | fail: cut-out |
+| a wooden signpost | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 41x48 | pass |
+| a yellow chick | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 33x44 | pass |
+| a grey cat sitting | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 38x46 | pass |
+| a garden gnome hat on a post | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 20x48 | pass |
+| a leafy tree | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 42x48 | pass |
+| a brass key | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 20x47 | pass |
+| a loaf of bread | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 62x51 | pass |
+| a watering can | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 65x52 | pass |
+| a campfire | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 96x96 | fail: art-size, pixel-grid, drawn, cut-out |
+| a snail | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 65x46 | pass |
+| a wooden chair | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 24x48 | pass |
+| a lit candle | default | high | size 1024x1024, quality high, background opaque, outputFormat png | size 1024x1024, transparent false, outputFormat png | 19x48 | pass |
 
 Other calls:
-
 - probe: a transparent background asked of openai/gpt-image-2: refused, gateway image: Transparent background is not supported for this model. (HTTP 400, code internal_server_error): openai/gpt-image-2, $0.000, 0.6 s
 - probe: a transparent background asked of google/gemini-nano-banana-3: honoured, a 1024x1024 PNG with 77% of its pixels not opaque (`probe-nb3.png`): google/gemini-nano-banana-3, $0.046, 15.3 s
 - pixel-art style anchor `anchors/nb3-1.png` (as made: `anchors/nb3-1.made.png`): a wooden crate, art 68x64: google/gemini-nano-banana-3, $0.039, 7.3 s
@@ -72,7 +73,6 @@ Other calls:
 - pixel-art style anchor `anchors/default-2.png` (as made: `anchors/default-2.made.png`): a green frog, art 34x34: openai/gpt-image-2, $0.211, 98.3 s
 
 Notes:
-
 - #914's rerun: both arms regenerated through the shipped `still` generator with #913's pixel-art sizing (`frames.artHeight` 48 in a 96 px frame, art drawn finer resampled onto the grid, art drawn coarser redrawn finer at most twice) and #913's bible inputs (`bench/pixel-size/`: each subject's smoothed reference, the palette, a neutral perspective). Each candidate is the delivered frame; the model's own last image is beside it (`*.made.png`).
 - Style references: each model drew the same two objects once as pixel art (`anchors/`), fitted 1:1 and enlarged on white; both arms send all four, alternating the models (the still route's count of 4), so neither model's own look is the target.
 - Every decision and the head-to-head read each candidate's metadata as text: the asked, reported and returned settings and the asked and measured art size, and treat an off-spec candidate as failing the ask.

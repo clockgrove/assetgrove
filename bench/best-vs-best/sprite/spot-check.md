@@ -1,3 +1,32 @@
 # Spot check: Transparent sprite
 
-Nothing to check: no disagreement and no tie.
+- a stone lantern: default passed every check but lost to nb3
+  - nb3-stone-lantern.png
+  - default-stone-lantern.png
+- a small green shrub: default passed every check but lost to nb3
+  - nb3-small-green-shrub.png
+  - default-small-green-shrub.png
+- a round clay pot: default passed every check but lost to nb3
+  - nb3-round-clay-pot.png
+  - default-round-clay-pot.png
+- a red mushroom: default passed every check but lost to nb3
+  - nb3-red-mushroom.png
+  - default-red-mushroom.png
+- an apple: default passed every check but lost to nb3
+  - nb3-apple.png
+  - default-apple.png
+- a wooden barrel: default passed every check but lost to nb3
+  - nb3-wooden-barrel.png
+  - default-wooden-barrel.png
+- a grey cat sitting: default passed every check but lost to nb3
+  - nb3-grey-cat-sitting.png
+  - default-grey-cat-sitting.png
+- a yellow chick: default passed every check but lost to nb3
+  - nb3-yellow-chick.png
+  - default-yellow-chick.png
+- a wooden signpost: default passed every check but lost to nb3
+  - nb3-wooden-signpost.png
+  - default-wooden-signpost.png
+- a garden gnome hat on a post: default passed every check but lost to nb3
+  - nb3-garden-gnome-hat-on-a-post.png
+  - default-garden-gnome-hat-on-a-post.png

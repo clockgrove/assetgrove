@@ -8,15 +8,15 @@
       "model": "google/gemini-nano-banana-3",
       "settings": "the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame",
       "candidates": 20,
-      "passes": 1,
-      "passRate": 0.05,
+      "passes": 20,
+      "passRate": 1,
       "checks": {
-        "output-settings": 1,
-        "art-size": 1,
-        "pixel-grid": 1,
-        "edge-halo": 1,
-        "drawn": 1,
-        "cut-out": 1
+        "output-settings": 20,
+        "art-size": 20,
+        "pixel-grid": 20,
+        "edge-halo": 20,
+        "drawn": 20,
+        "cut-out": 20
       },
       "reportedQuality": {
         "none": 20
@@ -26,44 +26,44 @@
         "matte": 0
       },
       "headToHead": {
-        "wins": 0,
-        "losses": 0,
-        "ties": 0
+        "wins": 16,
+        "losses": 2,
+        "ties": 2
       },
       "totalCostUsd": 1.5945547199999999,
-      "costPerPassUsd": 1.5945547199999999,
+      "costPerPassUsd": 0.079727736,
       "meanCallSeconds": 83.16885
     },
     {
       "arm": "default",
       "model": "openai/gpt-image-2",
       "settings": "the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal",
-      "candidates": 17,
-      "passes": 1,
-      "passRate": 0.058823529411764705,
+      "candidates": 20,
+      "passes": 18,
+      "passRate": 0.9,
       "checks": {
-        "output-settings": 1,
-        "art-size": 1,
-        "pixel-grid": 1,
-        "edge-halo": 1,
-        "drawn": 1,
-        "cut-out": 1
+        "output-settings": 20,
+        "art-size": 19,
+        "pixel-grid": 19,
+        "edge-halo": 20,
+        "drawn": 19,
+        "cut-out": 18
       },
       "reportedQuality": {
-        "high": 17
+        "high": 20
       },
       "faults": {
-        "drawing": 0,
-        "matte": 0
+        "drawing": 1,
+        "matte": 1
       },
       "headToHead": {
-        "wins": 0,
-        "losses": 0,
-        "ties": 0
+        "wins": 2,
+        "losses": 16,
+        "ties": 2
       },
-      "totalCostUsd": 4.674455320000001,
-      "costPerPassUsd": 4.674455320000001,
-      "meanCallSeconds": 161.58858823529414
+      "totalCostUsd": 5.448194100000001,
+      "costPerPassUsd": 0.30267745000000007,
+      "meanCallSeconds": 156.4839
     }
   ]
 }
