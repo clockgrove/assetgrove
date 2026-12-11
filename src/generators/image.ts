@@ -1,6 +1,15 @@
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
-import { decodeImage, encodeModelPng, encodePng, parseHex, toHex } from "../image/raster.ts";
+import {
+  createRaster,
+  decodeImage,
+  encodeModelPng,
+  encodePng,
+  getPixel,
+  parseHex,
+  setPixel,
+  toHex,
+} from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { edgeHaloReasons } from "../animation/halo.ts";
 import { splitStrip } from "../animation/strip.ts";
@@ -171,11 +180,11 @@ async function finish(
       anchor,
       style,
       backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
-      ...(pixel && { pixel: {} }),
+      ...(pixel && { pixel: grid.artHeight === undefined ? {} : { artHeight: grid.artHeight } }),
     });
     if (!styled) throw new Error("a frame has no subject after background removal");
     ({ strip, bounds, backgrounds } = styled);
-    steps = styled.gridStep ? [styled.gridStep, styled.step] : [styled.step];
+    steps = [styled.gridStep, styled.fitStep, styled.step].filter((s) => s !== undefined);
     fringe = fringeFrames(styled, style, grid.frame);
     const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
@@ -276,6 +285,60 @@ async function finish(
   };
 }
 
+/**
+ * Under pixel rendering with an asked art height (#913): how many times a still whose art came out
+ * coarser than asked is redrawn finer. Image models keep their own pixel size whatever the prompt
+ * asks, and coarse art cannot be enlarged without breaking its grid, so the model is shown its own
+ * art and asked for it again with smaller, more pixels (docs/decisions.md).
+ */
+export const PIXEL_REFINE_ROUNDS = 2;
+
+/** The art of a pixel still, one art pixel per image pixel, when it is coarser than asked. */
+function coarseArt(ctx: GeneratorContext, grid: FrameGrid, raster: Raster): Raster | undefined {
+  const asked = grid.artHeight;
+  if (asked === undefined) return undefined;
+  const styled = styleFrames([raster], {
+    frame: grid.frame,
+    anchor: anchorOf(ctx.spec, grid),
+    style: resolveStyle(ctx.profile.style, ctx.bible.palette),
+    backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
+    pixel: { artHeight: asked },
+  });
+  const art = styled?.grid?.frames[0]?.art;
+  if (!styled || !art || art.height >= (styled.grid?.asked?.band[0] ?? 0)) return undefined;
+  const { x, y, width, height } = styled.bounds;
+  const out = createRaster(width, height);
+  for (let r = 0; r < height; r++)
+    for (let c = 0; c < width; c++) setPixel(out, c, r, getPixel(styled.strip, x + c, y + r));
+  return out;
+}
+
+/** `art` enlarged by a whole factor, nearest pixel, centred on a plain white 1024 x 1024 canvas. */
+function onCanvas(art: Raster): Raster {
+  const side = 1024;
+  const k = Math.max(1, Math.floor((side * 0.65) / Math.max(art.width, art.height)));
+  const out = createRaster(side, side);
+  out.data.fill(255);
+  const ox = Math.floor((side - art.width * k) / 2);
+  const oy = Math.floor((side - art.height * k) / 2);
+  for (let y = 0; y < art.height * k; y++)
+    for (let x = 0; x < art.width * k; x++) {
+      const p = getPixel(art, Math.floor(x / k), Math.floor(y / k));
+      if ((p[3] ?? 0) > 0) setPixel(out, ox + x, oy + y, [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0, 255]);
+    }
+  return out;
+}
+
+/** The refinement prompt: the same sprite, redrawn with `times` as many pixels across and down. */
+function refinePrompt(subject: string, art: Raster, times: number): string {
+  return [
+    `Redraw this pixel art sprite of ${subject} as a higher-resolution pixel art version.`,
+    `It is ${art.height} pixels tall now; draw it about ${art.height * times} smaller pixels tall, ${times} times as many pixels across and down, with more detail in every part.`,
+    "Keep the same subject, design, colours, dark outline and pose, whole and centred on a plain white background.",
+    "Every pixel is one crisp square block, all the same size; no smoothing, blur or anti-aliasing.",
+  ].join("\n");
+}
+
 /** A still image: one text-and-reference generation, post-processed to a single frame. */
 export const stillGenerator: Generator = {
   kind: "still",
@@ -285,11 +348,14 @@ export const stillGenerator: Generator = {
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: { still: "image", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
-  planCandidate: (_spec, profile, routes) => {
+  planCandidate: (spec, profile, routes) => {
     // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
     thresholdsFor(profile);
+    const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
+    // Under an asked art height, each refinement round is reserved too.
+    const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
     return [
-      plannedCall(routes, "still"),
+      ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
       plannedCall(routes, CUTOUT_OPERATION),
       plannedCall(routes, "vision"),
     ];
@@ -306,8 +372,26 @@ export const stillGenerator: Generator = {
     const { image, prompt } = await ctx.call.imageSent("still", flat, refs, ctx.seed, {
       layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
     });
+    let raster = asRaster(image, "still");
+    // Art drawn coarser than the asked art height is redrawn finer, at most PIXEL_REFINE_ROUNDS times.
+    const refined: Array<{ art: { width: number; height: number }; prompt: string }> = [];
+    for (let round = 0; round < PIXEL_REFINE_ROUNDS; round++) {
+      const art = coarseArt(ctx, grid, raster);
+      if (!art) break;
+      const times = Math.min(
+        3,
+        Math.max(2, Math.ceil(((grid.artHeight ?? 0) * 1.25) / art.height)),
+      );
+      const again = refinePrompt(subjectOf(ctx.spec), art, times);
+      const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
+      raster = asRaster(
+        await ctx.call.image("still", again, [coarse], ctx.seed + round + 1),
+        "still",
+      );
+      refined.push({ art: { width: art.width, height: art.height }, prompt: again });
+    }
     const qaRefs = [...inputs.subject, inputs.perspective];
-    return finish(ctx, grid, [asRaster(image, "still")], qaRefs, prompt, {});
+    return finish(ctx, grid, [raster], qaRefs, prompt, refined.length > 0 ? { refined } : {});
   },
 };
 

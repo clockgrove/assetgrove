@@ -1,5 +1,5 @@
 import type { Box, Point, Reason, Rgb, Size } from "./types.ts";
-import { detectPixelGrid } from "./image/pixel-grid.ts";
+import { artHeightBand, detectPixelGrid } from "./image/pixel-grid.ts";
 import type { PixelGrid } from "./image/pixel-grid.ts";
 import {
   createRaster,
@@ -312,9 +312,11 @@ export function styleFrames(
      * Pixel rendering (#823): each frame is first run through `regrid` (unless `recover` is false,
      * which only detects, to measure the check without it), and the art is placed at scale 1, one
      * art pixel per frame pixel, with no margin. Art larger than the frame is never shrunk (#872):
-     * it is cropped to the frame about the anchor, and `pixel-fit` fails it.
+     * it is cropped to the frame about the anchor, and `pixel-fit` fails it. With `artHeight` (the
+     * asked art height in art pixels, #913) and recovery, the art is then fitted to it by the
+     * `fit-art` operation, and `pixel-fit` also judges each frame's art height against it.
      */
-    pixel?: { recover?: boolean };
+    pixel?: { recover?: boolean; artHeight?: number };
   },
 ):
   | {
@@ -323,6 +325,8 @@ export function styleFrames(
       step: TransformStep;
       /** Under pixel rendering with recovery, the `regrid` step, run before the matte. */
       gridStep?: TransformStep;
+      /** Under pixel rendering with an asked art height, the `fit-art` step, run after the matte. */
+      fitStep?: TransformStep;
       /** Under pixel rendering, what the `pixel-grid` and `pixel-fit` checks read. */
       grid?: PixelGridOutcome;
       backgrounds: Array<string | null>;
@@ -366,20 +370,52 @@ export function styleFrames(
   );
   const boxes = cleaned.map((f) => opaqueBox(f));
   if (boxes.some((box) => !box)) return undefined;
-  const found = boxes as Box[];
-  // Pixel art is never resized: one art pixel stays one frame pixel, so the whole frame holds it.
+  let arts = cleaned.map((source, f) => {
+    const box = boxes[f] as Box;
+    const cropped = createRaster(box.width, box.height);
+    for (let y = 0; y < box.height; y++)
+      for (let x = 0; x < box.width; x++)
+        setPixel(cropped, x, y, getPixel(source, box.x + x, box.y + y));
+    return cropped;
+  });
+  // The asked art height (#913): the art is fitted to it, one art pixel per frame pixel still.
+  const asked = pixel && pixel.recover !== false ? pixel.artHeight : undefined;
+  let fitStep: TransformStep | undefined;
+  let left: Array<PixelGrid | undefined> = [];
+  if (asked !== undefined) {
+    const fit = runOperation(
+      arts.map((raster, f) => ({
+        name: `frame-${f + 1}`,
+        raster,
+        mediaType: "image/png",
+        // Only art on a grid regrid recovered (or fit-art recovers) is resampled to the asked size.
+        meta: detections[f]?.grid ? { grid: detections[f].grid } : {},
+      })),
+      { op: "fit-art", params: { height: asked } },
+      { style },
+    );
+    fitStep = fit.step;
+    arts = fit.items.map((item) => item.raster);
+    // A frame whose grid regrid refused, recovered on a grid fit-art found in its matted art, is on
+    // that grid now.
+    const again = (fit.step.report?.["perInput"] ?? []) as Array<{ regrid?: PixelGrid }>;
+    detections = detections.map((d, f) => {
+      const regrid = again[f]?.regrid;
+      return d.rejected && regrid ? { grid: regrid } : d;
+    });
+    // A grid still found in the fitted art means art pixels larger than one frame pixel.
+    left = arts.map((art) => detectPixelGrid(art).grid);
+  }
+  const found = arts.map((art) => ({ x: 0, y: 0, width: art.width, height: art.height }));
+  // Pixel art is never enlarged: one art pixel stays one frame pixel, so the whole frame holds it.
   const scale = pixel
     ? 1
     : Math.min(
         Math.max(1, frame.width - 2) / Math.max(...found.map((box) => box.width)),
         Math.max(1, frame.height - 2) / Math.max(...found.map((box) => box.height)),
       );
-  const items: ImageItem[] = cleaned.map((source, f) => {
+  const items: ImageItem[] = arts.map((cropped, f) => {
     const box = found[f] as Box;
-    const cropped = createRaster(box.width, box.height);
-    for (let y = 0; y < box.height; y++)
-      for (let x = 0; x < box.width; x++)
-        setPixel(cropped, x, y, getPixel(source, box.x + x, box.y + y));
     const width = Math.min(frame.width, Math.max(1, Math.round(box.width * scale)));
     const height = Math.min(frame.height, Math.max(1, Math.round(box.height * scale)));
     // Pixel art larger than the frame keeps its middle columns and its feet's rows.
@@ -412,13 +448,19 @@ export function styleFrames(
     bounds,
     step: styled.step,
     ...(gridStep && { gridStep }),
+    ...(fitStep && { fitStep }),
     ...(pixel && {
       grid: {
-        frames: detections.map((d) => ({
+        frames: detections.map((d, f) => ({
           ...(d.grid ? { grid: d.grid } : { reason: d.reason }),
           ...(d.rejected && { rejected: true as const }),
           recovered: d.grid !== undefined && pixel.recover !== false,
+          ...(asked !== undefined && {
+            art: { width: found[f]!.width, height: found[f]!.height },
+          }),
+          ...(left[f] && { left: left[f] }),
         })),
+        ...(asked !== undefined && { asked: { height: asked, band: artHeightBand(asked) } }),
         frame: { width: frame.width, height: frame.height },
         art: {
           width: Math.max(...found.map((b) => b.width)),
@@ -433,8 +475,20 @@ export function styleFrames(
 
 /** What the `pixel-grid` and `pixel-fit` checks read of a pixel-rendered strip ({@link styleFrames}). */
 export interface PixelGridOutcome {
-  /** Per frame: the grid found (and whether it was resampled onto), or why none was. */
-  frames: Array<{ grid?: PixelGrid; reason?: string; rejected?: true; recovered: boolean }>;
+  /**
+   * Per frame: the grid found (and whether it was resampled onto), or why none was. With an asked
+   * art height, also the frame's art size once fitted, and any grid still found in it (`left`).
+   */
+  frames: Array<{
+    grid?: PixelGrid;
+    reason?: string;
+    rejected?: true;
+    recovered: boolean;
+    art?: Size;
+    left?: PixelGrid;
+  }>;
+  /** The asked art height (#913) and the band of heights that count as it. */
+  asked?: { height: number; band: [number, number] };
   /** The frame the art was placed in, one art pixel per frame pixel. */
   frame: Size;
   /** The largest subject box, in art pixels once regridded. */
@@ -454,15 +508,30 @@ function unfoundGrids(outcome: PixelGridOutcome): string[] {
  * and the frame's when it does not. A size miss is counted apart from a broken grid. Exact.
  */
 export function pixelFitReason(outcome: PixelGridOutcome): Reason {
-  const { art, frame } = outcome;
+  const { art, frame, asked } = outcome;
   const fits = art.width <= frame.width && art.height <= frame.height;
   const unfound = unfoundGrids(outcome);
+  const failures: string[] = [];
+  if (!fits)
+    failures.push(
+      `the art (${art.width}x${art.height} px) is larger than the ${frame.width}x${frame.height} frame, and pixel art is not shrunk${unfound.length > 0 ? ` (${unfound.join("; ")})` : ""}`,
+    );
+  // The asked art height (#913): art drawn coarser than asked cannot be enlarged without breaking
+  // its grid, so it is refused rather than shipped at another size.
+  if (asked)
+    outcome.frames.forEach((f, i) => {
+      if (f.art && (f.art.height < asked.band[0] || f.art.height > asked.band[1]))
+        failures.push(
+          `frame ${i + 1}'s art is ${f.art.width}x${f.art.height} px, not the asked ${asked.height} px art height (${asked.band[0]} to ${asked.band[1]})${f.art.height < asked.band[0] ? ": drawn coarser than asked, and pixel art is not enlarged" : !f.grid && f.reason ? `: no art-pixel grid was recovered (${f.reason}), so it is not resampled` : ""}`,
+        );
+    });
   return {
     check: "pixel-fit",
-    passed: fits,
-    reason: fits
-      ? `the art (${art.width}x${art.height} px) fits the ${frame.width}x${frame.height} frame one art pixel per frame pixel`
-      : `the art (${art.width}x${art.height} px) is larger than the ${frame.width}x${frame.height} frame, and pixel art is not shrunk${unfound.length > 0 ? ` (${unfound.join("; ")})` : ""}`,
+    passed: failures.length === 0,
+    reason:
+      failures.length > 0
+        ? failures.join("; ")
+        : `the art (${art.width}x${art.height} px) fits the ${frame.width}x${frame.height} frame one art pixel per frame pixel${asked ? `, at the asked ${asked.height} px art height` : ""}`,
     source: "deterministic",
   };
 }
@@ -481,6 +550,10 @@ export function pixelGridReason(outcome: PixelGridOutcome): Reason {
         `frame ${i + 1} has art pixels of ${f.grid.size.width}x${f.grid.size.height} image pixels, not resampled onto its grid`,
       );
     if (f.rejected) failures.push(`frame ${i + 1} was not resampled: ${f.reason}`);
+    if (f.left)
+      failures.push(
+        `frame ${i + 1}'s placed art still has art pixels of ${f.left.size.width}x${f.left.size.height} frame pixels`,
+      );
   });
   const recovered = outcome.frames.filter((f) => f.recovered).length;
   const unfound = unfoundGrids(outcome);
