@@ -144,6 +144,118 @@ Among core adapters, `settle` is `reported` for the gateway, Tripo, Stability an
 
 **A settle above the ceiling holds.** A call that costs more than its route's estimate settles at its cost and appends a spend hold with `reason: "settle-above-ceiling"`. The same applies when reconcile finds the higher cost later. A failed call keeps its reservation, unless its provider looks up a cost of zero.
 
+### Default route prices
+
+`init` (`prices`) and `settings show` (`prices`) list each core adapter's default routes with their list price per unit, with no settings file and no key. They read core's route table (`src/prices.ts`), the same table `estimate` and every dry run forecast from. `usd` is the list price of one unit at the route's quality and size with no references, `reservationUsd` the most one call reserves (the worst case the estimates use), and `listedOn` the date the prices were listed. A turnaround also lists `callsPerRun` and `runUsd` at its default 3 candidates (3 sheets and 12 subject decisions).
+
+<!-- prices:start -->
+| Route | Provider | Model | Unit | USD | Quality | Size | References | Reservation | Calls per run | Run USD | Listed on |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `still` | `vercel-ai-gateway` | `openai/gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 |  |  | 2026-12-10 |
+| `edit` | `vercel-ai-gateway` | `bfl/flux-kontext-pro` | image | 0.05 |  |  |  | 0.05 |  |  | 2026-11-07 |
+| `sheet` | `vercel-ai-gateway` | `openai/gpt-image-2` | 1536x1024 image | 0.36 | high | 1536x1024 | 0 | 0.60576 |  |  | 2026-12-10 |
+| `vision` | `vercel-ai-gateway` | `google/gemini-3-flash` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-12-04 |
+| `identity` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `prompt-policy` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `brief-policy` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `reference-view` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `model3d-facing` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `lookdev-marking` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `bible-staleness` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `motion-template` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `style-outlier` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `cutout` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `handedness` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `sheet-blob` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `style-verdict` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `brief-clamp` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `ui-asset` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `map-flicker` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `clip-map` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `identity-cast` | `vercel-ai-gateway` | `openai/gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-11 |
+| `identity-check` | `vercel-ai-gateway` | `openai/gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-11 |
+| `flicker` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `turnaround` | `vercel-ai-gateway` | `openai/gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 | 15 | 1.46928 | 2026-12-10 |
+| `turnaround-subject` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `lookdev` | `vercel-ai-gateway` | `openai/gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 |  |  | 2026-12-10 |
+| `lookdev-locate` | `vercel-ai-gateway` | `google/gemini-3-flash` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-12-04 |
+| `lookdev-groom` | `vercel-ai-gateway` | `google/gemini-3-flash` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-12-04 |
+| `lookdev-markings` | `vercel-ai-gateway` | `google/gemini-3-flash` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-12-04 |
+| `holes` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `fix-scale` | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2` | call | 0.001 |  |  |  | 0.001 |  |  | 2026-11-08 |
+| `compiler` | `vercel-ai-gateway` | `google/gemini-3-flash` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-12-04 |
+| `material-qa` | `vercel-ai-gateway` | `google/gemini-3-flash` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-12-04 |
+| `video` | `vercel-ai-gateway` | `klingai/kling-v2.6-i2v` | clip | 0.35 |  |  |  | 0.35 |  |  | 2026-12-04 |
+| `vision` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `identity` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `prompt-policy` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `brief-policy` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `reference-view` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `model3d-facing` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `lookdev-marking` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `bible-staleness` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `motion-template` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `style-outlier` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `cutout` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `handedness` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `sheet-blob` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `style-verdict` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `brief-clamp` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `ui-asset` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `map-flicker` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `clip-map` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `identity-cast` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `identity-check` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `flicker` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `turnaround-subject` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `lookdev-locate` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `lookdev-groom` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `lookdev-markings` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `holes` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `fix-scale` | `anthropic` | `claude-haiku-5-5` | call | 0.01 |  |  |  | 0.01 |  |  | 2026-11-14 |
+| `compiler` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `material-qa` | `anthropic` | `claude-sonnet-5-5` | call | 0.1 |  |  |  | 0.1 |  |  | 2026-11-14 |
+| `still` | `openai` | `gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 |  |  | 2026-12-10 |
+| `edit` | `openai` | `gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 |  |  | 2026-12-10 |
+| `sheet` | `openai` | `gpt-image-2` | 1536x1024 image | 0.36 | high | 1536x1024 | 0 | 0.60576 |  |  | 2026-12-10 |
+| `vision` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `identity` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `prompt-policy` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `brief-policy` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `reference-view` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `model3d-facing` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `lookdev-marking` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `bible-staleness` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `motion-template` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `style-outlier` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `cutout` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `handedness` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `sheet-blob` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `style-verdict` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `brief-clamp` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `ui-asset` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `map-flicker` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `clip-map` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `identity-cast` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `identity-check` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `flicker` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `turnaround` | `openai` | `gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 | 15 | 1.69728 | 2026-12-10 |
+| `turnaround-subject` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `lookdev` | `openai` | `gpt-image-2` | 1024x1024 image | 0.24 | high | 1024x1024 | 0 | 0.48576 |  |  | 2026-12-10 |
+| `lookdev-locate` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `lookdev-groom` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `lookdev-markings` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `holes` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `fix-scale` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `compiler` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `material-qa` | `openai` | `gpt-6.1-terra` | call | 0.02 |  |  |  | 0.02 |  |  | 2026-11-14 |
+| `model3d` | `tripo` | `tripo/v2.5-20250123` | call | 0.5 |  |  |  | 0.5 |  |  | 2026-11-10 |
+| `rig3d` | `tripo` | `tripo/animate-rig` | call | 0.3 |  |  |  | 0.3 |  |  | 2026-11-10 |
+| `clips3d` | `tripo` | `tripo/animate-retarget-v2.5-20260210` | call | 0.2 |  |  |  | 0.2 |  |  | 2026-11-10 |
+| `audio` | `stability` | `stable-audio-2.5` | generation | 0.08 |  |  |  | 0.08 |  |  | 2026-11-18 |
+| `audio` | `elevenlabs` | `eleven_text_to_sound_v3` | generation | 0.06 |  |  |  | 0.06 |  |  | 2026-11-18 |
+<!-- prices:end -->
+
 ## Roles and routes
 
 | Role                          | Operations                                                                                                                                                                                                                                                                                                                 | Capability          |

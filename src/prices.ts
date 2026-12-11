@@ -11,6 +11,7 @@ import {
   PRICES_LISTED_ON,
   roleOf,
   type Route,
+  type Routes,
   TURNAROUND_OPERATION,
   TURNAROUND_SUBJECT_OPERATION,
   VIDEO_OPERATION,
@@ -44,7 +45,10 @@ export interface RoutePrice {
   runUsd?: number;
 }
 
-/** The adapters whose defaults are priced: every core adapter but the test stand-in. */
+/**
+ * The adapters whose defaults are priced: every core adapter but the test stand-in. A pack
+ * adapter's routes are its own, outside core's route table, and are not listed.
+ */
 const PRICED = (adapter: ProviderAdapter) =>
   adapter.id !== "scripted" && Object.keys(adapter.defaultRoutes ?? {}).length > 0;
 
@@ -101,16 +105,15 @@ export function routePrice(operation: string, provider: string, route: Route): R
  * Every default route of each core adapter that has one, by adapter then operation, with a
  * turnaround's calls and total at `DEFAULT_TURNAROUND_CANDIDATES`.
  */
-export function defaultRoutePrices(
-  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
-): RoutePrice[] {
+export function defaultRoutePrices(): RoutePrice[] {
   const prices: RoutePrice[] = [];
-  for (const adapter of adapters.filter(PRICED)) {
+  for (const adapter of CORE_ADAPTERS.filter(PRICED)) {
     const routes = adapter.defaultRoutes ?? {};
     for (const [operation, route] of Object.entries(routes)) {
       const price = routePrice(operation, adapter.id, route);
       if (operation === TURNAROUND_OPERATION && routes[TURNAROUND_SUBJECT_OPERATION]) {
-        const calls = planTurnaround(routes, DEFAULT_TURNAROUND_CANDIDATES);
+        // planTurnaround reads only the two turnaround operations, which `routes` holds.
+        const calls = planTurnaround(routes as Routes, DEFAULT_TURNAROUND_CANDIDATES);
         price.callsPerRun = calls.length;
         price.runUsd = usd(calls.reduce((sum, c) => sum + c.estimatedCostUsd, 0));
       }

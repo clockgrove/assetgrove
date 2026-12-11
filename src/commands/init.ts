@@ -138,6 +138,12 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
         ...result.packSettings.map(
           (p) => `- pack settings ${p.package} (${p.extension}): ${JSON.stringify(p.settings)}`,
         ),
+        "",
+        "Default route prices:",
+        ...result.prices.map(
+          (p) =>
+            `- ${p.route}: ${p.provider} ${p.model}, $${p.usd} per ${p.unit} (reserves $${p.reservationUsd}, listed ${p.listedOn})`,
+        ),
         ...(delegation ? ["", delegationLine(delegation)] : []),
       ].join("\n");
       return {
