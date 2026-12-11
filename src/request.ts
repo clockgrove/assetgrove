@@ -7,7 +7,6 @@ import { InputError } from "./errors.ts";
 import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
 import type { LoadedComposition } from "./composition.ts";
-import { FULL_FRAME_LINE } from "./full-frame.ts";
 import { pixelRendering } from "./style.ts";
 import type {
   AssetSpec,
@@ -17,6 +16,14 @@ import type {
   StyleBible,
   TargetProfile,
 } from "./types.ts";
+
+/**
+ * The request line that replaces the still's subject-on-a-plain-background line (#954). It lives
+ * here, not in full-frame.ts, which imports the transform core: request.ts importing it closed a
+ * cycle (material/engine → request → full-frame → transform/run → material/engine).
+ */
+export const FULL_FRAME_LINE =
+  "A whole scene that fills the image edge to edge: every pixel opaque, no transparent, empty or plain background, no border.";
 
 /**
  * Request building: model inputs come from the asset spec and the style bible, never from freehand

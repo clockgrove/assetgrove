@@ -44,10 +44,6 @@ export function requireFullFrameKind(spec: AssetSpec, frames: FramesTrait | unde
     throw new InputError(`fullFrame applies to a still; a ${spec.kind} spec takes none`);
 }
 
-/** The request line that replaces the still's subject-on-a-plain-background line. */
-export const FULL_FRAME_LINE =
-  "A whole scene that fills the image edge to edge: every pixel opaque, no transparent, empty or plain background, no border.";
-
 /**
  * `image` composited over white, then scaled to cover `size` and centre-cropped (never stretched or
  * letterboxed). Every pixel of the frame has alpha 255. `flattened` counts the returned image's
