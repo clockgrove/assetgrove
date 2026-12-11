@@ -1,0 +1,2128 @@
+{
+  "test": "style",
+  "title": "Style hold",
+  "ask": "a game asset of the asked subject drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the game's approved art",
+  "checks": {
+    "style": "the set audit's style score (`stylePrompt`, image 1 against the four held-out anchors, two drawn by each model) on the `vision` route as shipped (google/gemini-3-flash), passing at 0.7 or more (#867's bar)"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, 8 style anchors, labelled layout"
+    },
+    "default": {
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped: 1024x1024, its 4 style anchors"
+    },
+    "default-8": {
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route with 8 style anchors (its route takes up to 16)"
+    }
+  },
+  "extraCalls": [
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.045375,
+      "ms": 56868,
+      "requestId": "gen_01M9H8WF8BZHT0WFF8H21GT8P9",
+      "what": "style anchor `anchors/nb3-1.png`: a small sailing boat"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.0432615,
+      "ms": 114377,
+      "requestId": "gen_01M9H909RQHK649MA1ZFA5B62M",
+      "what": "style anchor `anchors/nb3-2.png`: a cottage with a chimney"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.042126,
+      "ms": 40376,
+      "requestId": "gen_01M9H91JCNBXNJVWYPWNQ5FKDB",
+      "what": "style anchor `anchors/nb3-3.png`: a fox sitting"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.04206,
+      "ms": 100463,
+      "requestId": "gen_01M9H94M2KR28N310FCS7F7W62",
+      "what": "style anchor `anchors/nb3-4.png`: a pair of boots"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.0413355,
+      "ms": 41191,
+      "requestId": "gen_01M9H95X20JHV3CRR53M86M9W9",
+      "what": "style anchor `anchors/nb3-5.png`: a cooking pot on a fire"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.0379035,
+      "ms": 71250,
+      "requestId": "gen_01M9H983SEKG2EB1GYH6B6PE5F",
+      "what": "style anchor `anchors/nb3-6.png`: a wheelbarrow"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024"
+      },
+      "references": 0,
+      "costUsd": 0.00626,
+      "ms": 61338,
+      "requestId": "gen_01M9H99W6YZVZBV6VVVP9H2G43",
+      "what": "style anchor `anchors/default-1.png`: a small sailing boat"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024"
+      },
+      "references": 0,
+      "costUsd": 0.006265,
+      "ms": 70671,
+      "requestId": "gen_01M9H9BZYRAF4WAYTAZKYBB1S8",
+      "what": "style anchor `anchors/default-2.png`: a cottage with a chimney"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024"
+      },
+      "references": 0,
+      "costUsd": 0.006255,
+      "ms": 40071,
+      "requestId": "gen_01M9H9D8ESJPH2FWJY6N0J07KD",
+      "what": "style anchor `anchors/default-3.png`: a fox sitting"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024"
+      },
+      "references": 0,
+      "costUsd": 0.00626,
+      "ms": 67023,
+      "requestId": "gen_01M9H9FAHSC6V76YWT26PRWRMD",
+      "what": "style anchor `anchors/default-4.png`: a pair of boots"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024"
+      },
+      "references": 0,
+      "costUsd": 0.00627,
+      "ms": 40059,
+      "requestId": "gen_01M9H9GH74KQJSS4D0732Q0VHZ",
+      "what": "style anchor `anchors/default-5.png`: a cooking pot on a fire"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024"
+      },
+      "references": 0,
+      "costUsd": 0.00626,
+      "ms": 65540,
+      "requestId": "gen_01M9H9JHR5GFFGKC8EQSJ27WEX",
+      "what": "style anchor `anchors/default-6.png`: a wheelbarrow"
+    }
+  ],
+  "candidates": [
+    {
+      "subject": "gardener#1",
+      "arm": "nb3",
+      "file": "nb3-gardener-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0578415,
+        "ms": 57440,
+        "requestId": "gen_01M9H9KYC6DGP4D8W4S4H923RT"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly captures the set's linocut aesthetic, utilizing the same bold line work, limited vintage color palette, and characteristic internal hatching for shading.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#1",
+      "arm": "default",
+      "file": "default-gardener-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071664,
+        "ms": 79518,
+        "requestId": "gen_01M9H9PGKKB268F4XKT4J5A39K"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the bold black outlines, muted teal and orange palette, and the distinct distressed, hatched texture seen in all the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#1",
+      "arm": "default-8",
+      "file": "default-8-gardener-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.104432,
+        "ms": 52163,
+        "requestId": "gen_01M9H9R3J3E0SQ3X4QW5W1FPWA"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the thick line work, grainy print-like texture, limited teal-and-orange palette, and hatching-based shading seen in all the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#2",
+      "arm": "nb3",
+      "file": "nb3-gardener-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0739815,
+        "ms": 97387,
+        "requestId": "gen_01M9H9TK5YF5SC58Y3HRRE1W95"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the bold line work, limited vintage color palette, and textured woodblock print aesthetic of the anchor images.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#2",
+      "arm": "default",
+      "file": "default-gardener-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064374,
+        "ms": 51239,
+        "requestId": "gen_01M9H9WSB319YCXRPS3EQ2P7CW"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the thick, textured outlines, internal hatching for shading, gritty print-like texture, and the specific limited color palette of the anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#2",
+      "arm": "default-8",
+      "file": "default-8-gardener-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.104432,
+        "ms": 79280,
+        "requestId": "gen_01M9H9Z0NT8SMKN2QBHB2EQVYK"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly replicates the style bible's thick textured linework, hatched shading, distressed print texture, and limited retro color palette.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#3",
+      "arm": "nb3",
+      "file": "nb3-gardener-3.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.064314,
+        "ms": 53562,
+        "requestId": "gen_01M9HA0NZ3NFQDGHT42V0C1SQH"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly replicates the limited palette, thick line work, woodcut-style hatching, and distressed texture seen in the style bible.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#3",
+      "arm": "default",
+      "file": "default-gardener-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071664,
+        "ms": 97329,
+        "requestId": "gen_01M9HA3JFPHCP9WJNJ1WXY9K3W"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the anchors' linocut-inspired aesthetic, utilizing the same limited color palette, textured black outlines, and stippled shading techniques.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#3",
+      "arm": "default-8",
+      "file": "default-8-gardener-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.104432,
+        "ms": 64418,
+        "requestId": "gen_01M9HA5DCKZ5NHNFJYRPVTBMKN"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the linocut rendering style, textured bold line work, and specific limited color palette established in the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#4",
+      "arm": "nb3",
+      "file": "nb3-gardener-4.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0639315,
+        "ms": 91829,
+        "requestId": "gen_01M9HA89JGYM2F1MRN5KNAAY6R"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the limited retro palette, thick irregular line work, and characteristic hatching for shading found in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#4",
+      "arm": "default",
+      "file": "default-gardener-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071664,
+        "ms": 61828,
+        "requestId": "gen_01M9HAA9F1PM2V0XHJFGF2JBPH"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the style anchors' thick, textured outlines, specific limited color palette, and grainy, vintage screen-printed aesthetic.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#4",
+      "arm": "default-8",
+      "file": "default-8-gardener-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.104432,
+        "ms": 82541,
+        "requestId": "gen_01M9HACTMFARBMJ8KVR2VPY8HP"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the bold linework, grainy stippled textures, and specific limited color palette established in the style bible anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#5",
+      "arm": "nb3",
+      "file": "nb3-gardener-5.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.058284,
+        "ms": 59326,
+        "requestId": "gen_01M9HAEKW6FAM95H5A0XP605A9"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the style bible's thick textured outlines, cross-hatched shading, muted color palette, and vintage screen-printed aesthetic.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#5",
+      "arm": "default",
+      "file": "default-gardener-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071664,
+        "ms": 40187,
+        "requestId": "gen_01M9HAFRVDVG798AGQD4Y3VZCP"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the thick, irregular outlines, limited earthy color palette, and textured, woodcut-inspired rendering seen in all the positive anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "gardener#5",
+      "arm": "default-8",
+      "file": "default-8-gardener-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097142,
+        "ms": 39368,
+        "requestId": "gen_01M9HAH4S2C1CZ9RAJCRDN2WRN"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the woodcut texture, thick black outlines, and the specific teal, orange, and cream color palette defined by the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#1",
+      "arm": "nb3",
+      "file": "nb3-owl-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.058422,
+        "ms": 48113,
+        "requestId": "gen_01M9HAJEH23YB7M715G21DQYEF"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the thick, irregular line work, hatch-marked shading, limited teal and orange palette, and grainy, distressed texture established in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#1",
+      "arm": "default",
+      "file": "default-owl-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064364,
+        "ms": 43019,
+        "requestId": "gen_01M9HAKWH0X018A971EJFYJD4C"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the linocut print aesthetic, utilizing the same distressed texture, thick outlines, and limited color palette of teal, orange, and cream seen in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#1",
+      "arm": "default-8",
+      "file": "default-8-owl-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097132,
+        "ms": 32176,
+        "requestId": "gen_01M9HAMXAXSMQQ7T9MV061SCK6"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the linocut printmaking aesthetic, color palette, thick outlines, and distressed texture seen in the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#2",
+      "arm": "nb3",
+      "file": "nb3-owl-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0625545,
+        "ms": 46257,
+        "requestId": "gen_01M9HAP407CR1RGGQBZTSY91JD"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the bold linework, limited color palette, and textured woodcut-print rendering style defined by the anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#2",
+      "arm": "default",
+      "file": "default-owl-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064364,
+        "ms": 34523,
+        "requestId": "gen_01M9HAQCBA4KKRCDNFS45P8YTR"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the style bible's linocut aesthetic, utilizing the same bold outlines, specific limited color palette, and woodblock-style textured hatching.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#2",
+      "arm": "default-8",
+      "file": "default-8-owl-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097132,
+        "ms": 37437,
+        "requestId": "gen_01M9HARH01ZGQNS49VJ1NJ43SP"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the bold linocut outlines, textured woodblock-style shading, and specific three-color palette seen in the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#3",
+      "arm": "nb3",
+      "file": "nb3-owl-3.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.062847,
+        "ms": 60491,
+        "requestId": "gen_01M9HAT8ZTQDYWB49BRDG04ST1"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the woodcut aesthetic, color palette, and textured line work of the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#3",
+      "arm": "default",
+      "file": "default-owl-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064364,
+        "ms": 49328,
+        "requestId": "gen_01M9HAVWEPVR3TED59YYQG2Y72"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the bold linework, limited vintage color palette, and distressed print texture characteristic of the style bible anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#3",
+      "arm": "default-8",
+      "file": "default-8-owl-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097132,
+        "ms": 50206,
+        "requestId": "gen_01M9HAXDQVP45RTS3XE2F79TQN"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the style bible's limited color palette, heavy distressed outlines, and grainy, woodcut-inspired rendering.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#4",
+      "arm": "nb3",
+      "file": "nb3-owl-4.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.072117,
+        "ms": 52467,
+        "requestId": "gen_01M9HAYQBW1HGXHF9Z2E4V6PXJ"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the thick irregular linework, specific limited color palette, and textured vintage print-style shading defined in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#4",
+      "arm": "default",
+      "file": "default-owl-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064364,
+        "ms": 46927,
+        "requestId": "gen_01M9HB0DP7Q84H3Z725TG0Q6AE"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the woodcut aesthetic of the style bible, utilizing the exact same limited color palette, bold irregular linework, and characteristic hatching for shading and texture.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#4",
+      "arm": "default-8",
+      "file": "default-8-owl-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097132,
+        "ms": 43485,
+        "requestId": "gen_01M9HB1SA6KRYNE55JPJQM71C4"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The image perfectly replicates the vintage linocut aesthetic, utilizing the same thick, distressed outlines, limited teal and orange palette, and distinctive white scratch-hatch shading seen in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#5",
+      "arm": "nb3",
+      "file": "nb3-owl-5.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.058152,
+        "ms": 50038,
+        "requestId": "gen_01M9HB33THXP3Y8K3TNDGM4DQC"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: The image perfectly replicates the bold textured outlines, limited vintage palette of teal and orange, and the distressed woodcut aesthetic established in the style bible.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#5",
+      "arm": "default",
+      "file": "default-owl-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064364,
+        "ms": 45149,
+        "requestId": "gen_01M9HB4QVMWEPG4VR36VV158M2"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the set's thick linework, hatched shading, grainy print texture, and specific limited color palette.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "owl#5",
+      "arm": "default-8",
+      "file": "default-8-owl-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097132,
+        "ms": 32099,
+        "requestId": "gen_01M9HB5N0HGV9BM56ZWMAH0N5M"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the style bible's thick, irregular outlines, textured linocut rendering with white hatching, and specific limited color palette of teal, orange, and cream.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#1",
+      "arm": "nb3",
+      "file": "nb3-lantern-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.058293,
+        "ms": 31400,
+        "requestId": "gen_01M9HB6K1SF9P0BEMM97PWGH4X"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly mirrors the anchor set's limited color palette, thick linocut-style outlines, and distinct textured hatching for shading and highlights.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#1",
+      "arm": "default",
+      "file": "default-lantern-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064354,
+        "ms": 44645,
+        "requestId": "gen_01M9HB816SW7N69YQX3HKCF2CF"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly mirrors the limited color palette, thick expressive line work, and textured woodcut-style rendering established in the style bible.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#1",
+      "arm": "default-8",
+      "file": "default-8-lantern-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097122,
+        "ms": 34437,
+        "requestId": "gen_01M9HB8Y5SAPG09B4EPM04471E"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the woodblock print aesthetic, featuring identical heavy outlines, scratched-in highlight textures, and a matching teal, orange, and cream color palette.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#2",
+      "arm": "nb3",
+      "file": "nb3-lantern-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.064353,
+        "ms": 35498,
+        "requestId": "gen_01M9HB9ZHY9H87PKRCR5A8NRKZ"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly captures the specific woodcut-inspired rendering, thick dark outlines, and muted teal-and-rust color palette established by the anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#2",
+      "arm": "default",
+      "file": "default-lantern-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071644,
+        "ms": 38717,
+        "requestId": "gen_01M9HBB5YBK3P7D0SN5RJDM8CT"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the woodblock print aesthetic of the style bible, utilizing the identical limited palette, thick irregular linework, and characteristic parallel hatching for texture and shadow.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#2",
+      "arm": "default-8",
+      "file": "default-8-lantern-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097122,
+        "ms": 34654,
+        "requestId": "gen_01M9HBCCJ5HZN0KS29ZDZWAGK0"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the linocut aesthetic, utilizing the same heavy outlines, grainy textures, and specific teal-orange-cream color palette established by the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#3",
+      "arm": "nb3",
+      "file": "nb3-lantern-3.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0630855,
+        "ms": 60261,
+        "requestId": "gen_01M9HBDNWV09J469X0E33KTQ0H"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the set's thick line art, specific muted palette, textured color fields, and cross-hatched shading techniques.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#3",
+      "arm": "default",
+      "file": "default-lantern-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071644,
+        "ms": 36603,
+        "requestId": "gen_01M9HBF8JRXH8NR2VW2N90TR7G"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the anchor set's linocut aesthetic, including the characteristic thick outlines, limited color palette, and specific use of light-colored hatching for highlights.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#3",
+      "arm": "default-8",
+      "file": "default-8-lantern-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097122,
+        "ms": 45330,
+        "requestId": "gen_01M9HBGMS31MS8587HC574Y855"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.98: Image 1 perfectly replicates the woodcut aesthetic, featuring consistent thick outlines, a coordinated muted palette, and the characteristic grainy texture and line-based shading found in the anchor images.",
+          "value": 0.98
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#4",
+      "arm": "nb3",
+      "file": "nb3-lantern-4.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.062508,
+        "ms": 51974,
+        "requestId": "gen_01M9HBJ1XKN5R0G429KM8GA4YY"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the thick, irregular outlines, limited teal-and-orange palette, and textured, hatched shading seen in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#4",
+      "arm": "default",
+      "file": "default-lantern-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071644,
+        "ms": 34152,
+        "requestId": "gen_01M9HBK790WCY4SSF76XMCMDC5"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the set's thick, irregular line work, limited retro color palette, and textured, screen-printed illustrative style.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#4",
+      "arm": "default-8",
+      "file": "default-8-lantern-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097122,
+        "ms": 36661,
+        "requestId": "gen_01M9HBMBDF1GV12KQR1TVG5Q7P"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the linocut aesthetic, color palette, and textured hatching seen in the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#5",
+      "arm": "nb3",
+      "file": "nb3-lantern-5.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.065508,
+        "ms": 41439,
+        "requestId": "gen_01M9HBNH86G0YWSKXK4H32NJG9"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: The lantern perfectly replicates the thick, irregular ink outlines, the specific teal and rust color palette, and the distressed woodcut texture found in the anchor images.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#5",
+      "arm": "default",
+      "file": "default-lantern-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064354,
+        "ms": 41550,
+        "requestId": "gen_01M9HBPZSVRP9ATDS4WXV8MVER"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.98: Image 1 perfectly replicates the set's specific muted color palette, thick irregular line work, and textured woodcut-inspired shading.",
+          "value": 0.98
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "lantern#5",
+      "arm": "default-8",
+      "file": "default-8-lantern-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097122,
+        "ms": 34349,
+        "requestId": "gen_01M9HBQYHN9FJQAFY0XBPW49BE"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly mirrors the anchor set's woodcut aesthetic, utilizing the same bold line work, specific teal-orange-cream palette, and distinctive scratched-texture shading.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#1",
+      "arm": "nb3",
+      "file": "nb3-bucket-1.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0666765,
+        "ms": 25058,
+        "requestId": "gen_01M9HBRMNYGSVBEV60HZ2YZZ1J"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.90: Image 1 perfectly mirrors the set's thick linework, hatching-based shading, and specific color palette, though it lacks the heavier distressed grain texture seen in some of the style anchors.",
+          "value": 0.9
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#1",
+      "arm": "default",
+      "file": "default-bucket-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064349,
+        "ms": 29210,
+        "requestId": "gen_01M9HBSQ2QEH6E5R883VYCPCKG"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.80: Image 1 perfectly matches the set's color palette and heavy-outlined aesthetic, though its internal linework and textures are noticeably cleaner and less distressed than the woodcut-style anchors.",
+          "value": 0.8
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#1",
+      "arm": "default-8",
+      "file": "default-8-bucket-1.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097117,
+        "ms": 19447,
+        "requestId": "gen_01M9HBT94RG7Q54235GJPNTDCE"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 flawlessly replicates the set's bold linework, textured woodcut aesthetic, and specific color palette of teal, rust, and cream.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#2",
+      "arm": "nb3",
+      "file": "nb3-bucket-2.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0582015,
+        "ms": 29223,
+        "requestId": "gen_01M9HBTY18PX4BDCM56RKVWGJV"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly replicates the set's thick black outlines, parallel-line hatching for shading, and distinct teal-and-orange color palette.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#2",
+      "arm": "default",
+      "file": "default-bucket-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064349,
+        "ms": 19473,
+        "requestId": "gen_01M9HBVRSX1JYJFWEVBSGRKASS"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly replicates the anchors' limited color palette, heavy hand-drawn linework, and textured vintage print aesthetic.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#2",
+      "arm": "default-8",
+      "file": "default-8-bucket-2.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097117,
+        "ms": 39456,
+        "requestId": "gen_01M9HBWD0XK6JQV4RCJ2N135VP"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.98: The image perfectly mirrors the set's thick, slightly irregular linework, distressed woodcut texture, and specific vintage color palette.",
+          "value": 0.98
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#3",
+      "arm": "nb3",
+      "file": "nb3-bucket-3.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0578715,
+        "ms": 47635,
+        "requestId": "gen_01M9HBYC728K7Q15ZTXRDJVMD9"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the thick, irregular dark outlines, grit-textured color blocks, and specific teal-orange palette of the reference set.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#3",
+      "arm": "default",
+      "file": "default-bucket-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071639,
+        "ms": 22023,
+        "requestId": "gen_01M9HBZ0BHSPC0GJSVFR4FTSTR"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly replicates the set's limited color palette, thick textured outlines, and grainy, screen-printed rendering style.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#3",
+      "arm": "default-8",
+      "file": "default-8-bucket-3.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097117,
+        "ms": 20911,
+        "requestId": "gen_01M9HBZQA3PMNRS45706MYR6C0"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the woodcut texture, thick line weight, and specific limited color palette established in the style bible.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#4",
+      "arm": "nb3",
+      "file": "nb3-bucket-4.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.0580215,
+        "ms": 22225,
+        "requestId": "gen_01M9HC0AT3GK16AHRST5YDGSHR"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.98: Image 1 perfectly replicates the style bible's bold black outlines, limited teal and orange palette, and distinctive graphic hatching used for texture and shading.",
+          "value": 0.98
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#4",
+      "arm": "default",
+      "file": "default-bucket-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.071639,
+        "ms": 20228,
+        "requestId": "gen_01M9HC0Z6KK1ACR577BDH5EG46"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 captures the set's linocut aesthetic perfectly, utilizing the same limited palette, thick black outlines, and characteristic grainy texture for shading.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#4",
+      "arm": "default-8",
+      "file": "default-8-bucket-4.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097117,
+        "ms": 18744,
+        "requestId": "gen_01M9HC1MX3946R2RD13RMADWYY"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the bold linocut-style outlines, grainy woodblock texture, and specific limited color palette seen in the style bible anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#5",
+      "arm": "nb3",
+      "file": "nb3-bucket-5.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.04430685,
+        "ms": 23282,
+        "requestId": "gen_01M9HC27ERS5PECDE4PAX46ZR7"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: The asset perfectly replicates the bible's thick, sketchy outlines, hatched shading techniques, and specific four-color vintage print palette.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#5",
+      "arm": "default",
+      "file": "default-bucket-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 4,
+        "costUsd": 0.064349,
+        "ms": 20262,
+        "requestId": "gen_01M9HC2YEM3TTF1M3TYXTYEQ98"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 1.00: Image 1 perfectly replicates the thick, textured linocut-style outlines, distressed finish, and specific muted color palette of cream, terracotta, and teal established in the style anchors.",
+          "value": 1
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bucket#5",
+      "arm": "default-8",
+      "file": "default-8-bucket-5.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024"
+        },
+        "references": 3,
+        "styleReferences": 8,
+        "costUsd": 0.097117,
+        "ms": 19869,
+        "requestId": "gen_01M9HC3HHYVF7MKFAE1ZN5HXZB"
+      },
+      "checks": {
+        "style": {
+          "passed": true,
+          "detail": "score 0.95: Image 1 perfectly replicates the bold outlines, textured hatching for shadows, and the specific teal, terracotta, and cream color palette found in the style anchors.",
+          "value": 0.95
+        }
+      },
+      "passed": true
+    }
+  ],
+  "headToHead": [
+    {
+      "subject": "gardener#1",
+      "arms": ["nb3", "default"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#3",
+      "arms": ["nb3", "default-8"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#1",
+      "arms": ["nb3", "default-8"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#3",
+      "arms": ["nb3", "default"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#2",
+      "arms": ["nb3", "default"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#2",
+      "arms": ["nb3", "default-8"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#4",
+      "arms": ["nb3", "default"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#4",
+      "arms": ["nb3", "default-8"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#5",
+      "arms": ["nb3", "default"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "gardener#5",
+      "arms": ["nb3", "default-8"],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013568
+    },
+    {
+      "subject": "owl#1",
+      "arms": ["nb3", "default"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#2",
+      "arms": ["nb3", "default"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#1",
+      "arms": ["nb3", "default-8"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#2",
+      "arms": ["nb3", "default-8"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#3",
+      "arms": ["nb3", "default-8"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#3",
+      "arms": ["nb3", "default"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#4",
+      "arms": ["nb3", "default"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#4",
+      "arms": ["nb3", "default-8"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "nb3"],
+      "winner": "tie",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#5",
+      "arms": ["nb3", "default"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "owl#5",
+      "arms": ["nb3", "default-8"],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013556
+    },
+    {
+      "subject": "lantern#1",
+      "arms": ["nb3", "default"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#2",
+      "arms": ["nb3", "default"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#1",
+      "arms": ["nb3", "default-8"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#2",
+      "arms": ["nb3", "default-8"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#3",
+      "arms": ["nb3", "default"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#4",
+      "arms": ["nb3", "default"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#3",
+      "arms": ["nb3", "default-8"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#4",
+      "arms": ["nb3", "default-8"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#5",
+      "arms": ["nb3", "default"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "lantern#5",
+      "arms": ["nb3", "default-8"],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013548
+    },
+    {
+      "subject": "bucket#1",
+      "arms": ["nb3", "default"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#1",
+      "arms": ["nb3", "default-8"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#2",
+      "arms": ["nb3", "default"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#2",
+      "arms": ["nb3", "default-8"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#3",
+      "arms": ["nb3", "default"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "nb3"],
+      "winner": "tie",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#3",
+      "arms": ["nb3", "default-8"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "nb3"],
+      "winner": "tie",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#4",
+      "arms": ["nb3", "default"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#5",
+      "arms": ["nb3", "default"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default", "default"],
+      "winner": "default",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#4",
+      "arms": ["nb3", "default-8"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013544
+    },
+    {
+      "subject": "bucket#5",
+      "arms": ["nb3", "default-8"],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": ["default-8", "default-8"],
+      "winner": "default-8",
+      "costUsd": 0.00013544
+    }
+  ],
+  "notes": [
+    "Rerun of 2026-12-10's first run, whose anchors were all the default model's own output. Anchors (`anchors/`): each model drew the same six objects in the look once, alone on white; objects 1-4 are style anchors, sent alternating between the two models (so 4 anchors are 2 + 2 and 8 are 4 + 4), and objects 5-6 of each model are the four held-out anchors the style score reads. Every arm gets the same anchors.",
+    "Each candidate's own subject reference is #867's grey clay render, and the request is the product's still prompt (`buildStillPrompt`, the labelled `stillLayout` on Nano Banana 3). The style score reads the candidate as made.",
+    "Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number offset by the subject's place, so across the 20 pairs of each pairing each held-out anchor is shown 5 times and each model's anchors 10 times."
+  ]
+}

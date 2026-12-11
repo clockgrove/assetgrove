@@ -1,0 +1,32 @@
+# Spot check: Text in the image
+
+- exit#2: nb3 passed every check but lost to default
+  - nb3-exit-2.png
+  - default-exit-2.png
+- exit#1: nb3 passed every check but lost to default
+  - nb3-exit-1.png
+  - default-exit-1.png
+- bakery#1: nb3 passed every check but lost to default
+  - nb3-bakery-1.png
+  - default-bakery-1.png
+- bakery#2: nb3 passed every check but lost to default
+  - nb3-bakery-2.png
+  - default-bakery-2.png
+- inn#1: nb3 passed every check but lost to default
+  - nb3-inn-1.png
+  - default-inn-1.png
+- danger#1: default passed every check but lost to nb3
+  - nb3-danger-1.png
+  - default-danger-1.png
+- potion#2: nb3 passed every check but lost to default
+  - nb3-potion-2.png
+  - default-potion-2.png
+- potion#1: nb3 passed every check but lost to default
+  - nb3-potion-1.png
+  - default-potion-1.png
+- market#1: default passed every check but lost to nb3
+  - nb3-market-1.png
+  - default-market-1.png
+- keep#1: default passed every check but lost to nb3
+  - nb3-keep-1.png
+  - default-keep-1.png

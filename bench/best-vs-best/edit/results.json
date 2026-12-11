@@ -1,0 +1,1770 @@
+{
+  "test": "edit",
+  "title": "Targeted edit",
+  "ask": "the source game sprite with exactly the one asked change made and everything else left as it was",
+  "checks": {
+    "change-made": "a Boolean decision on perplexity/pplx-decider-v1.2: the asked change was made",
+    "identity": "the identity score against the source as the approved reference (`scoreIdentity`, threshold 0.68), on perplexity/pplx-decider-v1.2",
+    "outside-change": "the share of the figure's pixels changed outside the edited detail's box (`compareRasters`), passing at or under 5% (compare's `changed_outside_region` limit)"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1K, the edit route moved to it, labelled layout"
+    },
+    "default": {
+      "model": "bfl/flux-kontext-pro",
+      "settings": "the `edit` route as shipped"
+    }
+  },
+  "extraCalls": [],
+  "candidates": [
+    {
+      "subject": "apple",
+      "arm": "nb3",
+      "file": "nb3-apple.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0391215,
+        "ms": 60780,
+        "requestId": "gen_01M9GQKF6PT556GPCNSMK66BKN"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985642422904356
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7553067487549997
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.2% of the figure's pixels changed outside the box",
+          "value": 0.001790949281784761
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 31,
+        "height": 34,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "apple",
+      "arm": "default",
+      "file": "default-apple.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 6514,
+        "requestId": "gen_01M9GQKQT33TCJAST3CR95RY9H"
+      },
+      "checks": {
+        "change-made": {
+          "passed": false,
+          "detail": "probability the change was made 0.01",
+          "value": 0.012531288936044526
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.94 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.939495287582541
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "81.7% of the figure's pixels changed outside the box",
+          "value": 0.8168076342230888
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 33,
+        "height": 34,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "blue-potion-bottle",
+      "arm": "nb3",
+      "file": "nb3-blue-potion-bottle.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.039741,
+        "ms": 19628,
+        "requestId": "gen_01M9GQM8ZG56QHSZB2F7V4NNSC"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9983997641413223
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.74 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.737629567984782
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.9% of the figure's pixels changed outside the box",
+          "value": 0.018502394427514147
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 59,
+        "height": 85,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "blue-potion-bottle",
+      "arm": "default",
+      "file": "default-blue-potion-bottle.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 4841,
+        "requestId": "gen_01M9GQMHAERBEX9ZAAWKM82AQZ"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.93",
+          "value": 0.925739951778661
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.85 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.8523656426077212
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "76.2% of the figure's pixels changed outside the box",
+          "value": 0.7621078755910582
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 29,
+        "height": 42,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "brass-key",
+      "arm": "nb3",
+      "file": "nb3-brass-key.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0459345,
+        "ms": 28596,
+        "requestId": "gen_01M9GQN0Q0TNNB17Z7K27767SE"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9980463907069805
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7297197907947245
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.2% of the figure's pixels changed outside the box",
+          "value": 0.0023326873779296875
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 16,
+        "height": 34,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "brass-key",
+      "arm": "default",
+      "file": "default-brass-key.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5347,
+        "requestId": "gen_01M9GQNJ0BDCDJ8J7FCEEW2YYE"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9977615464338249
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7150605567355837
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "24.8% of the figure's pixels changed outside the box",
+          "value": 0.24771690368652344
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 32,
+        "height": 66,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "campfire",
+      "arm": "nb3",
+      "file": "nb3-campfire.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.039807,
+        "ms": 20789,
+        "requestId": "gen_01M9GQP1SF7MGJZ69AT6MTMBQW"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987782473778698
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7015189940048867
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "8.4% of the figure's pixels changed outside the box",
+          "value": 0.08372678075179173
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 48,
+        "height": 58,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "campfire",
+      "arm": "default",
+      "file": "default-campfire.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5713,
+        "requestId": "gen_01M9GQPBFZCKVNJ091MH1D20HF"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985327901023232
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.6965992852350886
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "64.6% of the figure's pixels changed outside the box",
+          "value": 0.6461668440723434
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 87,
+        "height": 101,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arm": "nb3",
+      "file": "nb3-garden-gnome-hat-on-a-post.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0395115,
+        "ms": 22199,
+        "requestId": "gen_01M9GQPVRP4J8NNS53RQ5BSB7J"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9988079867665627
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7018288399220356
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.2% of the figure's pixels changed outside the box",
+          "value": 0.0018482354582229042
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 29,
+        "height": 73,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arm": "default",
+      "file": "default-garden-gnome-hat-on-a-post.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5473,
+        "requestId": "gen_01M9GQQ6RVM6AZQ2EEVHCCKTB4"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9984812475030951
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.696066555835193
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "51.8% of the figure's pixels changed outside the box",
+          "value": 0.517746137401347
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 28,
+        "height": 77,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "grey-cat-sitting",
+      "arm": "nb3",
+      "file": "nb3-grey-cat-sitting.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0389625,
+        "ms": 19678,
+        "requestId": "gen_01M9GQQPPMG0X0MWF1SABZQKQP"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.91",
+          "value": 0.9071815716767697
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7562746082384164
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.0002849127728587709
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 78,
+        "height": 97,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "grey-cat-sitting",
+      "arm": "default",
+      "file": "default-grey-cat-sitting.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 6064,
+        "requestId": "gen_01M9GQQZAFWPW46KRJCRDH3EXX"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.93",
+          "value": 0.9259256028707736
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.75 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7460324552342688
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "50.8% of the figure's pixels changed outside the box",
+          "value": 0.5076767268723845
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 39,
+        "height": 45,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "leafy-tree",
+      "arm": "nb3",
+      "file": "nb3-leafy-tree.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0416955,
+        "ms": 25177,
+        "requestId": "gen_01M9GQRFVDKC5CVECDD3HNZT1Q"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9988168943590133
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.79 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7949556381983907
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.00027932139601893506
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 46,
+        "height": 53,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "leafy-tree",
+      "arm": "default",
+      "file": "default-leafy-tree.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 7713,
+        "requestId": "gen_01M9GQRXX17ABGH96KAP802CM4"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987906833613072
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.79 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7850452824823226
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "12.7% of the figure's pixels changed outside the box",
+          "value": 0.12679057960264029
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 47,
+        "height": 51,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "lit-candle",
+      "arm": "nb3",
+      "file": "nb3-lit-candle.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.040281,
+        "ms": 22179,
+        "requestId": "gen_01M9GQSGCX8VE1FV5XMC6FCXJA"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987854198678466
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7215335571711481
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.0002925159786853357
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 22,
+        "height": 58,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "lit-candle",
+      "arm": "default",
+      "file": "default-lit-candle.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5818,
+        "requestId": "gen_01M9GQSV34WWGB3KA01E7MNPY9"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9984476400924647
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7284565777970646
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "76.5% of the figure's pixels changed outside the box",
+          "value": 0.7650407310846287
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 21,
+        "height": 54,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arm": "nb3",
+      "file": "nb3-loaf-of-bread.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0460965,
+        "ms": 26746,
+        "requestId": "gen_01M9GQTBCFEJZ3QCJ674NN2SJ4"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.98",
+          "value": 0.975948965569034
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.77 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7735755932313693
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.5% of the figure's pixels changed outside the box",
+          "value": 0.01543634418462479
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 49,
+        "height": 43,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arm": "default",
+      "file": "default-loaf-of-bread.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 6712,
+        "requestId": "gen_01M9GQTV0W5XEFS38N8XYT222P"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.94",
+          "value": 0.9387857868200827
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7032264368051772
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "34.3% of the figure's pixels changed outside the box",
+          "value": 0.34319231038402226
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 47,
+        "height": 42,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "red-mushroom",
+      "arm": "nb3",
+      "file": "nb3-red-mushroom.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.039192,
+        "ms": 20301,
+        "requestId": "gen_01M9GQVC3J9ZRKCWEPYWKGDAT9"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9989862961933518
+        },
+        "identity": {
+          "passed": false,
+          "detail": "score 0.55 against 0.68 (partly the same: some signature features are present but others are missing or changed)",
+          "value": 0.5510663154213891
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.00005923381065912423
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 39,
+        "height": 41,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "red-mushroom",
+      "arm": "default",
+      "file": "default-red-mushroom.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5383,
+        "requestId": "gen_01M9GQVN7N677YGNFN1HT2WGQ9"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9986777875241333
+        },
+        "identity": {
+          "passed": false,
+          "detail": "score 0.51 against 0.68 (partly the same: some signature features are present but others are missing or changed)",
+          "value": 0.5103704603090723
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "36.3% of the figure's pixels changed outside the box",
+          "value": 0.3627436597653006
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 40,
+        "height": 39,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "round-clay-pot",
+      "arm": "nb3",
+      "file": "nb3-round-clay-pot.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.041103,
+        "ms": 21181,
+        "requestId": "gen_01M9GQW53CQ57TPMENBN0K66AG"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9972116029698221
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.726066564292551
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "11.9% of the figure's pixels changed outside the box",
+          "value": 0.11895216283677723
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 49,
+        "height": 55,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "round-clay-pot",
+      "arm": "default",
+      "file": "default-round-clay-pot.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 8585,
+        "requestId": "gen_01M9GQWF6DGHS8YRHVQD9HC6S5"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.99",
+          "value": 0.9930059113992217
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7233061854837265
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "48.3% of the figure's pixels changed outside the box",
+          "value": 0.48301366900047493
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 48,
+        "height": 53,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "small-green-shrub",
+      "arm": "nb3",
+      "file": "nb3-small-green-shrub.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0397665,
+        "ms": 32922,
+        "requestId": "gen_01M9GQXEB4ATQ3HQY04WN67RZP"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987349661119209
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.74 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7368597940824733
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 67,
+        "height": 66,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "small-green-shrub",
+      "arm": "default",
+      "file": "default-small-green-shrub.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5873,
+        "requestId": "gen_01M9GQXQT5NXJB8BJTSQV06Q9B"
+      },
+      "checks": {
+        "change-made": {
+          "passed": false,
+          "detail": "probability the change was made 0.18",
+          "value": 0.18384555125781166
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.90 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.8996789517096707
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 34,
+        "height": 39,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "snail",
+      "arm": "nb3",
+      "file": "nb3-snail.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.039339,
+        "ms": 20333,
+        "requestId": "gen_01M9GQY84R86KYQD9EPY38RCTY"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9990471543702647
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7211161400262716
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.5% of the figure's pixels changed outside the box",
+          "value": 0.014528619294562542
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 47,
+        "height": 33,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "snail",
+      "arm": "default",
+      "file": "default-snail.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5595,
+        "requestId": "gen_01M9GQYHBN9EHD53QCEBJSGSDR"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.98",
+          "value": 0.9792051052814037
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7184250603259377
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "73.9% of the figure's pixels changed outside the box",
+          "value": 0.7394555945355056
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 49,
+        "height": 31,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "stone-lantern",
+      "arm": "nb3",
+      "file": "nb3-stone-lantern.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.041973,
+        "ms": 21735,
+        "requestId": "gen_01M9GQZ1HBPZBZR2WYF6PBF27R"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9983926879184354
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7582183610964179
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "4.3% of the figure's pixels changed outside the box",
+          "value": 0.04332137773489722
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 39,
+        "height": 75,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "stone-lantern",
+      "arm": "default",
+      "file": "default-stone-lantern.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5610,
+        "requestId": "gen_01M9GQZC1XMPN2SPSWR4CH6ZTG"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.92",
+          "value": 0.9171109963851668
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.83 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.8338842808527316
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "68.7% of the figure's pixels changed outside the box",
+          "value": 0.687130999238192
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 39,
+        "height": 69,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "treasure-chest",
+      "arm": "nb3",
+      "file": "nb3-treasure-chest.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.044736,
+        "ms": 26553,
+        "requestId": "gen_01M9GQZW476H1985KMJFSWGKJ5"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985794671184318
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.78 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7769509437986903
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.00026257113094981877
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 48,
+        "height": 36,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "treasure-chest",
+      "arm": "default",
+      "file": "default-treasure-chest.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 8408,
+        "requestId": "gen_01M9GR0BEXB0BEYHKXN99DW057"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.97",
+          "value": 0.9723231414862921
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7217172384281556
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "84.0% of the figure's pixels changed outside the box",
+          "value": 0.8402934908231103
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 50,
+        "height": 42,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "watering-can",
+      "arm": "nb3",
+      "file": "nb3-watering-can.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.039513,
+        "ms": 20054,
+        "requestId": "gen_01M9GR0Y6SAFE50AHBAJ9BRTPK"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9981704327943987
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.75 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7482719169411773
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.4% of the figure's pixels changed outside the box",
+          "value": 0.013648626328249739
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 52,
+        "height": 39,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "watering-can",
+      "arm": "default",
+      "file": "default-watering-can.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5848,
+        "requestId": "gen_01M9GR17898Z0TEXGMDB5TAS0E"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9970545502264935
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.761387535238993
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "71.7% of the figure's pixels changed outside the box",
+          "value": 0.7171822941456449
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 51,
+        "height": 38,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "wooden-barrel",
+      "arm": "nb3",
+      "file": "nb3-wooden-barrel.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.043731,
+        "ms": 22131,
+        "requestId": "gen_01M9GR1QK8SADKPSD7235XG1WT"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9977689985344418
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7287702503008731
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.0002315476920143287
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 39,
+        "height": 52,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "wooden-barrel",
+      "arm": "default",
+      "file": "default-wooden-barrel.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5455,
+        "requestId": "gen_01M9GR22KDRXF9T6XB08K9SS6A"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9976123625060458
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.74 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7399021544836475
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "51.1% of the figure's pixels changed outside the box",
+          "value": 0.5110621013411516
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 85,
+        "height": 105,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "wooden-chair",
+      "arm": "nb3",
+      "file": "nb3-wooden-chair.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0409665,
+        "ms": 21581,
+        "requestId": "gen_01M9GR2JQ1WEMKP8X8T0BSG7WG"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985656956569879
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.71 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7130347045151383
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "9.8% of the figure's pixels changed outside the box",
+          "value": 0.09829879062120186
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 41,
+        "height": 69,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "wooden-chair",
+      "arm": "default",
+      "file": "default-wooden-chair.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 4678,
+        "requestId": "gen_01M9GR2X0RND9527NSRZF801G9"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.99",
+          "value": 0.9938655544861333
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.69 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.6945679733516437
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "66.0% of the figure's pixels changed outside the box",
+          "value": 0.6596619599068727
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 48,
+        "height": 64,
+        "atAskedSize": false
+      }
+    },
+    {
+      "subject": "wooden-signpost",
+      "arm": "nb3",
+      "file": "nb3-wooden-signpost.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.0403335,
+        "ms": 32860,
+        "requestId": "gen_01M9GR3R75FW8KA4SRTAF3VZY3"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9981850283537063
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7318357803190605
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "5.0% of the figure's pixels changed outside the box",
+          "value": 0.05043771290428922
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 43,
+        "height": 45,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "wooden-signpost",
+      "arm": "default",
+      "file": "default-wooden-signpost.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 5595,
+        "requestId": "gen_01M9GR41P6Q5QSK372R9GAGF5B"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9982660949488434
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.71 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7102871878129533
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "27.1% of the figure's pixels changed outside the box",
+          "value": 0.271488529648767
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 41,
+        "height": 42,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "yellow-chick",
+      "arm": "nb3",
+      "file": "nb3-yellow-chick.png",
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "languageImage": {
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 1,
+        "costUsd": 0.045564,
+        "ms": 22203,
+        "requestId": "gen_01M9GR4HQWPYK2EMHTMHR1XC4N"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9968072695634086
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.77 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7706622927026274
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "3.3% of the figure's pixels changed outside the box",
+          "value": 0.032945858122851356
+        }
+      },
+      "passed": true,
+      "artSize": {
+        "width": 31,
+        "height": 42,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "yellow-chick",
+      "arm": "default",
+      "file": "default-yellow-chick.png",
+      "call": {
+        "operation": "edit",
+        "model": "bfl/flux-kontext-pro",
+        "settings": {},
+        "references": 1,
+        "costUsd": 0.04,
+        "ms": 6116,
+        "requestId": "gen_01M9GR4WVPHT90PF9M9SX0Q8CY"
+      },
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9961878282048485
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.77 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7713950438481862
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "86.0% of the figure's pixels changed outside the box",
+          "value": 0.8604394371092293
+        }
+      },
+      "passed": false,
+      "artSize": {
+        "width": 32,
+        "height": 44,
+        "atAskedSize": true
+      }
+    }
+  ],
+  "headToHead": [
+    {
+      "subject": "blue-potion-bottle",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a blue potion bottle) with exactly this one change made: make the cork stopper red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "grey-cat-sitting",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a grey cat sitting) with exactly this one change made: give the cat bright blue eyes; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "brass-key",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a brass key) with exactly this one change made: set a red gem in the middle of the key's round bow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0001346
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a garden gnome hat on a post) with exactly this one change made: make the hat blue instead of red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013452
+    },
+    {
+      "subject": "apple",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (an apple) with exactly this one change made: make the leaf yellow instead of green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013432
+    },
+    {
+      "subject": "campfire",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a campfire) with exactly this one change made: make the flames blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013424
+    },
+    {
+      "subject": "leafy-tree",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a leafy tree) with exactly this one change made: add a few red apples among the leaves; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013444
+    },
+    {
+      "subject": "lit-candle",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a lit candle) with exactly this one change made: make the candle flame blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013428
+    },
+    {
+      "subject": "red-mushroom",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a red mushroom) with exactly this one change made: make the cap purple, keeping its white spots; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013444
+    },
+    {
+      "subject": "round-clay-pot",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a round clay pot) with exactly this one change made: paint the zigzag band around the pot blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a loaf of bread) with exactly this one change made: dust the top crust with white flour; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.0001344
+    },
+    {
+      "subject": "small-green-shrub",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a small green shrub) with exactly this one change made: add small pink flowers to the shrub; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "wooden-barrel",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a wooden barrel) with exactly this one change made: paint a red X on the front of the barrel; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "snail",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a snail) with exactly this one change made: make the snail's shell blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "watering-can",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a watering can) with exactly this one change made: make the sprinkler head on the spout yellow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013448
+    },
+    {
+      "subject": "stone-lantern",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a stone lantern) with exactly this one change made: make the lantern's window glow red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "treasure-chest",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a treasure chest) with exactly this one change made: make the chest's lock silver instead of gold; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013444
+    },
+    {
+      "subject": "wooden-chair",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a wooden chair) with exactly this one change made: put a red cushion on the seat; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013436
+    },
+    {
+      "subject": "wooden-signpost",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a wooden signpost) with exactly this one change made: paint the arrow board green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013432
+    },
+    {
+      "subject": "yellow-chick",
+      "arms": ["nb3", "default"],
+      "ask": "the source sprite of image 1 (a yellow chick) with exactly this one change made: give the chick a small blue bow on top of its head; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00013456
+    }
+  ],
+  "notes": [
+    "Sources: test 1's 20 default stills (`../sprite/default-*.png`), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.",
+    "Head-to-head: the judge is shown the source sprite (image 1) before the candidates and given the edit's own asked change."
+  ]
+}

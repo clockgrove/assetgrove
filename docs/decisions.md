@@ -1058,6 +1058,21 @@ Part of #864: each #866 sample script ran live on the same inputs, with and with
 
 **Style check on a decision model (#871, 2026-12-09).** `routes.vision` on a gateway decision model makes `audit`'s style check a Score question with per-level probabilities. A model taking fewer images than a call sends is refused (`route_unavailable`) before reserving, never cut to fit. On #867's candidates `google/gemini-decision-1` agreed with flash less often than flash with itself ([`style-decision/`](../bench/style-decision/README.md)); agreement is not accuracy, so defaults stay.
 
+## Nano Banana 3, best against best (#873, 2026-12-10)
+
+Part of #864, after #867, #869 and #870. Nano Banana 3 runs against each operation's default in six live tests, each model on its best settings. The repository's checks score every candidate, and a two-order head-to-head on `perplexity/pplx-decider-v1.2`, the judge #870's result supports, judges every subject. No person judges a candidate during the run. Results, tables and spot-check lists are in the [bench README](../bench/best-vs-best/README.md).
+
+**No default changes here.** Choosing one stays the maintainer's call. From these automated scores, #864's rule recommends:
+
+- **1 transparent sprite (`still`):** switch. 20/20 against 17/20, and every default failure is a matte fault.
+- **2 walk strip (`sheet`):** switch. 12/24 against 4/24, re-checked on #912's footprint check.
+- **3 new poses (`still`):** stay. 11/12 against 12/12.
+- **4 style hold (`still`):** a tie at 20/20, which cost breaks for Nano Banana 3. The head-to-head prefers the default.
+- **5 targeted edit (`edit`):** switch. 15/20 against `bfl/flux-kontext-pro`'s 0/20.
+- **6 text in the image (`still`):** switch. 20/20 against 19/20.
+
+[Results](../bench/best-vs-best/README.md#results), [spot-check lists](../bench/best-vs-best/README.md#spot-check-lists).
+
 ## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
 
 On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` goes in the labelled layout ([style-references.md](style-references.md)): look first, each image beside its label, no pixel art asked. Other routes are unchanged (`test/release/prompt-layout.test.ts`); provenance records `promptLayout`.

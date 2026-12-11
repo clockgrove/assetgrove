@@ -1,0 +1,45 @@
+{
+  "test": "text",
+  "title": "Text in the image",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": [
+    {
+      "arm": "nb3",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 2K (2048x2048)",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "exact-words": 20
+      },
+      "headToHead": {
+        "wins": 5,
+        "losses": 7,
+        "ties": 8
+      },
+      "totalCostUsd": 1.179033,
+      "costPerPassUsd": 0.05895165,
+      "meanCallSeconds": 20.449
+    },
+    {
+      "arm": "default",
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped (1024x1024)",
+      "candidates": 20,
+      "passes": 19,
+      "passRate": 0.95,
+      "checks": {
+        "exact-words": 19
+      },
+      "headToHead": {
+        "wins": 7,
+        "losses": 5,
+        "ties": 8
+      },
+      "totalCostUsd": 0.18226999999999996,
+      "costPerPassUsd": 0.00959315789473684,
+      "meanCallSeconds": 11.5202
+    }
+  ]
+}

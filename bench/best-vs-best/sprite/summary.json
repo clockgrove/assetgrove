@@ -1,0 +1,61 @@
+{
+  "test": "sprite",
+  "title": "Transparent sprite",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": [
+    {
+      "arm": "nb3",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, transparent background asked in its image output options",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "pixel-grid": 20,
+        "edge-halo": 20,
+        "drawn": 20,
+        "cut-out": 20
+      },
+      "atAskedSize": 4,
+      "faults": {
+        "drawing": 0,
+        "matte": 0
+      },
+      "headToHead": {
+        "wins": 7,
+        "losses": 8,
+        "ties": 5
+      },
+      "totalCostUsd": 0.8171205,
+      "costPerPassUsd": 0.040856025000000004,
+      "meanCallSeconds": 10.69375
+    },
+    {
+      "arm": "default",
+      "model": "openai/gpt-image-2",
+      "settings": "the `still` route as shipped (1024x1024, opaque), then stage's background removal",
+      "candidates": 20,
+      "passes": 17,
+      "passRate": 0.85,
+      "checks": {
+        "pixel-grid": 20,
+        "edge-halo": 20,
+        "drawn": 20,
+        "cut-out": 17
+      },
+      "atAskedSize": 7,
+      "faults": {
+        "drawing": 0,
+        "matte": 3
+      },
+      "headToHead": {
+        "wins": 8,
+        "losses": 7,
+        "ties": 5
+      },
+      "totalCostUsd": 0.15999500000000003,
+      "costPerPassUsd": 0.009411470588235295,
+      "meanCallSeconds": 11.172049999999999
+    }
+  ]
+}
