@@ -12,6 +12,7 @@ const DESIGN: Record<number, string[]> = {
   1: ["internal_error"],
   2: [
     "invalid_input",
+    "not_ready",
     "settings_invalid",
     "key_tracked",
     "git_required",

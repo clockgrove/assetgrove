@@ -61,9 +61,10 @@ echo "node_modules/" >> .gitignore
 
 `npx assetgrove settings check` then reports `limit declared` for `gateway`.
 
-**3. Run `doctor`**; fix each `blocks: "now"` entry:
+**3. Run `doctor`**; when `ready.now` is false it exits 2 and `ready.fixes` lists the steps:
 
 ```sh
+git lfs install
 npx assetgrove doctor --json
 ```
 
@@ -71,7 +72,6 @@ npx assetgrove doctor --json
 
 ```sh
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World"
-git lfs install
 ```
 
 `init` writes the profile, a starter bible and Git LFS rules, and lists what is left.
@@ -84,7 +84,7 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --dry-run
 ```
 
-Success prints `dry run: plan, … nothing spent`, the forecast and spend left per limit, and writes no plan file. Behind a proxy or a custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
+Success prints `dry run: plan, … nothing spent`, the forecast and spend left, and no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
 
 **6. Generate with a provider key (paid)**, the key never in a file:
 
@@ -95,7 +95,7 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
 npx assetgrove apply .assetgrove/runs/fern-plan.json
 ```
 
-`plan` asks you to confirm the spend; `apply` lists the candidates that passed QA. Compare them in `contact.png` in the run directory.
+`plan` asks you to confirm the spend; `apply` lists the candidates that passed QA. Compare them in the run's `contact.png`.
 
 **7. Pick one**, then commit what it writes:
 

@@ -291,7 +291,7 @@ function bibleProse(world: string): string {
 }
 
 function skillText(world: string): string {
-  return `---\n${stringify({ name: ART_DIRECTION_SKILL, description: `Load when generating or reviewing art for ${world}.` })}---\n# Art direction\n\nRead [the style bible](../../../${BIBLE_PATH}), including its positive and negative anchor paths and Do's and Don'ts.\nSee [starting presets](../../../.assetgrove/art-direction/presets/) for visual alternatives. The bible is a constitution; briefs cannot override it.\nTo change the bible, follow [the BIBLE.md reference](${BIBLE_FORMAT_URL}): every field, which commands read it, and how to change it safely.\n`;
+  return `---\n${stringify({ name: ART_DIRECTION_SKILL, description: `Load when generating or reviewing art for ${world}.` })}---\n# Art direction\n\nRead [the style bible](../../../${BIBLE_PATH}), including its positive and negative anchor paths and Do's and Don'ts.\nSee [starting presets](../../../.assetgrove/art-direction/presets/) for visual alternatives. The bible is a constitution; briefs cannot override it.\nBefore \`init\`, run \`doctor\` and read its \`ready\` field; when \`ready.now\` is false, run \`ready.fixes\` in order first.\nTo change the bible, follow [the BIBLE.md reference](${BIBLE_FORMAT_URL}): every field, which commands read it, and how to change it safely.\n`;
 }
 
 type ResolvedOptions = InitOptions &

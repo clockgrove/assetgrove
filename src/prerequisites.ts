@@ -17,6 +17,9 @@ const execGit = promisify(execFile);
 
 export type PrerequisiteStatus = "ok" | "missing" | "unsupported";
 
+/** Joins the steps of a fix that takes more than one (`git init, then git lfs install`). */
+export const FIX_STEP_SEPARATOR = ", then ";
+
 /** One prerequisite: whether it holds, what it blocks (`now`, or `<kind>:<name>`) and the fix. */
 export interface Prerequisite {
   id: string;
@@ -87,7 +90,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
       lfsVersion !== undefined
         ? lfsVersion
         : "Git LFS is not installed (git lfs version fails); the library's media is stored in LFS",
-    fix: "install Git LFS (https://git-lfs.com), then run git lfs install in the repository",
+    fix: `install Git LFS (https://git-lfs.com)${FIX_STEP_SEPARATOR}run git lfs install in the repository`,
   });
 
   let hooks = false;
@@ -113,10 +116,10 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
         : "there is no repository to set Git LFS hooks in",
     fix:
       lfsVersion === undefined
-        ? "install Git LFS (https://git-lfs.com), then run git lfs install in the repository"
+        ? `install Git LFS (https://git-lfs.com)${FIX_STEP_SEPARATOR}run git lfs install in the repository`
         : inRepo
           ? "git lfs install"
-          : "git init, then git lfs install",
+          : `git init${FIX_STEP_SEPARATOR}git lfs install`,
   });
 
   const minimum = nodeMinimum();
@@ -220,6 +223,23 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
     }
   }
   return list;
+}
+
+/** Whether `init` can run now, the steps to get there, and what only a later feature needs. */
+export function readiness(list: Prerequisite[]): {
+  ready: { now: boolean; blocking: string[]; fixes: string[] };
+  later: Array<{ id: string; blocks: string; fix: string | null }>;
+} {
+  const blocking = list.filter((p) => p.blocks === "now" && p.status !== "ok");
+  const fixes = new Set<string>();
+  for (const p of blocking)
+    for (const step of (p.fix ?? "").split(FIX_STEP_SEPARATOR)) if (step !== "") fixes.add(step);
+  return {
+    ready: { now: blocking.length === 0, blocking: blocking.map((p) => p.id), fixes: [...fixes] },
+    later: list
+      .filter((p) => p.blocks !== "now" && p.status !== "ok")
+      .map((p) => ({ id: p.id, blocks: p.blocks, fix: p.fix })),
+  };
 }
 
 /** The lowest Node major core's package.json `engines.node` admits (`>=24`). */

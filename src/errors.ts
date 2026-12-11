@@ -22,6 +22,7 @@ export const EXIT_MEANING = {
 export const EXIT = {
   internal_error: 1,
   invalid_input: 2,
+  not_ready: 2,
   settings_invalid: 2,
   key_tracked: 2,
   git_required: 2,

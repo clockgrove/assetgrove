@@ -4,7 +4,7 @@
  */
 import "./fixtures/env.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
-import { bareGitTarget, gitTarget } from "./fixtures/git.ts";
+import { bareGitTarget, git, gitTarget } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
 import { cpSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { loadExtensions } from "../src/extensions/registry.ts";
 import { keyFix } from "../src/commands/doctor.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
-import { checkPrerequisites, platformName } from "../src/prerequisites.ts";
+import { checkPrerequisites, platformName, readiness } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -48,12 +48,51 @@ async function packProject(name: string, entry?: string): Promise<string> {
   return dir;
 }
 
+test("readiness: an unsupported now prerequisite blocks, and a shared multi-step fix is listed once in order", () => {
+  const lfsFix =
+    "install Git LFS (https://git-lfs.com), then run git lfs install in the repository";
+  const p = (id: string, status: Prerequisite["status"], blocks: string, fix: string | null) =>
+    ({ id, status, blocks, detail: id, fix }) satisfies Prerequisite;
+  assert.deepEqual(
+    readiness([
+      p("git-repository", "ok", "now", null),
+      p("git-lfs", "missing", "now", lfsFix),
+      p("git-lfs-hooks", "missing", "now", lfsFix),
+      p("node", "unsupported", "now", "install Node 24 or later"),
+      p("pack:@x/y", "unsupported", "pack:@x/y", "use a supported platform"),
+      p("provider-key:hosted", "ok", "provider:hosted", null),
+    ]),
+    {
+      ready: {
+        now: false,
+        blocking: ["git-lfs", "git-lfs-hooks", "node"],
+        fixes: [
+          "install Git LFS (https://git-lfs.com)",
+          "run git lfs install in the repository",
+          "install Node 24 or later",
+        ],
+      },
+      later: [{ id: "pack:@x/y", blocks: "pack:@x/y", fix: "use a supported platform" }],
+    },
+  );
+  assert.equal(
+    readiness([p("node", "unsupported", "now", "install Node 24 or later")]).ready.now,
+    false,
+  );
+});
+
 test("doctor without a profile lists every prerequisite; a fresh repository's missing LFS blocks now", async () => {
   const dir = bareGitTarget(await temp("assetgrove-doctor-fresh-"));
   const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
-  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.code, 2, r.stderr);
   const doc = JSON.parse(r.stdout);
   assert.equal(doc.findings, undefined);
+  assert.deepEqual(doc.ready, {
+    now: false,
+    blocking: ["git-lfs-hooks"],
+    fixes: ["git lfs install"],
+  });
+  assert.equal(doc.error.code, "not_ready");
   const list = doc.prerequisites as Prerequisite[];
   assertShape(list);
   assert.deepEqual(
@@ -70,10 +109,31 @@ test("doctor without a profile lists every prerequisite; a fresh repository's mi
   const none = JSON.parse((await cli(["doctor", "--target", bare, "--offline", "--json"])).stdout);
   const repo = byId(none.prerequisites, "git-repository")!;
   assert.deepEqual([repo.status, repo.blocks, repo.fix], ["missing", "now", "git init"]);
+  assert.equal(none.ready.now, false);
+  assert.deepEqual(none.ready.blocking, ["git-repository", "git-lfs-hooks"]);
+  assert.equal(none.ready.fixes[0], "git init");
+  assert.equal(new Set(none.ready.fixes).size, none.ready.fixes.length);
+
+  const text = await cli(["doctor", "--target", bare, "--offline"]);
+  const first = text.stdout.split("\n")[0]!;
+  assert.ok(first.includes("git-repository") && first.includes("git-lfs-hooks"), first);
+  assert.ok(first.includes("git init"), first);
+});
+
+test("with everything needed now in place doctor exits 0 and its output starts with the list", async () => {
+  const dir = bareGitTarget(await temp("assetgrove-doctor-ready-"));
+  git(dir, ["lfs", "install", "--local"]);
+  const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).ready, { now: true, blocking: [], fixes: [] });
+  const text = await cli(["doctor", "--target", dir, "--offline"]);
+  assert.equal(text.code, 0, text.stderr);
+  assert.ok(text.stdout.startsWith("git-repository"), text.stdout);
 });
 
 test("doctor with a profile returns today's findings and errors as well", async () => {
   const dir = gitTarget(await temp("assetgrove-doctor-profile-"));
+  git(dir, ["lfs", "install", "--local"]);
   const profile = join(dir, "..", `doctor-934-${process.pid}.json`);
   await writeFile(profile, JSON.stringify(syntheticProfile()));
   const r = await cli(["doctor", "--profile", profile, "--target", dir, "--offline", "--json"]);
@@ -97,6 +157,9 @@ test("a provider's key variable is checked for presence and its value never show
   const missing = byId(unset.prerequisites, "provider-key:hosted")!;
   assert.deepEqual([missing.status, missing.blocks], ["missing", "provider:hosted"]);
   assert.equal(byId(unset.prerequisites, "provider-key:scripted"), undefined);
+  assert.deepEqual(unset.later, [
+    { id: "provider-key:hosted", blocks: "provider:hosted", fix: missing.fix },
+  ]);
   const secret = "sk-synthetic-doctor-value-934";
   const r = await cli(args, { env: { ...process.env, [keyEnv]: secret } });
   assert.equal(byId(JSON.parse(r.stdout).prerequisites, "provider-key:hosted")!.status, "ok");
@@ -199,12 +262,17 @@ test("the MCP doctor tool runs without a profile and returns the CLI's prerequis
       name: "doctor",
       arguments: { target: dir, offline: true },
     });
-    const doc = result.structuredContent as { exitCode: number; prerequisites: Prerequisite[] };
-    assert.equal(doc.exitCode, 0);
+    const doc = result.structuredContent as {
+      exitCode: number;
+      prerequisites: Prerequisite[];
+      ready: unknown;
+    };
+    assert.equal(doc.exitCode, 2);
     const viaCli = JSON.parse(
       (await cli(["doctor", "--target", dir, "--offline", "--json"])).stdout,
     );
     assert.deepEqual(doc.prerequisites, viaCli.prerequisites);
+    assert.deepEqual(doc.ready, viaCli.ready);
   } finally {
     await client.close();
   }
@@ -281,7 +349,7 @@ test("a provider whose adapter a left-out pack supplies does not stop doctor fro
   });
   const dir = bareGitTarget(await temp("assetgrove-doctor-absent-adapter-"));
   const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
-  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.code, 2, r.stderr);
   const list = JSON.parse(r.stdout).prerequisites as Prerequisite[];
   assertShape(list);
   assert.equal(byId(list, "pack:assetgrove-fixture-absent")!.status, "missing");
