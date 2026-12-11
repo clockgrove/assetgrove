@@ -46,7 +46,7 @@ const INK = [40, 36, 48];
 const MID = [120, 110, 95];
 const RED = [200, 30, 40];
 /** A warm cast, multiplied into linear light; it keeps a white's luminance. */
-const CAST = [1.15, 0.98, 0.8];
+const CAST = [1.3, 0.96, 0.6];
 
 const linear = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const encode = (l: number) =>
@@ -144,6 +144,10 @@ test("auto recovers each colour under a warm cast, and with seeded noise, within
   }
   const { out: cast } = await sample(draw(art, CAST), "--segment", "none", "--white-point", "none");
   assert.equal(cast.colours[0].hex, `#${encodeCast(GROUND)}`, "none keeps the cast");
+  assert.ok(
+    deltaE(cast.colours[0], plain.colours[0]) > MERGE_DELTA_E,
+    "the cast is wider than the tolerance",
+  );
   assert.equal(cast.whitePoint.white, null);
   const { out: box } = await sample(
     draw(art, CAST),
@@ -220,6 +224,9 @@ test("measured names the region, mask and pixel count; swatches hold one block p
     pixels: 100 * 50,
   });
   assert.equal(out.swatches, swatches);
+  assert.equal(out.parts, undefined, "an explicit mask turns segmentation off");
+  const capped = await sample(file, "--segment", "none", "--colours", "2");
+  assert.equal(capped.out.colours.length, 2);
   // The mask keeps the region's top 50 rows: rows 0-19 ink, then columns 50-59 mid, the rest ground.
   assert.deepEqual(
     out.colours.map((c: Colour) => [c.name, c.pixels]),

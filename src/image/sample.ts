@@ -47,7 +47,7 @@ export const ACCENT_MULTIPLE = 3;
 /** …and above this OKLCH chroma, so a grey's noise is never an accent. */
 export const ACCENT_MIN_CHROMA = 0.05;
 /** `auto` takes a cluster as near-neutral below this OKLCH chroma. */
-export const NEUTRAL_CHROMA = 0.06;
+export const NEUTRAL_CHROMA = 0.1;
 /** The OKLab grid the pixels are binned on before clustering. */
 const BIN = 0.01;
 const MAX_ITERATIONS = 30;
