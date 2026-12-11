@@ -197,7 +197,7 @@ function answers(request: DecisionRequest) {
   const gate = q.instructions.includes('"gate"');
   const across = q.instructions.includes("left to right");
   // gate: 10% across, 80% down (on the spot); well: 20% across, 80% down (far from 75%, 20%).
-  const score = gate ? (across ? 1 : 8) : across ? 2 : 8;
+  const score = gate ? (across ? 0.5 : 7.5) : across ? 1.5 : 7.5;
   return { answer: { type: "score" as const, score }, costUsd: 0.0002 };
 }
 
@@ -230,6 +230,8 @@ test("each landmark's found position and within or out go in the candidate's QA 
   for (const c of asked) {
     if (c.kind !== "decide") continue;
     assert.equal(c.request.images.length, 1, "only the candidate, never the layout");
+    // The decision model takes at most 10 Score levels.
+    assert.ok(c.request.question.type === "score" && c.request.question.levels.length <= 10);
   }
   assert.equal(run.candidates.length, 2, "an out landmark filters nothing");
   for (const c of run.candidates) {

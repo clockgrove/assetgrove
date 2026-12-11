@@ -105,15 +105,15 @@ export function compositionLabel(composition: LoadedComposition): string {
 export const COMPOSITION_FRAME_LINE =
   "Fill the whole image with the scene, laid out as the composition reference shows.";
 
-/** Levels of a Score decision on a landmark's position: 0 % to 100 % in tenths. */
+/**
+ * Levels of a Score decision on a landmark's position: ten bands of a tenth of the image each, the
+ * most the decision model takes (Perplexity refuses a Score question of more than 10 levels).
+ */
 const STEPS = 10;
 function levels(from: string, to: string): string[] {
-  return Array.from({ length: STEPS + 1 }, (_, i) =>
-    i === 0
-      ? `at the ${from} edge`
-      : i === STEPS
-        ? `at the ${to} edge`
-        : `${i * 10}% of the way from the ${from} edge to the ${to} edge`,
+  return Array.from(
+    { length: STEPS },
+    (_, i) => `${i * 10}% to ${(i + 1) * 10}% of the way from the ${from} edge to the ${to} edge`,
   );
 }
 
@@ -168,7 +168,8 @@ export async function checkLandmarks(
       const { result } = await call.decide(LANDMARK_OPERATION, prompt, [candidate], question);
       if (result.answer.type !== "score")
         throw new ProviderError(`the ${LANDMARK_OPERATION} decision gave no score`);
-      return Math.min(1, Math.max(0, result.answer.score / STEPS));
+      // The fractional score is the band; its centre is the position.
+      return Math.min(1, Math.max(0, (result.answer.score + 0.5) / STEPS));
     };
     const across = await fraction(questions.across);
     const down = await fraction(questions.down);
