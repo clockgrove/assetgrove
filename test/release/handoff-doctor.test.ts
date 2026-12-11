@@ -66,6 +66,8 @@ async function gitProject(): Promise<string> {
     "game/.godot/cache.bin",
     "game/main.tscn",
   ]);
+  // Git LFS hooks set, so doctor's prerequisites are ready and it exits 0.
+  execFileSync("git", ["-C", dir, "lfs", "install", "--local"]);
   await writeFile(join(dir, "game/untracked.tscn"), "x");
   return dir;
 }
