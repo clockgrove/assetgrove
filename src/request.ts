@@ -6,6 +6,7 @@ import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from ".
 import { InputError } from "./errors.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
 import type { LoadedComposition } from "./composition.ts";
+import { FULL_FRAME_LINE } from "./full-frame.ts";
 import { pixelRendering } from "./style.ts";
 import type {
   AssetSpec,
@@ -134,6 +135,8 @@ export interface BibleInputs {
   palette: LoadedReference;
   /** A still's composition reference (#916), sent after the subject references; absent without one. */
   composition?: LoadedComposition;
+  /** A full-frame still (#954): asked as a whole opaque scene, edge to edge. */
+  fullFrame?: boolean;
 }
 
 /** The references a still sends, in order: subject, composition (when given), perspective, palette. */
@@ -184,6 +187,11 @@ export interface FrameGrid {
   durationMs?: number;
   /** The asked art height in art pixels, set only under pixel rendering. */
   artHeight?: number;
+  /**
+   * A full-frame still with no frame size from the spec or the profile (#954): it keeps the
+   * model's own size, so its request names none. `frame` is a placeholder until the image returns.
+   */
+  unsized?: true;
 }
 
 /**
@@ -258,16 +266,21 @@ export function buildStillPrompt(
     ? `Key pose for the "${spec.animationFamily}" animation.`
     : refs.composition !== undefined
       ? COMPOSITION_FRAME_LINE
-      : "A still sprite.";
+      : refs.fullFrame === true
+        ? "A still scene."
+        : "A still sprite.";
   return [
     `Game sprite for the style bible version ${bible.version}.`,
     subjectLine(spec, bible),
     pose,
-    ...(grid.artHeight === undefined
-      ? [
-          `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
-        ]
-      : pixelAskLines(grid)),
+    ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
+    ...(grid.unsized === true
+      ? []
+      : grid.artHeight === undefined
+        ? [
+            `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
+          ]
+        : pixelAskLines(grid)),
     `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
     ...(refs.composition !== undefined
       ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
@@ -406,10 +419,17 @@ export function stillLayout(
       [
         subjectLine(spec, bible),
         pose,
-        refs.composition !== undefined
-          ? COMPOSITION_FRAME_LINE
-          : "One whole subject, uncropped and centred, on a plain background.",
-        ...(grid.artHeight === undefined ? [scaledLine(grid)] : pixelAskLines(grid)),
+        ...(refs.composition !== undefined
+          ? [COMPOSITION_FRAME_LINE]
+          : refs.fullFrame === true
+            ? []
+            : ["One whole subject, uncropped and centred, on a plain background."]),
+        ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
+        ...(grid.unsized === true
+          ? []
+          : grid.artHeight === undefined
+            ? [scaledLine(grid)]
+            : pixelAskLines(grid)),
         // The palette restated beside the subject (#918): Nano Banana 3 drew the subject's own
         // colours when the palette was named only in the look text before the images.
         `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,

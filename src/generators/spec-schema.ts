@@ -31,6 +31,7 @@ export const CORE_SPEC_SCHEMA = z.looseObject({
         .min(1),
     })
     .optional(),
+  fullFrame: z.boolean().optional(),
   fields: z.record(z.string(), z.unknown()).optional(),
 });
 

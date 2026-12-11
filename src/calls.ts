@@ -50,6 +50,7 @@ import type { JobEntry, Journal } from "./runs/journal.ts";
 import { RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
+import { opaqueRoute } from "./full-frame.ts";
 import {
   plainLayout,
   STYLE_REFERENCE_CLOSE,
@@ -649,10 +650,13 @@ export class Caller {
        * route sends `prompt` and `references` flat.
        */
       layout?: PromptLayout;
+      /** A full-frame still (#954): the route's `background` options ask `opaque` for this call. */
+      opaque?: boolean;
     } = {},
   ): Promise<ImageInput> {
     const { mask } = options;
-    const route = this.route(operation);
+    const route =
+      options.opaque === true ? opaqueRoute(this.route(operation)) : this.route(operation);
     /** The call's own first reference: the image an edit changes, before any style reference. */
     const edited = references[0];
     const layout =
@@ -775,7 +779,10 @@ export class Caller {
         ...(mask !== undefined && { mask: { mediaType: mask.mediaType, bytes: mask.bytes } }),
         ...(r.size !== undefined && { size: r.size }),
         ...(sendSeed !== undefined && { seed: sendSeed }),
-        ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
+        ...(r.providerOptions !== undefined && {
+          providerOptions:
+            options.opaque === true ? opaqueRoute(r).providerOptions : r.providerOptions,
+        }),
         ...(output !== undefined && { output: output.sent }),
         ...(languageImage !== undefined && { languageImage }),
         ...(parts !== undefined && { parts }),
