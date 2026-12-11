@@ -110,11 +110,15 @@ export interface Failure {
   limit?: {
     name: string;
     workItem?: string;
+    /** For the project limit: the target profile's file it counts. */
+    target?: string;
     limitUsd: number;
     spentUsd: number;
     requestedUsd: number;
     ledger: string;
   };
+  /** For `cap_refused` under a profile's `spend.projectLimitUsd`: the target's total against it. */
+  project?: import("../spend.ts").ProjectSpend;
 }
 
 /** What a command produced: the JSON fields, the human summary and an optional refusal. */

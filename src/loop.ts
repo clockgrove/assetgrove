@@ -4,6 +4,7 @@ import { ReferenceViewCache } from "./model3d/views.ts";
 import { ClipMapCache } from "./model3d/clip-map.ts";
 import type { PromptPolicyRecord } from "./policy/text.ts";
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
 import {
@@ -17,7 +18,7 @@ import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { Budget, BudgetExceededError } from "./budget.ts";
 import type { CapSource } from "./budget.ts";
-import { SpendHoldError, ledgerFor } from "./spend.ts";
+import { SpendHoldError, ledgerFor, markTarget, targetOf } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller, concurrentCalls } from "./calls.ts";
 import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
@@ -30,6 +31,7 @@ import { validateKindProfile, validateKindSpec } from "./kind-schemas.ts";
 import { ProviderLimitError } from "./limits.ts";
 import { licenseFields } from "./license.ts";
 import { parseJsonFile } from "./json.ts";
+import { loadProfile } from "./inputs.ts";
 import { loadVocabulary, tileKinds } from "./library/labels.ts";
 import { checkLayout, checkWrites, safeFileName, safeSegment } from "./paths.ts";
 import type { IdentityAgreement, IdentityRecordCheck } from "./identity.ts";
@@ -247,6 +249,11 @@ export interface RunRecord {
    * staged run reads the rig template from it for the `rig-template` check.
    */
   profileDir?: string;
+  /**
+   * The profile's target (`markTarget`), the real path of its file: `readRun` marks `profile` with
+   * it again, so a command that spends from this record (vary, request-change) counts its project.
+   */
+  target?: string;
   bibleVersion: string;
   capUsd: number;
   /** Where the cap came from (planned runs): the settings, the run options, `--cap` or the command. */
@@ -785,11 +792,37 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
 }
 
 export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
-  await writeFile(join(runDir, RUN_FILE), `${JSON.stringify(run, null, 2)}\n`);
+  // JSON drops the profile's target mark, so the record keeps it beside `profileDir`.
+  const target = run.target ?? targetOf(run.profile);
+  const record = target === undefined ? run : { ...run, target };
+  await writeFile(join(runDir, RUN_FILE), `${JSON.stringify(record, null, 2)}\n`);
 }
 
 export async function readRun(runDir: string): Promise<RunRecord> {
-  return (await parseJsonFile(join(runDir, RUN_FILE), "run")) as RunRecord;
+  const run = (await parseJsonFile(join(runDir, RUN_FILE), "run")) as RunRecord;
+  if (typeof run.target === "string" && typeof run.profile === "object" && run.profile !== null)
+    markTarget(run.profile, run.target);
+  return run;
+}
+
+/**
+ * The profile a command spends under from a run record (vary, request-change): the staged
+ * snapshot, with `spend.projectLimitUsd` read again from the target's file. The project limit
+ * bounds the project's total, so it is the one the file sets now, not the one staged with the
+ * run; a file no longer there leaves the staged limit. The other `spend` limits stay as staged.
+ */
+export async function spendProfile(run: RunRecord): Promise<TargetProfile> {
+  const target = run.target ?? targetOf(run.profile);
+  if (target === undefined) return run.profile;
+  if (!existsSync(target)) return run.profile;
+  const current = (await loadProfile(target)).value;
+  const { projectLimitUsd: _staged, ...spend } = run.profile.spend ?? {};
+  const limit = current.spend?.projectLimitUsd;
+  const merged = limit === undefined ? spend : { ...spend, projectLimitUsd: limit };
+  const profile = { ...run.profile };
+  if (Object.keys(merged).length === 0) delete profile.spend;
+  else profile.spend = merged;
+  return markTarget(profile, target);
 }
 
 export { readJson } from "./json.ts";

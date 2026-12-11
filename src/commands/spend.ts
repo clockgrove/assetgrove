@@ -1,4 +1,5 @@
 import { InputError } from "../errors.ts";
+import { loadProfile } from "../inputs.ts";
 import { checkLimit } from "../limits.ts";
 import type { LimitCheck } from "../limits.ts";
 import { createProviders, providerOfAdapter } from "../providers/adapter.ts";
@@ -13,6 +14,7 @@ interface SpendArgs {
   action?: string;
   provider?: string;
   workItem?: string;
+  profile?: string;
   providerScript?: string;
 }
 
@@ -35,7 +37,10 @@ export const spendCommand = defineCommand<SpendArgs>({
   details: `Actions (the spend tool takes the action as its action argument):
   status  the ledger (<stateDir>/spend.jsonl), the caps from the settings, today's spend (last 24
           hours), the work item (--work-item or ASSETGROVE_WORK_ITEM) with its spend, and the
-          spend holds (<stateDir>/holds.jsonl), each with whether the settings acknowledge it
+          spend holds (<stateDir>/holds.jsonl), each with whether the settings acknowledge it.
+          With --profile, the profile's lower limits, and its project's total against its
+          spend.projectLimitUsd when it sets one (project: target, projectLimitUsd, spentUsd,
+          remainingUsd, forecastUsd)
   check   per configured provider (--provider narrows it): whether a limit is declared, the
           provider's reading where it gives one to an ordinary key (gateway credits, Tripo
           balance) and whether the reading verifies the limit. Exits 3 provider_limit_mismatch
@@ -55,6 +60,11 @@ Spends nothing and writes nothing.`,
         description: "the work item whose spend status reports",
         placeholder: "<label>",
       },
+      profile: {
+        type: "string",
+        description: "the target profile whose spend limits and project total status reports",
+        placeholder: "<profile.json>",
+      },
       providerScript: {
         type: "string",
         description: "the scripted provider's module, whose limitReading check reads",
@@ -70,7 +80,10 @@ Spends nothing and writes nothing.`,
     if (action === undefined || !(ACTIONS as readonly string[]).includes(action))
       throw new InputError(`spend requires ${ACTIONS.join(" or ")}`);
     if (action === "status") {
-      const status = spendLedger(ctx, args.workItem ?? ctx.workItem).status();
+      const profile = args.profile === undefined ? undefined : await loadProfile(args.profile);
+      const status = spendLedger(ctx, args.workItem ?? ctx.workItem)
+        .forProfile(profile?.value)
+        .status();
       const daily = status.limits.find((l) => l.limit === "daily");
       const acknowledged = new Set(
         ctx.settings.spend.acknowledgedHolds.map((id) => id.toLowerCase()),
@@ -91,6 +104,7 @@ Spends nothing and writes nothing.`,
         `spend ledger ${status.ledger}`,
         `caps: run $${caps.runUsd.toFixed(2)}, daily $${caps.dailyUsd.toFixed(2)}, work item $${caps.workItemUsd.toFixed(2)}`,
         `work item: ${status.workItem ?? "none"}`,
+        ...(status.target !== null ? [`target: ${status.target}`] : []),
         ...status.limits.map(
           (l) => `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
         ),

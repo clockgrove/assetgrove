@@ -1,6 +1,6 @@
 import { InputError } from "./errors.ts";
 import { currentRunScope, type Journal } from "./runs/journal.ts";
-import type { Hold, ReserveMeta, SpendLedger } from "./spend.ts";
+import type { Hold, ProjectSpend, ReserveMeta, SpendLedger } from "./spend.ts";
 
 /**
  * Bounded spend: every provider call reserves against the run's cap first and is refused if it
@@ -11,6 +11,8 @@ import type { Hold, ReserveMeta, SpendLedger } from "./spend.ts";
 export class BudgetExceededError extends Error {
   readonly capUsd: number;
   readonly requestedUsd: number;
+  /** The target's total against its profile's `spend.projectLimitUsd`, when one applies. */
+  project?: ProjectSpend;
   constructor(capUsd: number, committedUsd: number, requestedUsd: number, what: string) {
     super(
       `refused: ${what} needs $${requestedUsd.toFixed(4)} but only $${(capUsd - committedUsd).toFixed(4)} of the $${capUsd.toFixed(2)} cap remains`,
@@ -166,7 +168,10 @@ export class Budget {
     const committed = this.spent + this.reserved;
     // The epsilon absorbs floating-point sums of cent values.
     if (committed + amountUsd > this.capUsd + 1e-9) {
-      throw new BudgetExceededError(this.capUsd, committed, amountUsd, what);
+      const error = new BudgetExceededError(this.capUsd, committed, amountUsd, what);
+      const project = this.ledger?.project(amountUsd);
+      if (project !== undefined) error.project = project;
+      throw error;
     }
   }
 }
