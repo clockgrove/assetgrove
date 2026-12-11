@@ -3,13 +3,14 @@ import { approve } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { machineProxyEnv } from "./fixtures/env.ts";
+import { bareGitTarget } from "./fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const exec = promisify(execFile);
@@ -88,6 +89,19 @@ function assertOnlyShipped(paths: string[]): void {
   }
 }
 
+/** The tarball to install: the prebuilt one, else this checkout packed the way a publish packs it. */
+async function packCore(temp: () => Promise<string>): Promise<string> {
+  if (prebuilt) return resolve(prebuilt);
+  // No prebuilt dist/, so the tarball's dist/ can only come from the package's own prepack script.
+  await rm(join(root, "dist"), { recursive: true, force: true });
+  const packDir = await temp();
+  const { stdout } = await npm(["pack", "--json", "--pack-destination", packDir], { cwd: root });
+  const [packed] = JSON.parse(stdout) as Array<{ filename: string; files: { path: string }[] }>;
+  assert.ok(packed);
+  assertContents(packed.files.map((f) => f.path));
+  return join(packDir, packed.filename);
+}
+
 // With a prebuilt tarball the next test checks that tarball's own listing, and the checkout is
 // neither packed nor built.
 test("npm pack lists only package.json, README.md, LICENSE, dist/, skills/ and policy/", {
@@ -117,25 +131,7 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     return dir;
   };
   try {
-    let tarball: string;
-    if (prebuilt) {
-      tarball = resolve(prebuilt);
-    } else {
-      // Pack the way a publish does: no prebuilt dist/, so the tarball's dist/ can only come
-      // from the package's own prepack script.
-      await rm(join(root, "dist"), { recursive: true, force: true });
-      const packDir = await temp();
-      const { stdout } = await npm(["pack", "--json", "--pack-destination", packDir], {
-        cwd: root,
-      });
-      const [packed] = JSON.parse(stdout) as Array<{
-        filename: string;
-        files: { path: string }[];
-      }>;
-      assert.ok(packed);
-      assertContents(packed.files.map((f) => f.path));
-      tarball = join(packDir, packed.filename);
-    }
+    const tarball = await packCore(temp);
 
     const install = await temp();
     await writeFile(join(install, "package.json"), JSON.stringify({ private: true }));
@@ -249,6 +245,65 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     const version = await run(["--version"]);
     assert.equal(version.stdout.trim(), pkg.version);
+  } finally {
+    if (!prebuilt) await rm(join(root, "dist"), { recursive: true, force: true });
+    for (const dir of temps) await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("pnpm installs the packed tarball with no build to approve and its bin runs", {
+  timeout: EIGHT_MINUTES,
+}, async () => {
+  const temps: string[] = [];
+  const temp = async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "assetgrove-pnpm-")));
+    temps.push(dir);
+    return dir;
+  };
+  // pnpm is a .cmd file on Windows, which execFile starts only through a shell.
+  const pnpm = (args: string[], cwd: string) =>
+    exec("pnpm", args, { cwd, env: npmEnv, shell: process.platform === "win32" });
+  try {
+    const tarball = await packCore(temp);
+    const project = bareGitTarget(await temp());
+    await writeFile(join(project, "package.json"), JSON.stringify({ private: true }));
+    await writeFile(join(project, "pnpm-lock.yaml"), "");
+
+    const added = await pnpm(["add", "-D", tarball], project);
+    assert.doesNotMatch(
+      added.stdout + added.stderr,
+      /Ignored build scripts|ERR_PNPM_IGNORED_BUILDS/,
+    );
+    const help = await pnpm(["exec", "assetgrove", "--help", "--json"], project);
+    assert.equal((JSON.parse(help.stdout) as { ok: boolean }).ok, true);
+
+    // Core is the only dependency, so everything under .pnpm is its production tree. A package
+    // with a binding.gyp and no install script gets node-gyp run by pnpm.
+    const store = join(project, "node_modules/.pnpm");
+    const builds: string[] = [];
+    for (const id of await readdir(store)) {
+      const modules = join(store, id, "node_modules");
+      if (!existsSync(modules)) continue;
+      for (const entry of await readdir(modules)) {
+        const names = entry.startsWith("@")
+          ? (await readdir(join(modules, entry))).map((n) => `${entry}/${n}`)
+          : [entry];
+        for (const name of names) {
+          const dir = join(modules, name);
+          if (!existsSync(join(dir, "package.json"))) continue;
+          const manifest = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
+            version?: string;
+            scripts?: Record<string, string>;
+          };
+          const scripts = ["preinstall", "install", "postinstall"].filter(
+            (k) => manifest.scripts?.[k],
+          );
+          if (!scripts.length && existsSync(join(dir, "binding.gyp"))) scripts.push("node-gyp");
+          for (const script of scripts) builds.push(`${name}@${manifest.version}: ${script}`);
+        }
+      }
+    }
+    assert.deepEqual([...new Set(builds)].sort(), []);
   } finally {
     if (!prebuilt) await rm(join(root, "dist"), { recursive: true, force: true });
     for (const dir of temps) await rm(dir, { recursive: true, force: true });
