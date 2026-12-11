@@ -21,6 +21,9 @@ import { writeFindSheet } from "./sheet.ts";
 /** The most near matches a plan lists. */
 export const NEAR_MATCH_LIMIT = 3;
 
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
 /** Why the plan step did not search (design section 7.6). */
 export type NearMatchReason =
   | "pack-off"
@@ -64,21 +67,28 @@ export interface NearMatches {
 
 /**
  * The picked assets of the project at the working directory's Git top level, and those of `kind`:
- * every carded asset with a media path, as the library reader lists picks. No project counts 0.
+ * every carded asset with a media path, as the library reader lists picks. No project counts 0; a
+ * library that cannot be read (an invalid `labels.json`) counts 0 with its `error`.
  */
 async function pickCounts(
   kind: string | undefined,
   ctx: RunContext,
-): Promise<{ libraryCount: number; considered: number }> {
+): Promise<{ libraryCount: number; considered: number; error?: string }> {
   let project: Project;
   try {
     project = await openProject(projectDir(undefined), ctx.settings.stateDir);
   } catch {
     return { libraryCount: 0, considered: 0 };
   }
+  let assets: ReturnType<typeof loadAssets>;
+  try {
+    assets = loadAssets(project);
+  } catch (error) {
+    return { libraryCount: 0, considered: 0, error: messageOf(error) };
+  }
   let libraryCount = 0;
   let considered = 0;
-  for (const asset of loadAssets(project).values()) {
+  for (const asset of assets.values()) {
     try {
       mediaPath(project, asset);
     } catch {
@@ -92,12 +102,8 @@ async function pickCounts(
 
 /** The plan step's report when it could not even read its request: the library, counted. */
 export async function nearMatchFailure(error: unknown, ctx: RunContext): Promise<NearMatches> {
-  return {
-    searched: true,
-    ...(await pickCounts(undefined, ctx)),
-    matches: [],
-    error: error instanceof Error ? error.message : String(error),
-  };
+  const { libraryCount, considered } = await pickCounts(undefined, ctx);
+  return { searched: true, libraryCount, considered, matches: [], error: messageOf(error) };
 }
 
 /**
@@ -140,7 +146,8 @@ export async function subjectReferencePaths(
  * The near matches of one spec. Not searched, with its reason: no loaded slot searches near matches
  * (`pack-off`), `search.nearMatch` is false (`setting-off`), or no pick of the spec's kind exists
  * (`library-empty`, before the slot is called, so no model loads); the slot's own refusals map to
- * `platform` and `model-missing`. Any other failure is recorded in `error`.
+ * `platform` and `model-missing`. Any other failure, a library that cannot be read included, is
+ * recorded in `error`.
  */
 export async function nearMatchesFor(
   spec: Pick<AssetSpec, "kind" | "assetId" | "subject">,
@@ -148,7 +155,7 @@ export async function nearMatchesFor(
   ctx: RunContext,
   brief?: GenerationBrief,
 ): Promise<NearMatches> {
-  const counts = await pickCounts(spec.kind, ctx);
+  const { error: unreadable, ...counts } = await pickCounts(spec.kind, ctx);
   const not = (reason: NearMatchReason, more: Partial<NearMatches> = {}): NearMatches => ({
     searched: false,
     reason,
@@ -159,8 +166,9 @@ export async function nearMatchesFor(
   const slot = (ctx.extensions ?? CORE_REGISTRY).search;
   if (slot?.nearMatch === undefined) return not("pack-off");
   if (searchSettings(ctx.settings).nearMatch === false) return not("setting-off");
-  if (counts.considered === 0) return not("library-empty");
   const searched = { searched: true, ...counts };
+  if (unreadable !== undefined) return { ...searched, matches: [], error: unreadable };
+  if (counts.considered === 0) return not("library-empty");
   try {
     const { context, reader } = await searchCall("find", undefined, ctx);
     const references: Uint8Array[] = [];
@@ -201,11 +209,7 @@ export async function nearMatchesFor(
     );
     return { ...searched, matches: hits.map((hit) => nearMatchOf(hit, referenceFiles)), sheet };
   } catch (error) {
-    return {
-      ...searched,
-      matches: [],
-      error: error instanceof Error ? error.message : String(error),
-    };
+    return { ...searched, matches: [], error: messageOf(error) };
   }
 }
 

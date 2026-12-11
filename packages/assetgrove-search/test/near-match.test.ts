@@ -82,9 +82,16 @@ describe("near matches by rank", () => {
   it("says which signals ranked each hit", async () => {
     const w = await nearMatchesWith(query(), p.context(), { paid: false });
     for (const h of w.hits) assert.deepEqual(h.why, { words: true, references: [] });
-    const refs = [Buffer.from("green oak tree")];
-    const r = await nearMatchesWith(query({ references: refs }), p.context(), { paid: false });
-    assert.ok(r.hits.every((h) => h.why?.references.includes(0)));
+    // Each signal marks only the assets at the top of its own ranking: the words rank a lantern,
+    // the reference ranks the oak.
+    const r = await nearMatchesWith(
+      query({ subject: "glowing lantern", references: [Buffer.from("green oak tree")], limit: 3 }),
+      p.context(),
+      { paid: false },
+    );
+    const why = new Map(r.hits.map((h) => [h.address, h.why]));
+    assert.deepEqual(why.get(addr("oak")), { words: false, references: [0] });
+    assert.deepEqual(why.get(addr("lantern")), { words: true, references: [] });
   });
 
   it("never lists another kind", async () => {

@@ -147,7 +147,14 @@ export function dryRunOutcome(
   const hits = work.promptPolicy?.hits ?? [];
   const text = [
     human,
-    ...(work.nearMatches !== undefined ? [nearMatchLine(work.nearMatches)] : []),
+    ...(work.nearMatches !== undefined
+      ? [
+          nearMatchLine({
+            ...work.nearMatches,
+            ...(work.searchError !== undefined && { error: work.searchError }),
+          }),
+        ]
+      : []),
     // The plan step calls no model: a hit it did not refuse is decided when the run starts.
     ...(hits.length > 0
       ? [

@@ -663,8 +663,18 @@ export async function nearMatchesWith(
     lists.push(await across({ vector: { column: "imageVec", value }, limit: pool }));
   }
   const ranked = rrf(lists);
-  const byWords = new Set(wordRanking.map(assetOf));
-  const byRef = lists.slice(1).map((l) => new Set(l.map(assetOf)));
+  // A signal ranked an asset when the asset is among that ranking's first `limit` assets: each
+  // vector query returns its whole pool whatever the distance, so being in the pool says nothing.
+  const top = (list: Hit[]): Set<string> => {
+    const assets = new Set<string>();
+    for (const h of list) {
+      if (assets.size >= q.limit) break;
+      assets.add(assetOf(h));
+    }
+    return assets;
+  };
+  const byWords = top(wordRanking);
+  const byRef = lists.slice(1).map(top);
   const hits = bestViewPerAsset(ranked)
     .slice(0, q.limit)
     .map((h, i) => ({
@@ -683,10 +693,8 @@ export async function nearMatchesWith(
   return { hits, fresh, builtFrom: built ?? null };
 }
 
-const nearMatch = async (q: NearMatchQuery, ctx: SearchContext) => {
-  assertSupportedPlatform();
-  return nearMatchesWith(q, ctx, { paid: (await embedderFor(ctx)).paid === true });
-};
+const nearMatch = async (q: NearMatchQuery, ctx: SearchContext) =>
+  nearMatchesWith(q, ctx, { paid: (await embedderFor(ctx)).paid === true });
 
 const sumPending = (a: PendingWork, b: PendingWork): PendingWork => ({
   images: a.images + b.images,
@@ -746,8 +754,29 @@ async function forecast(
 
 export const searchSlot: SearchSlot = { find, outliers, index, status, nearMatch, forecast };
 
-/** Core's entry: refuses on darwin-x64 before LanceDB or Transformers.js is imported. */
-export default function searchExtension(context: ExtensionContext): Extension {
-  assertSupportedPlatform();
-  return { api: context.api, name: "search", search: searchSlot, setup };
+/**
+ * Core's entry. On darwin-x64 the pack still loads, so a command that does not need search runs
+ * and the plan step can say it did not search (reason `platform`); every call of its slot and its
+ * setup refuses with `extension_unavailable`, reason `platform`, before LanceDB or Transformers.js
+ * is imported.
+ */
+export default function searchExtension(
+  context: ExtensionContext,
+  here: { platform: string; arch: string } = { platform: process.platform, arch: process.arch },
+): Extension {
+  const checked =
+    <A extends unknown[], R>(f: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      assertSupportedPlatform(here);
+      return f(...args);
+    };
+  const search: SearchSlot = {
+    find: checked(find),
+    outliers: checked(outliers),
+    index: checked(index),
+    status: checked(status),
+    nearMatch: checked(nearMatch),
+    forecast: checked(forecast),
+  };
+  return { api: context.api, name: "search", search, setup: checked(setup) };
 }

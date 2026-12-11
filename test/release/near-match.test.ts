@@ -12,6 +12,7 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -23,6 +24,8 @@ import type { RunContext } from "../../src/commands/types.ts";
 import type { StyleBible } from "../../src/types.ts";
 import { buildWorkPlan, paidBy } from "../../src/runs/plan.ts";
 import { spendRequest } from "../../src/runs/execute.ts";
+import { dryRunOutcome } from "../../src/commands/result.ts";
+import { SpendLedger } from "../../src/spend.ts";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../../src/search/near-match.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
@@ -291,6 +294,44 @@ test("says why it did not search: pack off, setting off, library empty, platform
   const failed = await nearMatchesFor(spec, [], context(refusing(new Error("index unreadable"))));
   assert.match(failed.error ?? "", /index unreadable/);
   assert.deepEqual([failed.searched, failed.reason, failed.matches], [true, undefined, []]);
+});
+
+test("an unreadable library is recorded, not thrown; the dry run's line says the search failed", async () => {
+  const spec = { kind: "still", assetId: "lantern" };
+  const labels = join(lib.dir, ".assetgrove", "labels.json");
+  writeFileSync(labels, "{ not json");
+  const unreadable = await nearMatchesFor(spec, [], context(slot)).finally(() => rmSync(labels));
+  assert.match(unreadable.error ?? "", /labels\.json/);
+  assert.deepEqual(
+    [unreadable.searched, unreadable.libraryCount, unreadable.considered, unreadable.matches],
+    [true, 0, 0, []],
+  );
+  const parts = {
+    inputs: [],
+    jobs: [],
+    capUsd: 1,
+    paid: false,
+    providers: { routes: {}, providers: [] } as unknown as Parameters<typeof paidBy>[0] & {
+      routes: Record<string, never>;
+    },
+    candidates: 1,
+    near: unreadable,
+  };
+  const work = await buildWorkPlan(
+    { name: "plan", input: { type: "object", properties: {} } } as never,
+    {},
+    parts,
+  );
+  assert.equal(work.searchError, unreadable.error);
+  const ledger = new SpendLedger({
+    path: join(stateDir, "spend.jsonl"),
+    caps: { runUsd: 10, dailyUsd: 100, workItemUsd: 100 },
+    daily: { settings: 100 },
+    workItemLimit: { settings: 100 },
+  });
+  const { human } = dryRunOutcome(work, "plan", ledger);
+  assert.match(human, /near matches: the search failed \(.*labels\.json/);
+  assert.doesNotMatch(human, /none ranked/);
 });
 
 test("the request digest is the same with and without near matches; the spend form names them", async () => {

@@ -2,7 +2,7 @@
  * The plan step's near matches with this package and its local model not downloaded (issue #941),
  * through core's stage command: a new project with an empty library is not searched, reason
  * `library-empty`, and nothing loads the model; once it holds a pick of the kind, the step says
- * the model is missing and how to fix it.
+ * the model is missing and how to fix it. On darwin-x64 the pack loads and the step names the platform.
  */
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -46,13 +46,13 @@ writeFileSync(files.bible, bibleMarkdown(sampleBible()));
 writeFileSync(files.profile, JSON.stringify(sampleProfile()));
 
 /** The `stage --dry-run` plan step's near matches, run in process as the MCP tool answers it. */
-async function nearMatches(): Promise<Record<string, unknown>> {
+async function nearMatches(loaded = extensions): Promise<Record<string, unknown>> {
   process.chdir(project.dir);
   const outcome = await project.run(
     "stage",
     { ...files, providerScript: script, runs: join(work, "runs"), dryRun: true },
     // The provider script's first run is approved as a person on a TTY would; a dry run spends nothing.
-    { extensions, confirm: () => true },
+    { extensions: loaded, confirm: () => true },
   );
   assert.equal(outcome.exitCode, 0, JSON.stringify(outcome.error));
   return outcome.fields["nearMatches"] as Record<string, unknown>;
@@ -80,4 +80,18 @@ test("a new project's empty library is not searched and loads no model; a pick o
   assert.match(String(missing["fix"]), /extensions setup search/);
   assert.ok((missing["considered"] as number) > 0);
   assert.ok((missing["libraryCount"] as number) > (missing["considered"] as number));
+});
+
+test("on darwin-x64 the pack loads, the plan step names the platform, and a search call refuses", async () => {
+  const onMac = searchExtension(extensionContext("search"), { platform: "darwin", arch: "x64" });
+  const near = await nearMatches([onMac]);
+  assert.deepEqual(
+    [near["searched"], near["reason"], near["platform"]],
+    [false, "platform", "darwin-x64"],
+  );
+  await assert.rejects(
+    onMac.search!.status({} as never),
+    (e: { code?: string; details?: Record<string, unknown> }) =>
+      e.code === "extension_unavailable" && e.details?.["reason"] === "platform",
+  );
 });

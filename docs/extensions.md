@@ -333,7 +333,7 @@ Commands, transform operations, formats, spend, confirmation, licences, the prom
 
 ## The search slot
 
-`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory that throws with code `extension_unavailable`, as the search package does on darwin-x64, is refused with that code.
+`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory that throws with code `extension_unavailable` is refused with that code.
 
 Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`); without them, a remote store is refused. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step and marks each hit's `why`: whether the words ranked it, and which of the query's references; core turns that into the plan step's `nearMatches`.
 
