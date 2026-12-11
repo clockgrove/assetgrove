@@ -19,7 +19,7 @@ const colour = (components: number[], colorSpace = "srgb") => ({
   $value: { colorSpace, components },
 });
 
-async function init(look: unknown) {
+async function init(look: unknown, stylePreset = "cozy-storybook") {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-look-")));
   temporary.push(dir);
   git(dir, ["init", "-q"]);
@@ -33,7 +33,7 @@ async function init(look: unknown) {
       "--profile-preset",
       "sprite-32",
       "--style-preset",
-      "cozy-storybook",
+      stylePreset,
       "--world",
       "Synthetic world",
       "--look",
@@ -72,7 +72,105 @@ test("a look sets the bible's values, the rest comes from the preset, and bible 
   assert.equal(front.subjects.fox.description, "a small red fox");
 });
 
+const number = (value: number) => ({ $type: "number", $value: value });
+
+test("a look's light, fog, value and saturation tokens and colorRule replace the preset's", async () => {
+  const warm = colour([1, 0.94, 0.84]);
+  const { dir, result } = await init(
+    {
+      colorRule: "palette",
+      tokens: {
+        light: warm,
+        rim: {
+          ...colour([0.9, 0.8, 0.6]),
+          $value: { colorSpace: "srgb", components: [0.9, 0.8, 0.6], hex: "#e6cc99" },
+        },
+        fog: { colour: colour([0.9, 0.88, 0.8]) },
+        valueRange: { min: number(0.1), max: number(0.95) },
+        saturation: { max: number(0.4) },
+        outline: colour([0.2, 0.2, 0.2]),
+      },
+    },
+    "dark-gritty-isometric",
+  );
+  assert.equal(result.code, 0, result.stderr);
+  const bible = join(dir, ".assetgrove", "art-direction", "BIBLE.md");
+  const described = await cli(["bible", "describe", "--bible", bible, "--json"], {
+    env: { ...process.env },
+  });
+  assert.equal(described.code, 0, described.stderr);
+  const { tokens, colorRule } = parse((await readFile(bible, "utf8")).split("---\n")[1]!);
+  const base = BIBLE_PRESETS["dark-gritty-isometric"]!.tokens;
+  const fog = base["fog"] as Record<string, unknown>;
+  const saturation = base["saturation"] as Record<string, unknown>;
+  assert.equal(colorRule, "palette");
+  assert.deepEqual(tokens.valueRange, { min: number(0.1), max: number(0.95) });
+  assert.deepEqual(tokens.light, warm);
+  assert.equal(tokens.rim.$value.hex, "#e6cc99");
+  assert.deepEqual(tokens.fog.colour, colour([0.9, 0.88, 0.8]));
+  assert.deepEqual(tokens.fog.density, fog["density"]);
+  assert.deepEqual(tokens.saturation, { min: saturation["min"], max: number(0.4) });
+  assert.deepEqual(tokens.outline, colour([0.2, 0.2, 0.2]));
+  assert.deepEqual(tokens.palette, base["palette"]);
+});
+
 const REFUSED: Array<[string, unknown, string]> = [
+  [
+    "a colour alias",
+    { tokens: { light: { $type: "color", $value: "{palette.ink}" } } },
+    "tokens.light",
+  ],
+  [
+    "a colour outside sRGB",
+    { tokens: { fog: { colour: colour([0.2, 0.5, 0.9], "display-p3") } } },
+    "tokens.fog.colour",
+  ],
+  ["a number above 1", { tokens: { fog: { density: number(1.5) } } }, "tokens.fog.density"],
+  ["a number below 0", { tokens: { saturation: { min: number(-0.1) } } }, "tokens.saturation.min"],
+  [
+    "a min above its max",
+    { tokens: { valueRange: { min: number(0.9), max: number(0.2) } } },
+    "tokens.valueRange",
+  ],
+  ["a colorRule other than full or palette", { colorRule: "mono" }, "colorRule"],
+  [
+    "an adjustable bound outside the look's token range",
+    {
+      tokens: { valueRange: { min: number(0.2), max: number(0.6) } },
+      adjustable: { mood: ["calm"], value: { min: 0.1, max: 0.5 } },
+    },
+    "adjustable.value",
+  ],
+  [
+    "a hex that disagrees with its components",
+    {
+      tokens: {
+        rim: {
+          $type: "color",
+          $value: { colorSpace: "srgb", components: [1, 0, 0], hex: "#fe0000" },
+        },
+      },
+    },
+    "tokens.rim",
+  ],
+  [
+    "a palette hex that disagrees with its components",
+    {
+      tokens: {
+        palette: {
+          sky: {
+            $type: "color",
+            $value: { colorSpace: "srgb", components: [0, 0, 1], hex: "#0000ff" },
+          },
+          ink: {
+            $type: "color",
+            $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000001" },
+          },
+        },
+      },
+    },
+    "tokens.palette.ink",
+  ],
   ["an unknown axis value", { axes: { rendering: "watercolour" } }, "axes.rendering"],
   [
     "a colour outside sRGB",
