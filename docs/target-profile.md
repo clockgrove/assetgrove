@@ -22,7 +22,7 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 - `frames.width` and `frames.height` default to the profile's frame size; `frames.count` to 1.
 - `anchor` is the pivot in frame coordinates, where the subject's bottom centre sits. Default: the frame's bottom centre.
 - `keyPose` (required for `sprite-strip`) is the approved image every frame is edited from. To make one, stage a `still` of the pose and name the chosen file.
-- `composition` (`still`): a layout image and its `landmarks` ([decisions.md](decisions.md#a-still-keeps-a-callers-layout-and-landmarks)).
+- `composition` (`still`): a layout image and its `landmarks` ([decisions.md](decisions.md#a-still-keeps-a-callers-layout-and-landmarks-916)).
 - `fields` holds extra values the manifest template reads as `{{spec.fields.*}}`.
 - `tierClass` (3D) names the class whose limits apply when `model3d` nests tiers or budgets by class. A class-nested tier on a `character-3d` spec needs `tierClass` ([characters-3d.md](characters-3d.md#detail-levels-and-tiers)).
 
