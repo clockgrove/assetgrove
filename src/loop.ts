@@ -483,7 +483,12 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     error instanceof JobStoppedError ||
     error instanceof ConcurrentStopError ||
     error instanceof SpendHoldError;
+  // Concurrent candidates can meet the same refusal (a spend hold, a bad input): the run records
+  // the first, once; a later one only stops its own candidate.
+  let refused = false;
   const refuse = async (index: number, error: unknown): Promise<never> => {
+    if (refused) throw error;
+    refused = true;
     const message = error instanceof Error ? error.message : String(error);
     run.filtered++;
     run.errors.push(`candidate ${index + 1}: ${message}`);
