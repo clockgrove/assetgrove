@@ -124,7 +124,7 @@ MCP tool: `extensions_setup`, argument `name`.
 extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--provider --limit-kind [--limit-usd] [--limit-period] [--accept-unlimited]] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
 ```
 
-Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one `settings change` with these options, then runs setup. Unknown names or versions exit 2 first; unaccepted, it exits 8 unlisted. Returns each step's outcome.
+Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
 MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
 

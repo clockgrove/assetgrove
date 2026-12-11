@@ -288,7 +288,7 @@ Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platform
 
 ## Adding a pack
 
-`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one settings change taking `settings change` options, then runs setup. Unknown names exit 2 before installing; unaccepted changes exit 8.
+`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one settings change taking `settings change` options, then runs setup. Unknown names exit 2; unaccepted changes exit 8; `install_failed` exits 4.
 
 ## Test kit
 

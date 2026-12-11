@@ -37,7 +37,7 @@ Every command follows one contract, so scripts and agents drive Assetgrove witho
   - 1: internal error.
   - 2: invalid input, including `provenance_mismatch` ([below](#provenance-is-bound-to-its-media)).
   - 3: spend refused by a cap or limit, including a dry-run forecast.
-  - 4: provider error.
+  - 4: provider error (`provider_error`, `install_failed`).
   - 5: QA found nothing.
   - 6: written output rejected, such as by a validator or a hand-off, library or storage check.
   - 7: `license_refused`, with nothing written.

@@ -39,7 +39,7 @@ const DESIGN: Record<number, string[]> = {
     "storage_path_unsafe",
   ],
   3: ["cap_refused", "provider_limit_undeclared", "provider_limit_mismatch", "spend_hold"],
-  4: ["provider_error"],
+  4: ["provider_error", "install_failed"],
   5: ["qa_found_nothing"],
   6: [
     "validator_rejected",
