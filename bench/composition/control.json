@@ -1,0 +1,74 @@
+[
+  {
+    "file": "gpt-image-2-1.png",
+    "turned": 180,
+    "landmarks": [
+      {
+        "name": "stone tower",
+        "given": {
+          "x": 384,
+          "y": 128
+        },
+        "tolerance": 51,
+        "found": {
+          "x": 177.9,
+          "y": 384.3
+        },
+        "distance": 328.9,
+        "resolution": 36.2,
+        "within": false
+      },
+      {
+        "name": "pond",
+        "given": {
+          "x": 128,
+          "y": 384
+        },
+        "tolerance": 51,
+        "found": {
+          "x": 377.2,
+          "y": 151.9
+        },
+        "distance": 340.5,
+        "resolution": 36.2,
+        "within": false
+      }
+    ]
+  },
+  {
+    "file": "nano-banana-3-1.png",
+    "turned": 180,
+    "landmarks": [
+      {
+        "name": "stone tower",
+        "given": {
+          "x": 384,
+          "y": 128
+        },
+        "tolerance": 51,
+        "found": {
+          "x": 136.6,
+          "y": 358.6
+        },
+        "distance": 338.2,
+        "resolution": 36.2,
+        "within": false
+      },
+      {
+        "name": "pond",
+        "given": {
+          "x": 128,
+          "y": 384
+        },
+        "tolerance": 51,
+        "found": {
+          "x": 375.6,
+          "y": 136.8
+        },
+        "distance": 349.9,
+        "resolution": 36.2,
+        "within": false
+      }
+    ]
+  }
+]

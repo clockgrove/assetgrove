@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
+import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
+import type { LoadedComposition } from "./composition.ts";
 import { pixelRendering } from "./style.ts";
 import type {
   AssetSpec,
@@ -130,6 +132,18 @@ export interface BibleInputs {
   subject: LoadedReference[];
   perspective: LoadedReference;
   palette: LoadedReference;
+  /** A still's composition reference (#916), sent after the subject references; absent without one. */
+  composition?: LoadedComposition;
+}
+
+/** The references a still sends, in order: subject, composition (when given), perspective, palette. */
+export function stillReferences(refs: BibleInputs): LoadedReference[] {
+  return [
+    ...refs.subject,
+    ...(refs.composition !== undefined ? [refs.composition.reference] : []),
+    refs.perspective,
+    refs.palette,
+  ];
 }
 
 export function subjectOf(spec: AssetSpec): string {
@@ -242,7 +256,9 @@ export function buildStillPrompt(
 ): string {
   const pose = spec.animationFamily
     ? `Key pose for the "${spec.animationFamily}" animation.`
-    : "A still sprite.";
+    : refs.composition !== undefined
+      ? COMPOSITION_FRAME_LINE
+      : "A still sprite.";
   return [
     `Game sprite for the style bible version ${bible.version}.`,
     subjectLine(spec, bible),
@@ -252,7 +268,10 @@ export function buildStillPrompt(
           `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
         ]
       : pixelAskLines(grid)),
-    `Reference images, in order: ${[...refs.subject.map((r) => r.role), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
+    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
+    ...(refs.composition !== undefined
+      ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
+      : []),
     ...styleLines(spec, bible),
   ].join("\n");
 }
@@ -371,12 +390,18 @@ export function stillLayout(
     : "Draw a single still image of the subject.";
   return {
     style: styleText(spec, bible),
-    labels: [...refs.subject, refs.perspective, refs.palette].map((r) => referenceLabel(r, bible)),
+    labels: [
+      ...refs.subject.map((r) => referenceLabel(r, bible)),
+      ...(refs.composition !== undefined ? [compositionLabel(refs.composition)] : []),
+      ...[refs.perspective, refs.palette].map((r) => referenceLabel(r, bible)),
+    ],
     subject: withNote(
       [
         subjectLine(spec, bible),
         pose,
-        "One whole subject, uncropped and centred, on a plain background.",
+        refs.composition !== undefined
+          ? COMPOSITION_FRAME_LINE
+          : "One whole subject, uncropped and centred, on a plain background.",
         ...(grid.artHeight === undefined ? [scaledLine(grid)] : pixelAskLines(grid)),
       ].join("\n"),
       note,
