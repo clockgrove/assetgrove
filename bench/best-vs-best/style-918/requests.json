@@ -1,0 +1,242 @@
+{
+  "what": "style-918: the first job (gardener#1) as the gateway SDK posts it, captured at fetch and never sent",
+  "endpoint": "/v4/ai/language-model",
+  "model": "google/gemini-nano-banana-3",
+  "parts": [
+    {
+      "text": "Look and style of the image:\nPalette, use only these colours: #2b2a33, #c2562b, #1f6f6b, #f1e6cf, #e2a54a.\nStyle note: rendering: flat-cartoon\nStyle note: outline: bold\nStyle note: shading: flat\nStyle note: texture: carved print texture\nStyle note: lighting: none, flat\nStyle note: audience: all-ages\nThe style reference images that follow show this look: the new image must look as if it were drawn by the same hand."
+    },
+    {
+      "text": "Subject reference (subject reference): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "79429a8bcdbbdb08f23b3b0eb12ebdc4307a6795319066f8fd5526f92af2c2eb",
+        "bytes": 2596089,
+        "format": "png",
+        "width": 1536,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Perspective sample: match only its camera angle (a front three-quarter view at eye level), nothing else."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "79429a8bcdbbdb08f23b3b0eb12ebdc4307a6795319066f8fd5526f92af2c2eb",
+        "bytes": 2596089,
+        "format": "png",
+        "width": 1536,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Palette swatch: use only these colours, in the style the style references show."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "95d9410e146ada5add776fc436132b701208012b8f9fef8c83ad985f1fdf5032",
+        "bytes": 177,
+        "format": "png",
+        "width": 80,
+        "height": 16
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "9c27b57716c75e3767b0056224e25cb3ccc53d4348d165a7df78a7a5434202eb",
+        "bytes": 734967,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "cf0aefd53510a4d69cab9b37e9357274dc76d70fe9bdfed5dbb230410c1326f0",
+        "bytes": 1226657,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "a94ca5ec5f89110b74dfa34647c18c077172b0f723b995940402441aabb24676",
+        "bytes": 798899,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "509fbe8e4ede5ed95f5b810d04f44b88c887690c708706acf1b7baa05fc16ee6",
+        "bytes": 1105780,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "d723ab0f73c10ef6e26935cd722e6d2eee4ddc142b0f26fe45950b5167a446cf",
+        "bytes": 697249,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "ef1a8af69aaa47d25bae6fdec18f30c727286a6a45ef65cde8c3d94b51cfde58",
+        "bytes": 991584,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "df02606491a278aabb62051998db8320cf4a195ed92ed4fd5f6ca8d8dddacf7c",
+        "bytes": 951078,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Style reference, the game's approved art: copy its rendering, line, shading, palette and texture exactly. Do not copy its subject."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "99e8bb14c6c57d7ab5f3449be0ae95536a0d55bfbcc2627a64f3d6a40b5b703f",
+        "bytes": 1131497,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Subject: gardener, a short gardener with a wide straw hat and a watering can.\nDraw a single still image of the subject.\nOne whole subject, uncropped and centred, on a plain background.\nThe image will be scaled down to 256x256 px, so keep the silhouette clear and readable.\nDraw it exactly as the style reference images are drawn: their line weight, fills, shading, palette use and texture. The other reference images give only shape, identity, camera angle or colours, never the rendering."
+    }
+  ],
+  "providerOptions": {
+    "google": {
+      "responseFormat": [
+        {
+          "type": "image",
+          "mimeType": "image/png",
+          "aspectRatio": "1:1",
+          "imageSize": "1K"
+        }
+      ]
+    }
+  },
+  "maxOutputTokens": 4096,
+  "checks": [
+    {
+      "check": "count",
+      "passed": true,
+      "detail": "11 images sent, 11 meant"
+    },
+    {
+      "check": "image 1 (subject reference)",
+      "passed": true,
+      "detail": "png 1536x1024, 2596089 bytes, the source's own bytes; source png 1536x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 2 (perspective)",
+      "passed": true,
+      "detail": "png 1536x1024, 2596089 bytes, the source's own bytes; source png 1536x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 3 (palette)",
+      "passed": true,
+      "detail": "png 80x16, 177 bytes, the source's own bytes; source png 80x16; label just before it, as meant"
+    },
+    {
+      "check": "image 4 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 734967 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 5 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 1226657 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 6 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 798899 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 7 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 1105780 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 8 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 697249 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 9 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 991584 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 10 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 951078 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 11 (style reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 1131497 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "text parts",
+      "passed": true,
+      "detail": "13 text parts sent, 13 meant; each equal to the meant text, in order"
+    },
+    {
+      "check": "output options",
+      "passed": true,
+      "detail": "responseFormat {\"type\":\"image\",\"mimeType\":\"image/png\",\"aspectRatio\":\"1:1\",\"imageSize\":\"1K\"}, maxOutputTokens 4096; the route asks {\"aspectRatio\":\"1:1\",\"imageSize\":\"1K\",\"maxOutputTokens\":4096}"
+    }
+  ],
+  "passed": true
+}
