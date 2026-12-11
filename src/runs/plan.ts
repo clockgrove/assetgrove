@@ -324,7 +324,7 @@ export interface WorkPlanParts {
   /**
    * Content the request covers that is not a file it names (search's pending work, the sha256 of
    * the version a change request edits), name to sha256 hex: added to `inputs`, so they are in
-   * the digest and other content is another request.
+   * the digest and other content is another request. A name in `inputs` given here is not read.
    */
   hashes?: Record<string, string>;
 }
@@ -447,7 +447,8 @@ export async function buildWorkPlan(
   const paths: Record<string, string | undefined> = {};
   for (const name of parts.inputs) {
     const value = args[name];
-    paths[name] = typeof value === "string" ? value : undefined;
+    // A hash the command gives (an image's region, read and cropped) stands for the file.
+    paths[name] = typeof value === "string" && !(name in (parts.hashes ?? {})) ? value : undefined;
   }
   const inputs = await hashInputs(paths);
   for (const [name, hash] of Object.entries(parts.hashes ?? {})) inputs[name] = hash;
