@@ -234,7 +234,7 @@ colorjs.io does the colour science.`,
         throw new InputError(`--white-point ${args.whitePoint}: the box holds no opaque pixel`);
       whitePoint = { mode: "box", pixels: box };
     }
-    const result = measure(pixels, colours, whitePoint);
+    const result = await measure(pixels, colours, whitePoint);
     if (args.swatches !== undefined) {
       await mkdir(dirname(resolve(args.swatches)), { recursive: true });
       await writeFile(resolve(args.swatches), encodePng(swatchRaster(result.colours)));

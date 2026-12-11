@@ -18,25 +18,30 @@ interface PlainColor {
   alpha: number;
 }
 
-/**
- * colorjs.io, loaded by a specifier TypeScript does not follow: its own types reference the DOM
- * library, which clashes with Node's web types, so the parts used are typed here.
- */
-const COLORJS = "colorjs.io";
-const { deltaEOK, OKLab, OKLCH, sRGB, to, XYZ_D65 } = (await import(`${COLORJS}/fn`)) as {
+/** The parts of colorjs.io this module uses. */
+interface ColorJs {
   /** ΔE OK: the Euclidean distance of two colours in OKLab. */
   deltaEOK(a: PlainColor, b: PlainColor): number;
   /** `color` in `space`; a powerless coordinate (an achromatic hue) is null or NaN. */
   to(color: PlainColor, space: ColorSpace): PlainColor;
+  /** The XYZ chromatic adaptation matrix from white `from` to white `to` by transform `method`. */
+  adapt(from: readonly number[], to: readonly number[], method: string): number[][];
   OKLab: ColorSpace;
   OKLCH: ColorSpace;
   sRGB: ColorSpace;
   XYZ_D65: ColorSpace;
-};
-const { adapt } = (await import(`${COLORJS}/src/CATs.js`)) as {
-  /** The XYZ chromatic adaptation matrix from white `from` to white `to` by transform `method`. */
-  adapt(from: readonly number[], to: readonly number[], method: string): number[][];
-};
+}
+
+/**
+ * colorjs.io, loaded on first use by a specifier TypeScript does not follow: its own types
+ * reference the DOM library, which clashes with Node's web types, so the parts used are typed above.
+ */
+const COLORJS = "colorjs.io";
+let lib: ColorJs;
+async function loadColorJs(): Promise<ColorJs> {
+  const [fn, cats] = await Promise.all([import(`${COLORJS}/fn`), import(`${COLORJS}/src/CATs.js`)]);
+  return { ...fn, adapt: cats.adapt } as ColorJs;
+}
 
 /** Clusters closer than this colour difference (ΔE OK, Euclidean in OKLab) are one colour. */
 export const MERGE_DELTA_E = 0.05;
@@ -86,7 +91,7 @@ const round = (n: number, digits: number) => Number(n.toFixed(digits));
 
 /** An sRGB colour, clamped into its gamut, as 8-bit channels. */
 function bytes(s: ColorSpace, coords: readonly number[]): [number, number, number] {
-  const rgb = to(colour(s, coords), sRGB).coords;
+  const rgb = lib.to(colour(s, coords), lib.sRGB).coords;
   return rgb.map((c) => Math.round(unit(Number(c) || 0) * 255)) as [number, number, number];
 }
 
@@ -98,10 +103,12 @@ function toXyz(histogram: Histogram) {
   const keys = [...histogram.keys()].sort((a, b) => a - b);
   return keys.map((key) => ({
     count: histogram.get(key) as number,
-    xyz: to(
-      colour(sRGB, [(key >> 16) / 255, ((key >> 8) & 255) / 255, (key & 255) / 255]),
-      XYZ_D65,
-    ).coords.map(Number) as Vec3,
+    xyz: lib
+      .to(
+        colour(lib.sRGB, [(key >> 16) / 255, ((key >> 8) & 255) / 255, (key & 255) / 255]),
+        lib.XYZ_D65,
+      )
+      .coords.map(Number) as Vec3,
   }));
 }
 
@@ -119,7 +126,7 @@ function meanXyz(entries: { count: number; xyz: Vec3 }[]): Vec3 {
 /** The Bradford matrix taking `white`, scaled to Y = 1 so only its chromaticity counts, to D65. */
 function bradford(white: Vec3): number[][] {
   const scaled = white.map((c) => c / white[1]) as Vec3;
-  return adapt(scaled, XYZ_D65.white, "Bradford");
+  return lib.adapt(scaled, lib.XYZ_D65.white, "Bradford");
 }
 
 interface Pixel {
@@ -144,7 +151,7 @@ function adaptAll(pixels: { count: number; xyz: Vec3 }[], matrix: number[][] | u
     return {
       count,
       xyz: adapted,
-      lab: to(colour(XYZ_D65, adapted), OKLab).coords.map(Number) as Vec3,
+      lab: lib.to(colour(lib.XYZ_D65, adapted), lib.OKLab).coords.map(Number) as Vec3,
     };
   });
 }
@@ -177,7 +184,7 @@ function binned(pixels: Pixel[]): Bin[] {
 const distance2 = (a: Vec3, b: Vec3) =>
   (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 
-const deltaE = (a: Vec3, b: Vec3) => deltaEOK(colour(OKLab, a), colour(OKLab, b));
+const deltaE = (a: Vec3, b: Vec3) => lib.deltaEOK(colour(lib.OKLab, a), colour(lib.OKLab, b));
 
 /**
  * Seeds: the heaviest bin, then repeatedly the bin with the largest count × squared distance to its
@@ -294,11 +301,12 @@ function percentile(values: { value: number; count: number }[], total: number, p
 }
 
 /** Measures the pixels of `histogram` (at least one) into at most `colours` colours. */
-export function measure(
+export async function measure(
   histogram: Histogram,
   colours: number,
   whitePoint: WhitePoint,
-): Measurement {
+): Promise<Measurement> {
+  lib ??= await loadColorJs();
   const captured = toXyz(histogram);
   let white: Vec3 | undefined;
   if (whitePoint.mode === "box") white = meanXyz(toXyz(whitePoint.pixels));
@@ -338,8 +346,8 @@ export function measure(
       .map((c): MeasuredColour => {
         const n = (numbered.get(role) ?? 0) + 1;
         numbered.set(role, n);
-        const rgb = bytes(OKLab, c.lab);
-        const [l, ch, h] = to(colour(OKLab, c.lab), OKLCH).coords.map(Number) as Vec3;
+        const rgb = bytes(lib.OKLab, c.lab);
+        const [l, ch, h] = lib.to(colour(lib.OKLab, c.lab), lib.OKLCH).coords.map(Number) as Vec3;
         return {
           name: role === "ground" || role === "ink" ? role : `${role}-${n}`,
           role,
@@ -357,7 +365,7 @@ export function measure(
   );
 
   const hsv = pixels.map((p) => {
-    const rgb = bytes(XYZ_D65, p.xyz).map((c) => c / 255);
+    const rgb = bytes(lib.XYZ_D65, p.xyz).map((c) => c / 255);
     const high = Math.max(...rgb);
     return {
       value: high,
@@ -376,7 +384,7 @@ export function measure(
   };
   return {
     colours: measured,
-    white: white === undefined ? undefined : hexOf(bytes(XYZ_D65, white)),
+    white: white === undefined ? undefined : hexOf(bytes(lib.XYZ_D65, white)),
     valueRange: range("value"),
     saturation: range("saturation"),
   };
