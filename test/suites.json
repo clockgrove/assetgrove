@@ -77,6 +77,7 @@
   { "file": "test/release/animation-across.test.ts", "suite": "release" },
   { "file": "test/release/animation-cli.test.ts", "suite": "release" },
   { "file": "test/release/animation-fix.test.ts", "suite": "release" },
+  { "file": "test/release/best-vs-best-margin.test.ts", "suite": "release" },
   { "file": "test/release/fill-facings.test.ts", "suite": "release" },
   { "file": "test/release/fill-plan.test.ts", "suite": "release" },
   { "file": "test/release/animation-flicker.test.ts", "suite": "release" },
