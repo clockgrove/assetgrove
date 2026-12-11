@@ -294,7 +294,7 @@ Slices a contact sheet from any tool into frames under `--imports` and removes t
 - With `--bible`, the bible's text makes the first call the prompt-policy check.
 - `--origin` records a human-made or third-party origin. A person writes a third-party supplier's `terms`; hand-offs exit 7 unless they allow the use. See [supplier terms](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#supplier-terms).
 
-**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a third-party `--origin`. It stages the file as candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) for a person to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
+**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a third-party `--origin`, staging it as candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) for a person to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
 
 See [sheet import](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md).
 
@@ -459,7 +459,7 @@ MCP tool: `audit`, arguments `set`, `checks`, `bible`, `target`, `cap`, `workIte
 compare <before> <candidate> [--region "<region>"]... [--frame <n>] [--view <n>] [--frame-width <px>] [--out .assetgrove/compare] [--json]
 ```
 
-Writes `<out>/compare.png`: the version before, the candidate and a difference map, with region outlines and numbers only. Reports `identical`, `changed` and `outsideChange` (the figure's share changed outside every region); above 0.05 it adds the advisory reason `changed_outside_region`. `--frame` names a strip's frame and `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
+Writes `<out>/compare.png`: the version before, the candidate and a difference map, with region outlines and numbers only. Reports `identical`, `changed` and `outsideChange` (the figure's share changed outside every region); with regions, above 0.05 it adds the advisory reason `changed_outside_region`. `--frame` names a strip's frame and `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
 
 MCP tool: `compare`, arguments `before`, `candidate`, `region`, `frame`, `view`, `frameWidth`, `out`.
 
@@ -775,7 +775,7 @@ MCP tool: `rendition`, arguments `recipes`, `recipe`, `source`, `sourceSha256`, 
 deliver --selection <delivery.json> --out <directory> [--profile <profile.json>] [--preview] [--draft] [--json]
 ```
 
-Delivers exact library versions through project recipes, with a `delivery.json` manifest, all or nothing. A missing item or a collision exits 2 before any write.
+Delivers exact library versions through project recipes, with a `delivery.json` manifest, all or nothing. A missing item or a collision exits 2 before writing.
 
 A release delivery (no `--preview`, no `--draft`) is the release gate. It refuses a placeholder version (`placeholder_selected`) and a third-party asset whose terms do not allow commercial use, modification and redistribution (`origin_terms`). When the profile's `release` policy asks, it also refuses an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` report them without refusing. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
 
