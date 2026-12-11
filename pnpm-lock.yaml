@@ -232,6 +232,9 @@ importers:
       asn1js:
         specifier: 4.1.0
         version: 4.1.0
+      colorjs.io:
+        specifier: 0.7.1
+        version: 0.7.1
       fast-xml-parser:
         specifier: 5.12.1
         version: 5.12.1
@@ -938,6 +941,9 @@ packages:
 
   codec-parser@2.5.0:
     resolution: {integrity: sha512-Ru9t80fV8B0ZiixQl8xhMTLru+dzuis/KQld32/x5T/+3LwZb0/YvQdSKytX9JqCnRdiupvAvyYJINKrXieziQ==}
+
+  colorjs.io@0.7.1:
+    resolution: {integrity: sha512-LY7OHnJZxHwT5UlzNa9bbhHHDbzB6yE5+3MIPwJEQKRvSCt/T4G7epsj+9j2BExUIIfXFIJGsIXUKdfrK9Q5tA==}
 
   content-type@3.1.1:
     resolution: {integrity: sha512-GW4qUsfFo59d0HbUibDlWv5wPz+vAAcaTWbKIuKCf0JkC7wWkSyf8f13IpXn5JkeMlB2P8iTSSIjwXljorg2vA==}
@@ -1742,6 +1748,8 @@ snapshots:
       '@cto.af/wtf8': 1.0.1
 
   codec-parser@2.5.0: {}
+
+  colorjs.io@0.7.1: {}
 
   content-type@3.1.1: {}
 

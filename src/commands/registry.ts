@@ -36,6 +36,7 @@ import {
 import { libraryLabelsCommand } from "./labels.ts";
 import { lodCommand } from "./lod.ts";
 import { lookDevCommand } from "./look-dev.ts";
+import { lookSampleCommand } from "./look-sample.ts";
 import { lookSegmentCommand } from "./look-segment.ts";
 import { materialsCommand } from "./materials.ts";
 import { mcpCommand } from "./mcp.ts";
@@ -83,6 +84,7 @@ export const commands: readonly CommandSpec[] = [
   rigCommand,
   lodCommand,
   lookDevCommand,
+  lookSampleCommand,
   lookSegmentCommand,
   importCommand,
   generateSheetCommand,
