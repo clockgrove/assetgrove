@@ -24,6 +24,7 @@
 | `motion-template`    | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `style-outlier`      | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `cutout`             | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
+| `landmark`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `handedness`         | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `sheet-blob`         | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `style-verdict`      | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
@@ -56,6 +57,7 @@
 | `motion-template`    | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
 | `style-outlier`      | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
 | `cutout`             | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
+| `landmark`           | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
 | `handedness`         | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
 | `sheet-blob`         | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
 | `style-verdict`      | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |         | 2026-11-14 |
@@ -88,6 +90,7 @@
 | `motion-template`    | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
 | `style-outlier`      | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
 | `cutout`             | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
+| `landmark`           | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
 | `handedness`         | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
 | `sheet-blob`         | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
 | `style-verdict`      | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-11-14 |
