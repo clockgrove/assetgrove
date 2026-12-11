@@ -59,7 +59,7 @@ defaults filled, never written by init); providers, each route's data flow; and 
 
 Profile presets: sprite-32 (pixel sprites, 32x32 frames, crisp binary alpha), sprite-64 (smooth
 sprites, 64x64 frames, soft alpha), painted (painted stills and scenes: no frame size, a still keeps
-its own size, soft alpha).
+its own size, soft alpha; a scene sets "fullFrame": true on its still spec).
 Style presets: ${Object.keys(BIBLE_PRESETS).join(", ")}.
 Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
   input: {

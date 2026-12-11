@@ -67,6 +67,7 @@ import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
 import { writeContact } from "./contact.ts";
 import { frameSize, framesOf, isStripKind } from "./frames.ts";
+import { fullFrameOf } from "./full-frame.ts";
 import { mediaOf } from "./media.ts";
 import type { KindTraits } from "./frames.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
@@ -469,6 +470,12 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   });
   enforceProjectRules(ruleFindings);
   checkLayout(profile, spec);
+  // Plan and apply cut every still out: a full-frame still (#954), asked or defaulted by a
+  // composition reference, is staged instead.
+  if (fullFrameOf(spec) !== undefined)
+    throw new InputError(
+      "plan cuts every still out; a full-frame still (fullFrame, or a composition reference without fullFrame: false) is staged instead",
+    );
   const routes = routesOf(options);
   const kinds = options.kinds ?? CORE_REGISTRY;
   const strip = isStripKind(spec.kind, kinds);

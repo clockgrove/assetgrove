@@ -158,6 +158,7 @@
   { "file": "test/release/extension-version.test.ts", "suite": "release" },
   { "file": "test/release/frame-traits.test.ts", "suite": "release" },
   { "file": "test/release/frames.test.ts", "suite": "release" },
+  { "file": "test/release/full-frame.test.ts", "suite": "release" },
   { "file": "test/release/gitlfs.test.ts", "suite": "release" },
   { "file": "test/release/handoff-doctor.test.ts", "suite": "release" },
   { "file": "test/release/handoff-marks.test.ts", "suite": "release" },

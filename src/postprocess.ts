@@ -112,6 +112,23 @@ function toTrueAlpha(src: Raster, tolerance: number): { image: Raster; backgroun
   return { image: matteFigure(figure, STAGE_MATTE_STYLE).image, background: figure.background };
 }
 
+/** The index of the palette colour nearest `px`, by weighted RGB distance (the first on a tie). */
+export function nearestColour(px: readonly number[], palette: readonly Rgb[]): number {
+  let bestIdx = 0;
+  let bestDist = Infinity;
+  palette.forEach((p: Rgb, idx) => {
+    const dr = (px[0] ?? 0) - p[0];
+    const dg = (px[1] ?? 0) - p[1];
+    const db = (px[2] ?? 0) - p[2];
+    const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = idx;
+    }
+  });
+  return bestIdx;
+}
+
 /** Frames side by side on a transparent canvas, top-aligned: a strip's source as one image. */
 export function sideBySide(frames: readonly Raster[]): Raster {
   const width = frames.reduce((w, f) => w + f.width, 0);
@@ -248,18 +265,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
       for (let x = 0; x < dw; x++) {
         const px = getPixel(scaled, x, y);
         if (px[3] === 0) continue;
-        let bestIdx = 0;
-        let bestDist = Infinity;
-        palette.forEach((p: Rgb, idx) => {
-          const dr = px[0] - p[0];
-          const dg = px[1] - p[1];
-          const db = px[2] - p[2];
-          const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-          if (d < bestDist) {
-            bestDist = d;
-            bestIdx = idx;
-          }
-        });
+        const bestIdx = nearestColour(px, palette);
         used.add(bestIdx);
         setPixel(strip, i * frame.width + ox + x, oy + y, [...(palette[bestIdx] as Rgb), 255]);
       }

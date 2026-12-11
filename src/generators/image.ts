@@ -27,7 +27,13 @@ import {
 import { parseSummary } from "../library/summary.ts";
 import { type Caller, concurrentCalls } from "../calls.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
-import { buildVisionPrompt, combineQa, deterministicChecks, parseVisionVerdict } from "../qa.ts";
+import {
+  buildVisionPrompt,
+  combineQa,
+  deterministicChecks,
+  FULL_FRAME_VISION_CHECKS,
+  parseVisionVerdict,
+} from "../qa.ts";
 import {
   buildFramePrompt,
   buildStillPrompt,
@@ -49,13 +55,21 @@ import {
   requireComposable,
 } from "../composition.ts";
 import type { FrameGrid } from "../request.ts";
+import {
+  deliverFullFrame,
+  FULL_FRAME_CHECK,
+  FULL_FRAME_SKIPPED,
+  fullFrameOf,
+  fullFrameReason,
+  requireFullFrameKind,
+} from "../full-frame.ts";
 import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
 import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import type { AssetSpec, Box, LoadedReference, Point, Reason } from "../types.ts";
+import type { AssetSpec, Box, LoadedReference, Point, Reason, TargetProfile } from "../types.ts";
 import type { GeneratedCandidate, Generator, GeneratorContext, PlannedCall } from "./generator.ts";
 import { CUTOUT_CHECK, declarationOf, IMAGE_QA_CHECKS } from "../qa/stability.ts";
 
@@ -74,6 +88,13 @@ const STILL_CHECKS = [
     version: "1",
     source: "decision" as const,
     operation: LANDMARK_OPERATION,
+  },
+  // A full-frame still's record that it was kept whole and is opaque (#954, src/full-frame.ts).
+  {
+    name: FULL_FRAME_CHECK,
+    mode: "exact" as const,
+    version: "1",
+    source: "deterministic" as const,
   },
 ];
 
@@ -321,6 +342,131 @@ async function finish(
 }
 
 /**
+ * A still's frame grid. A full-frame still (#954) asks no art height, since nothing is fitted to a
+ * subject, and with no frame size from the spec or the profile is `unsized` until its image returns.
+ */
+function stillGrid(spec: AssetSpec, profile: TargetProfile): FrameGrid {
+  const single = { ...spec, frames: { ...spec.frames, count: 1 } };
+  if (fullFrameOf(spec) === undefined) return frameGrid(single, profile, 1);
+  const width = spec.frames?.width ?? profile.frames?.width;
+  const height = spec.frames?.height ?? profile.frames?.height;
+  if (width === undefined && height === undefined)
+    return { frame: { width: 0, height: 0 }, count: 1, unsized: true };
+  // A half-given size goes on to `frameGrid`, whose `frameSize` refuses it as for any other still.
+  const { artHeight: _artHeight, ...grid } = frameGrid(single, profile, 1);
+  return grid;
+}
+
+/**
+ * A full-frame still's candidate (#954): the model's image delivered whole and opaque
+ * (`deliverFullFrame`), with no background removal, edge-halo, cut-out or vision transparency
+ * check. Its `full-frame` reason and `parameters.fullFrame` say why and what did not run; the
+ * palette, frame-count, landmark and vision identity and perspective checks run as on any still.
+ */
+async function finishFullFrame(
+  ctx: GeneratorContext,
+  grid: FrameGrid,
+  image: Raster,
+  refs: LoadedReference[],
+  prompt: string,
+  why: { reason: string },
+  delivered?: (
+    strip: Raster,
+  ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
+): Promise<GeneratedCandidate> {
+  const { spec, bible } = ctx;
+  const anchor = anchorOf(spec, grid);
+  const profileStyle = ctx.profile.style;
+  const styles =
+    profileStyle?.alpha !== undefined ||
+    profileStyle?.color !== undefined ||
+    profileStyle?.edges !== undefined ||
+    pixelRendering(profileStyle);
+  const style = styles ? resolveStyle(profileStyle, bible.palette) : undefined;
+  const { strip, flattened, step } = deliverFullFrame(image, {
+    frame: grid.frame,
+    ...(style !== undefined && { style }),
+    palette: bible.palette,
+  });
+  const rule =
+    style === undefined ? bible.palette : style.color.rule === "palette" ? style.color.palette : [];
+  let deterministic = deterministicChecks(strip, {
+    frame: grid.frame,
+    frameCount: 1,
+    palette: rule,
+    ...(style !== undefined && { alpha: style.alpha.mode }),
+  }).filter((r) => r.check !== "transparency");
+  if (style?.color.rule === "full")
+    deterministic = deterministic.filter((r) => r.check !== "palette");
+  deterministic.push(fullFrameReason(strip, why, flattened));
+  const bytes = encodePng(strip);
+  const candidate: LoadedReference = {
+    role: "candidate",
+    path: "(candidate)",
+    mediaType: "image/png",
+    bytes,
+    sha256: sha256(bytes),
+  };
+  const subject = subjectOf(spec);
+  const description = bible.subjects?.[subject]?.description;
+  const visionPrompt = buildVisionPrompt({
+    subject,
+    ...(description !== undefined && { subjectDescription: description }),
+    frameCount: 1,
+    frame: grid.frame,
+    ...(bible.perspectiveDescription !== undefined && {
+      perspectiveDescription: bible.perspectiveDescription,
+    }),
+    referenceRoles: refs.map((r) => r.role),
+    fullFrame: true,
+  });
+  let verdict!: string;
+  let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
+    reasons: [],
+    parameters: {},
+  };
+  await concurrentCalls([
+    async () => {
+      if (delivered) checked = await delivered(strip);
+    },
+    async () => {
+      verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
+    },
+  ]);
+  const summary = parseSummary(verdict);
+  const bounds: Box = { x: 0, y: 0, width: strip.width, height: strip.height };
+  return {
+    output: {
+      mediaType: "image/png",
+      extension: "png",
+      bytes,
+      fields: {
+        frames: { ...grid.frame, count: 1 },
+        anchor,
+        bounds,
+        palette: usedPalette(strip, rule),
+      },
+    },
+    qa: combineQa(
+      deterministic,
+      parseVisionVerdict(verdict, FULL_FRAME_VISION_CHECKS),
+      checked.reasons,
+    ),
+    prompt,
+    parameters: {
+      ...checked.parameters,
+      fullFrame: { reason: why.reason, skipped: [...FULL_FRAME_SKIPPED], flattened },
+      frame: grid.frame,
+      frameCount: 1,
+      anchor,
+      ...(style && { style }),
+    },
+    ...(step !== undefined && { steps: [step] }),
+    ...(summary !== undefined && { summary }),
+  };
+}
+
+/**
  * Under pixel rendering with an asked art height (#913): how many times a still whose art came out
  * coarser than asked is redrawn finer. Image models keep their own pixel size whatever the prompt
  * asks, and coarse art cannot be enlarged without breaking its grid, so the model is shown its own
@@ -391,35 +537,39 @@ export const stillGenerator: Generator = {
   planCandidate: (spec, profile, routes) => {
     // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
     thresholdsFor(profile);
-    const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
+    const full = fullFrameOf(spec) !== undefined;
+    const { artHeight } = stillGrid(spec, profile);
     // Under an asked art height, each refinement round is reserved too.
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
     // A composition's landmarks are each located on every candidate (#916).
     const landmarks = (spec.composition?.landmarks.length ?? 0) * LANDMARK_CALLS_PER_LANDMARK;
     return [
       ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
-      plannedCall(routes, CUTOUT_OPERATION),
+      // A full-frame still has no background removal, so no cut-out to judge (#954).
+      ...(full ? [] : [plannedCall(routes, CUTOUT_OPERATION)]),
       ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
       plannedCall(routes, "vision"),
     ];
   },
   async generate(ctx) {
-    const grid = frameGrid(
-      { ...ctx.spec, frames: { ...ctx.spec.frames, count: 1 } },
-      ctx.profile,
-      1,
-    );
+    const whole = fullFrameOf(ctx.spec);
+    let grid = stillGrid(ctx.spec, ctx.profile);
     const composition = await loadComposition(ctx.spec, ctx.specDir);
     const inputs = {
       ...(await loadBibleInputs(ctx.spec, ctx.bible, ctx.bibleDir)),
       ...(composition !== undefined && { composition }),
+      ...(whole !== undefined && { fullFrame: true }),
     };
     const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
     const { image, prompt } = await ctx.call.imageSent("still", flat, refs, ctx.seed, {
       layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
+      ...(whole !== undefined && { opaque: true }),
     });
     let raster = asRaster(image, "still");
+    // A full-frame still with no frame size keeps the model's own (#954).
+    if (grid.unsized === true)
+      grid = { frame: { width: raster.width, height: raster.height }, count: 1 };
     // Art drawn coarser than the asked art height is redrawn finer, at most PIXEL_REFINE_ROUNDS times.
     const refined: Array<{ art: { width: number; height: number }; prompt: string }> = [];
     for (let round = 0; round < PIXEL_REFINE_ROUNDS; round++) {
@@ -452,6 +602,8 @@ export const stillGenerator: Generator = {
             const kept = results.every((r) => r.within);
             return { reasons, parameters: { composition: { image, landmarks: results, kept } } };
           };
+    if (whole !== undefined)
+      return finishFullFrame(ctx, grid, raster, qaRefs, prompt, whole, located);
     return finish(
       ctx,
       grid,
@@ -495,6 +647,7 @@ export const spriteStripGenerator: Generator = {
   planCandidate(spec, profile, routes) {
     const grid = frameGrid(spec, profile, 1);
     requireComposable(spec, "strip");
+    requireFullFrameKind(spec, "strip");
     requireAnimationFamily(spec);
     requireKeyPose(spec);
     thresholdsFor(profile);

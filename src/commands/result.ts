@@ -247,6 +247,10 @@ export function formatPlan(plan: StagePlan): string {
     for (const l of plan.composition.landmarks)
       lines.push(`  landmark ${l.name} at (${l.x}, ${l.y}), tolerance ${l.tolerance} px`);
   }
+  if (plan.fullFrame)
+    lines.push(
+      `full frame: asked opaque, delivered whole with no background removal (${plan.fullFrame.reason})`,
+    );
   lines.push(
     `per candidate: ${plan.perCandidate.length} call(s)` +
       (plan.perRequest.length > 0 ? `; per request: ${plan.perRequest.length} call(s)` : ""),

@@ -126,32 +126,55 @@ export interface VisionPromptInput {
   perspectiveDescription?: string;
   /** Roles of the reference images, in the order attached after the candidate. */
   referenceRoles: string[];
+  /**
+   * A full-frame still (#954): the candidate is a whole opaque scene, so the verdict judges no
+   * transparency (`FULL_FRAME_VISION_CHECKS`).
+   */
+  fullFrame?: boolean;
 }
+
+/** The vision verdict's checks on a full-frame still: all but transparency. */
+export const FULL_FRAME_VISION_CHECKS = VISION_CHECKS.filter((c) => c !== "transparency");
 
 export function buildVisionPrompt(input: VisionPromptInput): string {
   const { frame, frameCount } = input;
+  const full = input.fullFrame === true;
+  const checks = full ? FULL_FRAME_VISION_CHECKS : VISION_CHECKS;
   const lines = [
-    `You are reviewing a candidate sprite strip of "${input.subject}".`,
+    full
+      ? `You are reviewing a candidate scene of "${input.subject}".`
+      : `You are reviewing a candidate sprite strip of "${input.subject}".`,
     ...(input.subjectDescription ? [`Subject: ${input.subjectDescription}`] : []),
     ...(input.animationFamily ? [`Animation: ${input.animationFamily}`] : []),
-    `Image 1 is the candidate: a strip of ${frameCount} frames side by side, each ${frame.width} x ${frame.height} pixels, on a transparent background.`,
+    full
+      ? `Image 1 is the candidate: one whole opaque scene of ${frame.width} x ${frame.height} pixels, filling the frame edge to edge.`
+      : `Image 1 is the candidate: a strip of ${frameCount} frames side by side, each ${frame.width} x ${frame.height} pixels, on a transparent background.`,
     ...input.referenceRoles.map((role, i) => `Image ${i + 2} is a reference with role "${role}".`),
     "Judge each check:",
-    "- transparency: the background is fully transparent, with no halo, fringe or solid backdrop.",
-    `- frame-count: the strip shows exactly ${frameCount} distinct frames, each fully inside its ${frame.width} x ${frame.height} cell.`,
+    ...(full
+      ? []
+      : [
+          "- transparency: the background is fully transparent, with no halo, fringe or solid backdrop.",
+        ]),
+    full
+      ? "- frame-count: the image is one single scene, not split into panels, frames or a grid."
+      : `- frame-count: the strip shows exactly ${frameCount} distinct frames, each fully inside its ${frame.width} x ${frame.height} cell.`,
     "- identity: the candidate shows the same character or object as the references.",
     input.perspectiveDescription
       ? `- perspective: the candidate matches the perspective of the perspective sample (${input.perspectiveDescription}).`
       : "- perspective: the candidate matches the perspective of the perspective sample.",
     `Also include ${SUMMARY_REQUEST}, describing image 1 only.`,
     'Reply with ONLY a JSON object, no other text: {"checks":[{"check":"identity","passed":true,"reason":"..."}, ...]} with one entry for each of: ' +
-      VISION_CHECKS.join(", ") +
+      checks.join(", ") +
       ". Give a short, specific reason for each.",
   ];
   return lines.join("\n");
 }
 
-export function parseVisionVerdict(text: string): Reason[] {
+export function parseVisionVerdict(
+  text: string,
+  checks: readonly string[] = VISION_CHECKS,
+): Reason[] {
   const found = new Map<string, { passed: boolean; reason: string }>();
   try {
     const start = text.indexOf("{");
@@ -172,7 +195,7 @@ export function parseVisionVerdict(text: string): Reason[] {
   } catch {
     // unreadable text leaves every check missing
   }
-  return VISION_CHECKS.map((check) => {
+  return checks.map((check) => {
     const v = found.get(check);
     return v
       ? { check, passed: v.passed, reason: v.reason, source: "vision" as const }
