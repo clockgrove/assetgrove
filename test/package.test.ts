@@ -266,8 +266,18 @@ test("pnpm installs the packed tarball with no build to approve and its bin runs
   try {
     const tarball = await packCore(temp);
     const project = bareGitTarget(await temp());
-    await writeFile(join(project, "package.json"), JSON.stringify({ private: true }));
+    // Pin the repository's pnpm so corepack does not pick its own default for this project; an
+    // older pnpm exits 0 on an ignored build, so the proof holds only under pnpm 12 or later.
+    const { packageManager } = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as {
+      packageManager: string;
+    };
+    await writeFile(
+      join(project, "package.json"),
+      JSON.stringify({ private: true, packageManager }),
+    );
     await writeFile(join(project, "pnpm-lock.yaml"), "");
+    const pnpmVersion = (await pnpm(["--version"], project)).stdout.trim();
+    assert.ok(Number(pnpmVersion.split(".")[0]) >= 12, `pnpm ${pnpmVersion} is older than 12`);
 
     const added = await pnpm(["add", "-D", tarball], project);
     assert.doesNotMatch(
