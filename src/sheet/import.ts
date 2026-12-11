@@ -31,6 +31,7 @@ import {
   decodeImage,
   encodePng,
   getPixel,
+  opaqueBox,
   parseHex,
   setPixel,
   stripBounds,
@@ -41,7 +42,11 @@ import { applyStyle } from "../image/apply-style.ts";
 import { pixelHash, runOperation, runRecipe } from "../transform/run.ts";
 import type { ImageItem, Recipe, TransformStep } from "../transform/types.ts";
 import { sha256, sniffMediaType } from "../request.ts";
-import { resolveStyle } from "../style.ts";
+import { pixelRendering, resolveStyle } from "../style.ts";
+import { artHeightBand, detectPixelGrid } from "../image/pixel-grid.ts";
+import type { FittedArt } from "../image/pixel-grid.ts";
+import { pixelFitReason, pixelGridReason } from "../postprocess.ts";
+import type { PixelGridOutcome } from "../postprocess.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type {
   AssetSpec,
@@ -133,7 +138,10 @@ export interface ImportedFrame {
   background: string;
   transforms: Transform[];
   quality: MatteQuality;
-  /** The halo and leftover-background checks. */
+  /**
+   * The halo and leftover-background checks; under pixel rendering with an asked art height
+   * (#913), also `pixel-grid` and `pixel-fit`.
+   */
   checks: Reason[];
 }
 
@@ -212,6 +220,11 @@ export interface ImportRecord {
   style: ResolvedStyle;
   frame: Size;
   anchor: Point;
+  /**
+   * Under pixel rendering, the asked art height in art pixels (#913): each frame's art was fitted
+   * to it at import, one art pixel per image pixel, and every family is registered at scale 1.
+   */
+  artHeight?: number;
   durationMs?: number;
   slice: {
     mode: "grid" | "components";
@@ -318,6 +331,12 @@ export interface ImportOptions {
   frame?: Size;
   /** Defaults to the bottom centre of the frame. */
   anchor?: Point;
+  /**
+   * The asked art height in art pixels (#913), under the profile's pixel rendering only: each
+   * frame's art is fitted to it and judged by `pixel-grid` and `pixel-fit`, and families are
+   * registered at scale 1. A whole number from 1 to the frame's height.
+   */
+  artHeight?: number;
   /** The frame time in ms; defaults to the profile's. A family's own overrides it. */
   durationMs?: number;
   /**
@@ -431,6 +450,11 @@ export async function importSheet(
   const style = resolveStyle(profile.style, options.bible?.palette);
   const frame = options.frame ?? { width: profile.frames.width, height: profile.frames.height };
   const anchor = options.anchor ?? defaultAnchor(frame);
+  const asked = pixelRendering(profile.style) ? options.artHeight : undefined;
+  if (asked !== undefined && (!Number.isInteger(asked) || asked < 1 || asked > frame.height))
+    throw new InputError(
+      `the asked art height ${asked} must be a whole number from 1 to the frame height ${frame.height}`,
+    );
   let raster: Raster;
   try {
     raster = decodeImage(options.sheet);
@@ -503,10 +527,12 @@ export async function importSheet(
 
   await mkdir(join(importDir, "frames"), { recursive: true });
 
+  const fitted = asked === undefined ? undefined : fitSheetFrames(ran.items, asked, frame, style);
+
   const sheetSha = sha256(options.sheet);
   const frames: ImportedFrame[] = [];
   const cleaned: ImageItem[] = [];
-  for (const item of ran.items) {
+  for (const item of fitted?.items ?? ran.items) {
     const meta = item.meta as Pick<ImportedFrame, "cell" | "box" | "background" | "transforms"> & {
       frame: number;
       quality: MatteQuality;
@@ -541,7 +567,19 @@ export async function importSheet(
     });
   }
 
-  const preview = runOperation(cleaned, { op: "register", params: { frame, anchor } }, { style });
+  // Fitted pixel art is previewed as write-families places it, at scale 1; a frame that failed
+  // pixel-fit (art larger than the frame, say) may not show at scale 1, so a sheet with one is
+  // previewed at the fitted scale and its refusal reasons are kept in the record (#913).
+  const atScale1 =
+    asked !== undefined &&
+    cleaned.every((item) =>
+      (item.meta["checks"] as Reason[]).every((c) => c.check !== "pixel-fit" || c.passed),
+    );
+  const preview = runOperation(
+    cleaned,
+    { op: "register", params: { frame, anchor, ...(atScale1 && { scale: 1 }) } },
+    { style },
+  );
   const styled = runOperation(preview.items, { op: "apply-style" }, { style });
   const ids = frames.map((f) => f.id);
   const contactRaster = contactSheet(
@@ -578,6 +616,7 @@ export async function importSheet(
     style,
     frame,
     anchor,
+    ...(asked !== undefined && { artHeight: asked }),
     ...((options.durationMs ?? profile.frames.durationMs) !== undefined && {
       durationMs: options.durationMs ?? profile.frames.durationMs,
     }),
@@ -591,6 +630,7 @@ export async function importSheet(
     frames,
     steps: [
       ...ran.steps,
+      ...(fitted ? [fitted.step] : []),
       ...cleaned.map((item) => metadataStep(digitalSourceType, [pixelHash(item.raster)])),
       metadataStep(digitalSourceType, [pixelHash(contactRaster)]),
     ],
@@ -650,6 +690,73 @@ export async function importSheet(
   await writeFile(join(importDir, GROUPING_FILE), `${JSON.stringify(grouping, null, 2)}\n`);
   await writeImport(importDir, record);
   return { record, importDir, grouping };
+}
+
+/**
+ * Fits each matted frame of a pixel-rendered sheet to the asked art height (#913), as a still's
+ * art is: `fit-art` recovers a grid left in the art and resamples art finer than asked onto the
+ * asked grid, by one factor for the whole sheet from its tallest frame, so the frames keep their
+ * relative sizes. Each frame then carries `pixel-grid` and `pixel-fit` beside its matte checks:
+ * art coarser than asked, too tall with no grid to resample on, or larger than the frame fails
+ * `pixel-fit` naming its size and the asked one, and `writeFamilies` refuses it.
+ */
+function fitSheetFrames(
+  items: ImageItem[],
+  asked: number,
+  frame: Size,
+  style: ResolvedStyle,
+): { items: ImageItem[]; step: TransformStep } {
+  const fit = runOperation(items, { op: "fit-art", params: { height: asked } }, { style });
+  const perInput = (fit.step.report?.["perInput"] ?? []) as FittedArt[];
+  const band = artHeightBand(asked);
+  const checked = fit.items.map((item, i): ImageItem => {
+    const fitted = perInput[i] as FittedArt;
+    const box = opaqueBox(item.raster);
+    const art = { width: box?.width ?? 0, height: box?.height ?? 0 };
+    // A grid found in the fitted art means art pixels larger than one image pixel are left.
+    const again = detectPixelGrid(item.raster);
+    const outcome: PixelGridOutcome = {
+      frames: [
+        {
+          id: item.meta["frame"] as number,
+          ...(fitted.regrid
+            ? { grid: fitted.regrid }
+            : again.grid
+              ? {}
+              : { reason: again.reason, ...(again.rejected && { rejected: true as const }) }),
+          recovered: fitted.regrid !== undefined,
+          art,
+          ...(again.grid && { left: again.grid }),
+        },
+      ],
+      asked: { height: asked, band },
+      frame,
+      art,
+    };
+    return {
+      ...item,
+      meta: {
+        ...item.meta,
+        transforms: [
+          ...((item.meta["transforms"] as Transform[] | undefined) ?? []),
+          {
+            op: "fit-art",
+            height: asked,
+            factor: fit.step.report?.["factor"] ?? null,
+            from: fitted.from,
+            to: fitted.to,
+            ...(fitted.regrid && { regrid: fitted.regrid }),
+          },
+        ],
+        checks: [
+          ...((item.meta["checks"] as Reason[] | undefined) ?? []),
+          pixelGridReason(outcome),
+          pixelFitReason(outcome),
+        ],
+      },
+    };
+  });
+  return { items: checked, step: fit.step };
 }
 
 /** The generated sheet a slice refused, and its record, written beside the would-be import. */
@@ -954,7 +1061,7 @@ export async function writeFamilies(
   const badUsed = failedMatte.filter((f) => used.has(f.id));
   if (badUsed.length > 0) {
     throw new InputError(
-      `refused: frames ${badUsed.map((f) => f.id).join(", ")} failed the background checks: ` +
+      `refused: frames ${badUsed.map((f) => f.id).join(", ")} failed their checks: ` +
         badUsed
           .flatMap((f) => f.checks.filter((c) => !c.passed).map((c) => `${f.id}: ${c.reason}`))
           .join("; "),
@@ -1030,7 +1137,9 @@ export async function writeFamilies(
   });
 
   // Families whose frame the grouping states are registered alone at scale 1; the rest share one
-  // registration, one anchor and one common scale.
+  // registration, one anchor and one common scale. Pixel art fitted to its asked art height (#913)
+  // is placed one art pixel per frame pixel: scale 1, with no per-family normalisation.
+  const pixelArt = record.artHeight !== undefined;
   const shared = prepared.filter((p) => p.family.frame === undefined);
   const sharedRegistration =
     shared.length === 0
@@ -1042,9 +1151,11 @@ export async function writeFamilies(
             params: {
               frame: record.frame,
               anchor: record.anchor,
-              families: shared.flatMap((p) => p.items.map(() => p.family.name)),
+              ...(!pixelArt && {
+                families: shared.flatMap((p) => p.items.map(() => p.family.name)),
+              }),
               pins: shared.flatMap((p) => p.items.map(() => p.pin)),
-              ...(record.scale !== undefined && { scale: record.scale }),
+              ...(pixelArt ? { scale: 1 } : record.scale !== undefined && { scale: record.scale }),
             },
           },
           { style },
@@ -1058,6 +1169,19 @@ export async function writeFamilies(
       if ((r.data[i] as number) > 0) n++;
     return n;
   };
+  // Pixel art is never shrunk to fit (#872): a frame its placement at scale 1 would clip is refused.
+  if (pixelArt && sharedRegistration) {
+    const sources = shared.flatMap((p) => p.items.map((item, i) => ({ item, id: p.frames[i] })));
+    const clipped = sources.filter(
+      ({ item }, i) =>
+        visiblePixels((sharedRegistration.items[i] as ImageItem).raster) <
+        visiblePixels(item.raster),
+    );
+    if (clipped.length > 0)
+      throw new InputError(
+        `refused: frames ${clipped.map((c) => c.id).join(", ")} do not fit the ${record.frame.width}x${record.frame.height} frame at scale 1, and pixel art is not shrunk`,
+      );
+  }
 
   let cursor = 0;
   const staged = prepared.map((p) => {

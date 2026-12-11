@@ -349,11 +349,13 @@ export function scaledLine(grid: FrameGrid, what = "The image"): string {
  * the subject's own height in art pixels, `PIXEL_ASK_FACTOR` times the asked height, measured from
  * its top to its bottom whatever its width, since models otherwise size a wide subject by its width.
  */
-function pixelAskLines(grid: FrameGrid): string[] {
+export function pixelAskLines(grid: FrameGrid, sheet = false): string[] {
   if (grid.artHeight === undefined) return [];
   const tall = grid.artHeight * PIXEL_ASK_FACTOR;
+  const subject = sheet ? "each figure" : "the subject itself";
+  const fills = sheet ? "most of its cell's height" : "most of the image's height";
   return [
-    `Detailed pixel art on a fine grid: the subject itself measures about ${tall} art pixels from its top to its bottom, whatever its width (a wide subject is wider than ${tall} art pixels, never shorter), and fills most of the image's height.`,
+    `Detailed pixel art on a fine grid: ${subject} measures about ${tall} art pixels from its top to its bottom, whatever its width (a wide subject is wider than ${tall} art pixels, never shorter), and fills ${fills}.`,
     "Every art pixel is one crisp square block of image pixels, all the same size; no smoothing, blur or anti-aliasing.",
   ];
 }

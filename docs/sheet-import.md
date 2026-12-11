@@ -79,6 +79,10 @@ Imports are staged under `--imports` (default `.assetgrove/imports`). The sheet 
 
 The steps are [transform](transform.md) operations. Importing is `slice → matte`, the contact sheet is `register → apply-style`, and writing is `flip` (for mirrored families) `→ register → apply-style → join`. `import.json` and each strip's provenance list them under `steps`.
 
+## Pixel rendering
+
+Under `style.rendering: "pixel"`, a spec's `frames.artHeight` asks each frame's art height (#913). After the matte, `fit-art` ([transform.md](transform.md#operations)) resamples finer art onto the asked grid, one factor per sheet. Each frame gains `pixel-grid` and `pixel-fit` checks; `pixel-fit` fails, naming both sizes, beyond a sixth off, and `write-families` refuses such frames. Coarser art is never enlarged.
+
 ## Style profile
 
 The target profile's optional `style` decides post-processing.

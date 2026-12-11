@@ -23,6 +23,7 @@ import {
   frameGrid,
   loadBibleInputs,
   loadReference,
+  pixelAskLines,
   referenceLabel,
   scaledLine,
   sha256,
@@ -234,7 +235,11 @@ export function buildSheetPrompt(
       : []),
     "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
     ...motion,
-    `Each frame will be scaled to a ${grid.frame.width}x${grid.frame.height} px game frame, so keep the silhouette readable.`,
+    ...(grid.artHeight === undefined
+      ? [
+          `Each frame will be scaled to a ${grid.frame.width}x${grid.frame.height} px game frame, so keep the silhouette readable.`,
+        ]
+      : pixelAskLines(grid, true)),
     `Reference images, in order: ${roles.join(", ")}. Match the identity to the subject references and the camera angle to the perspective sample.`,
     `Palette: ${bible.palette.join(", ")}.`,
     "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
@@ -288,7 +293,9 @@ export function sheetLayout(
         ...(directionRoles ? facingLines(spec) : []),
         "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
         ...motion,
-        scaledLine(grid, "Each frame"),
+        ...(grid.artHeight === undefined
+          ? [scaledLine(grid, "Each frame")]
+          : pixelAskLines(grid, true)),
         "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
       ].join("\n"),
       note,
@@ -485,7 +492,8 @@ export async function writeSheetContact(
       decodeImage(new Uint8Array(await readFile(join(imported.importDir, f.file)))),
     ),
   );
-  // Frames whose background checks failed are always on the row the person picks from.
+  // Frames whose checks failed (background, pixel-grid, pixel-fit) are always on the row the person
+  // picks from.
   const flagged = imported.record.frames.flatMap((f, i) =>
     f.checks.some((c) => !c.passed) ? [i] : [],
   );
@@ -548,6 +556,8 @@ export async function importGenerated(
         identity: { ...options.identity, caller: call, ...(recordCheck && { recordCheck }) },
       }),
       frame: grid.frame,
+      // Under pixel rendering, each frame's art is fitted to the asked art height (#913).
+      ...(grid.artHeight !== undefined && { artHeight: grid.artHeight }),
       ...(spec.frames?.durationMs !== undefined && { durationMs: spec.frames.durationMs }),
       ...(spec.anchor !== undefined && { anchor: spec.anchor }),
       propose: {
