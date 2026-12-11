@@ -84,12 +84,14 @@ test("copilot-cli denies its shell the MCP config and configDir; codex drops the
     "~/.copilot/mcp-config.json",
     "/home/a/.config/assetgrove",
   ]);
-  assert.match(deny?.text ?? "", /sandbox\.allowBypass to false/);
+  assert.deepEqual(deny?.settings, { "sandbox.enabled": true, "sandbox.allowBypass": false });
   const codex = keyRecipe("codex").steps;
-  const policy = codex.find((step) => step.id === "codex.shell-env-policy")?.text ?? "";
-  assert.match(policy, /ignore_default_excludes/);
-  const plugin = codex.find((step) => step.id === "codex.plugin-registered")?.text ?? "";
-  assert.match(plugin, /\[plugins\."sample@test"\.mcp_servers\.sample\] enabled = false/);
+  assert.deepEqual(codex.find((step) => step.id === "codex.shell-env-policy")?.settings, {
+    "shell_environment_policy.ignore_default_excludes": false,
+  });
+  assert.deepEqual(codex.find((step) => step.id === "codex.plugin-registered")?.settings, {
+    'plugins."<name>@<marketplace>".mcp_servers.<server>.enabled': false,
+  });
 });
 
 test("an unknown harness throws", () => {

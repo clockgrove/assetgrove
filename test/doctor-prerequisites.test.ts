@@ -16,7 +16,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { loadExtensions } from "../src/extensions/registry.ts";
-import { keyRecipe } from "../src/keys.ts";
+import { keyFix } from "../src/commands/doctor.ts";
+import { HARNESSES, keyRecipe } from "../src/keys.ts";
 import { checkPrerequisites, platformName } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { cli } from "../src/testing/index.ts";
@@ -228,10 +229,12 @@ test("doctor reports the running process: server fields, and a key the server do
       (await client.callTool({ name: "doctor", arguments: { target: dir, offline: true } }))
         .structuredContent as {
         server: { from: string; startedAt: string; version: string };
+        harness: { id: string; source: string };
         keys: Array<{ provider: string; keyEnv: string; keySeen: boolean; fix: string | null }>;
       };
     const doc = await call();
     assert.equal(doc.server.from, "server");
+    assert.deepEqual(doc.harness, { id: "other", source: "default" });
     assert.ok(!Number.isNaN(Date.parse(doc.server.startedAt)));
     assert.equal(doc.server.version, version);
     assert.equal(doc.keys.length, 1);
@@ -256,6 +259,16 @@ test("doctor reports the running process: server fields, and a key the server do
   assert.equal(viaCli.server.from, "cli");
   assert.equal(viaCli.keys[0].keySeen, false);
   assert.ok(viaCli.keys[0].fix.includes("key:other.plugin-registered"));
+});
+
+test("every harness's key fix names only steps its recipe has, the plugin-registered one first", () => {
+  for (const id of HARNESSES) {
+    const fix = keyFix({ id, source: "argument" }, "SOME_KEY", "server");
+    const named = [...fix.matchAll(/key:(\S+)/g)].map((m) => m[1]!);
+    const steps = keyRecipe(id).steps.map((s) => s.id);
+    assert.equal(named[0], `${id}.plugin-registered`);
+    for (const step of named) assert.ok(steps.includes(step), `${id}: ${step}`);
+  }
 });
 
 test("a provider whose adapter a left-out pack supplies does not stop doctor from listing the pack", async () => {

@@ -29,6 +29,8 @@ export interface KeyStep {
   rules?: KeyRules;
   /** The reconnect or restart the harness needs before the server sees a new key. */
   reconnect?: string;
+  /** Config keys the step sets in the harness's config file, each with its value. */
+  settings?: Record<string, boolean>;
 }
 
 export interface KeyRecipe {
@@ -175,6 +177,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
           title: "Deny the agent's shell reads of the MCP config and configDir",
           text: `In ~/.copilot/settings.json turn the sandbox on (sandbox.enabled: true, or /sandbox enable), add ~/.copilot/mcp-config.json and ${configDir} to sandbox.userPolicy.filesystem.deniedPaths, and set sandbox.allowBypass to false, since by default a blocked command can re-run unsandboxed. Without this the agent's shell can read both. --deny-tool read(...) covers the read tool; the docs do not say it covers shell commands, so do not rely on it.`,
           rules: { sandboxDenyRead: ["~/.copilot/mcp-config.json", configDir] },
+          settings: { "sandbox.enabled": true, "sandbox.allowBypass": false },
         },
         {
           id: "copilot-cli.shell-env",
@@ -184,12 +187,13 @@ const RECIPES: Record<Harness, RecipeOf> = {
       ],
       limits: [
         AGENT_HOLDS_SHELL,
-        "The sandbox is off by default: until copilot-cli.deny-read is applied, the agent's shell can read ~/.copilot/mcp-config.json and configDir, and reach the provider hosts.",
+        "The sandbox is off by default: until copilot-cli.deny-read is applied, the agent's shell can read ~/.copilot/mcp-config.json and configDir.",
+        "The agent's shell can reach the provider hosts.",
         PROJECT_SCOPE,
       ],
     };
   },
-  codex: () => ({
+  codex: (): KeyRecipe => ({
     harness: "codex",
     steps: [
       {
@@ -202,6 +206,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
         title: "Do not rely on a plugin to carry the key",
         text: "Codex host config cannot set a plugin server's launch settings: plugin manifests own how the MCP server is launched, and host config owns only enablement, auth and tool policy. So there is no way to give a plugin-registered server the key. Turn the plugin's server off in ~/.codex/config.toml, keying the plugin by its quoted name@marketplace, for example [plugins.\"sample@test\".mcp_servers.sample] enabled = false, and register it yourself (codex.user-scope). There is no in-session reload: quit and start Codex again.",
         reconnect: "Quit and start Codex again; there is no in-session reload.",
+        settings: { 'plugins."<name>@<marketplace>".mcp_servers.<server>.enabled': false },
       },
       {
         id: "codex.shell-sandbox",
@@ -212,6 +217,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
         id: "codex.shell-env-policy",
         title: "Keep key variables out of the shell",
         text: "Set shell_environment_policy so AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.",
+        settings: { "shell_environment_policy.ignore_default_excludes": false },
       },
     ],
     limits: [
