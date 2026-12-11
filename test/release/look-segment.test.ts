@@ -257,7 +257,20 @@ test("a #xywh= region is segmented alone, its mask the region's size and its box
   const mask = decodeImage(new Uint8Array(await readFile(out)));
   assert.deepEqual([mask.width, mask.height], [180, 140]);
   assert.deepEqual(part(json, "art").box, ART);
-  assert.ok((await readSourceImage(json["source"], "--source")).bytes.length > 0);
+  const box = part(json, "art").box;
+  assert.equal(
+    json["source"],
+    `${file}#xywh=${box.x},${box.y},${box.w},${box.h}&mask=${join(d, "m.art.png")}`,
+  );
+  // source equals the region read with the full region-size mask, cropped to the art box
+  // (taken in the region's own pixels, so a swapped region-local/file-pixel offset fails).
+  const viaSource = decodeImage((await readSourceImage(json["source"], "--source")).bytes);
+  const viaRegion = decodeImage(
+    (await readSourceImage(`${file}#xywh=10,10,180,140&mask=${out}`, "--source")).bytes,
+  );
+  const cropped = crop(viaRegion, { x: box.x - 10, y: box.y - 10, width: box.w, height: box.h });
+  assert.deepEqual([viaSource.width, viaSource.height], [ART.w, ART.h]);
+  assert.deepEqual(viaSource, cropped);
 });
 
 test("an unreadable image, a box outside it or no art left exits 2 invalid_input naming the field, and writes nothing", async () => {
