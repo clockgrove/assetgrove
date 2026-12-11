@@ -55,8 +55,40 @@
         "ms": 35895,
         "requestId": "gen_01M9H677N5EDK071FEPYTZVPQQ"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 14.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.310 against the bar 0.25",
+          "value": 0.3104325699745547
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.4928333899264557
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-south-1.strip.png"
     },
     {
       "subject": "lamplighter-south#1",
@@ -73,8 +105,40 @@
         "ms": 15182,
         "requestId": "gen_01M9H68APHQ5TQ1AMXKYSVE03M"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #d5d5d5, #d5d4d5, #d5d4d4 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.302 against the bar 0.25",
+          "value": 0.3021806853582555
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.53",
+          "value": 0.5265367785772722
+        }
+      },
+      "passed": true,
+      "shown": "default-lamplighter-south-1.strip.png"
     },
     {
       "subject": "lamplighter-south#2",
@@ -107,8 +171,40 @@
         "ms": 38399,
         "requestId": "gen_01M9H68SER30NNX4DA80B1EG78"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 12.6% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked south, faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.543 against the bar 0.25",
+          "value": 0.5432385374347068
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.61",
+          "value": 0.6080453030135162
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-south-2.strip.png"
     },
     {
       "subject": "lamplighter-south#2",
@@ -125,8 +221,40 @@
         "ms": 15328,
         "requestId": "gen_01M9H69Z4R5ZNQ8R6JY0VHKV71"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.1% of its edge pixels are closer to the matte's background #d3d3d3, #d4d3d3 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.341 against the bar 0.25",
+          "value": 0.3408594319009468
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.62",
+          "value": 0.6171587056104788
+        }
+      },
+      "passed": true,
+      "shown": "default-lamplighter-south-2.strip.png"
     },
     {
       "subject": "lamplighter-south#3",
@@ -159,8 +287,40 @@
         "ms": 40603,
         "requestId": "gen_01M9H6ADYC6JGEVP17E4ZVYRDY"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 11.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.231 against the bar 0.25",
+          "value": 0.2308733920108328
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.47",
+          "value": 0.4740416952351504
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-south-3.strip.png"
     },
     {
       "subject": "lamplighter-south#3",
@@ -177,8 +337,40 @@
         "ms": 16341,
         "requestId": "gen_01M9H6BNP3G1FV25XNP2BFNBCR"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.1% of its edge pixels are closer to the matte's background #d4d3d3 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.190 against the bar 0.25",
+          "value": 0.1901840490797546
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.56",
+          "value": 0.55979537752274
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-south-3.strip.png"
     },
     {
       "subject": "lamplighter-north#1",
@@ -211,8 +403,40 @@
         "ms": 51496,
         "requestId": "gen_01M9H6C6WGGSTJW0Q19CQJPZK7"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 13.1% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.473 against the bar 0.25",
+          "value": 0.4731182795698925
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.64",
+          "value": 0.6359915496607034
+        }
+      },
+      "passed": true,
+      "shown": "nb3-lamplighter-north-1.strip.png"
     },
     {
       "subject": "lamplighter-north#1",
@@ -229,8 +453,40 @@
         "ms": 23805,
         "requestId": "gen_01M9H6DRBB3VBJJRRPEF9E87PE"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.3% of its edge pixels are closer to the matte's background #d9d8d8, #d8d8d8 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.234 against the bar 0.25",
+          "value": 0.23380726698262244
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.40",
+          "value": 0.3991897994888263
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-north-1.strip.png"
     },
     {
       "subject": "lamplighter-north#2",
@@ -263,8 +519,40 @@
         "ms": 25782,
         "requestId": "gen_01M9H6EF54XP390S2A6Q2WJDXZ"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 12.1% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.212 against the bar 0.25",
+          "value": 0.21182634730538918
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.51",
+          "value": 0.5073143985938143
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-north-2.strip.png"
     },
     {
       "subject": "lamplighter-north#2",
@@ -281,8 +569,40 @@
         "ms": 16867,
         "requestId": "gen_01M9H6F8C014S7ABQAVPFAQAKJ"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.7% of its edge pixels are closer to the matte's background #d8d7d8, #d8d7d7 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.154 against the bar 0.25",
+          "value": 0.1535234899328859
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.20",
+          "value": 0.20207143100949176
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-north-2.strip.png"
     },
     {
       "subject": "lamplighter-north#3",
@@ -315,8 +635,40 @@
         "ms": 64599,
         "requestId": "gen_01M9H6FRQ5JBFGPFB4TN0RNS1A"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 8.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked north, faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.443 against the bar 0.25",
+          "value": 0.4434137291280148
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.59",
+          "value": 0.5914372891161122
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-north-3.strip.png"
     },
     {
       "subject": "lamplighter-north#3",
@@ -333,8 +685,40 @@
         "ms": 29415,
         "requestId": "gen_01M9H6HQV4GW0BSFGHRX37V8AS"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.3% of its edge pixels are closer to the matte's background #d6d5d5 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.209 against the bar 0.25",
+          "value": 0.20928402832415416
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.18",
+          "value": 0.1810729243688007
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-north-3.strip.png"
     },
     {
       "subject": "lamplighter-east#1",
@@ -367,8 +751,40 @@
         "ms": 41172,
         "requestId": "gen_01M9H6JN88FVY6A27TEG6YW80E"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 1 → frame 2: silhouette change 0.45 is outside 0.01..0.4; silhouette: frame 2 → frame 3: silhouette change 0.42 is outside 0.01..0.4; silhouette: frame 4 → frame 5: silhouette change 0.46 is outside 0.01..0.4; silhouette: frame 5 → frame 6: silhouette change 0.43 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 8.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.28)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.601 against the bar 0.25",
+          "value": 0.6009667024704619
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.89",
+          "value": 0.8857724284371395
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-east-1.strip.png"
     },
     {
       "subject": "lamplighter-east#1",
@@ -385,8 +801,40 @@
         "ms": 14244,
         "requestId": "gen_01M9H6KWV07XC0B1A8B0S521XX"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.4% of its edge pixels are closer to the matte's background #d5d4d4, #d5d4d5 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.447 against the bar 0.25",
+          "value": 0.44666666666666666
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.40",
+          "value": 0.39563208903631675
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-east-1.strip.png"
     },
     {
       "subject": "lamplighter-east#2",
@@ -419,8 +867,40 @@
         "ms": 47299,
         "requestId": "gen_01M9H6MAPCC9H7XPP4M43KQZ76"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 10.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.539 against the bar 0.25",
+          "value": 0.5388631090487239
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.85",
+          "value": 0.8453669841161641
+        }
+      },
+      "passed": true,
+      "shown": "nb3-lamplighter-east-2.strip.png"
     },
     {
       "subject": "lamplighter-east#2",
@@ -437,8 +917,40 @@
         "ms": 26877,
         "requestId": "gen_01M9H6NRWCEWBEVDESHMKZRA81"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.2% of its edge pixels are closer to the matte's background #d2d1d1 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.474 against the bar 0.25",
+          "value": 0.47443006777572394
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.37",
+          "value": 0.36556748520015697
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-east-2.strip.png"
     },
     {
       "subject": "lamplighter-east#3",
@@ -471,8 +983,40 @@
         "ms": 60886,
         "requestId": "gen_01M9H6PK85PSADZ9HNB0594076"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 3 → frame 4: silhouette change 0.41 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 11.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.539 against the bar 0.25",
+          "value": 0.5393767705382436
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.95",
+          "value": 0.9450998576811322
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-east-3.strip.png"
     },
     {
       "subject": "lamplighter-east#3",
@@ -489,8 +1033,40 @@
         "ms": 18380,
         "requestId": "gen_01M9H6REN37N4Y0EHFM3SPJCWZ"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.9% of its edge pixels are closer to the matte's background #d3d3d3, #d3d3d2 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.217 against the bar 0.25",
+          "value": 0.21666666666666667
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.19",
+          "value": 0.18794845425493012
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-east-3.strip.png"
     },
     {
       "subject": "lamplighter-west#1",
@@ -523,8 +1099,40 @@
         "ms": 71817,
         "requestId": "gen_01M9H6S3BRN5K4CN0T53JXCFAQ"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 17.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked west, faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.601 against the bar 0.25",
+          "value": 0.600531914893617
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.94",
+          "value": 0.9392812288473336
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-west-1.strip.png"
     },
     {
       "subject": "lamplighter-west#1",
@@ -541,8 +1149,40 @@
         "ms": 27619,
         "requestId": "gen_01M9H6V6TTQ2Z3PRMS0VAM56C7"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.3% of its edge pixels are closer to the matte's background #d2d2d2, #d3d2d2 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.419 against the bar 0.25",
+          "value": 0.4188582424631174
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.17",
+          "value": 0.1699264997807056
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-west-1.strip.png"
     },
     {
       "subject": "lamplighter-west#2",
@@ -575,8 +1215,40 @@
         "ms": 42674,
         "requestId": "gen_01M9H6W20GJK42DSRZ0N2X5VYH"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 3.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.566 against the bar 0.25",
+          "value": 0.5662368112543963
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.93",
+          "value": 0.9251572865109705
+        }
+      },
+      "passed": true,
+      "shown": "nb3-lamplighter-west-2.strip.png"
     },
     {
       "subject": "lamplighter-west#2",
@@ -593,8 +1265,40 @@
         "ms": 17188,
         "requestId": "gen_01M9H6XBG0XJWVX8B60FF95RWX"
       },
-      "checks": {},
-      "passed": false
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.5% of its edge pixels are closer to the matte's background #d1d1d1 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.407 against the bar 0.25",
+          "value": 0.40696950840074675
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.25",
+          "value": 0.2529952690241982
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-west-2.strip.png"
     },
     {
       "subject": "lamplighter-west#3",
@@ -627,11 +1331,1795 @@
         "ms": 40110,
         "requestId": "gen_01M9H6XW5Q414KBJETREPMT21R"
       },
-      "checks": {},
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 2 → frame 3: silhouette change 0.44 is outside 0.01..0.4; silhouette: frame 3 → frame 4: silhouette change 0.44 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 9.3% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.638 against the bar 0.25",
+          "value": 0.6378923766816144
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.86",
+          "value": 0.8630063506434903
+        }
+      },
+      "passed": false,
+      "shown": "nb3-lamplighter-west-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arm": "default",
+      "file": "default-lamplighter-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059947,
+        "ms": 31459,
+        "requestId": "gen_01M9H8V1MDG5M74FS3MMYJ1KQB"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 2 → frame 3: silhouette change 0.41 is outside 0.01..0.4; silhouette: frame 3 → frame 4: silhouette change 0.43 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #d2d1d1, #d2d1d2 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.560 against the bar 0.25",
+          "value": 0.5601307189542484
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.70",
+          "value": 0.7015695345501729
+        }
+      },
+      "passed": false,
+      "shown": "default-lamplighter-west-3.strip.png"
+    },
+    {
+      "subject": "courier-south#1",
+      "arm": "nb3",
+      "file": "nb3-courier-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.067467,
+        "ms": 124995,
+        "requestId": "gen_01M9H8XD5X9Z0V3FFCSA5XEEHT"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 4: footprint centre 77.5 is 26.5 px from frame 1's 51, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px); footprint-drift: frame 5: footprint centre 81.5 is 35 px from frame 2's 46.5, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px); footprint-drift: frame 6: footprint centre 81.5 is 31.5 px from frame 3's 50, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.6% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.373 against the bar 0.25",
+          "value": 0.3731796116504854
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.56",
+          "value": 0.5601711221456015
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-south-1.strip.png"
+    },
+    {
+      "subject": "courier-south#1",
+      "arm": "default",
+      "file": "default-courier-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029042,
+        "ms": 44000,
+        "requestId": "gen_01M9H90MQBY1ZPKH6368N15ZDK"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.9% of its edge pixels are closer to the matte's background #d9d8d8 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.441 against the bar 0.25",
+          "value": 0.4408602150537635
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.57",
+          "value": 0.5695260510452088
+        }
+      },
+      "passed": true,
+      "shown": "default-courier-south-1.strip.png"
+    },
+    {
+      "subject": "courier-south#2",
+      "arm": "nb3",
+      "file": "nb3-courier-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.1163445,
+        "ms": 95297,
+        "requestId": "gen_01M9H91W3AYM2YAW6MGJQH0NTW"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.2% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked south, faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.568 against the bar 0.25",
+          "value": 0.5682637815558991
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.75",
+          "value": 0.7467849630944748
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-south-2.strip.png"
+    },
+    {
+      "subject": "courier-south#2",
+      "arm": "default",
+      "file": "default-courier-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029042,
+        "ms": 45645,
+        "requestId": "gen_01M9H94Y7GEWAM1SF7VN0JM6M2"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 5.0% of its edge pixels are closer to the matte's background #d9d9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.219 against the bar 0.25",
+          "value": 0.2193708609271523
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.76",
+          "value": 0.7644593234364954
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-south-2.strip.png"
+    },
+    {
+      "subject": "courier-south#3",
+      "arm": "nb3",
+      "file": "nb3-courier-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.080892,
+        "ms": 62763,
+        "requestId": "gen_01M9H966DEX073VVX3JF75C5K3"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 5: footprint centre 52 is 28 px from frame 2's 80, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 17.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.497 against the bar 0.25",
+          "value": 0.4965986394557823
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.63",
+          "value": 0.6345844546005521
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-south-3.strip.png"
+    },
+    {
+      "subject": "courier-south#3",
+      "arm": "default",
+      "file": "default-courier-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059912,
+        "ms": 60594,
+        "requestId": "gen_01M9H98C2D8V9N64BJETB8HCVN"
+      },
+      "checks": {
+        "frames": {
+          "passed": false,
+          "detail": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40)"
+        }
+      },
       "passed": false
+    },
+    {
+      "subject": "courier-north#1",
+      "arm": "nb3",
+      "file": "nb3-courier-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0844545,
+        "ms": 70045,
+        "requestId": "gen_01M9H9A82GMMXETWTQ22A0DMS2"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 4: footprint centre 50 is 29.5 px from frame 1's 79.5, the same phase one stride earlier (limit 20% of the 123.5 px figure = 24.7 px); footprint-drift: frame 6: footprint centre 85.5 is 42 px from frame 3's 43.5, the same phase one stride earlier (limit 20% of the 123.5 px figure = 24.7 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.475 against the bar 0.25",
+          "value": 0.47502972651605235
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.59",
+          "value": 0.5866935238022083
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-north-1.strip.png"
+    },
+    {
+      "subject": "courier-north#1",
+      "arm": "default",
+      "file": "default-courier-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029042,
+        "ms": 50701,
+        "requestId": "gen_01M9H9CD5KPN41T3B8SFABJH3F"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 4: footprint centre 75 is 26 px from frame 1's 49, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 7.0% of its edge pixels are closer to the matte's background #d7d6d6, #d6d6d6 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.305 against the bar 0.25",
+          "value": 0.3048327137546468
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.30",
+          "value": 0.2951110724822868
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-north-1.strip.png"
+    },
+    {
+      "subject": "courier-north#2",
+      "arm": "nb3",
+      "file": "nb3-courier-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.080922,
+        "ms": 58992,
+        "requestId": "gen_01M9H9DM8T8T244N86QMKYV8PS"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 6: footprint centre 76.5 is 28 px from frame 3's 48.5, the same phase one stride earlier (limit 20% of the 122.5 px figure = 24.5 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 17.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.602 against the bar 0.25",
+          "value": 0.6016949152542372
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.62",
+          "value": 0.6211498224217734
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-north-2.strip.png"
+    },
+    {
+      "subject": "courier-north#2",
+      "arm": "default",
+      "file": "default-courier-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029042,
+        "ms": 47095,
+        "requestId": "gen_01M9H9FNHNW3YTRDNH83A6BRVP"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 5: footprint centre 51 is 25 px from frame 2's 76, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 3.7% of its edge pixels are closer to the matte's background #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.291 against the bar 0.25",
+          "value": 0.2911490683229814
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.67",
+          "value": 0.673528962327354
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-north-2.strip.png"
+    },
+    {
+      "subject": "courier-north#3",
+      "arm": "nb3",
+      "file": "nb3-courier-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0835995,
+        "ms": 63762,
+        "requestId": "gen_01M9H9GWSKNMCK2CT6CGAKHEEM"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 4: footprint centre 41 is 39.5 px from frame 1's 80.5, the same phase one stride earlier (limit 20% of the 124.5 px figure = 24.9 px); footprint-drift: frame 5: footprint centre 77.5 is 26.5 px from frame 2's 51, the same phase one stride earlier (limit 20% of the 124.5 px figure = 24.9 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.2% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.547 against the bar 0.25",
+          "value": 0.5467625899280575
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.65",
+          "value": 0.6460826124098633
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-north-3.strip.png"
+    },
+    {
+      "subject": "courier-north#3",
+      "arm": "default",
+      "file": "default-courier-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029042,
+        "ms": 44677,
+        "requestId": "gen_01M9H9JWS81N0X51MY6GF2Y312"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 7.1% of its edge pixels are closer to the matte's background #d8d6d8, #d7d6d7, #d8d6d7 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.33)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.261 against the bar 0.25",
+          "value": 0.2611607142857143
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.46",
+          "value": 0.45720771762684276
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-north-3.strip.png"
+    },
+    {
+      "subject": "courier-east#1",
+      "arm": "nb3",
+      "file": "nb3-courier-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0842505,
+        "ms": 83357,
+        "requestId": "gen_01M9H9MN6J24EWYH4QT8080MDG"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 6: footprint centre 77 is 36 px from frame 3's 41, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 14.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.692 against the bar 0.25",
+          "value": 0.6919315403422983
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.55",
+          "value": 0.5477515990175577
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-east-1.strip.png"
+    },
+    {
+      "subject": "courier-east#1",
+      "arm": "default",
+      "file": "default-courier-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029037,
+        "ms": 52563,
+        "requestId": "gen_01M9H9Q2VR0NWD422CX0NQ3YK0"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.5% of its edge pixels are closer to the matte's background #d7d7d7 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.618 against the bar 0.25",
+          "value": 0.6177829099307159
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.40",
+          "value": 0.40361804444086863
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-east-1.strip.png"
+    },
+    {
+      "subject": "courier-east#2",
+      "arm": "nb3",
+      "file": "nb3-courier-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.1082655,
+        "ms": 83284,
+        "requestId": "gen_01M9H9RNWY6WV3FW55HMP6B4J5"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 6: footprint centre 44.5 is 32 px from frame 3's 76.5, the same phase one stride earlier (limit 20% of the 123.5 px figure = 24.7 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 16.7% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.629 against the bar 0.25",
+          "value": 0.629016553067186
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.51",
+          "value": 0.5065830717991742
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-east-2.strip.png"
+    },
+    {
+      "subject": "courier-east#2",
+      "arm": "default",
+      "file": "default-courier-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029037,
+        "ms": 71009,
+        "requestId": "gen_01M9H9VSJZQT8069PER0STT4ET"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.0% of its edge pixels are closer to the matte's background #d7d7d7, #d7d6d6, #d7d7d6 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.410 against the bar 0.25",
+          "value": 0.40991253644314873
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.44",
+          "value": 0.4431073448202841
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-east-2.strip.png"
+    },
+    {
+      "subject": "courier-east#3",
+      "arm": "nb3",
+      "file": "nb3-courier-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.090438,
+        "ms": 71711,
+        "requestId": "gen_01M9H9X6YX4K5NWDNVNY8MMJ5T"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 16.3% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.655 against the bar 0.25",
+          "value": 0.6554121151936445
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.61",
+          "value": 0.6079121056198884
+        }
+      },
+      "passed": true,
+      "shown": "nb3-courier-east-3.strip.png"
+    },
+    {
+      "subject": "courier-east#3",
+      "arm": "default",
+      "file": "default-courier-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029037,
+        "ms": 55172,
+        "requestId": "gen_01M9H9ZMB9090BKVN771P95BPK"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.7% of its edge pixels are closer to the matte's background #d6d6d6 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.281 against the bar 0.25",
+          "value": 0.28103339634530555
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.25",
+          "value": 0.25050324762102927
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-east-3.strip.png"
+    },
+    {
+      "subject": "courier-west#1",
+      "arm": "nb3",
+      "file": "nb3-courier-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.100473,
+        "ms": 96024,
+        "requestId": "gen_01M9HA18KSTRPMXDP9PMG6KQKA"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 3 → frame 4: silhouette change 0.41 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 16.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.707 against the bar 0.25",
+          "value": 0.7072710103871577
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.53",
+          "value": 0.5316406312086976
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-west-1.strip.png"
+    },
+    {
+      "subject": "courier-west#1",
+      "arm": "default",
+      "file": "default-courier-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029037,
+        "ms": 57743,
+        "requestId": "gen_01M9HA47Q5C6VVDA8RAN3E4RSN"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.7% of its edge pixels are closer to the matte's background #dadada, #dadad9, #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.594 against the bar 0.25",
+          "value": 0.5935935935935936
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.22",
+          "value": 0.22409259077138952
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-west-1.strip.png"
+    },
+    {
+      "subject": "courier-west#2",
+      "arm": "nb3",
+      "file": "nb3-courier-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0875355,
+        "ms": 94205,
+        "requestId": "gen_01M9HA6F7SM3FY6Z5P1N7CW7YJ"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 4 → frame 5: silhouette change 0.41 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 15.8% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.610 against the bar 0.25",
+          "value": 0.6103359173126615
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.66",
+          "value": 0.6557481887580646
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-west-2.strip.png"
+    },
+    {
+      "subject": "courier-west#2",
+      "arm": "default",
+      "file": "default-courier-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.059907,
+        "ms": 68888,
+        "requestId": "gen_01M9HA90AEV6GA5H18YWKK2N6Z"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.6% of its edge pixels are closer to the matte's background #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.293 against the bar 0.25",
+          "value": 0.2927847346451997
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.10",
+          "value": 0.10090249931780369
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-west-2.strip.png"
+    },
+    {
+      "subject": "courier-west#3",
+      "arm": "nb3",
+      "file": "nb3-courier-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.093738,
+        "ms": 77145,
+        "requestId": "gen_01M9HAAWN45GE185ATQ6DJDBWX"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "footprint-drift: frame 5: footprint centre 62.5 is 29.5 px from frame 2's 92, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 12.8% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.590 against the bar 0.25",
+          "value": 0.5902808738296923
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.60",
+          "value": 0.5969662768613029
+        }
+      },
+      "passed": false,
+      "shown": "nb3-courier-west-3.strip.png"
+    },
+    {
+      "subject": "courier-west#3",
+      "arm": "default",
+      "file": "default-courier-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024"
+        },
+        "references": 3,
+        "costUsd": 0.029037,
+        "ms": 55603,
+        "requestId": "gen_01M9HADDGDDTJSWXGTBE1A15SD"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.9% of its edge pixels are closer to the matte's background #dad9d9, #d9d9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.268 against the bar 0.25",
+          "value": 0.26751207729468596
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.28",
+          "value": 0.28213360429729567
+        }
+      },
+      "passed": false,
+      "shown": "default-courier-west-3.strip.png"
     }
   ],
-  "headToHead": [],
+  "headToHead": [
+    {
+      "subject": "lamplighter-north#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002012
+    },
+    {
+      "subject": "lamplighter-south#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002008
+    },
+    {
+      "subject": "lamplighter-south#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002008
+    },
+    {
+      "subject": "lamplighter-south#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002008
+    },
+    {
+      "subject": "lamplighter-north#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002012
+    },
+    {
+      "subject": "lamplighter-north#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00002012
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.0000202
+    },
+    {
+      "subject": "lamplighter-west#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.0000202
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.0000202
+    },
+    {
+      "subject": "lamplighter-west#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.0000202
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "default"
+      ],
+      "winner": "tie",
+      "costUsd": 0.0000202
+    },
+    {
+      "subject": "lamplighter-east#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "default",
+        "default"
+      ],
+      "winner": "default",
+      "costUsd": 0.0000202
+    },
+    {
+      "subject": "courier-south#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001972
+    },
+    {
+      "subject": "courier-south#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001972
+    },
+    {
+      "subject": "courier-north#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001976
+    },
+    {
+      "subject": "courier-north#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001976
+    },
+    {
+      "subject": "courier-north#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001976
+    },
+    {
+      "subject": "courier-south#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00007732
+    },
+    {
+      "subject": "courier-east#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001984
+    },
+    {
+      "subject": "courier-west#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001984
+    },
+    {
+      "subject": "courier-west#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001984
+    },
+    {
+      "subject": "courier-east#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001984
+    },
+    {
+      "subject": "courier-west#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001984
+    },
+    {
+      "subject": "courier-east#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00001984
+    }
+  ],
   "notes": [
     "Rerun of 2026-12-10's first run, whose results are replaced: both arms get the prompt the shipped `sheet` route sends for a walk (`buildSheetPrompt` with the walk template's `motionLines` and the facing lines) and the same references (the turnaround as subject reference and perspective, the palette swatch). Nano Banana 3's prompt differs only in the layout line (one row of 6 cells) and the background line (transparent).",
     "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made."
