@@ -157,8 +157,8 @@ export function packageManagerOf(cwd: string): {
 
 /**
  * The builds pnpm is told to decline on every add. pnpm 12 fails every `pnpm add` in a project that
- * holds core on cbor-extract's ignored build; core declines it in its own repo and never loads it
- * (docs/decisions.md "No native CBOR", src/pure-cbor.ts).
+ * holds core 0.3.9 or older on cbor-extract's ignored build; later cores carry no such build
+ * (docs/decisions.md "No native builds in core's install").
  */
 export const CORE_DECLINED_BUILDS: readonly string[] = ["cbor-extract"];
 

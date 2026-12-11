@@ -30,7 +30,7 @@ process.on("exit", () => writeFileSync(process.env.LOADED_OUT, JSON.stringify([.
 `;
 
 /** The heavy SDKs a short command must not load. */
-const HEAVY = [/^@auth0\/cose$/u, /^ai$/u, /^@ai-sdk\//u, /^music-metadata$/u];
+const HEAVY = [/^cbor2$/u, /^ai$/u, /^@ai-sdk\//u, /^music-metadata$/u];
 const MCP_SERVER = /^@modelcontextprotocol\/server$/u;
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-startup-")));

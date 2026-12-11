@@ -6,8 +6,3 @@ minimumReleaseAgeExclude:
   - "@ai-sdk/provider-utils@5.0.81"
   - "@ai-sdk/provider@4.0.38"
   - ai@7.0.173
-
-# cbor-extract is an optional native speed-up for cbor-x (via @auth0/cose); cbor-x falls back to plain
-# JavaScript. The repository takes no native binaries, so its build script is declined, not run.
-allowBuilds:
-  cbor-extract: false

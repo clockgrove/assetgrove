@@ -1,15 +1,22 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash, createPrivateKey, generateKeyPairSync, verify } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { decode, encode } from "cbor2";
 import { ExifTool } from "exiftool-vendored";
 import jpeg from "jpeg-js";
 import { failureOutcome } from "../../src/commands/result.ts";
-import { developmentSigner, readCredentials, signCredentials } from "../../src/credentials.ts";
+import {
+  coseSign,
+  developmentSigner,
+  readCredentials,
+  signCredentials,
+} from "../../src/credentials.ts";
 import { disclose } from "../../src/disclosure.ts";
 import { DEVELOPMENT_SIGNER_WARNING, writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
@@ -309,4 +316,69 @@ test("the disclosure summary lists the development certificate's assets", async 
   assert.equal(summary.contentCredentials.signed, 1);
   assert.equal(summary.contentCredentials.development, 1);
   assert.match(summary.contentCredentials.note ?? "", /development certificate/);
+});
+
+// COSE_Sign1 bytes pinned as `@auth0/cose` 1.0.2 wrote them (#985): Ed25519 signs deterministically,
+// so its whole output is pinned; ECDSA and RSA-PSS sign randomly, so all but the signature is.
+test("COSE_Sign1 bytes are unchanged for the same key, chain and claim", async () => {
+  const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+  const claim = new TextEncoder().encode("a claim");
+  const leaf = new Uint8Array(300).fill(1);
+  const ca = new Uint8Array(200).fill(2);
+  const seed = Buffer.alloc(32, 7);
+  const ed25519 = createPrivateKey({
+    key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]),
+    format: "der",
+    type: "pkcs8",
+  });
+  for (const [chain, pinned] of [
+    [[leaf], "8bf521f53d95da2cafd2814c77e7a52e4e161f63ab8f2c711130a949d8c3068c"],
+    [[leaf, ca], "be75a3531eac5507119e914636d302467e36f9d3a1893bac8d25156b20b4dcfc"],
+  ] as const) {
+    const size = chain.reduce((n, c) => n + c.length, 0) + 4096;
+    const out = await coseSign(
+      { key: ed25519, chain: [...chain], record: { alg: "ed25519" } },
+      claim,
+      size,
+    );
+    assert.equal(out.length, size);
+    assert.equal(sha(out), pinned);
+  }
+  for (const [alg, key, signatureLength, pinned] of [
+    [
+      "es256",
+      generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey,
+      64,
+      "1d0ece2b71ab5ab74c0d6e83e8c0a6548af5d88c8df177a3f9fc838a3777875c",
+    ],
+    [
+      "es384",
+      generateKeyPairSync("ec", { namedCurve: "P-384" }).privateKey,
+      96,
+      "6e505200e662bcb852d6b010bc78c79d466681ac159b073d2e2304f0808dc16b",
+    ],
+    [
+      "ps256",
+      generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey,
+      256,
+      "e93e5d7a39c22d3226ff4c8cc2bc0fb6931645ea534a7f279d6eec9a81d1c608",
+    ],
+  ] as const) {
+    const out = await coseSign({ key, chain: [leaf, ca], record: { alg } }, claim, 4596);
+    assert.equal(out.length, 4596);
+    assert.equal(sha(out.subarray(0, out.length - signatureLength)), pinned, alg);
+    // The signature verifies over the Sig_structure of the protected header and the claim.
+    const [protectedBytes, , , signature] = (decode(out) as { contents: Uint8Array[] }).contents;
+    const toBeSigned = encode([
+      "Signature1",
+      new Uint8Array(protectedBytes!),
+      new Uint8Array(),
+      claim,
+    ]);
+    const options =
+      alg === "ps256"
+        ? { key, padding: 6, saltLength: -1 }
+        : { key, dsaEncoding: "ieee-p1363" as const };
+    assert.ok(verify(alg === "es384" ? "sha384" : "sha256", toBeSigned, options, signature!), alg);
+  }
 });

@@ -504,13 +504,16 @@ C2PA content credentials are written beside these marks ([below](#c2pa-content-c
 Hand-off signs a C2PA manifest into every PNG, JPEG and WebP it writes, and reads each back (`src/credentials.ts`; [disclosure.md](disclosure.md#content-credentials)).
 
 - **SDK: `@contentauth/c2pa-wasm`**, the Content Authenticity Initiative's WebAssembly build of c2pa-rs. The official `@contentauth/c2pa-node` downloads a native binary in `postinstall`, which CI's `--ignore-scripts` install skips.
-- **COSE: `@auth0/cose`.** The signer callback must return a whole COSE_Sign1, which `@auth0/cose` signs. Assetgrove re-encodes it with the payload detached and a `pad` header; it writes no CBOR or COSE of its own.
-- **No native CBOR.** `src/pure-cbor.ts`, imported first, sets `CBOR_NATIVE_ACCELERATION_DISABLED`, and `pnpm-workspace.yaml` declines `cbor-extract`'s build (`allowBuilds`).
+- **COSE: written here, over `cbor2`.** The signer callback must return a whole COSE_Sign1 with the payload detached and a `pad` header. `src/cose.ts` builds it with `cbor2` and `node:crypto`. No COSE library fits: `@auth0/cose` (up to 0.3.9) pulls in `cbor-extract`'s install script ([below](#no-native-builds-in-cores-install)), `cose-js` has no EdDSA, `@ldclabs/cose-ts` no RSA-PSS, and `@transmute/cose` is an unmaintained 0.x. `test/release/content-credentials.test.ts` pins the bytes `@auth0/cose` 1.0.2 wrote.
 - **A shim.** The SDK reads through the browser's `FileReaderSync`; `src/credentials.ts` supplies one over in-memory bytes.
 - **Development certificate.** `pkijs` and `asn1js` create a development CA and ECDSA P-256 signer under `<stateDir>/content-credentials/` when the settings' `contentCredentials` ([settings.md](settings.md#content-credentials)) name none. Readers report it valid but untrusted.
 - **Byte stability.** Each signature is new, so a hand-off keeps the file at its destination when it validates and names the same bytes, claim and certificate.
 - c2pa-rs has no handler for glTF, GLB or KTX2; those keep only the XMP marks.
-- **The independent reader.** No second C2PA implementation installs without a native binary. So `test/fixtures/c2pa-reader.ts` verifies with exiftool, `cbor2` and `node:crypto`: the signature, the chain, the assertion hashes and the data hash.
+- **The independent reader.** No second C2PA implementation installs without a native binary. So `test/fixtures/c2pa-reader.ts` verifies with exiftool, `cbor2` and `node:crypto`: the signature, the chain, the assertion hashes and the data hash. It shares `cbor2` with `src/cose.ts`, whose bytes are pinned separately.
+
+## No native builds in core's install
+
+pnpm 11 and later exit 1 on a build script no one approved, and a consumer's pnpm never reads core's own `allowBuilds`. So no package in core's production dependency tree may have a `preinstall`, `install` or `postinstall` script, or a `binding.gyp`. A dependency that needs a native build, even an optional one, is a dependency core does not take. `test/package.test.ts` installs the packed tarball with pnpm into a fresh project with an empty lockfile. It expects exit 0, no ignored-build notice and no build script in the installed tree. Packs' own native builds are theirs to declare (`allowBuilds`, #969). `extensions add` still declines `cbor-extract` under pnpm for projects that hold core 0.3.9 or older.
 
 ## The Web Annotation subset is validated by zod
 
