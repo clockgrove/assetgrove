@@ -15,6 +15,7 @@ import { alphaThreshold } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
 import type { Point, TargetProfile } from "../types.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
+import { regionFields } from "../image/region.ts";
 
 /** The file's pixels, by the decoder its own signature names. */
 async function decodeStill(bytes: Uint8Array, mediaType: string, name: string): Promise<Raster> {
@@ -72,7 +73,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
         name,
         sha256: input.region?.sha256 ?? sha256(bytes),
         mediaType: input.region?.mediaType ?? mediaType,
-        ...(input.region && { region: input.region.selector }),
+        ...regionFields(input.region),
       },
       steps: [metadataStep(input.digitalSourceType, [pixelHash(image)])],
     },

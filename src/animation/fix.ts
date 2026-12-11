@@ -32,12 +32,20 @@ import type {
 import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
 import { DEFAULT_THRESHOLDS } from "./templates.ts";
+import { regionFields } from "../image/region.ts";
 
 export const DEFAULT_FIX_CAP_USD = 2;
 
 export type FixSource =
   | { neighbour: number }
-  | { keyPose: { path: string; sha256: string; region?: string } };
+  | {
+      keyPose: {
+        path: string;
+        sha256: string;
+        region?: string;
+        mask?: { path: string; sha256: string };
+      };
+    };
 
 /** One recorded fix of one frame. */
 export interface FrameFix {
@@ -576,9 +584,7 @@ export async function fixFrame(
           keyPose: {
             path: (first as LoadedReference).path,
             sha256: (first as LoadedReference).region?.sha256 ?? (first as LoadedReference).sha256,
-            ...((first as LoadedReference).region && {
-              region: (first as LoadedReference).region?.selector as string,
-            }),
+            ...regionFields((first as LoadedReference).region),
           },
         };
   const at = now().toISOString();

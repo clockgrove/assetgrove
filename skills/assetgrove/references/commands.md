@@ -1,12 +1,12 @@
 # Assetgrove commands
 
-One section per command: its usage, what it does, and the MCP tool that serves it with that tool's arguments. `assetgrove <command> --help` prints the full rules. Every command takes `--help`; every command except `mcp` takes `--json`.
+One section per command: usage, behaviour, and its MCP tool and arguments. `assetgrove <command> --help` prints the full rules. Every command takes `--help`; every command except `mcp` takes `--json`.
 
 ## How paid commands run
 
 A paid command (one `estimate` takes) runs in two steps.
 
-- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends nothing, adds no ledger entry and writes nothing. Its only provider call is an ElevenLabs route's account read, which needs that key. `estimate` returns the same document.
+- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs route's account read, which needs that key. `estimate` returns the same document.
 - **Real run.** A person confirms the spend. Any of these answers: headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` with `error.confirmation` and `assetgrove confirm <hex>`.
 - The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A lock a live process holds exits 2 `run_in_progress`.
 - Repeating a finished request returns its run with `reused: true` and no provider call. Repeating an interrupted one pays only for the calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
@@ -17,7 +17,7 @@ A paid command (one `estimate` takes) runs in two steps.
 
 ## Image regions
 
-`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels) or `<file>#xywh=percent:<x>,<y>,<w>,<h>`. Only that box is used; records name the file's sha256 and region. A bad box exits 2 `invalid_input`. A file existing exactly as written is read whole.
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256). A bad box or mask exits 2 `invalid_input`. A file existing as written is read whole.
 
 ## Setup
 
@@ -647,7 +647,7 @@ MCP tool: `library_drift`, arguments `target`, `profile`, `bible`.
 library judge-stale [--target <dir>] [--profile <profile.json>] [--bible <bible>] [--asset <id>]... [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/`, where `library drift` reads them. An asset with no local thumbnail stays unjudged (`noThumbnail`). A bible with no version exits 2. A finished request runs again, its journal answering every call it holds, so a lost cache refills for free.
+For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset with no local thumbnail stays unjudged (`noThumbnail`). A bible with no version exits 2. Rerunning a finished request replays its journal, so a lost cache refills free.
 
 MCP tool: `library_judge_stale`, arguments `target`, `profile`, `bible`, `asset`, `cap`, `workItem`, `runs`, `round`.
 
@@ -775,7 +775,7 @@ MCP tool: `atlas_check`, arguments `target`, `profile`.
 disclosure [<root>] [--selected <media-path>]... [--out <file>] [--json]
 ```
 
-Reads the cards under `<root>` (default the current directory) and their provenance. Reports assets by kind and source type, models, providers and provider terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. Repeat `--selected` with paths relative to the library root to report on a release's files only. `--out` writes the summary as Markdown inside the current directory. It makes no claim of legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
+Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and provider terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. Repeat `--selected` (paths from the library root) to report on a release's files only. `--out` writes the summary as Markdown inside the current directory. It makes no claim of legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
 
 MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media paths).
 
@@ -825,7 +825,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`. The provider scri
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs the provider had not reported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Every paid command then exits 3 `spend_hold` until the hold's id is in `spend.acknowledgedHolds`. A lookup unanswered past `reconcile.pendingMaxAgeHours` is resolved as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Every paid command then exits 3 `spend_hold` until the hold's id is in `spend.acknowledgedHolds`. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
 

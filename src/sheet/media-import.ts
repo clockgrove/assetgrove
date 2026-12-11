@@ -28,6 +28,7 @@ import type {
   StyleBible,
   TargetProfile,
 } from "../types.ts";
+import { regionFields } from "../image/region.ts";
 
 export interface MediaImportOptions {
   spec: AssetSpec;
@@ -166,7 +167,7 @@ export async function importMedia(
       sha256: options.sheetRegion?.sha256 ?? sheetSha,
       mediaType: options.sheetRegion?.mediaType ?? mediaType,
       tool: options.tool,
-      ...(options.sheetRegion && { region: options.sheetRegion.selector }),
+      ...regionFields(options.sheetRegion),
     },
   };
   const candidate: StagedCandidate = {

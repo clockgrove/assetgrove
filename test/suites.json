@@ -298,6 +298,7 @@
   { "file": "test/release/stability-adapter.test.ts", "suite": "release" },
   { "file": "test/release/stage-cutout.test.ts", "suite": "release" },
   { "file": "test/release/render-sprite.test.ts", "suite": "release" },
+  { "file": "test/release/source-mask.test.ts", "suite": "release" },
   { "file": "test/release/source-region.test.ts", "suite": "release" },
   { "file": "test/release/stage-source-sound.test.ts", "suite": "release" },
   { "file": "test/release/stage-source-still.test.ts", "suite": "release" },
