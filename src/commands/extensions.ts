@@ -5,7 +5,31 @@ import { progressLine, setupContext, throttledProgress } from "../extension/setu
 import type { DownloadProgress, SetupRecord } from "../extension/setup.ts";
 import { calling, searchSettings } from "./search.ts";
 import { defineCommand } from "./types.ts";
-import type { RunContext } from "./types.ts";
+import type { Outcome, RunContext } from "./types.ts";
+import { EXIT } from "../errors.ts";
+import {
+  NPM_REGISTRY,
+  chooseVersion,
+  installCommand,
+  installPack,
+  installedVersion,
+  packageManagerOf,
+  packageOf,
+  runPackageManager,
+} from "../extensions/add.ts";
+import type { CommandRunner } from "../extensions/add.ts";
+import { loadExtensions, packDownloads } from "../extensions/registry.ts";
+import { downloadsOn } from "../extension/setup.ts";
+import { checkChange, resolvePacks } from "../settings-write.ts";
+import { loadSettings } from "../settings.ts";
+import { classify } from "./result.ts";
+import {
+  proposeSettingsChange,
+  proposedChange,
+  settingsChangeCommand,
+  settingsConfirmation,
+} from "./settings.ts";
+import type { SettingsChangeArgs } from "./settings.ts";
 
 /** What a pack's setup did: each file it has in place, their bytes, and what the pack returned. */
 export interface SetupRun {
@@ -139,4 +163,212 @@ that declares no setup exits 2. Free; writes only under the state directory.`,
     };
     return { exitCode: 0, fields, human: JSON.stringify(fields, null, 2) };
   },
+});
+
+/** What `extensions add` reaches outside the process; tests give their own. */
+export interface AddDeps {
+  fetch: typeof fetch;
+  run: CommandRunner;
+}
+
+interface AddArgs extends SettingsChangeArgs {
+  name: string;
+}
+
+type StepOutcome = "done" | "skipped" | "waiting" | "declined" | "failed";
+interface Step {
+  step: "install" | "settings" | "setup";
+  outcome: StepOutcome;
+  reason?: string;
+}
+
+/**
+ * `extensions add <name>`: the newest published version this core loads, installed with the
+ * project's package manager, one settings change listing it (with the cap, limit, hold and blob
+ * options folded in) and, once a person accepts it, the pack's setup. Every refusal of the name,
+ * the version or the options is before anything is installed.
+ */
+export async function addExtension(
+  args: AddArgs,
+  ctx: RunContext,
+  deps: AddDeps = { fetch, run: runPackageManager },
+): Promise<Outcome> {
+  const cwd = process.cwd();
+  const pkg = packageOf(args.name);
+  const chosen = await chooseVersion(args.name, pkg, deps.fetch);
+  // The options are checked with the pack in the change before anything is installed.
+  checkChange(proposedChange(args, [{ package: pkg, version: chosen.version }]), ctx.settings);
+  const pm = packageManagerOf(cwd);
+  const command = installCommand(pm.name, pkg, chosen.version);
+  const steps: Step[] = [];
+  const present = installedVersion(pkg, pm.dir);
+  if (present === chosen.version)
+    steps.push({
+      step: "install",
+      outcome: "skipped",
+      reason: `${pkg}@${present} is already installed`,
+    });
+  else {
+    await installPack(command, pm.dir, deps.run);
+    steps.push({ step: "install", outcome: "done" });
+  }
+  const packs = resolvePacks([pkg], cwd);
+  const proposal = await proposeSettingsChange(args, packs, ctx);
+  const settings = {
+    path: ctx.settings.path,
+    written:
+      proposal.state === "written" || proposal.state === "unchanged" ? proposal.result.written : [],
+    confirmation:
+      proposal.state === "pending"
+        ? { id: proposal.request.id, command: `assetgrove confirm ${proposal.request.id}` }
+        : null,
+  };
+  const base = {
+    package: pkg,
+    version: chosen.version,
+    api: chosen.api,
+    packageManager: pm.name,
+    lockfile: pm.lockfile,
+    installed: steps[0]?.outcome === "done",
+    installCommand: command,
+    settings,
+  };
+  const declared = downloadsOn(packDownloads(pkg, cwd)).totalBytes;
+  if (
+    proposal.state === "headless" ||
+    proposal.state === "declined" ||
+    proposal.state === "pending"
+  ) {
+    const why = {
+      headless:
+        "headless settings cannot change the developer settings; a person runs extensions add with attended settings",
+      declined: `the settings change ${proposal.request.id} was declined`,
+      pending: `the settings change waits on a person: run assetgrove confirm ${proposal.request.id}`,
+    }[proposal.state];
+    steps.push({
+      step: "settings",
+      outcome: proposal.state === "pending" ? "waiting" : "declined",
+      reason: why,
+    });
+    steps.push({
+      step: "setup",
+      outcome: "skipped",
+      reason: `${pkg} is installed but not listed in the developer settings, so it does not load; once it is listed, run assetgrove extensions setup ${args.name}`,
+    });
+    const fields = { ...base, setup: [], totalBytes: declared, steps };
+    const code = proposal.state === "declined" ? "confirmation_declined" : "confirmation_required";
+    const message = `${pkg}@${chosen.version} is installed and not listed: ${why}`;
+    return {
+      exitCode: EXIT[code],
+      fields,
+      human: humanAdd(fields),
+      error: {
+        code,
+        message,
+        ...(proposal.state === "pending" && {
+          confirmation: settingsConfirmation(proposal.request),
+        }),
+      },
+    };
+  }
+  steps.push(
+    proposal.state === "written"
+      ? { step: "settings", outcome: "done" }
+      : { step: "settings", outcome: "skipped", reason: `extensions already lists ${pkg}` },
+  );
+  try {
+    // The pack loads only as every pack does: from the developer settings, read again now.
+    const fresh = loadSettings({ ...(ctx.env && { env: ctx.env }) });
+    const registry = await loadExtensions(fresh, cwd, ctx.log);
+    const loaded = registry.loaded.find((e) => e.package === pkg);
+    if (loaded === undefined || loaded.setup !== true) {
+      steps.push({
+        step: "setup",
+        outcome: "skipped",
+        reason:
+          loaded === undefined
+            ? `${pkg} is not listed, so it did not load`
+            : `${pkg} declares no setup`,
+      });
+      const fields = { ...base, setup: [], totalBytes: 0, steps };
+      return { exitCode: 0, fields, human: humanAdd(fields) };
+    }
+    const run = await runPackSetup(loaded.name, registry, { ...ctx, settings: fresh });
+    steps.push({ step: "setup", outcome: "done" });
+    const fields = { ...base, setup: run.setup, totalBytes: run.totalBytes, steps };
+    return { exitCode: 0, fields, human: humanAdd(fields) };
+  } catch (error) {
+    const failure = classify(error);
+    steps.push({ step: "setup", outcome: "failed", reason: failure.message });
+    const fields = { ...base, setup: [], totalBytes: declared, steps };
+    return { exitCode: EXIT[failure.code], fields, human: humanAdd(fields), error: failure };
+  }
+}
+
+function humanAdd(fields: {
+  package: string;
+  version: string;
+  packageManager: string;
+  totalBytes: number;
+  settings: { path: string; confirmation: { command: string } | null };
+  steps: Step[];
+}): string {
+  return [
+    `${fields.package}@${fields.version} (${fields.packageManager})`,
+    ...fields.steps.map(
+      (s) => `  ${s.step}: ${s.outcome}${s.reason !== undefined ? `: ${s.reason}` : ""}`,
+    ),
+    `  settings: ${fields.settings.path}`,
+    ...(fields.settings.confirmation !== null
+      ? [`  confirm: ${fields.settings.confirmation.command}`]
+      : []),
+    `  setup downloads: ${fields.totalBytes} bytes`,
+  ].join("\n");
+}
+
+const changeProperties = Object.fromEntries(
+  Object.entries(settingsChangeCommand.input.properties).filter(
+    ([key]) => key !== "extension" && key !== "extensions",
+  ),
+);
+
+export const extensionsAddCommand = defineCommand<AddArgs>({
+  name: "extensions add",
+  tool: "extensions_add",
+  summary:
+    "install an extension pack at the version core loads, list it in the settings with one confirmation, and run its setup",
+  details: `Switches on the pack <name> in one step. <name> is an extension name (search is
+@clockgrove/assetgrove-search) or a package name. The newest published version whose declared api
+and peer range this Assetgrove loads is read from ${NPM_REGISTRY}; an unknown name or no matching
+version exits 2 naming it before anything is installed. The project's package manager, named by
+the nearest lockfile (pnpm-lock.yaml, package-lock.json, yarn.lock, bun.lock; npm without one),
+adds it as a dev dependency; one already installed at that version is not installed again. Then
+one settings change lists it, with the caps, provider limit, holds and blobs the options give
+(as settings change takes them), so a person confirms all of it in one form. Once that is
+accepted, the pack loads from the settings and its setup runs (progress as extensions setup
+reports it). A declined, headless or pending confirmation exits 8 and leaves the package installed
+and unlisted; confirmation then names the id and the confirm command. The result:
+{package, version, api, packageManager, lockfile, installed, installCommand, settings: {path,
+written, confirmation}, setup: [{file, bytes, sha256, path, seconds}], totalBytes, steps}; each
+step (install, settings, setup) says done, skipped, waiting, declined or failed, and why when it
+did not run. totalBytes is what setup downloaded, or what the pack declares it will. A failed
+install exits 4. Free; writes the project's dependencies, the settings once confirmed and the
+state directory.`,
+  input: {
+    type: "object",
+    properties: {
+      name: {
+        type: "string",
+        description: "the pack's extension name, such as search, or its package name",
+        placeholder: "<name>",
+      },
+      ...changeProperties,
+    },
+    required: ["name"],
+    additionalProperties: false,
+  },
+  positionals: [{ name: "name" }],
+  effect: { readOnly: false, spends: "never", writes: "settings" },
+  confirm: "settings",
+  run: (args, ctx) => addExtension(args, ctx),
 });

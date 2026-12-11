@@ -153,6 +153,7 @@
   { "file": "test/release/exact-duplicates.test.ts", "suite": "release" },
   { "file": "test/release/extension-http.test.ts", "suite": "release" },
   { "file": "test/release/extension-setup.test.ts", "suite": "release" },
+  { "file": "test/release/extensions-add.test.ts", "suite": "release" },
   { "file": "test/release/extension-tools.test.ts", "suite": "release" },
   { "file": "test/release/extension-version.test.ts", "suite": "release" },
   { "file": "test/release/frame-traits.test.ts", "suite": "release" },

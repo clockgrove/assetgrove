@@ -12,7 +12,7 @@ import { doctorCommand } from "./doctor.ts";
 import { storageFetchCommand, storagePushCommand, storageSetCommand } from "./storage.ts";
 import { disclosureCommand } from "./disclosure.ts";
 import { estimateCommand } from "./estimate.ts";
-import { extensionsCommand, extensionsSetupCommand } from "./extensions.ts";
+import { extensionsAddCommand, extensionsCommand, extensionsSetupCommand } from "./extensions.ts";
 import { fixFrameCommand } from "./fix-frame.ts";
 import { fillFacingsCommand } from "./fill-facings.ts";
 import { generateSheetCommand } from "./generate-sheet.ts";
@@ -115,6 +115,7 @@ export const commands: readonly CommandSpec[] = [
   settingsChangeCommand,
   extensionsCommand,
   extensionsSetupCommand,
+  extensionsAddCommand,
   doctorCommand,
   atlasCheckCommand,
   storageSetCommand,

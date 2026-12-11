@@ -1342,11 +1342,18 @@ export default {
   },
 ];
 
-// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded, and
-// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts.
+// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded,
+// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts,
+// and extensions_add, which reads a package registry, in test/release/extensions-add.test.ts.
 const compared = new Set(
   commands
-    .filter((c) => c.tool !== null && c.requires !== "search" && c.tool !== "extensions_setup")
+    .filter(
+      (c) =>
+        c.tool !== null &&
+        c.requires !== "search" &&
+        c.tool !== "extensions_setup" &&
+        c.tool !== "extensions_add",
+    )
     .map((c) => c.tool as string),
 );
 // One server per scripted provider; the shared one serves every row that names none.
