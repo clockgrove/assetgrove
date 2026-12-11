@@ -3,6 +3,7 @@
   "title": "Same character, new poses",
   "ask": "the locked character (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) in the asked new pose or expression, unmistakably the same character, whole, as a game asset",
   "checks": {
+    "output-settings": "#915's comparison of the asked output settings with what the provider reported and what came back (size or ratio and tier, quality, background, format); a candidate whose output does not match what was asked fails",
     "identity": "the identity score against the character's lock (`scoreIdentity`, score question, threshold 0.68), on perplexity/pplx-decider-v1.2",
     "pose": "a Boolean decision on perplexity/pplx-decider-v1.2: the candidate shows the asked pose or expression, as one figure with nothing added, passing at 0.5"
   },
@@ -37,18 +38,35 @@
         "references": 14,
         "costUsd": 0.066315,
         "ms": 36742,
-        "requestId": "gen_01M9H8W1J841VG5ADBGBB3AXQJ"
+        "requestId": "gen_01M9H8W1J841VG5ADBGBB3AXQJ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9748611126024072
+          "value": 0.9679516059700414
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9978181723544685
+          "value": 0.9985091601019066
         }
       },
       "passed": true
@@ -71,18 +89,35 @@
         "references": 14,
         "costUsd": 0.0659685,
         "ms": 125367,
-        "requestId": "gen_01M9H8ZSZCWG9AKRFAVNQ0DVB1"
+        "requestId": "gen_01M9H8ZSZCWG9AKRFAVNQ0DVB1",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.93 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9324461205812384
+          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9461976636115681
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9987425792205494
+          "value": 0.9985832398044963
         }
       },
       "passed": true
@@ -105,18 +140,35 @@
         "references": 14,
         "costUsd": 0.0664815,
         "ms": 41662,
-        "requestId": "gen_01M9H914XT8GRSM82R9KNZ5KXR"
+        "requestId": "gen_01M9H914XT8GRSM82R9KNZ5KXR",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9614485711335847
+          "value": 0.9556836246374729
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.96",
-          "value": 0.9587903252467198
+          "detail": "probability the asked pose is shown 0.97",
+          "value": 0.9673001656259342
         }
       },
       "passed": true
@@ -139,18 +191,35 @@
         "references": 14,
         "costUsd": 0.073179,
         "ms": 100040,
-        "requestId": "gen_01M9H941Z5ZAQSH163ZD6480WJ"
+        "requestId": "gen_01M9H941Z5ZAQSH163ZD6480WJ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9618259427866414
+          "value": 0.9587884530520607
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 0.97",
-          "value": 0.9702449586415898
+          "value": 0.970042717901163
         }
       },
       "passed": true
@@ -173,18 +242,35 @@
         "references": 14,
         "costUsd": 0.0637365,
         "ms": 41942,
-        "requestId": "gen_01M9H95EHPNKXVSTB8M00CMT1V"
+        "requestId": "gen_01M9H95EHPNKXVSTB8M00CMT1V",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9622829907509893
+          "value": 0.9631550209959446
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 0.98",
-          "value": 0.9809503835723727
+          "value": 0.9827406905970755
         }
       },
       "passed": true
@@ -207,18 +293,35 @@
         "references": 14,
         "costUsd": 0.0629001,
         "ms": 72428,
-        "requestId": "gen_01M9H97BVF184VXZQCNGKJ3EGC"
+        "requestId": "gen_01M9H97BVF184VXZQCNGKJ3EGC",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.86 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
-          "value": 0.8632830090917043
+          "value": 0.8636096662296222
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 0.97",
-          "value": 0.9670974994012372
+          "value": 0.969646739625323
         }
       },
       "passed": true
@@ -241,18 +344,35 @@
         "references": 14,
         "costUsd": 0.0714615,
         "ms": 57766,
-        "requestId": "gen_01M9H9976Z5BZNYZV9ERM2DR42"
+        "requestId": "gen_01M9H9976Z5BZNYZV9ERM2DR42",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9601306436552671
+          "value": 0.960174287829424
         },
         "pose": {
           "passed": false,
-          "detail": "probability the asked pose is shown 0.14",
-          "value": 0.13534029833438352
+          "detail": "probability the asked pose is shown 0.12",
+          "value": 0.11534320298205296
         }
       },
       "passed": false
@@ -275,18 +395,35 @@
         "references": 14,
         "costUsd": 0.0688395,
         "ms": 69093,
-        "requestId": "gen_01M9H9BBJRY1VC0EM63QJF1DVE"
+        "requestId": "gen_01M9H9BBJRY1VC0EM63QJF1DVE",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9734454455867941
+          "value": 0.9700556819236197
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9964326755078943
+          "detail": "probability the asked pose is shown 0.99",
+          "value": 0.9946343046849123
         }
       },
       "passed": true
@@ -309,18 +446,35 @@
         "references": 14,
         "costUsd": 0.0478311,
         "ms": 41835,
-        "requestId": "gen_01M9H9CX19FJJ9Z1WRBK97116J"
+        "requestId": "gen_01M9H9CX19FJJ9Z1WRBK97116J",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9654204353024178
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9616681569052242
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.98",
-          "value": 0.9840901818975354
+          "detail": "probability the asked pose is shown 0.99",
+          "value": 0.9898672020293087
         }
       },
       "passed": true
@@ -343,18 +497,35 @@
         "references": 14,
         "costUsd": 0.0701025,
         "ms": 67589,
-        "requestId": "gen_01M9H9EPNWJD8C4V2J0PX9CDY0"
+        "requestId": "gen_01M9H9EPNWJD8C4V2J0PX9CDY0",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9580356056970628
+          "value": 0.9577789819332333
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.92",
-          "value": 0.9197612746987962
+          "detail": "probability the asked pose is shown 0.89",
+          "value": 0.8859963888277221
         }
       },
       "passed": true
@@ -377,18 +548,35 @@
         "references": 14,
         "costUsd": 0.066939,
         "ms": 39496,
-        "requestId": "gen_01M9H9G4JMCS2PSWE868757S7S"
+        "requestId": "gen_01M9H9G4JMCS2PSWE868757S7S",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.966050158816741
+          "value": 0.96539592863606
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9955252944395366
+          "detail": "probability the asked pose is shown 0.99",
+          "value": 0.9943238248293644
         }
       },
       "passed": true
@@ -411,18 +599,35 @@
         "references": 14,
         "costUsd": 0.0498321,
         "ms": 66062,
-        "requestId": "gen_01M9H9J2XTZT5CR6GJV76J8B6Y"
+        "requestId": "gen_01M9H9J2XTZT5CR6GJV76J8B6Y",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png (compared after the call, from the file)"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9544904230030011
+          "value": 0.953158436420469
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 0.99",
-          "value": 0.9884436264090665
+          "value": 0.9912820988857679
         }
       },
       "passed": true
@@ -435,23 +640,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033752,
-        "ms": 42656,
-        "requestId": "gen_01M9H9KEH8TZYT29J7K2X44G0Z"
+        "costUsd": 0.238592,
+        "ms": 111866,
+        "requestId": "gen_01M9K8NPTGQXYBXK7WNW2H21AH",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9745408668334785
+          "value": 0.9692120285878867
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9980479306694956
+          "value": 0.9980757697856663
         }
       },
       "passed": true
@@ -464,23 +699,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033747,
-        "ms": 85157,
-        "requestId": "gen_01M9H9P015A7HK9KYZ4QPTBPCD"
+        "costUsd": 0.238587,
+        "ms": 94732,
+        "requestId": "gen_01M9K8RMDNSKRWF9WW8706P0QB",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9506658265281289
+          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9626943931124091
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9982061995198613
+          "value": 0.9984280819385422
         }
       },
       "passed": true
@@ -493,23 +758,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033732,
-        "ms": 51408,
-        "requestId": "gen_01M9H9QKAHMMJWFYNECNJHNA08"
+        "costUsd": 0.238572,
+        "ms": 99819,
+        "requestId": "gen_01M9K8VGZ44V3GMFKD9650Y84A",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9706508830653481
+          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9506536351055979
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.95",
-          "value": 0.9528430611448645
+          "detail": "probability the asked pose is shown 0.98",
+          "value": 0.98368903180981
         }
       },
       "passed": true
@@ -522,26 +817,56 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033757,
-        "ms": 81300,
-        "requestId": "gen_01M9H9T4KZ6PY3EG18480DB684"
+        "costUsd": 0.238597,
+        "ms": 101738,
+        "requestId": "gen_01M9K8YJGEQ095GY2QM612JY7F",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9586240694165445
+          "value": 0.958306768613942
         },
         "pose": {
-          "passed": true,
-          "detail": "probability the asked pose is shown 0.74",
-          "value": 0.7432773916922525
+          "passed": false,
+          "detail": "probability the asked pose is shown 0.43",
+          "value": 0.42589481549528385
         }
       },
-      "passed": true
+      "passed": false
     },
     {
       "subject": "pose-5",
@@ -551,23 +876,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033737,
-        "ms": 72794,
-        "requestId": "gen_01M9H9WA3R11RH4V0R4XYA00E5"
+        "costUsd": 0.238577,
+        "ms": 97422,
+        "requestId": "gen_01M9K91NT8SKQWDCZBGK6HT6RC",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9715463771706326
+          "value": 0.9682095991438977
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.99",
-          "value": 0.9850931812126755
+          "detail": "probability the asked pose is shown 1.00",
+          "value": 0.9956867990186914
         }
       },
       "passed": true
@@ -580,23 +935,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033772,
-        "ms": 71807,
-        "requestId": "gen_01M9H9YG203J7GTSQZB2G1MY0R"
+        "costUsd": 0.238612,
+        "ms": 100497,
+        "requestId": "gen_01M9K94MZCTGQFACT3A9C357TB",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9569684709346702
+          "detail": "score 0.91 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9143952438231762
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 0.98",
-          "value": 0.9772267560904178
+          "value": 0.9833354916088597
         }
       },
       "passed": true
@@ -609,23 +994,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033737,
-        "ms": 54975,
-        "requestId": "gen_01M9HA05Y0XYP1ZMJSTSMGYET1"
+        "costUsd": 0.238577,
+        "ms": 94097,
+        "requestId": "gen_01M9K97Q3J9W5478H4011C1YQA",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9711824395455241
+          "value": 0.9669357280204819
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.86",
-          "value": 0.8551405903206161
+          "detail": "probability the asked pose is shown 0.83",
+          "value": 0.8341331483794475
         }
       },
       "passed": true
@@ -638,23 +1053,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033742,
-        "ms": 95358,
-        "requestId": "gen_01M9HA33P4925V6RDK1QVHXB04"
+        "costUsd": 0.238582,
+        "ms": 96407,
+        "requestId": "gen_01M9K9AJZ4YS614CB82P4HA9BV",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9732641591256036
+          "value": 0.9662357981047323
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 1.00",
-          "value": 0.995635805307429
+          "value": 0.9967188218475643
         }
       },
       "passed": true
@@ -667,23 +1112,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033767,
-        "ms": 59695,
-        "requestId": "gen_01M9HA4Y2M8M6P572NT73CXWB6"
+        "costUsd": 0.238607,
+        "ms": 97215,
+        "requestId": "gen_01M9K9DH6Q0843SX4RZHZ0AKHE",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9699771357169238
+          "value": 0.9660539494374787
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 1.00",
-          "value": 0.9956990583412656
+          "detail": "probability the asked pose is shown 0.99",
+          "value": 0.9945918330510345
         }
       },
       "passed": true
@@ -696,23 +1171,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033752,
-        "ms": 94448,
-        "requestId": "gen_01M9HA7S0H6YNPMXCTGKR7WNPQ"
+        "costUsd": 0.238592,
+        "ms": 94895,
+        "requestId": "gen_01M9K9GG25W926QPZ94T4J2P84",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9693139133303033
+          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9544187725428751
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.92",
-          "value": 0.9230041318049439
+          "detail": "probability the asked pose is shown 0.96",
+          "value": 0.9593147520289136
         }
       },
       "passed": true
@@ -725,23 +1230,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.033762,
-        "ms": 66078,
-        "requestId": "gen_01M9HA9VAH2H2EG0M0ZQGA7J3T"
+        "costUsd": 0.238602,
+        "ms": 94815,
+        "requestId": "gen_01M9K9KCT0S5JHFN2XZPKXY31F",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
           "detail": "score 0.97 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9686376619904307
+          "value": 0.9656299183515853
         },
         "pose": {
           "passed": true,
-          "detail": "probability the asked pose is shown 0.98",
-          "value": 0.9751461165530648
+          "detail": "probability the asked pose is shown 0.99",
+          "value": 0.9899813465437618
         }
       },
       "passed": true
@@ -754,23 +1289,53 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 14,
-        "costUsd": 0.041062,
-        "ms": 81671,
-        "requestId": "gen_01M9HAC6P1MW7W8RAX0FP9RK7B"
+        "costUsd": 0.238612,
+        "ms": 96681,
+        "requestId": "gen_01M9K9P9BQ521M7ADD6524HKD3",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
         "identity": {
           "passed": true,
-          "detail": "score 0.96 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
-          "value": 0.9646725177369855
+          "detail": "score 0.95 against 0.68 (the same character: every signature feature, the proportions and the colours match the identity record)",
+          "value": 0.9488033312372857
         },
         "pose": {
           "passed": true,
           "detail": "probability the asked pose is shown 0.98",
-          "value": 0.9800091316072174
+          "value": 0.9822559650047575
         }
       },
       "passed": true
@@ -778,100 +1343,172 @@
   ],
   "headToHead": [
     {
-      "subject": "pose-2",
-      "arms": ["nb3", "default"],
-      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) sitting on a wooden crate: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "nb3"],
-      "winner": "tie",
-      "costUsd": 0.00013536
-    },
-    {
-      "subject": "pose-4",
-      "arms": ["nb3", "default"],
-      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) jumping with both feet off the ground: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00013544
-    },
-    {
       "subject": "pose-1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) waving hello with the free hand: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "nb3"],
+      "orders": [
+        "default",
+        "nb3"
+      ],
       "winner": "tie",
-      "costUsd": 0.0001354
-    },
-    {
-      "subject": "pose-3",
-      "arms": ["nb3", "default"],
-      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) running fast: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00013524
-    },
-    {
-      "subject": "pose-5",
-      "arms": ["nb3", "default"],
-      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) crouching low: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00013532
+      "costUsd": 0.00014296
     },
     {
       "subject": "pose-6",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) lighting a street lamp with the lantern pole raised high: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.00013556
+      "costUsd": 0.00014312
     },
     {
-      "subject": "pose-12",
-      "arms": ["nb3", "default"],
-      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) an angry expression, frowning with clenched fist: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "subject": "pose-2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) sitting on a wooden crate: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.00013556
+      "costUsd": 0.00014292
+    },
+    {
+      "subject": "pose-4",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) jumping with both feet off the ground: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.000143
+    },
+    {
+      "subject": "pose-3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) running fast: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.0001428
+    },
+    {
+      "subject": "pose-5",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) crouching low: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00014288
     },
     {
       "subject": "pose-8",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) pointing into the distance: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.00013532
+      "costUsd": 0.00014288
     },
     {
       "subject": "pose-7",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) bowing politely: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.00013528
+      "costUsd": 0.00014284
     },
     {
       "subject": "pose-10",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) laughing with the head tilted back: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.0001354
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00014296
+    },
+    {
+      "subject": "pose-12",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) an angry expression, frowning with clenched fist: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
+      "winner": "nb3",
+      "costUsd": 0.00014312
     },
     {
       "subject": "pose-11",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) yawning sleepily, eyes half closed: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
-      "costUsd": 0.00013548
+      "costUsd": 0.00014304
     },
     {
       "subject": "pose-9",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) a surprised expression, eyes wide and mouth open: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
-      "costUsd": 0.00013552
+      "costUsd": 0.00014308
     }
   ],
   "notes": [
