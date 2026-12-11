@@ -463,14 +463,22 @@ async function identityWorld(): Promise<{ dir: string; bible: string }> {
   return { dir, bible };
 }
 
-/** An identity provider whose every answer is the same, so a long-lived server answers as a fresh CLI. */
+/**
+ * An identity provider whose every answer is the same, so a long-lived server answers as a fresh
+ * CLI. A decision's request ID names its candidate image, not the call's place in the order the
+ * concurrently scored cases happen to call in.
+ */
 const identityScript = () =>
   moduleScript(
     "identity-provider.mjs",
-    `export default {
+    `import { createHash } from "node:crypto";
+export default {
   image() { throw new Error("no image generation"); },
   vision() { return { text: '{"consistent": true, "conflicts": []}', costUsd: 0.0001 }; },
-  decide() { return { answer: { type: "score", score: 4 }, confidence: 0.62, costUsd: 0.00003 }; },
+  decide(request) {
+    const candidate = createHash("sha256").update(request.images[0].bytes).digest("hex");
+    return { requestId: "identity-" + candidate.slice(0, 16), answer: { type: "score", score: 4 }, confidence: 0.62, costUsd: 0.00003 };
+  },
 };`,
   );
 
@@ -1056,9 +1064,11 @@ export default {
     script: identityScript,
     prepare: async () => {
       const { dir, bible } = await identityWorld();
+      // Distinct images, so each case's decision carries its own request ID (identityScript).
+      await writeFile(join(dir, "other.png"), encodePng(createRaster(24, 25)));
       const cases = [
         { image: "sheet.png", subject: "bram", same: true, qa: true },
-        { image: "sheet.png", subject: "bram", same: true, qa: false },
+        { image: "other.png", subject: "bram", same: true, qa: false },
       ];
       await writeFile(join(dir, "cases.json"), JSON.stringify(cases));
       return { bible, cases: join(dir, "cases.json"), log: join(dir, "eval.jsonl") };

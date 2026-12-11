@@ -9,7 +9,9 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import { forDecision } from "../../src/identity.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { loadReference, sha256 } from "../../src/request.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import {
   shelterSpec,
@@ -78,12 +80,40 @@ async function fixture() {
   return { root, bible };
 }
 
+/**
+ * The scripted model's answers: `scores` is either the score levels in call order (one call, or
+ * equal scores) or `candidateScores`' JSON, by candidate image.
+ */
 const env = (scores: string, vision = '{"consistent": true, "conflicts": []}') => ({
   ...process.env,
   AI_GATEWAY_API_KEY: "",
-  IDENTITY_TEST_SCORES: scores,
+  IDENTITY_TEST_SCORES: scores.startsWith("{") ? "" : scores,
+  IDENTITY_TEST_SCORES_BY_CANDIDATE: scores.startsWith("{") ? scores : "",
   IDENTITY_TEST_VISION: vision,
 });
+
+/**
+ * Writes cases.json in `root` with one distinct image per case (`case-<i>.png`) and returns the
+ * scripted scores keyed by the candidate each case's call shows the model: identity-eval scores
+ * cases concurrently, so a score must find its case by the image, never by call order.
+ */
+async function candidateScores(
+  root: string,
+  scored: Array<{ score: number } & Record<string, unknown>>,
+): Promise<string> {
+  const byCandidate: Record<string, number> = {};
+  const cases = [];
+  for (const [i, { score, ...c }] of scored.entries()) {
+    const image = `case-${i}.png`;
+    const raster = createRaster(24, 24 + i);
+    setPixel(raster, 3, 3, [180, 90, 40, 255]);
+    await writeFile(join(root, image), encodePng(raster));
+    byCandidate[sha256(forDecision(await loadReference(image, "candidate", root)).bytes)] = score;
+    cases.push({ ...c, image });
+  }
+  await writeFile(join(root, "cases.json"), JSON.stringify(cases));
+  return JSON.stringify(byCandidate);
+}
 
 function importArgs(root: string, asset: string, extra: string[]) {
   return [
@@ -182,13 +212,12 @@ test("import in the default shadow mode records the score and filters nothing; u
 
 test("identity-eval reports accuracy per threshold, the recommendation and agreement with QA", async () => {
   const f = await fixture();
-  const cases = [
-    { image: "sheet.png", subject: "bram", same: true, qa: true },
-    { image: "sheet.png", subject: "bram", same: true, qa: true },
-    { image: "sheet.png", subject: "bram", same: false, qa: true },
-    { image: "sheet.png", subject: "bram", same: false, qa: false },
-  ];
-  await writeFile(join(f.root, "cases.json"), JSON.stringify(cases));
+  const scores = await candidateScores(f.root, [
+    { score: 4, subject: "bram", same: true, qa: true },
+    { score: 3, subject: "bram", same: true, qa: true },
+    { score: 1, subject: "bram", same: false, qa: true },
+    { score: 0, subject: "bram", same: false, qa: false },
+  ]);
   const log = join(f.root, "eval.jsonl");
   const result = await exec(
     process.execPath,
@@ -206,7 +235,7 @@ test("identity-eval reports accuracy per threshold, the recommendation and agree
       SCRIPT,
       "--json",
     ],
-    { env: env("4,3,1,0") },
+    { env: env(scores) },
   );
   const report = JSON.parse(result.stdout);
   assert.equal(report.ok, true);
@@ -431,25 +460,14 @@ test("identity-check exits 0 when every record agrees with its references and 1 
 
 test("identity-eval prints the per-medium breakdown, the bar and the record checks", async () => {
   const f = await fixture();
-  for (const name of ["a", "b"]) await writeFile(join(f.root, `${name}.png`), syntheticSheet().png);
-  await writeFile(
-    join(f.root, "cases.json"),
-    JSON.stringify([
-      { image: "a.png", subject: "bram", same: true, bible: "art/BIBLE.md" },
-      {
-        image: "b.png",
-        subject: "bram",
-        same: false,
-        kind: "drift",
-        bible: "art/BIBLE.md",
-        medium: "3d",
-      },
-    ]),
-  );
+  const scores = await candidateScores(f.root, [
+    { score: 4, subject: "bram", same: true, bible: "art/BIBLE.md" },
+    { score: 0, subject: "bram", same: false, kind: "drift", bible: "art/BIBLE.md", medium: "3d" },
+  ]);
   const result = await exec(
     process.execPath,
     [CLI, "identity-eval", "--cases", join(f.root, "cases.json"), "--provider-script", SCRIPT],
-    { env: env("4,0") },
+    { env: env(scores) },
   );
   assert.match(result.stdout, /^2D at threshold 0\.68:$/m);
   assert.match(
@@ -471,13 +489,12 @@ test("identity-eval recommends only a cut within the false-accept bar in every k
   const f = await fixture();
   // 20 generic negatives score 0 and one look-alike scores 0.75: a cut near 0.4 has a 4.8%
   // overall false-accept rate but accepts every look-alike, so it is not within the bar.
-  const cases = [
-    { image: "sheet.png", subject: "bram", same: true },
-    { image: "sheet.png", subject: "bram", same: true },
-    { image: "sheet.png", subject: "bram", same: false, kind: "lookalike" },
-    ...Array.from({ length: 20 }, () => ({ image: "sheet.png", subject: "bram", same: false })),
-  ];
-  await writeFile(join(f.root, "cases.json"), JSON.stringify(cases));
+  const scores = await candidateScores(f.root, [
+    { score: 4, subject: "bram", same: true },
+    { score: 4, subject: "bram", same: true },
+    { score: 3, subject: "bram", same: false, kind: "lookalike" },
+    ...Array.from({ length: 20 }, () => ({ score: 0, subject: "bram", same: false })),
+  ]);
   const result = await exec(
     process.execPath,
     [
@@ -490,7 +507,7 @@ test("identity-eval recommends only a cut within the false-accept bar in every k
       "--provider-script",
       SCRIPT,
     ],
-    { env: env(["4", "4", "3", ...Array.from({ length: 20 }, () => "0")].join(",")) },
+    { env: env(scores) },
   );
   assert.match(result.stdout, /^recommended threshold 0\.875 /m);
   // At a cut below the look-alike's score (the configured 0.68 here) the bar report fails it.
@@ -567,13 +584,12 @@ test("import and generate-sheet hash the identity threshold record they filter a
 test("identity-eval --record compares bibles by real path: a case reaching --bible through a link is its own", async () => {
   const f = await fixture();
   await symlink(join(f.root, "art"), join(f.root, "linked"), "dir");
-  const cases = [
-    { image: "sheet.png", subject: "bram", same: true, bible: "linked/BIBLE.md" },
-    { image: "sheet.png", subject: "bram", same: true, bible: "linked/BIBLE.md" },
-    { image: "sheet.png", subject: "bram", same: false, bible: "linked/BIBLE.md" },
-    { image: "sheet.png", subject: "bram", same: false, bible: "linked/BIBLE.md" },
-  ];
-  await writeFile(join(f.root, "cases.json"), JSON.stringify(cases));
+  const scores = await candidateScores(f.root, [
+    { score: 4, subject: "bram", same: true, bible: "linked/BIBLE.md" },
+    { score: 4, subject: "bram", same: true, bible: "linked/BIBLE.md" },
+    { score: 0, subject: "bram", same: false, bible: "linked/BIBLE.md" },
+    { score: 0, subject: "bram", same: false, bible: "linked/BIBLE.md" },
+  ]);
   const result = await exec(
     process.execPath,
     [
@@ -582,7 +598,7 @@ test("identity-eval --record compares bibles by real path: a case reaching --bib
       ...["--bible", f.bible, "--cases", join(f.root, "cases.json"), "--record"],
       ...["--provider-script", SCRIPT, "--json"],
     ],
-    { env: env("4,4,0,0") },
+    { env: env(scores) },
   );
   assert.equal(JSON.parse(result.stdout).ok, true);
 });
