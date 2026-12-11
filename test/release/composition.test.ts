@@ -147,20 +147,21 @@ async function stillRequest(routes: Routes, s: AssetSpec): Promise<ImageRequest>
 test("Gemini route: the composition reference comes after the subject references with its own label; the flat route sends it after them too", async () => {
   const sent = await stillRequest(nb3, spec());
   const shape = sent.parts!.map((p) => ("text" in p ? "t" : p.reference));
-  // Look, style reference, two subject references, the composition, perspective, palette, subject.
+  // Look, two subject references, the composition, perspective, palette, the style reference
+  // last (#918), subject.
   assert.deepEqual(shape, ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t", 5, "t"]);
   const texts = sent.parts!.flatMap((p) => ("text" in p ? [p.text] : []));
-  assert.equal(texts[1], STYLE_REFERENCE_LABEL);
-  assert.match(texts[2]!, /^Subject reference \(character sheet\)/);
-  assert.match(texts[3]!, /^Subject reference \(turnaround\)/);
-  assert.match(texts[4]!, /^Composition reference.*Keep this layout and these positions/);
-  assert.match(texts[4]!, /Take no rendering from it/);
-  assert.match(texts[4]!, /"gate" at 10% across and 80% down; "well" at 75% across and 20% down/);
-  assert.match(texts[5]!, /^Perspective sample/);
-  assert.match(texts[6]!, /^Palette swatch/);
+  assert.match(texts[1]!, /^Subject reference \(character sheet\)/);
+  assert.match(texts[2]!, /^Subject reference \(turnaround\)/);
+  assert.match(texts[3]!, /^Composition reference.*Keep this layout and these positions/);
+  assert.match(texts[3]!, /Take no rendering from it/);
+  assert.match(texts[3]!, /"gate" at 10% across and 80% down; "well" at 75% across and 20% down/);
+  assert.match(texts[4]!, /^Perspective sample/);
+  assert.match(texts[5]!, /^Palette swatch/);
+  assert.equal(texts[6], STYLE_REFERENCE_LABEL);
   assert.doesNotMatch(texts[7]!, /centred, on a plain background/);
   const layout = Buffer.from(layoutPng());
-  assert.deepEqual(Buffer.from(sent.references[3]!.bytes), layout);
+  assert.deepEqual(Buffer.from(sent.references[2]!.bytes), layout);
 
   const flat = await stillRequest(defaultRoutes, spec());
   assert.equal(flat.parts, undefined);
@@ -182,13 +183,13 @@ const pin = (request: ImageRequest) =>
     ),
   );
 
-test("without a composition reference the still request is byte-for-byte the base commit's (aa962fc) on both routes", async () => {
+test("without a composition reference the still request is byte-for-byte #918's (4de99a3) on both routes", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
   assert.deepEqual(
     [pin(await stillRequest(defaultRoutes, plain)), pin(await stillRequest(nb3, plain))],
     [
       "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
-      "02a3413dc06207b99552c1acb30241c94e67232d47aad12b91a1517bd91f15d5",
+      "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
     ],
   );
 });
