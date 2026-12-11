@@ -126,7 +126,7 @@ An engine animation of a faced family is named `<action>_<facing>` (`walk_north`
 ```sh
 pnpm assetgrove fill-facings --target ../my-game --spec fern-walk.json \
   --bible .assetgrove/art-direction/BIBLE.md --profile profile.json --dry-run
-pnpm assetgrove fill-facings ... # AI_GATEWAY_API_KEY when a direction is generated
+pnpm assetgrove fill-facings ... # VERCEL_AI_GATEWAY_API_KEY when a direction is generated
 # Review each import's grouping.json, confirm it, then:
 pnpm assetgrove write-families --import .assetgrove/imports/<import> --target ../my-game
 # Then check the whole set, every direction against the others:
@@ -217,4 +217,4 @@ The provenance is checked before the edit call. It accepts a strip's own provena
 
 ## Proof on real art
 
-`test/real/animation.real.ts` runs on a local sprite sheet, never committed: set `ANIMATION_SHEET` and `ANIMATION_GROUPING` (a confirmed grouping), and optionally `ANIMATION_OUT`. It imports, writes, runs QA and writes previews. With `AI_GATEWAY_API_KEY` it also runs one identity-flicker pass and one per-frame fix within the real-check budget (`test/real/budget.ts`). Run it with `pnpm test:real`.
+`test/real/animation.real.ts` runs on a local sprite sheet, never committed: set `ANIMATION_SHEET` and `ANIMATION_GROUPING` (a confirmed grouping), and optionally `ANIMATION_OUT`. It imports, writes, runs QA and writes previews. With `VERCEL_AI_GATEWAY_API_KEY` it also runs one identity-flicker pass and one per-frame fix within the real-check budget (`test/real/budget.ts`). Run it with `pnpm test:real`.

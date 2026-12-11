@@ -196,7 +196,9 @@ export function structuredJudge(
   // The caller reads the key (core's `keyValue`); nothing here reads the environment.
   const apiKey = options.apiKey;
   if (apiKey === undefined || apiKey === "")
-    throw new Error(`the relevance judge needs a key in ${options.keyEnv ?? "AI_GATEWAY_API_KEY"}`);
+    throw new Error(
+      `the relevance judge needs a key in ${options.keyEnv ?? "VERCEL_AI_GATEWAY_API_KEY"}`,
+    );
   const gateway = createGateway({
     apiKey,
     ...(options.baseURL !== undefined && { baseURL: options.baseURL }),

@@ -38,7 +38,7 @@ test("an imported strip's manifest reads the spec's fields and its family's own,
       fields: { semantic: "creature", footprint: "1x1" },
     }),
   );
-  const env = { ...process.env, AI_GATEWAY_API_KEY: "" };
+  const env = { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" };
   const imported = await cli(
     [
       "import",

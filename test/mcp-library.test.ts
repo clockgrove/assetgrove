@@ -35,7 +35,7 @@ async function connect(target: string, readOnly = false, answer?: Answer) {
   );
   if (answer) client.setRequestHandler("elicitation/create", (request) => answer(request.params));
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   await connectMcp(client, { target, providerScript: script, readOnly, env });
   clients.push(client);
   return client;

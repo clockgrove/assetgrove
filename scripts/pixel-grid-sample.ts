@@ -22,7 +22,7 @@
  * size) and the pass rate of `pixel-grid` and `pixel-fit` together both ways per model, the size
  * misses after `regrid` (#872), and the cost per passing candidate.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  * `ASSETGROVE_REAL_LEDGER` overrides the ledger directory.
  */
 import { existsSync } from "node:fs";

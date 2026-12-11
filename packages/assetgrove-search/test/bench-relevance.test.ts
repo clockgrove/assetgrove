@@ -217,7 +217,7 @@ describe("the relevance record", () => {
     const judge = gatewayJudge("perplexity/pplx-decider-v1.2", { apiKey: undefined });
     await assert.rejects(
       judge.judge({ image: new Uint8Array(), query: "q", prompt: "p", question: JUDGE_QUESTION }),
-      /AI_GATEWAY_API_KEY is not set/,
+      /VERCEL_AI_GATEWAY_API_KEY is not set/,
     );
   });
 

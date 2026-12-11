@@ -52,7 +52,7 @@ function cli(
   env: Record<string, string>,
 ): Promise<{ code: number; out: string; err: string }> {
   const merged = { ...process.env, ...env };
-  delete merged["AI_GATEWAY_API_KEY"];
+  delete merged["VERCEL_AI_GATEWAY_API_KEY"];
   delete merged["TRIPO_API_KEY"];
   return new Promise((resolve) => {
     execFile(

@@ -4,7 +4,7 @@
  * `--provider scripted` runs offline. `--max-calls` caps the vision calls of one run (default 700).
  * The endpoint and key come from the developer settings, as for core: the first provider entry (by id)
  * of the `vercel-ai-gateway` adapter gives `baseURL` (the full base URL, path included) and `keyEnv`;
- * with no such entry, the gateway's fixed endpoint and `AI_GATEWAY_API_KEY`. The endpoint's host is
+ * with no such entry, the gateway's fixed endpoint and `VERCEL_AI_GATEWAY_API_KEY`. The endpoint's host is
  * printed before the first call.
  * `--sample <n> [--seed s]` prints the image ids a person should spot-check;
  * `--mark <id,id> --by <name>` records that they did.

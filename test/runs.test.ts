@@ -43,11 +43,11 @@ function killed(result: CliCallResult): boolean {
 }
 
 // No real gateway key reaches a run, in process or in a child (`childEnv`).
-delete process.env["AI_GATEWAY_API_KEY"];
+delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 function childEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return env;
 }
 

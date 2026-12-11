@@ -24,7 +24,7 @@ const raster = fileURLToPath(new URL("../../src/image/raster.ts", import.meta.ur
 async function cli(args: string[], cwd = root) {
   return new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
     const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
+    delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const child = execFile(
       process.execPath,
       [join(root, "src/cli.ts"), ...args],

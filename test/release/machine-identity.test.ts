@@ -222,7 +222,7 @@ async function handOffUnderFakeHome(
     }),
   );
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   const run = async (args: string[], code = 0) => {
     const r = await cli([...args, "--json"], { cwd: target, env });
     assert.equal(r.code, code, args.join(" ") + r.stdout + r.stderr);

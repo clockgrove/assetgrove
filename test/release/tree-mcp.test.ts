@@ -51,7 +51,7 @@ const A = (path: string) => `asset://${GAME}/${path}`;
 function childEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   for (const name of REFUSED_VARIABLES) {
     delete env[name];
     delete env[name.toLowerCase()];

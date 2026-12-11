@@ -513,7 +513,8 @@ async function world() {
 
 function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const env = { ...process.env };
-  for (const key of ["AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"]) delete env[key];
+  for (const key of ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"])
+    delete env[key];
   return new Promise((resolve) => {
     execFile(
       process.execPath,

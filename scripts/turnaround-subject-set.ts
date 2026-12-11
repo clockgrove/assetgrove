@@ -18,7 +18,7 @@
  * a copy of the committed manifest naming that model, so both arms are asked for the same sources.
  * `measure`, `preview` and `generate` read the set in `--set <dir>`, the committed one by default.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
  */
 import { existsSync } from "node:fs";

@@ -78,12 +78,12 @@ function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRec
       {
         id: "claude-code.user-scope",
         title: "Register at user scope with the key in the server's env",
-        text: `claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- ${REGISTER}. ${CHECK_DOCS}`,
+        text: `claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- ${REGISTER}. ${CHECK_DOCS}`,
       },
       {
         id: "claude-code.plugin-registered",
         title: "Give a plugin-registered server the key as a sensitive plugin option",
-        text: 'If a plugin registers the server, the plugin declares an option in its manifest userConfig with sensitive: true and substitutes ${user_config.<KEY>} into its MCP server env, for example "env": { "AI_GATEWAY_API_KEY": "${user_config.ai_gateway_api_key}" }. Claude Code keeps a sensitive value in the platform\'s secure credential store, never in settings.json or the project. Set it with /plugin configure <plugin> (or Configure options on the plugin in /plugin), or from your own terminal with claude plugin configure <plugin>@<marketplace> --values-stdin and a JSON object on stdin, so it stays out of shell history. Closing /plugin after saving runs /reload-plugins, which reconnects the plugin\'s server with the new env. After claude plugin configure, or in the desktop app, the Agent SDK or claude -p, where /reload-plugins does not reconnect plugin MCP servers, restart Claude Code. A plugin whose MCP config has no such option cannot carry a key: register at user scope (claude-code.user-scope) and disable the plugin\'s server.',
+        text: 'If a plugin registers the server, the plugin declares an option in its manifest userConfig with sensitive: true and substitutes ${user_config.<KEY>} into its MCP server env, for example "env": { "VERCEL_AI_GATEWAY_API_KEY": "${user_config.ai_gateway_api_key}" }. Claude Code keeps a sensitive value in the platform\'s secure credential store, never in settings.json or the project. Set it with /plugin configure <plugin> (or Configure options on the plugin in /plugin), or from your own terminal with claude plugin configure <plugin>@<marketplace> --values-stdin and a JSON object on stdin, so it stays out of shell history. Closing /plugin after saving runs /reload-plugins, which reconnects the plugin\'s server with the new env. After claude plugin configure, or in the desktop app, the Agent SDK or claude -p, where /reload-plugins does not reconnect plugin MCP servers, restart Claude Code. A plugin whose MCP config has no such option cannot carry a key: register at user scope (claude-code.user-scope) and disable the plugin\'s server.',
         reconnect:
           "Closing /plugin after saving runs /reload-plugins; after claude plugin configure, or outside an interactive terminal, restart Claude Code.",
       },
@@ -136,7 +136,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "claude-code-cloud.secret-key",
         title: "Supply the key as a secret in the environment's setup",
-        text: "The cloud environment's setup supplies AI_GATEWAY_API_KEY as a secret. Keep it out of the checkout and out of any committed file.",
+        text: "The cloud environment's setup supplies VERCEL_AI_GATEWAY_API_KEY as a secret. Keep it out of the checkout and out of any committed file.",
       },
       {
         id: "claude-code-cloud.plugin-registered",
@@ -164,7 +164,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
         {
           id: "copilot-cli.user-scope",
           title: "Register in ~/.copilot/mcp-config.json with the key in the server's env",
-          text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
+          text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "VERCEL_AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
         },
         {
           id: "copilot-cli.plugin-registered",
@@ -199,7 +199,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "codex.user-scope",
         title: "Register in ~/.codex/config.toml with the key in the server's env",
-        text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["${BIN}", "mcp"] and env = { AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
+        text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["${BIN}", "mcp"] and env = { VERCEL_AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
       },
       {
         id: "codex.plugin-registered",
@@ -216,7 +216,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "codex.shell-env-policy",
         title: "Keep key variables out of the shell",
-        text: "Set shell_environment_policy so AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.",
+        text: "Set shell_environment_policy so VERCEL_AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.",
         settings: { "shell_environment_policy.ignore_default_excludes": false },
       },
     ],
@@ -232,7 +232,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "other.user-scope",
         title: "Register at user scope with the key in the server's env",
-        text: `Register ${REGISTER} in the harness's user-level config, with AI_GATEWAY_API_KEY in the server's env. ${CHECK_DOCS}`,
+        text: `Register ${REGISTER} in the harness's user-level config, with VERCEL_AI_GATEWAY_API_KEY in the server's env. ${CHECK_DOCS}`,
       },
       {
         id: "other.plugin-registered",

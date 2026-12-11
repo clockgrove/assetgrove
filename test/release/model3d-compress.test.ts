@@ -219,7 +219,8 @@ test("pick hands off a compressed .glb that core's checks measure as the staged 
   gitTarget(target);
   approveProfile(profile, { targetDir: target });
   const env = { ...process.env };
-  for (const name of ["AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"]) delete env[name];
+  for (const name of ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"])
+    delete env[name];
   const staged = await cli(
     [
       ...["stage", "--spec", join(dir, "spec.json"), "--bible", join(dir, "BIBLE.md")],

@@ -46,7 +46,7 @@ interface Result {
 
 function cli(args: string[], cwd = root): Promise<Result> {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return new Promise((resolve) => {
     const child = execFile(
       process.execPath,

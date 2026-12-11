@@ -160,7 +160,7 @@ export const stageCommand = defineCommand<StageArgs>({
   name: "stage",
   tool: "stage",
   summary: "generate candidates within a cost cap and stage those that pass QA",
-  details: `Generates candidates through the Vercel AI Gateway (AI_GATEWAY_API_KEY from the environment)
+  details: `Generates candidates through the Vercel AI Gateway (VERCEL_AI_GATEWAY_API_KEY from the environment)
 within the cost cap in USD, and stages only the ones that pass QA.
 --note adds the author's note to each candidate's prompt (policy-checked, part of the request's digest);
 with --round it asks for another round. 3D kinds do not take it.

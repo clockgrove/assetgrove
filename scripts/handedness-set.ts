@@ -17,7 +17,7 @@
  *   entry and writes the per-case answers to bench/handedness/results.json; it writes nothing under
  *   src/.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay). The real
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay). The real
  * checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call; point it at a directory that outlives the run.
  */
 import { existsSync } from "node:fs";

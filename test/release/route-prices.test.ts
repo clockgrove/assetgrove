@@ -32,7 +32,7 @@ const FIELDS = [
 
 function keyless(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return env;
 }
 

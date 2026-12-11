@@ -100,7 +100,7 @@ The key is read from `keyEnv`, else the adapter's default variable, and passed t
 
 | Adapter             | Key variable         | `baseURL`                                       | Cost                                                                  |
 | ------------------- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
-| `vercel-ai-gateway` | `AI_GATEWAY_API_KEY` | optional relay; default `https://ai-gateway.vercel.sh/v4/ai` | reported by the gateway                                    |
+| `vercel-ai-gateway` | `VERCEL_AI_GATEWAY_API_KEY` | optional relay; default `https://ai-gateway.vercel.sh/v4/ai` | reported by the gateway                                    |
 | `anthropic`         | `ANTHROPIC_API_KEY`  | refused (api.anthropic.com)                     | the route estimate                                                    |
 | `openai`            | `OPENAI_API_KEY`     | refused (api.openai.com)                        | the route estimate                                                    |
 | `tripo`             | `TRIPO_API_KEY`      | refused (api.tripo3d.ai)                        | credits × `usdPerCredit`; without it, the route estimate              |
@@ -243,7 +243,7 @@ A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. T
 
 ## Tracked keys
 
-A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. The guard reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY` and every provider's `keyEnv`. It counts two things:
+A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. The guard reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY` and every provider's `keyEnv`. It counts two things:
 
 - **The exact value** this process holds for a variable, when 16 characters or more. This is never acknowledged.
 - **A key-shaped literal assigned by name**: `NAME=value`, `export NAME=value`, a JSON `"NAME": "value"`, or a YAML `NAME: value` in a `.yml` or `.yaml` file. The value has 16 or more characters, no whitespace or brackets, and is not an expression (`process.env…`, `${…}`, a leading `$`). Placeholders do not count: a whole word such as `your`, `example`, `placeholder` or `xxxx`, one repeated character, or a trailing `...`.

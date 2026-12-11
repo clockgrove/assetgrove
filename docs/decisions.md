@@ -379,7 +379,7 @@ The tracked-key guard (`src/guard.ts`) refuses (exit 2 `key_tracked`, naming the
 
 - It reads each file in `git ls-files -z --cached`, staged and working-tree, skipping Git LFS pointers and files over 4 MB.
 - A hit is the exact value (16 characters or more) of a configured key variable. A key-shaped literal assigned to one by name in shell, JSON or YAML form is also a hit. A by-name hit can be acknowledged by blob id in `keyGuard.acknowledgedBlobs` ([settings.md](settings.md#tracked-keys)).
-- The key variables are the adapters' defaults (`AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`) and every `keyEnv` in the settings.
+- The key variables are the adapters' defaults (`VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`) and every `keyEnv` in the settings.
 - It runs at MCP server start, at each paid command's start, and on the `pick` and `write-families` target. A git that cannot list or read the files is a refusal, never a pass.
 
 gitleaks and TruffleHog are native binaries, and detect keys by pattern rather than by this process's configured names and values.

@@ -30,7 +30,7 @@ function worklist(lib: FixtureLibrary, ...args: string[]): Promise<Doc> {
 function cli(args: string[]): Promise<Doc> {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
+    delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const child = execFile(
       process.execPath,
       ["src/cli.ts", ...args, "--json"],

@@ -82,7 +82,7 @@ test("the full Phase 1 field set validates", () => {
     providers: {
       gateway: {
         adapter: "vercel-ai-gateway",
-        keyEnv: "AI_GATEWAY_API_KEY",
+        keyEnv: "VERCEL_AI_GATEWAY_API_KEY",
         baseURL: "https://relay.example/v1",
         usdPerCredit: 0.01,
         limit: { kind: "key-budget", usd: 20, period: "monthly", acceptUnlimited: false },

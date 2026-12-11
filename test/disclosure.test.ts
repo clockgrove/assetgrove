@@ -98,7 +98,7 @@ async function library(
 
 function keylessEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return env;
 }
 
@@ -191,7 +191,7 @@ test("the CLI and the tool return the same JSON, and no output holds prompt text
   assert.equal(doc["command"], "disclosure");
   const client = new Client({ name: "assetgrove-disclosure-test", version: "0.0.0" });
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   await connectMcp(client, { env });
   clients.push(client);
   const tool = await client.callTool({ name: "disclosure", arguments: { root: target } });

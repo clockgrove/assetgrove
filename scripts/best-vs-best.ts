@@ -14,7 +14,7 @@
  * call's model, settings, cost and time, each check's verdict, each head-to-head). The report
  * (`scripts/best-vs-best-report.ts`) writes the table, contact sheet and spot-check list from it.
  *
- * Needs AI_GATEWAY_API_KEY; the endpoint is AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL's relay.
+ * Needs VERCEL_AI_GATEWAY_API_KEY; the endpoint is AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL's relay.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -2279,7 +2279,7 @@ if (
 if (step === "requests") {
   process.env["PENDULUM_STATE_DIR"] = join(tmpdir(), `best-vs-best-requests-${process.pid}`);
   process.env["AI_GATEWAY_BASE_URL"] = "https://capture.invalid/v4/ai";
-  process.env["AI_GATEWAY_API_KEY"] = "capture-only";
+  process.env["VERCEL_AI_GATEWAY_API_KEY"] = "capture-only";
 }
 const bench = openBench();
 const results = await loadResults(name!, test.results);

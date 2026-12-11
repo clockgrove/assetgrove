@@ -67,8 +67,12 @@ export async function gatewayVision(
     generateText(o: unknown): Promise<{ text: string; response?: { id?: string } }>;
     createGateway(o: unknown): (id: string) => unknown;
   };
+  const apiKey = options.apiKey ?? process.env["VERCEL_AI_GATEWAY_API_KEY"];
+  // Without a key the SDK would fall back to reading its own default variable, which this repository never sets.
+  if (apiKey === undefined || apiKey === "")
+    throw new Error("the card-text writer needs a key in VERCEL_AI_GATEWAY_API_KEY");
   const gateway = ai.createGateway({
-    apiKey: options.apiKey ?? process.env["AI_GATEWAY_API_KEY"],
+    apiKey,
     baseURL: options.baseURL ?? "https://ai-gateway.vercel.sh/v4/ai",
   });
   return {

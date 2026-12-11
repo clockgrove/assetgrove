@@ -26,7 +26,7 @@ type Result = CliCallResult;
 
 function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Result> {
   const env = { ...process.env, ...extraEnv };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   delete env["TRIPO_API_KEY"];
   delete env["MESHY_API_KEY"];
   return runCli(args, { env });

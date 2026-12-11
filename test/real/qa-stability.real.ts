@@ -7,7 +7,7 @@
  * any repeat gave the wrong answer. A check no strip is faulty for (identity, perspective) has no
  * should-fail cases, so its entry is written but never qualifies.
  *
- * Set AI_GATEWAY_API_KEY (the test skips without it) and optionally:
+ * Set VERCEL_AI_GATEWAY_API_KEY (the test skips without it) and optionally:
  * - QA_STABILITY_CASES: distinct strips (default 60: 15 faulty for each of the two faults, the
  *   minimum of each class for a check to filter);
  * - QA_STABILITY_REPEATS: times each strip is judged (default 3, the minimum);
@@ -44,7 +44,7 @@ import { defaultRoutes } from "../../src/routes.ts";
 import type { LoadedReference } from "../../src/types.ts";
 import { realBudget, skipWithout } from "./budget.ts";
 
-const skip = skipWithout("AI_GATEWAY_API_KEY");
+const skip = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 const FRAME = 32;
 const SUBJECT = "a coloured shape";
 

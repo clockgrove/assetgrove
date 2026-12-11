@@ -89,7 +89,7 @@ Success prints `dry run: plan, … nothing spent`, the forecast and spend left, 
 **6. Generate with a provider key (paid)**, the key never in a file:
 
 ```sh
-export AI_GATEWAY_API_KEY=...
+export VERCEL_AI_GATEWAY_API_KEY=...
 npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md \
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json
 npx assetgrove apply .assetgrove/runs/fern-plan.json

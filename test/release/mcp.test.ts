@@ -71,7 +71,7 @@ async function tempDir(prefix: string): Promise<string> {
 function childEnv(extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   // The mark test's own settings allow no proxy or TLS variable; the server needs no network.
   for (const name of REFUSED_VARIABLES) {
     delete env[name];

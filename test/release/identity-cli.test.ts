@@ -86,7 +86,7 @@ async function fixture() {
  */
 const env = (scores: string, vision = '{"consistent": true, "conflicts": []}') => ({
   ...process.env,
-  AI_GATEWAY_API_KEY: "",
+  VERCEL_AI_GATEWAY_API_KEY: "",
   IDENTITY_TEST_SCORES: scores.startsWith("{") ? "" : scores,
   IDENTITY_TEST_SCORES_BY_CANDIDATE: scores.startsWith("{") ? scores : "",
   IDENTITY_TEST_VISION: vision,

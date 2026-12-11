@@ -38,7 +38,7 @@ export const LOUDNESS = { target: -23, tolerance: 1, truePeakCeiling: -1, encode
 export function cli(args: string[], cwd = ROOT): Promise<CliResult> {
   return new Promise((resolve) => {
     const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
+    delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const child = execFile(
       process.execPath,
       [join(ROOT, "src/cli.ts"), ...args],

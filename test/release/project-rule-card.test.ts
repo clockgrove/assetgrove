@@ -41,7 +41,7 @@ function edit(address: string): { code: number; output: Record<string, unknown> 
   const options = {
     cwd: fileURLToPath(new URL("../..", import.meta.url)),
     encoding: "utf8" as const,
-    env: { ...process.env, AI_GATEWAY_API_KEY: "" },
+    env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" },
   };
   try {
     return { code: 0, output: JSON.parse(execFileSync(process.execPath, args, options)) };

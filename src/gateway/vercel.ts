@@ -101,7 +101,7 @@ export class VercelGateway implements GenerationProvider {
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
   }) {
     const baseURL = options.baseURL ?? GATEWAY_BASE_URL;
-    this.#keyEnv = options.keyEnv ?? "AI_GATEWAY_API_KEY";
+    this.#keyEnv = options.keyEnv ?? "VERCEL_AI_GATEWAY_API_KEY";
     this.#apiKey = options.apiKey !== "" ? options.apiKey : undefined;
     this.#baseURL = baseURL;
     this.billing = {

@@ -196,7 +196,7 @@ test("the guide's own steps run offline: init, the fragment, the LFS step, stage
       cwd: root,
       encoding: "utf8",
       timeout: 120000,
-      env: { ...process.env, AI_GATEWAY_API_KEY: "" },
+      env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" },
     });
     assert.equal(result.status, 0, `${line.join(" ")}\n${result.stdout}${result.stderr}`);
     return JSON.parse(result.stdout) as Record<string, unknown>;

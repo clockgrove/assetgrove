@@ -29,7 +29,7 @@
  * each arm's runs and its `results-<model as a slug>.json` are its own. Each run records its
  * wall-clock time; each call its route, which names its model.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  * `--rehearse` answers every call from a scripted provider instead, spends nothing and writes no
  * results but into the work directory: a check of the bench's own steps before a paid run.
  */
@@ -67,7 +67,7 @@ const FRAMES = 6;
 /** Each character and set is filled this many times over, each from an empty library. */
 const REPEATS = 2;
 // A rehearsal reaches no provider: the prompt-policy check, too, then runs without its model.
-if (REHEARSE) delete process.env["AI_GATEWAY_API_KEY"];
+if (REHEARSE) delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
 
 type FacingSet = "four" | "eight";
 const SETS: FacingSet[] = ["four", "eight"];
@@ -232,7 +232,7 @@ async function turnaround(c: Character, dir: string): Promise<string> {
   const ledger = SpendLedger.fromSettings(settings, { workItem: "fill-facings-bench" });
   const baseURL = process.env["AI_GATEWAY_BASE_URL"];
   const provider = new VercelGateway({
-    apiKey: process.env["AI_GATEWAY_API_KEY"],
+    apiKey: process.env["VERCEL_AI_GATEWAY_API_KEY"],
     billing: {
       adapter: "vercel-ai-gateway",
       providerId: "vercel-ai-gateway",
