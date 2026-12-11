@@ -13,7 +13,7 @@ import {
   realpathSync,
   symlinkSync,
 } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -161,3 +161,96 @@ function releasedTarball(dir: string): string | undefined {
     throw new Error(`${dir} holds more than one tarball: ${tarballs.join(", ")}`);
   return tarballs[0] === undefined ? undefined : join(dir, tarballs[0]);
 }
+
+/**
+ * Issue #969, acceptance 3 and 4, through real pnpm and core's real CLI: the packed pack added to a
+ * scratch git project with an empty pnpm-lock.yaml gets past the install to the settings step, and
+ * a rerun finds it installed. Only the registry document is the packed manifest (a preload answers
+ * core's read of it), since no published version declares allowBuilds yet; pnpm takes the packed
+ * tarball and core through overrides and everything else from the registry.
+ */
+test("extensions add installs the packed pack under pnpm with its declared builds allowed", {
+  timeout: 2 * FIVE_MINUTES,
+}, async () => {
+  const temp = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-search-add-")));
+  try {
+    const packed =
+      prebuilt === undefined ? await packFresh(temp) : await listPrebuilt(prebuilt, temp);
+    const tarball = join(temp, packed.filename);
+    await exec("tar", ["-xzf", packed.filename], { cwd: temp });
+    const manifest = await readFile(join(temp, "package", "package.json"), "utf8");
+    const project = join(temp, "game");
+    const config = join(temp, "config");
+    await mkdir(project);
+    await mkdir(join(config, "state"), { recursive: true });
+    await exec("git", ["init", "-q"], { cwd: project });
+    const pm = (JSON.parse(manifest) as { packageManager: string }).packageManager;
+    await writeFile(
+      join(project, "package.json"),
+      JSON.stringify({ name: "a-game", private: true, packageManager: pm }),
+    );
+    await writeFile(join(project, "pnpm-lock.yaml"), "");
+    const core = join(pkgRoot, "..", "..");
+    await writeFile(
+      join(project, "pnpm-workspace.yaml"),
+      `overrides:\n  "@clockgrove/assetgrove-search": ${JSON.stringify(`file:${tarball}`)}\n  "@clockgrove/assetgrove": ${JSON.stringify(`link:${core}`)}\n`,
+    );
+    const { formatLine } = await import("../../../src/formats.ts");
+    await writeFile(
+      join(config, "settings.json"),
+      JSON.stringify({ format: formatLine("settings"), stateDir: join(config, "state") }),
+    );
+    const preload = join(config, "registry.mjs");
+    await writeFile(
+      preload,
+      `const doc = ${JSON.stringify({ versions: { [OWN_VERSION]: JSON.parse(manifest) } })};
+const real = globalThis.fetch;
+globalThis.fetch = (url, init) => String(url).endsWith("/@clockgrove%2fassetgrove-search")
+  ? Promise.resolve(new Response(JSON.stringify(doc), { status: 200 })) : real(url, init);\n`,
+    );
+    const add = async () => {
+      const argv = ["--import", pathToFileURL(preload).href, join(core, "src", "cli.ts")];
+      const env = {
+        ...process.env,
+        ASSETGROVE_CONFIG: join(config, "settings.json"),
+        // onnxruntime-node's allowed build still runs; skip only its optional CUDA download.
+        ONNXRUNTIME_NODE_INSTALL: "skip",
+      };
+      const run = await exec(process.execPath, [...argv, "extensions", "add", "search", "--json"], {
+        cwd: project,
+        env,
+      }).catch((error: { code: number; stdout: string }) => error);
+      const out = JSON.parse(run.stdout) as {
+        exitCode: number;
+        installed: boolean;
+        allowedBuilds: string[];
+        installCommand: string[];
+        steps: Array<{ step: string; outcome: string }>;
+      };
+      return { ...out, steps: out.steps.map((s) => `${s.step}:${s.outcome}`) };
+    };
+    const allowed = ["onnxruntime-node", "protobufjs", "sharp"];
+    const first = await add();
+    assert.deepEqual(
+      [first.exitCode, first.installed, first.allowedBuilds, first.steps],
+      [8, true, allowed, ["install:done", "settings:waiting", "setup:skipped"]],
+      JSON.stringify(first),
+    );
+    assert.deepEqual(
+      first.installCommand,
+      ["pnpm", "add", "-D", ...allowed.flatMap((n) => ["--allow-build", n])].concat([
+        "--allow-build",
+        "!cbor-extract",
+        `@clockgrove/assetgrove-search@${OWN_VERSION}`,
+      ]),
+    );
+    const again = await add();
+    assert.deepEqual(
+      [again.exitCode, again.installed, again.steps[0]],
+      [8, true, "install:skipped"],
+    );
+  } finally {
+    if (prebuilt === undefined) await rm(join(pkgRoot, "dist"), { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
+  }
+});

@@ -10,7 +10,7 @@ In the game's project:
 npx assetgrove extensions add search
 ```
 
-It installs the version that matches your `@clockgrove/assetgrove`, proposes listing it under `extensions` in the developer settings (installed alone, it loads nothing) and, once a person accepts that change in its form, downloads the model. When the change waits on `npx assetgrove confirm <id>` instead, confirming only lists the pack: then run `npx assetgrove extensions setup search` (or `extensions add search` again) to download the model. To do it by hand: `npm install -D @clockgrove/assetgrove-search@<v>`, list it, then run `npx assetgrove extensions setup search`.
+It installs the version that matches your `@clockgrove/assetgrove`, proposes listing it under `extensions` in the developer settings (installed alone, it loads nothing) and, once a person accepts that change in its form, downloads the model. When the change waits on `npx assetgrove confirm <id>` instead, confirming only lists the pack: then run `npx assetgrove extensions setup search` (or `extensions add search` again) to download the model. Under pnpm it allows this pack's `assetgrove.allowBuilds` and declines `cbor-extract` unless `pnpm-workspace.yaml` decides it. By hand: `npm install -D @clockgrove/assetgrove-search@<v>` (pnpm: with the `--allow-build` flags its `installCommand` shows), list it, then run `npx assetgrove extensions setup search`.
 
 Setup downloads the pinned SigLIP2 files, 689,657,771 bytes (about 690 MB) in all, to `<stateDir>/models` and checks each against the hashes in `src/model-manifest.json`. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run.
 

@@ -10,7 +10,10 @@ import { EXIT } from "../errors.ts";
 import {
   NPM_REGISTRY,
   chooseVersion,
+  InstallError,
   installCommand,
+  CORE_DECLINED_BUILDS,
+  decidedBuilds,
   installPack,
   installedVersion,
   packageManagerOf,
@@ -183,6 +186,8 @@ interface Step {
   step: "install" | "settings" | "setup";
   outcome: StepOutcome;
   reason?: string;
+  ignoredBuilds?: string[];
+  allowCommand?: string[];
 }
 
 /**
@@ -202,7 +207,15 @@ export async function addExtension(
   // The options are checked with the pack in the change before anything is installed.
   checkChange(proposedChange(args, [{ package: pkg, version: chosen.version }]), ctx.settings);
   const pm = packageManagerOf(cwd);
-  const command = installCommand(pm.name, pkg, chosen.version);
+  // A build the project's pnpm-workspace.yaml already decided is left as the project set it.
+  const decided = decidedBuilds(pm.dir);
+  const command = installCommand(
+    pm.name,
+    pkg,
+    chosen.version,
+    chosen.allowBuilds,
+    CORE_DECLINED_BUILDS.filter((name) => !decided.has(name)),
+  );
   const steps: Step[] = [];
   const identity = {
     package: pkg,
@@ -210,6 +223,7 @@ export async function addExtension(
     api: chosen.api,
     packageManager: pm.name,
     lockfile: pm.lockfile,
+    allowedBuilds: chosen.allowBuilds,
   };
   const present = installedVersion(pkg, pm.dir);
   if (present === chosen.version)
@@ -227,7 +241,15 @@ export async function addExtension(
         error.message += `; ${pkg}@${chosen.version} is in node_modules but its install did not finish, so it is neither listed nor set up`;
       const failure = classify(error);
       steps.push(
-        { step: "install", outcome: "failed", reason: failure.message },
+        {
+          step: "install",
+          outcome: "failed",
+          reason: failure.message,
+          ...(error instanceof InstallError &&
+            error.ignoredBuilds.length > 0 && { ignoredBuilds: error.ignoredBuilds }),
+          ...(error instanceof InstallError &&
+            error.allowCommand !== null && { allowCommand: error.allowCommand }),
+        },
         { step: "settings", outcome: "skipped", reason: "the install failed" },
         { step: "setup", outcome: "skipped", reason: "the install failed" },
       );
@@ -257,7 +279,8 @@ export async function addExtension(
   };
   const base = {
     ...identity,
-    installed: steps[0]?.outcome === "done",
+    // Done or skipped (already in node_modules at the chosen version): the pack is installed.
+    installed: true,
     installCommand: command,
     settings,
   };
@@ -379,12 +402,14 @@ accepted, the pack loads from the settings and its setup runs (progress as exten
 reports it). A declined, headless or pending confirmation exits 8 and leaves the package installed
 and unlisted; confirmation then names the id and the confirm command. assetgrove confirm <id>
 writes the settings only: rerun extensions add (or extensions setup <name>) to run the setup. The result:
-{package, version, api, packageManager, lockfile, installed, installCommand, settings: {path,
+{package, version, api, packageManager, lockfile, allowedBuilds, installed, installCommand, settings: {path,
 written, confirmation}, setup: [{file, bytes, sha256, path, seconds}], totalBytes, steps}; each
 step (install, settings, setup) says done, skipped, waiting, declined or failed, and why when it
-did not run. totalBytes is what setup has in place, or what the pack declares it will. A failed
-install exits 4 and a failed setup exits as its error does, each with every field and the files
-already in place. Free; writes the project's dependencies, the settings once confirmed and the
+did not run. totalBytes is what setup has in place, or what the pack declares it will. Under pnpm
+the pack's declared allowBuilds go as --allow-build (allowedBuilds) and core declines cbor-extract
+unless pnpm-workspace.yaml already decides it.
+A failed install exits 4 install_failed, and when pnpm ignored builds its step has ignoredBuilds and
+allowCommand; a failed setup exits as its error does, each with every field and the files already in place. Free; writes the project's dependencies, the settings once confirmed and the
 state directory.`,
   input: {
     type: "object",

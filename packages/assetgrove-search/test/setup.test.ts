@@ -127,6 +127,16 @@ describe("the shipped manifest", () => {
     assert.ok(readme.includes(`${total} bytes`), `README states ${total} bytes`);
   });
 
+  it("package.json names the dependencies whose build scripts the install needs, each in the lockfile", async () => {
+    const read = (name: string) => readFile(new URL(`../${name}`, import.meta.url), "utf8");
+    const pkg = JSON.parse(await read("package.json")) as { assetgrove: { allowBuilds: string[] } };
+    assert.deepEqual(pkg.assetgrove.allowBuilds, ["onnxruntime-node", "protobufjs", "sharp"]);
+    const lock = await read("pnpm-lock.yaml");
+    for (const name of pkg.assetgrove.allowBuilds) {
+      assert.match(lock, new RegExp(`^  ${name}@\\d`, "m"), name);
+    }
+  });
+
   it("refuses to set up an unpinned manifest", async () => {
     await assert.rejects(
       setupModel({

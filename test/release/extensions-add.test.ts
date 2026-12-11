@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { addExtension } from "../../src/commands/extensions.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
+import { installCommand } from "../../src/extensions/add.ts";
 import type { AddDeps } from "../../src/commands/extensions.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -46,13 +47,23 @@ const registry: Record<string, Doc> = {
   [PKG]: {
     versions: {
       "0.1.0": published(1),
-      "1.0.0": published(3),
+      "1.0.0": published(3, ">=0.2.0", {
+        assetgrove: { api: 3, entry: "./index.js", allowBuilds: ["native-a", "native-b"] },
+      }),
+      "1.3.0": published(3, ">=0.2.0", {
+        assetgrove: { api: 3, entry: "./index.js", allowBuilds: ["a b"] },
+      }),
       "1.1.0": published(3, ">=0.2.0", { deprecated: "broken" }),
       "2.0.0": published(3, ">=99.0.0"),
       "1.2.0-beta.1": published(3),
     },
   },
   "@clockgrove/assetgrove-old": { versions: { "0.1.0": published(1) } },
+  "@clockgrove/assetgrove-builds": {
+    versions: {
+      "1.0.0": published(3, ">=0.2.0", { assetgrove: { api: 3, allowBuilds: "sharp" } }),
+    },
+  },
 };
 // A package outside core's packs that declares a matching api: extensions add still refuses it.
 registry["@other/pack"] = registry[PKG]!;
@@ -140,6 +151,12 @@ test("an unknown name, no matching version or a bad option exits 2 naming it bef
   const old = await add({ name: "old" });
   assert.equal(old.error?.code, "extension_refused");
   assert.match(old.error!.message, /assetgrove-old/);
+  const builds = await add({ name: "builds" });
+  assert.equal(builds.error?.code, "extension_refused");
+  assert.match(
+    builds.error!.message,
+    /\(1\.0\.0\) declares an assetgrove\.allowBuilds that is not/,
+  );
   for (const name of ["@other/pack", "other/pack"]) {
     const other = await add({ name });
     assert.equal(other.error?.code, "invalid_input", name);
@@ -155,8 +172,20 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   useHeadless();
   const headless = await add({});
   assert.equal(headless.exitCode, 8);
-  assert.deepEqual(installs, [["pnpm", "add", "-D", `${PKG}@1.0.0`]]);
+  const pnpmAdd = [
+    ...["pnpm", "add", "-D", "--allow-build", "native-a", "--allow-build", "native-b"],
+    ...["--allow-build", "!cbor-extract", `${PKG}@1.0.0`],
+  ];
+  assert.deepEqual(installs, [pnpmAdd]);
+  assert.deepEqual(installCommand("npm", PKG, "1.0.0", ["x"]), [
+    "npm",
+    "install",
+    "-D",
+    `${PKG}@1.0.0`,
+  ]);
   const f = headless.fields as Doc;
+  assert.deepEqual(f["installCommand"], pnpmAdd);
+  assert.deepEqual(f["allowedBuilds"], ["native-a", "native-b"]);
   assert.deepEqual(
     [f["package"], f["version"], f["api"], f["packageManager"], f["installed"]],
     [PKG, "1.0.0", 3, "pnpm", true],
@@ -178,7 +207,7 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   const pending = await add({ runUsd: 4 });
   assert.equal(pending.error?.code, "confirmation_required");
   const p = pending.fields as Doc;
-  assert.equal(p["installed"], false, "already installed at 1.0.0");
+  assert.equal(p["installed"], true, "already installed at 1.0.0");
   assert.equal(p["steps"][0].outcome, "skipped");
   assert.equal(p["settings"]["confirmation"].id, pending.error!.confirmation!.id);
   assert.equal(
@@ -193,6 +222,16 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   );
   assert.equal(declined.error?.code, "confirmation_declined");
   assert.equal(JSON.parse(read())["extensions"]?.length ?? 0, 0);
+
+  // A build the project's pnpm-workspace.yaml already decided is left alone: no decline flag.
+  useHeadless();
+  await rm(join(project, "node_modules"), { recursive: true, force: true });
+  await writeFile(join(project, "pnpm-workspace.yaml"), "allowBuilds:\n  cbor-extract: true\n");
+  const decided = await add({});
+  const kept = [...pnpmAdd.slice(0, -3), `${PKG}@1.0.0`];
+  assert.deepEqual(installs.at(-1), kept);
+  assert.deepEqual((decided.fields as Doc)["installCommand"], kept);
+  await rm(join(project, "pnpm-workspace.yaml"));
 });
 
 test("one accepted form writes the caps, the limit and the pack, then setup runs with progress", async () => {
@@ -293,9 +332,31 @@ test("a failed install or a setup failing part-way still reports what happened",
     edit: async () => ({}),
   };
   await rm(join(project, "node_modules"), { recursive: true, force: true });
-  const failing: AddDeps = { fetch: fakeFetch, run: async () => ({ status: 1, stderr: "ERR" }) };
+  const pnpmText = [
+    " WARN  ...",
+    "  ╰─▶ Ignored build scripts: cbor-extract@2.2.3, native-a@1.0.0, sharp@0.33.5,",
+    "      @scope/x@1.0.0, sharp@0.34.0",
+    '  help: Run "pnpm approve-builds" to pick which dependencies should be allowed to run scripts.',
+  ].join("\n");
+  const failing: AddDeps = {
+    fetch: fakeFetch,
+    run: async () => ({ status: 1, stderr: pnpmText }),
+  };
   const broken = await add({}, form, undefined, failing);
   assert.equal(broken.exitCode, 4);
+  assert.equal(broken.error?.code, "install_failed");
+  const step = (broken.fields as Doc)["steps"][0];
+  assert.deepEqual(step.ignoredBuilds, ["cbor-extract", "native-a", "sharp", "@scope/x"]);
+  assert.deepEqual(step.allowCommand, [
+    ...["pnpm", "add", "-D", "--allow-build", "native-a", "--allow-build", "native-b"],
+    ...["--allow-build", "!cbor-extract", "--allow-build", "sharp"],
+    ...["--allow-build", "@scope/x", `${PKG}@1.0.0`],
+  ]);
+  // The reason's command runs as pasted into a shell: `!cbor-extract` is quoted.
+  assert.match(
+    step.reason,
+    / run pnpm add -D .* --allow-build '!cbor-extract' --allow-build sharp /,
+  );
   const b = broken.fields as Doc;
   assert.deepEqual(
     [b["package"], b["version"], b["packageManager"], b["installed"]],

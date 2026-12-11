@@ -9,7 +9,9 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import semver from "semver";
+import { parse as parseYaml } from "yaml";
 import { InputError, ProviderError } from "../errors.ts";
+import { redact } from "../redact.ts";
 import { ExtensionError } from "./errors.ts";
 import { resolvePackage } from "./registry.ts";
 import { compatibilityProblem, coreVersion } from "./version.ts";
@@ -41,18 +43,32 @@ export interface ChosenVersion {
   package: string;
   version: string;
   api: number;
+  /** The packages whose build scripts the pack needs, as it declares them. */
+  allowBuilds: string[];
 }
 
 interface PublishedManifest {
   deprecated?: unknown;
   peerDependencies?: unknown;
-  assetgrove?: { api?: unknown };
+  assetgrove?: { api?: unknown; allowBuilds?: unknown };
+}
+
+const PACKAGE_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+
+/** The pack's declared `allowBuilds` (absent is none), or null when it is not a list of package names. */
+function allowBuildsOf(m: PublishedManifest): string[] | null {
+  const declared = m.assetgrove?.allowBuilds;
+  if (declared === undefined) return [];
+  if (!Array.isArray(declared)) return null;
+  if (!declared.every((n) => typeof n === "string" && PACKAGE_NAME.test(n))) return null;
+  return [...new Set(declared as string[])];
 }
 
 /**
  * The newest published version of `pkg` this core loads: its declared `api` is one core speaks
  * and its peer range admits core's version (deprecated versions are passed over, and
- * pre-releases unless core is one). Exit 2 before
+ * pre-releases unless core is one, and so are those whose `allowBuilds` is not a list of package
+ * names). Exit 2 before
  * anything is installed: `extension_unavailable` when the registry has no such package,
  * `extension_refused` when no version matches. A registry that cannot be read exits 4.
  */
@@ -86,22 +102,30 @@ export async function chooseVersion(
   const core = coreVersion();
   // A pre-release is chosen only for a pre-release core, as npm's latest tag passes them over.
   const preview = core !== null && semver.valid(core) !== null && semver.prerelease(core) !== null;
-  const matching = Object.entries(body.versions ?? {})
-    .filter(
-      ([version, m]) =>
-        semver.valid(version) !== null &&
-        (semver.prerelease(version) === null || preview) &&
-        m.deprecated === undefined &&
-        compatibilityProblem(m.assetgrove?.api, m.peerDependencies, core) === undefined,
-    )
+  const loadable = Object.entries(body.versions ?? {}).filter(
+    ([version, m]) =>
+      semver.valid(version) !== null &&
+      (semver.prerelease(version) === null || preview) &&
+      m.deprecated === undefined &&
+      compatibilityProblem(m.assetgrove?.api, m.peerDependencies, core) === undefined,
+  );
+  const matching = loadable
+    .filter(([, m]) => allowBuildsOf(m) !== null)
     .sort(([a], [b]) => semver.rcompare(a, b));
   const best = matching[0];
   if (best === undefined)
     throw new ExtensionError(
       "extension_refused",
-      `extension "${name}": no published version of "${pkg}" declares an api and core peer range this Assetgrove ${core ?? "(unknown version)"} loads`,
+      loadable.length > 0
+        ? `extension "${name}": every published version of "${pkg}" this Assetgrove ${core ?? "(unknown version)"} loads (${loadable.map(([v]) => v).join(", ")}) declares an assetgrove.allowBuilds that is not a list of npm package names`
+        : `extension "${name}": no published version of "${pkg}" declares an api and core peer range this Assetgrove ${core ?? "(unknown version)"} loads`,
     );
-  return { package: pkg, version: best[0], api: best[1].assetgrove?.api as number };
+  return {
+    package: pkg,
+    version: best[0],
+    api: best[1].assetgrove?.api as number,
+    allowBuilds: allowBuildsOf(best[1]) as string[],
+  };
 }
 
 /** A package manager, named by the lockfile it writes. */
@@ -131,10 +155,117 @@ export function packageManagerOf(cwd: string): {
   }
 }
 
-/** The command that adds `pkg@version` to the project as a dev dependency. */
-export function installCommand(pm: PackageManager, pkg: string, version: string): string[] {
+/**
+ * The builds pnpm is told to decline on every add. pnpm 12 fails every `pnpm add` in a project that
+ * holds core on cbor-extract's ignored build; core declines it in its own repo and never loads it
+ * (docs/decisions.md "No native CBOR", src/pure-cbor.ts).
+ */
+export const CORE_DECLINED_BUILDS: readonly string[] = ["cbor-extract"];
+
+/**
+ * The packages whose builds the project at `dir` has already decided in its pnpm-workspace.yaml
+ * (`allowBuilds` keys, or the older `onlyBuiltDependencies` and `ignoredBuiltDependencies` lists).
+ * Core leaves those decisions as they are. An unreadable file decides nothing.
+ */
+export function decidedBuilds(dir: string): Set<string> {
+  let doc: unknown;
+  try {
+    doc = parseYaml(readFileSync(join(dir, "pnpm-workspace.yaml"), "utf8"));
+  } catch {
+    return new Set();
+  }
+  if (typeof doc !== "object" || doc === null) return new Set();
+  const w = doc as Record<string, unknown>;
+  const names: unknown[] = [
+    ...(typeof w["allowBuilds"] === "object" && w["allowBuilds"] !== null
+      ? Object.keys(w["allowBuilds"])
+      : []),
+    ...(Array.isArray(w["onlyBuiltDependencies"]) ? w["onlyBuiltDependencies"] : []),
+    ...(Array.isArray(w["ignoredBuiltDependencies"]) ? w["ignoredBuiltDependencies"] : []),
+  ];
+  return new Set(names.filter((n): n is string => typeof n === "string"));
+}
+
+/** `argv` as one line a POSIX shell runs as given: an argument with a shell character is quoted. */
+export function shellLine(argv: readonly string[]): string {
+  return argv
+    .map((arg) => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`))
+    .join(" ");
+}
+
+/**
+ * The command that adds `pkg@version` to the project as a dev dependency. Under pnpm each of
+ * `allowBuilds` is allowed to run its build script and each of `decline` (core's declined builds,
+ * less those the project already decided) is refused; the spec stays last.
+ */
+export function installCommand(
+  pm: PackageManager,
+  pkg: string,
+  version: string,
+  allowBuilds: readonly string[] = [],
+  decline: readonly string[] = CORE_DECLINED_BUILDS,
+): string[] {
   const spec = `${pkg}@${version}`;
-  return pm === "npm" ? ["npm", "install", "-D", spec] : [pm, "add", "-D", spec];
+  if (pm === "npm") return ["npm", "install", "-D", spec];
+  if (pm !== "pnpm") return [pm, "add", "-D", spec];
+  return [
+    "pnpm",
+    "add",
+    "-D",
+    ...allowBuilds.flatMap((name) => ["--allow-build", name]),
+    ...decline
+      .filter((name) => !allowBuilds.includes(name))
+      .flatMap((name) => ["--allow-build", `!${name}`]),
+    spec,
+  ];
+}
+
+/**
+ * The packages pnpm says it ignored the build scripts of, from lines such as
+ * `Ignored build scripts: a@1.0.0, b@2.0.0` (the list may wrap): names without versions, in order.
+ */
+export function ignoredBuildsOf(stderr: string): string[] {
+  const at = stderr.indexOf("Ignored build scripts:");
+  if (at < 0) return [];
+  let list = stderr.slice(at + "Ignored build scripts:".length);
+  // The list ends at pnpm's advice (`help: Run "pnpm approve-builds"…`, or `Run …` in older pnpm).
+  const end = list.search(/\bhelp:|\bRun\b|\n\s*\n/);
+  if (end >= 0) list = list.slice(0, end);
+  const names = list
+    .split(/[\s,]+/)
+    .map((word) => word.replace(/[^\w@./~-]/g, "").replace(/\.+$/, ""))
+    .map((word) => (word.lastIndexOf("@") > 0 ? word.slice(0, word.lastIndexOf("@")) : word))
+    .filter((word) => PACKAGE_NAME.test(word));
+  return [...new Set(names)];
+}
+
+/**
+ * The install failed: the command could not start or exited non-zero. Exit 4 `install_failed`.
+ * When pnpm ignored build scripts, `ignoredBuilds` names them and `allowCommand` is the install
+ * that allows them.
+ */
+export class InstallError extends Error {
+  readonly code = "install_failed";
+  readonly ignoredBuilds: string[];
+  readonly allowCommand: string[] | null;
+  constructor(
+    message: string,
+    options?: ErrorOptions & { ignoredBuilds?: string[]; allowCommand?: string[] | null },
+  ) {
+    const allowCommand = options?.allowCommand ?? null;
+    const ignoredBuilds = options?.ignoredBuilds ?? [];
+    super(
+      redact(
+        allowCommand === null
+          ? message
+          : `${message}; pnpm ignored the build scripts of ${ignoredBuilds.join(", ")}: run ${shellLine(allowCommand)} to allow them`,
+      ),
+      options,
+    );
+    this.name = "InstallError";
+    this.ignoredBuilds = ignoredBuilds;
+    this.allowCommand = allowCommand;
+  }
 }
 
 /** The version of `pkg` installed in the project at `cwd`, or null. */
@@ -175,8 +306,8 @@ export const runPackageManager: CommandRunner = (argv, cwd) =>
   });
 
 /**
- * Installs `pkg@version` with the project's package manager; exit 4 `provider_error`
- * (`install_failed`) naming the command when it fails.
+ * Installs `pkg@version` with the project's package manager; exit 4 `install_failed` naming the
+ * command when it fails.
  */
 export async function installPack(
   argv: readonly string[],
@@ -187,12 +318,29 @@ export async function installPack(
   try {
     outcome = await run(argv, cwd);
   } catch (error) {
-    throw new ProviderError(
-      `install_failed: ${argv.join(" ")} could not start in ${cwd}: ${error instanceof Error ? error.message : String(error)}`,
+    throw new InstallError(
+      `${shellLine(argv)} could not start in ${cwd}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  if (outcome.status !== 0)
-    throw new ProviderError(
-      `install_failed: ${argv.join(" ")} exited ${outcome.status} in ${cwd}: ${outcome.stderr.trim().split("\n").slice(-3).join(" ")}`,
-    );
+  if (outcome.status === 0) return;
+  const allowed = new Set(argv.flatMap((arg, i) => (argv[i - 1] === "--allow-build" ? [arg] : [])));
+  const ignoredBuilds = ignoredBuildsOf(outcome.stderr);
+  const more = ignoredBuilds.filter(
+    (name) => !allowed.has(name) && !CORE_DECLINED_BUILDS.includes(name),
+  );
+  const spec = argv.length - 1;
+  throw new InstallError(
+    `${shellLine(argv)} exited ${outcome.status} in ${cwd}: ${outcome.stderr.trim().split("\n").slice(-3).join(" ")}`,
+    {
+      ignoredBuilds,
+      allowCommand:
+        more.length === 0
+          ? null
+          : [
+              ...argv.slice(0, spec),
+              ...more.flatMap((name) => ["--allow-build", name]),
+              argv[spec] as string,
+            ],
+    },
+  );
 }

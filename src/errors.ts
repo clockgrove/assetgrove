@@ -52,6 +52,7 @@ export const EXIT = {
   provider_limit_mismatch: 3,
   spend_hold: 3,
   provider_error: 4,
+  install_failed: 4,
   qa_found_nothing: 5,
   validator_rejected: 6,
   handoff_check_failed: 6,
