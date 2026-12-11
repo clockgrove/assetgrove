@@ -29,7 +29,8 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
 - A single-frame kind (such as still): a PNG, JPEG or WebP, read by its bytes. Its pixels are staged
   as drawn, as a PNG: no resizing, background removal or model check. The provenance records the
   file's name, sha256 and media type as sourceFile. A region suffix (file#xywh=x,y,w,h) stages only
-  that box; sourceFile then records the region.
+  that box; a mask suffix (file#mask=m.png, or file#xywh=x,y,w,h&mask=m.png) makes every pixel the
+  mask excludes transparent. sourceFile then records the region and the mask's path and sha256.
 - An audio kind (sfx, ambience or music): a WAV, Ogg or M4A, read by its bytes. It is made the
   kind's master by the kind's default recipe (resample, mono, trim, fade, loop, gain), as a
   generated sound is, and must pass the kind's exact checks (loudness, true peak, loop points where
@@ -51,7 +52,7 @@ a new run.`,
       source: {
         type: "string",
         description:
-          "the file: an .aseprite source, a PNG, JPEG or WebP still, or a WAV, Ogg or M4A sound; a still's <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> stages only that region",
+          "the file: an .aseprite source, a PNG, JPEG or WebP still, or a WAV, Ogg or M4A sound; a still's <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> stages only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, stages the pixels the mask includes and makes the rest transparent",
         placeholder: "<file>",
       },
       spec: {
