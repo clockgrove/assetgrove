@@ -145,7 +145,9 @@ function normalise(value: unknown): unknown {
       // A signed image's bytes: its C2PA manifest holds random identifiers and a fresh signature.
       .replace(/("version":\d+,"sha256":)"[0-9a-f]{64}"/g, '$1"<signed>"')
       // An annotation's id hashes its creation time.
-      .replace(/#[0-9a-f]{16}/g, "#<annotation>"),
+      .replace(/#[0-9a-f]{16}/g, "#<annotation>")
+      // doctor's server says which process answered: "server" over MCP, "cli" from the shell.
+      .replace(/"from":"(?:cli|server)","startedAt"/g, '"from":"<process>","startedAt"'),
   );
 }
 
