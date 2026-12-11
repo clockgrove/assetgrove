@@ -30,7 +30,7 @@ init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world
 Sets up a target repository and returns a person's next steps. Never interactive; calls no model, spends nothing. `--world` defaults to the folder name.
 
 - Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and scenes; no frame size).
-- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins; refusals name `field`.
+- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
 - Writes the prompt template, `art-direction` skill (in `.claude/skills/` and `.agents/skills/`) and output-folder `.gitignore` rules.
 - Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
 - Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git.
@@ -51,11 +51,12 @@ MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`
 ```text
 bible describe --bible <BIBLE.md> [--json]
 bible preset --bible <BIBLE.md> --preset <preset> [--json]
+bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
 ```
 
-`describe` validates a bible and prints its art constitution as JSON. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`) and keeps its palette, anchors and identity locks. `apply` then refuses plans made from the earlier bible. Calls no model and spends nothing. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates a bible and prints it as JSON; `warnings` names palette colours outside `valueRange` or `saturation`, `accent` ones excepted. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`), keeping its palette, anchors and locks; `apply` then refuses older plans. `preview` prints the BIBLE.md `init --look` would write, writing nothing; `--json` adds `fromLook` and `fromPreset`. Calls no model. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
-MCP tool: `bible`, arguments `action`, `bible`, `preset`.
+MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`.
 
 ### `migrate`
 
@@ -63,7 +64,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`.
 migrate <file> --kind <kind> [--json]
 ```
 
-Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file that has none, and moves an older target profile forward, in place. Markdown keeps its front matter comments, key order and prose. A current file is not written. A newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
+Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file lacking one, and moves an older target profile forward, in place, keeping Markdown comments, key order and prose. A current file is left alone; a newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
 
 MCP tool: `migrate`, arguments `file`, `kind`.
 
