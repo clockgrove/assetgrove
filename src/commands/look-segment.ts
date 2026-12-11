@@ -125,7 +125,27 @@ Deterministic and free: no model call.`,
     if (args.image === undefined || args.image === "") throw new InputError("--image needs a file");
     if (args.out === undefined || args.out === "") throw new InputError("--out needs a file");
     if (args.preview === "") throw new InputError("--preview needs a file");
+    const artMask = join(dirname(args.out), `${basename(args.out, extname(args.out))}.art.png`);
+    if (artMask.includes("#"))
+      throw new InputError(
+        `--out ${args.out}: the art mask ${artMask} would hold "#", which the printed source's #mask= cannot carry`,
+      );
     const { path, image, origin } = await readImage(args.image);
+    // Each file the command reads or writes, the option naming it and what it is; no two may be one.
+    const files: [string, string, string][] = [
+      ["--image", path, "the image"],
+      ["--out", args.out, "the mask"],
+      ["--out", artMask, "the art mask"],
+      ...(args.preview !== undefined
+        ? [["--preview", args.preview, "the preview"] as [string, string, string]]
+        : []),
+    ];
+    for (const [i, [option, file, what]] of files.entries())
+      for (const [, otherFile, otherWhat] of files.slice(0, i))
+        if (resolve(file) === resolve(otherFile))
+          throw new InputError(
+            `${option} ${option === "--out" ? args.out : file}: ${what} ${file} would overwrite ${otherWhat}; give each file its own path`,
+          );
     const exclude = parseBoxes(args.exclude ?? [], "--exclude", image, origin);
     const include = parseBoxes(args.include ?? [], "--include", image, origin);
     const result = segment(image, { exclude, include });
@@ -143,7 +163,6 @@ Deterministic and free: no model call.`,
       box: inFile(p.box),
     }));
     const artBox = inFile(art.box)!;
-    const artMask = join(dirname(args.out), `${basename(args.out, extname(args.out))}.art.png`);
     const source = `${path}#xywh=${artBox.x},${artBox.y},${artBox.w},${artBox.h}&mask=${artMask}`;
     const writes: [string, Raster][] = [
       [args.out, maskRaster(result)],

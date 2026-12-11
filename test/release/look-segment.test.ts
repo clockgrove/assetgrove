@@ -284,6 +284,33 @@ test("an unreadable image, a box outside it or no art left exits 2 invalid_input
   }
 });
 
+test("output paths that collide with each other or the image, or an art mask path holding #, exit 2 invalid_input naming the option, and write nothing", async () => {
+  const d = await dir();
+  const file = join(d, "ref.png");
+  const bytes = encodePng(draw(true));
+  await writeFile(file, bytes);
+  await writeFile(join(d, "m.art.png"), bytes);
+  const cases: [string, string[]][] = [
+    ["--out", ["--image", file, "--out", file]],
+    ["--out", ["--image", join(d, "m.art.png"), "--out", join(d, "m.png")]],
+    ["--preview", ["--image", file, "--out", join(d, "n.png"), "--preview", join(d, "n.art.png")]],
+    ["--preview", ["--image", file, "--out", join(d, "n.png"), "--preview", join(d, "n.png")]],
+    ["--preview", ["--image", file, "--out", join(d, "n.png"), "--preview", file]],
+    ["--out", ["--image", file, "--out", join(d, "a b#c.png")]],
+  ];
+  for (const [option, args] of cases) {
+    const r = await cli(["look", "segment", ...args, "--json"]);
+    assert.equal(r.code, 2, `${args.join(" ")}: ${r.stdout}${r.stderr}`);
+    const error = doc(r.stdout)["error"];
+    assert.equal(error.code, "invalid_input");
+    assert.ok(error.message.startsWith(option), error.message);
+    assert.deepEqual(new Uint8Array(await readFile(file)), bytes);
+    assert.deepEqual(new Uint8Array(await readFile(join(d, "m.art.png"))), bytes);
+    for (const name of ["m.png", "n.png", "n.art.png", "a b#c.art.png"])
+      assert.equal(existsSync(join(d, name)), false, name);
+  }
+});
+
 test("the look_segment MCP tool writes the mask and returns the parts", async () => {
   const d = await dir();
   const file = join(d, "ref.png");
