@@ -242,9 +242,12 @@ const regridOp: OperationImpl = ([item]) => {
 const fitArt: OperationImpl = (items, p) => {
   if (items.length === 0) throw new InputError("fit-art needs at least one image");
   const height = p["height"] as number;
+  // An image `regrid` recovered carries its grid (meta.grid); only those, and images whose grid
+  // fit-art recovers itself, are resampled.
   const fit = fitArtHeight(
     items.map((it) => it.raster),
     height,
+    items.map((it) => it.meta["grid"] !== undefined),
   );
   return {
     items: items.map((it, i) => (fit.arts[i] === it.raster ? it : derive(it, fit.arts[i]!))),

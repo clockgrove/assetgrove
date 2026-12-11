@@ -215,7 +215,7 @@ export const OPERATIONS: OperationSpec[] = [
   {
     name: "fit-art",
     summary:
-      "fit pixel art, each image one frame's art cropped to its subject, to an asked art height: a grid still in the art is recovered again, then art taller than the height by more than a sixth is resampled down onto the asked grid, one colour of its own per new art pixel, one common factor for every image; art is never enlarged",
+      "fit pixel art, each image one frame's art cropped to its subject, to an asked art height: a grid still in the art is recovered again, then art on a recovered grid (regrid's, or the one found here) taller than the height by more than a sixth is resampled down onto the asked grid, one colour of its own per new art pixel, one common factor for every such image; art with no recovered grid is never resampled and art is never enlarged",
     scope: "all",
     params: {
       type: "object",

@@ -188,9 +188,12 @@ export function detectPixelGrid(src: Raster): GridDetection {
   };
 }
 
-/** The art heights counted as the asked height `asked`: one sixth either side (#913). */
+/**
+ * The art heights counted as the asked height `asked`: whole heights within one sixth either side
+ * (#913), rounded inward so no height more than a sixth off counts (16 gives 14 to 18).
+ */
 export function artHeightBand(asked: number): [number, number] {
-  return [Math.round((asked * 5) / 6), Math.round((asked * 7) / 6)];
+  return [Math.ceil((asked * 5) / 6), Math.floor((asked * 7) / 6)];
 }
 
 /**
@@ -231,6 +234,8 @@ export interface FittedArt {
   from: { width: number; height: number };
   /** A grid still found in the art and recovered again before measuring. */
   regrid?: PixelGrid;
+  /** No art-pixel grid was recovered for this frame, so it is never resampled. */
+  ungridded?: true;
   /** The art's size once fitted. */
   to: { width: number; height: number };
 }
@@ -238,23 +243,29 @@ export interface FittedArt {
 /**
  * Fits pixel art to the asked art height (#913). Each item is one frame's art, cropped to its
  * subject, one art pixel per image pixel as `regrid` left it. Art still on a grid of several image
- * pixels per art pixel is recovered once more. Then, when the tallest frame is taller than the band
- * ({@link artHeightBand}), every frame is resampled by one common factor that brings the tallest to
- * the asked height ({@link resampleArt}). Art at or below the band is left as it is: pixel art is
- * never enlarged, and the `pixel-fit` check judges the height that results.
+ * pixels per art pixel is recovered once more. Only art on a recovered grid is resampled: a frame
+ * `gridded` marks (its grid recovered before, by `regrid`) or one whose grid is recovered here. When
+ * the tallest such frame is taller than the band ({@link artHeightBand}), each of them is resampled
+ * by one common factor that brings the tallest to the asked height ({@link resampleArt}). Art with
+ * no recovered grid (not pixel art, or a grid never found), and art at or below the band, is left as
+ * it is: such art is never shrunk from raw image pixels, pixel art is never enlarged, and the
+ * `pixel-fit` check judges the height that results.
  */
 export function fitArtHeight(
   arts: readonly Raster[],
   asked: number,
+  gridded: readonly boolean[] = [],
 ): { arts: Raster[]; frames: FittedArt[]; factor: number | null } {
-  const recovered = arts.map((art) => {
+  const recovered = arts.map((art, i) => {
     const again = detectPixelGrid(art);
-    return again.grid ? { art: trimmed(again.art), regrid: again.grid } : { art };
+    return again.grid
+      ? { art: trimmed(again.art), regrid: again.grid, onGrid: true }
+      : { art, onGrid: gridded[i] === true };
   });
-  const tallest = Math.max(...recovered.map((r) => r.art.height));
+  const tallest = Math.max(0, ...recovered.filter((r) => r.onGrid).map((r) => r.art.height));
   const factor = tallest > (artHeightBand(asked)[1] as number) ? asked / tallest : null;
   const out = recovered.map((r) =>
-    factor === null
+    factor === null || !r.onGrid
       ? r.art
       : resampleArt(r.art, {
           width: Math.max(1, Math.round(r.art.width * factor)),
@@ -266,6 +277,7 @@ export function fitArtHeight(
     frames: recovered.map((r, i) => ({
       from: { width: arts[i]!.width, height: arts[i]!.height },
       ...(r.regrid && { regrid: r.regrid }),
+      ...(!r.onGrid && { ungridded: true as const }),
       to: { width: out[i]!.width, height: out[i]!.height },
     })),
     factor: factor === null ? null : round(factor),

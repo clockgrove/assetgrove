@@ -388,7 +388,8 @@ export function styleFrames(
         name: `frame-${f + 1}`,
         raster,
         mediaType: "image/png",
-        meta: {},
+        // Only art on a grid regrid recovered (or fit-art recovers) is resampled to the asked size.
+        meta: detections[f]?.grid ? { grid: detections[f].grid } : {},
       })),
       { op: "fit-art", params: { height: asked } },
       { style },
@@ -521,7 +522,7 @@ export function pixelFitReason(outcome: PixelGridOutcome): Reason {
     outcome.frames.forEach((f, i) => {
       if (f.art && (f.art.height < asked.band[0] || f.art.height > asked.band[1]))
         failures.push(
-          `frame ${i + 1}'s art is ${f.art.width}x${f.art.height} px, not the asked ${asked.height} px art height (${asked.band[0]} to ${asked.band[1]})${f.art.height < asked.band[0] ? ": drawn coarser than asked, and pixel art is not enlarged" : ""}`,
+          `frame ${i + 1}'s art is ${f.art.width}x${f.art.height} px, not the asked ${asked.height} px art height (${asked.band[0]} to ${asked.band[1]})${f.art.height < asked.band[0] ? ": drawn coarser than asked, and pixel art is not enlarged" : !f.grid && f.reason ? `: no art-pixel grid was recovered (${f.reason}), so it is not resampled` : ""}`,
         );
     });
   return {

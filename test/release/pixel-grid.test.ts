@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
+import { artHeightBand } from "../../src/image/pixel-grid.ts";
 import { createRaster, setPixel } from "../../src/image/raster.ts";
 import { pixelFitReason, pixelGridReason, styleFrames } from "../../src/postprocess.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -174,6 +175,11 @@ test("pixel art at the frame's size or under is placed whole at scale 1; one pix
   }
 });
 
+/** {@link squareArt} drawn as 3x3 blocks of image pixels on a plain background: a grid regrid recovers. */
+function griddedArt(side: number) {
+  return padded(unevenUpscale(squareArt(side, 0), 3, 0, 0), 6, 6);
+}
+
 /** A cut-out square of art `side` art pixels, one image pixel each, in random colours. */
 function squareArt(side: number, pad = 4) {
   const art = createRaster(side + 2 * pad, side + 2 * pad);
@@ -223,6 +229,20 @@ test("stage fits art drawn finer than the asked art height onto the asked grid, 
   assert.equal((candidate.fields["bounds"] as { height: number }).height, 24);
 });
 
+test("the asked art height's band holds whole heights within a sixth, rounded inward (#913)", () => {
+  assert.deepEqual(artHeightBand(24), [20, 28]);
+  assert.deepEqual(artHeightBand(48), [40, 56]);
+  // One sixth of 16 is 2.67: 13 and 19 are more than a sixth off.
+  assert.deepEqual(artHeightBand(16), [14, 18]);
+  assert.deepEqual(artHeightBand(10), [9, 11]);
+  assert.deepEqual(artHeightBand(64), [54, 74]);
+  for (const asked of [1, 5, 10, 16, 20, 32, 64, 97]) {
+    const [low, high] = artHeightBand(asked);
+    assert.ok(asked - low <= asked / 6 && high - asked <= asked / 6, `${asked}`);
+    assert.ok(asked - (low - 1) > asked / 6 && high + 1 - asked > asked / 6, `${asked}`);
+  }
+});
+
 test("the asked art height's band is a sixth either side: art inside it is kept, finer is resampled, coarser fails pixel-fit naming both sizes (#913)", () => {
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 48, height: 48 };
@@ -233,7 +253,7 @@ test("the asked art height's band is a sixth either side: art inside it is kept,
     [28, 28, true],
     [29, 24, true],
   ] as const) {
-    const styled = styleFrames([squareArt(side)], {
+    const styled = styleFrames([griddedArt(side)], {
       frame,
       anchor,
       style,
@@ -253,7 +273,7 @@ test("the asked art height's band is a sixth either side: art inside it is kept,
 test("a strip's frames share one fit factor, from the tallest, and art still in 2x2 blocks is recovered before it is measured (#913)", () => {
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 48, height: 48 };
-  const strip = styleFrames([squareArt(40), squareArt(36)], {
+  const strip = styleFrames([griddedArt(40), griddedArt(36)], {
     frame,
     anchor: { x: 24, y: 47 },
     style,
@@ -275,6 +295,30 @@ test("a strip's frames share one fit factor, from the tallest, and art still in 
   })!;
   assert.equal(coarse.grid!.frames[0]!.art?.height, 16);
   assert.equal(pixelFitReason(coarse.grid!).passed, false);
+});
+
+test("art with no recovered grid is never resampled to the asked art height: pixel-fit refuses it when too tall (#913)", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  // A painted subject (not pixel art) and art already one image pixel per art pixel: no grid found.
+  for (const [raster, frame] of [
+    [paintedDisc(512), { width: 64, height: 64 }],
+    [squareArt(29), { width: 48, height: 48 }],
+  ] as const) {
+    const styled = styleFrames([raster], {
+      frame,
+      anchor: { x: frame.width / 2, y: frame.height - 1 },
+      style,
+      pixel: { artHeight: 24 },
+    })!;
+    assert.equal(styled.fitStep!.report?.["factor"], null);
+    const [fitted] = styled.fitStep!.report!["perInput"] as Array<{ ungridded?: true }>;
+    assert.equal(fitted!.ungridded, true);
+    assert.equal(styled.grid!.frames[0]!.recovered, false);
+    assert.ok(styled.grid!.frames[0]!.art!.height > 28);
+    const fit = pixelFitReason(styled.grid!);
+    assert.equal(fit.passed, false, fit.reason);
+    assert.ok(fit.reason.includes("no art-pixel grid was recovered"), fit.reason);
+  }
 });
 
 test("a still drawn coarser than asked is redrawn finer, at most twice, then refused by pixel-fit naming both sizes (#913)", async () => {
