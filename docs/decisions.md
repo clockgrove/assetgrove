@@ -1065,7 +1065,7 @@ Part of #864, after #867, #869 and #870. Nano Banana 3 runs against each operati
 **No default changes here.** Choosing one stays the maintainer's call. From these automated scores, #864's rule recommends:
 
 - **1 transparent sprite (`still`):** switch. 20/20 against 17/20, and every default failure is a matte fault.
-- **2 walk strip (`sheet`):** switch, but only by one strip: 4/24 against 3/24.
+- **2 walk strip (`sheet`):** switch. 12/24 against 4/24, re-checked on #912's footprint check.
 - **3 new poses (`still`):** stay. 11/12 against 12/12.
 - **4 style hold (`still`):** a tie at 20/20, which cost breaks for Nano Banana 3. The head-to-head prefers the default.
 - **5 targeted edit (`edit`):** switch. 15/20 against `bfl/flux-kontext-pro`'s 0/20.

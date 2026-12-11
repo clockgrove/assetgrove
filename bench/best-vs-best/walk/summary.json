@@ -8,11 +8,11 @@
       "model": "google/gemini-nano-banana-3",
       "settings": "one transparent row of 6 frames, 8:1 (its widest ratio), 2K",
       "candidates": 24,
-      "passes": 4,
-      "passRate": 0.16666666666666666,
+      "passes": 12,
+      "passRate": 0.5,
       "checks": {
         "frames": 24,
-        "animation-qa": 11,
+        "animation-qa": 19,
         "edge-halo": 24,
         "cut-out": 24,
         "facing": 20,
@@ -25,7 +25,7 @@
         "ties": 1
       },
       "totalCostUsd": 2.1445545000000004,
-      "costPerPassUsd": 0.5361386250000001,
+      "costPerPassUsd": 0.17871287500000002,
       "meanCallSeconds": 64.263
     },
     {
@@ -33,11 +33,11 @@
       "model": "openai/gpt-image-2",
       "settings": "the `sheet` route as shipped (1536x1024, 3 x 2 grid, opaque)",
       "candidates": 24,
-      "passes": 3,
-      "passRate": 0.125,
+      "passes": 4,
+      "passRate": 0.16666666666666666,
       "checks": {
         "frames": 23,
-        "animation-qa": 20,
+        "animation-qa": 22,
         "edge-halo": 23,
         "cut-out": 23,
         "facing": 23,
@@ -50,7 +50,7 @@
         "ties": 1
       },
       "totalCostUsd": 0.9135179999999999,
-      "costPerPassUsd": 0.304506,
+      "costPerPassUsd": 0.22837949999999999,
       "meanCallSeconds": 37.76645833333333
     }
   ]

@@ -128,6 +128,11 @@ interface Test {
   context?: (pair: { subject: string; a: Candidate; b: Candidate }) => Promise<JudgeContext>;
   /** The backdrop a transparent candidate is shown over in the head-to-head (default: checker). */
   backdrop?: Backdrop;
+  /**
+   * Re-runs a test's local, unpaid checks on a committed candidate, keeping its paid decisions
+   * (the `qa` step: test 2's animation QA after a fix to the check).
+   */
+  recheck?: (c: Candidate, bytes: Uint8Array) => Promise<Partial<Candidate>>;
   /** A recorded step run once before the test's candidates (test 1's transparency probe). */
   probe?: (bench: Bench, results: Results) => Promise<void>;
 }
@@ -730,6 +735,74 @@ async function passingCheck(bench: Bench, c: Candidate, strip: Raster): Promise<
   return { passed: p >= 0.5, detail: `probability of a passing pose ${p.toFixed(2)}`, value: p };
 }
 
+// Edge halo is one of animation QA's checks, so it counts through animation QA.
+const walkPassed = (checks: Record<string, Verdict>) =>
+  Object.entries(checks).every(([id, v]) => id === "edge-halo" || v.passed);
+
+/**
+ * The walk check's local, unpaid part: slices the sheet, mattes and styles its frames, writes the
+ * strip shown to judges, and runs animation QA (with edge halo) on it.
+ */
+async function walkQa(c: Candidate, bytes: Uint8Array) {
+  const sheet = decodeImage(bytes);
+  let figures: Raster[];
+  try {
+    figures = sliceSheet(sheet, { count: WALK_FRAMES }).figures.map((f) => f.crop);
+  } catch (error) {
+    const checks = { frames: { passed: false, detail: (error as Error).message.slice(0, 300) } };
+    return { ok: false as const, checks };
+  }
+  const anchor = { x: WALK_FRAME.width / 2, y: WALK_FRAME.height - 1 };
+  const styled = styleFrames(figures, {
+    frame: WALK_FRAME,
+    anchor,
+    style: WALK_STYLE,
+    backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
+  });
+  if (!styled) {
+    const checks = { frames: { passed: false, detail: "a frame has no subject after the matte" } };
+    return { ok: false as const, checks };
+  }
+  const shown = c.file.replace(/\.png$/, ".strip.png");
+  await writeFile(join(testDir("walk"), shown), encodePng(styled.strip));
+  const frames = splitStrip(styled.strip, WALK_FRAME);
+  const report = animationQa(
+    {
+      frames,
+      frame: WALK_FRAME,
+      anchor,
+      family: "walk",
+      backgrounds: styled.backgrounds.map((b) => b ?? undefined),
+    },
+    sampleProfile(),
+    WALK_STYLE,
+  );
+  const failing = report.reasons.filter((r) => !r.passed && !r.shadow);
+  const halo = report.reasons.filter((r) => r.check === "edge-halo");
+  const qa: Record<string, Verdict> = {
+    "animation-qa": {
+      passed: report.passed,
+      detail: report.passed
+        ? "passed"
+        : [
+            ...failing.map((r) => `${r.check}: ${r.reason}`),
+            ...(report.pending ?? []).map((p) => `pending ${JSON.stringify(p)}`),
+          ]
+            .join("; ")
+            .slice(0, 600),
+    },
+    "edge-halo": {
+      passed: halo.every((r) => r.passed),
+      detail:
+        halo
+          .map((r) => r.reason)
+          .join("; ")
+          .slice(0, 300) || "not measured",
+    },
+  };
+  return { ok: true as const, figures, styled, frames, shown, qa };
+}
+
 const walk: Test = {
   results: () => ({
     test: "walk",
@@ -752,6 +825,7 @@ const walk: Test = {
     notes: [
       "Rerun of 2026-12-10's first run, whose results are replaced: both arms get the prompt the shipped `sheet` route sends for a walk (`buildSheetPrompt` with the walk template's `motionLines` and the facing lines) and the same references (the turnaround as subject reference and perspective, the palette swatch). Nano Banana 3's prompt differs only in the layout line (one row of 6 cells) and the background line (transparent).",
       "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made.",
+      "Animation QA re-checked on 2026-12-11 (the `qa` step, no new call) with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure), not the lowest foot. Before it, passes were 4/24 (Nano Banana 3) and 3/24 (default).",
     ],
   }),
   arms: () => [
@@ -798,43 +872,9 @@ const walk: Test = {
     return jobs;
   },
   check: async (bench, c, bytes) => {
-    const sheet = decodeImage(bytes);
-    let figures: Raster[];
-    try {
-      figures = sliceSheet(sheet, { count: WALK_FRAMES }).figures.map((f) => f.crop);
-    } catch (error) {
-      const checks = { frames: { passed: false, detail: (error as Error).message.slice(0, 300) } };
-      return { checks, passed: false };
-    }
-    const anchor = { x: WALK_FRAME.width / 2, y: WALK_FRAME.height - 1 };
-    const styled = styleFrames(figures, {
-      frame: WALK_FRAME,
-      anchor,
-      style: WALK_STYLE,
-      backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
-    });
-    if (!styled) {
-      const checks = {
-        frames: { passed: false, detail: "a frame has no subject after the matte" },
-      };
-      return { checks, passed: false };
-    }
-    const shown = c.file.replace(/\.png$/, ".strip.png");
-    await writeFile(join(testDir("walk"), shown), encodePng(styled.strip));
-    const frames = splitStrip(styled.strip, WALK_FRAME);
-    const report = animationQa(
-      {
-        frames,
-        frame: WALK_FRAME,
-        anchor,
-        family: "walk",
-        backgrounds: styled.backgrounds.map((b) => b ?? undefined),
-      },
-      sampleProfile(),
-      WALK_STYLE,
-    );
-    const failing = report.reasons.filter((r) => !r.passed && !r.shadow);
-    const halo = report.reasons.filter((r) => r.check === "edge-halo");
+    const local = await walkQa(c, bytes);
+    if (!local.ok) return { checks: local.checks, passed: false };
+    const { figures, styled, frames, shown, qa } = local;
     const caller = bench.caller(benchRoutes(undefined, []), `cut-out ${c.file}`);
     const cut = await judgeCutout(caller, {
       subject: walkSubject(c.subject).c.id,
@@ -845,25 +885,7 @@ const walk: Test = {
     const withShown = { ...c, shown };
     const checks: Record<string, Verdict> = {
       frames: { passed: true, detail: `${WALK_FRAMES} figures` },
-      "animation-qa": {
-        passed: report.passed,
-        detail: report.passed
-          ? "passed"
-          : [
-              ...failing.map((r) => `${r.check}: ${r.reason}`),
-              ...(report.pending ?? []).map((p) => `pending ${JSON.stringify(p)}`),
-            ]
-              .join("; ")
-              .slice(0, 600),
-      },
-      "edge-halo": {
-        passed: halo.every((r) => r.passed),
-        detail:
-          halo
-            .map((r) => r.reason)
-            .join("; ")
-            .slice(0, 300) || "not measured",
-      },
+      ...qa,
       "cut-out": { passed: cut.passed, detail: cut.reason },
       facing: await facingCheck(bench, withShown, styled.strip),
       "leg-motion": {
@@ -873,9 +895,13 @@ const walk: Test = {
       },
       "passing-pose": await passingCheck(bench, withShown, styled.strip),
     };
-    // Edge halo is one of animation QA's checks, so it counts through animation QA.
-    const passed = Object.entries(checks).every(([id, v]) => id === "edge-halo" || v.passed);
-    return { checks, passed, shown };
+    return { checks, passed: walkPassed(checks), shown };
+  },
+  recheck: async (c, bytes) => {
+    const local = await walkQa(c, bytes);
+    if (!local.ok) return { checks: { ...c.checks, ...local.checks }, passed: false };
+    const checks = { ...c.checks, ...local.qa };
+    return { checks, passed: walkPassed(checks) };
   },
   askOf: (subject) => {
     const { c, facing } = walkSubject(subject);
@@ -1565,6 +1591,20 @@ async function check(bench: Bench, test: Test, results: Results): Promise<void> 
   );
 }
 
+/** Re-runs the test's local checks on every checked candidate; no paid call. */
+async function recheck(test: Test, results: Results): Promise<void> {
+  if (!test.recheck) throw new Error(`${results.test} has no local re-check`);
+  for (const c of results.candidates.filter((c) => !c.error && Object.keys(c.checks).length)) {
+    const before = c.passed;
+    Object.assign(
+      c,
+      await test.recheck(c, new Uint8Array(await readFile(join(testDir(results.test), c.file)))),
+    );
+    console.log(`${c.file}: ${before ? "pass" : "fail"} -> ${c.passed ? "pass" : "fail"}`);
+  }
+  await saveResults(results);
+}
+
 /** Each subject's NB3 candidate against each other arm's, unless the test pairs its own. */
 function defaultPairs(results: Results) {
   const out: Array<{ subject: string; a: Candidate; b: Candidate }> = [];
@@ -1637,9 +1677,9 @@ async function h2h(bench: Bench, test: Test, results: Results): Promise<void> {
 
 const [name, step = "all"] = process.argv.slice(2);
 const test = name === undefined ? undefined : TESTS[name];
-if (test === undefined || !["generate", "check", "h2h", "all"].includes(step)) {
+if (test === undefined || !["generate", "check", "qa", "h2h", "all"].includes(step)) {
   console.error(
-    `usage: node scripts/best-vs-best.ts <${Object.keys(TESTS).join("|")}> [generate|check|h2h|all]`,
+    `usage: node scripts/best-vs-best.ts <${Object.keys(TESTS).join("|")}> [generate|check|qa|h2h|all]`,
   );
   process.exit(2);
 }
@@ -1652,6 +1692,7 @@ styleResults = results;
 if (!existsSync(testDir(name!))) await saveResults(results);
 if (step === "generate" || step === "all") await generate(bench, test, results);
 if (step === "check" || step === "all") await check(bench, test, results);
+if (step === "qa") await recheck(test, results);
 if (step === "h2h" || step === "all") await h2h(bench, test, results);
 await saveResults(results);
 console.log(`${name}: bench ledger spent $${bench.spentUsd().toFixed(4)} in all`);

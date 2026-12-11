@@ -27,6 +27,6 @@
 - lamplighter-east#2: the judge chose default, which failed checks, over nb3, which passed every check
   - nb3-lamplighter-east-2.png
   - default-lamplighter-east-2.png
-- courier-south#1: the judge chose nb3, which failed checks, over default, which passed every check
+- courier-south#1: default passed every check but lost to nb3
   - nb3-courier-south-1.png
   - default-courier-south-1.png

@@ -46,7 +46,7 @@ The rerun finished on 2026-12-10, and every test is complete. Per test and arm: 
 | Test (operation)   | Nano Banana 3                            | Default                                                                            | Checks                                                                                                     |
 | ------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 1 sprite (`still`) | 20/20, 7/8/5, $0.041, 10.7 s             | `openai/gpt-image-2` 17/20, 8/7/5, $0.009, 11.2 s                                  | pixel grid, edge halo, drawn, cut-out ([table](sprite/table.md))                                           |
-| 2 walk (`sheet`)   | 4/24, 22/1/1, $0.536, 64.3 s             | `openai/gpt-image-2` 3/24, 1/22/1, $0.305, 37.8 s                                  | frames, animation QA, edge halo, cut-out, facing, leg motion ≥ 0.25, passing pose ([table](walk/table.md)) |
+| 2 walk (`sheet`)   | 12/24, 22/1/1, $0.179, 64.3 s            | `openai/gpt-image-2` 4/24, 1/22/1, $0.228, 37.8 s                                  | frames, animation QA, edge halo, cut-out, facing, leg motion ≥ 0.25, passing pose ([table](walk/table.md)) |
 | 3 poses (`still`)  | 11/12, 6/4/2, $0.070, 63.3 s             | `openai/gpt-image-2` 12/12, 4/6/2, $0.034, 71.4 s                                  | identity, pose ([table](poses/table.md))                                                                   |
 | 4 style (`still`)  | 8 anchors: 20/20, 1/36/3, $0.062, 49.2 s | 4 anchors: 20/20, 18/1/1, $0.068, 42.8 s; 8 anchors: 20/20, 18/0/2, $0.099, 40.9 s | style score ≥ 0.7 ([table](style/table.md))                                                                |
 | 5 edit (`edit`)    | 15/20, 20/0/0, $0.055, 25.4 s            | `bfl/flux-kontext-pro` 0/20, 0/20/0, no pass, 6.1 s                                | change made, identity, pixels changed outside ≤ 5% ([table](edit/table.md))                                |
@@ -55,7 +55,7 @@ The rerun finished on 2026-12-10, and every test is complete. Per test and arm: 
 What the counts say:
 
 - **1.** Nano Banana 3's transparency removes the matte step. The default's three failures are all matte faults: its drawing passed, and the white-key cut-out made holes. Neither arm has a drawing fault.
-- **2.** Neither model reliably draws a walk. The default fails mostly as not a walk: of its 23 sheets that sliced into 6 frames, 16 never reach a passing pose and 6 barely move their legs. Nano Banana 3 fails mostly on animation QA (13 of 24) and faces the wrong way in 4. The judge still prefers Nano Banana 3's strips in 22 of 24 subjects.
+- **2.** Nano Banana 3 draws a walk in half its strips; the default rarely does. The default fails mostly as not a walk: of its 23 sheets that sliced into 6 frames, 16 never reach a passing pose and 6 barely move their legs. Nano Banana 3's 12 failures are animation QA's silhouette check (5), facing the wrong way (4), and not a walk (2 never reach a passing pose, 2 barely move their legs; some strips fail more than one). The judge prefers Nano Banana 3's strips in 22 of 24 subjects. Animation QA was re-checked on 2026-12-11 with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure) instead of the lowest foot: no strip fails footprint drift now, and animation QA passes went from 11/24 to 19/24 for Nano Banana 3 and from 20/23 to 22/23 for the default. Before it, overall passes were 4/24 and 3/24. The strips and the paid decisions are unchanged.
 - **3.** With the pose checked, both models draw the asked pose. Nano Banana 3 missed one pose (pose 7).
 - **4.** Every candidate passes the style score at 0.7, so the check does not separate the arms. The head-to-head prefers the default with either anchor count. With anchors half from each model, neither model is favoured by its own anchors.
 - **5, 6.** The candidates and checks stand as first run. The head-to-head was re-judged with each subject's own ask: the edit's asked change with the source sprite shown first, and the sign's exact words. Before that it got only the test's general ask, which left 14 of 20 edits tied and could not weigh the wording. Re-judged, Nano Banana 3 wins all 20 edits, and the text head-to-head is close (5 wins, 7 losses, 8 ties) where the exact-words check passes 20/20 against 19/20.
@@ -65,13 +65,13 @@ What the counts say:
 #864's rule: switch only where Nano Banana 3 passes at least as often; cost breaks a tie. From the automated scores alone, as a recommendation:
 
 - **`still`, transparent sprites (1):** switch. 20/20 against 17/20, at about 4× the cost per pass.
-- **`sheet`, walk (2):** switch by the rule, 4/24 against 3/24. The margin is one strip, and both pass rates are low.
+- **`sheet`, walk (2):** switch. 12/24 against 4/24, and cheaper per pass ($0.179 against $0.228).
 - **`still`, new poses (3):** stay. 11/12 against 12/12.
 - **`still`, style hold (4):** a tie at 20/20, so cost decides, and Nano Banana 3 is cheaper per pass ($0.062 against $0.068). The head-to-head disagrees (1 win, 36 losses).
 - **`edit` (5):** switch. 15/20 against 0/20.
 - **`still`, text (6):** switch. 20/20 against 19/20, at about 6× the cost per pass.
 
-Per operation, `still` is split: tests 1, 4 and 6 favour Nano Banana 3, and test 3 favours the default. Moving a default stays the maintainer's call.
+Per operation, `sheet` and `edit` favour Nano Banana 3, and `still` is split: tests 1, 4 and 6 favour Nano Banana 3, and test 3 favours the default. Moving a default stays the maintainer's call.
 
 ## Spot-check lists
 

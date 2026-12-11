@@ -1453,8 +1453,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 4: footprint centre 77.5 is 26.5 px from frame 1's 51, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px); footprint-drift: frame 5: footprint centre 81.5 is 35 px from frame 2's 46.5, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px); footprint-drift: frame 6: footprint centre 81.5 is 31.5 px from frame 3's 50, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -1479,7 +1479,7 @@
           "value": 0.5601711221456015
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-south-1.strip.png"
     },
     {
@@ -1685,8 +1685,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 5: footprint centre 52 is 28 px from frame 2's 80, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -1711,7 +1711,7 @@
           "value": 0.6345844546005521
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-south-3.strip.png"
     },
     {
@@ -1774,8 +1774,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 4: footprint centre 50 is 29.5 px from frame 1's 79.5, the same phase one stride earlier (limit 20% of the 123.5 px figure = 24.7 px); footprint-drift: frame 6: footprint centre 85.5 is 42 px from frame 3's 43.5, the same phase one stride earlier (limit 20% of the 123.5 px figure = 24.7 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -1800,7 +1800,7 @@
           "value": 0.5866935238022083
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-north-1.strip.png"
     },
     {
@@ -1824,8 +1824,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 4: footprint centre 75 is 26 px from frame 1's 49, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -1890,8 +1890,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 6: footprint centre 76.5 is 28 px from frame 3's 48.5, the same phase one stride earlier (limit 20% of the 122.5 px figure = 24.5 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -1916,7 +1916,7 @@
           "value": 0.6211498224217734
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-north-2.strip.png"
     },
     {
@@ -1940,8 +1940,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 5: footprint centre 51 is 25 px from frame 2's 76, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -1966,7 +1966,7 @@
           "value": 0.673528962327354
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "default-courier-north-2.strip.png"
     },
     {
@@ -2006,8 +2006,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 4: footprint centre 41 is 39.5 px from frame 1's 80.5, the same phase one stride earlier (limit 20% of the 124.5 px figure = 24.9 px); footprint-drift: frame 5: footprint centre 77.5 is 26.5 px from frame 2's 51, the same phase one stride earlier (limit 20% of the 124.5 px figure = 24.9 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -2032,7 +2032,7 @@
           "value": 0.6460826124098633
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-north-3.strip.png"
     },
     {
@@ -2122,8 +2122,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 6: footprint centre 77 is 36 px from frame 3's 41, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -2148,7 +2148,7 @@
           "value": 0.5477515990175577
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-east-1.strip.png"
     },
     {
@@ -2238,8 +2238,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 6: footprint centre 44.5 is 32 px from frame 3's 76.5, the same phase one stride earlier (limit 20% of the 123.5 px figure = 24.7 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -2264,7 +2264,7 @@
           "value": 0.5065830717991742
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-east-2.strip.png"
     },
     {
@@ -2702,8 +2702,8 @@
           "detail": "6 figures"
         },
         "animation-qa": {
-          "passed": false,
-          "detail": "footprint-drift: frame 5: footprint centre 62.5 is 29.5 px from frame 2's 92, the same phase one stride earlier (limit 20% of the 124 px figure = 24.8 px)"
+          "passed": true,
+          "detail": "passed"
         },
         "edge-halo": {
           "passed": true,
@@ -2728,7 +2728,7 @@
           "value": 0.5969662768613029
         }
       },
-      "passed": false,
+      "passed": true,
       "shown": "nb3-courier-west-3.strip.png"
     },
     {
@@ -2978,6 +2978,7 @@
   ],
   "notes": [
     "Rerun of 2026-12-10's first run, whose results are replaced: both arms get the prompt the shipped `sheet` route sends for a walk (`buildSheetPrompt` with the walk template's `motionLines` and the facing lines) and the same references (the turnaround as subject reference and perspective, the palette swatch). Nano Banana 3's prompt differs only in the layout line (one row of 6 cells) and the background line (transparent).",
-    "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made."
+    "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made.",
+    "Animation QA re-checked on 2026-12-11 (the `qa` step, no new call) with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure), not the lowest foot. Before it, passes were 4/24 (Nano Banana 3) and 3/24 (default)."
   ]
 }
