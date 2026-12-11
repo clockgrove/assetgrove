@@ -13,7 +13,7 @@ import { InputError } from "../errors.ts";
 import { readDigitalSourceType } from "../metadata.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
-import { createRaster, decodeImage, decodePng, encodePng } from "./raster.ts";
+import { createRaster, decodeImage, decodePngWithAlpha, encodePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
 import { decodeWebp } from "./webp-decode.ts";
 
@@ -99,10 +99,11 @@ async function readMask(
   const full = resolve(maskPath);
   let bytes: Uint8Array;
   let mask: Raster;
+  let alpha: boolean;
   try {
     bytes = new Uint8Array(await readFile(full));
     if (sniffMediaType(bytes) !== "image/png") throw new Error("it is not a PNG");
-    mask = decodePng(bytes);
+    ({ raster: mask, alpha } = decodePngWithAlpha(bytes));
   } catch (error) {
     throw new InputError(
       `cannot read ${option} ${value}'s mask ${full}: ${(error as Error).message}`,
@@ -115,8 +116,6 @@ async function readMask(
     throw new InputError(
       `${option} ${value}: the mask is ${mask.width}x${mask.height}, not the ${width}x${height} it masks`,
     );
-  // The IHDR colour type: 4 is grey with alpha, 6 RGBA.
-  const alpha = bytes[25] === 4 || bytes[25] === 6;
   const d = mask.data;
   const included = new Uint8Array(width * height);
   let any = false;
