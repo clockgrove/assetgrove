@@ -3462,561 +3462,321 @@
   "headToHead": [
     {
       "subject": "gardener#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "nb3"
-      ],
+      "orders": ["default", "nb3"],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "default"
-      ],
+      "orders": ["nb3", "default"],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "default-8"
-      ],
+      "orders": ["nb3", "default-8"],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "nb3"
-      ],
+      "orders": ["default-8", "nb3"],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "owl#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "lantern#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "nb3"
-      ],
+      "orders": ["default", "nb3"],
       "winner": "tie",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "bucket#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default",
-        "default"
-      ],
+      "orders": ["default", "default"],
       "winner": "default",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "default-8"
-      ],
+      "orders": ["default-8", "default-8"],
       "winner": "default-8",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": [
-        "default-8",
-        "nb3"
-      ],
+      "orders": ["default-8", "nb3"],
       "winner": "tie",
       "costUsd": 0.000143
     }
@@ -4031,10 +3791,7 @@
     {
       "arm": "nb3",
       "subject": "gardener#1",
-      "files": [
-        "nb3-gardener-1.png",
-        "nb3-gardener-2.png"
-      ],
+      "files": ["nb3-gardener-1.png", "nb3-gardener-2.png"],
       "orders": [
         {
           "shownFirst": "nb3-gardener-1.png",
@@ -4070,10 +3827,7 @@
     {
       "arm": "nb3",
       "subject": "gardener#3",
-      "files": [
-        "nb3-gardener-3.png",
-        "nb3-gardener-4.png"
-      ],
+      "files": ["nb3-gardener-3.png", "nb3-gardener-4.png"],
       "orders": [
         {
           "shownFirst": "nb3-gardener-3.png",
@@ -4109,10 +3863,7 @@
     {
       "arm": "nb3",
       "subject": "gardener#4",
-      "files": [
-        "nb3-gardener-4.png",
-        "nb3-gardener-5.png"
-      ],
+      "files": ["nb3-gardener-4.png", "nb3-gardener-5.png"],
       "orders": [
         {
           "shownFirst": "nb3-gardener-4.png",
@@ -4148,10 +3899,7 @@
     {
       "arm": "nb3",
       "subject": "owl#1",
-      "files": [
-        "nb3-owl-1.png",
-        "nb3-owl-2.png"
-      ],
+      "files": ["nb3-owl-1.png", "nb3-owl-2.png"],
       "orders": [
         {
           "shownFirst": "nb3-owl-1.png",
@@ -4187,10 +3935,7 @@
     {
       "arm": "nb3",
       "subject": "owl#2",
-      "files": [
-        "nb3-owl-2.png",
-        "nb3-owl-3.png"
-      ],
+      "files": ["nb3-owl-2.png", "nb3-owl-3.png"],
       "orders": [
         {
           "shownFirst": "nb3-owl-2.png",
@@ -4226,10 +3971,7 @@
     {
       "arm": "nb3",
       "subject": "gardener#2",
-      "files": [
-        "nb3-gardener-2.png",
-        "nb3-gardener-3.png"
-      ],
+      "files": ["nb3-gardener-2.png", "nb3-gardener-3.png"],
       "orders": [
         {
           "shownFirst": "nb3-gardener-2.png",
@@ -4265,10 +4007,7 @@
     {
       "arm": "nb3",
       "subject": "owl#4",
-      "files": [
-        "nb3-owl-4.png",
-        "nb3-owl-5.png"
-      ],
+      "files": ["nb3-owl-4.png", "nb3-owl-5.png"],
       "orders": [
         {
           "shownFirst": "nb3-owl-4.png",
@@ -4304,10 +4043,7 @@
     {
       "arm": "nb3",
       "subject": "owl#3",
-      "files": [
-        "nb3-owl-3.png",
-        "nb3-owl-4.png"
-      ],
+      "files": ["nb3-owl-3.png", "nb3-owl-4.png"],
       "orders": [
         {
           "shownFirst": "nb3-owl-3.png",
@@ -4343,10 +4079,7 @@
     {
       "arm": "nb3",
       "subject": "lantern#1",
-      "files": [
-        "nb3-lantern-1.png",
-        "nb3-lantern-2.png"
-      ],
+      "files": ["nb3-lantern-1.png", "nb3-lantern-2.png"],
       "orders": [
         {
           "shownFirst": "nb3-lantern-1.png",
@@ -4382,10 +4115,7 @@
     {
       "arm": "nb3",
       "subject": "lantern#3",
-      "files": [
-        "nb3-lantern-3.png",
-        "nb3-lantern-4.png"
-      ],
+      "files": ["nb3-lantern-3.png", "nb3-lantern-4.png"],
       "orders": [
         {
           "shownFirst": "nb3-lantern-3.png",
@@ -4421,10 +4151,7 @@
     {
       "arm": "nb3",
       "subject": "lantern#4",
-      "files": [
-        "nb3-lantern-4.png",
-        "nb3-lantern-5.png"
-      ],
+      "files": ["nb3-lantern-4.png", "nb3-lantern-5.png"],
       "orders": [
         {
           "shownFirst": "nb3-lantern-4.png",
@@ -4460,10 +4187,7 @@
     {
       "arm": "nb3",
       "subject": "lantern#2",
-      "files": [
-        "nb3-lantern-2.png",
-        "nb3-lantern-3.png"
-      ],
+      "files": ["nb3-lantern-2.png", "nb3-lantern-3.png"],
       "orders": [
         {
           "shownFirst": "nb3-lantern-2.png",
@@ -4499,10 +4223,7 @@
     {
       "arm": "nb3",
       "subject": "bucket#3",
-      "files": [
-        "nb3-bucket-3.png",
-        "nb3-bucket-4.png"
-      ],
+      "files": ["nb3-bucket-3.png", "nb3-bucket-4.png"],
       "orders": [
         {
           "shownFirst": "nb3-bucket-3.png",
@@ -4538,10 +4259,7 @@
     {
       "arm": "nb3",
       "subject": "bucket#1",
-      "files": [
-        "nb3-bucket-1.png",
-        "nb3-bucket-2.png"
-      ],
+      "files": ["nb3-bucket-1.png", "nb3-bucket-2.png"],
       "orders": [
         {
           "shownFirst": "nb3-bucket-1.png",
@@ -4577,10 +4295,7 @@
     {
       "arm": "nb3",
       "subject": "bucket#2",
-      "files": [
-        "nb3-bucket-2.png",
-        "nb3-bucket-3.png"
-      ],
+      "files": ["nb3-bucket-2.png", "nb3-bucket-3.png"],
       "orders": [
         {
           "shownFirst": "nb3-bucket-2.png",
@@ -4616,10 +4331,7 @@
     {
       "arm": "nb3",
       "subject": "bucket#4",
-      "files": [
-        "nb3-bucket-4.png",
-        "nb3-bucket-5.png"
-      ],
+      "files": ["nb3-bucket-4.png", "nb3-bucket-5.png"],
       "orders": [
         {
           "shownFirst": "nb3-bucket-4.png",
@@ -4655,10 +4367,7 @@
     {
       "arm": "default",
       "subject": "gardener#1",
-      "files": [
-        "default-gardener-1.png",
-        "default-gardener-2.png"
-      ],
+      "files": ["default-gardener-1.png", "default-gardener-2.png"],
       "orders": [
         {
           "shownFirst": "default-gardener-1.png",
@@ -4694,10 +4403,7 @@
     {
       "arm": "default",
       "subject": "gardener#2",
-      "files": [
-        "default-gardener-2.png",
-        "default-gardener-3.png"
-      ],
+      "files": ["default-gardener-2.png", "default-gardener-3.png"],
       "orders": [
         {
           "shownFirst": "default-gardener-2.png",
@@ -4733,10 +4439,7 @@
     {
       "arm": "default",
       "subject": "owl#1",
-      "files": [
-        "default-owl-1.png",
-        "default-owl-2.png"
-      ],
+      "files": ["default-owl-1.png", "default-owl-2.png"],
       "orders": [
         {
           "shownFirst": "default-owl-1.png",
@@ -4772,10 +4475,7 @@
     {
       "arm": "default",
       "subject": "gardener#4",
-      "files": [
-        "default-gardener-4.png",
-        "default-gardener-5.png"
-      ],
+      "files": ["default-gardener-4.png", "default-gardener-5.png"],
       "orders": [
         {
           "shownFirst": "default-gardener-4.png",
@@ -4811,10 +4511,7 @@
     {
       "arm": "default",
       "subject": "gardener#3",
-      "files": [
-        "default-gardener-3.png",
-        "default-gardener-4.png"
-      ],
+      "files": ["default-gardener-3.png", "default-gardener-4.png"],
       "orders": [
         {
           "shownFirst": "default-gardener-3.png",
@@ -4850,10 +4547,7 @@
     {
       "arm": "default",
       "subject": "owl#3",
-      "files": [
-        "default-owl-3.png",
-        "default-owl-4.png"
-      ],
+      "files": ["default-owl-3.png", "default-owl-4.png"],
       "orders": [
         {
           "shownFirst": "default-owl-3.png",
@@ -4889,10 +4583,7 @@
     {
       "arm": "default",
       "subject": "owl#2",
-      "files": [
-        "default-owl-2.png",
-        "default-owl-3.png"
-      ],
+      "files": ["default-owl-2.png", "default-owl-3.png"],
       "orders": [
         {
           "shownFirst": "default-owl-2.png",
@@ -4928,10 +4619,7 @@
     {
       "arm": "default",
       "subject": "owl#4",
-      "files": [
-        "default-owl-4.png",
-        "default-owl-5.png"
-      ],
+      "files": ["default-owl-4.png", "default-owl-5.png"],
       "orders": [
         {
           "shownFirst": "default-owl-4.png",
@@ -4967,10 +4655,7 @@
     {
       "arm": "default",
       "subject": "lantern#1",
-      "files": [
-        "default-lantern-1.png",
-        "default-lantern-2.png"
-      ],
+      "files": ["default-lantern-1.png", "default-lantern-2.png"],
       "orders": [
         {
           "shownFirst": "default-lantern-1.png",
@@ -5006,10 +4691,7 @@
     {
       "arm": "default",
       "subject": "lantern#2",
-      "files": [
-        "default-lantern-2.png",
-        "default-lantern-3.png"
-      ],
+      "files": ["default-lantern-2.png", "default-lantern-3.png"],
       "orders": [
         {
           "shownFirst": "default-lantern-2.png",
@@ -5045,10 +4727,7 @@
     {
       "arm": "default",
       "subject": "lantern#4",
-      "files": [
-        "default-lantern-4.png",
-        "default-lantern-5.png"
-      ],
+      "files": ["default-lantern-4.png", "default-lantern-5.png"],
       "orders": [
         {
           "shownFirst": "default-lantern-4.png",
@@ -5084,10 +4763,7 @@
     {
       "arm": "default",
       "subject": "lantern#3",
-      "files": [
-        "default-lantern-3.png",
-        "default-lantern-4.png"
-      ],
+      "files": ["default-lantern-3.png", "default-lantern-4.png"],
       "orders": [
         {
           "shownFirst": "default-lantern-3.png",
@@ -5123,10 +4799,7 @@
     {
       "arm": "default",
       "subject": "bucket#1",
-      "files": [
-        "default-bucket-1.png",
-        "default-bucket-2.png"
-      ],
+      "files": ["default-bucket-1.png", "default-bucket-2.png"],
       "orders": [
         {
           "shownFirst": "default-bucket-1.png",
@@ -5162,10 +4835,7 @@
     {
       "arm": "default",
       "subject": "bucket#2",
-      "files": [
-        "default-bucket-2.png",
-        "default-bucket-3.png"
-      ],
+      "files": ["default-bucket-2.png", "default-bucket-3.png"],
       "orders": [
         {
           "shownFirst": "default-bucket-2.png",
@@ -5201,10 +4871,7 @@
     {
       "arm": "default",
       "subject": "bucket#3",
-      "files": [
-        "default-bucket-3.png",
-        "default-bucket-4.png"
-      ],
+      "files": ["default-bucket-3.png", "default-bucket-4.png"],
       "orders": [
         {
           "shownFirst": "default-bucket-3.png",
@@ -5240,10 +4907,7 @@
     {
       "arm": "default-8",
       "subject": "gardener#2",
-      "files": [
-        "default-8-gardener-2.png",
-        "default-8-gardener-3.png"
-      ],
+      "files": ["default-8-gardener-2.png", "default-8-gardener-3.png"],
       "orders": [
         {
           "shownFirst": "default-8-gardener-2.png",
@@ -5279,10 +4943,7 @@
     {
       "arm": "default-8",
       "subject": "gardener#1",
-      "files": [
-        "default-8-gardener-1.png",
-        "default-8-gardener-2.png"
-      ],
+      "files": ["default-8-gardener-1.png", "default-8-gardener-2.png"],
       "orders": [
         {
           "shownFirst": "default-8-gardener-1.png",
@@ -5318,10 +4979,7 @@
     {
       "arm": "default-8",
       "subject": "gardener#3",
-      "files": [
-        "default-8-gardener-3.png",
-        "default-8-gardener-4.png"
-      ],
+      "files": ["default-8-gardener-3.png", "default-8-gardener-4.png"],
       "orders": [
         {
           "shownFirst": "default-8-gardener-3.png",
@@ -5357,10 +5015,7 @@
     {
       "arm": "default",
       "subject": "bucket#4",
-      "files": [
-        "default-bucket-4.png",
-        "default-bucket-5.png"
-      ],
+      "files": ["default-bucket-4.png", "default-bucket-5.png"],
       "orders": [
         {
           "shownFirst": "default-bucket-4.png",
@@ -5396,10 +5051,7 @@
     {
       "arm": "default-8",
       "subject": "owl#2",
-      "files": [
-        "default-8-owl-2.png",
-        "default-8-owl-3.png"
-      ],
+      "files": ["default-8-owl-2.png", "default-8-owl-3.png"],
       "orders": [
         {
           "shownFirst": "default-8-owl-2.png",
@@ -5435,10 +5087,7 @@
     {
       "arm": "default-8",
       "subject": "owl#1",
-      "files": [
-        "default-8-owl-1.png",
-        "default-8-owl-2.png"
-      ],
+      "files": ["default-8-owl-1.png", "default-8-owl-2.png"],
       "orders": [
         {
           "shownFirst": "default-8-owl-1.png",
@@ -5474,10 +5123,7 @@
     {
       "arm": "default-8",
       "subject": "gardener#4",
-      "files": [
-        "default-8-gardener-4.png",
-        "default-8-gardener-5.png"
-      ],
+      "files": ["default-8-gardener-4.png", "default-8-gardener-5.png"],
       "orders": [
         {
           "shownFirst": "default-8-gardener-4.png",
@@ -5513,10 +5159,7 @@
     {
       "arm": "default-8",
       "subject": "owl#4",
-      "files": [
-        "default-8-owl-4.png",
-        "default-8-owl-5.png"
-      ],
+      "files": ["default-8-owl-4.png", "default-8-owl-5.png"],
       "orders": [
         {
           "shownFirst": "default-8-owl-4.png",
@@ -5552,10 +5195,7 @@
     {
       "arm": "default-8",
       "subject": "owl#3",
-      "files": [
-        "default-8-owl-3.png",
-        "default-8-owl-4.png"
-      ],
+      "files": ["default-8-owl-3.png", "default-8-owl-4.png"],
       "orders": [
         {
           "shownFirst": "default-8-owl-3.png",
@@ -5591,10 +5231,7 @@
     {
       "arm": "default-8",
       "subject": "lantern#1",
-      "files": [
-        "default-8-lantern-1.png",
-        "default-8-lantern-2.png"
-      ],
+      "files": ["default-8-lantern-1.png", "default-8-lantern-2.png"],
       "orders": [
         {
           "shownFirst": "default-8-lantern-1.png",
@@ -5630,10 +5267,7 @@
     {
       "arm": "default-8",
       "subject": "lantern#2",
-      "files": [
-        "default-8-lantern-2.png",
-        "default-8-lantern-3.png"
-      ],
+      "files": ["default-8-lantern-2.png", "default-8-lantern-3.png"],
       "orders": [
         {
           "shownFirst": "default-8-lantern-2.png",
@@ -5669,10 +5303,7 @@
     {
       "arm": "default-8",
       "subject": "lantern#3",
-      "files": [
-        "default-8-lantern-3.png",
-        "default-8-lantern-4.png"
-      ],
+      "files": ["default-8-lantern-3.png", "default-8-lantern-4.png"],
       "orders": [
         {
           "shownFirst": "default-8-lantern-3.png",
@@ -5708,10 +5339,7 @@
     {
       "arm": "default-8",
       "subject": "lantern#4",
-      "files": [
-        "default-8-lantern-4.png",
-        "default-8-lantern-5.png"
-      ],
+      "files": ["default-8-lantern-4.png", "default-8-lantern-5.png"],
       "orders": [
         {
           "shownFirst": "default-8-lantern-4.png",
@@ -5747,10 +5375,7 @@
     {
       "arm": "default-8",
       "subject": "bucket#1",
-      "files": [
-        "default-8-bucket-1.png",
-        "default-8-bucket-2.png"
-      ],
+      "files": ["default-8-bucket-1.png", "default-8-bucket-2.png"],
       "orders": [
         {
           "shownFirst": "default-8-bucket-1.png",
@@ -5786,10 +5411,7 @@
     {
       "arm": "default-8",
       "subject": "bucket#2",
-      "files": [
-        "default-8-bucket-2.png",
-        "default-8-bucket-3.png"
-      ],
+      "files": ["default-8-bucket-2.png", "default-8-bucket-3.png"],
       "orders": [
         {
           "shownFirst": "default-8-bucket-2.png",
@@ -5825,10 +5447,7 @@
     {
       "arm": "default-8",
       "subject": "bucket#3",
-      "files": [
-        "default-8-bucket-3.png",
-        "default-8-bucket-4.png"
-      ],
+      "files": ["default-8-bucket-3.png", "default-8-bucket-4.png"],
       "orders": [
         {
           "shownFirst": "default-8-bucket-3.png",
@@ -5864,10 +5483,7 @@
     {
       "arm": "default-8",
       "subject": "bucket#4",
-      "files": [
-        "default-8-bucket-4.png",
-        "default-8-bucket-5.png"
-      ],
+      "files": ["default-8-bucket-4.png", "default-8-bucket-5.png"],
       "orders": [
         {
           "shownFirst": "default-8-bucket-4.png",
@@ -5904,10 +5520,7 @@
   "graded": [
     {
       "subject": "gardener#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -5943,10 +5556,7 @@
     },
     {
       "subject": "gardener#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -5982,10 +5592,7 @@
     },
     {
       "subject": "gardener#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6021,10 +5628,7 @@
     },
     {
       "subject": "gardener#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6060,10 +5664,7 @@
     },
     {
       "subject": "gardener#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6099,10 +5700,7 @@
     },
     {
       "subject": "gardener#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6138,10 +5736,7 @@
     },
     {
       "subject": "gardener#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6177,10 +5772,7 @@
     },
     {
       "subject": "gardener#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6216,10 +5808,7 @@
     },
     {
       "subject": "gardener#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6255,10 +5844,7 @@
     },
     {
       "subject": "gardener#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6294,10 +5880,7 @@
     },
     {
       "subject": "owl#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6333,10 +5916,7 @@
     },
     {
       "subject": "owl#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6372,10 +5952,7 @@
     },
     {
       "subject": "owl#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6411,10 +5988,7 @@
     },
     {
       "subject": "owl#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6450,10 +6024,7 @@
     },
     {
       "subject": "owl#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6489,10 +6060,7 @@
     },
     {
       "subject": "owl#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6528,10 +6096,7 @@
     },
     {
       "subject": "owl#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6567,10 +6132,7 @@
     },
     {
       "subject": "owl#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6606,10 +6168,7 @@
     },
     {
       "subject": "owl#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6645,10 +6204,7 @@
     },
     {
       "subject": "owl#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6684,10 +6240,7 @@
     },
     {
       "subject": "lantern#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6723,10 +6276,7 @@
     },
     {
       "subject": "lantern#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6762,10 +6312,7 @@
     },
     {
       "subject": "lantern#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6801,10 +6348,7 @@
     },
     {
       "subject": "lantern#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6840,10 +6384,7 @@
     },
     {
       "subject": "lantern#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6879,10 +6420,7 @@
     },
     {
       "subject": "lantern#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6918,10 +6456,7 @@
     },
     {
       "subject": "lantern#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6957,10 +6492,7 @@
     },
     {
       "subject": "lantern#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -6996,10 +6528,7 @@
     },
     {
       "subject": "lantern#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7035,10 +6564,7 @@
     },
     {
       "subject": "lantern#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7074,10 +6600,7 @@
     },
     {
       "subject": "bucket#1",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7113,10 +6636,7 @@
     },
     {
       "subject": "bucket#1",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7152,10 +6672,7 @@
     },
     {
       "subject": "bucket#2",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7191,10 +6708,7 @@
     },
     {
       "subject": "bucket#2",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7230,10 +6744,7 @@
     },
     {
       "subject": "bucket#3",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7269,10 +6780,7 @@
     },
     {
       "subject": "bucket#3",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7308,10 +6816,7 @@
     },
     {
       "subject": "bucket#4",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7347,10 +6852,7 @@
     },
     {
       "subject": "bucket#4",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7386,10 +6888,7 @@
     },
     {
       "subject": "bucket#5",
-      "arms": [
-        "nb3",
-        "default-8"
-      ],
+      "arms": ["nb3", "default-8"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {
@@ -7425,10 +6924,7 @@
     },
     {
       "subject": "bucket#5",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
       "orders": [
         {

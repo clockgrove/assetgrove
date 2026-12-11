@@ -1604,281 +1604,161 @@
   "headToHead": [
     {
       "subject": "blue-potion-bottle",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a blue potion bottle) with exactly this one change made: make the cork stopper red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "grey-cat-sitting",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a grey cat sitting) with exactly this one change made: give the cat bright blue eyes; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "brass-key",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a brass key) with exactly this one change made: set a red gem in the middle of the key's round bow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0001346
     },
     {
       "subject": "garden-gnome-hat-on-a-post",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a garden gnome hat on a post) with exactly this one change made: make the hat blue instead of red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013452
     },
     {
       "subject": "apple",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (an apple) with exactly this one change made: make the leaf yellow instead of green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013432
     },
     {
       "subject": "campfire",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a campfire) with exactly this one change made: make the flames blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013424
     },
     {
       "subject": "leafy-tree",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a leafy tree) with exactly this one change made: add a few red apples among the leaves; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013444
     },
     {
       "subject": "lit-candle",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a lit candle) with exactly this one change made: make the candle flame blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013428
     },
     {
       "subject": "red-mushroom",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a red mushroom) with exactly this one change made: make the cap purple, keeping its white spots; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013444
     },
     {
       "subject": "round-clay-pot",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a round clay pot) with exactly this one change made: paint the zigzag band around the pot blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "loaf-of-bread",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a loaf of bread) with exactly this one change made: dust the top crust with white flour; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.0001344
     },
     {
       "subject": "small-green-shrub",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a small green shrub) with exactly this one change made: add small pink flowers to the shrub; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "wooden-barrel",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a wooden barrel) with exactly this one change made: paint a red X on the front of the barrel; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "snail",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a snail) with exactly this one change made: make the snail's shell blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "watering-can",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a watering can) with exactly this one change made: make the sprinkler head on the spout yellow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "stone-lantern",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a stone lantern) with exactly this one change made: make the lantern's window glow red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "treasure-chest",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a treasure chest) with exactly this one change made: make the chest's lock silver instead of gold; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013444
     },
     {
       "subject": "wooden-chair",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a wooden chair) with exactly this one change made: put a red cushion on the seat; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "wooden-signpost",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a wooden signpost) with exactly this one change made: paint the arrow board green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013432
     },
     {
       "subject": "yellow-chick",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a yellow chick) with exactly this one change made: give the chick a small blue bow on top of its head; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": [
-        "nb3",
-        "nb3"
-      ],
+      "orders": ["nb3", "nb3"],
       "winner": "nb3",
       "costUsd": 0.00013456
     }
@@ -1891,10 +1771,7 @@
     {
       "arm": "nb3",
       "subject": "blue-potion-bottle",
-      "files": [
-        "nb3-blue-potion-bottle.png",
-        "nb3-blue-potion-bottle.png"
-      ],
+      "files": ["nb3-blue-potion-bottle.png", "nb3-blue-potion-bottle.png"],
       "orders": [
         {
           "shownFirst": "nb3-blue-potion-bottle.png",
@@ -1930,10 +1807,7 @@
     {
       "arm": "nb3",
       "subject": "apple",
-      "files": [
-        "nb3-apple.png",
-        "nb3-apple.png"
-      ],
+      "files": ["nb3-apple.png", "nb3-apple.png"],
       "orders": [
         {
           "shownFirst": "nb3-apple.png",
@@ -1969,10 +1843,7 @@
     {
       "arm": "nb3",
       "subject": "garden-gnome-hat-on-a-post",
-      "files": [
-        "nb3-garden-gnome-hat-on-a-post.png",
-        "nb3-garden-gnome-hat-on-a-post.png"
-      ],
+      "files": ["nb3-garden-gnome-hat-on-a-post.png", "nb3-garden-gnome-hat-on-a-post.png"],
       "orders": [
         {
           "shownFirst": "nb3-garden-gnome-hat-on-a-post.png",
@@ -2008,10 +1879,7 @@
     {
       "arm": "nb3",
       "subject": "grey-cat-sitting",
-      "files": [
-        "nb3-grey-cat-sitting.png",
-        "nb3-grey-cat-sitting.png"
-      ],
+      "files": ["nb3-grey-cat-sitting.png", "nb3-grey-cat-sitting.png"],
       "orders": [
         {
           "shownFirst": "nb3-grey-cat-sitting.png",
@@ -2047,10 +1915,7 @@
     {
       "arm": "nb3",
       "subject": "campfire",
-      "files": [
-        "nb3-campfire.png",
-        "nb3-campfire.png"
-      ],
+      "files": ["nb3-campfire.png", "nb3-campfire.png"],
       "orders": [
         {
           "shownFirst": "nb3-campfire.png",
@@ -2086,10 +1951,7 @@
     {
       "arm": "nb3",
       "subject": "brass-key",
-      "files": [
-        "nb3-brass-key.png",
-        "nb3-brass-key.png"
-      ],
+      "files": ["nb3-brass-key.png", "nb3-brass-key.png"],
       "orders": [
         {
           "shownFirst": "nb3-brass-key.png",
@@ -2125,10 +1987,7 @@
     {
       "arm": "nb3",
       "subject": "leafy-tree",
-      "files": [
-        "nb3-leafy-tree.png",
-        "nb3-leafy-tree.png"
-      ],
+      "files": ["nb3-leafy-tree.png", "nb3-leafy-tree.png"],
       "orders": [
         {
           "shownFirst": "nb3-leafy-tree.png",
@@ -2164,10 +2023,7 @@
     {
       "arm": "nb3",
       "subject": "lit-candle",
-      "files": [
-        "nb3-lit-candle.png",
-        "nb3-lit-candle.png"
-      ],
+      "files": ["nb3-lit-candle.png", "nb3-lit-candle.png"],
       "orders": [
         {
           "shownFirst": "nb3-lit-candle.png",
@@ -2203,10 +2059,7 @@
     {
       "arm": "nb3",
       "subject": "red-mushroom",
-      "files": [
-        "nb3-red-mushroom.png",
-        "nb3-red-mushroom.png"
-      ],
+      "files": ["nb3-red-mushroom.png", "nb3-red-mushroom.png"],
       "orders": [
         {
           "shownFirst": "nb3-red-mushroom.png",
@@ -2242,10 +2095,7 @@
     {
       "arm": "nb3",
       "subject": "loaf-of-bread",
-      "files": [
-        "nb3-loaf-of-bread.png",
-        "nb3-loaf-of-bread.png"
-      ],
+      "files": ["nb3-loaf-of-bread.png", "nb3-loaf-of-bread.png"],
       "orders": [
         {
           "shownFirst": "nb3-loaf-of-bread.png",
@@ -2281,10 +2131,7 @@
     {
       "arm": "nb3",
       "subject": "round-clay-pot",
-      "files": [
-        "nb3-round-clay-pot.png",
-        "nb3-round-clay-pot.png"
-      ],
+      "files": ["nb3-round-clay-pot.png", "nb3-round-clay-pot.png"],
       "orders": [
         {
           "shownFirst": "nb3-round-clay-pot.png",
@@ -2320,10 +2167,7 @@
     {
       "arm": "nb3",
       "subject": "small-green-shrub",
-      "files": [
-        "nb3-small-green-shrub.png",
-        "nb3-small-green-shrub.png"
-      ],
+      "files": ["nb3-small-green-shrub.png", "nb3-small-green-shrub.png"],
       "orders": [
         {
           "shownFirst": "nb3-small-green-shrub.png",
@@ -2359,10 +2203,7 @@
     {
       "arm": "nb3",
       "subject": "stone-lantern",
-      "files": [
-        "nb3-stone-lantern.png",
-        "nb3-stone-lantern.png"
-      ],
+      "files": ["nb3-stone-lantern.png", "nb3-stone-lantern.png"],
       "orders": [
         {
           "shownFirst": "nb3-stone-lantern.png",
@@ -2398,10 +2239,7 @@
     {
       "arm": "nb3",
       "subject": "snail",
-      "files": [
-        "nb3-snail.png",
-        "nb3-snail.png"
-      ],
+      "files": ["nb3-snail.png", "nb3-snail.png"],
       "orders": [
         {
           "shownFirst": "nb3-snail.png",
@@ -2437,10 +2275,7 @@
     {
       "arm": "nb3",
       "subject": "watering-can",
-      "files": [
-        "nb3-watering-can.png",
-        "nb3-watering-can.png"
-      ],
+      "files": ["nb3-watering-can.png", "nb3-watering-can.png"],
       "orders": [
         {
           "shownFirst": "nb3-watering-can.png",
@@ -2476,10 +2311,7 @@
     {
       "arm": "nb3",
       "subject": "wooden-barrel",
-      "files": [
-        "nb3-wooden-barrel.png",
-        "nb3-wooden-barrel.png"
-      ],
+      "files": ["nb3-wooden-barrel.png", "nb3-wooden-barrel.png"],
       "orders": [
         {
           "shownFirst": "nb3-wooden-barrel.png",
@@ -2515,10 +2347,7 @@
     {
       "arm": "nb3",
       "subject": "treasure-chest",
-      "files": [
-        "nb3-treasure-chest.png",
-        "nb3-treasure-chest.png"
-      ],
+      "files": ["nb3-treasure-chest.png", "nb3-treasure-chest.png"],
       "orders": [
         {
           "shownFirst": "nb3-treasure-chest.png",
@@ -2554,10 +2383,7 @@
     {
       "arm": "nb3",
       "subject": "wooden-chair",
-      "files": [
-        "nb3-wooden-chair.png",
-        "nb3-wooden-chair.png"
-      ],
+      "files": ["nb3-wooden-chair.png", "nb3-wooden-chair.png"],
       "orders": [
         {
           "shownFirst": "nb3-wooden-chair.png",
@@ -2593,10 +2419,7 @@
     {
       "arm": "nb3",
       "subject": "wooden-signpost",
-      "files": [
-        "nb3-wooden-signpost.png",
-        "nb3-wooden-signpost.png"
-      ],
+      "files": ["nb3-wooden-signpost.png", "nb3-wooden-signpost.png"],
       "orders": [
         {
           "shownFirst": "nb3-wooden-signpost.png",
@@ -2632,10 +2455,7 @@
     {
       "arm": "nb3",
       "subject": "yellow-chick",
-      "files": [
-        "nb3-yellow-chick.png",
-        "nb3-yellow-chick.png"
-      ],
+      "files": ["nb3-yellow-chick.png", "nb3-yellow-chick.png"],
       "orders": [
         {
           "shownFirst": "nb3-yellow-chick.png",
@@ -2671,10 +2491,7 @@
     {
       "arm": "default",
       "subject": "blue-potion-bottle",
-      "files": [
-        "default-blue-potion-bottle.png",
-        "default-blue-potion-bottle.png"
-      ],
+      "files": ["default-blue-potion-bottle.png", "default-blue-potion-bottle.png"],
       "orders": [
         {
           "shownFirst": "default-blue-potion-bottle.png",
@@ -2710,10 +2527,7 @@
     {
       "arm": "default",
       "subject": "apple",
-      "files": [
-        "default-apple.png",
-        "default-apple.png"
-      ],
+      "files": ["default-apple.png", "default-apple.png"],
       "orders": [
         {
           "shownFirst": "default-apple.png",
@@ -2749,10 +2563,7 @@
     {
       "arm": "default",
       "subject": "brass-key",
-      "files": [
-        "default-brass-key.png",
-        "default-brass-key.png"
-      ],
+      "files": ["default-brass-key.png", "default-brass-key.png"],
       "orders": [
         {
           "shownFirst": "default-brass-key.png",
@@ -2788,10 +2599,7 @@
     {
       "arm": "default",
       "subject": "campfire",
-      "files": [
-        "default-campfire.png",
-        "default-campfire.png"
-      ],
+      "files": ["default-campfire.png", "default-campfire.png"],
       "orders": [
         {
           "shownFirst": "default-campfire.png",
@@ -2827,10 +2635,7 @@
     {
       "arm": "default",
       "subject": "grey-cat-sitting",
-      "files": [
-        "default-grey-cat-sitting.png",
-        "default-grey-cat-sitting.png"
-      ],
+      "files": ["default-grey-cat-sitting.png", "default-grey-cat-sitting.png"],
       "orders": [
         {
           "shownFirst": "default-grey-cat-sitting.png",
@@ -2866,10 +2671,7 @@
     {
       "arm": "default",
       "subject": "garden-gnome-hat-on-a-post",
-      "files": [
-        "default-garden-gnome-hat-on-a-post.png",
-        "default-garden-gnome-hat-on-a-post.png"
-      ],
+      "files": ["default-garden-gnome-hat-on-a-post.png", "default-garden-gnome-hat-on-a-post.png"],
       "orders": [
         {
           "shownFirst": "default-garden-gnome-hat-on-a-post.png",
@@ -2905,10 +2707,7 @@
     {
       "arm": "default",
       "subject": "leafy-tree",
-      "files": [
-        "default-leafy-tree.png",
-        "default-leafy-tree.png"
-      ],
+      "files": ["default-leafy-tree.png", "default-leafy-tree.png"],
       "orders": [
         {
           "shownFirst": "default-leafy-tree.png",
@@ -2944,10 +2743,7 @@
     {
       "arm": "default",
       "subject": "loaf-of-bread",
-      "files": [
-        "default-loaf-of-bread.png",
-        "default-loaf-of-bread.png"
-      ],
+      "files": ["default-loaf-of-bread.png", "default-loaf-of-bread.png"],
       "orders": [
         {
           "shownFirst": "default-loaf-of-bread.png",
@@ -2983,10 +2779,7 @@
     {
       "arm": "default",
       "subject": "lit-candle",
-      "files": [
-        "default-lit-candle.png",
-        "default-lit-candle.png"
-      ],
+      "files": ["default-lit-candle.png", "default-lit-candle.png"],
       "orders": [
         {
           "shownFirst": "default-lit-candle.png",
@@ -3022,10 +2815,7 @@
     {
       "arm": "default",
       "subject": "red-mushroom",
-      "files": [
-        "default-red-mushroom.png",
-        "default-red-mushroom.png"
-      ],
+      "files": ["default-red-mushroom.png", "default-red-mushroom.png"],
       "orders": [
         {
           "shownFirst": "default-red-mushroom.png",
@@ -3061,10 +2851,7 @@
     {
       "arm": "default",
       "subject": "small-green-shrub",
-      "files": [
-        "default-small-green-shrub.png",
-        "default-small-green-shrub.png"
-      ],
+      "files": ["default-small-green-shrub.png", "default-small-green-shrub.png"],
       "orders": [
         {
           "shownFirst": "default-small-green-shrub.png",
@@ -3100,10 +2887,7 @@
     {
       "arm": "default",
       "subject": "round-clay-pot",
-      "files": [
-        "default-round-clay-pot.png",
-        "default-round-clay-pot.png"
-      ],
+      "files": ["default-round-clay-pot.png", "default-round-clay-pot.png"],
       "orders": [
         {
           "shownFirst": "default-round-clay-pot.png",
@@ -3139,10 +2923,7 @@
     {
       "arm": "default",
       "subject": "stone-lantern",
-      "files": [
-        "default-stone-lantern.png",
-        "default-stone-lantern.png"
-      ],
+      "files": ["default-stone-lantern.png", "default-stone-lantern.png"],
       "orders": [
         {
           "shownFirst": "default-stone-lantern.png",
@@ -3178,10 +2959,7 @@
     {
       "arm": "default",
       "subject": "snail",
-      "files": [
-        "default-snail.png",
-        "default-snail.png"
-      ],
+      "files": ["default-snail.png", "default-snail.png"],
       "orders": [
         {
           "shownFirst": "default-snail.png",
@@ -3217,10 +2995,7 @@
     {
       "arm": "default",
       "subject": "treasure-chest",
-      "files": [
-        "default-treasure-chest.png",
-        "default-treasure-chest.png"
-      ],
+      "files": ["default-treasure-chest.png", "default-treasure-chest.png"],
       "orders": [
         {
           "shownFirst": "default-treasure-chest.png",
@@ -3256,10 +3031,7 @@
     {
       "arm": "default",
       "subject": "watering-can",
-      "files": [
-        "default-watering-can.png",
-        "default-watering-can.png"
-      ],
+      "files": ["default-watering-can.png", "default-watering-can.png"],
       "orders": [
         {
           "shownFirst": "default-watering-can.png",
@@ -3295,10 +3067,7 @@
     {
       "arm": "default",
       "subject": "wooden-chair",
-      "files": [
-        "default-wooden-chair.png",
-        "default-wooden-chair.png"
-      ],
+      "files": ["default-wooden-chair.png", "default-wooden-chair.png"],
       "orders": [
         {
           "shownFirst": "default-wooden-chair.png",
@@ -3334,10 +3103,7 @@
     {
       "arm": "default",
       "subject": "wooden-barrel",
-      "files": [
-        "default-wooden-barrel.png",
-        "default-wooden-barrel.png"
-      ],
+      "files": ["default-wooden-barrel.png", "default-wooden-barrel.png"],
       "orders": [
         {
           "shownFirst": "default-wooden-barrel.png",
@@ -3373,10 +3139,7 @@
     {
       "arm": "default",
       "subject": "yellow-chick",
-      "files": [
-        "default-yellow-chick.png",
-        "default-yellow-chick.png"
-      ],
+      "files": ["default-yellow-chick.png", "default-yellow-chick.png"],
       "orders": [
         {
           "shownFirst": "default-yellow-chick.png",
@@ -3412,10 +3175,7 @@
     {
       "arm": "default",
       "subject": "wooden-signpost",
-      "files": [
-        "default-wooden-signpost.png",
-        "default-wooden-signpost.png"
-      ],
+      "files": ["default-wooden-signpost.png", "default-wooden-signpost.png"],
       "orders": [
         {
           "shownFirst": "default-wooden-signpost.png",
@@ -3452,10 +3212,7 @@
   "graded": [
     {
       "subject": "blue-potion-bottle",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a blue potion bottle) with exactly this one change made: make the cork stopper red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3491,10 +3248,7 @@
     },
     {
       "subject": "grey-cat-sitting",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a grey cat sitting) with exactly this one change made: give the cat bright blue eyes; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3530,10 +3284,7 @@
     },
     {
       "subject": "garden-gnome-hat-on-a-post",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a garden gnome hat on a post) with exactly this one change made: make the hat blue instead of red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3569,10 +3320,7 @@
     },
     {
       "subject": "brass-key",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a brass key) with exactly this one change made: set a red gem in the middle of the key's round bow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3608,10 +3356,7 @@
     },
     {
       "subject": "apple",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (an apple) with exactly this one change made: make the leaf yellow instead of green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3647,10 +3392,7 @@
     },
     {
       "subject": "campfire",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a campfire) with exactly this one change made: make the flames blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3686,10 +3428,7 @@
     },
     {
       "subject": "leafy-tree",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a leafy tree) with exactly this one change made: add a few red apples among the leaves; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3725,10 +3464,7 @@
     },
     {
       "subject": "lit-candle",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a lit candle) with exactly this one change made: make the candle flame blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3764,10 +3500,7 @@
     },
     {
       "subject": "loaf-of-bread",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a loaf of bread) with exactly this one change made: dust the top crust with white flour; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3803,10 +3536,7 @@
     },
     {
       "subject": "small-green-shrub",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a small green shrub) with exactly this one change made: add small pink flowers to the shrub; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3842,10 +3572,7 @@
     },
     {
       "subject": "round-clay-pot",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a round clay pot) with exactly this one change made: paint the zigzag band around the pot blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3881,10 +3608,7 @@
     },
     {
       "subject": "red-mushroom",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a red mushroom) with exactly this one change made: make the cap purple, keeping its white spots; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3920,10 +3644,7 @@
     },
     {
       "subject": "snail",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a snail) with exactly this one change made: make the snail's shell blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3959,10 +3680,7 @@
     },
     {
       "subject": "treasure-chest",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a treasure chest) with exactly this one change made: make the chest's lock silver instead of gold; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -3998,10 +3716,7 @@
     },
     {
       "subject": "stone-lantern",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a stone lantern) with exactly this one change made: make the lantern's window glow red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -4037,10 +3752,7 @@
     },
     {
       "subject": "watering-can",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a watering can) with exactly this one change made: make the sprinkler head on the spout yellow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -4076,10 +3788,7 @@
     },
     {
       "subject": "wooden-barrel",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a wooden barrel) with exactly this one change made: paint a red X on the front of the barrel; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -4115,10 +3824,7 @@
     },
     {
       "subject": "wooden-chair",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a wooden chair) with exactly this one change made: put a red cushion on the seat; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -4154,10 +3860,7 @@
     },
     {
       "subject": "yellow-chick",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a yellow chick) with exactly this one change made: give the chick a small blue bow on top of its head; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {
@@ -4193,10 +3896,7 @@
     },
     {
       "subject": "wooden-signpost",
-      "arms": [
-        "nb3",
-        "default"
-      ],
+      "arms": ["nb3", "default"],
       "ask": "the source sprite of image 1 (a wooden signpost) with exactly this one change made: paint the arrow board green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
       "orders": [
         {

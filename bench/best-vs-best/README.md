@@ -75,17 +75,17 @@ A forced pick turns a slight, consistent preference into a win. So #987 re-judge
 
 Same-arm rates per step (share of comparisons reaching it; the share of pairs with both orders reaching it was 0% at every step in every test), the margin, and per test the Nano Banana 3 arm's wins/losses/ties, forced pick against under the margin:
 
-| Test                | same-arm pairs | step 1 | step 2 | step 3 | margin | forced pick | under the margin | ties: within / disagree |
-| ------------------- | -------------- | ------ | ------ | ------ | ------ | ----------- | ---------------- | ----------------------- |
-| 1 `sprite`          | 40 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 15/3/2      | 4/2/14           | 14 / 0                  |
-| 2 `walk`            | 32             | 0.0%   | 0.0%   | 0.0%   | 1      | 24/0/0      | 1/0/23           | 23 / 0                  |
-| 3 `poses`           | 24 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 8/3/1       | 1/0/11           | 11 / 0                  |
-| 4 `style`           | 48             | 1.0%   | 0.0%   | 0.0%   | 1      | 8/26/6      | 0/0/40           | 40 / 0                  |
-| 5 `edit`            | 40 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 20/0/0      | 10/0/10          | 10 / 0                  |
-| 6 `text`            | 20             | 0.0%   | 0.0%   | 0.0%   | 1      | 7/5/8       | 0/0/20           | 20 / 0                  |
-| `style-918`         | 48             | 0.0%   | 0.0%   | 0.0%   | 1      | 1/38/1 \*   | 0/29/11          | 11 / 0                  |
-| `style-918-first`   | 48             | 0.0%   | 0.0%   | 0.0%   | 1      | 1/36/3 \*   | 0/31/9           | 9 / 0                   |
-| `walk-918`          | 32             | 1.6%   | 0.0%   | 0.0%   | 1      | 4/18/2 †    | 0/0/24           | 24 / 0                  |
+| Test              | same-arm pairs | step 1 | step 2 | step 3 | margin | forced pick | under the margin | ties: within / disagree |
+| ----------------- | -------------- | ------ | ------ | ------ | ------ | ----------- | ---------------- | ----------------------- |
+| 1 `sprite`        | 40 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 15/3/2      | 4/2/14           | 14 / 0                  |
+| 2 `walk`          | 32             | 0.0%   | 0.0%   | 0.0%   | 1      | 24/0/0      | 1/0/23           | 23 / 0                  |
+| 3 `poses`         | 24 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 8/3/1       | 1/0/11           | 11 / 0                  |
+| 4 `style`         | 48             | 1.0%   | 0.0%   | 0.0%   | 1      | 8/26/6      | 0/0/40           | 40 / 0                  |
+| 5 `edit`          | 40 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 20/0/0      | 10/0/10          | 10 / 0                  |
+| 6 `text`          | 20             | 0.0%   | 0.0%   | 0.0%   | 1      | 7/5/8       | 0/0/20           | 20 / 0                  |
+| `style-918`       | 48             | 0.0%   | 0.0%   | 0.0%   | 1      | 1/38/1 \*   | 0/29/11          | 11 / 0                  |
+| `style-918-first` | 48             | 0.0%   | 0.0%   | 0.0%   | 1      | 1/36/3 \*   | 0/31/9           | 9 / 0                   |
+| `walk-918`        | 32             | 1.6%   | 0.0%   | 0.0%   | 1      | 4/18/2 †    | 0/0/24           | 24 / 0                  |
 
 \* #918's forced pick, as committed, was against #873's low-quality default candidates. #914 replaced them in `style/` and their files are not kept, so the graded head-to-head and margin of `style-918` and `style-918-first` are against #914's defaults (`quality: "high"`).
 † `walk-918` had no head-to-head. #987 ran both the forced pick and the graded one, against `walk/`'s committed default strips.
