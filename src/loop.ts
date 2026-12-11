@@ -17,7 +17,7 @@ import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { Budget, BudgetExceededError } from "./budget.ts";
 import type { CapSource } from "./budget.ts";
-import { SpendHoldError, ledgerFor } from "./spend.ts";
+import { SpendHoldError, ledgerFor, markTarget, targetOf } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller, concurrentCalls } from "./calls.ts";
 import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
@@ -247,6 +247,11 @@ export interface RunRecord {
    * staged run reads the rig template from it for the `rig-template` check.
    */
   profileDir?: string;
+  /**
+   * The profile's target (`markTarget`), the real path of its file: `readRun` marks `profile` with
+   * it again, so a command that spends from this record (vary, request-change) counts its project.
+   */
+  target?: string;
   bibleVersion: string;
   capUsd: number;
   /** Where the cap came from (planned runs): the settings, the run options, `--cap` or the command. */
@@ -785,11 +790,17 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
 }
 
 export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
-  await writeFile(join(runDir, RUN_FILE), `${JSON.stringify(run, null, 2)}\n`);
+  // JSON drops the profile's target mark, so the record keeps it beside `profileDir`.
+  const target = run.target ?? targetOf(run.profile);
+  const record = target === undefined ? run : { ...run, target };
+  await writeFile(join(runDir, RUN_FILE), `${JSON.stringify(record, null, 2)}\n`);
 }
 
 export async function readRun(runDir: string): Promise<RunRecord> {
-  return (await parseJsonFile(join(runDir, RUN_FILE), "run")) as RunRecord;
+  const run = (await parseJsonFile(join(runDir, RUN_FILE), "run")) as RunRecord;
+  if (typeof run.target === "string" && typeof run.profile === "object" && run.profile !== null)
+    markTarget(run.profile, run.target);
+  return run;
 }
 
 export { readJson } from "./json.ts";

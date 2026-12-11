@@ -594,6 +594,29 @@ test("a paid run past the profile's spend.projectLimitUsd exits 3, and spend sta
   assert.equal(await callCount(), calls);
 });
 
+test("vary spends under the target its source run.json keeps", async () => {
+  const { world, args } = await stageWorld(true);
+  const still = {
+    kind: "still",
+    assetId: "fern",
+    animationFamily: "idle",
+    fields: { description: "an icon" },
+  };
+  await writeFile(args[args.indexOf("--spec") + 1]!, JSON.stringify(still));
+  const target = realpathSync(join(world.dir, "profile.json"));
+  const path = await freshLedger();
+  const staged = await cli(args);
+  assert.equal(staged.code, 0, staged.stderr);
+  const stagedReserves = (await readFile(path, "utf8")).match(/"op":"reserve"/g)?.length ?? 0;
+  const script = args[args.indexOf("--provider-script") + 1]!;
+  const vary = ["vary", "--run", JSON.parse(staged.stdout).runDir, "--candidate", "c1"];
+  const varied = await cli([...vary, "--count", "1", "--provider-script", script, "--json"]);
+  assert.equal(varied.code, 0, varied.stdout + varied.stderr);
+  const reserves = (await readFile(path, "utf8")).match(/"op":"reserve"[^\n]*/g) ?? [];
+  assert.ok(reserves.length > stagedReserves);
+  assert.ok(reserves.every((e) => e.includes(`"target":${JSON.stringify(target)}`)));
+});
+
 test("free scripted runs over the caps are not refused and write nothing to the ledger", async () => {
   const { world, args, callCount } = await stageWorld(false);
   const path = await freshLedger({ caps: { dailyUsd: 0.1, workItemUsd: 0.1 } });

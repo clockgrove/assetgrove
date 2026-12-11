@@ -1057,3 +1057,26 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     assert.equal(versionStatus(record, record.versions[0]!.sha256), "changes-requested");
   });
 });
+
+test("request-change spends under the target its source run.json keeps, so the project limit refuses it", async () => {
+  const p = await project();
+  const s = await script(p.dir);
+  const file = join(p.runs, "r1", "run.json");
+  const target = join(p.dir, "profile.json");
+  const run = JSON.parse(await readFile(file, "utf8"));
+  run.profile.spend = { projectLimitUsd: 0.01 };
+  await writeFile(file, JSON.stringify({ ...run, target }));
+  const args = {
+    address: p.card,
+    region: ["0,0,10,10 : redder"],
+    runs: p.runs,
+    providerScript: s.path,
+  };
+  const refused = await inProject(p.dir, () => runCommand(requestChangeCommand, args, context()));
+  assert.match(
+    refused.error?.message ?? "",
+    /\$0\.01 project limit \(spend\.projectLimitUsd\) for /,
+  );
+  assert.ok(refused.error?.message.includes(target));
+  assert.equal((await s.calls()).length, 0);
+});
