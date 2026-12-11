@@ -91,7 +91,10 @@ test("the tarball packs at its own version with dist/, the build script and the 
       peerDependencies: Record<string, string>;
     };
     assert.equal(manifest.version, OWN_VERSION);
-    assert.deepEqual(manifest.assetgrove, { api: 3, entry: "./dist/extension.js" });
+    assert.deepEqual(
+      { api: manifest.assetgrove.api, entry: manifest.assetgrove.entry },
+      { api: 3, entry: "./dist/extension.js" },
+    );
     assert.equal(manifest.peerDependencies["@clockgrove/assetgrove"], CORE_PEER);
     const probe = `const e = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.assetgrove.entry)).href)});
 const m = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.main)).href)});

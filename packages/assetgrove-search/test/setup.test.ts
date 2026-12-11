@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -110,6 +110,31 @@ describe("the shipped manifest", () => {
 
   it("pins a commit and ships a sha256 for every file", () => {
     assert.equal(isPinned(MODEL_MANIFEST), true);
+  });
+
+  it("package.json declares each file's size in bytes and the README states their total", async () => {
+    const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as {
+      assetgrove: { downloads: Array<{ path: string; bytes: number }> };
+    };
+    const declared = pkg.assetgrove.downloads;
+    assert.deepEqual(
+      declared.map((d) => d.path),
+      MODEL_MANIFEST.files.map((f) => `${MODEL_MANIFEST.id}/${f.path}`),
+    );
+    for (const d of declared) assert.ok(Number.isSafeInteger(d.bytes) && d.bytes > 0, d.path);
+    const total = declared.reduce((sum, d) => sum + d.bytes, 0).toLocaleString("en-US");
+    const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+    assert.ok(readme.includes(`${total} bytes`), `README states ${total} bytes`);
+  });
+
+  it("package.json names the dependencies whose build scripts the install needs, each in the lockfile", async () => {
+    const read = (name: string) => readFile(new URL(`../${name}`, import.meta.url), "utf8");
+    const pkg = JSON.parse(await read("package.json")) as { assetgrove: { allowBuilds: string[] } };
+    assert.deepEqual(pkg.assetgrove.allowBuilds, ["onnxruntime-node", "protobufjs", "sharp"]);
+    const lock = await read("pnpm-lock.yaml");
+    for (const name of pkg.assetgrove.allowBuilds) {
+      assert.match(lock, new RegExp(`^  ${name}@\\d`, "m"), name);
+    }
   });
 
   it("refuses to set up an unpinned manifest", async () => {

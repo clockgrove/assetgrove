@@ -70,8 +70,24 @@ function unit(value: unknown, field: string): number {
   return value;
 }
 
-function colour(value: unknown, field: string, inherited: unknown): void {
-  const token = obj(value, field, ["$type", "$value", "$description"]);
+const ROLES = ["ground", "ink", "mid", "accent"];
+
+/** A palette colour's `$extensions.assetgrove.role`; nothing else may sit in `$extensions`. */
+function role(value: unknown, field: string): void {
+  const base = `${field}.$extensions`;
+  const extensions = obj(value, base, ["assetgrove"]);
+  const own = obj(extensions["assetgrove"], `${base}.assetgrove`, ["role"]);
+  oneOf(own["role"], `${base}.assetgrove.role`, ROLES);
+}
+
+function colour(value: unknown, field: string, inherited: unknown, withRole = false): void {
+  const token = obj(value, field, [
+    "$type",
+    "$value",
+    "$description",
+    ...(withRole ? ["$extensions"] : []),
+  ]);
+  if (token["$extensions"] !== undefined) role(token["$extensions"], field);
   if ((token["$type"] ?? inherited) !== "color")
     throw new LookError(field, '$type must be "color"');
   const literal = token["$value"];
@@ -129,7 +145,7 @@ function palette(value: unknown): void {
   for (const name of names) {
     if (/[.{}]/.test(name))
       throw new LookError(`tokens.palette.${name}`, "name may not contain . { or }");
-    colour(group[name], `tokens.palette.${name}`, group["$type"]);
+    colour(group[name], `tokens.palette.${name}`, group["$type"], true);
   }
 }
 
@@ -262,4 +278,41 @@ function lookField(message: string, merged: ArtBible, top: Obj): string {
   if (["axes", "tone", "tokens", "subjects", "adjustable", "perspectiveDescription"].includes(head))
     return path.replace(/\.(min|max)$/, "");
   return "look";
+}
+
+/** The bible's fields at origin granularity: `axes.<axis>`, `tone.<key>`, `tokens.<name>`, other keys whole. */
+function fieldPaths(data: object): string[] {
+  const paths: string[] = [];
+  const record = (value: unknown): value is Obj =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  for (const [key, value] of Object.entries(data)) {
+    if (key === "world" || key === "referenceLicense") continue;
+    if (!record(value) || !["axes", "tone", "tokens"].includes(key)) paths.push(key);
+    else
+      for (const [name, inner] of Object.entries(value)) {
+        const split =
+          (key === "axes" && name === "outline") ||
+          (key === "tokens" && ["fog", "valueRange", "saturation"].includes(name));
+        if (split && record(inner))
+          paths.push(...Object.keys(inner).map((part) => `${key}.${name}.${part}`));
+        else paths.push(`${key}.${name}`);
+      }
+  }
+  return paths;
+}
+
+/** Which of the merged bible's fields the look set and which came from the preset, each sorted. */
+export function lookOrigins(
+  merged: ArtBible,
+  look: unknown,
+): { fromLook: string[]; fromPreset: string[] } {
+  const set = new Set(look === undefined ? [] : fieldPaths(look as object));
+  const top = (look ?? {}) as Obj;
+  if (
+    top["adjustable"] !== undefined ||
+    (top["tone"] as Obj | undefined)?.["moodRange"] !== undefined
+  )
+    set.add("adjustable");
+  const all = fieldPaths(merged).sort();
+  return { fromLook: all.filter((p) => set.has(p)), fromPreset: all.filter((p) => !set.has(p)) };
 }

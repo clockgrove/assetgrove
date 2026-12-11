@@ -58,6 +58,7 @@ import type {
   TargetProfile,
 } from "./types.ts";
 import { requireComposable } from "./composition.ts";
+import { fullFrameOf, requireFullFrameKind } from "./full-frame.ts";
 
 export const DEFAULT_CANDIDATES = 4;
 export const DEFAULT_CAP_USD = 5;
@@ -123,6 +124,8 @@ export interface StagePlan {
   budget?: { limits: Record<BudgetKey, number>; tier?: string; tierClass?: string };
   /** A still's composition reference and landmarks (#916), as the spec gives them. */
   composition?: Composition;
+  /** A full-frame still (#954): why it is kept whole and opaque, with no background removal. */
+  fullFrame?: { reason: string };
 }
 
 export function planStage(options: {
@@ -157,6 +160,7 @@ export function planStage(options: {
   checkLayout(options.profile, options.spec);
   validateKindSpec(generator, options.spec);
   requireComposable(options.spec, generator.frames);
+  requireFullFrameKind(options.spec, generator.frames);
   validateKindProfile(generator, options.profile);
   const perCandidate = generator.planCandidate(options.spec, options.profile, options.routes);
   const perRequest =
@@ -174,6 +178,7 @@ export function planStage(options: {
         );
     }
   }
+  const fullFrame = generator.frames === "single" ? fullFrameOf(options.spec) : undefined;
   const estimateUsd =
     perCandidate.reduce((sum, c) => sum + c.estimatedCostUsd, 0) * requested +
     perRequest.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
@@ -187,6 +192,7 @@ export function planStage(options: {
     estimateUsd,
     withinCap: estimateUsd <= capUsd + 1e-9,
     ...(options.spec.composition !== undefined && { composition: options.spec.composition }),
+    ...(fullFrame !== undefined && { fullFrame }),
   };
 }
 

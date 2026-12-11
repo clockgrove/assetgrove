@@ -29,6 +29,11 @@ export interface ContextOptions {
   prompt?: ConfirmPort;
   /** Where each pack's `context.log` writes its lines; this process's stderr when absent. */
   packLog?: (line: string) => void;
+  /**
+   * Records a listed pack that cannot load on `extensions.unloaded` instead of refusing (the
+   * command's `reportsPacks`: doctor).
+   */
+  tolerantPacks?: boolean;
 }
 
 /**
@@ -101,12 +106,20 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...(options.inputs && { inputs: options.inputs }),
   });
   // Extensions first: a listed package that cannot load refuses (exit 2) before anything else.
-  const extensions = await loadExtensions(settings, options.cwd ?? process.cwd(), options.packLog);
+  const extensions = await loadExtensions(
+    settings,
+    options.cwd ?? process.cwd(),
+    options.packLog,
+    options.tolerantPacks ? { tolerant: true } : {},
+  );
   // Each provider is made by its adapter now, so an adapter-aware refusal (an unknown adapter, a
-  // baseURL the adapter does not take) exits 2 settings_invalid before any command runs.
+  // baseURL the adapter does not take) exits 2 settings_invalid before any command runs. When a
+  // tolerant load left a pack out, a provider whose adapter that pack may supply is left out too,
+  // so doctor reports the pack rather than refusing.
   const configured = createProviders(settings, {
     ...(options.env && { env: options.env }),
     adapters: extensions.adapters,
+    ...(extensions.unloaded.length > 0 && { skipUnknownAdapters: true }),
   });
   // Every key variable in play is redacted from here on, whether or not a guard runs: each
   // provider's and each adapter's default.

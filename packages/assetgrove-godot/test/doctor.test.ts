@@ -121,6 +121,8 @@ test("a broken project is reported with exact paths and corrections, and left un
   put(".gitattributes", "*.tres filter=lfs diff=lfs merge=lfs -text\n");
   put("game/.gitattributes", "*.tres filter=lfs diff=lfs merge=lfs -text\n");
   git("add", "-f", "game/.godot/imported/x.ctex", "game/.godot/uid_cache.bin");
+  // Git LFS hooks set, so doctor's prerequisites are ready and it exits 0.
+  git("lfs", "install", "--local");
 
   const before = hashAll(project.dir);
   const outcome = await run("game");

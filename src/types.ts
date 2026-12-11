@@ -72,6 +72,11 @@ export interface AssetSpec {
    * the spec file, and the named landmarks in it the candidate must keep in place.
    */
   composition?: Composition;
+  /**
+   * `still`: a whole opaque scene (#954), asked of the route edge to edge and delivered with no
+   * background removal. Unset: true with a `composition`, else false.
+   */
+  fullFrame?: boolean;
   /** Extra values the target profile's manifest template may read, such as `semantic`. */
   fields?: Record<string, unknown>;
   /** `character-3d`: the animation families to retarget onto the rig, for example `["idle"]`. */

@@ -1,0 +1,348 @@
+{
+  "issue": 954,
+  "model": "google/gemini-nano-banana-3",
+  "results": [
+    {
+      "candidate": 1,
+      "file": "full-frame-nano-banana-3-1.png",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "notOpaque": 0,
+      "reasons": [
+        {
+          "check": "full-frame",
+          "passed": true,
+          "reason": "kept full-frame because the spec has a composition reference, and does not set fullFrame to false: background removal, transparency, edge-halo, cutout, vision transparency did not run; all 262144 pixels have alpha 255",
+          "source": "deterministic"
+        },
+        {
+          "check": "landmark",
+          "passed": true,
+          "reason": "within: landmark \"stone tower\" found at (374.4, 138.2), 14 px from (384, 128), tolerance 51 px, resolution 36.2 px",
+          "source": "decision",
+          "shadow": true
+        },
+        {
+          "check": "landmark",
+          "passed": true,
+          "reason": "within: landmark \"pond\" found at (131.1, 377.8), 6.9 px from (128, 384), tolerance 51 px, resolution 36.2 px",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "fullFrame": {
+        "reason": "the spec has a composition reference, and does not set fullFrame to false",
+        "skipped": [
+          "background removal",
+          "transparency",
+          "edge-halo",
+          "cutout",
+          "vision transparency"
+        ],
+        "flattened": 0
+      },
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 374.4,
+            "y": 138.2
+          },
+          "distance": 14,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 131.1,
+            "y": 377.8
+          },
+          "distance": 6.9,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "kept": true,
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0648495,
+          "requestId": "gen_01M9J8Q2DH08R2P6GS84AD26Q6"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J8QM8QB4D9EJYZ158YG61A"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J8QMW61KPTJTE5M9C0ND0F"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J8QNBZNS53NT48ZMA1Y50T"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J8QNW5CEK00BE1NCX5NX1B"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.004491,
+          "requestId": "gen_01M9J8QM8BSP0BV66PKBBWQCBN"
+        }
+      ],
+      "costUsd": 0.06938897999999999
+    },
+    {
+      "candidate": 2,
+      "file": "full-frame-nano-banana-3-2.png",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "notOpaque": 0,
+      "reasons": [
+        {
+          "check": "full-frame",
+          "passed": true,
+          "reason": "kept full-frame because the spec has a composition reference, and does not set fullFrame to false: background removal, transparency, edge-halo, cutout, vision transparency did not run; all 262144 pixels have alpha 255",
+          "source": "deterministic"
+        },
+        {
+          "check": "landmark",
+          "passed": true,
+          "reason": "within: landmark \"stone tower\" found at (372.9, 137.1), 14.4 px from (384, 128), tolerance 51 px, resolution 36.2 px",
+          "source": "decision",
+          "shadow": true
+        },
+        {
+          "check": "landmark",
+          "passed": true,
+          "reason": "within: landmark \"pond\" found at (130.6, 379.8), 4.9 px from (128, 384), tolerance 51 px, resolution 36.2 px",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "fullFrame": {
+        "reason": "the spec has a composition reference, and does not set fullFrame to false",
+        "skipped": [
+          "background removal",
+          "transparency",
+          "edge-halo",
+          "cutout",
+          "vision transparency"
+        ],
+        "flattened": 0
+      },
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 372.9,
+            "y": 137.1
+          },
+          "distance": 14.4,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 130.6,
+            "y": 379.8
+          },
+          "distance": 4.9,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "kept": true,
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.073752,
+          "requestId": "gen_01M9J8R599EAT33VTPJT2VFE4Y"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J8RZYKEE1X9HS020VWNWTN"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J8S0H3WT0T2QSN7DWYHZSG"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J8S10THAXTEHK79MD52FDA"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J8S1GK8A3V70Y4V089M01D"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.00558,
+          "requestId": "gen_01M9J8RZYBG4PQBF98H5T8XC9E"
+        }
+      ],
+      "costUsd": 0.07938047999999999
+    },
+    {
+      "candidate": 3,
+      "file": "full-frame-nano-banana-3-3.png",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "notOpaque": 0,
+      "reasons": [
+        {
+          "check": "full-frame",
+          "passed": true,
+          "reason": "kept full-frame because the spec has a composition reference, and does not set fullFrame to false: background removal, transparency, edge-halo, cutout, vision transparency did not run; all 262144 pixels have alpha 255",
+          "source": "deterministic"
+        },
+        {
+          "check": "landmark",
+          "passed": true,
+          "reason": "within: landmark \"stone tower\" found at (377, 141.6), 15.3 px from (384, 128), tolerance 51 px, resolution 36.2 px",
+          "source": "decision",
+          "shadow": true
+        },
+        {
+          "check": "landmark",
+          "passed": true,
+          "reason": "within: landmark \"pond\" found at (128.9, 378.3), 5.8 px from (128, 384), tolerance 51 px, resolution 36.2 px",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "fullFrame": {
+        "reason": "the spec has a composition reference, and does not set fullFrame to false",
+        "skipped": [
+          "background removal",
+          "transparency",
+          "edge-halo",
+          "cutout",
+          "vision transparency"
+        ],
+        "flattened": 0
+      },
+      "landmarks": [
+        {
+          "name": "stone tower",
+          "given": {
+            "x": 384,
+            "y": 128
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 377,
+            "y": 141.6
+          },
+          "distance": 15.3,
+          "resolution": 36.2,
+          "within": true
+        },
+        {
+          "name": "pond",
+          "given": {
+            "x": 128,
+            "y": 384
+          },
+          "tolerance": 51,
+          "found": {
+            "x": 128.9,
+            "y": 378.3
+          },
+          "distance": 5.8,
+          "resolution": 36.2,
+          "within": true
+        }
+      ],
+      "kept": true,
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.06056595,
+          "requestId": "gen_01M9J8SKHT0JNE8B4FAY2YNSAT"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J8T6RH5X6K5DHBWGY9KE02"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J8T7BAK2BVRMKZERS99F23"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J8T7TNXH23VH0NVPPNSGSP"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J8T8DS6Y4HRZFADQDYA3SD"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.004848,
+          "requestId": "gen_01M9J8T6T94C9E393QJ5T047HR"
+        }
+      ],
+      "costUsd": 0.06546243
+    }
+  ]
+}

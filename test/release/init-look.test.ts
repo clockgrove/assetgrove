@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { parse } from "yaml";
 import { BIBLE_PRESETS } from "../../src/bible.ts";
+import { Client } from "@modelcontextprotocol/client";
 import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { git } from "../fixtures/git.ts";
 
 const temporary: string[] = [];
@@ -185,6 +187,22 @@ const REFUSED: Array<[string, unknown, string]> = [
     },
     "tokens.palette.ink",
   ],
+  [
+    "a palette role outside ground, ink, mid and accent",
+    {
+      tokens: {
+        palette: {
+          sky: { ...colour([0.2, 0.5, 0.9]), $extensions: { assetgrove: { role: "glow" } } },
+        },
+      },
+    },
+    "tokens.palette.sky.$extensions.assetgrove.role",
+  ],
+  [
+    "an extension on a colour that is not in the palette",
+    { tokens: { light: { ...colour([1, 1, 1]), $extensions: { assetgrove: { role: "ink" } } } } },
+    "tokens.light.$extensions",
+  ],
   ["an unknown axis value", { axes: { rendering: "watercolour" } }, "axes.rendering"],
   [
     "a colour outside sRGB",
@@ -223,4 +241,85 @@ test("a look the bible format refuses exits 2 invalid_input naming the field and
     assert.ok(json.error.message.includes(field), name);
     assert.equal(existsSync(join(dir, ".assetgrove")), false, name);
   }
+});
+
+const OPEN = { env: { ...process.env } };
+const accent = { ...colour([0.9, 0.2, 0.1]), $extensions: { assetgrove: { role: "accent" } } };
+
+test("a palette colour keeps its assetgrove role in the written bible", async () => {
+  const { dir, result } = await init({ tokens: { palette: { flame: accent } } });
+  assert.equal(result.code, 0, result.stderr);
+  const front = parse(
+    (await readFile(join(dir, ".assetgrove", "art-direction", "BIBLE.md"), "utf8")).split(
+      "---\n",
+    )[1]!,
+  );
+  assert.equal(front.tokens.palette.flame.$extensions.assetgrove.role, "accent");
+});
+
+test("bible preview prints the BIBLE.md init writes, names what the look set, and writes nothing", async () => {
+  const look = {
+    axes: { rendering: "pixel" },
+    tokens: { valueRange: { max: number(0.9) }, palette: { flame: accent } },
+    tone: { moodRange: ["calm"] },
+  };
+  const { dir, json: initJson } = await init(look);
+  const file = join(dir, "look.json");
+  const args = ["bible", "preview", "--look", file, "--style-preset", "cozy-storybook"];
+  const written = await readFile(join(dir, ".assetgrove", "art-direction", "BIBLE.md"), "utf8");
+  const world = ["--world", "Synthetic world"];
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-preview-")));
+  temporary.push(scratch);
+  const plain = await cli([...args, ...world], { ...OPEN, cwd: scratch });
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.equal(plain.stdout, written);
+  assert.equal(existsSync(join(scratch, ".assetgrove")), false);
+  const json = JSON.parse((await cli([...args, ...world, "--json"], OPEN)).stdout);
+  assert.equal(json.bible, written);
+  assert.deepEqual(json.fromLook, initJson.fromLook);
+  assert.deepEqual(json.fromPreset, initJson.fromPreset);
+  for (const field of ["axes.rendering", "tokens.valueRange.max", "tokens.palette", "adjustable"])
+    assert.ok(json.fromLook.includes(field), field);
+  for (const field of ["tokens.valueRange.min", "axes.texture", "axes.outline.weight", "colorRule"])
+    assert.ok(json.fromPreset.includes(field), field);
+  for (const list of [json.fromLook, json.fromPreset])
+    assert.ok(!list.includes("world") && !list.includes("referenceLicense"));
+  const client = new Client({ name: "assetgrove-preview-test", version: "0.0.0" });
+  // The MCP server refuses proxy variables (src/env.ts); a sandboxed run may set them.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/proxy$/i.test(k)));
+  await connectMcp(client, { env });
+  const tool = await client.callTool({
+    name: "bible",
+    arguments: {
+      action: "preview",
+      look: file,
+      stylePreset: "cozy-storybook",
+      world: "Synthetic world",
+    },
+  });
+  await client.close();
+  const doc = tool.structuredContent as Record<string, unknown>;
+  assert.equal(doc["bible"], written);
+  assert.deepEqual(doc["fromLook"], initJson.fromLook);
+  const unnamed = JSON.parse((await cli(args.concat("--json"), OPEN)).stdout);
+  assert.match(unnamed.bible, /# Your world art direction/);
+});
+
+test("bible preview refuses a bad look like init and an unknown style preset by its ids", async () => {
+  const { dir, json: initJson } = await init({ colorRule: "mono" });
+  const preview = async (look: string, preset: string) => {
+    const result = await cli(
+      ["bible", "preview", "--look", look, "--style-preset", preset, "--json"],
+      OPEN,
+    );
+    return { result, json: JSON.parse(result.stdout) };
+  };
+  const bad = await preview(join(dir, "look.json"), "cozy-storybook");
+  assert.equal(bad.result.code, 2);
+  assert.equal(bad.json.error.code, "invalid_input");
+  assert.equal(bad.json.field, initJson.field);
+  const unknown = await preview(join(dir, "look.json"), "nope");
+  assert.equal(unknown.result.code, 2);
+  assert.equal(unknown.json.field, "stylePreset");
+  for (const id of Object.keys(BIBLE_PRESETS)) assert.ok(unknown.json.error.message.includes(id));
 });

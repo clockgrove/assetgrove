@@ -79,7 +79,7 @@ export function splitImageArg(value: string, option: string, baseDir = process.c
 }
 
 /** The pixel box `selector` names in a `width` x `height` image; undefined when it does not fit. */
-function regionBox(selector: string, width: number, height: number) {
+export function regionBox(selector: string, width: number, height: number) {
   const [, unit, ...parts] = BOX.exec(selector) as RegExpExecArray;
   let [x, y, w, h] = parts.map(Number) as [number, number, number, number];
   if (unit === "percent:") {
@@ -93,7 +93,10 @@ function regionBox(selector: string, width: number, height: number) {
   return x + w > width || y + h > height ? undefined : { x, y, width: w, height: h };
 }
 
-function crop(src: Raster, box: { x: number; y: number; width: number; height: number }): Raster {
+export function crop(
+  src: Raster,
+  box: { x: number; y: number; width: number; height: number },
+): Raster {
   const out = createRaster(box.width, box.height);
   for (let row = 0; row < box.height; row++) {
     const from = ((box.y + row) * src.width + box.x) * 4;

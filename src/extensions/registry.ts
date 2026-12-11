@@ -12,6 +12,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXTENSION_API } from "../extension/api.ts";
+import { declaredDownloads, downloadsOn } from "../extension/setup.ts";
+import type { DeclaredDownload } from "../extension/setup.ts";
 import { bindExtensionSettings, createExtensionContext } from "../extension/context.ts";
 import type {
   AssetKind,
@@ -52,6 +54,10 @@ export interface LoadedExtension {
   tools?: string[];
   /** True when it declares a setup (`assetgrove extensions setup <name>`). */
   setup?: true;
+  /** The setup downloads its package.json declares (`assetgrove.downloads`), when it declares any. */
+  downloads?: DeclaredDownload[];
+  /** The bytes setup downloads on this machine, by those declarations. */
+  downloadBytes?: number;
 }
 
 /** A tool a loaded pack declares, with the pack's validated settings its executable is read from. */
@@ -75,6 +81,17 @@ interface RegistryEntry {
   info: Omit<LoadedExtension, "name" | "kinds" | "presets" | "adapters">;
   /** The pack's `extensionSettings` block parsed by its `settingsSchema`; `{}` without one. */
   settings?: Record<string, unknown>;
+}
+
+/**
+ * A listed pack a tolerant load (`doctor`) left out: `missing` when it does not resolve or core
+ * refuses it, `platform` when its entry says it cannot run on this OS and CPU.
+ */
+export interface UnloadedPack {
+  package: string;
+  reason: "missing" | "platform";
+  code: string;
+  message: string;
 }
 
 /** The package that fills the search slot, named when a search-only command is refused. */
@@ -105,6 +122,8 @@ export class ExtensionRegistry {
     string,
     { extension: Extension; package: string; settings: Readonly<Record<string, unknown>> }
   >;
+  /** The listed packs a tolerant load left out (`loadExtensions` with `tolerant`); else empty. */
+  unloaded: readonly UnloadedPack[] = [];
 
   constructor(extensions: ReadonlyArray<RegistryEntry>, settingsPath?: string) {
     const names = new Set<string>();
@@ -343,7 +362,7 @@ function trackedByAnyProject(paths: readonly string[]): boolean {
 interface Manifest {
   version?: unknown;
   peerDependencies?: unknown;
-  assetgrove?: { api?: unknown; entry?: unknown };
+  assetgrove?: { api?: unknown; entry?: unknown; downloads?: unknown };
 }
 
 function messageOf(error: unknown): string {
@@ -359,7 +378,12 @@ function readPack(
   name: string,
   cwd: string,
   line: string,
-): { dir: string; manifest: Manifest; declared: NonNullable<Manifest["assetgrove"]> } {
+): {
+  dir: string;
+  manifest: Manifest;
+  declared: NonNullable<Manifest["assetgrove"]>;
+  downloads: DeclaredDownload[];
+} {
   if (!PACKAGE_NAME.test(name)) {
     throw new ExtensionError("extension_unavailable", `${line} is not a package name`);
   }
@@ -391,7 +415,10 @@ function readPack(
   }
   const problem = compatibilityProblem(declared.api, manifest.peerDependencies, coreVersion());
   if (problem !== undefined) throw new ExtensionError("extension_refused", `${line} ${problem}`);
-  return { dir, manifest, declared };
+  const downloads = declaredDownloads(declared.downloads);
+  if (typeof downloads === "string")
+    throw new ExtensionError("extension_refused", `${line}: its package.json's ${downloads}`);
+  return { dir, manifest, declared, downloads };
 }
 
 /**
@@ -407,6 +434,11 @@ export function proposedPack(
   return { package: name, version: typeof manifest.version === "string" ? manifest.version : null };
 }
 
+/** The setup downloads the package `name` declares, as it resolves from `cwd`; nothing is imported. */
+export function packDownloads(name: string, cwd: string): DeclaredDownload[] {
+  return readPack(name, cwd, `extension package "${name}"`).downloads;
+}
+
 /** Checks one listed package and imports its entry; every refusal is before the import. */
 async function loadOne(
   name: string,
@@ -417,7 +449,7 @@ async function loadOne(
   log: ((line: string) => void) | undefined,
 ): Promise<RegistryEntry> {
   const line = `extensions[${index}] "${name}" of ${settingsPath}`;
-  const { dir, manifest, declared } = readPack(name, cwd, line);
+  const { dir, manifest, declared, downloads } = readPack(name, cwd, line);
   if (typeof declared.entry !== "string" || declared.entry === "") {
     throw new ExtensionError("extension_refused", `${line}: assetgrove.entry must name a file`);
   }
@@ -466,6 +498,7 @@ async function loadOne(
     if ((error as { code?: unknown } | null)?.code === "extension_unavailable")
       throw new ExtensionError("extension_unavailable", `${line}: ${messageOf(error)}`, {
         cause: error,
+        platform: true,
       });
     throw new ExtensionError(
       "extension_refused",
@@ -482,6 +515,10 @@ async function loadOne(
       package: name,
       version: typeof manifest.version === "string" ? manifest.version : null,
       entry: realEntry,
+      ...(downloads.length > 0 && {
+        downloads,
+        downloadBytes: downloadsOn(downloads).totalBytes,
+      }),
     },
     settings,
   };
@@ -635,6 +672,22 @@ export function checkExtension(value: unknown, line: string): Extension {
   }
   if (ext.setup !== undefined && typeof ext.setup !== "function")
     throw refuse("its setup must be a function");
+  if (ext.downloadOrigins !== undefined) {
+    const origins: unknown = ext.downloadOrigins;
+    const isOrigin = (value: unknown): boolean => {
+      if (typeof value !== "string") return false;
+      try {
+        const url = new URL(value);
+        return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
+      } catch {
+        return false;
+      }
+    };
+    if (!Array.isArray(origins) || !origins.every(isOrigin))
+      throw refuse('its downloadOrigins must be a list of http(s) origins ("https://host[:port]")');
+  }
+  if (ext.unsupported !== undefined && typeof ext.unsupported !== "string")
+    throw refuse("its unsupported must be a string");
   if (ext.settingsSchema !== undefined && !isZod(ext.settingsSchema))
     throw refuse("its settingsSchema must be a zod schema");
   for (const adapter of ext.adapters ?? []) {
@@ -704,6 +757,7 @@ export async function loadExtensions(
     Partial<Pick<Settings, "routes" | "roles" | "providers" | "extensionSettings">>,
   cwd: string = process.cwd(),
   log?: (line: string) => void,
+  options: { tolerant?: boolean } = {},
 ): Promise<ExtensionRegistry> {
   const listed = settings.extensions;
   const seen = new Set<string>();
@@ -716,11 +770,32 @@ export async function loadExtensions(
     seen.add(name);
   }
   const loaded = [];
-  for (const [i, name] of listed.entries())
-    loaded.push(
-      await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name], log),
-    );
+  const unloaded: UnloadedPack[] = [];
+  for (const [i, name] of listed.entries()) {
+    try {
+      loaded.push(
+        await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name], log),
+      );
+    } catch (error) {
+      // A tolerant load (doctor) records a pack it cannot load and goes on without it.
+      if (
+        !options.tolerant ||
+        !(error instanceof ExtensionError) ||
+        error.code === "extension_conflict"
+      )
+        throw error;
+      unloaded.push({
+        package: name,
+        reason: error.platform ? "platform" : "missing",
+        code: error.code,
+        message: error.message,
+      });
+    }
+  }
   const registry = new ExtensionRegistry([CORE_ENTRY, ...loaded], settings.path);
+  registry.unloaded = unloaded;
+  // Without every listed pack, a route to a left-out pack's adapter cannot be checked.
+  if (unloaded.length > 0) return registry;
   if (settings.routes !== undefined)
     registry.checkRoutes({ routes: settings.routes, path: settings.path });
   if (settings.providers !== undefined)

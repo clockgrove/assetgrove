@@ -23,7 +23,7 @@ The contract is api 3. `@clockgrove/assetgrove/extension` exports `EXTENSION_API
 
 | Type               | Shape                                                                                                                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup? }`                                                                                                                                                                           |
+| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup?, downloadOrigins?, unsupported? }`                                                                                                                                           |
 | `ExtensionContext` | `{ api: 3, z, raster, qa, prompt, audio, http, run, log, settings }` ([below](#the-context))                                                                                                                                                                        |
 | `AssetKind`        | `kind`, `planCandidate(spec, profile, routes)`, `generate(ctx)`, and optional `checks`, `stability`, `operations`, `specSchema`, `profileSchema`, `frames`, `media` and import hooks                                                                                |
 | `EnginePreset`     | `name`, `optionsSchema`, async `write(ctx, options, read)`, `check(ctx, options, files, read)`, and optional `scope`, `supports`, `warnings`, `seal`, `usage` and `doctor` ([engine presets](#engine-presets))                                                      |
@@ -60,7 +60,7 @@ An adapter's provider declares its billing: `settle` (`reported` or `declared`) 
 
 ## http
 
-`c.fetch` in an adapter's `create(c)`, and `context.http(adapter, c)`, refuse any host outside the adapter's `fixedHosts` and, when `endpointFromSettings`, the host of the entry's `baseURL`. They follow redirects themselves and check each hop's host before requesting it. Credentials are dropped when a hop changes origin. A refused request fails with exit 4 `provider_error` (provider code `host_refused`).
+`c.fetch` in an adapter's `create(c)`, and `context.http(adapter, c)`, refuse any host outside the adapter's `fixedHosts` and, when `endpointFromSettings`, the host of the entry's `baseURL`. They follow redirects, checking each hop's host first. Credentials are dropped when a hop changes origin. A refused request exits 4 `provider_error` (`host_refused`).
 
 It guards provider-steered URLs, not pack code. A pack's SDK must take the injected `fetch` (`new SomeSdk({ fetch: c.fetch })`). An SDK that cannot is a recorded exception in [decisions.md](decisions.md#a-packs-network-goes-through-the-injected-fetch-414).
 
@@ -197,7 +197,7 @@ An `audio` kind's output is a WAV. Each check gets it decoded as `input.audio`, 
 
 A kind may declare `frames: "single" | "strip"`. Core's `still` is `single` and `sprite-strip` is `strip`. A kind with no `frames` has no frames.
 
-A `strip` kind's output carries `output.fields.frames`, a `FrameLayout`: `{ count, width, height, order?, durationMs? }`, `count` frames side by side in one row. `sprite-strip` copies `durationMs` from the profile's `frames.durationMs`. Core checks the layout after `generate`: positive whole numbers, and an image of `count × width` by `height`. A candidate that fails is not shown. Core records `frame` and `frameCount` in the candidate's provenance parameters.
+A `strip` kind's output carries `output.fields.frames`, a `FrameLayout`: `{ count, width, height, order?, durationMs? }`, `count` frames side by side in one row. `sprite-strip` copies `durationMs` from the profile's `frames.durationMs`. Core checks the layout after `generate`: positive whole numbers, and an image of `count × width` by `height`. A failing candidate is not shown. Core records `frame` and `frameCount` in the candidate's provenance parameters.
 
 | Feature                                               | A `strip` kind                                                                                 | Any other kind                                                     |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -267,23 +267,28 @@ return built.files.map((f) => ({ path: `resources/${f.path}`, content: f.content
 - **Declared only.** Another pack's or an undeclared tool exits 2 `command_refused`. So does a settings path that is not an absolute path to a file, or a Windows `.cmd` or `.bat`.
 - **Identified by bytes.** A run's identity hashes the executable, the argv, the tool id and every file the argv names. A file counts when named after an option's `=` or under a named directory. A link in a named directory exits 2 `command_refused`. Keep per-asset data out of named paths.
 - **Approved first.** Nothing runs until the approval holds: an entry in `commands.approved`, a person's recorded approval (attended), or the settings' `delegation` with the `command` scope. Otherwise it exits 8 `confirmation_required` with `assetgrove confirm <hash>`. The approval lapses when any hashed byte changes ([settings.md](settings.md#pack-settings)).
-- **Scratch only.** The tool runs in a new temp directory outside the game project, with the key-free environment and no shell. Target data reaches it only through `files` or `stdin`. The result holds the files it left there, new or changed, its `exitCode`, and redacted `stdout` and `stderr`. A tool that cannot start or passes `timeoutMs` (default 10 minutes) exits 2 `invalid_input`. `ownConfig: true` gives it fresh per-user config, data and cache directories.
+- **Scratch only.** The tool runs in a new temp directory outside the game project, key-free and without a shell. Target data reaches it only through `files` or `stdin`. The result holds the files it left there, new or changed, its `exitCode`, and redacted `stdout` and `stderr`. A tool that cannot start or passes `timeoutMs` (default 10 minutes) exits 2 `invalid_input`. `ownConfig: true` gives it fresh per-user config, data and cache directories.
 - **Written by core.** The preset returns the tool's output as its files, under the usual [path checks](#engine-presets). The result lists each run under `handoff[i].tools`. A run in `write` is also a step of the provenance record's `commands`.
 
-An adapter gets the same runner as `c.run` for its own pack's tools ([local style route](local-style.md)). It is absent in inspection and conformance, so such an adapter refuses to generate without it. In conformance, a preset's `run` refuses every tool.
+An adapter gets the same runner as `c.run` for its own pack's tools ([local style route](local-style.md)). Absent in inspection and conformance, such an adapter refuses to generate. In conformance, a preset's `run` refuses every tool.
 
 ## Setup
 
-A pack may declare `setup(ctx)` to install what it needs. `assetgrove extensions setup <name>` (MCP tool `extensions_setup`) runs it, spending nothing and writing only under the state directory. An unknown name or a pack without `setup` exits 2 `invalid_input`.
+`assetgrove extensions setup <name>` (MCP tool `extensions_setup`) runs a pack's `setup(ctx)`, spending nothing, writing only under the state directory; unknown names or no `setup` exit 2.
 
-`SetupContext` is `{ stateDir, dir, search, download, log }`, with `dir` = `<stateDir>/models`. Every file comes through `download({ urls, version, sha256 | sha512, path })`, pinned to a version and exactly one hash:
+Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platforms?}]`). Progress: stderr lines, or `{event, extension, file, downloaded, total}` with `--json`. Results add `setup: [{file, bytes, sha256, path, seconds}]` and `totalBytes`.
 
-- A file already at `dir/path` with that hash is not fetched again.
-- The bytes stream to a partial file and are hashed before the file moves into place.
-- A hash mismatch deletes the file and exits 4 `provider_error` (`hash_mismatch`), without trying another URL.
-- A URL that fails or sends nothing for 60 seconds is given up for the next. When all fail: exit 4 (`setup_failed`).
+`SetupContext` is `{ stateDir, dir, search, download, log }`, `dir` = `<stateDir>/models`. Files come only through `download({ urls, version, sha256 | sha512, path })`:
 
-`assetgrove extensions setup godot` downloads Godot 4.7.2, pinned to its published SHA512. `assetgrove extensions setup search` downloads the pinned SigLIP2 files; with the `scripted` or `route` embedder there is nothing to download.
+- A file already there with that hash is kept.
+- Bytes are hashed before the file moves into place; a mismatch deletes it and exits 4 (`hash_mismatch`), trying no other URL.
+- A URL silent 60 seconds is given up; all failing exits 4 (`setup_failed`).
+
+`doctor` checks each `downloadOrigins` origin (`https://host[:port]`) answers, unless `--offline`.
+
+## Adding a pack
+
+`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it in one settings change (`settings change` options), then runs setup. Under pnpm, each npm package name in the pack's `assetgrove.allowBuilds` goes as `--allow-build`; a malformed list rules that version out. Exits: unknown name 2, unaccepted change 8, `install_failed` 4.
 
 ## Test kit
 
@@ -295,7 +300,7 @@ A pack may declare `setup(ctx)` to install what it needs. `assetgrove extensions
 - Samples: `sampleBible()`, `bibleMarkdown(view?)`, `sampleProfile()`, `samplePng()`, `sampleWav(options?)`, `asepriteFile(input)`, `extensionContext(name, write?, settings?)` (holding `settings` from the start), `RefusingCaller`.
 - `assertConformance(entry, options)` (and `runConformance`, which returns the report): the conformance suite.
 
-The conformance suite loads the entry as core does and creates each adapter. It generates each kind on the scripted provider from `options.kinds[<kind>]` (`{ spec, bible?, profile?, output?, script? }`, required for every kind). An importing kind's `output` is imported instead. It runs every `exact` check twice and every `model` check once, writes each preset's sample and runs its `check`. `options.settings` is checked as core checks the pack's block. It fails a pack that reaches the global `fetch`, an exact check that calls, throws or answers differently, and a reason for an undeclared check.
+The suite loads the entry as core does and creates each adapter. It generates each kind on the scripted provider from `options.kinds[<kind>]` (`{ spec, bible?, profile?, output?, script? }`, required for every kind). An importing kind's `output` is imported instead. It runs every `exact` check twice and every `model` check once, writes each preset's sample and runs its `check`. `options.settings` is checked as core checks the pack's block. It fails a pack that reaches the global `fetch`, an exact check that calls, throws or answers differently, and a reason for an undeclared check.
 
 ```ts
 import { assertConformance } from "@clockgrove/assetgrove/testing";
@@ -307,7 +312,7 @@ test("the pack conforms", () =>
   }));
 ```
 
-A kind's `generate` may return `artifacts`. `stage` writes them to `<run>/c<n>-<kind-slug>/` (`ext:tile` writes to `c1-ext-tile/`). A name the path rules refuse is written under a safe name, recorded in the candidate's `artifactNames`.
+A kind's `generate` may return `artifacts`. `stage` writes them to `<run>/c<n>-<kind-slug>/` (`ext:tile`: `c1-ext-tile/`). A name the path rules refuse is written under a safe name, recorded in the candidate's `artifactNames`.
 
 ## Loading
 
@@ -317,7 +322,7 @@ Only packages named in the developer settings' `extensions` array load:
 { "extensions": ["assetgrove-ext-example"] }
 ```
 
-Each loads once per process, when the CLI or MCP server starts; a dependency or shared file never loads one. A name resolves from the working directory's `node_modules` or a parent's. Before importing, core checks that `assetgrove.api` is one it speaks and the peer range admits its version, pre-releases included.
+Each loads once, when the CLI or MCP server starts; a dependency or shared file never loads one. Names resolve from `node_modules` in the working directory or a parent. Before importing, core checks it speaks `assetgrove.api` and the peer range admits its version, pre-releases included.
 
 | Exit code | Code                    | When                                                                                                                                                                             |
 | --------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -327,14 +332,14 @@ Each loads once per process, when the CLI or MCP server starts; a dependency or 
 
 Why settings alone load code: [decisions](decisions.md#extensions-load-only-from-developer-settings).
 
-`assetgrove extensions [--json]` (MCP tool `extensions`) lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, plus `tools` and `setup: true` when present. `assetgrove init` lists every loaded pack's adapters, accepts them in `--providers`, and includes their hosts and key variables in the key recipes.
+`assetgrove extensions [--json]` (MCP tool `extensions`) lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, plus `tools`, `setup: true` and `downloads` when present. `assetgrove init` lists every loaded pack's adapters, accepts them in `--providers`, and includes their hosts and key variables in the key recipes.
 
 Commands, transform operations, formats, spend, confirmation, licences, the prompt policy and provenance stay in core.
 
 ## The search slot
 
-`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory that throws with code `extension_unavailable` is refused with that code.
+`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory throwing `extension_unavailable` is refused with that code. A pack loaded where it cannot run (search on darwin-x64) sets `unsupported` to why; `doctor` reports it.
 
-Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`); without them, a remote store is refused. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step and marks each hit's `why`: whether the words ranked it, and which of the query's references; core turns that into the plan step's `nearMatches`.
+Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`), and is refused without them. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step, each hit's `why` naming whether the words or which references ranked it; core makes that the step's `nearMatches`.
 
 With `search.embedder: "route"`, the context's `embedder` carries the `embeddings` role's route. Its `embed(input)` exists only inside a confirmed paid run of `search index` or `find`, where each call is capped and recorded in the ledger. The optional `forecast(request, context)` counts what a request would embed; its `state` hash enters the request digest. An index built by another embedder exits 2 `embedder_changed`.

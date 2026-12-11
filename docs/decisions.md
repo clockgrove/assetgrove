@@ -37,7 +37,7 @@ Every command follows one contract, so scripts and agents drive Assetgrove witho
   - 1: internal error.
   - 2: invalid input, including `provenance_mismatch` ([below](#provenance-is-bound-to-its-media)).
   - 3: spend refused by a cap or limit, including a dry-run forecast.
-  - 4: provider error.
+  - 4: provider error (`provider_error`, `install_failed`).
   - 5: QA found nothing.
   - 6: written output rejected, such as by a validator or a hand-off, library or storage check.
   - 7: `license_refused`, with nothing written.
@@ -1123,4 +1123,23 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 
 - **Check.** Per landmark, two Score decisions (across, down) on `landmark`, the decision model's route, shown only the delivered image, after background removal and fitting. Perplexity takes at most 10 levels: each is a tenth-wide band, its centre the position, half a band each way recorded as `resolution`. Each result is a `landmark` reason, `within` or `out`, and `parameters.composition` in provenance. The reasons are advisory: an `out` candidate is staged and marked, never filtered or approved.
 - **Measured** live on the seed layout `bench/composition/layout.png` (blocks, a path, a tower, a pond), 5 candidates per route, through the bench cap and ledger: every landmark kept on 4 of 5 `openai/gpt-image-2` (`high`, $1.16; one tower 64 px off) and 5 of 5 `google/gemini-nano-banana-3` ($0.41, within 23 px). Negative control: each route's first candidate turned 180° puts both landmarks out, 329 to 350 px away ([table](../bench/composition/table.md), `control.json`).
-- **Open.** Background removal still cuts a full-scene still's ground into holes; the delivered file is not yet a backdrop.
+- **Settled by #954.** A still with a composition is now full-frame by default, with no background removal ([below](#a-still-can-be-a-whole-opaque-scene-954)).
+
+## Hand-written segmentation in `look segment` (#932)
+
+`look segment` finds the art in a reference image with two classical passes: a flood fill from the image's edges through the border's most common colour (the background), then a test for a band of one colour just inside it (a mat, frame or torn paper border). Both are written in the repository, about 250 lines, over the raster already decoded by `pngjs`, `jpeg-js` and `@jsquash/webp`, which are existing dependencies. No dependency was added.
+
+- **Looked at.** `sharp` needs a native binary. `jimp` and `image-js` would add a dependency and a second decoder for two short passes; neither offers the band test, and the flood fill is the smaller part. `opencv.js` is an 8 MB WASM build for two classical passes.
+- **Determinism.** The mask, the preview and the printed parts must be byte-for-byte the same on every run and machine. A fixed scan order over 8-bit pixels and integer dimming give that; no library looked at promises byte-identical output.
+- **Revisit** if segmentation needs more than these two passes (for example soft edges or learned detection), as that would justify a library.
+
+## A still can be a whole opaque scene (#954)
+
+A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. A half-given frame size is refused. The profile's style (`apply-style`) still applies, or the bible palette when it has none. Bounds are the whole frame.
+
+- **Composition default.** A still with a `composition` (#916) is full-frame unless its spec sets `fullFrame: false`: a layout covers the whole frame, and background removal cut its ground into holes.
+- **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict's `transparency`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
+- **Still run.** Palette, frame count, `output-settings`, `landmark`, vision identity and perspective, and the judge's style check.
+- **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
+- **Unchanged.** A still without one is pinned byte for byte to 90889ec (`test/release/full-frame.test.ts`).
+- **Measured** live: the seed layout on `google/gemini-nano-banana-3` ([full-frame.md](../bench/composition/full-frame.md)).

@@ -70,6 +70,30 @@ test("docs/quick-start.md's key section marks the claude-code steps", async () =
   assert.deepEqual(markers(section), ids(["claude-code"]));
 });
 
+test("every harness has a plugin-registered step with a reconnect", () => {
+  for (const harness of HARNESSES) {
+    const step = keyRecipe(harness).steps.find((s) => s.id === `${harness}.plugin-registered`);
+    assert.ok(step?.reconnect, `${harness} plugin-registered reconnect`);
+  }
+});
+
+test("copilot-cli denies its shell the MCP config and configDir; codex drops the default excludes", () => {
+  const steps = keyRecipe("copilot-cli", { configDir: "/home/a/.config/assetgrove" }).steps;
+  const deny = steps.find((step) => step.id === "copilot-cli.deny-read");
+  assert.deepEqual(deny?.rules?.sandboxDenyRead, [
+    "~/.copilot/mcp-config.json",
+    "/home/a/.config/assetgrove",
+  ]);
+  assert.deepEqual(deny?.settings, { "sandbox.enabled": true, "sandbox.allowBypass": false });
+  const codex = keyRecipe("codex").steps;
+  assert.deepEqual(codex.find((step) => step.id === "codex.shell-env-policy")?.settings, {
+    "shell_environment_policy.ignore_default_excludes": false,
+  });
+  assert.deepEqual(codex.find((step) => step.id === "codex.plugin-registered")?.settings, {
+    'plugins."<name>@<marketplace>".mcp_servers.<server>.enabled': false,
+  });
+});
+
 test("an unknown harness throws", () => {
   assert.throws(() => keyRecipe("nope"), /Unknown harness/);
 });

@@ -1,23 +1,23 @@
 # Assetgrove commands
 
-One section per command: usage, behaviour, and its MCP tool and arguments. `assetgrove <command> --help` prints the full rules. Every command takes `--help`; every command except `mcp` takes `--json`.
+One section per command: usage, behaviour and MCP tool. Every command takes `--help`; all but `mcp` take `--json`.
 
 ## How paid commands run
 
 A paid command (one `estimate` takes) runs in two steps.
 
-- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs route's account read, which needs that key. `estimate` returns the same document.
-- **Real run.** A person confirms the spend. Any of these answers: headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` with `error.confirmation` and `assetgrove confirm <hex>`.
-- The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A lock a live process holds exits 2 `run_in_progress`.
-- Repeating a finished request returns its run with `reused: true` and no provider call. Repeating an interrupted one pays only for the calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
+- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read.
+- **Real run.** A person confirms the spend, by headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
+- The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
+- A repeated finished request returns its run with `reused: true`, calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
-- The run's first call is the prompt policy's model check when the request carries prompt text. It fails closed: exit 4 when its call fails, exit 2 `route_unavailable` when nothing serves the decisions role.
+- The run's first call is the prompt policy's model check when the request carries prompt text. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
 
-[Commands](../SKILL.md#commands) lists which commands write into the target. Where a section says a person confirms, a [delegation](../SKILL.md#delegation) may answer within its scopes.
+[Commands](../SKILL.md#commands) lists the commands that write into the target. A [delegation](../SKILL.md#delegation) may answer a person's confirmation within its scopes.
 
 ## Image regions
 
-`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256); a bad one exits 2 `invalid_input`. A file existing as written is read whole. `#use=local` (`&`-joinable): never sent ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the cwd) turn transparent. Records name region and mask (path, sha256); bad ones exit 2 `invalid_input`. An exact filename is read whole; `#use=local` is never sent ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
 
 ## Setup
 
@@ -27,10 +27,10 @@ A paid command (one `estimate` takes) runs in two steps.
 init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
 ```
 
-Sets up a target repository and returns a person's next steps. Never interactive; calls no model, spends nothing. `--world` defaults to the folder name.
+Sets up a target repository, returning next steps. Never interactive; calls no model. `--world` defaults to the folder name.
 
-- Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and scenes; no frame size).
-- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins; refusals name `field`.
+- Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and `fullFrame` scenes; no frame size).
+- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
 - Writes the prompt template, `art-direction` skill (in `.claude/skills/` and `.agents/skills/`) and output-folder `.gitignore` rules.
 - Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
 - Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git.
@@ -39,10 +39,10 @@ Sets up a target repository and returns a person's next steps. Never interactive
 It returns:
 
 - `defaults`: each option init filled, with its value.
-- `steps` (`{id, status, detail}`): the guard, files, Git LFS, the key recipe for `--harness` (`claude-code`, `claude-code-cloud`, `copilot-cli`, `codex`, `other`), `settings` (call `settings_change`), `spend-check` and notices.
+- `steps` (`{id, status, detail}`): the guard, files, Git LFS, the `--harness` key recipe, `settings` (call `settings_change`), `spend-check` and notices.
 - `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default).
 - `providers`: each route's operation, host, provider terms and retention.
-- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with their defaults (never written), `files`, and any `delegation`.
+- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, and any `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `harness`, `providers`, `overwrite`.
 
@@ -51,11 +51,15 @@ MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`
 ```text
 bible describe --bible <BIBLE.md> [--json]
 bible preset --bible <BIBLE.md> --preset <preset> [--json]
+bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
+bible swatch --bible <BIBLE.md> --out <file.png>
+bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license]
+bible anchor remove --bible <BIBLE.md> --path <path>
 ```
 
-`describe` validates a bible and prints its art constitution as JSON. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`) and keeps its palette, anchors and identity locks. `apply` then refuses plans made from the earlier bible. Calls no model and spends nothing. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible, with `warnings` for non-`accent` palette colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors and locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible and lists it; `anchor remove` unlists one, keeping the file (actions `anchor-add`, `anchor-remove`). Neither bumps `version`. Local. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
-MCP tool: `bible`, arguments `action`, `bible`, `preset`.
+MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
 
 ### `migrate`
 
@@ -63,7 +67,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`.
 migrate <file> --kind <kind> [--json]
 ```
 
-Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file that has none, and moves an older target profile forward, in place. Markdown keeps its front matter comments, key order and prose. A current file is not written. A newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
+Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file lacking one and moves an older target profile forward, in place, keeping comments, key order and prose. A current file is untouched; a newer or other format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
 
 MCP tool: `migrate`, arguments `file`, `kind`.
 
@@ -73,11 +77,11 @@ MCP tool: `migrate`, arguments `file`, `kind`.
 settings <path|show|check> [--json]
 ```
 
-Reads the developer settings and changes nothing.
+Changes nothing.
 
 - `path`: the settings file, whether it exists, and the config and state directories.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
-- `check`: per provider, whether a key is present, whether a limit is declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). With a refused environment variable, it lists it and reads no provider.
+- `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). With a refused environment variable, it lists it and reads no provider.
 
 MCP tool: `settings`, argument `action`.
 
@@ -91,7 +95,7 @@ Proposes a change only a person's confirmation writes: caps, a provider's `limit
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--limit-kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` is written only with `acceptUnlimited`; otherwise the result lists it under `notWritten`.
-- An MCP form writes what the person submits; otherwise it exits 8 and saves the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
+- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
 - An unknown provider, hold id or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
@@ -103,7 +107,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each extension the settings' `extensions` list loaded, as `{name, package, version, entry, kinds, presets, adapters}`. An extension loads only when the settings list its package and it resolves from the project. Its declared `api` must also match, and Git must not track its entry. Otherwise every command exits 2 `extension_unavailable`, `extension_refused` or `extension_conflict`. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each loaded extension, as `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package that is missing, declares another `api` or has a Git-tracked entry makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -113,25 +117,35 @@ MCP tool: `extensions`, no arguments.
 extensions setup <name> [--json]
 ```
 
-Runs the setup of the loaded extension `<name>`, such as the search model download. Each download is pinned to a version and sha256 the extension ships and lands under `<stateDir>/models`. A mismatch deletes the file and exits 4. An unknown name, or an extension with no setup, exits 2. Free.
+Runs loaded extension `<name>`'s setup: hash-pinned files land in `<stateDir>/models` (mismatch: exit 4); progress: stderr (`{event, file, downloaded, total}` with `--json`). Returns `setup: [{file, bytes, sha256, path, seconds}]`, `totalBytes`. Unknown names or no setup exit 2. Free.
 
 MCP tool: `extensions_setup`, argument `name`.
+
+### `extensions add`
+
+```text
+extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--provider --limit-kind [--limit-usd] [--limit-period] [--accept-unlimited]] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
+```
+
+Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
+
+MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
 
 ### `doctor`
 
 ```text
-doctor --profile <profile.json> [--target <target directory>] [--json]
+doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--json]
 ```
 
-Lists hygiene problems of the target under `findings`: `{code, path, line?, problem, correction, presets}`. Each hand-off preset with a doctor (the Godot pack's) checks the target; a preset whose doctor fails is listed under `errors`. Core adds:
+Run it before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
 
-- `lfs-rules-outdated`: Git does not send every media type of init's `.gitattributes` block to LFS. Run `init` again.
-- `provider-account`: a provider's account plan is one Assetgrove refuses (ElevenLabs' free tier) or cannot be read.
-- `restricted-media-tracked`: Git tracks a private or local asset's media in a repository the settings call public.
+Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, fix}`, never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
-Read-only; exits 0 with or without findings.
+`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories).
 
-MCP tool: `doctor`, arguments `profile`, `target`.
+`ready` `{now, blocking, fixes}`: `now` false if a `now` prerequisite fails, exiting 2 `not_ready`; `fixes` ordered. `later` `[{id, blocks, fix}]`: the others failing. No model call; read-only.
+
+MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`.
 
 ## Generating
 
@@ -176,6 +190,7 @@ Generates candidates within the cap and stages those that pass QA, with reasons 
 
 - Filtered candidates stay in the run (`run.json`'s `rejections`), listed under `filtered` and tinted in `contact.png`. None passing exits 5.
 - A `sprite-strip` spec needs an approved `keyPose`.
+- `fullFrame` (`still`, default with `composition`): opaque, uncut.
 - A `character-3d` spec makes rigged, animated `.glb` candidates from the subject's approved turnaround, through Tripo (`TRIPO_API_KEY`). A `prop-3d` spec makes static `.glb` props sized by `heightM` or a `bounds` box.
 - Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
 
@@ -191,7 +206,7 @@ Stages a file the developer already has as candidate `c1`: no model call, key or
 
 - A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
 - A single-frame kind (`still`): a PNG, JPEG or WebP. Stages the pixels as drawn, or the [region](#image-regions)'s, as a PNG.
-- An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass the kind's checks (exit 2). Ogg and M4A need `audio.ffmpeg`.
+- An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need `audio.ffmpeg`.
 
 An image's canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.
 
@@ -203,7 +218,7 @@ MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digita
 render-sprite --model <model.glb> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--json]
 ```
 
-Renders a `.glb` at the profile's `camera` into candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies. The ground point is recorded as `fields.groundPoint`. A profile without a camera, a missing clip, or a model that does not fit the frame exits 2; the scale is never changed. The source type is `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
+Renders a `.glb` at the profile's `camera` as candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies; `fields.groundPoint` records the ground point. A camera-less profile, missing clip or model too big for the frame exits 2; scale never changes. Source type: `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
 MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digitalSourceType`.
 
@@ -213,7 +228,7 @@ MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digita
 materials --albedo <painted.png> --spec <spec.json> --profile <profile.json> --derivation <derivation.json> --out <directory> [--cap <usd>] [--work-item <label>] [--digital-source-type <IPTC code or URI>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Derives the material channels `style.materials` requests from a painted albedo and checks them. It writes renditions into `--out`, runs the target's compression and lit-preview commands, and judges the images with vision QA. Each command needs an approval of its hash, as `pick`'s validator does (exit 8). Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
+Derives the material channels `style.materials` requests from a painted albedo and checks them. It writes renditions to `--out`, runs the target's compression and lit-preview commands, and judges the images with vision QA. Each command needs its hash approved, as `pick`'s validator does (exit 8). Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
 
 MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out`, `cap`, `workItem`, `digitalSourceType`, `runs`, `round`.
 
@@ -262,7 +277,7 @@ Makes candidates of a new version from regions marked on an asset's current vers
 | 3D (`.glb`)      | every region names `view N` | Another round of the 3D kind with the note. Needs `--bible`.                                          |
 | audio            | `t=START,END` in seconds    | Another round of the kind from its brief, with the notes.                                             |
 
-Mixed region types, or a region that does not fit the asset, exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
+Mixed region types, or a region overflowing the asset, exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
 
 MCP tool: `request_change`, arguments `address`, `region`, `keepRest`, `candidates`, `bible`, `cap`, `workItem`, `runs`, `round`.
 
@@ -277,13 +292,13 @@ import --sheet <sheet.png> --profile <profile.json> --asset <id> --tool <name> [
 Slices a contact sheet from any tool into frames under `--imports` and removes the background to the profile's style. A vision model proposes animation families in `<import>/grouping.json`, status `proposed`. The person confirms or edits them, and `write-families` writes them.
 
 - `--no-propose` skips the grouping call.
-- `--frames` refuses a sheet that does not slice into exactly that many figures (exit 2).
+- `--frames` refuses a sheet not slicing into exactly that many figures (exit 2).
 - `--max-halo` sets the matte limit (default 0.005 of edge pixels).
 - With `--lock-bible`, a locked subject's sheet is scored against its identity lock, unless `--identity-mode off`.
 - With `--bible`, the bible's text makes the first call the prompt-policy check.
 - `--origin` records a human-made or third-party origin. A person writes a third-party supplier's `terms`; hand-offs exit 7 unless they allow the use. See [supplier terms](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#supplier-terms).
 
-**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports, such as the tiles pack's `tiles:sheet`, takes the file as given with a third-party `--origin`. It stages the file as candidate `c1` for `pick`. What the spec leaves out returns in `fields.read` (exit 2) for the person to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
+**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a third-party `--origin`, staging candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
 
 See [sheet import](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md).
 
@@ -295,7 +310,7 @@ MCP tool: `import`, arguments `sheet`, `spec`, `profile`, `asset`, `tool`, `orig
 generate-sheet --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--technique <sheet|video>] [--first-frame <image>] [--last-frame <image>] [--cap <usd>] [--imports .assetgrove/imports] [--lock-bible <BIBLE.md>] [--identity-mode <off|shadow|enforce>] [--brief <brief.json>] [--note <text>] [--max-halo <fraction>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Has the model draw a whole animation cycle as one sheet, then imports it as `import` does. A sheet that does not slice into `frames.count` figures exits 5 and is kept.
+Has the model draw a whole animation cycle as one sheet, then imports it as `import` does. A sheet not slicing into `frames.count` figures exits 5 and is kept.
 
 - `--brief` adds the author's brief. `--lock-bible`, `--identity-mode` and `--max-halo` work as for `import`.
 - `--technique video` animates from the spec's `keyPose` (else `--first-frame`, else the identity lock) to `--last-frame`. The approved FFmpeg (`audio.ffmpeg`) decodes the clip and one loop of `frames.count` frames is imported. An undecodable or short clip exits 5. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
@@ -314,7 +329,7 @@ Fills the facings a character lacks for one action, as the profile's `animation.
 - `generate` (one sheet): nothing can be mirrored, or the facing is in the spec's `generateFacings` (else the profile's `animation.facings.generate`).
 - `render` (free): a generated facing, when the spec names a rigged `.glb` as `model`. Needs the profile's `camera`.
 
-A mirror source with no declared source type refuses the request. A failed direction is listed with its spend, the others run, and the command exits 5. Writes one import per direction, nothing into the target. See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
+A mirror source with no declared source type refuses the request. A failed direction is listed with its spend, the others run, and the command exits 5. Writes one import per direction, none into the target. See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
 MCP tool: `fill_facings`, arguments `target`, `spec`, `bible`, `profile`, `cap`, `imports`, `lockBible`, `identityMode`, `maxHalo`, `workItem`, `digitalSourceType`, `runs`, `round`.
 
@@ -356,7 +371,7 @@ MCP tool: `animation_qa`, arguments `strip`, `family`, `profile`, `import`, `tar
 fix-frame --strip <strip.png> --family <name> --profile <profile.json> --frame <n> (--from <n> | --key-pose <image>) --out <directory> [--subject <name>] [--spec <spec.json>] [--note <text>] [--provenance <strip>.provenance.json] [--bible <BIBLE.md>] [--anchor x,y] [--cap 2] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Regenerates one frame (1-based) with a reference-guided edit from an approved neighbour or the key pose. When the figure's scale is ambiguous, a `fix-scale` decision picks it. Only that frame changes. Writes the strip, provenance and QA into `--out`. A provenance file that is not the strip's own exits 2.
+Regenerates one frame (1-based) with a reference-guided edit from an approved neighbour or the key pose. When the figure's scale is ambiguous, a `fix-scale` decision picks it. Only that frame changes. Writes the strip, provenance and QA into `--out`. Another strip's provenance file exits 2.
 
 MCP tool: `fix_frame`, arguments `strip`, `family`, `profile`, `frame`, `from`, `keyPose`, `out`, `subject`, `spec`, `note`, `provenance`, `bible`, `anchor`, `cap`, `workItem`, `runs`, `round`.
 
@@ -379,7 +394,7 @@ lod --run <run dir> --candidate <id> [--profile <profile.json>] [--runs .assetgr
 lod --model <model.glb> --provenance <provenance.json> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--json]
 ```
 
-Makes the profile's detail-level chain (`model3d.lods`) and a rendition per quality tier (`model3d.tiers`). Each level keeps the skeleton, skin weights, clips and UVs, and is left out with a reason when it fails its check. Stages a one-candidate run. Spends nothing. Exits 5 when the chain fails QA.
+Makes the profile's detail-level chain (`model3d.lods`) and a rendition per quality tier (`model3d.tiers`). Each level keeps the skeleton, skin weights, clips and UVs; one failing its check is left out with a reason. Stages a one-candidate run. Spends nothing. Exits 5 when the chain fails QA.
 
 MCP tool: `lod`, arguments `run`, `candidate`, `model`, `provenance`, `spec`, `profile`, `runs`.
 
@@ -389,9 +404,19 @@ MCP tool: `lod`, arguments `run`, `candidate`, `model`, `provenance`, `spec`, `p
 look-dev --model <model.glb> --provenance <provenance.json> --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Repaints a picked 3D character's base colour in the bible's look and gives the eyes a glossy material. It also writes fur groom maps and seasonal tints (`model3d.groom`). Stages a one-candidate run with before-and-after renders. The cap defaults to the profile's `model3d.lookdev.capUsd`, else $3. Exits 5 when a check fails. See [look-dev](https://github.com/clockgrove/assetgrove/blob/main/docs/look-dev.md).
+Repaints a picked 3D character's base colour in the bible's look, gives the eyes a glossy material, and writes fur groom maps and seasonal tints (`model3d.groom`). Stages a one-candidate run with before-and-after renders. The cap defaults to the profile's `model3d.lookdev.capUsd`, else $3. Exits 5 when a check fails. See [look-dev](https://github.com/clockgrove/assetgrove/blob/main/docs/look-dev.md).
 
 MCP tool: `look_dev`, arguments `model`, `provenance`, `spec`, `bible`, `profile`, `cap`, `runs`, `workItem`, `round`.
+
+### `look segment`
+
+```text
+look segment --image <file>[#xywh=…] [--exclude <x>,<y>,<w>,<h>]... [--include <x>,<y>,<w>,<h>]... --out <mask.png> [--preview <preview.png>] [--json]
+```
+
+Proposes a `#mask=` mask of the art, leaving out edge-connected `background`, a one-colour `frame` band and `--exclude` boxes; `--include` boxes stay in (exclude wins). Prints `{mask, source, parts: [{role, share, box}]}`; source-image options take `source`. `--preview` dims what it leaves out. Free.
+
+MCP tool: `look_segment`, arguments `image`, `exclude`, `include`, `out`, `preview`.
 
 ## Identity and sets
 
@@ -401,7 +426,7 @@ MCP tool: `look_dev`, arguments `model`, `provenance`, `spec`, `bible`, `profile
 identity-eval [--bible <BIBLE.md>] --cases <cases.json> [--profile <profile.json>] [--log <identity-eval.jsonl>] [--record] [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Scores a local labelled image set against identity locks. Reports accuracy per threshold, the recommended threshold and agreement with the cases' QA verdicts. Writes one JSON line per case to `--log`. `--record` writes the recommended threshold to `identity-thresholds.json` beside `--bible`, which enforce mode requires; it needs `--bible`. Never filters or approves. Keep the set and the log local. See [identity-lock scoring](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#identity-lock-scoring).
+Scores a local labelled image set against identity locks: accuracy per threshold, recommended threshold, agreement with the cases' QA verdicts. Logs cases to `--log`. `--record` (needs `--bible`) writes the recommended threshold, which enforce mode requires, to `identity-thresholds.json` beside it. Never filters or approves; keep set and log local. See [identity-lock scoring](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#identity-lock-scoring).
 
 MCP tool: `identity_eval`, arguments `bible`, `cases`, `profile`, `log`, `record`, `cap`, `workItem`, `runs`, `round`.
 
@@ -421,10 +446,10 @@ MCP tool: `identity_check`, arguments `bible`, `subject`, `cap`, `workItem`, `ru
 audit <set address> [--checks style,identity,loudness] [--bible <BIBLE.md>] [--target <dir>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Scores a set, any `asset://` folder, and reports each score's spread. It informs a person and never rejects or approves.
+Scores a set, any `asset://` folder, and reports each score's spread. It informs a person; never rejects or approves.
 
 - Images get `style` (one vision call each) and, for a locked subject, `identity`.
-- With `routes.vision` on a gateway decision model, `style` is one Score decision each; `audit.json` records each score's `judge` and level `probabilities`. Too few images allowed: exit 2 `route_unavailable`. `card`, sheet grouping, the loop's vision verdict and planning's compiler fallback also need text from `routes.vision`, so set a decision model only for audits.
+- With `routes.vision` on a gateway decision model, `style` is one Score decision each; `audit.json` records each score's `judge` and level `probabilities`. Too few images allowed: exit 2 `route_unavailable`. `card`, sheet grouping, the loop's vision verdict and planning's compiler fallback need text from `routes.vision`: set a decision model only for audits.
 - `sfx` members with a WAV, grouped by subject, get `loudness`: each within `audio.setSpreadLu` (default 2 LU) of the set's median. Free. Other audio kinds are not judged.
 - `--bible` defaults to the project's `.assetgrove/art-direction/BIBLE.md`.
 - Writes `audit.json` and `audit-sheet.png` into its run directory only.
@@ -438,7 +463,7 @@ MCP tool: `audit`, arguments `set`, `checks`, `bible`, `target`, `cap`, `workIte
 compare <before> <candidate> [--region "<region>"]... [--frame <n>] [--view <n>] [--frame-width <px>] [--out .assetgrove/compare] [--json]
 ```
 
-Writes `<out>/compare.png`: the version before, the candidate and a difference map, with region outlines and numbers only. Reports `identical`, `changed` and `outsideChange`, the share of the figure changed outside every region. With regions, above 0.05 it adds the advisory reason `changed_outside_region`. `--frame` names a strip's frame and `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
+Writes `<out>/compare.png`: the version before, the candidate and a difference map, with only region outlines and numbers. Reports `identical`, `changed` and `outsideChange` (the figure's share changed outside all regions); with regions, above 0.05 it adds the advisory reason `changed_outside_region`. `--frame` names a strip's frame, `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
 
 MCP tool: `compare`, arguments `before`, `candidate`, `region`, `frame`, `view`, `frameWidth`, `out`.
 
@@ -451,7 +476,7 @@ pick --run <run directory> --target <target directory> [--candidate <id>] [--pro
 pick --run <turnaround run> [--candidate <id>] [--json]
 ```
 
-Writes the chosen candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Calls no model and spends nothing.
+Writes the chosen candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Free.
 
 - **Confirmation.** Headless settings and a `pick` delegation must name `--candidate` (exit 2 without one). Otherwise a record, an MCP form or the TTY answers, or it exits 8.
 - **Validator.** It runs only with an approval of its command hash (`commands.approved` or `<configDir>/approvals/<hash>.json`), else pick asks or exits 8 before writing. A rejection exits 6.
@@ -471,7 +496,7 @@ MCP tool: `pick`, arguments `run`, `candidate`, `target`, `profile`, `duplicate`
 pick --batch <file.json> [--json]
 ```
 
-Picks one candidate of each of several runs with one confirmation. The file is a JSON list of `{run, candidate?, target?, profile?}`, each under pick's rules. The form lists each entry's subject, run, candidate and whether it approves an identity lock; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would answer each pick alone. A failing entry is named in `entry`; `entries` lists each outcome in order. See [Batch picks](../SKILL.md#batch-picks).
+Picks a candidate of each of several runs, confirmed once. The file is a JSON list of `{run, candidate?, target?, profile?}`, each under pick's rules. The form lists each entry's subject, run, candidate and whether it approves an identity lock; changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer only where they would per pick. `entry` names a failing entry; `entries` lists outcomes in order. See [Batch picks](../SKILL.md#batch-picks).
 
 MCP tool: `pick_batch`, arguments `entries`.
 
@@ -481,7 +506,7 @@ MCP tool: `pick_batch`, arguments `entries`.
 intake <file> --target <target directory> [--profile <profile>] [--json]
 ```
 
-Hashes a file's bytes and lists every exact match in the target's library under `matches`, historical versions included. `outcome` is `distinct`, or `decision-required` with the outcomes `existing-version`, `keep-separate` and `exit` that pick chooses for a staged candidate. Same name or look with different bytes is distinct. An unfetched Git LFS pointer exits 2. Read-only and free.
+Lists every exact byte match in the target's library, historical versions included, under `matches`. `outcome` is `distinct`, or `decision-required` with the outcomes `existing-version`, `keep-separate` and `exit` that pick chooses for a staged candidate. Same name or look with different bytes is distinct. An unfetched Git LFS pointer exits 2. Read-only, free.
 
 MCP tool: `intake`, arguments `file`, `target`, `profile`.
 
@@ -491,7 +516,7 @@ MCP tool: `intake`, arguments `file`, `target`, `profile`.
 review <address> [--candidate <id>] [--version <n|sha256>] [--comment <text>] [--reply <id>] [--resolve <id>] [--reject <reason>] [--placeholder] [--frames <from-to>] [--cell <column,row>] [--time <start,end>] [--json]
 ```
 
-Appends one annotation to a review record. The address is an asset's card, media or review record, or a run directory with `--candidate`. `--version` defaults to the current one.
+Appends one annotation to a review record. The address is an asset's card, media or review record, or a run directory with `--candidate`. `--version` defaults to current.
 
 | Option          | Does                                                                              |
 | --------------- | --------------------------------------------------------------------------------- |
@@ -511,7 +536,7 @@ MCP tool: `review`, arguments `address`, `candidate`, `version`, `comment`, `rep
 approve <address> [--version <n|sha256>] [--json]
 ```
 
-The only way to approve a version. A person confirms it as a pick; headless settings exit 8 and write nothing. The digest covers the review record's head, so a new annotation makes it ask again. Sets the card's state to approved; the manifest's review stays pending. Only a person runs it.
+The only way to approve a version. A person confirms it as a pick; headless settings exit 8, writing nothing. The digest covers the review record's head: a new annotation asks again. Sets the card's state to approved; the manifest's review stays pending. Only a person runs it.
 
 MCP tool: `approve`, arguments `address`, `version`.
 
@@ -536,7 +561,7 @@ MCP tool: `library_adopt`, arguments `address`, `asset`, `original`, `target`, `
 card edit <address> [--title <text>] [--description <text>] [--tag <tag>]... [--label <label>]... [--body <markdown>] [--field <name=value>]... [--json]
 ```
 
-Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only for an edit the person asked for.
+Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only for edits a person asked for.
 
 MCP tool: `card_edit`, arguments `address`, `title`, `description`, `tag`, `label`, `body`, `field`.
 
@@ -546,7 +571,7 @@ MCP tool: `card_edit`, arguments `address`, `title`, `description`, `tag`, `labe
 card describe [<address>] [--propose] [--missing] [--target <dir>] [--profile <profile.json>] [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Has a vision model write a card's `description` and `tags`, for one asset or, with `--missing`, every card without a description. Text a person wrote is never overwritten; such cards are listed under `skipped`. `--propose` writes a proposal file in the run directory instead and returns its path, for `card accept`. Labels are proposed only from the project vocabulary.
+A vision model writes a card's `description` and `tags`, for one asset or, with `--missing`, every undescribed card. A person's text is never overwritten; such cards are `skipped`. `--propose` instead writes a proposal file in the run directory for `card accept`, returning its path. Labels come only from the project vocabulary.
 
 MCP tool: `card_describe`, arguments `address`, `propose`, `missing`, `target`, `profile`, `cap`, `workItem`, `runs`, `round`.
 
@@ -556,7 +581,7 @@ MCP tool: `card_describe`, arguments `address`, `propose`, `missing`, `target`, 
 card accept <proposal> --field <description|labels>... [--json]
 ```
 
-Applies the named fields of a proposal `card describe` wrote in proposal mode. A person confirms it as a pick; headless settings do not accept. A stale source, an edit to a selected field since the proposal, or a label outside the vocabulary refuses the write. Free. Only a person runs it.
+Applies the named fields of a proposal `card describe` wrote. A person confirms it as a pick; headless settings do not accept. A stale source, an edit to a selected field since the proposal, or a label outside the vocabulary refuses the write. Free. Only a person runs it.
 
 MCP tool: `card_accept`, arguments `proposal`, `field`.
 
@@ -568,7 +593,7 @@ MCP tool: `card_accept`, arguments `proposal`, `field`.
 library check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Checks the library under the profile's `library.root`. Every pick needs a card and a review record, each card's machine fields must match the records, and media must be in Git LFS. A file that differs only in layout is listed under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
+Checks the library at the profile's `library.root`. Every pick needs a card and review record; cards' machine fields must match records; media must be in Git LFS. Layout-only differences go under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
 MCP tool: `library_check`, arguments `target`, `profile`.
 
@@ -588,7 +613,7 @@ MCP tool: `library_rebuild`, arguments `target`, `profile`.
 library labels [--target <dir>] [--dry-run] [--apply] [--json]
 ```
 
-Previews label mappings, collisions, unknown labels and affected cards from `.assetgrove/labels.json`; the default is a dry run. `--apply` normalizes known labels and keeps unknown ones. Collisions refuse every write.
+Previews label mappings, collisions, unknown labels and affected cards from `.assetgrove/labels.json`; dry run by default. `--apply` normalizes known labels and keeps unknown ones. Collisions refuse every write.
 
 MCP tool: `library_labels`, arguments `target`, `apply`.
 
@@ -608,7 +633,7 @@ MCP tool: `library_stats`, arguments `target`, `profile`.
 library worklist [--target <dir>] [--profile <profile.json>] [--open] [--json]
 ```
 
-Lists every review note with its `state` (`open` or `resolved`), anchor, source version and resolution. `--open` keeps open notes only. Note text is returned only under `sharedText`. Read-only.
+Lists every review note with its `state` (`open` or `resolved`), anchor, source version and resolution. `--open` keeps open notes only. Note text comes only under `sharedText`. Read-only.
 
 MCP tool: `library_worklist`, arguments `target`, `profile`, `open`.
 
@@ -618,7 +643,7 @@ MCP tool: `library_worklist`, arguments `target`, `profile`, `open`.
 library relations [--target <dir>] [--profile <profile.json>] [--asset <id>] [--sha256 <hash>] [--json]
 ```
 
-Lists recorded `derived-from`, `variant-of` and `part-of` links in both directions. `--asset` selects an asset and `--sha256` one of its versions. Reports changed sources and the downstream versions that depend on them. Read-only.
+Lists recorded `derived-from`, `variant-of` and `part-of` links in both directions. `--asset` selects an asset and `--sha256` one of its versions. Reports changed sources and the downstream versions depending on them. Read-only.
 
 MCP tool: `library_relations`, arguments `target`, `profile`, `asset`, `sha256`.
 
@@ -648,7 +673,7 @@ MCP tool: `library_drift`, arguments `target`, `profile`, `bible`.
 library judge-stale [--target <dir>] [--profile <profile.json>] [--bible <bible>] [--asset <id>]... [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset with no local thumbnail stays unjudged (`noThumbnail`). A bible with no version exits 2. Rerunning a finished request replays its journal, so a lost cache refills free.
+For each asset made under another bible version, not yet judged (or each `--asset`), makes one `bible-staleness` decision: redo it? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset without a local thumbnail stays unjudged (`noThumbnail`). An unversioned bible exits 2. A rerun replays its journal; a lost cache refills free.
 
 MCP tool: `library_judge_stale`, arguments `target`, `profile`, `bible`, `asset`, `cap`, `workItem`, `runs`, `round`.
 
@@ -668,7 +693,7 @@ MCP tool: `ls`, arguments `address`, `target` (default: the server's project).
 cat <address> [--target <dir>] [--out <file>] [--json]
 ```
 
-Reads any address of the tree and returns `{address, contents}`, as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB is replaced by a pointer with `tooLarge: true`. `--out` (CLI only) writes the file the address names. Read-only over MCP.
+Reads any address of the tree, returning `{address, contents}` as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB is a `tooLarge: true` pointer. `--out` (CLI only) writes the addressed file. Read-only over MCP.
 
 MCP tool: `cat`, arguments `address`, `target` (default: the server's project).
 
@@ -682,7 +707,7 @@ See [docs/storage.md](https://github.com/clockgrove/assetgrove/blob/main/docs/st
 storage set <asset> --level <level> [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Sets a picked asset's storage level: `public`, `private` or `local`. A looser level than the card's exits 2 `storage_level_looser`. A restricted level lists the media in the card's `storage.files` and adds it to the managed block of `<target>/.gitignore`. Media Git already tracks is listed under `tracked`.
+Sets a picked asset's storage level: `public`, `private` or `local`. A looser level than the card's exits 2 `storage_level_looser`. A restricted level lists the media in the card's `storage.files` and adds it to the managed block of `<target>/.gitignore`. Media Git already tracks goes under `tracked`.
 
 MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
 
@@ -692,7 +717,7 @@ MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
 storage push [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Copies each private asset's media to the store `storage.store` names, as `sha256/<hex>`, after checking it against the card. Local assets are never copied. No store exits 2 `storage_unset`. A missing file exits 6 `storage_missing` and differing bytes 6 `storage_checksum`.
+Copies each private asset's media to the store `storage.store` names, as `sha256/<hex>`, after checking it against the card. Local assets are skipped. No store exits 2 `storage_unset`. A missing file exits 6 `storage_missing`, differing bytes 6 `storage_checksum`.
 
 MCP tool: `storage_push`, arguments `target`, `profile`.
 
@@ -702,7 +727,7 @@ MCP tool: `storage_push`, arguments `target`, `profile`.
 storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Writes each private asset's media that is missing or differs here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build that needs the media.
+Writes each private asset's media missing or differing here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets go under `local`. Run it before a build needing the media.
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
@@ -754,9 +779,9 @@ MCP tool: `rendition`, arguments `recipes`, `recipe`, `source`, `sourceSha256`, 
 deliver --selection <delivery.json> --out <directory> [--profile <profile.json>] [--preview] [--draft] [--json]
 ```
 
-Delivers exact library versions through project recipes, with a `delivery.json` manifest, all or nothing. A missing item or a collision exits 2 before any write.
+Delivers exact library versions through project recipes, with a `delivery.json` manifest, all or nothing. A missing item or a collision exits 2 before writing.
 
-A release delivery (no `--preview`, no `--draft`) is the release gate. It refuses a placeholder version (`placeholder_selected`) and a third-party asset whose terms do not allow commercial use, modification and redistribution (`origin_terms`). When the profile's `release` policy asks, it also refuses an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` report the same findings without refusing. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
+A release delivery (no `--preview` or `--draft`) is the release gate. It refuses a placeholder version (`placeholder_selected`) and a third-party asset whose terms forbid commercial use, modification or redistribution (`origin_terms`). If the profile's `release` policy asks, also an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` only report them. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
 
 MCP tool: `deliver`, arguments `selection`, `out`, `profile`, `preview`, `draft`.
 
@@ -766,7 +791,7 @@ MCP tool: `deliver`, arguments `selection`, `out`, `profile`, `preview`, `draft`
 atlas check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Re-reads every `atlas-pack` atlas the profile lists. Each page must match its recorded sha256, and each KTX2 page must decode within its error. Every picked sprite must be in the index with matching pixels. Exits 6 `handoff_check_failed` naming each page or frame; a profile without `atlas-pack` exits 2. Offline, so a game's CI can run it.
+Re-reads every `atlas-pack` atlas the profile lists. Pages must match their recorded sha256, KTX2 pages decode within their error. Every picked sprite must be in the index with matching pixels. Exits 6 `handoff_check_failed` naming each page or frame; a profile without `atlas-pack` exits 2. Offline, for a game's CI.
 
 MCP tool: `atlas_check`, arguments `target`, `profile`.
 
@@ -776,7 +801,7 @@ MCP tool: `atlas_check`, arguments `target`, `profile`.
 disclosure [<root>] [--selected <media-path>]... [--out <file>] [--json]
 ```
 
-Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and provider terms, then text for Steam's AI content survey and itch.io's AI tags. Reads no prompt text. Repeat `--selected` (paths from the library root) to report on a release's files only. `--out` writes the summary as Markdown inside the current directory. It makes no claim of legal compliance. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
+Reads the cards under `<root>` (default `.`) and their provenance. Reports assets by kind and source type, models, providers and terms, then text for Steam's AI survey and itch.io's AI tags. Reads no prompt text. `--selected` (repeatable, from the library root) limits it to a release's files. `--out` writes it as Markdown inside the current directory. No compliance claimed. See [disclosure](https://github.com/clockgrove/assetgrove/blob/main/docs/disclosure.md).
 
 MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media paths).
 
@@ -788,7 +813,7 @@ MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media path
 estimate <command> [--args <json>] [--work-item <label>] [--provider-script <module>] [--json]
 ```
 
-Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the request's sha256. Exits 3 when the forecast is over a cap. A free or unknown command, or a call that spends nothing under these settings, exits 2.
+Runs a paid command's plan step, returning what its dry run prints with `--json`, under its name. `--args` holds the command's tool arguments. The digest is the request's sha256. A forecast exceeding a cap exits 3. A free or unknown command, or one free under these settings, exits 2.
 
 MCP tool: `estimate`, arguments `command`, `args`, `workItem`.
 
@@ -826,7 +851,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`. The pr
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run that ended with per-call costs unreported. A ledger-provider gap above the margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
 
@@ -858,7 +883,7 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 mcp [--read-only] [--target <dir>] [--work-item <label>] [--provider-script <module>]
 ```
 
-Serves one MCP tool per command other than `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok. File paths are local to the server.
+Serves one MCP tool per command but `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok. File paths are local to the server.
 
 - A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run goes on if the client drops; repeating the request resumes it.
 - It serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.

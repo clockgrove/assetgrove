@@ -153,9 +153,12 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
       packLog: (m) => line(io.stderr, m),
+      ...(spec.reportsPacks && { tolerantPacks: true }),
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args),
     });
+    // With --json stdout holds one document, so progress events are JSON lines on stderr.
+    if (json) ctx.events = (event) => line(io.stderr, JSON.stringify(event));
     return emit(io, json, name, await runCommand(spec, args, ctx));
   } catch (error) {
     return emit(io, json, name, errorOutcome(error));

@@ -1,6 +1,6 @@
 # Quick start
 
-From nothing to a first committed asset in a Godot game, in Claude Code. Other harnesses use their own key recipe in [keys.md](keys.md). The README's [How it works](../README.md#how-it-works) defines the terms used here.
+From nothing to a first committed asset in a Godot game, in Claude Code. Other harnesses use their own key recipe in [keys.md](keys.md). The README's [How it works](../README.md#how-it-works) defines the terms.
 
 You need:
 
@@ -26,28 +26,41 @@ This page needs no pack. The optional Godot pack builds Godot resources for stri
 
 ## 2. Keys: register the server
 
-Each step carries its id from the Claude Code recipe; [keys.md](keys.md#claude-code) gives the exact rules. `init` returns the same steps with your directories filled in. `npx assetgrove settings path --json` prints them (`configDir`, `stateDir`).
+Each step carries its Claude Code recipe id; [keys.md](keys.md#claude-code) gives the exact rules, and `init` returns them with your directories (`npx assetgrove settings path --json`) filled in.
 
-- `key:claude-code.user-scope`: register the server at user scope, with the key in its env:
+- `key:claude-code.user-scope`: register at user scope, with the key in the server's env:
 
   ```sh
   claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp # timed-run: register
   ```
 
-- `key:claude-code.deny-read`: in `~/.claude/settings.json`, deny reads of `~/.claude.json`, the config directory and the state directory, in the tools and in the sandbox.
-- `key:claude-code.deny-edit`: in the same file, deny edits to the config and state directories.
+- `key:claude-code.plugin-registered`: for a plugin's server, set its `sensitive` option in `/plugin`; closing it reloads plugins.
+- `key:claude-code.deny-read`: in `~/.claude/settings.json`, deny reads of `~/.claude.json` and the config and state directories, in the tools and the sandbox.
+- `key:claude-code.deny-edit`: there, deny edits to those directories.
 - `key:claude-code.no-provider-hosts`: keep the provider hosts out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell reads.
 
-Never put the key in the game repository or a project-scope `.mcp.json`.
+Never put the key in the game repository or its `.mcp.json`.
 
-## 3. init
+## 3. doctor
+
+Before `init`, check every prerequisite. It needs no profile, calls no model and spends nothing:
+
+```sh
+git lfs install
+npx assetgrove doctor --json
+```
+
+Read `ready.now`. When false, doctor exits 2 and `ready.fixes` lists the steps in order. `later` can wait.
+
+Before the first paid step, have the agent call the `doctor` tool: `keySeen` says whether the server sees each provider's key.
+
+## 4. init
 
 Ask the agent to set up Assetgrove. It runs the `init` tool, the same as:
 
 ```sh
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World" --json
-git lfs install
 ```
 
 Every option but `--directory` has a default: `--profile-preset sprite-32` (use `painted` for a world of painted stills and scenes), `--style-preset cozy-storybook` and `--world` the folder's name. The result's `defaults` lists each one init filled.
@@ -67,7 +80,7 @@ It refuses a repository that tracks a key, and never writes a key, the settings 
 
 It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question, which has no default. Its `providers` field says where each route sends data; providers may retain what they receive.
 
-## 4. Settings: caps and the provider's limit
+## 5. Settings: caps and the provider's limit
 
 The developer settings are one file per user, outside every repository. Make its folder (`configDir`: `~/.config/assetgrove` by default, `%APPDATA%\assetgrove` on Windows):
 
@@ -81,7 +94,7 @@ The agent calls `settings_change` with the caps and your provider's limit. Only 
 npx assetgrove spend check
 ```
 
-## 5. A first asset
+## 6. A first asset
 
 Ask the agent for an asset. It writes a spec, forecasts it for free (`--dry-run`), plans, generates with `apply`, and hands you the run directory and candidate ids. A still's `animationFamily` names its image, as `fern/idle.png`.
 
@@ -102,7 +115,7 @@ npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target . # tim
 
 `pick` writes the image, its manifest (the file your game reads), its provenance (model, prompt, cost) and its card (the asset's library page). Its review is pending until a person runs `npx assetgrove approve`. It warns that the content credentials use Assetgrove's local development certificate; name your own before release ([settings.md](settings.md#content-credentials)).
 
-## 6. Open it in Godot, and commit
+## 7. Open it in Godot, and commit
 
 Import headless so the `.import` files are committed with the asset, and keep Godot's cache out of Git. Godot's exit code misses import errors: check its output for lines starting `ERROR:`, `SCRIPT ERROR:` or `USER ERROR:`.
 

@@ -5,7 +5,7 @@
  * pinned Godot or uses the one the settings name.
  */
 import type { Extension, ExtensionContext } from "@clockgrove/assetgrove/extension";
-import { setupGodot } from "./setup.ts";
+import { GODOT_RELEASE, setupGodot } from "./setup.ts";
 import { TOOL } from "./run.ts";
 import { spriteFramesPreset } from "./sprite-frames.ts";
 import { tileSetPreset } from "./tile-set.ts";
@@ -28,6 +28,7 @@ export default function godotExtension(context: ExtensionContext): Extension {
       gltfPreset(context),
       audioPreset(context),
     ],
+    downloadOrigins: [...new Set(GODOT_RELEASE.urls.map((u) => new URL(u).origin))],
     tools: [{ id: TOOL, setting: "godot" }],
     setup: async (ctx) => ({
       ...(await setupGodot(ctx, (context.settings ?? {}) as GodotSettings)),

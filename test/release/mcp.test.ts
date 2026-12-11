@@ -145,7 +145,9 @@ function normalise(value: unknown): unknown {
       // A signed image's bytes: its C2PA manifest holds random identifiers and a fresh signature.
       .replace(/("version":\d+,"sha256":)"[0-9a-f]{64}"/g, '$1"<signed>"')
       // An annotation's id hashes its creation time.
-      .replace(/#[0-9a-f]{16}/g, "#<annotation>"),
+      .replace(/#[0-9a-f]{16}/g, "#<annotation>")
+      // doctor's server says which process answered: "server" over MCP, "cli" from the shell.
+      .replace(/"from":"(?:cli|server)","startedAt"/g, '"from":"<process>","startedAt"'),
   );
 }
 
@@ -679,6 +681,15 @@ const rows: Row[] = [
         region: ["0,0,24,24 : check"],
         out: join(dir, "out"),
       };
+    },
+  },
+  {
+    tool: "look_segment",
+    prepare: async () => {
+      const dir = join(work, "segment");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "ref.png"), encodePng(drawSubject(48)));
+      return { image: join(dir, "ref.png"), exclude: ["0,0,4,4"], out: join(dir, "m.png") };
     },
   },
   {
@@ -1299,6 +1310,8 @@ export default {
   { tool: "extensions", prepare: async () => ({}) },
   {
     tool: "doctor",
+    // The target has no Git LFS hooks set, so doctor is not ready: exit 2 not_ready.
+    exitCode: 2,
     prepare: async () => {
       const profile = join(work, "library-profile.json");
       await writeFile(profile, JSON.stringify(syntheticProfile()));
@@ -1342,11 +1355,18 @@ export default {
   },
 ];
 
-// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded, and
-// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts.
+// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded,
+// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts,
+// and extensions_add, which reads a package registry, in test/release/extensions-add.test.ts.
 const compared = new Set(
   commands
-    .filter((c) => c.tool !== null && c.requires !== "search" && c.tool !== "extensions_setup")
+    .filter(
+      (c) =>
+        c.tool !== null &&
+        c.requires !== "search" &&
+        c.tool !== "extensions_setup" &&
+        c.tool !== "extensions_add",
+    )
     .map((c) => c.tool as string),
 );
 // One server per scripted provider; the shared one serves every row that names none.
@@ -1414,6 +1434,17 @@ async function compareRow(row: Row): Promise<void> {
       item["type"] === "image" ? { ...listed[i], blob: item["data"] } : item["resource"],
     );
     assert.deepEqual(carried, contents, label);
+  } else if (row.tool === "doctor") {
+    // doctor reports which process it ran in (#940): the server over MCP, the CLI otherwise;
+    // every other field is the same.
+    const server = (result.structuredContent as { server: Doc }).server;
+    assert.equal(server["from"], "server", label);
+    assert.equal((document["server"] as Doc)["from"], "cli", label);
+    assert.deepEqual(
+      normalise({ ...(result.structuredContent as Doc), server: { ...server, from: "cli" } }),
+      normalise(document),
+      label,
+    );
   } else {
     assert.deepEqual(normalise(result.structuredContent), normalise(document), label);
   }

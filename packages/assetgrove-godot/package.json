@@ -29,7 +29,45 @@
   },
   "assetgrove": {
     "api": 3,
-    "entry": "./dist/extension.js"
+    "entry": "./dist/extension.js",
+    "downloads": [
+      {
+        "path": "godot/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip",
+        "bytes": 77860424,
+        "platforms": [
+          "linux-x64"
+        ]
+      },
+      {
+        "path": "godot/4.7.2-stable/Godot_v4.7.2-stable_linux.arm64.zip",
+        "bytes": 77008699,
+        "platforms": [
+          "linux-arm64"
+        ]
+      },
+      {
+        "path": "godot/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip",
+        "bytes": 170622178,
+        "platforms": [
+          "darwin-x64",
+          "darwin-arm64"
+        ]
+      },
+      {
+        "path": "godot/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip",
+        "bytes": 86013866,
+        "platforms": [
+          "win32-x64"
+        ]
+      },
+      {
+        "path": "godot/4.7.2-stable/Godot_v4.7.2-stable_windows_arm64.exe.zip",
+        "bytes": 84263370,
+        "platforms": [
+          "win32-arm64"
+        ]
+      }
+    ]
   },
   "files": [
     "dist",

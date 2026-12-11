@@ -12,7 +12,7 @@ import { doctorCommand } from "./doctor.ts";
 import { storageFetchCommand, storagePushCommand, storageSetCommand } from "./storage.ts";
 import { disclosureCommand } from "./disclosure.ts";
 import { estimateCommand } from "./estimate.ts";
-import { extensionsCommand, extensionsSetupCommand } from "./extensions.ts";
+import { extensionsAddCommand, extensionsCommand, extensionsSetupCommand } from "./extensions.ts";
 import { fixFrameCommand } from "./fix-frame.ts";
 import { fillFacingsCommand } from "./fill-facings.ts";
 import { generateSheetCommand } from "./generate-sheet.ts";
@@ -36,6 +36,7 @@ import {
 import { libraryLabelsCommand } from "./labels.ts";
 import { lodCommand } from "./lod.ts";
 import { lookDevCommand } from "./look-dev.ts";
+import { lookSegmentCommand } from "./look-segment.ts";
 import { materialsCommand } from "./materials.ts";
 import { mcpCommand } from "./mcp.ts";
 import { migrateCommand } from "./migrate.ts";
@@ -82,6 +83,7 @@ export const commands: readonly CommandSpec[] = [
   rigCommand,
   lodCommand,
   lookDevCommand,
+  lookSegmentCommand,
   importCommand,
   generateSheetCommand,
   fillFacingsCommand,
@@ -115,6 +117,7 @@ export const commands: readonly CommandSpec[] = [
   settingsChangeCommand,
   extensionsCommand,
   extensionsSetupCommand,
+  extensionsAddCommand,
   doctorCommand,
   atlasCheckCommand,
   storageSetCommand,

@@ -590,7 +590,7 @@ test("doctor reads each ElevenLabs account and reports a free tier as a provider
     check: async () => [],
     doctor: async () => [{ code: "late", path: "z/late.txt", problem: "p", correction: "c" }],
   };
-  const extensions = { presets: new Map([...PRESETS, [late.name, late] as const]) };
+  const extensions = { presets: new Map([...PRESETS, [late.name, late] as const]), unloaded: [] };
   const ctx = (tier: string) => {
     vendor(tier);
     return {
@@ -607,7 +607,8 @@ test("doctor reads each ElevenLabs account and reports a free tier as a provider
     } as unknown as RunContext;
   };
   const free = await doctorCommand.run({ profile, target: dir }, ctx("free"));
-  assert.equal(free.exitCode, 0);
+  // The target is no Git repository, so doctor is not ready: exit 2 not_ready, findings still listed.
+  assert.equal(free.exitCode, 2);
   assert.deepEqual(
     (free.fields as { findings: { code: string; path: string }[] }).findings.map((f) => [
       f.path,

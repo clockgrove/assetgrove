@@ -753,6 +753,11 @@ export const BIBLE_PRESETS: Record<string, ArtBible> = {
 for (const [name, value] of Object.entries(BIBLE_PRESETS)) value.preset = name;
 BIBLE_PRESETS["dark-gritty-isometric"]!.tone.moodRange = ["somber", "tense", "mildly eerie"];
 BIBLE_PRESETS["dark-gritty-isometric"]!.adjustable.mood = ["somber", "tense", "mildly eerie"];
+BIBLE_PRESETS["dark-gritty-isometric"]!.tokens["palette"] = {
+  ink: color("#292433"),
+  warm: color("#a3815d"),
+  cool: color("#66798a"),
+};
 BIBLE_PRESETS["dark-gritty-isometric"]!.tokens["saturation"] = {
   min: numeric(0.1),
   max: numeric(0.5),
@@ -761,6 +766,53 @@ BIBLE_PRESETS["dark-gritty-isometric"]!.tokens["valueRange"] = {
   min: numeric(0.05),
   max: numeric(0.65),
 };
+
+export interface BibleWarning {
+  field: string;
+  message: string;
+}
+
+/** Palette colours outside the bible's value or saturation range; an `accent` role is exempt. */
+export function paletteWarnings(bible: ArtBible): BibleWarning[] {
+  const tokens = bible.tokens;
+  const bound = (path: string) => tokenValue(tokens, path) as number;
+  const checks = [
+    { name: "value", min: bound("valueRange.min"), max: bound("valueRange.max") },
+    { name: "saturation", min: bound("saturation.min"), max: bound("saturation.max") },
+  ];
+  const warnings: BibleWarning[] = [];
+  for (const [name, token] of Object.entries(object(tokens["palette"], "tokens.palette"))) {
+    if (name.startsWith("$")) continue;
+    const extensions = (token as Obj)?.["$extensions"] as Obj | undefined;
+    if ((extensions?.["assetgrove"] as Obj | undefined)?.["role"] === "accent") continue;
+    const rgb = (
+      object(tokenValue(tokens, `palette.${name}`), `palette.${name}`)["components"] as number[]
+    ).slice(0, 3);
+    const high = Math.max(...rgb);
+    const measured = {
+      value: high,
+      saturation: high === 0 ? 0 : (high - Math.min(...rgb)) / high,
+    };
+    for (const { name: axis, min, max } of checks) {
+      const got = measured[axis as keyof typeof measured];
+      if (got < min || got > max)
+        warnings.push({
+          field: `tokens.palette.${name}`,
+          message: `${name} has ${axis} ${pastBound(got, got < min ? min : max)}, outside the bible's ${axis} range ${min} to ${max}`,
+        });
+    }
+  }
+  return warnings;
+}
+
+/** A measured number with the fewest decimals (at least two) that still show it differs from the bound it crosses. */
+function pastBound(got: number, bound: number): string {
+  for (let digits = 2; digits < 10; digits++) {
+    const shown = got.toFixed(digits);
+    if (Number(shown) !== bound) return shown;
+  }
+  return String(got);
+}
 
 export async function describeBible(path: string) {
   const document = await loadBible(path);
@@ -772,6 +824,7 @@ export async function describeBible(path: string) {
     palette: biblePalette(document.data),
     presets: Object.keys(BIBLE_PRESETS),
     doDont: doDontSection(document.prose),
+    warnings: paletteWarnings(document.data),
   };
 }
 export function doDontSection(prose: string): string {

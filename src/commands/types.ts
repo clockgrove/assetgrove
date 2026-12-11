@@ -70,6 +70,8 @@ export interface RunContext {
   prompt?: ConfirmPort;
   /** The MCP client's name on a tool call, which a delegated confirmation names; absent on the CLI. */
   client?: string;
+  /** Set on an MCP tool call: the command runs in the server's own process. */
+  via?: "mcp";
   /**
    * The run of a paid command's real run: its directory `<runs>/r-<16 hex>/`, where the runner has
    * written `request.json`, and the WorkPlan its plan step returned. `promptPolicy` is the record
@@ -82,6 +84,11 @@ export interface RunContext {
    * `notifications/progress` for a request that carries a progressToken).
    */
   progress?: (update: { progress: number; total: number; message: string }) => void;
+  /**
+   * Where a command's machine-readable events go while it runs (the CLI's `--json` writes each as
+   * one JSON line on stderr, stdout keeping its one result document); absent when no one reads them.
+   */
+  events?: (event: Record<string, unknown>) => void;
 }
 
 /** A refusal's code and message; a spend-limit refusal also names the limit and its numbers. */
@@ -149,6 +156,11 @@ export interface CommandSpec<A = Record<string, unknown>> {
    * tool list leave the command out and a call exits 2 `extension_unavailable`.
    */
   requires?: "search";
+  /**
+   * True when a listed pack that cannot load is reported by the command (doctor's prerequisites)
+   * rather than refused before it runs (`extensions.unloaded`).
+   */
+  reportsPacks?: true;
   /** False when the command prints no JSON document (it takes no --json). Defaults to true. */
   json?: false;
   /** The free plan step of a paid command: no provider call, no ledger entry (design section 6). */

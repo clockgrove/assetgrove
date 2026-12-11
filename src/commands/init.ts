@@ -5,7 +5,9 @@ import {
   InitConflictError,
   InitRefusedError,
   initProject,
+  previewBible,
   PROFILE_PRESETS,
+  withDefaults,
 } from "../init.ts";
 import { BIBLE_PRESETS } from "../bible.ts";
 import { LookError } from "../bible-look.ts";
@@ -23,6 +25,11 @@ interface InitArgs {
   overwrite?: boolean;
   look?: string;
 }
+
+const origins = ({ fromLook, fromPreset }: { fromLook: string[]; fromPreset: string[] }) => ({
+  fromLook,
+  fromPreset,
+});
 
 export const initCommand = defineCommand<InitArgs>({
   name: "init",
@@ -52,7 +59,7 @@ defaults filled, never written by init); providers, each route's data flow; and 
 
 Profile presets: sprite-32 (pixel sprites, 32x32 frames, crisp binary alpha), sprite-64 (smooth
 sprites, 64x64 frames, soft alpha), painted (painted stills and scenes: no frame size, a still keeps
-its own size, soft alpha).
+its own size, soft alpha; a scene sets "fullFrame": true on its still spec).
 Style presets: ${Object.keys(BIBLE_PRESETS).join(", ")}.
 Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
   input: {
@@ -167,7 +174,21 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       ].join("\n");
       return {
         exitCode: 0,
-        fields: { ...result, ...(delegation && { delegation }) },
+        fields: {
+          ...result,
+          ...(delegation && { delegation }),
+          ...(args.look !== undefined &&
+            origins(
+              await previewBible(
+                withDefaults({
+                  directory: args.directory,
+                  look: args.look,
+                  ...(args.stylePreset !== undefined && { stylePreset: args.stylePreset }),
+                  ...(args.world !== undefined && { world: args.world }),
+                }).options,
+              ),
+            )),
+        },
         human,
       };
     } catch (error) {

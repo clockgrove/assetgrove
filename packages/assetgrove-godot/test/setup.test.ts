@@ -12,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -57,6 +57,21 @@ test("every pinned build is Godot 4.7.2 from Godot's release, pinned to a SHA512
   for (const key of ["linux-x64", "darwin-arm64", "win32-x64"])
     assert.ok(GODOT_RELEASE.platforms[key], key);
   assert.throws(() => archiveFor("aix", "ppc64"), /no pinned build for aix-ppc64/);
+});
+
+test("package.json declares each platform's pinned archive with its size in bytes", async () => {
+  const manifest = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  ) as { assetgrove: { downloads: Array<{ path: string; bytes: number; platforms: string[] }> } };
+  for (const [platform, pin] of Object.entries(GODOT_RELEASE.platforms)) {
+    const declared = manifest.assetgrove.downloads.filter((d) => d.platforms.includes(platform));
+    assert.deepEqual(
+      declared.map((d) => d.path),
+      [`godot/${GODOT_RELEASE.release}/${pin.archive}`],
+      platform,
+    );
+    assert.ok(Number.isSafeInteger(declared[0]!.bytes) && declared[0]!.bytes > 0, platform);
+  }
 });
 
 test("a binary the settings name is used without a download", async () => {

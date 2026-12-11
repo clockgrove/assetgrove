@@ -1,0 +1,368 @@
+/**
+ * `doctor` before init (issue #934): every prerequisite in one list, without a profile, through the
+ * CLI and the MCP tool; packs that cannot load reported, not refused; nothing spent.
+ */
+import "./fixtures/env.ts";
+import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
+import { bareGitTarget, git, gitTarget } from "./fixtures/git.ts";
+import assert from "node:assert/strict";
+import { cpSync, realpathSync } from "node:fs";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/client";
+import { loadExtensions } from "../src/extensions/registry.ts";
+import { keyFix } from "../src/commands/doctor.ts";
+import { HARNESSES, keyRecipe } from "../src/keys.ts";
+import { checkPrerequisites, platformName, readiness } from "../src/prerequisites.ts";
+import type { Prerequisite } from "../src/prerequisites.ts";
+import { cli } from "../src/testing/index.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
+import { syntheticProfile } from "./fixtures/synthetic.ts";
+
+const fixture = fileURLToPath(new URL("./fixtures/extension-package", import.meta.url));
+
+const temp = async (prefix: string) => mkdtemp(join(realpathSync(tmpdir()), prefix));
+const byId = (list: Prerequisite[], id: string) => list.find((p) => p.id === id);
+
+function assertShape(list: Prerequisite[]): void {
+  for (const p of list) {
+    assert.deepEqual(Object.keys(p).sort(), ["blocks", "detail", "fix", "id", "status"]);
+    assert.ok(["ok", "missing", "unsupported"].includes(p.status), p.id);
+    assert.equal(p.fix === null, p.status === "ok", p.id);
+  }
+}
+
+/** A project with the fixture pack installed as `name`, its entry replaced by `entry` if given. */
+async function packProject(name: string, entry?: string): Promise<string> {
+  const dir = await temp("assetgrove-doctor-pack-");
+  const pkg = join(dir, "node_modules", name);
+  cpSync(fixture, pkg, { recursive: true, filter: (src) => !src.endsWith(".marker") });
+  const manifest = JSON.parse(await readFile(join(pkg, "package.json"), "utf8"));
+  await writeFile(join(pkg, "package.json"), JSON.stringify({ ...manifest, name }));
+  if (entry !== undefined) await writeFile(join(pkg, "index.js"), entry);
+  return dir;
+}
+
+test("readiness: an unsupported now prerequisite blocks, and a shared multi-step fix is listed once in order", () => {
+  const lfsFix =
+    "install Git LFS (https://git-lfs.com), then run git lfs install in the repository";
+  const p = (id: string, status: Prerequisite["status"], blocks: string, fix: string | null) =>
+    ({ id, status, blocks, detail: id, fix }) satisfies Prerequisite;
+  assert.deepEqual(
+    readiness([
+      p("git-repository", "ok", "now", null),
+      p("git-lfs", "missing", "now", lfsFix),
+      p("git-lfs-hooks", "missing", "now", lfsFix),
+      p("node", "unsupported", "now", "install Node 24 or later"),
+      p("pack:@x/y", "unsupported", "pack:@x/y", "use a supported platform"),
+      p("provider-key:hosted", "ok", "provider:hosted", null),
+    ]),
+    {
+      ready: {
+        now: false,
+        blocking: ["git-lfs", "git-lfs-hooks", "node"],
+        fixes: [
+          "install Git LFS (https://git-lfs.com)",
+          "run git lfs install in the repository",
+          "install Node 24 or later",
+        ],
+      },
+      later: [{ id: "pack:@x/y", blocks: "pack:@x/y", fix: "use a supported platform" }],
+    },
+  );
+  assert.equal(
+    readiness([p("node", "unsupported", "now", "install Node 24 or later")]).ready.now,
+    false,
+  );
+});
+
+test("doctor without a profile lists every prerequisite; a fresh repository's missing LFS blocks now", async () => {
+  const dir = bareGitTarget(await temp("assetgrove-doctor-fresh-"));
+  const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 2, r.stderr);
+  const doc = JSON.parse(r.stdout);
+  assert.equal(doc.findings, undefined);
+  assert.deepEqual(doc.ready, {
+    now: false,
+    blocking: ["git-lfs-hooks"],
+    fixes: ["git lfs install"],
+  });
+  assert.equal(doc.error.code, "not_ready");
+  const list = doc.prerequisites as Prerequisite[];
+  assertShape(list);
+  assert.deepEqual(
+    list.slice(0, 4).map((p) => p.id),
+    ["git-repository", "git-lfs", "git-lfs-hooks", "node"],
+  );
+  assert.equal(byId(list, "git-repository")!.status, "ok");
+  assert.equal(byId(list, "node")!.status, "ok");
+  const hooks = byId(list, "git-lfs-hooks")!;
+  assert.deepEqual([hooks.status, hooks.blocks], ["missing", "now"]);
+  assert.match(hooks.fix!, /git lfs install/);
+
+  const bare = await temp("assetgrove-doctor-norepo-");
+  const none = JSON.parse((await cli(["doctor", "--target", bare, "--offline", "--json"])).stdout);
+  const repo = byId(none.prerequisites, "git-repository")!;
+  assert.deepEqual([repo.status, repo.blocks, repo.fix], ["missing", "now", "git init"]);
+  assert.equal(none.ready.now, false);
+  assert.deepEqual(none.ready.blocking, ["git-repository", "git-lfs-hooks"]);
+  assert.equal(none.ready.fixes[0], "git init");
+  assert.equal(new Set(none.ready.fixes).size, none.ready.fixes.length);
+
+  const text = await cli(["doctor", "--target", bare, "--offline"]);
+  const first = text.stdout.split("\n")[0]!;
+  assert.ok(first.includes("git-repository") && first.includes("git-lfs-hooks"), first);
+  assert.ok(first.includes("git init"), first);
+});
+
+test("with everything needed now in place doctor exits 0 and its output starts with the list", async () => {
+  const dir = bareGitTarget(await temp("assetgrove-doctor-ready-"));
+  git(dir, ["lfs", "install", "--local"]);
+  const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).ready, { now: true, blocking: [], fixes: [] });
+  const text = await cli(["doctor", "--target", dir, "--offline"]);
+  assert.equal(text.code, 0, text.stderr);
+  assert.ok(text.stdout.startsWith("git-repository"), text.stdout);
+});
+
+test("doctor with a profile returns today's findings and errors as well", async () => {
+  const dir = gitTarget(await temp("assetgrove-doctor-profile-"));
+  git(dir, ["lfs", "install", "--local"]);
+  const profile = join(dir, "..", `doctor-934-${process.pid}.json`);
+  await writeFile(profile, JSON.stringify(syntheticProfile()));
+  const r = await cli(["doctor", "--profile", profile, "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
+  const doc = JSON.parse(r.stdout);
+  assert.deepEqual([doc.findings, doc.errors], [[], []]);
+  assertShape(doc.prerequisites);
+});
+
+test("a provider's key variable is checked for presence and its value never shown", async () => {
+  const keyEnv = "ASSETGROVE_TEST_DOCTOR_KEY";
+  writeSettings({
+    providers: {
+      scripted: { limit: { ...SCRIPTED_LIMIT } },
+      hosted: { adapter: "openai", keyEnv, limit: { kind: "prepaid", usd: 5 } },
+    },
+  });
+  const dir = bareGitTarget(await temp("assetgrove-doctor-key-"));
+  const args = ["doctor", "--target", dir, "--offline", "--json"];
+  const unset = JSON.parse((await cli(args, { env: { ...process.env, [keyEnv]: "" } })).stdout);
+  const missing = byId(unset.prerequisites, "provider-key:hosted")!;
+  assert.deepEqual([missing.status, missing.blocks], ["missing", "provider:hosted"]);
+  assert.equal(byId(unset.prerequisites, "provider-key:scripted"), undefined);
+  assert.deepEqual(unset.later, [
+    { id: "provider-key:hosted", blocks: "provider:hosted", fix: missing.fix },
+  ]);
+  const secret = "sk-synthetic-doctor-value-934";
+  const r = await cli(args, { env: { ...process.env, [keyEnv]: secret } });
+  assert.equal(byId(JSON.parse(r.stdout).prerequisites, "provider-key:hosted")!.status, "ok");
+  assert.ok(!r.stdout.includes(secret) && !r.stderr.includes(secret));
+  const seen = JSON.parse(r.stdout);
+  assert.deepEqual(seen.keys, [{ provider: "hosted", keyEnv, keySeen: true, fix: null }]);
+  assert.equal(seen.server.from, "cli");
+});
+
+test("a pack that cannot run here is unsupported naming the platform; an absent one is missing", async () => {
+  const unsupported = "assetgrove-fixture-elsewhere";
+  const dir = await packProject(
+    unsupported,
+    `export default function () {
+  const error = new Error("no build for this platform");
+  error.code = "extension_unavailable";
+  throw error;
+}\n`,
+  );
+  const settings = {
+    extensions: [unsupported, "assetgrove-fixture-absent"],
+    path: settingsPath,
+    providers: {},
+  };
+  await assert.rejects(
+    loadExtensions(settings, dir, () => {}),
+    { code: "extension_unavailable" },
+  );
+  const registry = await loadExtensions(settings, dir, () => {}, { tolerant: true });
+  const list = await checkPrerequisites({ targetDir: dir, settings, extensions: registry });
+  assertShape(list);
+  const pack = byId(list, `pack:${unsupported}`)!;
+  assert.deepEqual([pack.status, pack.blocks], ["unsupported", `pack:${unsupported}`]);
+  assert.ok(pack.detail.includes(platformName()), pack.detail);
+  assert.equal(byId(list, "pack:assetgrove-fixture-absent")!.status, "missing");
+});
+
+test("a pack that loads but says it cannot run here is unsupported naming the platform", async () => {
+  const source = await readFile(join(fixture, "index.js"), "utf8");
+  const entry = source.replace(
+    'name: "fixture",',
+    `name: "fixture",\n    unsupported: "no build for ${platformName()}",`,
+  );
+  assert.notEqual(entry, source);
+  const name = "assetgrove-fixture-loads-elsewhere";
+  const dir = await packProject(name, entry);
+  const settings = { extensions: [name], path: settingsPath, providers: {} };
+  const registry = await loadExtensions(settings, dir, () => {}, { tolerant: true });
+  const list = await checkPrerequisites({
+    targetDir: dir,
+    settings,
+    extensions: registry,
+    offline: true,
+  });
+  assertShape(list);
+  const pack = byId(list, `pack:${name}`)!;
+  assert.deepEqual([pack.status, pack.blocks], ["unsupported", `pack:${name}`]);
+  assert.ok(pack.detail.includes(platformName()), pack.detail);
+});
+
+test("each origin a loaded pack downloads from is asked once; one that does not answer is missing", async () => {
+  const server = createServer((_req, res) => res.writeHead(200).end());
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const up = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const down = "http://127.0.0.1:9";
+  const source = await readFile(join(fixture, "index.js"), "utf8");
+  const entry = source.replace(
+    'name: "fixture",',
+    `name: "fixture",\n    downloadOrigins: [${JSON.stringify(up)}, ${JSON.stringify(down)}],`,
+  );
+  assert.notEqual(entry, source);
+  const name = "assetgrove-fixture-downloads";
+  const dir = await packProject(name, entry);
+  const settings = { extensions: [name], path: settingsPath, providers: {} };
+  const registry = await loadExtensions(settings, dir, () => {}, { tolerant: true });
+  try {
+    const list = await checkPrerequisites({ targetDir: dir, settings, extensions: registry });
+    assertShape(list);
+    const host = (o: string) => byId(list, `host:${new URL(o).host}`)!;
+    assert.deepEqual([host(up).status, host(up).blocks], ["ok", `pack:${name}`]);
+    assert.equal(host(down).status, "missing");
+    const offline = await checkPrerequisites({
+      targetDir: dir,
+      settings,
+      extensions: registry,
+      offline: true,
+    });
+    assert.equal(offline.filter((p) => p.id.startsWith("host:")).length, 0);
+  } finally {
+    server.close();
+  }
+});
+
+test("the MCP doctor tool runs without a profile and returns the CLI's prerequisites", async () => {
+  const dir = bareGitTarget(await temp("assetgrove-doctor-mcp-"));
+  const client = new Client({ name: "assetgrove-doctor-test", version: "0.0.0" });
+  await connectMcp(client);
+  try {
+    const result = await client.callTool({
+      name: "doctor",
+      arguments: { target: dir, offline: true },
+    });
+    const doc = result.structuredContent as {
+      exitCode: number;
+      prerequisites: Prerequisite[];
+      ready: unknown;
+    };
+    assert.equal(doc.exitCode, 2);
+    const viaCli = JSON.parse(
+      (await cli(["doctor", "--target", dir, "--offline", "--json"])).stdout,
+    );
+    assert.deepEqual(doc.prerequisites, viaCli.prerequisites);
+    assert.deepEqual(doc.ready, viaCli.ready);
+  } finally {
+    await client.close();
+  }
+});
+
+test("doctor reports the running process: server fields, and a key the server does not see", async () => {
+  const keyEnv = "ASSETGROVE_TEST_DOCTOR_SERVER_KEY";
+  writeSettings({
+    providers: {
+      scripted: { limit: { ...SCRIPTED_LIMIT } },
+      hosted: { adapter: "openai", keyEnv, limit: { kind: "prepaid", usd: 5 } },
+    },
+  });
+  const dir = bareGitTarget(await temp("assetgrove-doctor-server-"));
+  const version = JSON.parse(
+    await readFile(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"),
+  ).version;
+  const client = new Client({ name: "assetgrove-doctor-test", version: "0.0.0" });
+  await connectMcp(client, { env: { ...process.env, [keyEnv]: "" } });
+  try {
+    const call = async () =>
+      (await client.callTool({ name: "doctor", arguments: { target: dir, offline: true } }))
+        .structuredContent as {
+        server: { from: string; startedAt: string; version: string };
+        harness: { id: string; source: string };
+        keys: Array<{ provider: string; keyEnv: string; keySeen: boolean; fix: string | null }>;
+      };
+    const doc = await call();
+    assert.equal(doc.server.from, "server");
+    assert.deepEqual(doc.harness, { id: "other", source: "default" });
+    assert.ok(!Number.isNaN(Date.parse(doc.server.startedAt)));
+    assert.equal(doc.server.version, version);
+    assert.equal(doc.keys.length, 1);
+    assert.deepEqual(
+      [doc.keys[0]!.provider, doc.keys[0]!.keyEnv, doc.keys[0]!.keySeen],
+      ["hosted", keyEnv, false],
+    );
+    const reconnect = keyRecipe("other").steps.find((s) => s.id === "other.plugin-registered")!
+      .reconnect!;
+    for (const part of ["key:other.plugin-registered", reconnect])
+      assert.ok(doc.keys[0]!.fix?.includes(part), part);
+  } finally {
+    await client.close();
+  }
+  const viaCli = JSON.parse(
+    (
+      await cli(["doctor", "--target", dir, "--offline", "--json"], {
+        env: { ...process.env, [keyEnv]: "" },
+      })
+    ).stdout,
+  );
+  assert.equal(viaCli.server.from, "cli");
+  assert.equal(viaCli.keys[0].keySeen, false);
+  assert.ok(viaCli.keys[0].fix.includes("key:other.plugin-registered"));
+});
+
+test("every harness's key fix names only steps its recipe has, the plugin-registered one first", () => {
+  for (const id of HARNESSES) {
+    const fix = keyFix({ id, source: "argument" }, "SOME_KEY", "server");
+    const named = [...fix.matchAll(/key:(\S+)/g)].map((m) => m[1]!);
+    const steps = keyRecipe(id).steps.map((s) => s.id);
+    assert.equal(named[0], `${id}.plugin-registered`);
+    for (const step of named) assert.ok(steps.includes(step), `${id}: ${step}`);
+  }
+});
+
+test("a provider whose adapter a left-out pack supplies does not stop doctor from listing the pack", async () => {
+  writeSettings({
+    extensions: ["assetgrove-fixture-absent"],
+    providers: {
+      scripted: { limit: { ...SCRIPTED_LIMIT } },
+      x: { adapter: "absent-adapter", limit: { kind: "prepaid", usd: 5 } },
+    },
+  });
+  const dir = bareGitTarget(await temp("assetgrove-doctor-absent-adapter-"));
+  const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 2, r.stderr);
+  const list = JSON.parse(r.stdout).prerequisites as Prerequisite[];
+  assertShape(list);
+  assert.equal(byId(list, "pack:assetgrove-fixture-absent")!.status, "missing");
+});
+
+test("Git LFS installed does not depend on the target directory existing", async () => {
+  const present = await checkPrerequisites({
+    targetDir: await temp("assetgrove-doctor-lfs-"),
+    settings: {},
+  });
+  const absent = await checkPrerequisites({
+    targetDir: join(await temp("assetgrove-doctor-gone-"), "absent"),
+    settings: {},
+  });
+  assert.deepEqual(byId(absent, "git-lfs"), byId(present, "git-lfs"));
+});

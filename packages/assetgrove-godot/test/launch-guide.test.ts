@@ -141,6 +141,8 @@ before(async () => {
   const fragment = JSON.parse(readFileSync(join(example, "profile-fragment.json"), "utf8"));
   const profile = { ...JSON.parse(readFileSync(profilePath, "utf8")), ...fragment };
   writeFileSync(profilePath, JSON.stringify(profile, null, 2));
+  // The guide's `git lfs install`, kept to this repository: doctor is not ready without the hooks.
+  git(...guideLine("git", "lfs", "install").slice(1), "--local");
   // The guide's LFS step.
   mkdirSync(join(project.dir, guideLine("mkdir", "-p")[2]!), { recursive: true });
   const mv = guideLine("mv");
