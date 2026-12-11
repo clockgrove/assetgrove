@@ -4,8 +4,9 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { BIBLE_PRESETS, serializeBible, validateBible } from "../../src/bible.ts";
+import { InputError } from "../../src/errors.ts";
 import { createPlan } from "../../src/planning.ts";
-import { buildStillPrompt, loadBibleInputs } from "../../src/request.ts";
+import { buildStillPrompt, frameGrid, loadBibleInputs, stillLayout } from "../../src/request.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -121,4 +122,35 @@ test("an art bible's look overrides axes and anchors for specs that name it", as
     }),
     /declares no look "sky"/,
   );
+});
+
+test("pixel art asks the model for twice the asked art height, only when one is asked", async () => {
+  const world = await syntheticWorld();
+  roots.push(world.dir);
+  const spec = { kind: "still", assetId: "fern-idle", subject: "fern" };
+  const refs = await loadBibleInputs(spec, world.bible, world.bibleDir);
+  const profile = (rendering: "pixel" | "painterly") =>
+    ({ frames: { width: 64, height: 64 }, style: { rendering } }) as never;
+  const ask = /Pixel art about 96 art pixels tall/;
+  const asked = { ...spec, frames: { artHeight: 48 } };
+  const pixel = frameGrid(asked, profile("pixel"), 1);
+  assert.equal(pixel.artHeight, 48);
+  assert.match(buildStillPrompt(asked, world.bible, pixel, refs), ask);
+  assert.match(stillLayout(asked, world.bible, pixel, refs).subject, ask);
+  for (const g of [
+    frameGrid(asked, profile("painterly"), 1),
+    frameGrid(spec, profile("pixel"), 1),
+  ]) {
+    assert.equal(g.artHeight, undefined);
+    assert.doesNotMatch(buildStillPrompt(spec, world.bible, g, refs), /Pixel art about/);
+    assert.doesNotMatch(stillLayout(spec, world.bible, g, refs).subject, /Pixel art about/);
+  }
+});
+
+test("frames.artHeight is a whole number from 1 to the frame height", () => {
+  const profile = { frames: { width: 64, height: 64 } } as never;
+  const at = (artHeight: number) =>
+    frameGrid({ kind: "still", assetId: "x", frames: { artHeight } }, profile, 1);
+  for (const bad of [0, 1.5, 65]) assert.throws(() => at(bad), InputError);
+  assert.doesNotThrow(() => at(64));
 });

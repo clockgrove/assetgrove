@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
+import { pixelRendering } from "./style.ts";
 import type {
   AssetSpec,
   BibleLook,
@@ -166,7 +167,15 @@ export interface FrameGrid {
   frame: Size;
   count: number;
   durationMs?: number;
+  /** The asked art height in art pixels, set only under pixel rendering. */
+  artHeight?: number;
 }
+
+/**
+ * The still prompt asks pixel art this many times the asked art height, so a model's size miss is
+ * finer than asked and can be resampled onto the asked grid (#913, docs/decisions.md).
+ */
+export const PIXEL_ASK_FACTOR = 2;
 
 export function frameGrid(
   spec: AssetSpec,
@@ -185,8 +194,20 @@ export function frameGrid(
     );
   }
   if (!Number.isInteger(count) || count < 1) throw new InputError(`invalid frame count: ${count}`);
+  const artHeight = spec.frames?.artHeight;
+  if (
+    artHeight !== undefined &&
+    (!Number.isInteger(artHeight) || artHeight < 1 || artHeight > frame.height)
+  ) {
+    throw new InputError(
+      `frames.artHeight ${artHeight} must be a whole number from 1 to the frame height ${frame.height}`,
+    );
+  }
   const durationMs = spec.frames?.durationMs ?? profile.frames.durationMs;
-  return durationMs === undefined ? { frame, count } : { frame, count, durationMs };
+  const grid: FrameGrid =
+    durationMs === undefined ? { frame, count } : { frame, count, durationMs };
+  if (artHeight !== undefined && pixelRendering(profile.style)) grid.artHeight = artHeight;
+  return grid;
 }
 
 function lookOf(spec: AssetSpec, bible: StyleBible): BibleLook | undefined {
@@ -229,6 +250,7 @@ export function buildStillPrompt(
     subjectLine(spec, bible),
     pose,
     `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
+    ...pixelAskLines(grid),
     `Reference images, in order: ${[...refs.subject.map((r) => r.role), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
     ...styleLines(spec, bible),
   ].join("\n");
@@ -319,6 +341,13 @@ export function scaledLine(grid: FrameGrid, what = "The image"): string {
   return `${what} will be scaled down to ${grid.frame.width}x${grid.frame.height} px, so keep the silhouette clear and readable.`;
 }
 
+function pixelAskLines(grid: FrameGrid): string[] {
+  if (grid.artHeight === undefined) return [];
+  return [
+    `Pixel art about ${grid.artHeight * PIXEL_ASK_FACTOR} art pixels tall: every art pixel one crisp square block of the same size, no smoothing or blur.`,
+  ];
+}
+
 /** The still's labelled layout (`buildStillPrompt`'s counterpart on a Gemini image route). */
 export function stillLayout(
   spec: AssetSpec,
@@ -339,6 +368,7 @@ export function stillLayout(
         pose,
         "One whole subject, uncropped and centred, on a plain background.",
         scaledLine(grid),
+        ...pixelAskLines(grid),
       ].join("\n"),
       note,
     ),

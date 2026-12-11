@@ -51,7 +51,18 @@ export interface AssetSpec {
    * decision chooses (docs/animation.md).
    */
   template?: string;
-  frames?: { count?: number; width?: number; height?: number; durationMs?: number };
+  frames?: {
+    count?: number;
+    width?: number;
+    height?: number;
+    durationMs?: number;
+    /**
+     * Under `style.rendering: "pixel"`, the art's asked height in art pixels (one art pixel per
+     * frame pixel); the result is fitted to it within one sixth (docs/target-profile.md). Ignored
+     * by other renderings.
+     */
+    artHeight?: number;
+  };
   anchor?: Point;
   /** Path (relative to the spec file) of an author-approved key pose; frames are edits of it. */
   keyPose?: string;
