@@ -209,7 +209,14 @@ export async function addExtension(
       reason: `${pkg}@${present} is already installed`,
     });
   else {
-    await installPack(command, pm.dir, deps.run);
+    try {
+      await installPack(command, pm.dir, deps.run);
+    } catch (error) {
+      // A package manager can fail after adding the package (pnpm refusing unapproved build scripts).
+      if (error instanceof Error && installedVersion(pkg, pm.dir) === chosen.version)
+        error.message += `; ${pkg}@${chosen.version} is in node_modules but its install did not finish, so it is neither listed nor set up`;
+      throw error;
+    }
     steps.push({ step: "install", outcome: "done" });
   }
   const packs = resolvePacks([pkg], cwd);
