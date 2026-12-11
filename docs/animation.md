@@ -97,7 +97,7 @@ Who decides:
 
 How the subject moves is data, never guessed from pixels. The asset spec's `gait` names it (`"gait": "quadruped"`), else the profile's `animation.gait`. A template's `gaits` entry for that gait sets its footprint rule; otherwise the template's own rule runs. The footprint reason says which rule ran.
 
-The built-in `walk` holds each planted frame within 0.2 of the figure's height. Its own rule is two-legged: two strides per cycle, each frame against the frame one stride earlier, the footprint taken over the bottom 15% of the figure so it covers both feet. The bottom two rows hold only the lowest foot, which changes sides with each stride. Its `quadruped` rule is one stride, the footprint taken over the bottom 30% of the figure, against the loop's mean.
+The built-in `walk` holds each planted frame within 0.2 of the figure's height. Its own rule is two-legged: two strides per cycle, each frame against the frame one stride earlier, the footprint over the bottom 15% of the figure (both feet). Its `quadruped` rule is one stride, the footprint taken over the bottom 30% of the figure, against the loop's mean.
 
 ```json
 { "animation": { "gait": "quadruped" } }
