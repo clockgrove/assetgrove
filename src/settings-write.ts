@@ -1,6 +1,6 @@
 /**
  * The one writer of the developer settings (design sections 2 and 7): `settings change` proposes
- * caps, a provider's limit and hold acknowledgements, a person confirms them, and
+ * caps, a provider's limit, hold acknowledgements and extension packages, a person confirms them, and
  * `applySettingsChange` edits the file in place with `jsonc-parser`, changing only those fields and
  * one `confirmedBy` entry per field path, so every other byte stays as it was. A limit for a core
  * adapter id with no provider entry creates the entry with only `limit`.
@@ -14,6 +14,8 @@ import { digestOf } from "./confirm/records.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
 import { withConfigOverride } from "./env.ts";
 import { InputError } from "./errors.ts";
+import { ExtensionError } from "./extensions/errors.ts";
+import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
 import { CORE_ADAPTERS, createProvider } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
@@ -25,12 +27,22 @@ const FORMAT = formatLine("settings");
 export const CAP_FIELDS = ["runUsd", "dailyUsd", "workItemUsd"] as const;
 export type CapField = (typeof CAP_FIELDS)[number];
 
-/** What a person is asked to write: caps, one provider's limit and hold acknowledgements. */
+/** An extension package a change adds to `extensions`, with the version it resolved to. */
+export interface ProposedPack {
+  package: string;
+  version: string | null;
+}
+
+/**
+ * What a person is asked to write: caps, one provider's limit, hold acknowledgements and the
+ * extension packages to add to `extensions`.
+ */
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
   limit?: { provider: string; limit: ProviderLimit };
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
+  extensions?: ProposedPack[];
 }
 
 /** How a change was confirmed, as each `confirmedBy` entry records it. */
@@ -45,11 +57,15 @@ export interface SettingsRequest extends ConfirmRequest {
   body: { command: "settings change"; settings: string; change: SettingsChange };
 }
 
-/** What writing a change did: the field paths written and the ones left out, with why. */
+/**
+ * What writing a change did: the field paths written, the ones left out with why, and the
+ * proposed extension packages `extensions` already listed, which are not written again.
+ */
 export interface ChangeResult {
   path: string;
   written: string[];
   notWritten: Array<{ field: string; reason: string }>;
+  unchanged: string[];
 }
 
 const usd = (value: unknown): value is number =>
@@ -67,10 +83,24 @@ export function checkChange(
   const caps = Object.entries(change.caps ?? {});
   const holds = change.acknowledgeHolds ?? [];
   const blobs = change.acknowledgeBlobs ?? [];
-  if (caps.length === 0 && change.limit === undefined && holds.length === 0 && blobs.length === 0)
+  const packs = change.extensions ?? [];
+  if (
+    caps.length === 0 &&
+    change.limit === undefined &&
+    holds.length === 0 &&
+    blobs.length === 0 &&
+    packs.length === 0
+  )
     throw new InputError(
-      "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge",
+      "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge, or an extension package",
     );
+  for (const pack of packs) {
+    if (
+      typeof pack?.package !== "string" ||
+      (pack.version !== null && typeof pack.version !== "string")
+    )
+      throw new InputError("each extension must name a package and the version it resolved to");
+  }
   for (const [field, value] of caps) {
     if (!(CAP_FIELDS as readonly string[]).includes(field) || !usd(value))
       throw new InputError(`caps.${field} must be a number of USD, 0 or more`);
@@ -106,6 +136,30 @@ function isCoreAdapter(id: string): boolean {
   return CORE_ADAPTERS.some((a) => a.id === id);
 }
 
+/**
+ * Each package as it resolves from the project at `cwd`, with its version; exit 2 naming the
+ * package when it does not resolve or core would not load its declared api (its entry is not
+ * imported).
+ */
+export function resolvePacks(names: readonly string[], cwd: string): ProposedPack[] {
+  return [...new Set(names)].map((name) => proposedPack(name, cwd));
+}
+
+/**
+ * Refuses (exit 2) a confirmed package that no longer resolves from `cwd`, that core would no
+ * longer load, or that resolves to another version than the one the person confirmed.
+ */
+function recheckPacks(packs: readonly ProposedPack[], cwd: string): void {
+  for (const pack of packs) {
+    const now = proposedPack(pack.package, cwd);
+    if (now.version !== pack.version)
+      throw new ExtensionError(
+        "extension_refused",
+        `extension package "${pack.package}" resolves to version ${now.version ?? "(none)"} from the project ${cwd}, not the ${pack.version ?? "(none)"} that was confirmed; rerun settings change`,
+      );
+  }
+}
+
 /** The change in a canonical shape: caps in field order, holds deduplicated in order. */
 export function normalChange(change: SettingsChange): SettingsChange {
   const caps: Partial<Record<CapField, number>> = {};
@@ -115,6 +169,13 @@ export function normalChange(change: SettingsChange): SettingsChange {
   }
   const holds = [...new Set(change.acknowledgeHolds ?? [])];
   const blobs = [...new Set(change.acknowledgeBlobs ?? [])];
+  const seen = new Set<string>();
+  const packs: ProposedPack[] = [];
+  for (const pack of change.extensions ?? []) {
+    if (seen.has(pack.package)) continue;
+    seen.add(pack.package);
+    packs.push({ package: pack.package, version: pack.version ?? null });
+  }
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(change.limit !== undefined && {
@@ -130,7 +191,13 @@ export function normalChange(change: SettingsChange): SettingsChange {
     }),
     ...(holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs.length > 0 && { acknowledgeBlobs: blobs }),
+    ...(packs.length > 0 && { extensions: packs }),
   };
+}
+
+/** A package as a person is shown it: `name@version`, or the name alone with no version. */
+export function packLabel(pack: ProposedPack): string {
+  return pack.version !== null ? `${pack.package}@${pack.version}` : pack.package;
 }
 
 /** The flat fields a person is shown for a change, in order. */
@@ -149,6 +216,8 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
     details["spend.acknowledgedHolds"] = change.acknowledgeHolds.join(", ");
   if (change.acknowledgeBlobs !== undefined)
     details["keyGuard.acknowledgedBlobs"] = change.acknowledgeBlobs.join(", ");
+  if (change.extensions !== undefined)
+    details["extensions"] = change.extensions.map(packLabel).join(", ");
   return details;
 }
 
@@ -253,11 +322,21 @@ export function editedChange(
     );
     blobs = blobs.filter((id) => kept.has(id.toLowerCase()));
   }
+  let packs = proposed.extensions;
+  const listedPacks = content["extensions"];
+  if (packs !== undefined && listedPacks !== undefined) {
+    if (typeof listedPacks !== "string")
+      throw new InputError("the form's extensions must be text: package names, comma-separated");
+    // A package is kept by its name, or by its name@version as the form showed it.
+    const kept = new Set(listedPacks.split(/[\s,]+/).filter(Boolean));
+    packs = packs.filter((p) => kept.has(p.package) || kept.has(packLabel(p)));
+  }
   return normalChange({
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limit !== undefined && { limit }),
     ...(holds !== undefined && holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs !== undefined && blobs.length > 0 && { acknowledgeBlobs: blobs }),
+    ...(packs !== undefined && packs.length > 0 && { extensions: packs }),
   });
 }
 
@@ -313,7 +392,7 @@ export function setInPlace(text: string, path: string[], value: unknown): string
 }
 
 /** The parts of the file being edited a change depends on, read from its text, not the context. */
-function current(text: string): Pick<Settings, "providers"> & {
+function current(text: string): Pick<Settings, "providers" | "extensions"> & {
   acknowledgedHolds: string[];
   acknowledgedBlobs: string[];
 } {
@@ -322,31 +401,35 @@ function current(text: string): Pick<Settings, "providers"> & {
     typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   const holds = object(object(doc)["spend"])["acknowledgedHolds"];
   const blobs = object(object(doc)["keyGuard"])["acknowledgedBlobs"];
+  const packs = object(doc)["extensions"];
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((id): id is string => typeof id === "string") : [];
   return {
+    extensions: strings(packs),
     providers: object(object(doc)["providers"]) as Settings["providers"],
-    acknowledgedHolds: Array.isArray(holds)
-      ? holds.filter((id): id is string => typeof id === "string")
-      : [],
-    acknowledgedBlobs: Array.isArray(blobs)
-      ? blobs.filter((id): id is string => typeof id === "string")
-      : [],
+    acknowledgedHolds: strings(holds),
+    acknowledgedBlobs: strings(blobs),
   };
 }
 
 /**
  * Writes a confirmed change into the settings file: only the changed fields and one
  * `confirmedBy.<field path>` entry each. A limit of kind `unlimited` without `acceptUnlimited`
- * is not written. With no file, it creates one holding the format line and the change. Which
+ * is not written. Each extension package the file's `extensions` list lacks is appended, after it
+ * is checked again from the project at `cwd`, with its own `confirmedBy.extensions.<package>`; one
+ * already listed is reported `unchanged`. With no file, it creates one holding the format line and the change. Which
  * provider entries exist and which holds are acknowledged are read from the file as it is now,
  * not from `settings` (an earlier change may have written since they were loaded).
  * The result is loaded as settings from a trial file beside it, and a provider entry the change
- * creates is made by its core adapter as every run context does, before it replaces the file; a
- * change the settings or the adapter would refuse is not written (exit 2 `settings_invalid`).
+ * creates is made by its core adapter and an extension package it adds is loaded, as every run
+ * context does, before it replaces the file; a change the settings, the adapter or the extension
+ * loader would refuse is not written (exit 2).
  */
 export async function applySettingsChange(
   settings: Settings,
   change: SettingsChange,
   confirmation: ChangeConfirmation,
+  cwd: string = process.cwd(),
 ): Promise<ChangeResult> {
   const path = settings.path;
   const exists = existsSync(path);
@@ -415,7 +498,17 @@ export async function applySettingsChange(
     );
     written.push("keyGuard.acknowledgedBlobs");
   }
-  if (written.length === 0) return { path, written, notWritten };
+  const listedPacks = new Set(now.extensions);
+  const added = (change.extensions ?? []).filter((p) => !listedPacks.has(p.package));
+  const unchanged = (change.extensions ?? [])
+    .filter((p) => listedPacks.has(p.package))
+    .map((p) => p.package);
+  if (added.length > 0) {
+    recheckPacks(added, cwd);
+    set(["extensions"], [...now.extensions, ...added.map((p) => p.package)]);
+    for (const pack of added) written.push(`extensions.${pack.package}`);
+  }
+  if (written.length === 0) return { path, written, notWritten, unchanged };
   for (const field of written) set(["confirmedBy", field], confirmedBy);
 
   // Check the result as the settings would load it before it replaces the file.
@@ -426,9 +519,12 @@ export async function applySettingsChange(
     const env = withConfigOverride(trial);
     const loaded = loadSettings({ env });
     if (created !== undefined) createProvider(created, loaded.providers[created]!, { env, path });
+    // A pack the person confirmed is loaded as every run context would load it, so a pack whose
+    // entry cannot load is refused here rather than written and refused by every later command.
+    if (added.length > 0) await loadExtensions({ ...loaded, path }, cwd);
   } finally {
     await rm(trial, { force: true });
   }
   await writeFile(path, text);
-  return { path, written, notWritten };
+  return { path, written, notWritten, unchanged };
 }

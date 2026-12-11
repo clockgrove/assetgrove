@@ -84,17 +84,18 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--provider <id> --limit-kind <kind> [--limit-usd <usd>] [--limit-period <period>] [--accept-unlimited]] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--provider <id> --limit-kind <kind> [--limit-usd <usd>] [--limit-period <period>] [--accept-unlimited]] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
 ```
 
-Proposes a change that only a person's confirmation writes. It covers the caps, one provider's `limit` and spend holds to acknowledge (`spend.acknowledgedHolds`). It also covers `keyGuard.acknowledgedBlobs`: Git blob ids of tracked files a person has checked hold no live key.
+Proposes a change only a person's confirmation writes: caps, a provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` (checked blob ids) and `extensions` packages.
 
+- `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--limit-kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` is written only with `acceptUnlimited`; otherwise the result lists it under `notWritten`.
-- An MCP client's form writes the values the person submits. Otherwise it exits 8 and saves the request for `assetgrove confirm <hex>`. Headless settings exit 8 and write nothing.
-- An unknown provider or hold id exits 2 before anything is asked.
-- A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten}`.
+- An MCP form writes what the person submits; otherwise it exits 8 and saves the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
+- An unknown provider, hold id or package (unresolved, or of an `api` core does not load) exits 2 before asking.
+- A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
 
 ### `extensions`
 
