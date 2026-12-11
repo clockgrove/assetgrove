@@ -1,0 +1,1614 @@
+{
+  "test": "walk-918-first",
+  "title": "Walk strip, #918 first attempt (frame guidance between beats)",
+  "ask": "a walk cycle strip of one game character facing the asked direction, frames in order: a real walk, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+  "checks": {
+    "frames": "the sheet slices into exactly 6 figures (`sliceSheet`, the import's slicer)",
+    "animation-qa": "animation QA of the 128 px strip (`animationQa`, walk template: beats contact, passing, contact, passing; edge halo among its checks)",
+    "edge-halo": "animation QA's edge-halo check alone",
+    "cut-out": "stage's cut-out decision on the strip's frames (#364), on perplexity/pplx-decider-v1.2",
+    "facing": "a choice decision on perplexity/pplx-decider-v1.2: the strip faces the asked direction; any other answer fails",
+    "leg-motion": "not a walk when the legs barely change: the largest change of the legs' silhouette (bottom 25% of the figure) between any two frames must be at least 0.25 (the bar)",
+    "passing-pose": "not a walk when no frame reaches a passing pose: a Boolean decision on perplexity/pplx-decider-v1.2 that some frame has the feet together, passing at 0.5"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "arms": {
+    "nb3-918": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "one transparent row of 6 frames, 8:1 (its widest ratio), 2K"
+    }
+  },
+  "extraCalls": [],
+  "candidates": [
+    {
+      "subject": "lamplighter-south#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0817635,
+        "ms": 110931,
+        "requestId": "gen_01M9J0ZJQWYS9HEC6EFNW30EHZ"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 7.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.564 against the bar 0.25",
+          "value": 0.5637333333333333
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.78",
+          "value": 0.7840122056352384
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-lamplighter-south-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-south#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.099966,
+        "ms": 105928,
+        "requestId": "gen_01M9J12TFPH3CE66XD5KXAFFF6"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 5.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked south, faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.610 against the bar 0.25",
+          "value": 0.6100660904931368
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.22",
+          "value": 0.21755319110212634
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-south-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-south#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0782685,
+        "ms": 109338,
+        "requestId": "gen_01M9J1641WNPF3P59J6H4MP403"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 3 \u2192 frame 4: silhouette change 0.4 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 11.8% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked south, faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.636 against the bar 0.25",
+          "value": 0.6360174102285092
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.47",
+          "value": 0.4673063592053397
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-south-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-north#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0855885,
+        "ms": 86649,
+        "requestId": "gen_01M9J19DHN56DKF00PXNSX51H3"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 6 \u2192 frame 1: silhouette change 0.43 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 9.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.670 against the bar 0.25",
+          "value": 0.6696569920844327
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.56",
+          "value": 0.5559911482396871
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-north-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-north#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0850935,
+        "ms": 118837,
+        "requestId": "gen_01M9J1C2JZ5HQ6FN0DNHXDY1NB"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 12.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.190 against the bar 0.25",
+          "value": 0.18993993993993996
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.51",
+          "value": 0.51151548803347
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-north-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-north#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0781035,
+        "ms": 84707,
+        "requestId": "gen_01M9J1FP9KSHMTZNDABVSTBRFF"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 11.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.477 against the bar 0.25",
+          "value": 0.4771949828962372
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.32",
+          "value": 0.3163853549956244
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-north-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0843465,
+        "ms": 90634,
+        "requestId": "gen_01M9J1JA99KZ894TDGZ1D0JV4M"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "edge-halo: frame 2: 172 of 760 soft edge pixels carry a colour more than 64 from every opaque colour within 3 px (22.6%, limit 22.0%); edge-halo: frame 3: 163 of 722 soft edge pixels carry a colour more than 64 from every opaque colour within 3 px (22.6%, limit 22.0%); edge-halo: frame 5: 184 of 742 soft edge pixels carry a colour more than 64 from every opaque colour within 3 px (24.8%, limit 22.0%); edge-halo: frame 6: 177 of 779 soft edge pixels carry a colour more than 64 from every opaque colour within 3 px (22.7%, limit 22.0%)"
+        },
+        "edge-halo": {
+          "passed": false,
+          "detail": "frame 2: 172 of 760 soft edge pixels carry a colour more than 64 from every opaque colour within 3 px (22.6%, limit 22.0%); frame 3: 163 of 722 soft edge pixels carry a colour more than 64 from every opaque colour within 3 px (22.6%, limit 22.0%); frame 5: 184 of 742 soft edge pixels carry a colour "
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.568 against the bar 0.25",
+          "value": 0.5683364254792826
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.64",
+          "value": 0.6352178008756786
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-east-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-east#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.107694,
+        "ms": 107443,
+        "requestId": "gen_01M9J1MYVMS2KJETJ5Q68XJ7VQ"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 7.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.28)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.527 against the bar 0.25",
+          "value": 0.5270964061608671
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.91",
+          "value": 0.9145884728285928
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-lamplighter-east-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0780315,
+        "ms": 86512,
+        "requestId": "gen_01M9J1R6X7QY2K9HPANQS2XFTK"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 7.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.567 against the bar 0.25",
+          "value": 0.5671812464265295
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.84",
+          "value": 0.8438961704353879
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-lamplighter-east-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.086904,
+        "ms": 86919,
+        "requestId": "gen_01M9J1TV6BD67GTKZABFJ1HC54"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 3 \u2192 frame 4: silhouette change 0.43 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 7.2% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked west, faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.623 against the bar 0.25",
+          "value": 0.6232609905397886
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.97",
+          "value": 0.9715505925133299
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-west-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.074004,
+        "ms": 56906,
+        "requestId": "gen_01M9J1X9EBB7Y097NRES8WEYJB"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 5.3% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.547 against the bar 0.25",
+          "value": 0.5473876063183475
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.21",
+          "value": 0.21177048631059722
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-lamplighter-west-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-lamplighter-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.081459,
+        "ms": 104871,
+        "requestId": "gen_01M9J1ZC038G8KQT4V0DZ1NCWM"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 11.3% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.639 against the bar 0.25",
+          "value": 0.6385474860335196
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.93",
+          "value": 0.9335289954054706
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-lamplighter-west-3.strip.png"
+    },
+    {
+      "subject": "courier-south#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.06258,
+        "ms": 80471,
+        "requestId": "gen_01M9J22HF7M87DWFT05H8H1VXF"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.6% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.403 against the bar 0.25",
+          "value": 0.40268456375838924
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.55",
+          "value": 0.5452391306055039
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-south-1.strip.png"
+    },
+    {
+      "subject": "courier-south#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.079995,
+        "ms": 94900,
+        "requestId": "gen_01M9J24TVC7E1T0J7WN5PZ54PJ"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 20.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.253 against the bar 0.25",
+          "value": 0.2529668956901936
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.59",
+          "value": 0.5894302135612606
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-south-2.strip.png"
+    },
+    {
+      "subject": "courier-south#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0763725,
+        "ms": 62589,
+        "requestId": "gen_01M9J27TE9G00GMVHTN2YZ6NZ9"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.6% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.458 against the bar 0.25",
+          "value": 0.4578616352201258
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.59",
+          "value": 0.590050668781249
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-south-3.strip.png"
+    },
+    {
+      "subject": "courier-north#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0856425,
+        "ms": 79504,
+        "requestId": "gen_01M9J29NT59F860H3RF2XN6F8B"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 19.3% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.349 against the bar 0.25",
+          "value": 0.349079754601227
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.57",
+          "value": 0.5708538145379738
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-north-1.strip.png"
+    },
+    {
+      "subject": "courier-north#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.086985,
+        "ms": 93192,
+        "requestId": "gen_01M9J2C1TT5DBX6VASJ7M65B1K"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 19.6% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.22)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.579 against the bar 0.25",
+          "value": 0.5788894997251237
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.52",
+          "value": 0.5230863332627431
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-north-2.strip.png"
+    },
+    {
+      "subject": "courier-north#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0882225,
+        "ms": 99248,
+        "requestId": "gen_01M9J2F0WJCTK6T90TEP78ABSZ"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 18.4% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.472 against the bar 0.25",
+          "value": 0.47233201581027673
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.48",
+          "value": 0.47925400405780394
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-courier-north-3.strip.png"
+    },
+    {
+      "subject": "courier-east#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.1023555,
+        "ms": 103524,
+        "requestId": "gen_01M9J2HTWSJ90W3SZ4HEMZK5MZ"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 13.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.632 against the bar 0.25",
+          "value": 0.6324705882352941
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.76",
+          "value": 0.7611441857701069
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-east-1.strip.png"
+    },
+    {
+      "subject": "courier-east#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0736755,
+        "ms": 42189,
+        "requestId": "gen_01M9J2N31CRHWS499NA708AKBN"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 13.8% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.623 against the bar 0.25",
+          "value": 0.6233225358630263
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.47",
+          "value": 0.4684130359821095
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-courier-east-2.strip.png"
+    },
+    {
+      "subject": "courier-east#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0938205,
+        "ms": 88299,
+        "requestId": "gen_01M9J2PBY2MC2YND6HEDX1KD0H"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 15.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.642 against the bar 0.25",
+          "value": 0.6417212347988774
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.77",
+          "value": 0.7746097757472423
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-east-3.strip.png"
+    },
+    {
+      "subject": "courier-west#1",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0954255,
+        "ms": 58164,
+        "requestId": "gen_01M9J2S43XEW0SAK2F7N3A80CS"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 13.5% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.644 against the bar 0.25",
+          "value": 0.6444987775061124
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.62",
+          "value": 0.6217894362805791
+        }
+      },
+      "passed": true,
+      "shown": "nb3-918-courier-west-1.strip.png"
+    },
+    {
+      "subject": "courier-west#2",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.108918,
+        "ms": 61102,
+        "requestId": "gen_01M9J2TG9NQ304T8Q2TGQSMZJS"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 10.9% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.670 against the bar 0.25",
+          "value": 0.6695319961795607
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.489256366971109
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-courier-west-2.strip.png"
+    },
+    {
+      "subject": "courier-west#3",
+      "arm": "nb3-918",
+      "file": "nb3-918-courier-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent",
+                  "aspectRatio": "8:1",
+                  "imageSize": "2K"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 3,
+        "costUsd": 0.0820305,
+        "ms": 44279,
+        "requestId": "gen_01M9J2WBTW2PHY5H89SZ5DVYM2"
+      },
+      "checks": {
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's soft edge carries the figure's own colours: at most 16.8% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.638 against the bar 0.25",
+          "value": 0.638472692121798
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.45",
+          "value": 0.4524600842277449
+        }
+      },
+      "passed": false,
+      "shown": "nb3-918-courier-west-3.strip.png"
+    }
+  ],
+  "headToHead": [],
+  "notes": [
+    "#918's first after-run, kept as evidence: its frame-by-frame guidance placed every frame partway between beats (at 6 frames the passing beats fall between frames), so no frame was asked to draw a passing pose. Superseded by `walk-918/`, which puts each beat on its nearest frame.",
+    "#918's after-run of test 2 (`walk/`): the same 24 subjects, references, route (one transparent row of 6 frames, 8:1, 2K) and checks. The request is the Gemini route's labelled `sheetLayout` as #918 ships it (facing stated, the view to take from the turnaround, the facing restated last, frame-by-frame beats), with #873's row and background lines. #873 sent the flat prompt with plain labels.",
+    "No head-to-head: #918 measures facing and animation QA against #873's committed Nano Banana 3 strips."
+  ]
+}

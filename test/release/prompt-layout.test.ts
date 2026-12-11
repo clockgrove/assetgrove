@@ -233,8 +233,9 @@ test("Gemini route: a faced sheet states its facing, the view to take and each f
   assert.equal(guide.length, 7);
   assert.equal(guide[1], "Frame 1: contact a.");
   assert.equal(guide[4], "Frame 4: contact b.");
-  assert.match(guide[2]!, /^Frame 2: from contact a toward passing a, about 67%/);
-  assert.match(guide[6]!, /^Frame 6: from passing b toward contact a, about 33%/);
+  assert.equal(guide[2], "Frame 2: between contact a and passing a.");
+  assert.equal(guide[3], "Frame 3: passing a.");
+  assert.equal(guide[6], "Frame 6: passing b.");
   assert.deepEqual(frameGuidance(walk, 1), []);
   const bible = { version: "1", palette: ["#000000"], references: [] } as unknown as StyleBible;
   const sub = { ...ref, role: "turnaround" };

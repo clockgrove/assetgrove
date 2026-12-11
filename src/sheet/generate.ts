@@ -193,28 +193,39 @@ const FACING_GLOSS: Record<string, string> = {
 };
 
 /**
- * The labelled layout's frame-by-frame guidance (#918): each frame's place in the family's beats,
- * so a model spreads one cycle over every frame instead of stepping a whole beat each frame (a beat
- * that falls between two frames is otherwise drawn in both). None without beats or for one frame.
+ * The labelled layout's frame-by-frame guidance (#918): each of the family's beats on its nearest
+ * frame, and each other frame named as the in-between of the beats around it, so a model spreads
+ * one cycle over every frame and draws every beat. None without beats or for one frame.
  */
 export function frameGuidance(template: MotionTemplate | undefined, count: number): string[] {
   const beats = [...(template?.beats ?? [])].sort((a, b) => a.at - b.at);
   if (beats.length === 0 || count < 2) return [];
   const loop = template?.loop === true;
   const name = (b: { name: string }) => b.name.replace(/[-_]+/g, " ");
+  // The frame each beat lands on; a beat whose frame an earlier beat took is left out.
+  const at = new Map<number, (typeof beats)[number]>();
+  for (const b of beats) {
+    const frame = loop ? Math.round(b.at * count) % count : Math.round(b.at * (count - 1));
+    if (!at.has(frame)) at.set(frame, b);
+  }
   const lines = [
     `Frame by frame, the ${count} frames make one cycle, each a small step on from the frame before:`,
   ];
   for (let i = 0; i < count; i++) {
-    const at = loop ? i / count : i / (count - 1);
-    const from = [...beats].reverse().find((b) => b.at <= at + 1e-6) ?? beats[0]!;
-    const k = beats.indexOf(from);
-    const next = beats[k + 1] ?? (loop ? { ...beats[0]!, at: beats[0]!.at + 1 } : undefined);
-    const share = next === undefined ? 0 : Math.round(((at - from.at) / (next.at - from.at)) * 100);
+    const beat = at.get(i);
+    if (beat !== undefined) {
+      lines.push(`Frame ${i + 1}: ${name(beat)}.`);
+      continue;
+    }
+    const before = [...at.keys()].filter((f) => f < i).sort((x, y) => y - x)[0];
+    const after = [...at.keys()].filter((f) => f > i).sort((x, y) => x - y)[0];
+    const from = at.get(before ?? Math.max(...at.keys()))!;
+    const to =
+      after !== undefined ? at.get(after) : loop ? at.get(Math.min(...at.keys())) : undefined;
     lines.push(
-      next === undefined || share <= 0
-        ? `Frame ${i + 1}: ${name(from)}.`
-        : `Frame ${i + 1}: from ${name(from)} toward ${name(next)}, about ${share}% of the way.`,
+      to === undefined
+        ? `Frame ${i + 1}: ${name(from)}, held.`
+        : `Frame ${i + 1}: between ${name(from)} and ${name(to)}.`,
     );
   }
   return lines;

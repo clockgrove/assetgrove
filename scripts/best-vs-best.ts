@@ -747,6 +747,9 @@ async function passingCheck(bench: Bench, c: Candidate, strip: Raster): Promise<
   return { passed: p >= 0.5, detail: `probability of a passing pose ${p.toFixed(2)}`, value: p };
 }
 
+/** The walk test being run (`walk`, `walk-918`): where its staged strips are written. */
+let walkTest = "walk";
+
 // Edge halo is one of animation QA's checks, so it counts through animation QA.
 const walkPassed = (checks: Record<string, Verdict>) =>
   Object.entries(checks).every(([id, v]) => id === "edge-halo" || v.passed);
@@ -776,7 +779,7 @@ async function walkQa(c: Candidate, bytes: Uint8Array) {
     return { ok: false as const, checks };
   }
   const shown = c.file.replace(/\.png$/, ".strip.png");
-  await writeFile(join(testDir("walk"), shown), encodePng(styled.strip));
+  await writeFile(join(testDir(walkTest), shown), encodePng(styled.strip));
   const frames = splitStrip(styled.strip, WALK_FRAME);
   const report = animationQa(
     {
@@ -1980,6 +1983,7 @@ const results = await loadResults(name!, test.results);
 const { title, ask, checks, judge: judgeModel, notes } = test.results();
 Object.assign(results, { title, ask, checks, judge: judgeModel, notes });
 styleResults = results;
+if (name!.startsWith("walk")) walkTest = name!;
 if (name === "style-918") styleDefaults = await committedStyleDefaults();
 if (step === "requests") {
   await recordRequest(bench, test, results);
