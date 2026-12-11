@@ -218,7 +218,7 @@ Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass 
 | `caps.dailyUsd`    | Everything recorded in the last 24 hours.                                                      | $10     |
 | `caps.workItemUsd` | One work item, named by `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies. | $5      |
 
-A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` may lower the other two caps, and its `spend.projectLimitUsd` caps the project's total ([target-profile.md](target-profile.md#spend)). Only a person raises a cap, here.
+A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps, a project total included ([target-profile.md](target-profile.md#spend)). Only a person raises a cap, here.
 
 Spend refusals exit 3:
 
@@ -227,7 +227,7 @@ Spend refusals exit 3:
 - `provider_limit_mismatch`: a `prepaid` limit whose `usd` the provider's balance exceeds (`spend check`).
 - `spend_hold`: a spend hold is not acknowledged.
 
-`assetgrove spend status` shows the ledger, the caps and the holds; with `--profile`, the profile's limits and its project's total too. `assetgrove spend check` reports each provider's limit and reading. It reads the balance of the gateway (`getCredits`), Tripo and Stability (credits × `usdPerCredit`); other providers' limits are declared only. A reading verifies only a `prepaid` limit with `usd`.
+`assetgrove spend status` shows the ledger, caps, holds and (`--profile`) project total. `assetgrove spend check` reports each provider's limit and reading. It reads the balance of the gateway (`getCredits`), Tripo and Stability (credits × `usdPerCredit`); other providers' limits are declared only. A reading verifies only a `prepaid` limit with `usd`.
 
 ### Reconcile
 
