@@ -203,6 +203,24 @@ export interface Route {
   unstatedOutput?: Partial<Record<OutputOption, string>>;
 }
 
+/**
+ * The most one image call on `route` can cost when its flow sends at most `references` images
+ * (#915): its `imagePricing` forecast at the plan's prompt allowance, its size and its quality;
+ * the route's estimate on a route without token prices.
+ */
+export function imageCallEstimateUsd(route: Route, references: number): number {
+  if (route.imagePricing === undefined) return route.estimatedCostUsd;
+  const quality = Object.values(route.providerOptions ?? {})
+    .map((o) => o?.["quality"])
+    .find((q): q is string => typeof q === "string");
+  return imagePricingForecastUsd(route.imagePricing, {
+    promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+    references: Math.min(references, route.imagePricing.maxReferences),
+    ...(route.size !== undefined && { size: route.size }),
+    ...(quality !== undefined && { quality }),
+  });
+}
+
 /** A model's token prices, and the most input tokens one image counts as. */
 export interface TokenPricing {
   inputUsdPerMillion: number;
@@ -1541,21 +1559,12 @@ export function resolveRoute(
       }),
     );
   }
-  if (route.imagePricing !== undefined) {
+  if (route.imagePricing !== undefined)
     // The plan's estimate is the worst case at the route's own size and quality (#915).
-    const quality = Object.values(route.providerOptions ?? {})
-      .map((o) => o?.["quality"])
-      .find((q): q is string => typeof q === "string");
     route.estimatedCostUsd = Math.max(
       route.estimatedCostUsd,
-      imagePricingForecastUsd(route.imagePricing, {
-        promptBytes: IMAGE_PLAN_PROMPT_BYTES,
-        references: route.imagePricing.maxReferences,
-        ...(route.size !== undefined && { size: route.size }),
-        ...(quality !== undefined && { quality }),
-      }),
+      imageCallEstimateUsd(route, route.imagePricing.maxReferences),
     );
-  }
   if (
     missingEstimate !== undefined &&
     provider.settings?.free !== true &&

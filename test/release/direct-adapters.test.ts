@@ -363,11 +363,12 @@ test("a choice decision through structured output answers one option with its pr
 });
 
 test("each direct route carries its own model's estimate, not another model's", () => {
-  // gpt-image-2 on the gateway is bounded at 0.25 (0.30 for a sheet); an edit on it is the same model.
-  assert.equal(OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd, 0.25);
-  assert.equal(OPENAI_DEFAULT_ROUTES["edit"]!.estimatedCostUsd, 0.25);
-  assert.equal(OPENAI_DEFAULT_ROUTES["lookdev"]!.estimatedCostUsd, 0.25);
-  assert.equal(OPENAI_DEFAULT_ROUTES["sheet"]!.estimatedCostUsd, 0.3);
+  // gpt-image-2 at high is bounded at its worst case (#915): 0.48576 at 1024x1024, 0.60576 for a
+  // 1536x1024 sheet; an edit on it is the same model at the still size.
+  assert.equal(OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd, 0.48576);
+  assert.equal(OPENAI_DEFAULT_ROUTES["edit"]!.estimatedCostUsd, 0.48576);
+  assert.equal(OPENAI_DEFAULT_ROUTES["lookdev"]!.estimatedCostUsd, 0.48576);
+  assert.equal(OPENAI_DEFAULT_ROUTES["sheet"]!.estimatedCostUsd, 0.60576);
   assert.equal(OPENAI_DEFAULT_ROUTES["identity"]!.estimatedCostUsd, 0.02);
   assert.equal(OPENAI_DEFAULT_ROUTES["compiler"]!.estimatedCostUsd, 0.02);
   assert.equal(ANTHROPIC_DEFAULT_ROUTES["identity-cast"]!.estimatedCostUsd, 0.1);
