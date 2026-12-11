@@ -187,7 +187,9 @@ export function derivedOutput(route: Route, call: CallNote, bytes: Uint8Array): 
  * The background a route asks through Gemini's `responseFormat` (`{ type: "image", background }`),
  * which #915's `requestedOutput` reads only from an images-API route's options.
  */
-export function responseFormatBackground(route: Pick<Route, "providerOptions">): string | undefined {
+export function responseFormatBackground(
+  route: Pick<Route, "providerOptions">,
+): string | undefined {
   for (const options of Object.values(route.providerOptions ?? {})) {
     const formats = options?.["responseFormat"];
     if (!Array.isArray(formats)) continue;
@@ -201,10 +203,7 @@ export function responseFormatBackground(route: Pick<Route, "providerOptions">):
  * `output` with the route's `responseFormat` background among the asked settings, compared again,
  * so `output-settings` and the judge's metadata cover the background a language-served route asks.
  */
-export function withAskedBackground(
-  route: Route,
-  output: CallNote["output"],
-): CallNote["output"] {
+export function withAskedBackground(route: Route, output: CallNote["output"]): CallNote["output"] {
   const background = responseFormatBackground(route);
   if (output === undefined || background === undefined || output.requested.background !== undefined)
     return output;

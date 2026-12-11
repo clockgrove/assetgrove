@@ -28,14 +28,14 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 - `contact.png`: one row per subject. Each candidate sits over a checkerboard, labelled with its model, its verdict (the failing checks are named) and its head-to-head result.
 - `spot-check.md`: at most 10 subjects, chosen where the checks and the head-to-head disagree, then where the head-to-head tied, each with its reason.
 
-| Test                        | Directory            | Subjects                                                      |
-| --------------------------- | -------------------- | ------------------------------------------------------------- |
+| Test                        | Directory            | Subjects                                                                                 |
+| --------------------------- | -------------------- | ---------------------------------------------------------------------------------------- |
 | 1 transparent sprite        | [`sprite/`](sprite/) | #867's 20 pixel-grid props and characters; delivered frames, `*.made.png` and `anchors/` |
-| 2 walk strip                | [`walk/`](walk/)     | 2 characters × 4 directions × 3 repeats                       |
-| 3 same character, new poses | [`poses/`](poses/)   | 12 poses and expressions of the lamplighter's lock            |
-| 4 style hold                | [`style/`](style/)   | #867's style-references subjects, anchors from both models    |
-| 5 targeted edit             | [`edit/`](edit/)     | 20 edits of test 1's default stills, each changing one detail |
-| 6 text in the image         | [`text/`](text/)     | 10 signs with exact wording, 2 candidates per sign per model  |
+| 2 walk strip                | [`walk/`](walk/)     | 2 characters × 4 directions × 3 repeats                                                  |
+| 3 same character, new poses | [`poses/`](poses/)   | 12 poses and expressions of the lamplighter's lock                                       |
+| 4 style hold                | [`style/`](style/)   | #867's style-references subjects, anchors from both models                               |
+| 5 targeted edit             | [`edit/`](edit/)     | 20 edits of test 1's default stills, each changing one detail                            |
+| 6 text in the image         | [`text/`](text/)     | 10 signs with exact wording, 2 candidates per sign per model                             |
 
 **Probe (test 1).** The gateway refuses a transparent background on `openai/gpt-image-2`: HTTP 400, "Transparent background is not supported for this model". So the default model's own transparency is not an arm. Nano Banana 3 honours `background: "transparent"`. Both calls are in `sprite/results.json` under `extraCalls`, beside #914's four style anchors' calls (`anchors/`, each with its `*.made.png`).
 
@@ -47,7 +47,7 @@ Per test and arm: passes (every check passed), head-to-head wins/losses/ties, co
 
 | Test (operation)   | Nano Banana 3                            | Default                                                                            | Checks                                                                                                     |
 | ------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 1 sprite (`still`) | 20/20, 16/2/2, $0.080, 83.2 s            | `openai/gpt-image-2` high 18/20, 2/16/2, $0.303, 156.5 s                           | output settings, art size, pixel grid, edge halo, drawn, cut-out ([table](sprite/table.md))                |
+| 1 sprite (`still`) | 18/20, 15/3/2, $0.096, 70.1 s            | `openai/gpt-image-2` high 18/20, 3/15/2, $0.303, 155.3 s                           | output settings, art size, pixel grid, edge halo, drawn, cut-out ([table](sprite/table.md))                |
 | 2 walk (`sheet`)   | 12/24, 22/1/1, $0.179, 64.3 s            | `openai/gpt-image-2` 4/24, 1/22/1, $0.228, 37.8 s                                  | frames, animation QA, edge halo, cut-out, facing, leg motion ≥ 0.25, passing pose ([table](walk/table.md)) |
 | 3 poses (`still`)  | 11/12, 8/3/1, $0.070, 63.3 s             | `openai/gpt-image-2` high 11/12, 3/8/1, $0.260, 98.3 s                             | output settings, identity, pose ([table](poses/table.md))                                                  |
 | 4 style (`still`)  | 8 anchors: 20/20, 1/36/3, $0.062, 49.2 s | 4 anchors: 20/20, 18/1/1, $0.068, 42.8 s; 8 anchors: 20/20, 18/0/2, $0.099, 40.9 s | style score ≥ 0.7 ([table](style/table.md))                                                                |
@@ -56,7 +56,7 @@ Per test and arm: passes (every check passed), head-to-head wins/losses/ties, co
 
 What the counts say:
 
-- **1.** Both arms go through the shipped `still` generator with #913's pixel-art sizing (48 px art in a 96 px frame). Both get the same four pixel-art style anchors, two drawn by each model (`sprite/anchors/`). The art size is a check in the pass. Every candidate's output matched what was asked. The default reported `high` every time. Nano Banana 3 passes 20/20. The default fails 2: the campfire came back as 736×884 px art with no art-pixel grid, which fails the art size, the pixel grid and the drawn check; and the blue potion bottle is a matte fault. The judge, shown both at the same art resolution, prefers Nano Banana 3 in 16 of 20 subjects.
+- **1.** Both arms go through the shipped `still` generator with #913's pixel-art sizing (48 px art in a 96 px frame). Both get the same four pixel-art style anchors, two drawn by each model (`sprite/anchors/`). The art size is a check in the pass. Every candidate's output matched what was asked. The default reported `high` every time. Each arm passes 18/20. Nano Banana 3 fails 2, both drawing faults: the small green shrub (96×96 px) and the brass key (91×96 px) came back with no square art-pixel grid, which fails the art size, the pixel grid and the drawn check. The default fails 2: the campfire came back as 736×884 px art with no art-pixel grid, which fails the art size, the pixel grid and the drawn check; and the blue potion bottle is a matte fault. The judge, shown both at the same art resolution, prefers Nano Banana 3 in 15 of 20 subjects. A frame Nano Banana 3 made transparent has no matte background, so its edge halo is measured by its soft edge; all 20 pass. In review, 13 test 1 candidates (12 of Nano Banana 3, the default's round clay pot) were found to be files of a different generation than their records, and were regenerated; each candidate now records its files' sha256 and the check step refuses a file that does not match.
 - **2.** Nano Banana 3 draws a walk in half its strips; the default rarely does. The default fails mostly as not a walk: of its 23 sheets that sliced into 6 frames, 16 never reach a passing pose and 6 barely move their legs. Nano Banana 3's 12 failures are animation QA's silhouette check (5), facing the wrong way (4), and not a walk (2 never reach a passing pose, 2 barely move their legs; some strips fail more than one). The judge prefers Nano Banana 3's strips in 22 of 24 subjects. Animation QA was re-checked on 2026-12-11 with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure) instead of the lowest foot: no strip fails footprint drift now, and animation QA passes went from 11/24 to 19/24 for Nano Banana 3 and from 20/23 to 22/23 for the default. Before it, overall passes were 4/24 and 3/24. The strips and the paid decisions are unchanged.
 - **3.** With the default at `high`, each model missed one pose: Nano Banana 3 pose 7 and the default pose 4. Every output matched what was asked. The judge prefers Nano Banana 3 more clearly than in #873 at `low`: 8 wins, 3 losses and 1 tie, against 6, 4 and 2.
 - **4.** Every candidate passes the style score at 0.7, so the check does not separate the arms. The head-to-head prefers the default with either anchor count. With anchors half from each model, neither model is favoured by its own anchors.
@@ -67,7 +67,7 @@ What the counts say:
 
 #864's rule: switch only where Nano Banana 3 passes at least as often; cost breaks a tie. From the automated scores alone, as a recommendation:
 
-- **`still`, transparent sprites (1):** switch. 20/20 against 18/20, and cheaper per pass ($0.080 against $0.303).
+- **`still`, transparent sprites (1):** a tie at 18/20, so cost decides: switch, at $0.096 against $0.303 per pass.
 - **`sheet`, walk (2):** switch. 12/24 against 4/24, and cheaper per pass ($0.179 against $0.228).
 - **`still`, new poses (3):** a tie at 11/12, so cost decides: switch, at $0.070 against $0.260 per pass.
 - **`still`, style hold (4):** a tie at 20/20, so cost decides, and Nano Banana 3 is cheaper per pass ($0.062 against $0.068). The head-to-head disagrees (1 win, 36 losses).

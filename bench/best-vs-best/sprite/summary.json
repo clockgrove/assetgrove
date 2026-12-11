@@ -8,31 +8,31 @@
       "model": "google/gemini-nano-banana-3",
       "settings": "the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame",
       "candidates": 20,
-      "passes": 20,
-      "passRate": 1,
+      "passes": 18,
+      "passRate": 0.9,
       "checks": {
         "output-settings": 20,
-        "art-size": 20,
-        "pixel-grid": 20,
+        "art-size": 18,
+        "pixel-grid": 18,
         "edge-halo": 20,
-        "drawn": 20,
-        "cut-out": 20
+        "drawn": 18,
+        "cut-out": 18
       },
       "reportedQuality": {
         "none": 20
       },
       "faults": {
-        "drawing": 0,
+        "drawing": 2,
         "matte": 0
       },
       "headToHead": {
-        "wins": 16,
-        "losses": 2,
+        "wins": 15,
+        "losses": 3,
         "ties": 2
       },
-      "totalCostUsd": 1.5945547199999999,
-      "costPerPassUsd": 0.079727736,
-      "meanCallSeconds": 83.16885
+      "totalCostUsd": 1.73536568,
+      "costPerPassUsd": 0.09640920444444444,
+      "meanCallSeconds": 70.111
     },
     {
       "arm": "default",
@@ -57,13 +57,13 @@
         "matte": 1
       },
       "headToHead": {
-        "wins": 2,
-        "losses": 16,
+        "wins": 3,
+        "losses": 15,
         "ties": 2
       },
-      "totalCostUsd": 5.448194100000001,
-      "costPerPassUsd": 0.30267745000000007,
-      "meanCallSeconds": 156.4839
+      "totalCostUsd": 5.450906100000001,
+      "costPerPassUsd": 0.3028281166666667,
+      "meanCallSeconds": 155.2894
     }
   ]
 }

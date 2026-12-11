@@ -2122,7 +2122,8 @@ async function check(bench: Bench, test: Test, results: Results): Promise<void> 
         const bytes = new Uint8Array(await readFile(join(testDir(results.test), c.file)));
         // A file a later run overwrote is not the generation its record describes: stop, never judge it.
         if (c.sha256) {
-          const made = c.made && new Uint8Array(await readFile(join(testDir(results.test), c.made)));
+          const made =
+            c.made && new Uint8Array(await readFile(join(testDir(results.test), c.made)));
           if (sha256(bytes) !== c.sha256.file || (made && sha256(made) !== c.sha256.made))
             throw new Error(`${c.file}: the file is not the one its record was made with`);
         }
