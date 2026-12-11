@@ -32,7 +32,7 @@ import {
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
-import { loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
+import { frameGrid, loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng } from "./image/raster.ts";
 import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
@@ -403,6 +403,8 @@ interface Prepared {
     frameCount: number;
     colorRule: "full" | "palette";
     palette: string[];
+    /** Under pixel rendering, the spec's asked art height in art pixels (#913). */
+    artHeight?: number;
   };
   references: LoadedReference[];
   identity?: PlanIdentity;
@@ -522,6 +524,8 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     height: spec.frames?.height ?? profile.frames.height,
   };
   const frameCount = strip ? (spec.frames?.count ?? 1) : 1;
+  // The asked art height, checked against the frame as stage checks it (#913).
+  const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
   // Plan and apply make images: a model or audio kind is not planned, whatever its frames.
   const media = mediaOf(spec.kind, kinds);
   if ((AUDIO_KINDS as readonly string[]).includes(spec.kind))
@@ -716,7 +720,13 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     runOptions,
     template: { path: templatePath, sha256: templateHash, version: templateVersion },
     templateBody,
-    postprocess: { frame, frameCount, colorRule, palette: effectivePalette },
+    postprocess: {
+      frame,
+      frameCount,
+      colorRule,
+      palette: effectivePalette,
+      ...(artHeight !== undefined && { artHeight }),
+    },
     references: loaded.references,
     ...(loaded.identity && { identity: loaded.identity }),
     ...(identityCheck && { identityCheck }),
@@ -1672,7 +1682,12 @@ export async function applyPlan(
         },
         style,
         // Pixel rendering (#823): regrid each frame; pixel-grid and pixel-fit judge it, as stage.
-        ...(pixelRendering(prepared.profile.style) && { pixel: {} }),
+        ...(pixelRendering(prepared.profile.style) && {
+          pixel:
+            prepared.postprocess.artHeight === undefined
+              ? {}
+              : { artHeight: prepared.postprocess.artHeight },
+        }),
       });
       if (!styled) {
         run.filtered++;
@@ -1798,6 +1813,7 @@ export async function applyPlan(
         digitalSourceType,
         steps: [
           ...(styled.gridStep ? [styled.gridStep] : []),
+          ...(styled.fitStep ? [styled.fitStep] : []),
           metadataStep(digitalSourceType, [pixelHash(decodeImage(bytes))]),
         ],
         generator: prepared.spec.kind,

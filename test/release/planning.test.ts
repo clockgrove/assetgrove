@@ -1446,3 +1446,20 @@ test("apply under pixel rendering regrids each planned frame and records the pix
   const check = candidate.reasons.find((r) => r.check === "pixel-grid");
   assert.equal(check?.passed, true, JSON.stringify(candidate.reasons));
 });
+
+test("apply fits each planned frame to the spec's asked art height, as stage does (#913)", async () => {
+  const f = await fixture();
+  const { plan } = await create(f, {
+    spec: { ...spec, frames: { width: 32, height: 32, artHeight: 12 } },
+    profile: syntheticProfile({ style: { rendering: "pixel" } }),
+  });
+  const provider = scripted({ image: unevenUpscale(pixelSprite(24, 3), 21.33) });
+  const { run } = await applyPlan(plan, { provider, outDir: join(f.root, "runs") });
+  const candidate = run.candidates[0]!;
+  assert.deepEqual(
+    candidate.provenance.steps!.slice(0, 2).map((s) => s.op),
+    ["regrid", "fit-art"],
+  );
+  const fit = candidate.reasons.find((r) => r.check === "pixel-fit");
+  assert.equal(fit?.passed, true, JSON.stringify(candidate.reasons));
+});

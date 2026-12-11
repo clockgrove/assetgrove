@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
+import { artHeightBand } from "../../src/image/pixel-grid.ts";
 import { createRaster, setPixel } from "../../src/image/raster.ts";
 import { pixelFitReason, pixelGridReason, styleFrames } from "../../src/postprocess.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -171,5 +172,192 @@ test("pixel art at the frame's size or under is placed whole at scale 1; one pix
     // Never shrunk: art that fits keeps every art pixel; larger art fills the frame, cropped.
     const placed = Math.min(side, frame.width);
     assert.deepEqual([styled.bounds.width, styled.bounds.height], [placed, placed], `${side}`);
+  }
+});
+
+/** {@link squareArt} drawn as 3x3 blocks of image pixels on a plain background: a grid regrid recovers. */
+function griddedArt(side: number) {
+  return padded(unevenUpscale(squareArt(side, 0), 3, 0, 0), 6, 6);
+}
+
+/** A cut-out square of art `side` art pixels, one image pixel each, in random colours. */
+function squareArt(side: number, pad = 4) {
+  const art = createRaster(side + 2 * pad, side + 2 * pad);
+  let seed = side;
+  const next = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed >>> 24;
+  };
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) setPixel(art, x + pad, y + pad, [next(), next(), next(), 255]);
+  return art;
+}
+
+test("stage fits art drawn finer than the asked art height onto the asked grid, recorded as fit-art (#913)", async () => {
+  const w = await syntheticWorld();
+  const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
+  approveProfile(profile, { targetDir: w.targetDir });
+  const { run } = await stage({
+    spec: {
+      kind: "still",
+      assetId: "den",
+      animationFamily: "idle",
+      frames: { width: 64, height: 64, artHeight: 24 },
+    },
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.bibleDir,
+    profile,
+    routes: defaultRoutes,
+    provider: scriptedProvider({ drawFrame: () => unevenUpscale(pixelSprite(60, 3), 12) }),
+    providerName: "scripted",
+    generators: imageGenerators,
+    runsDir: w.runsDir,
+    candidates: 1,
+  });
+  const candidate = run.candidates[0]!;
+  const steps = candidate.provenance.steps ?? [];
+  assert.deepEqual(
+    steps.slice(0, 3).map((s) => s.op),
+    ["regrid", "fit-art", "apply-style"],
+  );
+  assert.equal(steps[1]!.report?.["height"], 24);
+  for (const check of ["pixel-grid", "pixel-fit"]) {
+    const reason = candidate.reasons.find((r) => r.check === check);
+    assert.equal(reason?.passed, true, JSON.stringify(reason));
+  }
+  assert.equal((candidate.fields["bounds"] as { height: number }).height, 24);
+});
+
+test("the asked art height's band holds whole heights within a sixth, rounded inward (#913)", () => {
+  assert.deepEqual(artHeightBand(24), [20, 28]);
+  assert.deepEqual(artHeightBand(48), [40, 56]);
+  // One sixth of 16 is 2.67: 13 and 19 are more than a sixth off.
+  assert.deepEqual(artHeightBand(16), [14, 18]);
+  assert.deepEqual(artHeightBand(10), [9, 11]);
+  assert.deepEqual(artHeightBand(64), [54, 74]);
+  for (const asked of [1, 5, 10, 16, 20, 32, 64, 97]) {
+    const [low, high] = artHeightBand(asked);
+    assert.ok(asked - low <= asked / 6 && high - asked <= asked / 6, `${asked}`);
+    assert.ok(asked - (low - 1) > asked / 6 && high + 1 - asked > asked / 6, `${asked}`);
+  }
+});
+
+test("the asked art height's band is a sixth either side: art inside it is kept, finer is resampled, coarser fails pixel-fit naming both sizes (#913)", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  const frame = { width: 48, height: 48 };
+  const anchor = { x: 24, y: 47 };
+  for (const [side, placed, passed] of [
+    [19, 19, false],
+    [20, 20, true],
+    [28, 28, true],
+    [29, 24, true],
+  ] as const) {
+    const styled = styleFrames([griddedArt(side)], {
+      frame,
+      anchor,
+      style,
+      pixel: { artHeight: 24 },
+    })!;
+    assert.deepEqual(styled.grid!.asked, { height: 24, band: [20, 28] }, `${side}`);
+    assert.equal(styled.bounds.height, placed, `${side}`);
+    assert.equal(styled.fitStep!.report?.["factor"], side > 28 ? 0.828 : null, `${side}`);
+    assert.equal(pixelGridReason(styled.grid!).passed, true, `${side}`);
+    const fit = pixelFitReason(styled.grid!);
+    assert.equal(fit.passed, passed, `${side}: ${fit.reason}`);
+    if (!passed)
+      assert.ok(fit.reason.includes(`${side}x${side} px`) && fit.reason.includes("24 px"));
+  }
+});
+
+test("a strip's frames share one fit factor, from the tallest, and art still in 2x2 blocks is recovered before it is measured (#913)", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  const frame = { width: 48, height: 48 };
+  const strip = styleFrames([griddedArt(40), griddedArt(36)], {
+    frame,
+    anchor: { x: 24, y: 47 },
+    style,
+    pixel: { artHeight: 24 },
+  })!;
+  assert.equal(strip.fitStep!.report?.["factor"], 0.6);
+  assert.deepEqual(
+    strip.grid!.frames.map((f) => f.art?.height),
+    [24, 22],
+  );
+  assert.equal(pixelFitReason(strip.grid!).passed, true);
+  // 16 art pixels drawn as 2x2 blocks: 32 px tall as regrid left it, 16 once recovered, too coarse.
+  const blocks = unevenUpscale(squareArt(16, 0), 2, 0, 0);
+  const coarse = styleFrames([padded(blocks, 4, 4)], {
+    frame,
+    anchor: { x: 24, y: 47 },
+    style,
+    pixel: { recover: true, artHeight: 24 },
+  })!;
+  assert.equal(coarse.grid!.frames[0]!.art?.height, 16);
+  assert.equal(pixelFitReason(coarse.grid!).passed, false);
+});
+
+test("art with no recovered grid is never resampled to the asked art height: pixel-fit refuses it when too tall (#913)", () => {
+  const style = resolveStyle({ rendering: "pixel" });
+  // A painted subject (not pixel art) and art already one image pixel per art pixel: no grid found.
+  for (const [raster, frame] of [
+    [paintedDisc(512), { width: 64, height: 64 }],
+    [squareArt(29), { width: 48, height: 48 }],
+  ] as const) {
+    const styled = styleFrames([raster], {
+      frame,
+      anchor: { x: frame.width / 2, y: frame.height - 1 },
+      style,
+      pixel: { artHeight: 24 },
+    })!;
+    assert.equal(styled.fitStep!.report?.["factor"], null);
+    const [fitted] = styled.fitStep!.report!["perInput"] as Array<{ ungridded?: true }>;
+    assert.equal(fitted!.ungridded, true);
+    assert.equal(styled.grid!.frames[0]!.recovered, false);
+    assert.ok(styled.grid!.frames[0]!.art!.height > 28);
+    const fit = pixelFitReason(styled.grid!);
+    assert.equal(fit.passed, false, fit.reason);
+    assert.ok(fit.reason.includes("no art-pixel grid was recovered"), fit.reason);
+  }
+});
+
+test("a still drawn coarser than asked is redrawn finer, at most twice, then refused by pixel-fit naming both sizes (#913)", async () => {
+  const w = await syntheticWorld();
+  const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
+  approveProfile(profile, { targetDir: w.targetDir });
+  for (const [fineFrom, calls, passed] of [
+    [1, 2, true],
+    [9, 3, false],
+  ] as const) {
+    let call = 0;
+    // Coarse art (about 16 art pixels tall for the asked 24) until call `fineFrom`, then finer.
+    const drawFrame = () =>
+      call++ < fineFrom
+        ? unevenUpscale(pixelSprite(20, 3), 12)
+        : unevenUpscale(pixelSprite(60, 3), 12);
+    const { run } = await stage({
+      spec: {
+        kind: "still",
+        assetId: `den${calls}`,
+        subject: "den",
+        animationFamily: "idle",
+        frames: { width: 64, height: 64, artHeight: 24 },
+      },
+      specDir: w.dir,
+      bible: w.bible,
+      bibleDir: w.bibleDir,
+      profile,
+      routes: defaultRoutes,
+      provider: scriptedProvider({ drawFrame }),
+      providerName: "scripted",
+      generators: imageGenerators,
+      runsDir: w.runsDir,
+      candidates: 1,
+    });
+    assert.equal(call, calls);
+    const reasons = run.candidates[0]?.reasons ?? run.rejections?.[0]?.reasons ?? [];
+    const fit = reasons.find((r) => r.check === "pixel-fit")!;
+    assert.equal(fit.passed, passed, fit.reason);
+    if (!passed) assert.ok(fit.reason.includes("24 px"), fit.reason);
   }
 });

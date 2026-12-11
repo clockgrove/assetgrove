@@ -1,0 +1,2519 @@
+{
+  "issue": 913,
+  "asked": {
+    "artHeight": 48,
+    "band": [40, 56],
+    "frame": {
+      "width": 96,
+      "height": 96
+    }
+  },
+  "prompts": {
+    "gpt-image-2": "Game sprite for the style bible version pixel-size-913.\nSubject: a round clay pot.\nA still sprite.\nDetailed pixel art on a fine grid: the subject itself measures about 96 art pixels from its top to its bottom, whatever its width (a wide subject is wider than 96 art pixels, never shorter), and fills most of the image's height.\nEvery art pixel is one crisp square block of image pixels, all the same size; no smoothing, blur or anti-aliasing.\nReference images, in order: subject reference, perspective sample, palette swatch. Match the subject's identity to the subject references and the camera angle to the perspective sample.\nPalette, use only these colours: #000000, #1a1c2c, #3b3b4f, #5d5d70, #8b8b9c, #c2c2d1, #f4f4f4, #ffffff, #5a2d1a, #8a4b2a, #b8743c, #e0a96d, #f2d5a0, #6b1e1e, #b22b2b, #e84a3a, #f08a3c, #f7c64a, #fff17a, #2e5a1e, #4c8a2e, #7cc24a, #b8e070, #1e3a5a, #2e6ab0, #4aa0e0, #8ad0f0, #4a2e6a, #8a4ab0, #d07ad0, #a0705a, #705040.\nStyle note: pixel art game sprite with a limited palette and a dark outline",
+    "nano-banana-3": "Look and style of the image:\nPalette, use only these colours: #000000, #1a1c2c, #3b3b4f, #5d5d70, #8b8b9c, #c2c2d1, #f4f4f4, #ffffff, #5a2d1a, #8a4b2a, #b8743c, #e0a96d, #f2d5a0, #6b1e1e, #b22b2b, #e84a3a, #f08a3c, #f7c64a, #fff17a, #2e5a1e, #4c8a2e, #7cc24a, #b8e070, #1e3a5a, #2e6ab0, #4aa0e0, #8ad0f0, #4a2e6a, #8a4ab0, #d07ad0, #a0705a, #705040.\nStyle note: pixel art game sprite with a limited palette and a dark outline\nSubject reference (subject reference): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.\nPerspective sample: match only its camera angle (flat side view, the subject seen straight on), nothing else.\nPalette swatch: use only these colours.\nSubject: a round clay pot.\nDraw a single still image of the subject.\nOne whole subject, uncropped and centred, on a plain background.\nDetailed pixel art on a fine grid: the subject itself measures about 96 art pixels from its top to its bottom, whatever its width (a wide subject is wider than 96 art pixels, never shorter), and fills most of the image's height.\nEvery art pixel is one crisp square block of image pixels, all the same size; no smoothing, blur or anti-aliasing."
+  },
+  "results": [
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a round clay pot",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-round-clay-pot.png",
+      "artSize": {
+        "width": 41,
+        "height": 46
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (41x46 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 41,
+              "height": 46
+            },
+            "to": {
+              "width": 41,
+              "height": 46
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012787,
+          "requestId": "gen_01M9HMPVZBHRZTAKZ4X3A1DRKM"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HMSHKQVRMJ9V83VY70HZXC"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0060785,
+          "requestId": "gen_01M9HMSGY17WYX9XQMRS7AAGSS"
+        }
+      ],
+      "costUsd": 0.01889228,
+      "stillCostUsd": 0.012787,
+      "ms": 99158
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a wooden barrel",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-wooden-barrel.png",
+      "artSize": {
+        "width": 44,
+        "height": 53
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (44x53 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 44,
+              "height": 53
+            },
+            "to": {
+              "width": 44,
+              "height": 53
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HMQ5Y4PXJHXEZDVAF8KMZY"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9HMSHSBZZAW1BY3J56WKCS6"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.007371,
+          "requestId": "gen_01M9HMSH1MSEJA721CT9E189WE"
+        }
+      ],
+      "costUsd": 0.0201798,
+      "stillCostUsd": 0.012782,
+      "ms": 100300
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a red mushroom",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-red-mushroom.png",
+      "artSize": {
+        "width": 44,
+        "height": 46
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (44x46 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 44,
+              "height": 46
+            },
+            "to": {
+              "width": 44,
+              "height": 46
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HMQVQV6B8VQP2ZA8YFBYYV"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021882,
+          "requestId": "gen_01M9HMTKYJR1WESAC99BX5VXPD"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9HMYZPMQS72M8K07ER47PHS"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.01677,
+          "requestId": "gen_01M9HMYZK5K12G23SW4X6T2V60"
+        }
+      ],
+      "costUsd": 0.0514608,
+      "stillCostUsd": 0.034664,
+      "ms": 300227
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a small green shrub",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-small-green-shrub.png",
+      "artSize": {
+        "width": 43,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (43x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.814,
+        "perInput": [
+          {
+            "from": {
+              "width": 53,
+              "height": 59
+            },
+            "to": {
+              "width": 43,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012787,
+          "requestId": "gen_01M9HMRVKQRQBCB2B7NTGR01VD"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021887,
+          "requestId": "gen_01M9HMWB133CECPH7KETC4X3T7"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9HN0QB4BB418W1559BD29N2"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0092315,
+          "requestId": "gen_01M9HN0PX6EGHZ02Q43M39ERNW"
+        }
+      ],
+      "costUsd": 0.04393232,
+      "stillCostUsd": 0.034673999999999996,
+      "ms": 339483
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a stone lantern",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-stone-lantern.png",
+      "artSize": {
+        "width": 23,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (23x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.814,
+        "perInput": [
+          {
+            "from": {
+              "width": 62,
+              "height": 121
+            },
+            "regrid": {
+              "size": {
+                "width": 2,
+                "height": 2
+              },
+              "offset": {
+                "x": 1,
+                "y": 0
+              },
+              "cells": {
+                "columns": 28,
+                "rows": 59
+              }
+            },
+            "to": {
+              "width": 23,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HMQGE6RZDW2B71CZQPRJYR"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HMSHRA923JNDCGCSM3ZM38"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.012927,
+          "requestId": "gen_01M9HMSH2ZFPBV3167JAHTBRAN"
+        }
+      ],
+      "costUsd": 0.02573576,
+      "stillCostUsd": 0.012782,
+      "ms": 112190
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a treasure chest",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-treasure-chest.png",
+      "artSize": {
+        "width": 56,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (56x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.842,
+        "perInput": [
+          {
+            "from": {
+              "width": 67,
+              "height": 57
+            },
+            "to": {
+              "width": 56,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HMRH71YBWDDVCV00QYWEGG"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021882,
+          "requestId": "gen_01M9HMVVN4WVER8X1WFH69YYV8"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HN0Q97RCWKESBNDXDJ909Z"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.019923,
+          "requestId": "gen_01M9HN0PWSH48F1506X0Q4DNZ0"
+        }
+      ],
+      "costUsd": 0.05461376,
+      "stillCostUsd": 0.034664,
+      "ms": 362020
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a blue potion bottle",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-blue-potion-bottle.png",
+      "artSize": {
+        "width": 28,
+        "height": 41
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (28x41 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 28,
+              "height": 41
+            },
+            "to": {
+              "width": 28,
+              "height": 41
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012787,
+          "requestId": "gen_01M9HMR6BE2182E1RHRB2J6NEX"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9HMV4E7W1KK1S48D9XJFB24"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0074405,
+          "requestId": "gen_01M9HMV4AY6E7AYWVPCP78XANQ"
+        }
+      ],
+      "costUsd": 0.02025432,
+      "stillCostUsd": 0.012787,
+      "ms": 152789
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a wooden signpost",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-wooden-signpost.png",
+      "artSize": {
+        "width": 40,
+        "height": 44
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (40x44 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 40,
+              "height": 44
+            },
+            "to": {
+              "width": 40,
+              "height": 44
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012787,
+          "requestId": "gen_01M9HMS60Q33N8BQ6YSSF53F92"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002674,
+          "requestId": "gen_01M9HMWS4Y59909ZB6CSD93D5B"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0130745,
+          "requestId": "gen_01M9HMWRZNF5J42FJ8W8YQ4B6H"
+        }
+      ],
+      "costUsd": 0.02588824,
+      "stillCostUsd": 0.012787,
+      "ms": 217081
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a yellow chick",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-yellow-chick.png",
+      "artSize": {
+        "width": 34,
+        "height": 45
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (34x45 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 69,
+              "height": 90
+            },
+            "regrid": {
+              "size": {
+                "width": 2,
+                "height": 2
+              },
+              "offset": {
+                "x": 1,
+                "y": 0
+              },
+              "cells": {
+                "columns": 34,
+                "rows": 45
+              }
+            },
+            "to": {
+              "width": 34,
+              "height": 45
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HMXTG39W08N6QTW9P5MXV8"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.014592,
+          "requestId": "gen_01M9HN2JZNFRS1G1CPG0D5M226"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HN5S6F7FRMR6HJR2YC241V"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.009201,
+          "requestId": "gen_01M9HN5RK9Y193XTBB7VTX97FM"
+        }
+      ],
+      "costUsd": 0.036601760000000004,
+      "stillCostUsd": 0.027374000000000002,
+      "ms": 403969
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a grey cat sitting",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-grey-cat-sitting.png",
+      "artSize": {
+        "width": 43,
+        "height": 56
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (43x56 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 43,
+              "height": 56
+            },
+            "to": {
+              "width": 43,
+              "height": 56
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012787,
+          "requestId": "gen_01M9HMY5VG47MGTRTFMNF9M7N4"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021887,
+          "requestId": "gen_01M9HN2X070S54JJ66TAAKFCTG"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HN5S87K36SZ4S8RC99E8KT"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0180215,
+          "requestId": "gen_01M9HN5RNSMHQVZ1R86EC5T9VM"
+        }
+      ],
+      "costUsd": 0.052722279999999996,
+      "stillCostUsd": 0.034673999999999996,
+      "ms": 425328
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a garden gnome hat on a post",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-garden-gnome-hat-on-a-post.png",
+      "artSize": {
+        "width": 21,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (21x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 21,
+              "height": 48
+            },
+            "to": {
+              "width": 21,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012807,
+          "requestId": "gen_01M9HMYJMHNXRQDJQ5YJ4HQ1EZ"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002684,
+          "requestId": "gen_01M9HN3BSTW53B5HXKN063W94D"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.005186,
+          "requestId": "gen_01M9HN3BNCGVQFG38KQ3ZJ5JDK"
+        }
+      ],
+      "costUsd": 0.018019840000000002,
+      "stillCostUsd": 0.012807,
+      "ms": 306835
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a leafy tree",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-leafy-tree.png",
+      "artSize": {
+        "width": 44,
+        "height": 46
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (44x46 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 91,
+              "height": 92
+            },
+            "regrid": {
+              "size": {
+                "width": 2,
+                "height": 2
+              },
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "cells": {
+                "columns": 44,
+                "rows": 46
+              }
+            },
+            "to": {
+              "width": 44,
+              "height": 46
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HN0BPQFPMQ6BTH1C3GYJR2"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9HN4BEMAM079J5H8DRD3WQK"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.00714,
+          "requestId": "gen_01M9HN4B7VHNX3TKBMWN47GKKK"
+        }
+      ],
+      "costUsd": 0.0199488,
+      "stillCostUsd": 0.012782,
+      "ms": 301280
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a brass key",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-brass-key.png",
+      "artSize": {
+        "width": 18,
+        "height": 47
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (18x47 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 18,
+              "height": 47
+            },
+            "to": {
+              "width": 18,
+              "height": 47
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HN2802V4XBV3XSCXFZ9NC4"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HN5S8H0DE0BEP0Z1TP9MVK"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.007803,
+          "requestId": "gen_01M9HN5RJMEDGY0QMYTMCHHTQY"
+        }
+      ],
+      "costUsd": 0.02061176,
+      "stillCostUsd": 0.012782,
+      "ms": 283961
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a loaf of bread",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-loaf-of-bread.png",
+      "artSize": {
+        "width": 42,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (42x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.787,
+        "perInput": [
+          {
+            "from": {
+              "width": 54,
+              "height": 61
+            },
+            "to": {
+              "width": 42,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012787,
+          "requestId": "gen_01M9HN3ZM54EFHAAEKENA0H1S9"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021887,
+          "requestId": "gen_01M9HN7KS13E9XRAQNHKMYR6G0"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HNBC86XQW3QDDTYGAGJMVF"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0082265,
+          "requestId": "gen_01M9HNBC15EYADZ0BXV4VY86E4"
+        }
+      ],
+      "costUsd": 0.04292727999999999,
+      "stillCostUsd": 0.034673999999999996,
+      "ms": 382311
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a watering can",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-watering-can.png",
+      "artSize": {
+        "width": 54,
+        "height": 41
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (54x41 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 54,
+              "height": 41
+            },
+            "to": {
+              "width": 54,
+              "height": 41
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HN520FS300ARZVAABQ51M5"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HN8DPZHQBAKHAF4C5Y7DB9"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.004506,
+          "requestId": "gen_01M9HN8DGZCT116A8SBBZREASE"
+        }
+      ],
+      "costUsd": 0.017314780000000002,
+      "stillCostUsd": 0.012782,
+      "ms": 241232
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a campfire",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-campfire.png",
+      "artSize": {
+        "width": 44,
+        "height": 52
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (44x52 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 44,
+              "height": 52
+            },
+            "to": {
+              "width": 44,
+              "height": 52
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HN5CEHJTK37DQK4AQEJD2F"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021882,
+          "requestId": "gen_01M9HN99J6791YCXEAQQKZ4QAK"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HND8V5X9B9A2GGZ20FBPG4"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0065035,
+          "requestId": "gen_01M9HND7JRKSFDW8PDPT0W98Q7"
+        }
+      ],
+      "costUsd": 0.04119426,
+      "stillCostUsd": 0.034664,
+      "ms": 381890
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a snail",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-snail.png",
+      "artSize": {
+        "width": 55,
+        "height": 42
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (55x42 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 55,
+              "height": 42
+            },
+            "to": {
+              "width": 55,
+              "height": 42
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012777,
+          "requestId": "gen_01M9HN77X20TN3VP6B3PX3Y5CK"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.014587,
+          "requestId": "gen_01M9HNB1A5PAH70TXHR3JYM7DC"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HND91RPSBQRQDPYX5JQ20X"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0055315,
+          "requestId": "gen_01M9HND7YB0P3SJQJ0AK1MMJ7V"
+        }
+      ],
+      "costUsd": 0.03292226,
+      "stillCostUsd": 0.027364,
+      "ms": 320437
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "an apple",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-apple.png",
+      "artSize": {
+        "width": 37,
+        "height": 42
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (37x42 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 37,
+              "height": 42
+            },
+            "to": {
+              "width": 37,
+              "height": 42
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012777,
+          "requestId": "gen_01M9HN82H5AK3K2R4ERC53VW1J"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.021877,
+          "requestId": "gen_01M9HNC11NK59Q3DYGRY90BEYH"
+        },
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.014587,
+          "requestId": "gen_01M9HNFMH2FHTVFET4WY55KZ7X"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002674,
+          "requestId": "gen_01M9HNKXXGFQD78DK7DPTCNYX0"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0073375,
+          "requestId": "gen_01M9HNKXD8HE3EF2Z58AVH5TS9"
+        }
+      ],
+      "costUsd": 0.05660524,
+      "stillCostUsd": 0.04924100000000001,
+      "ms": 511305
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a wooden chair",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-wooden-chair.png",
+      "artSize": {
+        "width": 25,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (25x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.814,
+        "perInput": [
+          {
+            "from": {
+              "width": 31,
+              "height": 59
+            },
+            "to": {
+              "width": 25,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HN9R4N7551JJK8PK81RQNP"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9HND8Y6J9B8HN7KSMQ7XDT4"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.008232,
+          "requestId": "gen_01M9HND7N5FGSRQQGH0Y6DV67P"
+        }
+      ],
+      "costUsd": 0.0210408,
+      "stillCostUsd": 0.012782,
+      "ms": 246865
+    },
+    {
+      "arm": "gpt-image-2",
+      "model": "openai/gpt-image-2",
+      "subject": "a lit candle",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "gpt-image-2-lit-candle.png",
+      "artSize": {
+        "width": 19,
+        "height": 49
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (19x49 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 19,
+              "height": 49
+            },
+            "to": {
+              "width": 19,
+              "height": 49
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "openai/gpt-image-2",
+          "costUsd": 0.012782,
+          "requestId": "gen_01M9HNA2E427MV7P2D5QR4D0S8"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HND9229N75B008GAM87HMC"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.008442,
+          "requestId": "gen_01M9HND7T0NJ9TBMVAFA0K9KFN"
+        }
+      ],
+      "costUsd": 0.02125076,
+      "stillCostUsd": 0.012782,
+      "ms": 246546
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a round clay pot",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-round-clay-pot.png",
+      "artSize": {
+        "width": 52,
+        "height": 56
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (52x56 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 52,
+              "height": 56
+            },
+            "to": {
+              "width": 52,
+              "height": 56
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.06544515,
+          "requestId": "gen_01M9HNACR6DHFYCC5XDS017RNY"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HND93V29DQQPB3GRWF5RCC"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0185795,
+          "requestId": "gen_01M9HND7Y8VQHH5WB900N0YQ07"
+        }
+      ],
+      "costUsd": 0.08405143,
+      "stillCostUsd": 0.06544515,
+      "ms": 247338
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a wooden barrel",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-wooden-barrel.png",
+      "artSize": {
+        "width": 38,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (38x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.615,
+        "perInput": [
+          {
+            "from": {
+              "width": 62,
+              "height": 78
+            },
+            "to": {
+              "width": 38,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0627615,
+          "requestId": "gen_01M9HNCJAPFAZH3NS7RSPCT0T6"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9HNFZX3KH5AATAYMX8YF3H9"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0063,
+          "requestId": "gen_01M9HNFZKKB9EBQ7VJVGZN43F9"
+        }
+      ],
+      "costUsd": 0.06908829999999999,
+      "stillCostUsd": 0.0627615,
+      "ms": 251221
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a red mushroom",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-red-mushroom.png",
+      "artSize": {
+        "width": 45,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (45x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.667,
+        "perInput": [
+          {
+            "from": {
+              "width": 68,
+              "height": 72
+            },
+            "to": {
+              "width": 45,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.071919,
+          "requestId": "gen_01M9HNESBHEMMX88W1NR0SQSNE"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HNKXTZ20TNBSMGFJZC6XX8"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.011799,
+          "requestId": "gen_01M9HNKXB586Y4N5DQDA8P4KRW"
+        }
+      ],
+      "costUsd": 0.08374476,
+      "stillCostUsd": 0.071919,
+      "ms": 292395
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a small green shrub",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-small-green-shrub.png",
+      "artSize": {
+        "width": 49,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (49x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.706,
+        "perInput": [
+          {
+            "from": {
+              "width": 70,
+              "height": 68
+            },
+            "to": {
+              "width": 49,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0571305,
+          "requestId": "gen_01M9HNGK0X1ZJZQ6GAXT0HWTZV"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9HNNVJ146QVH3T4Z647YA5T"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0140105,
+          "requestId": "gen_01M9HNNTBWX3DV3MN4CMXQY04P"
+        }
+      ],
+      "costUsd": 0.07116781999999999,
+      "stillCostUsd": 0.0571305,
+      "ms": 294371
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a stone lantern",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-stone-lantern.png",
+      "artSize": {
+        "width": 25,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (25x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.539,
+        "perInput": [
+          {
+            "from": {
+              "width": 46,
+              "height": 89
+            },
+            "to": {
+              "width": 25,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.073554,
+          "requestId": "gen_01M9HNH536A1NPPWV3KYBWJWQS"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HNNVX2G66CA6BC1FJDHCAX"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.007791,
+          "requestId": "gen_01M9HNNTG6VH7EG8X9NMGJHGJX"
+        }
+      ],
+      "costUsd": 0.08137176,
+      "stillCostUsd": 0.073554,
+      "ms": 284629
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a treasure chest",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-treasure-chest.png",
+      "artSize": {
+        "width": 60,
+        "height": 49
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (60x49 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 60,
+              "height": 49
+            },
+            "to": {
+              "width": 60,
+              "height": 49
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.060279,
+          "requestId": "gen_01M9HNJ0TQ89TMVKWJN8CNV63X"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HNNVVP91KDAT0B4JCJZ830"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.008601,
+          "requestId": "gen_01M9HNNTMQPC7A7NP1QQRJYRM6"
+        }
+      ],
+      "costUsd": 0.06890676,
+      "stillCostUsd": 0.060279,
+      "ms": 281053
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a blue potion bottle",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-blue-potion-bottle.png",
+      "artSize": {
+        "width": 33,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (33x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.787,
+        "perInput": [
+          {
+            "from": {
+              "width": 42,
+              "height": 61
+            },
+            "to": {
+              "width": 33,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.060978,
+          "requestId": "gen_01M9HNJNXHVE37CTPXQM5D2YW0"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9HNNW113P97YA88MGB6FDDX"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0114005,
+          "requestId": "gen_01M9HNNTM61VFQ2RYQY58MACD1"
+        }
+      ],
+      "costUsd": 0.07240532,
+      "stillCostUsd": 0.060978,
+      "ms": 288697
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a wooden signpost",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-wooden-signpost.png",
+      "artSize": {
+        "width": 37,
+        "height": 41
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (37x41 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 37,
+              "height": 41
+            },
+            "to": {
+              "width": 37,
+              "height": 41
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.059058,
+          "requestId": "gen_01M9HNK99NAF2CYNXP7H0ZMEWR"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9HNNW5WBS6DPHY9K1XNR54Z"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0039215,
+          "requestId": "gen_01M9HNNTPSN2H9H7YPNHSFSR83"
+        }
+      ],
+      "costUsd": 0.06300631999999999,
+      "stillCostUsd": 0.059058,
+      "ms": 247991
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a yellow chick",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-yellow-chick.png",
+      "artSize": {
+        "width": 43,
+        "height": 55
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (43x55 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 43,
+              "height": 55
+            },
+            "to": {
+              "width": 43,
+              "height": 55
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0654492,
+          "requestId": "gen_01M9HNMYHESFR1HQYTZNAH7XCS"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HNR9VHQB7M4B9MTVHR75AR"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.008259,
+          "requestId": "gen_01M9HNR9ME7FB2XDS2PHMW5TN1"
+        }
+      ],
+      "costUsd": 0.07373496,
+      "stillCostUsd": 0.0654492,
+      "ms": 278931
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a grey cat sitting",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-grey-cat-sitting.png",
+      "artSize": {
+        "width": 38,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (38x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.8,
+        "perInput": [
+          {
+            "from": {
+              "width": 48,
+              "height": 60
+            },
+            "to": {
+              "width": 38,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0639963,
+          "requestId": "gen_01M9HNQ8E1W41QDBH3PTM1MK1M"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9HNVJV9GT4YEY4WRRJ61SMG"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0121415,
+          "requestId": "gen_01M9HNVJG62MTEYKP2G8ESWNVM"
+        }
+      ],
+      "costUsd": 0.07616462,
+      "stillCostUsd": 0.0639963,
+      "ms": 256583
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a garden gnome hat on a post",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-garden-gnome-hat-on-a-post.png",
+      "artSize": {
+        "width": 19,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (19x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.649,
+        "perInput": [
+          {
+            "from": {
+              "width": 29,
+              "height": 74
+            },
+            "to": {
+              "width": 19,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.053115,
+          "requestId": "gen_01M9HNQXK4SJ0RFCYF05AJDYJH"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002684,
+          "requestId": "gen_01M9HNVJWD7BW7BNNTTXR86NFN"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.003935,
+          "requestId": "gen_01M9HNVJHKYA58VW1MDA15CSVZ"
+        }
+      ],
+      "costUsd": 0.057076840000000004,
+      "stillCostUsd": 0.053115,
+      "ms": 234808
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a leafy tree",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-leafy-tree.png",
+      "artSize": {
+        "width": 40,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (40x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.676,
+        "perInput": [
+          {
+            "from": {
+              "width": 59,
+              "height": 71
+            },
+            "to": {
+              "width": 40,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0512421,
+          "requestId": "gen_01M9HNS3AFJHFH7W0VK6NBQRMD"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HNX6BZD03MSGZB4REAZTFE"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.005745,
+          "requestId": "gen_01M9HNX4M10PF3GAX0862X68NC"
+        }
+      ],
+      "costUsd": 0.057013879999999996,
+      "stillCostUsd": 0.0512421,
+      "ms": 242968
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a brass key",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-brass-key.png",
+      "artSize": {
+        "width": 20,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (20x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 20,
+              "height": 48
+            },
+            "to": {
+              "width": 20,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0508965,
+          "requestId": "gen_01M9HNSFGCG89GA1QYS2BH5DPZ"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HNX63RK0WNA0TSBMCQ9D7C"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.007581,
+          "requestId": "gen_01M9HNX4RKBFGCD8RVYVN4D79M"
+        }
+      ],
+      "costUsd": 0.058504259999999995,
+      "stillCostUsd": 0.0508965,
+      "ms": 240427
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a loaf of bread",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-loaf-of-bread.png",
+      "artSize": {
+        "width": 58,
+        "height": 40
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (58x40 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 58,
+              "height": 40
+            },
+            "to": {
+              "width": 58,
+              "height": 40
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0621321,
+          "requestId": "gen_01M9HNSV4NE3Q75TY645H791PK"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9HNX68CVRPF4NSFK74MPBTF"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0041375,
+          "requestId": "gen_01M9HNX4V1JB3ER4HTYEG7FS03"
+        }
+      ],
+      "costUsd": 0.06629638,
+      "stillCostUsd": 0.0621321,
+      "ms": 232037
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a watering can",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-watering-can.png",
+      "artSize": {
+        "width": 61,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (61x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.686,
+        "perInput": [
+          {
+            "from": {
+              "width": 89,
+              "height": 70
+            },
+            "to": {
+              "width": 61,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0619665,
+          "requestId": "gen_01M9HNTF9D8H0AZ82JJ479X8M7"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9HNX6G9FKYBGV91HPCWAFG7"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.009666,
+          "requestId": "gen_01M9HNX4XN50N0MDNZV0RQD68Z"
+        }
+      ],
+      "costUsd": 0.0716593,
+      "stillCostUsd": 0.0619665,
+      "ms": 240622
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a campfire",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-campfire.png",
+      "artSize": {
+        "width": 37,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (37x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.539,
+        "perInput": [
+          {
+            "from": {
+              "width": 69,
+              "height": 89
+            },
+            "to": {
+              "width": 37,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0600375,
+          "requestId": "gen_01M9HNV3GHK7J3KJM0FK906JCZ"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HNX6FR2PDF5507ZC53MW6H"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0206245,
+          "requestId": "gen_01M9HNX51GBV1ABBB7VX73HMRR"
+        }
+      ],
+      "costUsd": 0.08068876,
+      "stillCostUsd": 0.0600375,
+      "ms": 257279
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a snail",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-snail.png",
+      "artSize": {
+        "width": 57,
+        "height": 40
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (57x40 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 57,
+              "height": 40
+            },
+            "to": {
+              "width": 57,
+              "height": 40
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.0669975,
+          "requestId": "gen_01M9HNWFXQ51HVE10ZEEVY74WM"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HP1991AG5Z49CX1ABFE4TT"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0039535,
+          "requestId": "gen_01M9HP182JQTYANCZNCVGDTB7B"
+        }
+      ],
+      "costUsd": 0.07097776,
+      "stillCostUsd": 0.0669975,
+      "ms": 284370
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "an apple",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-apple.png",
+      "artSize": {
+        "width": 45,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (45x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.676,
+        "perInput": [
+          {
+            "from": {
+              "width": 66,
+              "height": 71
+            },
+            "to": {
+              "width": 45,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.064905,
+          "requestId": "gen_01M9HNYR0VF7DE6QCYBBS0ZMES"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002674,
+          "requestId": "gen_01M9HP2FCV3H0ASZYCYEZDB3Y2"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.0053095,
+          "requestId": "gen_01M9HP2EK3AWH9AER0F55SD4Q4"
+        }
+      ],
+      "costUsd": 0.07024124,
+      "stillCostUsd": 0.064905,
+      "ms": 226767
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a wooden chair",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-wooden-chair.png",
+      "artSize": {
+        "width": 31,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (31x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": 0.615,
+        "perInput": [
+          {
+            "from": {
+              "width": 51,
+              "height": 78
+            },
+            "to": {
+              "width": 31,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.1073931,
+          "requestId": "gen_01M9HNZH0FQP0RH9JT21DZTEEP"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HP2FBRDFY7CYAC6ZPQM9RG"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.005601,
+          "requestId": "gen_01M9HP2EK71MV6BVY2B8JS7K9B"
+        }
+      ],
+      "costUsd": 0.11302086,
+      "stillCostUsd": 0.1073931,
+      "ms": 214863
+    },
+    {
+      "arm": "nano-banana-3",
+      "model": "google/gemini-nano-banana-3",
+      "subject": "a lit candle",
+      "atAskedSize": true,
+      "passed": true,
+      "file": "nano-banana-3-lit-candle.png",
+      "artSize": {
+        "width": 17,
+        "height": 48
+      },
+      "pixelGrid": {
+        "passed": true,
+        "reason": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+      },
+      "pixelFit": {
+        "passed": true,
+        "reason": "the art (17x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+      },
+      "redetected": null,
+      "fit": {
+        "height": 48,
+        "factor": null,
+        "perInput": [
+          {
+            "from": {
+              "width": 17,
+              "height": 48
+            },
+            "to": {
+              "width": 17,
+              "height": 48
+            }
+          }
+        ]
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "costUsd": 0.06388785,
+          "requestId": "gen_01M9HP1SKKHPSE7NEZ4QMTNF7A"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9HP2H2VR35F004TJZJJRKSW"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "costUsd": 0.012969,
+          "requestId": "gen_01M9HP2GKFY8S3S6WQZMDT2SAS"
+        }
+      ],
+      "costUsd": 0.07688360999999999,
+      "stillCostUsd": 0.06388785,
+      "ms": 191379
+    }
+  ]
+}

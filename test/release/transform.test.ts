@@ -49,6 +49,7 @@ test("every declared operation is implemented by a default engine", () => {
     "apply-style",
     "convert",
     "crop",
+    "fit-art",
     "flip",
     "join",
     "material-emissive",
