@@ -376,8 +376,8 @@ const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes)
  * COSE_Sign1 with a detached payload and a `pad` header that fills the reserved space exactly. The
  * COSE SDK is imported here, on first use, so a process that signs nothing never loads it.
  */
-async function coseSign(
-  signer: ContentSigner,
+export async function coseSign(
+  signer: Pick<ContentSigner, "key" | "chain"> & { record: Pick<SignerRecord, "alg"> },
   claim: Uint8Array,
   size: number,
 ): Promise<Uint8Array> {
