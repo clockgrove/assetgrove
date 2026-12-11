@@ -66,7 +66,12 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
       route: "source:file",
       prompt: `Taken from ${name} as drawn; no model call.`,
       parameters: { frame: { width, height }, frameCount: 1, anchor },
-      sourceFile: { name, sha256: sha256(bytes), mediaType },
+      sourceFile: {
+        name,
+        sha256: input.region?.sha256 ?? sha256(bytes),
+        mediaType: input.region?.mediaType ?? mediaType,
+        ...(input.region && { region: input.region.selector }),
+      },
       steps: [metadataStep(input.digitalSourceType, [pixelHash(image)])],
     },
   };
