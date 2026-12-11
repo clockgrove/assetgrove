@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { PNG } from "pngjs";
 import { indexLabelled, openBench, RANKINGS, rankingsFor } from "../../../bench/search/bench.ts";
 import {
+  gatewayVision,
   MIN_VISION_SIDE,
   ScriptedVision,
   writeCardTexts,
@@ -227,6 +228,19 @@ describe("the relevance record", () => {
         structuredJudge("anthropic/claude-sonnet-5-5", { keyEnv: "ASSETGROVE_TEST_NO_SUCH_KEY" }),
       /needs a key in ASSETGROVE_TEST_NO_SUCH_KEY/,
     );
+  });
+
+  it("the card-text writer refuses to be built without a key, so the SDK never reads its own default", async () => {
+    const saved = process.env["VERCEL_AI_GATEWAY_API_KEY"];
+    delete process.env["VERCEL_AI_GATEWAY_API_KEY"];
+    try {
+      await assert.rejects(
+        gatewayVision("google/gemini-3-flash"),
+        /the card-text writer needs a key in VERCEL_AI_GATEWAY_API_KEY/,
+      );
+    } finally {
+      if (saved !== undefined) process.env["VERCEL_AI_GATEWAY_API_KEY"] = saved;
+    }
   });
 });
 
