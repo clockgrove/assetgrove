@@ -326,6 +326,7 @@ test("the settings_change input schema names no adapter, route, pack-settings or
     "keyEnv",
     "roles",
     "routes",
+    "extensions",
     "extensionSettings",
     "environment",
     "commands",
