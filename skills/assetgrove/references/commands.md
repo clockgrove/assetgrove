@@ -104,7 +104,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each extension the settings' `extensions` list loaded: `{name, package, version, entry, kinds, presets, adapters}`, and `downloads`, each setup file's `{path, bytes}`. A listed package that does not resolve, declares another `api` or whose entry Git tracks makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each extension the settings' `extensions` list loaded: `{name, package, version, entry, kinds, presets, adapters}`, and `downloads` (`{path, bytes}`). A listed package that does not resolve, declares another `api` or whose entry Git tracks makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -114,7 +114,7 @@ MCP tool: `extensions`, no arguments.
 extensions setup <name> [--json]
 ```
 
-Runs loaded extension `<name>`'s setup, such as the search model download: hash-pinned files land under `<stateDir>/models` (a mismatch exits 4), progress on stderr (`{event, file, downloaded, total}` lines with `--json`). Returns `setup: [{file, bytes, sha256, path, seconds}]` and `totalBytes`. An unknown name or no setup exits 2. Free.
+Runs loaded extension `<name>`'s setup (say, the search model): hash-pinned files land in `<stateDir>/models` (mismatch: exit 4); progress goes to stderr (`{event, file, downloaded, total}` with `--json`). Returns `setup: [{file, bytes, sha256, path, seconds}]`, `totalBytes`. Unknown names or no setup exit 2. Free.
 
 MCP tool: `extensions_setup`, argument `name`.
 
@@ -124,7 +124,7 @@ MCP tool: `extensions_setup`, argument `name`.
 extensions add <name> [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--provider <id> --limit-kind <kind> [--limit-usd <usd>] [--limit-period <period>] [--accept-unlimited]] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--json]
 ```
 
-Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), proposes one settings change listing it with these options, and once accepted runs its setup. Unknown names or versions exit 2 before installing; an unaccepted change exits 8, leaving it unlisted. Returns `{package, version, api, packageManager, installed, settings, setup, totalBytes, steps}`.
+Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one settings change with these options, then runs setup. Unknown names or versions exit 2 before installing; an unaccepted change exits 8, unlisted. Returns `{package, version, api, packageManager, installed, settings, setup, totalBytes, steps}`.
 
 MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
 

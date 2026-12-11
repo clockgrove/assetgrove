@@ -274,21 +274,21 @@ An adapter gets the same runner as `c.run` for its own pack's tools ([local styl
 
 ## Setup
 
-`assetgrove extensions setup <name>` (MCP tool `extensions_setup`) runs a pack's `setup(ctx)`, spending nothing, writing only under the state directory; an unknown name or no `setup` exits 2 `invalid_input`.
+`assetgrove extensions setup <name>` (MCP tool `extensions_setup`) runs a pack's `setup(ctx)`, spending nothing, writing only under the state directory; unknown names or no `setup` exit 2.
 
-Its package.json sizes each download: `assetgrove.downloads: [{path, bytes, platforms?}]`. Progress goes to stderr as lines, or `{event, extension, file, downloaded, total}` with `--json`. The result adds `setup: [{file, bytes, sha256, path, seconds}]` and `totalBytes`.
+Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platforms?}]`). Progress: stderr lines, or `{event, extension, file, downloaded, total}` with `--json`. Results add `setup: [{file, bytes, sha256, path, seconds}]` and `totalBytes`.
 
-`SetupContext` is `{ stateDir, dir, search, download, log }`, `dir` = `<stateDir>/models`. Every file comes through `download({ urls, version, sha256 | sha512, path })`:
+`SetupContext` is `{ stateDir, dir, search, download, log }`, `dir` = `<stateDir>/models`. Files come only through `download({ urls, version, sha256 | sha512, path })`:
 
 - A file already there with that hash is not fetched again.
 - Bytes are hashed before the file moves into place; a mismatch deletes it and exits 4 (`hash_mismatch`), trying no other URL.
-- A URL failing or silent for 60 seconds is given up; all failing exits 4 (`setup_failed`).
+- A URL silent 60 seconds is given up; all failing exits 4 (`setup_failed`).
 
 `doctor` checks each `downloadOrigins` origin (`https://host[:port]`) answers, unless `--offline`.
 
 ## Adding a pack
 
-`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads with the lockfile's package manager, proposes one settings change listing it, with any `settings change` options, and once accepted runs setup. An unknown name exits 2 before installing; an unaccepted change exits 8, leaving it unlisted.
+`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one settings change taking `settings change` options, then runs setup. Unknown names exit 2 before installing; unaccepted changes exit 8.
 
 ## Test kit
 
