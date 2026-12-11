@@ -6,6 +6,7 @@ import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
+import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { languageImageSettings } from "../../src/image-model.ts";
 import {
   imagePricingForecastUsd,
@@ -19,6 +20,7 @@ import {
   GATEWAY_MODEL_ROUTES,
   GPT_IMAGE_2_PRICING,
   OPENAI_DEFAULT_ROUTES,
+  resolveRoute,
   roleOf,
   type Route,
 } from "../../src/routes.ts";
@@ -158,4 +160,82 @@ test("outside a candidate check, an image whose pixels differ from what was aske
     ],
   );
   assert.equal(caller.records.length, 1, "the call and its cost are recorded");
+});
+
+test("a gpt-image-2 route built from settings still asks high quality, its other output options and a size", () => {
+  const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
+  const changedPair = resolveRoute(
+    {
+      routes: {
+        edit: { provider: "gateway", model: "openai/gpt-image-2", estimatedCostUsd: 0.25 },
+      },
+      roles: {},
+    },
+    "edit",
+    gateway,
+  );
+  const replaced = resolveRoute(
+    {
+      routes: {
+        still: {
+          provider: "gateway",
+          model: "openai/gpt-image-2",
+          providerOptions: { openai: { user: "me", quality: "medium" } },
+        },
+      },
+      roles: {},
+    },
+    "still",
+    gateway,
+  );
+  assert.deepEqual(requestedOutput(changedPair), {
+    size: "1024x1024",
+    quality: "high",
+    background: "opaque",
+    outputFormat: "png",
+  });
+  // The settings' own options win; the ones they leave out are still asked.
+  assert.deepEqual(replaced.providerOptions, {
+    openai: { quality: "medium", background: "opaque", outputFormat: "png", user: "me" },
+  });
+  assert.equal(requestedOutput(replaced).quality, "medium");
+  // Forecast from token prices at the route's own worst case, never below it.
+  assert.ok(changedPair.imagePricing);
+  assert.equal(changedPair.estimatedCostUsd, defaultRoutes.still.estimatedCostUsd);
+});
+
+test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async () => {
+  const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
+  const settings = {
+    routes: {},
+    roles: { edit: { provider: "gateway", model: "google/gemini-nano-banana-3" } },
+  };
+  const edit = resolveRoute(settings, "edit", gateway);
+  assert.equal(edit.inputShaped, true);
+  const still = resolveRoute(
+    { routes: {}, roles: { image: settings.roles.edit } },
+    "still",
+    gateway,
+  );
+  assert.equal(still.inputShaped, undefined);
+  const wide = createRaster(48, 32);
+  const provider = new ScriptedProvider({
+    image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(wide) }] }),
+    vision: () => ({ text: "" }),
+  });
+  const caller = new Caller({
+    provider,
+    providerName: "scripted",
+    budget: new Budget(10),
+    routes: { ...defaultRoutes, edit: { ...edit, provider: "scripted" } },
+  });
+  const ref = { role: "subject", path: "pose.png", mediaType: "image/png", sha256: "a" };
+  await caller.image("edit", "a fern", [{ ...ref, bytes: encodePng(wide) }]);
+  await caller.image("edit", "a fern", [
+    { ...ref, sha256: "b", bytes: encodePng(createRaster(20, 36)) },
+  ]);
+  assert.deepEqual(
+    caller.records.map((r) => r.output?.requested.aspectRatio),
+    ["3:2", "9:16"],
+  );
 });

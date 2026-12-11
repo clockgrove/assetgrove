@@ -652,6 +652,8 @@ export class Caller {
   ): Promise<ImageInput> {
     const { mask } = options;
     const route = this.route(operation);
+    /** The call's own first reference: the image an edit changes, before any style reference. */
+    const edited = references[0];
     const layout =
       route.imageModel === undefined
         ? undefined
@@ -710,6 +712,7 @@ export class Caller {
         route.imageModel,
         route.size,
         route.providerOptions,
+        route.inputShaped === true ? editedShape(edited) : undefined,
       );
       if ("refused" in sent)
         throw new RouteUnavailableError(
@@ -1277,6 +1280,19 @@ export function collectCalls<T>(into: CallRecord[], run: () => Promise<T>): Prom
 }
 
 /** Whether an audio file is a WAV: by its media type and its RIFF/WAVE header. */
+/**
+ * The pixel shape of the image an edit changes (#915), so the call asks its nearest ratio; none
+ * when the call sends no reference or its image cannot be decoded, and the call then asks 1:1.
+ */
+function editedShape(
+  edited: ImageInput | undefined,
+): { width: number; height: number } | undefined {
+  const size = edited === undefined ? undefined : returnedImage(edited).size;
+  if (size === undefined) return undefined;
+  const [width, height] = size.split("x").map(Number) as [number, number];
+  return { width, height };
+}
+
 function isWav(audio: ImageInput): boolean {
   const type = audio.mediaType.toLowerCase().split(";")[0]!.trim();
   if (!["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"].includes(type)) return false;

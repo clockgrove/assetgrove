@@ -201,6 +201,12 @@ export interface Route {
    * model takes is stated in the route's `size` or `providerOptions`.
    */
   unstatedOutput?: Partial<Record<OutputOption, string>>;
+  /**
+   * A language-served image route of the edit role without a `size` (#915): each call asks the
+   * model's ratio nearest its first reference's, the image it edits, so an edit keeps its input's
+   * shape; set by `resolveRoute`.
+   */
+  inputShaped?: boolean;
 }
 
 /**
@@ -562,6 +568,31 @@ export const GPT_IMAGE_2_PRICING: ImagePricing = {
 export const GPT_IMAGE_2_OUTPUT: Record<string, Record<string, unknown>> = {
   openai: { quality: "high", background: "opaque", outputFormat: "png" },
 };
+
+/** `gpt-image-2` by any provider's name for it: the gateway's `openai/gpt-image-2`, OpenAI's own. */
+const GPT_IMAGE_2_MODEL = /(^|\/)gpt-image-2$/;
+
+/** The size a `gpt-image-2` route without one asks: the `still` size, as the key poses it edits. */
+const GPT_IMAGE_2_DEFAULT_SIZE = "1024x1024";
+
+/**
+ * A resolved route's model's own output options, wherever the route came from (#915): a
+ * `gpt-image-2` route built from settings (a changed pair, or options that replace the default's
+ * whole) still asks every `GPT_IMAGE_2_OUTPUT` option the settings do not name and a size, and
+ * is forecast at its token prices. A Gemini image route of the edit role takes its ratio from the
+ * image it edits (`Route.inputShaped`).
+ */
+function withModelOutput(route: Route, role: string | undefined): void {
+  if (route.imageModel !== undefined && role === "edit") route.inputShaped = true;
+  if (!GPT_IMAGE_2_MODEL.test(route.model)) return;
+  const own = route.providerOptions ?? {};
+  const merged: Record<string, Record<string, unknown>> = structuredClone(own);
+  for (const [ns, options] of Object.entries(GPT_IMAGE_2_OUTPUT))
+    merged[ns] = { ...options, ...structuredClone(own[ns] ?? {}) };
+  route.providerOptions = merged;
+  route.size ??= GPT_IMAGE_2_DEFAULT_SIZE;
+  route.imagePricing ??= GPT_IMAGE_2_PRICING;
+}
 
 /** A `gpt-image-2` route's fields at `size`: its options, prices and worst-case plan estimate. */
 function gptImage2(
@@ -1492,6 +1523,7 @@ export function resolveRoute(
       `route unavailable: no configured provider serves ${what}; set ${fields} in the developer settings to a configured provider${capability !== undefined ? ` whose adapter has the ${capability} capability` : ""}`,
     );
   }
+  withModelOutput(route, role);
   if (route.providerOptions !== undefined) {
     const base = defaultOf(route.provider)?.providerOptions;
     if (base === undefined || sortedJson(route.providerOptions) !== sortedJson(base)) {

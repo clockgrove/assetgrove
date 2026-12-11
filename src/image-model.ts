@@ -84,6 +84,15 @@ function modelRatio(model: ImageModel, w: number, h: number) {
   });
 }
 
+/** The model's ratio nearest `w:h` (by the log of the ratio), so an edit keeps its input's shape. */
+function nearestRatio(model: ImageModel, w: number, h: number): string | undefined {
+  const distance = (r: string) => {
+    const [rw, rh] = r.split(":").map(Number) as [number, number];
+    return Math.abs(Math.log(rw / rh) - Math.log(w / h));
+  };
+  return [...model.aspectRatios].sort((a, b) => distance(a) - distance(b))[0];
+}
+
 /** A `W:H` ratio of two positive whole numbers, or undefined for anything else. */
 function parseRatio(ratio: string): [number, number] | undefined {
   const m = /^\s*(\d+)\s*:\s*(\d+)\s*$/.exec(ratio);
@@ -94,7 +103,8 @@ function parseRatio(ratio: string): [number, number] | undefined {
 /**
  * The settings a route's `size` (`WxH` in px) is sent as: its ratio in lowest terms and the smallest
  * size tier whose area holds it. Without a size, the ratio and tier the route's own
- * `providerOptions` ask for, the ratio else 1:1 and the tier else 1K: both are always sent (#915),
+ * `providerOptions` ask for, the ratio else the model's nearest to `inputShape` (the image an edit
+ * changes) else 1:1, and the tier else 1K: both are always sent (#915),
  * so the call is forecast at the tier it gets and never shaped by the model's own default. Returns the reason when the model does not take that ratio or that tier.
  */
 export function languageImageSettings(
@@ -102,6 +112,7 @@ export function languageImageSettings(
   model: ImageModel,
   size: string | undefined,
   own?: Readonly<Record<string, Record<string, unknown>>>,
+  inputShape?: { width: number; height: number },
 ): { settings: LanguageImageSettings } | { refused: string } {
   if (size === undefined) {
     const imageSize = ownImageOption(modelId, own, "imageSize") ?? "1K";
@@ -113,10 +124,13 @@ export function languageImageSettings(
     // `size`'s is: left in the other form, the model ignores it.
     const ownRatio = ownImageOption(modelId, own, "aspectRatio");
     const parsed = ownRatio === undefined ? undefined : parseRatio(ownRatio);
-    // Neither asks one: 1:1 is sent rather than left to the model's own default (#915).
+    // Neither asks one: the edited image's nearest ratio, else 1:1, is sent rather than left to
+    // the model's own default (#915).
     const aspectRatio =
       ownRatio === undefined
-        ? modelRatio(model, 1, 1)
+        ? inputShape !== undefined
+          ? nearestRatio(model, inputShape.width, inputShape.height)
+          : modelRatio(model, 1, 1)
         : parsed === undefined
           ? undefined
           : modelRatio(model, ...parsed);
