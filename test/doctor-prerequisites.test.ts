@@ -16,6 +16,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { loadExtensions } from "../src/extensions/registry.ts";
+import { keyRecipe } from "../src/keys.ts";
 import { checkPrerequisites, platformName } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { cli } from "../src/testing/index.ts";
@@ -99,6 +100,9 @@ test("a provider's key variable is checked for presence and its value never show
   const r = await cli(args, { env: { ...process.env, [keyEnv]: secret } });
   assert.equal(byId(JSON.parse(r.stdout).prerequisites, "provider-key:hosted")!.status, "ok");
   assert.ok(!r.stdout.includes(secret) && !r.stderr.includes(secret));
+  const seen = JSON.parse(r.stdout);
+  assert.deepEqual(seen.keys, [{ provider: "hosted", keyEnv, keySeen: true, fix: null }]);
+  assert.equal(seen.server.from, "cli");
 });
 
 test("a pack that cannot run here is unsupported naming the platform; an absent one is missing", async () => {
@@ -203,6 +207,55 @@ test("the MCP doctor tool runs without a profile and returns the CLI's prerequis
   } finally {
     await client.close();
   }
+});
+
+test("doctor reports the running process: server fields, and a key the server does not see", async () => {
+  const keyEnv = "ASSETGROVE_TEST_DOCTOR_SERVER_KEY";
+  writeSettings({
+    providers: {
+      scripted: { limit: { ...SCRIPTED_LIMIT } },
+      hosted: { adapter: "openai", keyEnv, limit: { kind: "prepaid", usd: 5 } },
+    },
+  });
+  const dir = bareGitTarget(await temp("assetgrove-doctor-server-"));
+  const version = JSON.parse(
+    await readFile(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"),
+  ).version;
+  const client = new Client({ name: "assetgrove-doctor-test", version: "0.0.0" });
+  await connectMcp(client, { env: { ...process.env, [keyEnv]: "" } });
+  try {
+    const call = async () =>
+      (await client.callTool({ name: "doctor", arguments: { target: dir, offline: true } }))
+        .structuredContent as {
+        server: { from: string; startedAt: string; version: string };
+        keys: Array<{ provider: string; keyEnv: string; keySeen: boolean; fix: string | null }>;
+      };
+    const doc = await call();
+    assert.equal(doc.server.from, "server");
+    assert.ok(!Number.isNaN(Date.parse(doc.server.startedAt)));
+    assert.equal(doc.server.version, version);
+    assert.equal(doc.keys.length, 1);
+    assert.deepEqual(
+      [doc.keys[0]!.provider, doc.keys[0]!.keyEnv, doc.keys[0]!.keySeen],
+      ["hosted", keyEnv, false],
+    );
+    const reconnect = keyRecipe("other").steps.find((s) => s.id === "other.plugin-registered")!
+      .reconnect!;
+    for (const part of ["key:other.plugin-registered", reconnect])
+      assert.ok(doc.keys[0]!.fix?.includes(part), part);
+  } finally {
+    await client.close();
+  }
+  const viaCli = JSON.parse(
+    (
+      await cli(["doctor", "--target", dir, "--offline", "--json"], {
+        env: { ...process.env, [keyEnv]: "" },
+      })
+    ).stdout,
+  );
+  assert.equal(viaCli.server.from, "cli");
+  assert.equal(viaCli.keys[0].keySeen, false);
+  assert.ok(viaCli.keys[0].fix.includes("key:other.plugin-registered"));
 });
 
 test("a provider whose adapter a left-out pack supplies does not stop doctor from listing the pack", async () => {

@@ -52,6 +52,8 @@ npx assetgrove doctor --json
 
 Fix every `prerequisites` entry with `blocks: "now"` before `init`; `fix` says how. An entry that blocks a pack or provider can wait for that feature.
 
+Call the `doctor` tool from the agent before the first paid step: its `server` (`from: "server"`, `startedAt`, `version`) is the running server's own process, and `keys` says per configured provider whether that process sees its key (`keySeen`), never the value. The CLI's `doctor` says `from: "cli"`: it describes the shell's process, not the server's. A `keySeen: false` entry's `fix` names the harness's `plugin-registered` step and its reconnect.
+
 ## 4. init
 
 Ask the agent to set up Assetgrove. It runs the `init` tool, the same as:

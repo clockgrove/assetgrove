@@ -70,6 +70,8 @@ export interface RunContext {
   prompt?: ConfirmPort;
   /** The MCP client's name on a tool call, which a delegated confirmation names; absent on the CLI. */
   client?: string;
+  /** Set on an MCP tool call: the command runs in the server's own process. */
+  via?: "mcp";
   /**
    * The run of a paid command's real run: its directory `<runs>/r-<16 hex>/`, where the runner has
    * written `request.json`, and the WorkPlan its plan step returned. `promptPolicy` is the record
