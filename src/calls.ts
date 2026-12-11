@@ -35,6 +35,14 @@ import type {
 } from "./gateway/provider.ts";
 import { JOB_POLL, nextPollDelay } from "./gateway/poll.ts";
 import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
+import {
+  compareOutput,
+  imagePricingForecastUsd,
+  raiseOutputMismatches,
+  requestedOutput,
+  returnedImage,
+} from "./image-output.ts";
+import type { OutputRecord } from "./image-output.ts";
 import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
@@ -152,6 +160,8 @@ export class Caller {
     forecastUsd?: number,
     /** An image call's prompt layout, recorded in its provenance (#886). */
     promptLayout?: "flat" | "labelled",
+    /** An image call's asked, reported and returned output settings (#915), recorded likewise. */
+    outputOf?: (result: CallTypes[K][1]) => OutputRecord,
   ): Promise<{ result: CallTypes[K][1]; record: CallRecord }> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
@@ -309,6 +319,7 @@ export class Caller {
         `overrun: the ${operation} call on ${overrun.model} settled at $${costUsd.toFixed(4)}, above its $${overrun.reservedUsd.toFixed(4)} reservation; route ${name}'s forecast is wrong`,
       );
     const usedSeed = result.seed ?? seed;
+    const output = outputOf?.(result);
     const record: CallRecord = {
       modelDeclarations: modelDeclarationRecord(route.modelDeclarations),
       operation,
@@ -322,6 +333,7 @@ export class Caller {
           styleReferences: styleSent.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
         }),
       ...(promptLayout !== undefined && { promptLayout }),
+      ...(output !== undefined && { output }),
       ...(usedSeed !== undefined && { seed: usedSeed }),
       requestId: result.requestId,
       requestIdSource: result.requestIdSource ?? "provider",
@@ -640,6 +652,8 @@ export class Caller {
   ): Promise<ImageInput> {
     const { mask } = options;
     const route = this.route(operation);
+    /** The call's own first reference: the image an edit changes, before any style reference. */
+    const edited = references[0];
     const layout =
       route.imageModel === undefined
         ? undefined
@@ -698,6 +712,7 @@ export class Caller {
         route.imageModel,
         route.size,
         route.providerOptions,
+        route.inputShaped === true ? editedShape(edited) : undefined,
       );
       if ("refused" in sent)
         throw new RouteUnavailableError(
@@ -716,6 +731,20 @@ export class Caller {
         ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
       });
     }
+    // What the call asks of its output, compared after it with what came back (#915).
+    const requested = requestedOutput(route, languageImage);
+    const compared = this.serve(route, operation).provider.outputChecked !== false;
+    // Never above the route's estimate, which `resolveRoute` holds at or above the worst case.
+    if (route.imagePricing !== undefined)
+      forecastUsd = Math.min(
+        route.estimatedCostUsd,
+        imagePricingForecastUsd(route.imagePricing, {
+          promptBytes: Buffer.byteLength(prompt),
+          references: references.length,
+          ...(requested.size !== undefined && { size: requested.size }),
+          ...(requested.quality !== undefined && { quality: requested.quality }),
+        }),
+      );
     const parameters: Record<string, unknown> = {
       ...(route.size !== undefined && { size: route.size }),
       ...(languageImage !== undefined && { languageImage }),
@@ -725,7 +754,7 @@ export class Caller {
       ...(mask !== undefined && { mask: { path: mask.path, sha256: mask.sha256 } }),
       ...(output !== undefined && { callParameters: output.keyed }),
     };
-    const { result } = await this.record(
+    const { result, record } = await this.record(
       "image",
       operation,
       prompt,
@@ -751,9 +780,25 @@ export class Caller {
       styleSent,
       forecastUsd,
       parts !== undefined ? "labelled" : "flat",
+      (r) => {
+        const made = r.images[0];
+        const returned = made === undefined ? undefined : returnedImage(made);
+        const mismatches =
+          returned === undefined || !compared
+            ? []
+            : compareOutput(requested, r.reported, returned, route.imageModel);
+        return {
+          requested,
+          ...(r.reported !== undefined && { reported: r.reported }),
+          returned: returned ?? { outputFormat: "none" },
+          ...(mismatches.length > 0 && { mismatches }),
+        };
+      },
     );
     const image = result.images[0];
     if (!image) throw new ProviderError(`the ${operation} call returned no image`);
+    // Recorded and settled above; a mismatch is never silently kept (#915).
+    raiseOutputMismatches(operation, record.route, record.output?.mismatches ?? []);
     return image;
   }
 
@@ -1235,6 +1280,19 @@ export function collectCalls<T>(into: CallRecord[], run: () => Promise<T>): Prom
 }
 
 /** Whether an audio file is a WAV: by its media type and its RIFF/WAVE header. */
+/**
+ * The pixel shape of the image an edit changes (#915), so the call asks its nearest ratio; none
+ * when the call sends no reference or its image cannot be decoded, and the call then asks 1:1.
+ */
+function editedShape(
+  edited: ImageInput | undefined,
+): { width: number; height: number } | undefined {
+  const size = edited === undefined ? undefined : returnedImage(edited).size;
+  if (size === undefined) return undefined;
+  const [width, height] = size.split("x").map(Number) as [number, number];
+  return { width, height };
+}
+
 function isWav(audio: ImageInput): boolean {
   const type = audio.mediaType.toLowerCase().split(";")[0]!.trim();
   if (!["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"].includes(type)) return false;

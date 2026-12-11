@@ -1,6 +1,7 @@
 import type { createOpenAI } from "@ai-sdk/openai";
 import { ProviderError } from "../errors.ts";
 import { providerFailure } from "./failure.ts";
+import { reportedImageSettings } from "./provider.ts";
 import type {
   Billing,
   DecisionRequest,
@@ -100,9 +101,11 @@ export class OpenAIProvider implements GenerationProvider {
         }),
       }),
     );
+    const reported = reportedImageSettings(result.providerMetadata);
     return {
       images: result.images.map((i) => ({ mediaType: i.mediaType, bytes: i.uint8Array })),
       ...requestIdOf(result.responses[0]?.headers?.["x-request-id"]),
+      ...(reported !== undefined && { reported }),
     };
   }
 

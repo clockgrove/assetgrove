@@ -1,18 +1,18 @@
 # Models and routes
 
-Routes, roles and overrides are in [settings.md](settings.md#roles-and-routes). The gateway's live model list is `GET https://ai-gateway.vercel.sh/v1/models` (no key needed); check it before changing a route.
+Routes, roles and overrides are in [settings.md](settings.md#roles-and-routes). Check the gateway's live list, `GET https://ai-gateway.vercel.sh/v1/models` (no key), before changing a route.
 
 ## Default routes
 
-Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo the 3D ones ([below](#3d-routes-tripo-not-the-gateway)), and Stability or ElevenLabs `audio` ([settings.md](settings.md#audio-routes)). The settings override any of them by role or operation. Each default carries the grant its provider's terms give: every gateway route here is a paid API route that gives ownership. The estimate is the most one call reserves.
+Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo the 3D ones ([below](#3d-routes-tripo-not-the-gateway)), and Stability or ElevenLabs `audio` ([settings.md](settings.md#audio-routes)). The settings override any of them by role or operation. Each default carries the grant its provider's terms give: every gateway route here is a paid API route that gives ownership. The estimate is the most one call reserves. Image routes state every output option; calls check it ([decisions.md](decisions.md#image-calls-state-every-output-option-and-check-the-report-915)).
 
 | Operation                                             | Model                    | Estimate | Use                                                                                                                                                        |
 | ----------------------------------------------------- | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `still`                                               | `openai/gpt-image-2`     | $0.25    | Stills and key poses, with references; 1024x1024.                                                                                                          |
-| `sheet`                                               | `openai/gpt-image-2`     | $0.30    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
+| `still`                                               | `openai/gpt-image-2`     | $0.49    | Stills and key poses, with references; 1024x1024.                                                                                                          |
+| `sheet`                                               | `openai/gpt-image-2`     | $0.61    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
 | `edit`                                                | `bfl/flux-kontext-pro`   | $0.05    | Each animation frame, as an edit of the key pose; takes a seed.                                                                                            |
-| `lookdev`                                             | `openai/gpt-image-2`     | $0.25    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)).                                                                    |
-| `turnaround`                                          | `openai/gpt-image-2`     | $0.25    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); a model that redraws, not one that preserves the photo.                   |
+| `lookdev`                                             | `openai/gpt-image-2`     | $0.49    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)).                                                                    |
+| `turnaround`                                          | `openai/gpt-image-2`     | $0.49    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); a model that redraws, not one that preserves the photo.                   |
 | `video`                                               | `klingai/kling-v2.6-i2v` | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
 | `vision`                                              | `google/gemini-3-flash`  | $0.02    | QA verdicts, grouping proposals (forecast below) and card summaries ([library.md](library.md#summaries)).                                                  |
 | `compiler`                                            | `google/gemini-3-flash`  | $0.02    | Prompt compilation for `plan`.                                                                                                                             |
@@ -21,7 +21,7 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 | `identity-cast`                                       | `openai/gpt-6.1-terra`   | $0.02    | The cast question, up to 16 images a call ([generation-knobs.md](generation-knobs.md#identity-lock-scoring)).                                              |
 | `identity-check`                                      | `openai/gpt-6.1-terra`   | $0.02    | Checks an identity record's signature against its references.                                                                                              |
 
-The grouping proposal is the one `vision` call not forecast at the route's estimate. It caps its output at 24,576 tokens, thinking included (`maxOutputTokens`). Its forecast is the most it can cost: one input token per prompt byte, `imageTokens` per image, and the cap at the output price. These prices are the default `vision` route's `tokenPricing`. An override of the same provider and model keeps them. On any other `vision` route, the call sends no cap and is forecast at the route's estimate.
+Only the grouping proposal's `vision` call is forecast otherwise: it caps output at 24,576 tokens, thinking included (`maxOutputTokens`), and reserves one input token per prompt byte, `imageTokens` per image, and the cap at the output price. These prices are the default `vision` route's `tokenPricing`, kept by a same-pair override. On any other `vision` route, the call sends no cap and is forecast at the route's estimate.
 
 Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed decision model, at $0.001 a call. Its alternate for `identity` is `openai/gpt-6-luna-decisions`. When changing the decisions model, pick one that accepts images: some reject images under about 300 px a side, and `liquid/d1` takes no images.
 
@@ -58,7 +58,7 @@ Alternatives for image operations, by role: `"roles": { "image": { "provider": "
 | `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
 | `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
 
-None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (tier else 1K). At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking at 4,096 tokens (Nano Banana 3: 65,536).
+None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking at 4,096 tokens (Nano Banana 3: 65,536).
 
 ## Direct routes (Anthropic and OpenAI)
 
@@ -68,10 +68,10 @@ The `anthropic` and `openai` adapters call each provider's own API through `@ai-
 | ----------- | --------------------------------- | ------------------- | -------------------- |
 | `anthropic` | `vision`, `planning`              | `claude-sonnet-5-5` | $0.10                |
 | `anthropic` | `decisions`                       | `claude-haiku-5-5`  | $0.01                |
-| `openai`    | `image`, `edit`                   | `gpt-image-2`       | $0.25; `sheet` $0.30 |
+| `openai`    | `image`, `edit`                   | `gpt-image-2`       | $0.49; `sheet` $0.61 |
 | `openai`    | `vision`, `planning`, `decisions` | `gpt-6.1-terra`     | $0.02                |
 
-Image sizes are the gateway defaults'. Anthropic has no image models: with Anthropic alone, `image` and `edit` exit 2 `route_unavailable`.
+Sizes and output options are the gateway defaults' (`edit`: 1024x1024). Anthropic has no image models: with Anthropic alone, `image` and `edit` exit 2 `route_unavailable`.
 
 Neither default decisions model has a cut in `policy/prompt-policy-cuts.json`, so a request with prompt text exits 2 `route_unavailable`. Record a measured cut in `promptPolicy.cuts`, or route `prompt-policy` alone to a measured route ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 

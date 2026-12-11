@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ArtBible } from "../../src/bible.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import type { ImageRequest } from "../../src/gateway/provider.ts";
+import type { ImageRequest, ReportedImageSettings } from "../../src/gateway/provider.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { bibleMarkdown } from "../../src/testing/samples.ts";
 import type { Raster } from "../../src/image/raster.ts";
@@ -165,6 +165,8 @@ export interface ScriptOptions {
   /** The `cutout` decision's probability of a fault per call (zero-based); 0 (no fault) else. */
   cutout?: (index: number) => number;
   cutoutCostUsd?: number;
+  /** Checks each image against what its call asked (#915), with this report of its settings. */
+  reported?: ReportedImageSettings;
 }
 
 /** The frame number an edit prompt asks for, so scripted frames differ. */
@@ -176,6 +178,7 @@ function frameOf(request: ImageRequest): number {
 export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider {
   let cutouts = 0;
   return new ScriptedProvider({
+    ...(options.reported !== undefined && { outputChecked: true }),
     ...(options.cutout !== undefined && {
       cutout: () => ({
         answer: { type: "boolean" as const, probability: options.cutout?.(cutouts++) ?? 0 },
@@ -192,6 +195,7 @@ export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider 
         },
       ],
       ...(options.imageCostUsd !== undefined && { costUsd: options.imageCostUsd }),
+      ...(options.reported !== undefined && { reported: options.reported }),
       ...(request.seed !== undefined && { seed: request.seed }),
     }),
     vision: (_request, index) => {

@@ -84,7 +84,7 @@ test("a wide layout's larger sheet raises the turnaround sheet's planned cost bo
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
   assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
-  assert.equal(sheet.estimatedCostUsd, square.estimatedCostUsd * 1.5);
+  assert.equal(sheet.estimatedCostUsd, Math.round(square.estimatedCostUsd * 1.5 * 1e6) / 1e6);
   const subject = plan.find((p) => p.operation === "turnaround-subject")!;
   assert.equal(subject.estimatedCostUsd, defaultRoutes["turnaround-subject"]?.estimatedCostUsd);
   // A square layout at the route's own size keeps the route's bound.
@@ -254,6 +254,44 @@ async function arrange() {
   await mkdir(runDir);
   return { world, dir, doc, photoPath, provider, runDir };
 }
+
+test("a turnaround sheet whose provider reports or returns other settings than asked fails output-settings on its candidate", async () => {
+  const { doc, photoPath, runDir, world } = await arrange();
+  const bytes = encodePng(sheetOf());
+  const record = await runTurnaround({
+    subject: "fern",
+    photos: await loadPhotos([photoPath]),
+    bible: styleBibleOf(doc),
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider: new ScriptedProvider({
+      outputChecked: true,
+      vision: () => ({ text: "" }),
+      image: () => ({ images: [{ mediaType: "image/png", bytes }], reported: { quality: "low" } }),
+    }),
+    capUsd: 1,
+    runDir,
+    candidates: 1,
+  });
+  const candidate = record.candidates[0];
+  const reason = candidate?.reasons.find((r) => r.check === "output-settings");
+  assert.equal(candidate?.passed, false);
+  assert.deepEqual([reason?.passed, reason?.source], [false, "deterministic"]);
+  assert.match(
+    reason?.reason ?? "",
+    /1024x1024.*192x192.*quality asked high, provider reported low/,
+  );
+  const mismatches = candidate?.calls[0]?.output?.mismatches;
+  assert.deepEqual(
+    mismatches?.map((m) => [m.setting, m.asked, m.returned]),
+    [
+      ["size", "1024x1024", "192x192"],
+      ["quality", "high", "low"],
+    ],
+  );
+});
 
 test("a matte that leaves a background edge rejects the sheet", () => {
   // A transparent sheet whose front figure keeps a rim of the background colour, opaque.
@@ -555,7 +593,8 @@ test("candidates and their view decisions run at once, and the record is a seria
     profile: world.profile,
     routes: defaultRoutes,
     provider,
-    capUsd: 1,
+    // Three high-quality sheets at their worst case (#915) and their decisions.
+    capUsd: 2,
     runDir,
     candidates: 3,
   });

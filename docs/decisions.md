@@ -1096,3 +1096,12 @@ On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` go
 `runConcurrently` (`src/concurrent.ts`) starts every task at once; no provider rate is measured (#27's 429 backoff records none). Set `limit` only for a measured cause, recorded here.
 
 Spend bound (owner, #878): reservations never pass the cap; settled spend can pass it only by the overruns of calls already in flight, and each overrun is a forecast defect.
+
+## Image calls state every output option and check the report (#915)
+
+A probe on 2026-12-11 found `gpt-image-2` made `low` ($0.006 at 1024²) when `quality` was unset; `high` costs $0.211. The owner chose `high`.
+
+- **Stated.** Each image route sends every output option its model takes: size (or ratio and tier; Gemini's ratio else 1:1), quality, background, format. `gpt-image-2` asks `high`, `opaque` (it refuses `transparent` with HTTP 400), `png`; Kontext asks `png`. `Route.unstatedOutput` names the rest and why.
+- **Checked.** After each call, `CallRecord.output` holds `requested`, the provider's `reported` (OpenAI: `size`, `quality`, `background`, `outputFormat`) and the `returned` pixel size, transparency and format. A mismatch fails the deterministic `output-settings` check on a staged or turnaround candidate. Elsewhere the call exits with `OutputSettingsError`, after it settles. A Gemini size matches within 3% of ratio and 0.75–1.35× the tier's area (1264x848 at 3:2 1K). The scripted stand-in's fixture images are compared only when its script sets `outputChecked`.
+- **Forecast (#869).** `imagePricing`: prompt bytes at $5/M, 1,600 tokens per reference at $8/M, and 8,000 output tokens per 1024² at `high` (250 `low`, 2,000 `medium`) at $30/M. Measured: 1,024 tokens for a 1024² reference, 1,521 for a 2048² one, and 7,024 output tokens at `high`. Unset or `auto` quality forecasts as `high`. Plan estimates assume 16 references: $0.49 at 1024², $0.61 at 1536x1024.
+- **Proof.** `test/real/image-output.real.ts` makes one live call per image route. Its deliberate mismatch asks `quality: "auto"`, and OpenAI reports `low`.

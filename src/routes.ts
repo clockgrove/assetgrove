@@ -6,8 +6,15 @@ import type { ModelDeclarations } from "./model-declarations.ts";
  */
 import { z } from "zod";
 import { SettingsError } from "./env.ts";
-import { IMAGE_PLAN_PROMPT_BYTES, imageForecastUsd, languageImageSettings } from "./image-model.ts";
+import {
+  IMAGE_PLAN_PROMPT_BYTES,
+  imageForecastUsd,
+  INTERACTIONS_IMAGE_MODELS,
+  languageImageSettings,
+} from "./image-model.ts";
 import type { ImageModel } from "./image-model.ts";
+import { imagePricingForecastUsd } from "./image-output.ts";
+import type { ImagePricing, OutputOption } from "./image-output.ts";
 import type { Settings } from "./settings.ts";
 import type { OutputGrant } from "./types.ts";
 
@@ -181,6 +188,43 @@ export interface Route {
    * model, dropped by one that changes either.
    */
   imageModel?: ImageModel;
+  /**
+   * An images-API model's token prices (#915, src/image-output.ts), set on an adapter's route only:
+   * each call reserves its own worst case from what it sends, and the route's plan estimate is the
+   * worst case at its size and quality. Kept by an override of the same provider and model,
+   * dropped by one that changes either.
+   */
+  imagePricing?: ImagePricing;
+  /**
+   * The output-shaping options (`OUTPUT_OPTIONS`) an image route does not send, each with why: the
+   * model does not take it, or Assetgrove must leave it to the input (#915). Every other one the
+   * model takes is stated in the route's `size` or `providerOptions`.
+   */
+  unstatedOutput?: Partial<Record<OutputOption, string>>;
+  /**
+   * A language-served image route of the edit role without a `size` (#915): each call asks the
+   * model's ratio nearest its first reference's, the image it edits, so an edit keeps its input's
+   * shape; set by `resolveRoute`.
+   */
+  inputShaped?: boolean;
+}
+
+/**
+ * The most one image call on `route` can cost when its flow sends at most `references` images
+ * (#915): its `imagePricing` forecast at the plan's prompt allowance, its size and its quality;
+ * the route's estimate on a route without token prices.
+ */
+export function imageCallEstimateUsd(route: Route, references: number): number {
+  if (route.imagePricing === undefined) return route.estimatedCostUsd;
+  const quality = Object.values(route.providerOptions ?? {})
+    .map((o) => o?.["quality"])
+    .find((q): q is string => typeof q === "string");
+  return imagePricingForecastUsd(route.imagePricing, {
+    promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+    references: Math.min(references, route.imagePricing.maxReferences),
+    ...(route.size !== undefined && { size: route.size }),
+    ...(quality !== undefined && { quality }),
+  });
 }
 
 /** A model's token prices, and the most input tokens one image counts as. */
@@ -348,6 +392,15 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   }),
   supportsSeed: false,
   imageModel,
+  // Ratio and tier are always sent (`languageImageSettings`); PNG is asked on the Interactions API.
+  unstatedOutput: {
+    quality: "the model takes no quality option: its size tier is its only setting of detail",
+    background: "the model takes no background option and makes opaque images",
+    ...(!INTERACTIONS_IMAGE_MODELS.has(model) && {
+      outputFormat:
+        "Google's imageConfig, which this model reads, takes no output format; it returns PNG",
+    }),
+  },
   outputGrant: googleGrant,
   providerTerms: googleTerms,
   providerTermsAsOf: googleTermsAsOf,
@@ -491,6 +544,74 @@ export const REFUSED_AUDIO_ROUTES: readonly {
 ];
 
 /**
+ * `gpt-image-2`'s prices (#915): the gateway's listing of 2026-12-10 (text in $5, image in $8, out
+ * $30 per million tokens), which its bills match. Measured on 2026-12-11: a 1024x1024 reference
+ * counts 1,024 input tokens and a 2048x2048 one 1,521; a 1024x1024 image is 196 output tokens at
+ * `low` and 7,024 at `high`. Each bound here is above what was measured; 16 references is the most
+ * one OpenAI image call takes.
+ */
+export const GPT_IMAGE_2_PRICING: ImagePricing = {
+  textInputUsdPerMillion: 5,
+  imageInputUsdPerMillion: 8,
+  outputUsdPerMillion: 30,
+  referenceTokens: 1600,
+  maxReferences: 16,
+  outputTokens: { low: 250, medium: 2000, high: 8000 },
+  unsizedArea: 1.5,
+};
+
+/**
+ * What every `gpt-image-2` route asks (#915): `high` quality, the owner's choice (unset, OpenAI
+ * makes `low`), an opaque background (the model refuses a transparent one; stage cuts the subject
+ * out) and PNG.
+ */
+export const GPT_IMAGE_2_OUTPUT: Record<string, Record<string, unknown>> = {
+  openai: { quality: "high", background: "opaque", outputFormat: "png" },
+};
+
+/** `gpt-image-2` by any provider's name for it: the gateway's `openai/gpt-image-2`, OpenAI's own. */
+const GPT_IMAGE_2_MODEL = /(^|\/)gpt-image-2$/;
+
+/** The size a `gpt-image-2` route without one asks: the `still` size, as the key poses it edits. */
+const GPT_IMAGE_2_DEFAULT_SIZE = "1024x1024";
+
+/**
+ * A resolved route's model's own output options, wherever the route came from (#915): a
+ * `gpt-image-2` route built from settings (a changed pair, or options that replace the default's
+ * whole) still asks every `GPT_IMAGE_2_OUTPUT` option the settings do not name and a size, and
+ * is forecast at its token prices. A Gemini image route of the edit role takes its ratio from the
+ * image it edits (`Route.inputShaped`).
+ */
+function withModelOutput(route: Route, role: string | undefined): void {
+  if (route.imageModel !== undefined && role === "edit") route.inputShaped = true;
+  if (!GPT_IMAGE_2_MODEL.test(route.model)) return;
+  const own = route.providerOptions ?? {};
+  const merged: Record<string, Record<string, unknown>> = structuredClone(own);
+  for (const [ns, options] of Object.entries(GPT_IMAGE_2_OUTPUT))
+    merged[ns] = { ...options, ...structuredClone(own[ns] ?? {}) };
+  route.providerOptions = merged;
+  route.size ??= GPT_IMAGE_2_DEFAULT_SIZE;
+  route.imagePricing ??= GPT_IMAGE_2_PRICING;
+}
+
+/** A `gpt-image-2` route's fields at `size`: its options, prices and worst-case plan estimate. */
+function gptImage2(
+  size: string,
+): Pick<Route, "estimatedCostUsd" | "size" | "providerOptions" | "imagePricing"> {
+  return {
+    estimatedCostUsd: imagePricingForecastUsd(GPT_IMAGE_2_PRICING, {
+      promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+      references: GPT_IMAGE_2_PRICING.maxReferences,
+      size,
+      quality: "high",
+    }),
+    size,
+    providerOptions: structuredClone(GPT_IMAGE_2_OUTPUT),
+    imagePricing: GPT_IMAGE_2_PRICING,
+  };
+}
+
+/**
  * The core default routes, each with the grant its terms give: the gateway survey of 2026-11-07
  * (docs/models.md) for the 2D operations, Tripo for the 3D ones. Each adapter's `defaultRoutes`
  * is its part of this table; the scripted adapter, the test stand-in, serves all of it.
@@ -498,8 +619,7 @@ export const REFUSED_AUDIO_ROUTES: readonly {
 export const defaultRoutes: Routes = {
   still: {
     model: "openai/gpt-image-2",
-    estimatedCostUsd: 0.25,
-    size: "1024x1024",
+    ...gptImage2("1024x1024"),
     styleReferences: 4,
     outputGrant: {
       license: "LicenseRef-openai-api",
@@ -515,6 +635,13 @@ export const defaultRoutes: Routes = {
     model: "bfl/flux-kontext-pro",
     estimatedCostUsd: 0.05,
     supportsSeed: true,
+    // PNG, measured: unset it gives PNG, `jpeg` gives JPEG, so the option is honoured (#915).
+    providerOptions: { blackForestLabs: { outputFormat: "png" } },
+    unstatedOutput: {
+      size: "an edit keeps its input image's aspect ratio when none is sent, and each edit (an animation frame of its key pose, a fix, a variation) must keep its input's shape, which differs by call",
+      quality: "the model takes no quality option",
+      background: "the model takes no background option and makes opaque images",
+    },
     outputGrant: {
       license: "LicenseRef-bfl-api",
       plan: "api",
@@ -527,8 +654,7 @@ export const defaultRoutes: Routes = {
   },
   sheet: {
     model: "openai/gpt-image-2",
-    estimatedCostUsd: 0.3,
-    size: "1536x1024",
+    ...gptImage2("1536x1024"),
     styleReferences: 4,
     outputGrant: {
       license: "LicenseRef-openai-api",
@@ -899,8 +1025,7 @@ export const defaultRoutes: Routes = {
   // from them; the reference-driven model the other core routes with references use.
   [TURNAROUND_OPERATION]: {
     model: "openai/gpt-image-2",
-    estimatedCostUsd: 0.25,
-    size: "1024x1024",
+    ...gptImage2("1024x1024"),
     outputGrant: {
       license: "LicenseRef-openai-api",
       plan: "api",
@@ -926,8 +1051,7 @@ export const defaultRoutes: Routes = {
   },
   [LOOKDEV_OPERATION]: {
     model: "openai/gpt-image-2",
-    estimatedCostUsd: 0.25,
-    size: "1024x1024",
+    ...gptImage2("1024x1024"),
     outputGrant: {
       license: "LicenseRef-openai-api",
       plan: "api",
@@ -1399,6 +1523,7 @@ export function resolveRoute(
       `route unavailable: no configured provider serves ${what}; set ${fields} in the developer settings to a configured provider${capability !== undefined ? ` whose adapter has the ${capability} capability` : ""}`,
     );
   }
+  withModelOutput(route, role);
   if (route.providerOptions !== undefined) {
     const base = defaultOf(route.provider)?.providerOptions;
     if (base === undefined || sortedJson(route.providerOptions) !== sortedJson(base)) {
@@ -1466,6 +1591,12 @@ export function resolveRoute(
       }),
     );
   }
+  if (route.imagePricing !== undefined)
+    // The plan's estimate is the worst case at the route's own size and quality (#915).
+    route.estimatedCostUsd = Math.max(
+      route.estimatedCostUsd,
+      imageCallEstimateUsd(route, route.imagePricing.maxReferences),
+    );
   if (
     missingEstimate !== undefined &&
     provider.settings?.free !== true &&
@@ -1547,13 +1678,22 @@ interface DirectModel {
   estimatedCostUsd: number;
   /** A larger bound for the operations that send or return more (e.g. a 1536x1024 sheet). */
   byOperation?: Readonly<Record<string, number>>;
+  /**
+   * An image model's own options and prices (#915): each route gets them, its size the core
+   * default's or else `size`, and its estimate the worst case at that size.
+   */
+  image?: {
+    providerOptions: Record<string, Record<string, unknown>>;
+    imagePricing: ImagePricing;
+    size: string;
+  };
 }
 
 /**
  * A direct adapter's default routes: every operation of the core defaults whose role is in
  * `models`, on that role's model at that model's own estimate, with the adapter's grant and terms.
  * The size is the core default's for the same operation; provider options are the gateway's and
- * are not carried.
+ * are not carried, except an image model's own (`DirectModel.image`).
  */
 function directRoutes(
   models: Readonly<Record<string, DirectModel>>,
@@ -1566,10 +1706,24 @@ function directRoutes(
     const role = roleOf(operation);
     const direct = role !== undefined ? models[role] : undefined;
     if (direct === undefined) continue;
+    const image = direct.image;
+    const size = route.size ?? image?.size;
     routes[operation] = {
       model: direct.model,
-      estimatedCostUsd: direct.byOperation?.[operation] ?? direct.estimatedCostUsd,
-      ...(route.size !== undefined && { size: route.size }),
+      estimatedCostUsd:
+        image !== undefined
+          ? imagePricingForecastUsd(image.imagePricing, {
+              promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+              references: image.imagePricing.maxReferences,
+              ...(size !== undefined && { size }),
+              quality: "high",
+            })
+          : (direct.byOperation?.[operation] ?? direct.estimatedCostUsd),
+      ...(size !== undefined && { size }),
+      ...(image !== undefined && {
+        providerOptions: structuredClone(image.providerOptions),
+        imagePricing: image.imagePricing,
+      }),
       outputGrant: { ...grant },
       providerTerms: terms,
       providerTermsAsOf: termsAsOf,
@@ -1595,12 +1749,19 @@ export const ANTHROPIC_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directR
   anthropicTermsAsOf,
 );
 
+const openaiImage = {
+  providerOptions: GPT_IMAGE_2_OUTPUT,
+  imagePricing: GPT_IMAGE_2_PRICING,
+  size: "1024x1024",
+};
+
 /** The openai adapter's default routes (design section 12): every 2D role. */
 export const OPENAI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRoutes(
   {
-    // gpt-image-2 with references: the bounds the gateway default sets for the same model.
-    image: { model: "gpt-image-2", estimatedCostUsd: 0.25, byOperation: { sheet: 0.3 } },
-    edit: { model: "gpt-image-2", estimatedCostUsd: 0.25 },
+    // gpt-image-2 on the gateway defaults' options and prices; an edit is sized as the key pose it
+    // edits, the `still` size (#915). Each estimate is the worst case at the route's size.
+    image: { model: "gpt-image-2", estimatedCostUsd: 0, image: openaiImage },
+    edit: { model: "gpt-image-2", estimatedCostUsd: 0, image: openaiImage },
     // gpt-6.1-terra: the gateway default's bound for the same model, which covers 16 images.
     vision: { model: "gpt-6.1-terra", estimatedCostUsd: 0.02 },
     planning: { model: "gpt-6.1-terra", estimatedCostUsd: 0.02 },

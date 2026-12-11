@@ -30,6 +30,7 @@ import { planStage, stage } from "../../src/loop.ts";
 import type { StageOptions } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
 import { failImageCall, overlapPeak } from "../fixtures/overlap.ts";
+import { imagePricingForecastUsd } from "../../src/image-output.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import {
@@ -253,7 +254,14 @@ test("each call reserves before it is made, so spend reported above the estimate
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
   const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });
   await call.image("still", "p", []);
-  const { model, estimatedCostUsd: reservedUsd } = defaultRoutes.still;
+  const { model, imagePricing } = defaultRoutes.still;
+  // A gpt-image-2 call reserves its own forecast from what it sends (#915).
+  const reservedUsd = imagePricingForecastUsd(imagePricing!, {
+    promptBytes: 1,
+    references: 0,
+    size: "1024x1024",
+    quality: "high",
+  });
   const { edit } = defaultRoutes; // the strip's frames
   const amounts = [edit.model, edit.estimatedCostUsd.toFixed(4), "0.3000"];
   assert.ok(lines.some((l) => amounts.every((a) => l.includes(a))));

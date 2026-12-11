@@ -80,8 +80,44 @@ export interface TokenCounts {
   reasoning?: number;
 }
 
+/** The output settings a provider reports it used for an image (#915), each only when reported. */
+export interface ReportedImageSettings {
+  size?: string;
+  quality?: string;
+  background?: string;
+  outputFormat?: string;
+}
+
+const REPORTED_IMAGE_KEYS = ["size", "quality", "background", "outputFormat"] as const;
+
+/**
+ * The settings in a result's provider metadata: the first entry of the first vendor's `images`
+ * array (the gateway's own entry skipped), each key kept only when it is a non-empty string.
+ */
+export function reportedImageSettings(metadata: unknown): ReportedImageSettings | undefined {
+  if (typeof metadata !== "object" || metadata === null) return undefined;
+  for (const [vendor, entry] of Object.entries(metadata)) {
+    if (vendor === "gateway" || typeof entry !== "object" || entry === null) continue;
+    const images: unknown = (entry as { images?: unknown }).images;
+    const first: unknown = Array.isArray(images) ? images[0] : undefined;
+    if (typeof first !== "object" || first === null) continue;
+    const reported: ReportedImageSettings = {};
+    for (const key of REPORTED_IMAGE_KEYS) {
+      const value = (first as Record<string, unknown>)[key];
+      if (typeof value === "string" && value !== "") reported[key] = value;
+    }
+    if (Object.keys(reported).length > 0) return reported;
+  }
+  return undefined;
+}
+
 export interface ImageResult extends ProviderResult {
   images: ImageInput[];
+  /**
+   * The settings the provider reports it made the first image with (OpenAI reports size, quality,
+   * background and outputFormat per image); absent when it reports none.
+   */
+  reported?: ReportedImageSettings;
 }
 
 export interface VisionRequest {
@@ -280,6 +316,12 @@ export type ProviderJobs = { [K in CallKind]?: JobProvider<CallTypes[K][0], Call
 export interface GenerationProvider {
   /** What its calls cost and where they go, from its adapter. */
   readonly billing: Billing;
+  /**
+   * False on a stand-in whose images are fixtures rather than made to the request (the scripted
+   * provider, unless its script asks): its image calls record what they asked and got, and compare
+   * nothing (#915). Every other provider's are compared.
+   */
+  readonly outputChecked?: boolean;
   /**
    * The typed per-call parameters it maps (src/call-parameters.ts), read when it is called
    * directly rather than through a provider set (which reads its adapter's). None when absent.

@@ -19,6 +19,7 @@ import type { CreatePlanOptions, SavedPlan } from "../../src/planning.ts";
 import { InputError, ProviderError } from "../../src/errors.ts";
 import { packageBlocklist } from "../../src/policy/blocklist.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
+import { imagePricingForecastUsd } from "../../src/image-output.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { STYLE_SCORE_CHECK } from "../../src/qa/stability.ts";
 import {
@@ -490,7 +491,19 @@ test("apply sends exact planned inputs and preserves provenance; a plan has no a
     decodeImage(new Uint8Array(await readFile(join(result.runDir, candidate.file)))).width,
     64,
   );
-  assert.ok(Math.abs(result.run.spentUsd - forecast.generationUsd) < 1e-9);
+  // The plan forecasts each generation at its route's worst case; the call reserves, and with no
+  // reported cost settles at, its own forecast from what it sent (#915), within the plan's.
+  const generated = candidate.provenance.calls.find((c) => c.output !== undefined)!;
+  const route = defaultRoutes.still;
+  const own = imagePricingForecastUsd(route.imagePricing!, {
+    promptBytes: Buffer.byteLength(generated.prompt),
+    references: generated.referenceHashes.length,
+    size: route.size!,
+    quality: "high",
+  });
+  assert.equal(generated.costUsd, own);
+  const others = result.run.spentUsd - own;
+  assert.ok(Math.abs(others - (forecast.generationUsd - route.estimatedCostUsd)) < 1e-9);
   // A plan that carries an approved field is refused: approval is a person's confirmation.
   await assert.rejects(
     applyPlan({ ...plan, approved: true } as typeof plan, {

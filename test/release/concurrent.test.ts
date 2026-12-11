@@ -65,7 +65,9 @@ function gatedCaller(
     return generate(request);
   };
   const budget = new Budget(capUsd, ledger);
-  const routes = { ...defaultRoutes, still: { ...defaultRoutes["still"]!, estimatedCostUsd } };
+  // A flat estimate: without token prices each call reserves exactly it (#915).
+  const { imagePricing: _, ...still } = defaultRoutes["still"]!;
+  const routes = { ...defaultRoutes, still: { ...still, estimatedCostUsd } };
   return { budget, provider, caller: new Caller({ provider, providerName: "t", budget, routes }) };
 }
 

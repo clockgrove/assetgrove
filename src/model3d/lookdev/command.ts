@@ -29,6 +29,7 @@ import {
 import type { DigitalSourceType } from "../../metadata.ts";
 import { sha256, styleNotes, subjectOf } from "../../request.ts";
 import {
+  imageCallEstimateUsd,
   IDENTITY_CAST_OPERATION,
   LOOKDEV_GROOM_OPERATION,
   LOOKDEV_LOCATE_OPERATION,
@@ -206,6 +207,9 @@ function seasonsOf(settings: LookdevSettings): string[] {
   return settings.seasons ?? [SINGLE_GROOM];
 }
 
+/** The most references a restyle call sends beside its flat render. */
+const LOOKDEV_REFERENCES = 3;
+
 /** The calls one look-dev makes and their estimate, computed without spending anything. */
 export function planLookdev(
   profile: TargetProfile,
@@ -224,8 +228,15 @@ export function planLookdev(
   };
   // Which view each undeclared reference shows: judged before the first restyle.
   calls.push(...viewCalls);
+  // Each restyle sends its flat render and at most three references: forecast at that (#915).
+  const restyle = routes[LOOKDEV_OPERATION];
+  if (!restyle) throw new InputError(`no model route for operation "${LOOKDEV_OPERATION}"`);
   for (let i = 0; i < LOOKDEV_VIEWS.length + LOOKDEV_DETAIL_VIEWS.length; i++) {
-    add(LOOKDEV_OPERATION);
+    calls.push({
+      operation: LOOKDEV_OPERATION,
+      model: restyle.model,
+      estimatedCostUsd: imageCallEstimateUsd(restyle, 1 + LOOKDEV_REFERENCES),
+    });
   }
   add(LOOKDEV_LOCATE_OPERATION);
   for (let i = 0; i < seasonsOf(settings).length; i++) add(LOOKDEV_GROOM_OPERATION);
@@ -1332,7 +1343,10 @@ export async function lookDev(
     const flatMask = figureMask(flatView.depth);
     const flatPng = encodePng(flat);
     const matching = references.filter((r) => r.view === v.reference);
-    const refs = [...matching, ...references.filter((r) => !matching.includes(r))].slice(0, 3);
+    const refs = [...matching, ...references.filter((r) => !matching.includes(r))].slice(
+      0,
+      LOOKDEV_REFERENCES,
+    );
     const edited = await caller.image(
       LOOKDEV_OPERATION,
       restylePrompt(

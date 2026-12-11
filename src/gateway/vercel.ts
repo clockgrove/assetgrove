@@ -5,6 +5,7 @@ import { INTERACTIONS_IMAGE_MODELS } from "../image-model.ts";
 import type { LanguageImageSettings } from "../image-model.ts";
 import { jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
+import { reportedImageSettings } from "./provider.ts";
 import type {
   Billing,
   LimitReading,
@@ -200,11 +201,13 @@ export class VercelGateway implements GenerationProvider {
         .map((entry) => toNumber(entry?.["seed"]))
         .find((s) => s !== undefined);
     const cost = toNumber(gw["cost"]);
+    const reported = reportedImageSettings(meta);
     return {
       images: result.images.map((i) => ({ mediaType: i.mediaType, bytes: i.uint8Array })),
       ...requestId(gw["generationId"], result.responses[0]?.headers?.["x-vercel-id"]),
       ...(cost !== undefined && { costUsd: cost }),
       ...(seed !== undefined && { seed }),
+      ...(reported !== undefined && { reported }),
     };
   }
 

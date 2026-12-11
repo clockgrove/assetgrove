@@ -171,6 +171,7 @@
   { "file": "test/release/gemini-image.test.ts", "suite": "release" },
   { "file": "test/release/identity-sheet.test.ts", "suite": "release" },
   { "file": "test/release/identity.test.ts", "suite": "release" },
+  { "file": "test/release/image-output.test.ts", "suite": "release" },
   { "file": "test/release/init-look.test.ts", "suite": "release" },
   { "file": "test/release/init-packs.test.ts", "suite": "release" },
   { "file": "test/release/jobs.test.ts", "suite": "release" },
