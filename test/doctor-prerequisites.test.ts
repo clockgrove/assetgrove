@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { loadExtensions } from "../src/extensions/registry.ts";
 import { keyFix } from "../src/commands/doctor.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
-import { checkPrerequisites, platformName } from "../src/prerequisites.ts";
+import { checkPrerequisites, platformName, readiness } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -47,6 +47,39 @@ async function packProject(name: string, entry?: string): Promise<string> {
   if (entry !== undefined) await writeFile(join(pkg, "index.js"), entry);
   return dir;
 }
+
+test("readiness: an unsupported now prerequisite blocks, and a shared multi-step fix is listed once in order", () => {
+  const lfsFix =
+    "install Git LFS (https://git-lfs.com), then run git lfs install in the repository";
+  const p = (id: string, status: Prerequisite["status"], blocks: string, fix: string | null) =>
+    ({ id, status, blocks, detail: id, fix }) satisfies Prerequisite;
+  assert.deepEqual(
+    readiness([
+      p("git-repository", "ok", "now", null),
+      p("git-lfs", "missing", "now", lfsFix),
+      p("git-lfs-hooks", "missing", "now", lfsFix),
+      p("node", "unsupported", "now", "install Node 24 or later"),
+      p("pack:@x/y", "unsupported", "pack:@x/y", "use a supported platform"),
+      p("provider-key:hosted", "ok", "provider:hosted", null),
+    ]),
+    {
+      ready: {
+        now: false,
+        blocking: ["git-lfs", "git-lfs-hooks", "node"],
+        fixes: [
+          "install Git LFS (https://git-lfs.com)",
+          "run git lfs install in the repository",
+          "install Node 24 or later",
+        ],
+      },
+      later: [{ id: "pack:@x/y", blocks: "pack:@x/y", fix: "use a supported platform" }],
+    },
+  );
+  assert.equal(
+    readiness([p("node", "unsupported", "now", "install Node 24 or later")]).ready.now,
+    false,
+  );
+});
 
 test("doctor without a profile lists every prerequisite; a fresh repository's missing LFS blocks now", async () => {
   const dir = bareGitTarget(await temp("assetgrove-doctor-fresh-"));
