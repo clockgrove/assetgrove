@@ -62,6 +62,11 @@ export const STYLE_OUTLIER_OPERATION = "style-outlier";
  */
 export const CUTOUT_OPERATION = "cutout";
 /**
+ * Where a landmark of a still's composition reference lies in a candidate (#916): two Score
+ * decisions per landmark (across, then down), shown the candidate the image model returned.
+ */
+export const LANDMARK_OPERATION = "landmark";
+/**
  * Which side of the character a one-sided feature (a sword hand, an eye patch) is on in a
  * candidate direction (#820): one choice decision per sided feature of the identity lock and per
  * filled facing, shown the approved turnaround and the candidate frame.
@@ -820,6 +825,20 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
+  // Where each landmark of a still's composition reference lies in a candidate (#916): two Score
+  // decisions per landmark, on the same typed decision model and bound as the cut-out check.
+  [LANDMARK_OPERATION]: {
+    model: "perplexity/pplx-decider-v1.2",
+    estimatedCostUsd: 0.001,
+    outputGrant: {
+      license: "LicenseRef-perplexity-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+    },
+    providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
+    providerTermsAsOf: "2026-11-17",
+  },
   // Which side of the character a sided feature is on in a filled facing (#820): one choice
   // decision per feature and facing, on the same typed decision model and bound.
   [HANDEDNESS_OPERATION]: {
@@ -1214,6 +1233,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [MOTION_TEMPLATE_OPERATION]: "decisions",
   [STYLE_OUTLIER_OPERATION]: "decisions",
   [CUTOUT_OPERATION]: "decisions",
+  [LANDMARK_OPERATION]: "decisions",
   [HANDEDNESS_OPERATION]: "decisions",
   [SHEET_BLOB_OPERATION]: "decisions",
   [STYLE_VERDICT_OPERATION]: "decisions",

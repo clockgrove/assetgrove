@@ -30,7 +30,7 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 
 /**
  * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
- * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (f4d325f).
+ * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (aa962fc).
  */
 function pinned(request: ImageRequest): string {
   return hash(
@@ -85,8 +85,10 @@ async function requests(
       styleReferences,
     } as never),
   );
-  const sent = provider.calls.filter((c) => c.kind === "image").map((c) => c.request);
-  assert.equal(sent.length, 3);
+  const all = provider.calls.filter((c) => c.kind === "image").map((c) => c.request);
+  // The strip's frame edits are sent together (#878): the still, the first frame edit, the sheet.
+  assert.equal(all.length, 2 + (shelterSpec.frames?.count ?? 1));
+  const sent = [all[0]!, all.find((r) => /frame 1 of/.test(r.prompt))!, all.at(-1)!];
   return { sent: sent as ImageRequest[], records: call.records, style };
 }
 
