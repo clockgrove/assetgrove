@@ -243,6 +243,56 @@ test("measured names the region, mask and pixel count; swatches hold one block p
     assert.deepEqual(getPixel(png, x, 32), [...rgb(out.colours[i].hex), 255]);
 });
 
+test("valueRange and saturation are taken after the white point: a cast image under auto or a box gives the uncast image's ranges", async () => {
+  const ranges = (out: ReturnType<typeof doc>) =>
+    [out.look.tokens.valueRange, out.look.tokens.saturation].flatMap((r) => [
+      r.min.$value as number,
+      r.max.$value as number,
+    ]);
+  const { out: plain } = await sample(draw(art), "--segment", "none", "--white-point", "none");
+  const { out: captured } = await sample(
+    draw(art, CAST),
+    "--segment",
+    "none",
+    "--white-point",
+    "none",
+  );
+  const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= 0.02);
+  assert.ok(!near(ranges(captured), ranges(plain)), `none keeps the cast: ${ranges(captured)}`);
+  for (const whitePoint of ["auto", "150,150,20,20"]) {
+    const { out } = await sample(draw(art, CAST), "--segment", "none", "--white-point", whitePoint);
+    assert.ok(
+      near(ranges(out), ranges(plain)),
+      `${whitePoint}: ${ranges(out)} against ${ranges(plain)}`,
+    );
+  }
+});
+
+test("--swatches naming the image, the mask or a file self-segmentation writes exits 2 invalid_input naming --swatches, and writes nothing", async () => {
+  const d = await dir();
+  const file = join(d, "ref.png");
+  const mask = join(d, "m.png");
+  await writeFile(file, encodePng(draw(art)));
+  await writeFile(mask, encodePng(draw(() => [255, 255, 255])));
+  const before = await readFile(file);
+  const cases: string[][] = [
+    ["--image", file, "--segment", "none", "--swatches", file],
+    ["--image", `${file}#mask=${mask}`, "--swatches", mask],
+    ["--image", file, "--swatches", join(d, "ref.mask.png")],
+    ["--image", file, "--swatches", join(d, "ref.mask.art.png")],
+    ["--image", file, "--swatches", join(d, "ref.preview.png")],
+  ];
+  for (const args of cases) {
+    const r = await cli(["look", "sample", ...args, "--json"]);
+    assert.equal(r.code, 2, `${args.join(" ")}: ${r.stdout}${r.stderr}`);
+    const error = doc(r.stdout)["error"];
+    assert.equal(error.code, "invalid_input");
+    assert.ok(error.message.includes("--swatches"), error.message);
+  }
+  assert.deepEqual(await readFile(file), before);
+  assert.ok(!existsSync(join(d, "ref.preview.png")) && !existsSync(join(d, "ref.mask.png")));
+});
+
 test("an unreadable image, a region or white-point box outside the image, or a mask including no pixel exits 2 invalid_input naming the field", async () => {
   const d = await dir();
   const file = join(d, "ref.png");

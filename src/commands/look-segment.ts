@@ -29,7 +29,7 @@ export interface LookSegmentArgs {
  * inode (a symlink, a hard link or another letter case on a case-insensitive volume all reach the same
  * one); otherwise its real parent directory and its name, as a new file there would be created.
  */
-async function fileIdentity(file: string): Promise<string> {
+export async function fileIdentity(file: string): Promise<string> {
   const info = await stat(file).catch(() => undefined);
   if (info !== undefined) return `inode:${info.dev}:${info.ino}`;
   const parent = await realpath(dirname(resolve(file))).catch(() => dirname(resolve(file)));

@@ -22,7 +22,7 @@ import type { Histogram, WhitePoint } from "../image/sample.ts";
 import { decodeWebp } from "../image/webp-decode.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { noteRead, suffixSource } from "../local-use.ts";
-import { segmentImage } from "./look-segment.ts";
+import { fileIdentity, segmentImage } from "./look-segment.ts";
 import { defineCommand } from "./types.ts";
 
 interface LookSampleArgs {
@@ -144,7 +144,7 @@ pixels' median chroma and above ${ACCENT_MIN_CHROMA}; mid the rest. Prints {look
 valueRange, saturation}}, colours: [{name, role, hex, oklch, share, pixels}], whitePoint, measured};
 look passes to init --look unchanged. valueRange and saturation are the 2nd and 98th percentiles of
 the pixels' HSV value and saturation after the white point. --swatches writes a PNG with one block per
-colour, grouped by role. An unreadable image, a region or box outside the image, or a mask that
+colour, grouped by role, and may not name the image, the mask or a file segmentation writes. An unreadable image, a region or box outside the image, or a mask that
 includes no pixel exits 2 invalid_input naming the option. Deterministic and free: no model call.
 colorjs.io does the colour science.`,
   input: {
@@ -210,18 +210,39 @@ colorjs.io does the colour science.`,
       throw new InputError(
         `--${args.exclude?.length ? "exclude" : "include"}: boxes apply only when look sample segments the image (no #mask= and no --segment none)`,
       );
+    const dir = dirname(args.swatches ?? path);
+    const stem = basename(path, extname(path));
+    const out = join(dir, `${stem}.mask.png`);
+    const preview = join(dir, `${stem}.preview.png`);
+    if (args.swatches !== undefined) {
+      // Each file the command reads or segmentation writes; the swatches may overwrite none of them.
+      const files: [string, string][] = [
+        [path, "the image"],
+        ...(mask !== undefined ? [[mask, "the mask"] as [string, string]] : []),
+        ...(segments
+          ? ([
+              [out, "the segmentation mask"],
+              [join(dir, `${stem}.mask.art.png`), "the art mask"],
+              [preview, "the preview"],
+            ] as [string, string][])
+          : []),
+      ];
+      const swatches = await fileIdentity(args.swatches);
+      for (const [file, what] of files)
+        if ((await fileIdentity(file)) === swatches)
+          throw new InputError(
+            `--swatches ${args.swatches}: the swatches would overwrite ${what} ${file}; give them their own path`,
+          );
+    }
     let segmentation: Awaited<ReturnType<typeof segmentImage>> | undefined;
-    if (segments) {
-      const dir = dirname(args.swatches ?? path);
-      const stem = basename(path, extname(path));
+    if (segments)
       segmentation = await segmentImage({
         image: args.image,
         exclude: args.exclude ?? [],
         include: args.include ?? [],
-        out: join(dir, `${stem}.mask.png`),
-        preview: join(dir, `${stem}.preview.png`),
+        out,
+        preview,
       });
-    }
     const { image, pixels, measured } = await readMeasured(
       segmentation?.fields.source ?? args.image,
     );
