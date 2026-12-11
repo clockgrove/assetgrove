@@ -580,6 +580,20 @@ test("bible refuses a sided feature whose side is neither left nor right", () =>
   assert.throws(() => validateBible(b), /sidedFeatures/);
 });
 
+test("a palette warning shows a colour just past a bound with the digits that tell it apart", () => {
+  const data = structuredClone(BIBLE_PRESETS["dark-gritty-isometric"]!);
+  data.referenceLicense = "NOASSERTION";
+  (data.tokens["palette"] as Record<string, unknown>)["edge"] = {
+    $type: "color",
+    $value: { colorSpace: "srgb", components: [0.652, 0.652 * 0.7, 0.652 * 0.7] },
+  };
+  const [warning] = paletteWarnings(data);
+  assert.match(
+    warning!.message,
+    /has value 0\.652, outside the bible's value range 0\.05 to 0\.65/,
+  );
+});
+
 test("palette colours outside the value or saturation range warn, except an accent", async () => {
   const gray = (v: number, s = 0.3) => ({
     $type: "color",

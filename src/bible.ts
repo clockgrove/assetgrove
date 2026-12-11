@@ -780,11 +780,20 @@ export function paletteWarnings(bible: ArtBible): BibleWarning[] {
       if (got < min || got > max)
         warnings.push({
           field: `tokens.palette.${name}`,
-          message: `${name} has ${axis} ${got.toFixed(2)}, outside the bible's ${axis} range ${min} to ${max}`,
+          message: `${name} has ${axis} ${pastBound(got, got < min ? min : max)}, outside the bible's ${axis} range ${min} to ${max}`,
         });
     }
   }
   return warnings;
+}
+
+/** A measured number with the fewest decimals (at least two) that still show it differs from the bound it crosses. */
+function pastBound(got: number, bound: number): string {
+  for (let digits = 2; digits < 10; digits++) {
+    const shown = got.toFixed(digits);
+    if (Number(shown) !== bound) return shown;
+  }
+  return String(got);
 }
 
 export async function describeBible(path: string) {
