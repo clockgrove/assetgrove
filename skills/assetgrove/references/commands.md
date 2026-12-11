@@ -273,7 +273,7 @@ Makes candidates of a new version from regions marked on an asset's current vers
 | 3D (`.glb`)      | every region names `view N` | Another round of the 3D kind with the note. Needs `--bible`.                                          |
 | audio            | `t=START,END` in seconds    | Another round of the kind from its brief, with the notes.                                             |
 
-Mixed region types, or a region that does not fit the asset, exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
+Mixed region types, or a region overflowing the asset, exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
 
 MCP tool: `request_change`, arguments `address`, `region`, `keepRest`, `candidates`, `bible`, `cap`, `workItem`, `runs`, `round`.
 
@@ -288,7 +288,7 @@ import --sheet <sheet.png> --profile <profile.json> --asset <id> --tool <name> [
 Slices a contact sheet from any tool into frames under `--imports` and removes the background to the profile's style. A vision model proposes animation families in `<import>/grouping.json`, status `proposed`. The person confirms or edits them, and `write-families` writes them.
 
 - `--no-propose` skips the grouping call.
-- `--frames` refuses a sheet that does not slice into exactly that many figures (exit 2).
+- `--frames` refuses a sheet not slicing into exactly that many figures (exit 2).
 - `--max-halo` sets the matte limit (default 0.005 of edge pixels).
 - With `--lock-bible`, a locked subject's sheet is scored against its identity lock, unless `--identity-mode off`.
 - With `--bible`, the bible's text makes the first call the prompt-policy check.
@@ -306,7 +306,7 @@ MCP tool: `import`, arguments `sheet`, `spec`, `profile`, `asset`, `tool`, `orig
 generate-sheet --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--technique <sheet|video>] [--first-frame <image>] [--last-frame <image>] [--cap <usd>] [--imports .assetgrove/imports] [--lock-bible <BIBLE.md>] [--identity-mode <off|shadow|enforce>] [--brief <brief.json>] [--note <text>] [--max-halo <fraction>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Has the model draw a whole animation cycle as one sheet, then imports it as `import` does. A sheet that does not slice into `frames.count` figures exits 5 and is kept.
+Has the model draw a whole animation cycle as one sheet, then imports it as `import` does. A sheet not slicing into `frames.count` figures exits 5 and is kept.
 
 - `--brief` adds the author's brief. `--lock-bible`, `--identity-mode` and `--max-halo` work as for `import`.
 - `--technique video` animates from the spec's `keyPose` (else `--first-frame`, else the identity lock) to `--last-frame`. The approved FFmpeg (`audio.ffmpeg`) decodes the clip and one loop of `frames.count` frames is imported. An undecodable or short clip exits 5. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
