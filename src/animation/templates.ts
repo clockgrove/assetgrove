@@ -52,6 +52,9 @@ export const BUILTIN_TEMPLATES: readonly MotionTemplate[] = [
     silhouette: { min: 0.01, max: 0.4 },
     footprint: "moving",
     strides: 2,
+    // The footprint is both feet (the bottom 15% of the figure), not the lowest foot alone: the
+    // planted foot alternates, so the lowest foot jumps from side to side on a true walk.
+    footprintBand: 0.15,
     footprintDrift: 0.2,
     gaits: {
       // Four legs: the contact pattern runs once per cycle and two or three feet are down at
