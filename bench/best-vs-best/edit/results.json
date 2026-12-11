@@ -1604,161 +1604,281 @@
   "headToHead": [
     {
       "subject": "blue-potion-bottle",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a blue potion bottle) with exactly this one change made: make the cork stopper red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "grey-cat-sitting",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a grey cat sitting) with exactly this one change made: give the cat bright blue eyes; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "brass-key",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a brass key) with exactly this one change made: set a red gem in the middle of the key's round bow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.0001346
     },
     {
       "subject": "garden-gnome-hat-on-a-post",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a garden gnome hat on a post) with exactly this one change made: make the hat blue instead of red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013452
     },
     {
       "subject": "apple",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (an apple) with exactly this one change made: make the leaf yellow instead of green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013432
     },
     {
       "subject": "campfire",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a campfire) with exactly this one change made: make the flames blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013424
     },
     {
       "subject": "leafy-tree",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a leafy tree) with exactly this one change made: add a few red apples among the leaves; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013444
     },
     {
       "subject": "lit-candle",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a lit candle) with exactly this one change made: make the candle flame blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013428
     },
     {
       "subject": "red-mushroom",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a red mushroom) with exactly this one change made: make the cap purple, keeping its white spots; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013444
     },
     {
       "subject": "round-clay-pot",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a round clay pot) with exactly this one change made: paint the zigzag band around the pot blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "loaf-of-bread",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a loaf of bread) with exactly this one change made: dust the top crust with white flour; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.0001344
     },
     {
       "subject": "small-green-shrub",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a small green shrub) with exactly this one change made: add small pink flowers to the shrub; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "wooden-barrel",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a wooden barrel) with exactly this one change made: paint a red X on the front of the barrel; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "snail",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a snail) with exactly this one change made: make the snail's shell blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "watering-can",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a watering can) with exactly this one change made: make the sprinkler head on the spout yellow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013448
     },
     {
       "subject": "stone-lantern",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a stone lantern) with exactly this one change made: make the lantern's window glow red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "treasure-chest",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a treasure chest) with exactly this one change made: make the chest's lock silver instead of gold; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013444
     },
     {
       "subject": "wooden-chair",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a wooden chair) with exactly this one change made: put a red cushion on the seat; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013436
     },
     {
       "subject": "wooden-signpost",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a wooden signpost) with exactly this one change made: paint the arrow board green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013432
     },
     {
       "subject": "yellow-chick",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the source sprite of image 1 (a yellow chick) with exactly this one change made: give the chick a small blue bow on top of its head; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00013456
     }
@@ -1766,5 +1886,2349 @@
   "notes": [
     "Sources: #873's test 1 default stills (`sources/default-*.png`, moved from `../sprite/` when #914 reran test 1), opaque as made. Each edit's box was set by hand around the detail on the source before any edit was made.",
     "Head-to-head: the judge is shown the source sprite (image 1) before the candidates and given the edit's own asked change."
+  ],
+  "sameArm": [
+    {
+      "arm": "nb3",
+      "subject": "blue-potion-bottle",
+      "files": [
+        "nb3-blue-potion-bottle.png",
+        "nb3-blue-potion-bottle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-blue-potion-bottle.png",
+          "score": 2.9684648285373094,
+          "probabilities": {
+            "0": 0.004029356605315461,
+            "1": 0.010387180549528056,
+            "2": 0.12587490216560723,
+            "3": 0.745052991022277,
+            "4": 0.10511075083116818,
+            "5": 0.006543045691561501,
+            "6": 0.0030017731345426553
+          },
+          "toward": 0.03153517146269058
+        },
+        {
+          "shownFirst": "nb3-blue-potion-bottle.png",
+          "score": 2.9684648285373094,
+          "probabilities": {
+            "0": 0.004029356605315461,
+            "1": 0.010387180549528056,
+            "2": 0.12587490216560723,
+            "3": 0.745052991022277,
+            "4": 0.10511075083116818,
+            "5": 0.006543045691561501,
+            "6": 0.0030017731345426553
+          },
+          "toward": -0.03153517146269058
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "nb3",
+      "subject": "apple",
+      "files": [
+        "nb3-apple.png",
+        "nb3-apple.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-apple.png",
+          "score": 2.978997609209169,
+          "probabilities": {
+            "0": 0.004494267566881058,
+            "1": 0.010144639264567167,
+            "2": 0.16583127169033712,
+            "3": 0.6581869045035482,
+            "4": 0.14796549407951284,
+            "5": 0.009496800635690928,
+            "6": 0.0038806222594627696
+          },
+          "toward": 0.021002390790830994
+        },
+        {
+          "shownFirst": "nb3-apple.png",
+          "score": 2.978997609209169,
+          "probabilities": {
+            "0": 0.004494267566881058,
+            "1": 0.010144639264567167,
+            "2": 0.16583127169033712,
+            "3": 0.6581869045035482,
+            "4": 0.14796549407951284,
+            "5": 0.009496800635690928,
+            "6": 0.0038806222594627696
+          },
+          "toward": -0.021002390790830994
+        }
+      ],
+      "costUsd": 0.00014196
+    },
+    {
+      "arm": "nb3",
+      "subject": "garden-gnome-hat-on-a-post",
+      "files": [
+        "nb3-garden-gnome-hat-on-a-post.png",
+        "nb3-garden-gnome-hat-on-a-post.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-garden-gnome-hat-on-a-post.png",
+          "score": 2.968177641524772,
+          "probabilities": {
+            "0": 0.004639062909232588,
+            "1": 0.011424284298361842,
+            "2": 0.17157448560086858,
+            "3": 0.6523959887374593,
+            "4": 0.14728261707019494,
+            "5": 0.008815416771782023,
+            "6": 0.0038681446121008028
+          },
+          "toward": 0.031822358475228185
+        },
+        {
+          "shownFirst": "nb3-garden-gnome-hat-on-a-post.png",
+          "score": 2.968177641524772,
+          "probabilities": {
+            "0": 0.004639062909232588,
+            "1": 0.011424284298361842,
+            "2": 0.17157448560086858,
+            "3": 0.6523959887374593,
+            "4": 0.14728261707019494,
+            "5": 0.008815416771782023,
+            "6": 0.0038681446121008028
+          },
+          "toward": -0.031822358475228185
+        }
+      ],
+      "costUsd": 0.00014216
+    },
+    {
+      "arm": "nb3",
+      "subject": "grey-cat-sitting",
+      "files": [
+        "nb3-grey-cat-sitting.png",
+        "nb3-grey-cat-sitting.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-grey-cat-sitting.png",
+          "score": 2.98066452768728,
+          "probabilities": {
+            "0": 0.005438177641597107,
+            "1": 0.011952900370601503,
+            "2": 0.13380034332196647,
+            "3": 0.711936776018914,
+            "4": 0.12350528393668904,
+            "5": 0.008919635392144172,
+            "6": 0.004446883318087774
+          },
+          "toward": 0.019335472312719926
+        },
+        {
+          "shownFirst": "nb3-grey-cat-sitting.png",
+          "score": 2.98066452768728,
+          "probabilities": {
+            "0": 0.005438177641597107,
+            "1": 0.011952900370601503,
+            "2": 0.13380034332196647,
+            "3": 0.711936776018914,
+            "4": 0.12350528393668904,
+            "5": 0.008919635392144172,
+            "6": 0.004446883318087774
+          },
+          "toward": -0.019335472312719926
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "nb3",
+      "subject": "campfire",
+      "files": [
+        "nb3-campfire.png",
+        "nb3-campfire.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-campfire.png",
+          "score": 2.9703762340631643,
+          "probabilities": {
+            "0": 0.004282545739801568,
+            "1": 0.011601151850859696,
+            "2": 0.1648078786525882,
+            "3": 0.6649166351791493,
+            "4": 0.14114252568467997,
+            "5": 0.009656260726567592,
+            "6": 0.0035930021663537325
+          },
+          "toward": 0.02962376593683569
+        },
+        {
+          "shownFirst": "nb3-campfire.png",
+          "score": 2.9703762340631643,
+          "probabilities": {
+            "0": 0.004282545739801568,
+            "1": 0.011601151850859696,
+            "2": 0.1648078786525882,
+            "3": 0.6649166351791493,
+            "4": 0.14114252568467997,
+            "5": 0.009656260726567592,
+            "6": 0.0035930021663537325
+          },
+          "toward": -0.02962376593683569
+        }
+      ],
+      "costUsd": 0.00014188
+    },
+    {
+      "arm": "nb3",
+      "subject": "brass-key",
+      "files": [
+        "nb3-brass-key.png",
+        "nb3-brass-key.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-brass-key.png",
+          "score": 2.990103158123482,
+          "probabilities": {
+            "0": 0.005264972126133525,
+            "1": 0.01244498513475899,
+            "2": 0.16881952001982178,
+            "3": 0.6361510354171489,
+            "4": 0.1604279414937212,
+            "5": 0.011495014127746091,
+            "6": 0.005396531680669488
+          },
+          "toward": 0.009896841876518181
+        },
+        {
+          "shownFirst": "nb3-brass-key.png",
+          "score": 2.990103158123482,
+          "probabilities": {
+            "0": 0.005264972126133525,
+            "1": 0.01244498513475899,
+            "2": 0.16881952001982178,
+            "3": 0.6361510354171489,
+            "4": 0.1604279414937212,
+            "5": 0.011495014127746091,
+            "6": 0.005396531680669488
+          },
+          "toward": -0.009896841876518181
+        }
+      ],
+      "costUsd": 0.00014224
+    },
+    {
+      "arm": "nb3",
+      "subject": "leafy-tree",
+      "files": [
+        "nb3-leafy-tree.png",
+        "nb3-leafy-tree.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-leafy-tree.png",
+          "score": 2.9683898796362955,
+          "probabilities": {
+            "0": 0.003733724404523882,
+            "1": 0.008285739183577763,
+            "2": 0.1038269947922905,
+            "3": 0.7938119243153209,
+            "4": 0.08294625942637147,
+            "5": 0.005142807050804218,
+            "6": 0.0022525508271111477
+          },
+          "toward": 0.031610120363704475
+        },
+        {
+          "shownFirst": "nb3-leafy-tree.png",
+          "score": 2.9683898796362955,
+          "probabilities": {
+            "0": 0.003733724404523882,
+            "1": 0.008285739183577763,
+            "2": 0.1038269947922905,
+            "3": 0.7938119243153209,
+            "4": 0.08294625942637147,
+            "5": 0.005142807050804218,
+            "6": 0.0022525508271111477
+          },
+          "toward": -0.031610120363704475
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "arm": "nb3",
+      "subject": "lit-candle",
+      "files": [
+        "nb3-lit-candle.png",
+        "nb3-lit-candle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lit-candle.png",
+          "score": 2.9622918855034617,
+          "probabilities": {
+            "0": 0.00414727976535002,
+            "1": 0.010060777882979972,
+            "2": 0.16285044751950742,
+            "3": 0.6795401902095677,
+            "4": 0.1324934819837479,
+            "5": 0.007511221815309955,
+            "6": 0.003396600823537006
+          },
+          "toward": 0.037708114496538325
+        },
+        {
+          "shownFirst": "nb3-lit-candle.png",
+          "score": 2.9622918855034617,
+          "probabilities": {
+            "0": 0.00414727976535002,
+            "1": 0.010060777882979972,
+            "2": 0.16285044751950742,
+            "3": 0.6795401902095677,
+            "4": 0.1324934819837479,
+            "5": 0.007511221815309955,
+            "6": 0.003396600823537006
+          },
+          "toward": -0.037708114496538325
+        }
+      ],
+      "costUsd": 0.00014192
+    },
+    {
+      "arm": "nb3",
+      "subject": "red-mushroom",
+      "files": [
+        "nb3-red-mushroom.png",
+        "nb3-red-mushroom.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-red-mushroom.png",
+          "score": 2.9913043109556137,
+          "probabilities": {
+            "0": 0.0040619315002702,
+            "1": 0.009517565425450127,
+            "2": 0.15345798651711737,
+            "3": 0.6735629193109824,
+            "4": 0.14631337706049707,
+            "5": 0.009588814793103822,
+            "6": 0.0034974053925790334
+          },
+          "toward": 0.008695689044386334
+        },
+        {
+          "shownFirst": "nb3-red-mushroom.png",
+          "score": 2.9913043109556137,
+          "probabilities": {
+            "0": 0.0040619315002702,
+            "1": 0.009517565425450127,
+            "2": 0.15345798651711737,
+            "3": 0.6735629193109824,
+            "4": 0.14631337706049707,
+            "5": 0.009588814793103822,
+            "6": 0.0034974053925790334
+          },
+          "toward": -0.008695689044386334
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "arm": "nb3",
+      "subject": "loaf-of-bread",
+      "files": [
+        "nb3-loaf-of-bread.png",
+        "nb3-loaf-of-bread.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-loaf-of-bread.png",
+          "score": 2.9633420270775463,
+          "probabilities": {
+            "0": 0.008077570284001452,
+            "1": 0.02102670617202584,
+            "2": 0.1551831492947587,
+            "3": 0.6565064860519997,
+            "4": 0.13937696564175733,
+            "5": 0.014053033739766121,
+            "6": 0.005776088815690697
+          },
+          "toward": 0.03665797292245365
+        },
+        {
+          "shownFirst": "nb3-loaf-of-bread.png",
+          "score": 2.9633420270775463,
+          "probabilities": {
+            "0": 0.008077570284001452,
+            "1": 0.02102670617202584,
+            "2": 0.1551831492947587,
+            "3": 0.6565064860519997,
+            "4": 0.13937696564175733,
+            "5": 0.014053033739766121,
+            "6": 0.005776088815690697
+          },
+          "toward": -0.03665797292245365
+        }
+      ],
+      "costUsd": 0.00014204
+    },
+    {
+      "arm": "nb3",
+      "subject": "round-clay-pot",
+      "files": [
+        "nb3-round-clay-pot.png",
+        "nb3-round-clay-pot.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-round-clay-pot.png",
+          "score": 2.988636309881963,
+          "probabilities": {
+            "0": 0.004511100931984556,
+            "1": 0.010842580339367944,
+            "2": 0.16086682959584309,
+            "3": 0.6563331872571823,
+            "4": 0.15374633210818073,
+            "5": 0.010124638458009927,
+            "6": 0.00357533130943161
+          },
+          "toward": 0.011363690118037173
+        },
+        {
+          "shownFirst": "nb3-round-clay-pot.png",
+          "score": 2.988636309881963,
+          "probabilities": {
+            "0": 0.004511100931984556,
+            "1": 0.010842580339367944,
+            "2": 0.16086682959584309,
+            "3": 0.6563331872571823,
+            "4": 0.15374633210818073,
+            "5": 0.010124638458009927,
+            "6": 0.00357533130943161
+          },
+          "toward": -0.011363690118037173
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "nb3",
+      "subject": "small-green-shrub",
+      "files": [
+        "nb3-small-green-shrub.png",
+        "nb3-small-green-shrub.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-small-green-shrub.png",
+          "score": 2.977240777803706,
+          "probabilities": {
+            "0": 0.004637297681990467,
+            "1": 0.010413680470923817,
+            "2": 0.1453033949360722,
+            "3": 0.6971789817373716,
+            "4": 0.13107440254225175,
+            "5": 0.00796770370882513,
+            "6": 0.003424538922565074
+          },
+          "toward": 0.022759222196294004
+        },
+        {
+          "shownFirst": "nb3-small-green-shrub.png",
+          "score": 2.977240777803706,
+          "probabilities": {
+            "0": 0.004637297681990467,
+            "1": 0.010413680470923817,
+            "2": 0.1453033949360722,
+            "3": 0.6971789817373716,
+            "4": 0.13107440254225175,
+            "5": 0.00796770370882513,
+            "6": 0.003424538922565074
+          },
+          "toward": -0.022759222196294004
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "nb3",
+      "subject": "stone-lantern",
+      "files": [
+        "nb3-stone-lantern.png",
+        "nb3-stone-lantern.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-stone-lantern.png",
+          "score": 2.9707060600463135,
+          "probabilities": {
+            "0": 0.00543078713509208,
+            "1": 0.013103177619291667,
+            "2": 0.16538358866054959,
+            "3": 0.6562785964430252,
+            "4": 0.1452986106080056,
+            "5": 0.010225963859390685,
+            "6": 0.004279275674645201
+          },
+          "toward": 0.029293939953686454
+        },
+        {
+          "shownFirst": "nb3-stone-lantern.png",
+          "score": 2.9707060600463135,
+          "probabilities": {
+            "0": 0.00543078713509208,
+            "1": 0.013103177619291667,
+            "2": 0.16538358866054959,
+            "3": 0.6562785964430252,
+            "4": 0.1452986106080056,
+            "5": 0.010225963859390685,
+            "6": 0.004279275674645201
+          },
+          "toward": -0.029293939953686454
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "nb3",
+      "subject": "snail",
+      "files": [
+        "nb3-snail.png",
+        "nb3-snail.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-snail.png",
+          "score": 2.9726653518165165,
+          "probabilities": {
+            "0": 0.0037294954874186443,
+            "1": 0.009430284625087005,
+            "2": 0.1373748760668498,
+            "3": 0.7214745844626509,
+            "4": 0.11880292777072765,
+            "5": 0.006277138936729192,
+            "6": 0.0029106926505367493
+          },
+          "toward": 0.027334648183483523
+        },
+        {
+          "shownFirst": "nb3-snail.png",
+          "score": 2.9726653518165165,
+          "probabilities": {
+            "0": 0.0037294954874186443,
+            "1": 0.009430284625087005,
+            "2": 0.1373748760668498,
+            "3": 0.7214745844626509,
+            "4": 0.11880292777072765,
+            "5": 0.006277138936729192,
+            "6": 0.0029106926505367493
+          },
+          "toward": -0.027334648183483523
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "nb3",
+      "subject": "watering-can",
+      "files": [
+        "nb3-watering-can.png",
+        "nb3-watering-can.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-watering-can.png",
+          "score": 2.972567197163077,
+          "probabilities": {
+            "0": 0.0044528854388672726,
+            "1": 0.010451326342229868,
+            "2": 0.16785905866609305,
+            "3": 0.6571897750507405,
+            "4": 0.14877715818771606,
+            "5": 0.007898982300543693,
+            "6": 0.0033708140138094737
+          },
+          "toward": 0.027432802836922843
+        },
+        {
+          "shownFirst": "nb3-watering-can.png",
+          "score": 2.972567197163077,
+          "probabilities": {
+            "0": 0.0044528854388672726,
+            "1": 0.010451326342229868,
+            "2": 0.16785905866609305,
+            "3": 0.6571897750507405,
+            "4": 0.14877715818771606,
+            "5": 0.007898982300543693,
+            "6": 0.0033708140138094737
+          },
+          "toward": -0.027432802836922843
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "nb3",
+      "subject": "wooden-barrel",
+      "files": [
+        "nb3-wooden-barrel.png",
+        "nb3-wooden-barrel.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-wooden-barrel.png",
+          "score": 2.9658898627377233,
+          "probabilities": {
+            "0": 0.004242223169236005,
+            "1": 0.009804567901615576,
+            "2": 0.12504806577605648,
+            "3": 0.7508825366292058,
+            "4": 0.09966202756324177,
+            "5": 0.007470030620456736,
+            "6": 0.0028905483401877076
+          },
+          "toward": 0.03411013726227674
+        },
+        {
+          "shownFirst": "nb3-wooden-barrel.png",
+          "score": 2.9658898627377233,
+          "probabilities": {
+            "0": 0.004242223169236005,
+            "1": 0.009804567901615576,
+            "2": 0.12504806577605648,
+            "3": 0.7508825366292058,
+            "4": 0.09966202756324177,
+            "5": 0.007470030620456736,
+            "6": 0.0028905483401877076
+          },
+          "toward": -0.03411013726227674
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "nb3",
+      "subject": "treasure-chest",
+      "files": [
+        "nb3-treasure-chest.png",
+        "nb3-treasure-chest.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-treasure-chest.png",
+          "score": 3.023232942782473,
+          "probabilities": {
+            "0": 0.0069404022513321235,
+            "1": 0.012780122883937246,
+            "2": 0.14278961165408835,
+            "3": 0.6551412149454424,
+            "4": 0.16014891295656938,
+            "5": 0.014344111924028161,
+            "6": 0.007855623384602167
+          },
+          "toward": -0.02323294278247312
+        },
+        {
+          "shownFirst": "nb3-treasure-chest.png",
+          "score": 3.023232942782473,
+          "probabilities": {
+            "0": 0.0069404022513321235,
+            "1": 0.012780122883937246,
+            "2": 0.14278961165408835,
+            "3": 0.6551412149454424,
+            "4": 0.16014891295656938,
+            "5": 0.014344111924028161,
+            "6": 0.007855623384602167
+          },
+          "toward": 0.02323294278247312
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "arm": "nb3",
+      "subject": "wooden-chair",
+      "files": [
+        "nb3-wooden-chair.png",
+        "nb3-wooden-chair.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-wooden-chair.png",
+          "score": 2.982721680692762,
+          "probabilities": {
+            "0": 0.004873502963735599,
+            "1": 0.011025561634110781,
+            "2": 0.15041117048047983,
+            "3": 0.6807204053474747,
+            "4": 0.14015183835230305,
+            "5": 0.008799918685321139,
+            "6": 0.0040176025365749445
+          },
+          "toward": 0.01727831930723811
+        },
+        {
+          "shownFirst": "nb3-wooden-chair.png",
+          "score": 2.982721680692762,
+          "probabilities": {
+            "0": 0.004873502963735599,
+            "1": 0.011025561634110781,
+            "2": 0.15041117048047983,
+            "3": 0.6807204053474747,
+            "4": 0.14015183835230305,
+            "5": 0.008799918685321139,
+            "6": 0.0040176025365749445
+          },
+          "toward": -0.01727831930723811
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "nb3",
+      "subject": "wooden-signpost",
+      "files": [
+        "nb3-wooden-signpost.png",
+        "nb3-wooden-signpost.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-wooden-signpost.png",
+          "score": 2.976202866732603,
+          "probabilities": {
+            "0": 0.004500290221283456,
+            "1": 0.011105338750362868,
+            "2": 0.16559962346387408,
+            "3": 0.6593820099624391,
+            "4": 0.14497829454627234,
+            "5": 0.010767585352522424,
+            "6": 0.003666857703245574
+          },
+          "toward": 0.023797133267397186
+        },
+        {
+          "shownFirst": "nb3-wooden-signpost.png",
+          "score": 2.976202866732603,
+          "probabilities": {
+            "0": 0.004500290221283456,
+            "1": 0.011105338750362868,
+            "2": 0.16559962346387408,
+            "3": 0.6593820099624391,
+            "4": 0.14497829454627234,
+            "5": 0.010767585352522424,
+            "6": 0.003666857703245574
+          },
+          "toward": -0.023797133267397186
+        }
+      ],
+      "costUsd": 0.00014196
+    },
+    {
+      "arm": "nb3",
+      "subject": "yellow-chick",
+      "files": [
+        "nb3-yellow-chick.png",
+        "nb3-yellow-chick.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-yellow-chick.png",
+          "score": 2.980762533930368,
+          "probabilities": {
+            "0": 0.004146435518868395,
+            "1": 0.007601124580955266,
+            "2": 0.08656794591388751,
+            "3": 0.81984065392376,
+            "4": 0.07213211298104051,
+            "5": 0.006295258662734903,
+            "6": 0.0034164684187534956
+          },
+          "toward": 0.01923746606963217
+        },
+        {
+          "shownFirst": "nb3-yellow-chick.png",
+          "score": 2.980762533930368,
+          "probabilities": {
+            "0": 0.004146435518868395,
+            "1": 0.007601124580955266,
+            "2": 0.08656794591388751,
+            "3": 0.81984065392376,
+            "4": 0.07213211298104051,
+            "5": 0.006295258662734903,
+            "6": 0.0034164684187534956
+          },
+          "toward": -0.01923746606963217
+        }
+      ],
+      "costUsd": 0.0001422
+    },
+    {
+      "arm": "default",
+      "subject": "blue-potion-bottle",
+      "files": [
+        "default-blue-potion-bottle.png",
+        "default-blue-potion-bottle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-blue-potion-bottle.png",
+          "score": 2.9743882823548202,
+          "probabilities": {
+            "0": 0.003890582433396707,
+            "1": 0.010379522840318449,
+            "2": 0.12708001178894726,
+            "3": 0.7384954583309487,
+            "4": 0.10950918454475853,
+            "5": 0.0075458176050558845,
+            "6": 0.0030994224565745673
+          },
+          "toward": 0.025611717645179777
+        },
+        {
+          "shownFirst": "default-blue-potion-bottle.png",
+          "score": 2.9743882823548202,
+          "probabilities": {
+            "0": 0.003890582433396707,
+            "1": 0.010379522840318449,
+            "2": 0.12708001178894726,
+            "3": 0.7384954583309487,
+            "4": 0.10950918454475853,
+            "5": 0.0075458176050558845,
+            "6": 0.0030994224565745673
+          },
+          "toward": -0.025611717645179777
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "default",
+      "subject": "apple",
+      "files": [
+        "default-apple.png",
+        "default-apple.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-apple.png",
+          "score": 2.959052790937592,
+          "probabilities": {
+            "0": 0.0068356832492352014,
+            "1": 0.012538356623444304,
+            "2": 0.07733956494789476,
+            "3": 0.8331570879137166,
+            "4": 0.06134410274199584,
+            "5": 0.005723597433053836,
+            "6": 0.003061607090659348
+          },
+          "toward": 0.0409472090624079
+        },
+        {
+          "shownFirst": "default-apple.png",
+          "score": 2.959052790937592,
+          "probabilities": {
+            "0": 0.0068356832492352014,
+            "1": 0.012538356623444304,
+            "2": 0.07733956494789476,
+            "3": 0.8331570879137166,
+            "4": 0.06134410274199584,
+            "5": 0.005723597433053836,
+            "6": 0.003061607090659348
+          },
+          "toward": -0.0409472090624079
+        }
+      ],
+      "costUsd": 0.00014196
+    },
+    {
+      "arm": "default",
+      "subject": "brass-key",
+      "files": [
+        "default-brass-key.png",
+        "default-brass-key.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-brass-key.png",
+          "score": 2.9866115577330254,
+          "probabilities": {
+            "0": 0.004157196725806579,
+            "1": 0.010529665976091632,
+            "2": 0.12615702120108857,
+            "3": 0.727151082506707,
+            "4": 0.12119427160273494,
+            "5": 0.007327056501730083,
+            "6": 0.003483705485840995
+          },
+          "toward": 0.013388442266974554
+        },
+        {
+          "shownFirst": "default-brass-key.png",
+          "score": 2.9866115577330254,
+          "probabilities": {
+            "0": 0.004157196725806579,
+            "1": 0.010529665976091632,
+            "2": 0.12615702120108857,
+            "3": 0.727151082506707,
+            "4": 0.12119427160273494,
+            "5": 0.007327056501730083,
+            "6": 0.003483705485840995
+          },
+          "toward": -0.013388442266974554
+        }
+      ],
+      "costUsd": 0.00014224
+    },
+    {
+      "arm": "default",
+      "subject": "campfire",
+      "files": [
+        "default-campfire.png",
+        "default-campfire.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-campfire.png",
+          "score": 2.9718802864113956,
+          "probabilities": {
+            "0": 0.00440958568238138,
+            "1": 0.01322986755760708,
+            "2": 0.15817921840866853,
+            "3": 0.6709912088406143,
+            "4": 0.1402871796858237,
+            "5": 0.009248002178117084,
+            "6": 0.003654937646788059
+          },
+          "toward": 0.028119713588604434
+        },
+        {
+          "shownFirst": "default-campfire.png",
+          "score": 2.9718802864113956,
+          "probabilities": {
+            "0": 0.00440958568238138,
+            "1": 0.01322986755760708,
+            "2": 0.15817921840866853,
+            "3": 0.6709912088406143,
+            "4": 0.1402871796858237,
+            "5": 0.009248002178117084,
+            "6": 0.003654937646788059
+          },
+          "toward": -0.028119713588604434
+        }
+      ],
+      "costUsd": 0.00014188
+    },
+    {
+      "arm": "default",
+      "subject": "grey-cat-sitting",
+      "files": [
+        "default-grey-cat-sitting.png",
+        "default-grey-cat-sitting.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-grey-cat-sitting.png",
+          "score": 2.9765986129771167,
+          "probabilities": {
+            "0": 0.0064864695287784584,
+            "1": 0.01378974298417499,
+            "2": 0.15182380312464883,
+            "3": 0.67176784522981,
+            "4": 0.14147135531717608,
+            "5": 0.009992396106959699,
+            "6": 0.004668387708451861
+          },
+          "toward": 0.023401387022883302
+        },
+        {
+          "shownFirst": "default-grey-cat-sitting.png",
+          "score": 2.9765986129771167,
+          "probabilities": {
+            "0": 0.0064864695287784584,
+            "1": 0.01378974298417499,
+            "2": 0.15182380312464883,
+            "3": 0.67176784522981,
+            "4": 0.14147135531717608,
+            "5": 0.009992396106959699,
+            "6": 0.004668387708451861
+          },
+          "toward": -0.023401387022883302
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "default",
+      "subject": "garden-gnome-hat-on-a-post",
+      "files": [
+        "default-garden-gnome-hat-on-a-post.png",
+        "default-garden-gnome-hat-on-a-post.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-garden-gnome-hat-on-a-post.png",
+          "score": 2.9760043154077427,
+          "probabilities": {
+            "0": 0.004581978693472479,
+            "1": 0.0121007393043993,
+            "2": 0.16136565971638797,
+            "3": 0.6638181350570299,
+            "4": 0.14456877233319873,
+            "5": 0.009945527206386091,
+            "6": 0.0036191876891254193
+          },
+          "toward": 0.023995684592257316
+        },
+        {
+          "shownFirst": "default-garden-gnome-hat-on-a-post.png",
+          "score": 2.9760043154077427,
+          "probabilities": {
+            "0": 0.004581978693472479,
+            "1": 0.0121007393043993,
+            "2": 0.16136565971638797,
+            "3": 0.6638181350570299,
+            "4": 0.14456877233319873,
+            "5": 0.009945527206386091,
+            "6": 0.0036191876891254193
+          },
+          "toward": -0.023995684592257316
+        }
+      ],
+      "costUsd": 0.00014216
+    },
+    {
+      "arm": "default",
+      "subject": "leafy-tree",
+      "files": [
+        "default-leafy-tree.png",
+        "default-leafy-tree.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-leafy-tree.png",
+          "score": 2.9591736395230894,
+          "probabilities": {
+            "0": 0.0033724436045411976,
+            "1": 0.007575886955703676,
+            "2": 0.10986470424439501,
+            "3": 0.7947188721226373,
+            "4": 0.07690546063358589,
+            "5": 0.005285909458483086,
+            "6": 0.002276722980654097
+          },
+          "toward": 0.04082636047691057
+        },
+        {
+          "shownFirst": "default-leafy-tree.png",
+          "score": 2.9591736395230894,
+          "probabilities": {
+            "0": 0.0033724436045411976,
+            "1": 0.007575886955703676,
+            "2": 0.10986470424439501,
+            "3": 0.7947188721226373,
+            "4": 0.07690546063358589,
+            "5": 0.005285909458483086,
+            "6": 0.002276722980654097
+          },
+          "toward": -0.04082636047691057
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "arm": "default",
+      "subject": "loaf-of-bread",
+      "files": [
+        "default-loaf-of-bread.png",
+        "default-loaf-of-bread.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-loaf-of-bread.png",
+          "score": 2.939711372106052,
+          "probabilities": {
+            "0": 0.008470415097380599,
+            "1": 0.018898681564489758,
+            "2": 0.14111846920902324,
+            "3": 0.7053407455498607,
+            "4": 0.11228542482056034,
+            "5": 0.009905766360420495,
+            "6": 0.003980497398264989
+          },
+          "toward": 0.060288627893947844
+        },
+        {
+          "shownFirst": "default-loaf-of-bread.png",
+          "score": 2.939711372106052,
+          "probabilities": {
+            "0": 0.008470415097380599,
+            "1": 0.018898681564489758,
+            "2": 0.14111846920902324,
+            "3": 0.7053407455498607,
+            "4": 0.11228542482056034,
+            "5": 0.009905766360420495,
+            "6": 0.003980497398264989
+          },
+          "toward": -0.060288627893947844
+        }
+      ],
+      "costUsd": 0.00014204
+    },
+    {
+      "arm": "default",
+      "subject": "lit-candle",
+      "files": [
+        "default-lit-candle.png",
+        "default-lit-candle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lit-candle.png",
+          "score": 2.985438713078377,
+          "probabilities": {
+            "0": 0.004644351061548248,
+            "1": 0.009592682853215621,
+            "2": 0.15995713037311304,
+            "3": 0.6629906032470818,
+            "4": 0.15076779070171836,
+            "5": 0.008395853649120065,
+            "6": 0.0036515881142027283
+          },
+          "toward": 0.014561286921622951
+        },
+        {
+          "shownFirst": "default-lit-candle.png",
+          "score": 2.985438713078377,
+          "probabilities": {
+            "0": 0.004644351061548248,
+            "1": 0.009592682853215621,
+            "2": 0.15995713037311304,
+            "3": 0.6629906032470818,
+            "4": 0.15076779070171836,
+            "5": 0.008395853649120065,
+            "6": 0.0036515881142027283
+          },
+          "toward": -0.014561286921622951
+        }
+      ],
+      "costUsd": 0.00014192
+    },
+    {
+      "arm": "default",
+      "subject": "red-mushroom",
+      "files": [
+        "default-red-mushroom.png",
+        "default-red-mushroom.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-red-mushroom.png",
+          "score": 2.9655917456443044,
+          "probabilities": {
+            "0": 0.004345387444017611,
+            "1": 0.011220156846348054,
+            "2": 0.1293063237420278,
+            "3": 0.7389244379804677,
+            "4": 0.10534940546925914,
+            "5": 0.007537725611818815,
+            "6": 0.003316562906061125
+          },
+          "toward": 0.03440825435569561
+        },
+        {
+          "shownFirst": "default-red-mushroom.png",
+          "score": 2.9655917456443044,
+          "probabilities": {
+            "0": 0.004345387444017611,
+            "1": 0.011220156846348054,
+            "2": 0.1293063237420278,
+            "3": 0.7389244379804677,
+            "4": 0.10534940546925914,
+            "5": 0.007537725611818815,
+            "6": 0.003316562906061125
+          },
+          "toward": -0.03440825435569561
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "arm": "default",
+      "subject": "small-green-shrub",
+      "files": [
+        "default-small-green-shrub.png",
+        "default-small-green-shrub.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-small-green-shrub.png",
+          "score": 2.9193592518456875,
+          "probabilities": {
+            "0": 0.009164792577652618,
+            "1": 0.023169794514953383,
+            "2": 0.13934416685422418,
+            "3": 0.7157103819024041,
+            "4": 0.09772371719260732,
+            "5": 0.009847772604306882,
+            "6": 0.005039374353851598
+          },
+          "toward": 0.08064074815431255
+        },
+        {
+          "shownFirst": "default-small-green-shrub.png",
+          "score": 2.9193592518456875,
+          "probabilities": {
+            "0": 0.009164792577652618,
+            "1": 0.023169794514953383,
+            "2": 0.13934416685422418,
+            "3": 0.7157103819024041,
+            "4": 0.09772371719260732,
+            "5": 0.009847772604306882,
+            "6": 0.005039374353851598
+          },
+          "toward": -0.08064074815431255
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "default",
+      "subject": "round-clay-pot",
+      "files": [
+        "default-round-clay-pot.png",
+        "default-round-clay-pot.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-round-clay-pot.png",
+          "score": 3.0154089988212656,
+          "probabilities": {
+            "0": 0.004720308988324534,
+            "1": 0.011432264926510087,
+            "2": 0.14134415393906657,
+            "3": 0.668703442094119,
+            "4": 0.15750029978628033,
+            "5": 0.012620281005053363,
+            "6": 0.0036792492606461903
+          },
+          "toward": -0.015408998821265563
+        },
+        {
+          "shownFirst": "default-round-clay-pot.png",
+          "score": 3.0154089988212656,
+          "probabilities": {
+            "0": 0.004720308988324534,
+            "1": 0.011432264926510087,
+            "2": 0.14134415393906657,
+            "3": 0.668703442094119,
+            "4": 0.15750029978628033,
+            "5": 0.012620281005053363,
+            "6": 0.0036792492606461903
+          },
+          "toward": 0.015408998821265563
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "default",
+      "subject": "stone-lantern",
+      "files": [
+        "default-stone-lantern.png",
+        "default-stone-lantern.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-stone-lantern.png",
+          "score": 2.9813496359727494,
+          "probabilities": {
+            "0": 0.004779466898003328,
+            "1": 0.013844804037651547,
+            "2": 0.1408771507971843,
+            "3": 0.6949005543647898,
+            "4": 0.13103872824295976,
+            "5": 0.010461819681946767,
+            "6": 0.004097475977464447
+          },
+          "toward": 0.01865036402725062
+        },
+        {
+          "shownFirst": "default-stone-lantern.png",
+          "score": 2.9813496359727494,
+          "probabilities": {
+            "0": 0.004779466898003328,
+            "1": 0.013844804037651547,
+            "2": 0.1408771507971843,
+            "3": 0.6949005543647898,
+            "4": 0.13103872824295976,
+            "5": 0.010461819681946767,
+            "6": 0.004097475977464447
+          },
+          "toward": -0.01865036402725062
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "default",
+      "subject": "snail",
+      "files": [
+        "default-snail.png",
+        "default-snail.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-snail.png",
+          "score": 2.977184629604502,
+          "probabilities": {
+            "0": 0.00444690771938683,
+            "1": 0.010319761727645422,
+            "2": 0.0961015429232368,
+            "3": 0.7949387734753843,
+            "4": 0.08413844933157316,
+            "5": 0.007035724658704388,
+            "6": 0.0030188401640692305
+          },
+          "toward": 0.022815370395497858
+        },
+        {
+          "shownFirst": "default-snail.png",
+          "score": 2.977184629604502,
+          "probabilities": {
+            "0": 0.00444690771938683,
+            "1": 0.010319761727645422,
+            "2": 0.0961015429232368,
+            "3": 0.7949387734753843,
+            "4": 0.08413844933157316,
+            "5": 0.007035724658704388,
+            "6": 0.0030188401640692305
+          },
+          "toward": -0.022815370395497858
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "default",
+      "subject": "treasure-chest",
+      "files": [
+        "default-treasure-chest.png",
+        "default-treasure-chest.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-treasure-chest.png",
+          "score": 2.981175903391589,
+          "probabilities": {
+            "0": 0.007007058639576477,
+            "1": 0.011909170784883821,
+            "2": 0.12167516264760143,
+            "3": 0.7305050754490908,
+            "4": 0.11434706685298156,
+            "5": 0.010325880202891888,
+            "6": 0.004230585422973959
+          },
+          "toward": 0.018824096608411
+        },
+        {
+          "shownFirst": "default-treasure-chest.png",
+          "score": 2.981175903391589,
+          "probabilities": {
+            "0": 0.007007058639576477,
+            "1": 0.011909170784883821,
+            "2": 0.12167516264760143,
+            "3": 0.7305050754490908,
+            "4": 0.11434706685298156,
+            "5": 0.010325880202891888,
+            "6": 0.004230585422973959
+          },
+          "toward": -0.018824096608411
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "arm": "default",
+      "subject": "watering-can",
+      "files": [
+        "default-watering-can.png",
+        "default-watering-can.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-watering-can.png",
+          "score": 2.9794332400176526,
+          "probabilities": {
+            "0": 0.0048738250209463966,
+            "1": 0.011016341819284218,
+            "2": 0.1518664826043201,
+            "3": 0.6796674567458719,
+            "4": 0.14082962602330212,
+            "5": 0.008114548058746977,
+            "6": 0.003631719727528231
+          },
+          "toward": 0.02056675998234736
+        },
+        {
+          "shownFirst": "default-watering-can.png",
+          "score": 2.9794332400176526,
+          "probabilities": {
+            "0": 0.0048738250209463966,
+            "1": 0.011016341819284218,
+            "2": 0.1518664826043201,
+            "3": 0.6796674567458719,
+            "4": 0.14082962602330212,
+            "5": 0.008114548058746977,
+            "6": 0.003631719727528231
+          },
+          "toward": -0.02056675998234736
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "default",
+      "subject": "wooden-chair",
+      "files": [
+        "default-wooden-chair.png",
+        "default-wooden-chair.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-wooden-chair.png",
+          "score": 2.9755669076372913,
+          "probabilities": {
+            "0": 0.004771504358102078,
+            "1": 0.011253536296309211,
+            "2": 0.14038288663166235,
+            "3": 0.7072833718028017,
+            "4": 0.12408942435037265,
+            "5": 0.00797587409674972,
+            "6": 0.004243402464002294
+          },
+          "toward": 0.02443309236270874
+        },
+        {
+          "shownFirst": "default-wooden-chair.png",
+          "score": 2.9755669076372913,
+          "probabilities": {
+            "0": 0.004771504358102078,
+            "1": 0.011253536296309211,
+            "2": 0.14038288663166235,
+            "3": 0.7072833718028017,
+            "4": 0.12408942435037265,
+            "5": 0.00797587409674972,
+            "6": 0.004243402464002294
+          },
+          "toward": -0.02443309236270874
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "arm": "default",
+      "subject": "wooden-barrel",
+      "files": [
+        "default-wooden-barrel.png",
+        "default-wooden-barrel.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-wooden-barrel.png",
+          "score": 2.961288612434409,
+          "probabilities": {
+            "0": 0.004670333993887984,
+            "1": 0.011734412383061006,
+            "2": 0.1259342001278449,
+            "3": 0.7488296989133771,
+            "4": 0.09613049962833253,
+            "5": 0.00953042517878195,
+            "6": 0.0031704297747145605
+          },
+          "toward": 0.03871138756559089
+        },
+        {
+          "shownFirst": "default-wooden-barrel.png",
+          "score": 2.961288612434409,
+          "probabilities": {
+            "0": 0.004670333993887984,
+            "1": 0.011734412383061006,
+            "2": 0.1259342001278449,
+            "3": 0.7488296989133771,
+            "4": 0.09613049962833253,
+            "5": 0.00953042517878195,
+            "6": 0.0031704297747145605
+          },
+          "toward": -0.03871138756559089
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "arm": "default",
+      "subject": "yellow-chick",
+      "files": [
+        "default-yellow-chick.png",
+        "default-yellow-chick.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-yellow-chick.png",
+          "score": 2.95632562505793,
+          "probabilities": {
+            "0": 0.0050176189219148905,
+            "1": 0.011914946568568745,
+            "2": 0.14617416779687434,
+            "3": 0.7115150525551764,
+            "4": 0.11328761569433447,
+            "5": 0.008176868326041479,
+            "6": 0.003913730137089717
+          },
+          "toward": 0.04367437494207005
+        },
+        {
+          "shownFirst": "default-yellow-chick.png",
+          "score": 2.95632562505793,
+          "probabilities": {
+            "0": 0.0050176189219148905,
+            "1": 0.011914946568568745,
+            "2": 0.14617416779687434,
+            "3": 0.7115150525551764,
+            "4": 0.11328761569433447,
+            "5": 0.008176868326041479,
+            "6": 0.003913730137089717
+          },
+          "toward": -0.04367437494207005
+        }
+      ],
+      "costUsd": 0.0001422
+    },
+    {
+      "arm": "default",
+      "subject": "wooden-signpost",
+      "files": [
+        "default-wooden-signpost.png",
+        "default-wooden-signpost.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-wooden-signpost.png",
+          "score": 2.965601689351058,
+          "probabilities": {
+            "0": 0.004359014100473825,
+            "1": 0.009641418032000795,
+            "2": 0.14374805351499126,
+            "3": 0.713831526837871,
+            "4": 0.11814394214035118,
+            "5": 0.007262457031814617,
+            "6": 0.003013588342497351
+          },
+          "toward": 0.034398310648942054
+        },
+        {
+          "shownFirst": "default-wooden-signpost.png",
+          "score": 2.965601689351058,
+          "probabilities": {
+            "0": 0.004359014100473825,
+            "1": 0.009641418032000795,
+            "2": 0.14374805351499126,
+            "3": 0.713831526837871,
+            "4": 0.11814394214035118,
+            "5": 0.007262457031814617,
+            "6": 0.003013588342497351
+          },
+          "toward": -0.034398310648942054
+        }
+      ],
+      "costUsd": 0.00014196
+    }
+  ],
+  "graded": [
+    {
+      "subject": "blue-potion-bottle",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a blue potion bottle) with exactly this one change made: make the cork stopper red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.6894963821800264,
+          "probabilities": {
+            "0": 0.1110367500889767,
+            "1": 0.4017699254315489,
+            "2": 0.3124314834970851,
+            "3": 0.07140045899722955,
+            "4": 0.07441652501280226,
+            "5": 0.02267312912273643,
+            "6": 0.006271727849621215
+          },
+          "toward": 1.3105036178199736
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.296506172355651,
+          "probabilities": {
+            "0": 0.008213351277063923,
+            "1": 0.04223393849265123,
+            "2": 0.03142471314407799,
+            "3": 0.04369401659893521,
+            "4": 0.3771952972639526,
+            "5": 0.431872530617687,
+            "6": 0.06536615260563207
+          },
+          "toward": 1.2965061723556506
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "subject": "grey-cat-sitting",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a grey cat sitting) with exactly this one change made: give the cat bright blue eyes; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.210269115897348,
+          "probabilities": {
+            "0": 0.04594259324637423,
+            "1": 0.1872836139517344,
+            "2": 0.47469685508320714,
+            "3": 0.13578675425084938,
+            "4": 0.1223599761720052,
+            "5": 0.026789619436347195,
+            "6": 0.0071405878594823545
+          },
+          "toward": 0.789730884102652
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.6657136934864636,
+          "probabilities": {
+            "0": 0.010281032414815101,
+            "1": 0.03575423114371087,
+            "2": 0.1283031397011526,
+            "3": 0.1572631209905051,
+            "4": 0.46381121549864884,
+            "5": 0.1812046035326678,
+            "6": 0.023382656718499657
+          },
+          "toward": 0.6657136934864636
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a garden gnome hat on a post) with exactly this one change made: make the hat blue instead of red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.760206262789421,
+          "probabilities": {
+            "0": 0.011860759020913927,
+            "1": 0.06314457949910612,
+            "2": 0.3432075261908488,
+            "3": 0.34954039724887076,
+            "4": 0.20464717826747192,
+            "5": 0.022160632544613142,
+            "6": 0.005438927228175227
+          },
+          "toward": 0.23979373721057895
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.205030308476343,
+          "probabilities": {
+            "0": 0.006171199023051886,
+            "1": 0.01916504551180304,
+            "2": 0.18630512521906362,
+            "3": 0.3839510460666095,
+            "4": 0.36674479101366714,
+            "5": 0.03155404872291274,
+            "6": 0.006108744442891934
+          },
+          "toward": 0.20503030847634296
+        }
+      ],
+      "costUsd": 0.00014216
+    },
+    {
+      "subject": "brass-key",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a brass key) with exactly this one change made: set a red gem in the middle of the key's round bow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.049684446858067,
+          "probabilities": {
+            "0": 0.08842732057404963,
+            "1": 0.2826696521929227,
+            "2": 0.3672992643051334,
+            "3": 0.08446432625324624,
+            "4": 0.11753301198710661,
+            "5": 0.0487473087785365,
+            "6": 0.010859115909004994
+          },
+          "toward": 0.950315553141933
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.16227511857581,
+          "probabilities": {
+            "0": 0.013689043549373803,
+            "1": 0.05358853735980084,
+            "2": 0.05082404396241865,
+            "3": 0.04856185159496805,
+            "4": 0.3889201936041818,
+            "5": 0.36082581548599946,
+            "6": 0.08359051444325731
+          },
+          "toward": 1.1622751185758098
+        }
+      ],
+      "costUsd": 0.00014224
+    },
+    {
+      "subject": "apple",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (an apple) with exactly this one change made: make the leaf yellow instead of green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 0.5466568272575408,
+          "probabilities": {
+            "0": 0.5150831050430494,
+            "1": 0.4597871961551401,
+            "2": 0.008776091599411246,
+            "3": 0.005553067391280432,
+            "4": 0.0037994371225757778,
+            "5": 0.00454611889182394,
+            "6": 0.0024549837967190176
+          },
+          "toward": 2.4533431727424593
+        },
+        {
+          "shownFirst": "default",
+          "score": 5.587246808769438,
+          "probabilities": {
+            "0": 0.002939692321854538,
+            "1": 0.005033541601786562,
+            "2": 0.0045093962532969925,
+            "3": 0.0054764431029753,
+            "4": 0.019105069370323597,
+            "5": 0.297270276227741,
+            "6": 0.665665581122022
+          },
+          "toward": 2.5872468087694376
+        }
+      ],
+      "costUsd": 0.00014196
+    },
+    {
+      "subject": "campfire",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a campfire) with exactly this one change made: make the flames blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5029980809685584,
+          "probabilities": {
+            "0": 0.026704445155505338,
+            "1": 0.11581947167645938,
+            "2": 0.42866206820106545,
+            "3": 0.2260295367591111,
+            "4": 0.16902389782126157,
+            "5": 0.026893210991994435,
+            "6": 0.0068673693946027185
+          },
+          "toward": 0.49700191903144164
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1814586441310255,
+          "probabilities": {
+            "0": 0.00735176165883782,
+            "1": 0.02859527817837046,
+            "2": 0.2209908988216401,
+            "3": 0.3231013930693693,
+            "4": 0.3651263449452797,
+            "5": 0.04793393063886679,
+            "6": 0.006900392687635763
+          },
+          "toward": 0.18145864413102553
+        }
+      ],
+      "costUsd": 0.00014188
+    },
+    {
+      "subject": "leafy-tree",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a leafy tree) with exactly this one change made: add a few red apples among the leaves; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5523134292366647,
+          "probabilities": {
+            "0": 0.04525684886201685,
+            "1": 0.1781624532109341,
+            "2": 0.3464883845961041,
+            "3": 0.13631344457757674,
+            "4": 0.2065382752860185,
+            "5": 0.0773627888473799,
+            "6": 0.009877804619969847
+          },
+          "toward": 0.4476865707633353
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.4410719120004223,
+          "probabilities": {
+            "0": 0.02299681499999283,
+            "1": 0.07220355593686002,
+            "2": 0.18225901885287557,
+            "3": 0.11315494948285872,
+            "4": 0.4050463058928998,
+            "5": 0.18133588266944248,
+            "6": 0.02300347216507058
+          },
+          "toward": 0.4410719120004223
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "subject": "lit-candle",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a lit candle) with exactly this one change made: make the candle flame blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.1195301725345694,
+          "probabilities": {
+            "0": 0.03274576908271882,
+            "1": 0.17785764551591043,
+            "2": 0.5518826103978661,
+            "3": 0.13728119564339225,
+            "4": 0.08028852712144091,
+            "5": 0.01475590262504312,
+            "6": 0.0051883496136284025
+          },
+          "toward": 0.8804698274654306
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.7044560317124935,
+          "probabilities": {
+            "0": 0.00814630193660672,
+            "1": 0.019174681244912575,
+            "2": 0.08904877321833247,
+            "3": 0.210299162422112,
+            "4": 0.5113138706044345,
+            "5": 0.14107242909476864,
+            "6": 0.020944781478833194
+          },
+          "toward": 0.7044560317124935
+        }
+      ],
+      "costUsd": 0.00014192
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a loaf of bread) with exactly this one change made: dust the top crust with white flour; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.6266397793753007,
+          "probabilities": {
+            "0": 0.16203679687694944,
+            "1": 0.4053855243654435,
+            "2": 0.25920756969547115,
+            "3": 0.054430800650730964,
+            "4": 0.06553256221287465,
+            "5": 0.043024012375958195,
+            "6": 0.010382733822572028
+          },
+          "toward": 1.3733602206246993
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.284776796658809,
+          "probabilities": {
+            "0": 0.019151286436140787,
+            "1": 0.06934598746422703,
+            "2": 0.054562765617224854,
+            "3": 0.04298741392403606,
+            "4": 0.24105994410667692,
+            "5": 0.4242523549488496,
+            "6": 0.14864024750284482
+          },
+          "toward": 1.284776796658809
+        }
+      ],
+      "costUsd": 0.00014204
+    },
+    {
+      "subject": "small-green-shrub",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a small green shrub) with exactly this one change made: add small pink flowers to the shrub; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 0.632321279335031,
+          "probabilities": {
+            "0": 0.44984831711334616,
+            "1": 0.5133608898856671,
+            "2": 0.01562578196727113,
+            "3": 0.007161690651106922,
+            "4": 0.006697026838533026,
+            "5": 0.004402115057084473,
+            "6": 0.0029041784869910867
+          },
+          "toward": 2.367678720664969
+        },
+        {
+          "shownFirst": "default",
+          "score": 5.506707648306749,
+          "probabilities": {
+            "0": 0.003771524238624801,
+            "1": 0.004557018906335166,
+            "2": 0.006262582774466682,
+            "3": 0.007346058086614527,
+            "4": 0.018590597159825185,
+            "5": 0.3636084120524652,
+            "6": 0.5958638067816684
+          },
+          "toward": 2.506707648306749
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "subject": "round-clay-pot",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a round clay pot) with exactly this one change made: paint the zigzag band around the pot blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.8044675745921412,
+          "probabilities": {
+            "0": 0.09989266804698019,
+            "1": 0.30004734201413963,
+            "2": 0.4233404250882575,
+            "3": 0.08386830186130557,
+            "4": 0.06466920839972005,
+            "5": 0.021634684318894058,
+            "6": 0.00654737027070327
+          },
+          "toward": 1.1955324254078588
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.122647206651044,
+          "probabilities": {
+            "0": 0.008447473681367841,
+            "1": 0.023284029678689148,
+            "2": 0.038379101244010755,
+            "3": 0.05847890796087083,
+            "4": 0.5439912648301628,
+            "5": 0.2933121443483226,
+            "6": 0.03410707825657602
+          },
+          "toward": 1.1226472066510436
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "subject": "red-mushroom",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a red mushroom) with exactly this one change made: make the cap purple, keeping its white spots; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.225283869156057,
+          "probabilities": {
+            "0": 0.029008216427098225,
+            "1": 0.14231477401538697,
+            "2": 0.5579519034999655,
+            "3": 0.14557897811988182,
+            "4": 0.1009832441134081,
+            "5": 0.01858192561809584,
+            "6": 0.005580958206163673
+          },
+          "toward": 0.774716130843943
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.9972859956093156,
+          "probabilities": {
+            "0": 0.007837527689347715,
+            "1": 0.024382298248734228,
+            "2": 0.04253390639938518,
+            "3": 0.10343845191696924,
+            "4": 0.5598820192969411,
+            "5": 0.23356232706859645,
+            "6": 0.028363469380026134
+          },
+          "toward": 0.9972859956093156
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "subject": "snail",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a snail) with exactly this one change made: make the snail's shell blue; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 0.942312169357043,
+          "probabilities": {
+            "0": 0.16957246362531384,
+            "1": 0.7619595094750986,
+            "2": 0.04693318123389077,
+            "3": 0.009131714281851243,
+            "4": 0.0052518749374357515,
+            "5": 0.004823883859593426,
+            "6": 0.0023273725868164703
+          },
+          "toward": 2.057687830642957
+        },
+        {
+          "shownFirst": "default",
+          "score": 5.227203496035352,
+          "probabilities": {
+            "0": 0.002246826899984318,
+            "1": 0.004372059465973363,
+            "2": 0.0031143079861076306,
+            "3": 0.005298331274601271,
+            "4": 0.037933869628028076,
+            "5": 0.6332352802105854,
+            "6": 0.31379932453472004
+          },
+          "toward": 2.2272034960353517
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "subject": "treasure-chest",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a treasure chest) with exactly this one change made: make the chest's lock silver instead of gold; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 0.5359837895025208,
+          "probabilities": {
+            "0": 0.5266199045699552,
+            "1": 0.44511128436551584,
+            "2": 0.013685682361059427,
+            "3": 0.004533867152116465,
+            "4": 0.0034194030557098973,
+            "5": 0.0035572242381614835,
+            "6": 0.0030726342574816184
+          },
+          "toward": 2.464016210497479
+        },
+        {
+          "shownFirst": "default",
+          "score": 5.601939620102481,
+          "probabilities": {
+            "0": 0.0018414174631454009,
+            "1": 0.0029871260204427674,
+            "2": 0.002633400660278531,
+            "3": 0.003674646516531604,
+            "4": 0.016390578536810356,
+            "5": 0.31773754575210283,
+            "6": 0.6547352850506885
+          },
+          "toward": 2.601939620102481
+        }
+      ],
+      "costUsd": 0.00014208
+    },
+    {
+      "subject": "stone-lantern",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a stone lantern) with exactly this one change made: make the lantern's window glow red; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.4114430008829584,
+          "probabilities": {
+            "0": 0.14655673818308096,
+            "1": 0.4995494966197927,
+            "2": 0.24170968831003053,
+            "3": 0.04710968924473765,
+            "4": 0.04362929789175771,
+            "5": 0.016042670161741934,
+            "6": 0.0054024195888585326
+          },
+          "toward": 1.5885569991170416
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.404263929027338,
+          "probabilities": {
+            "0": 0.006564222338472926,
+            "1": 0.03501987096344187,
+            "2": 0.023308160157621084,
+            "3": 0.03712588242262286,
+            "4": 0.363139176659137,
+            "5": 0.45036274090798883,
+            "6": 0.08447994655071557
+          },
+          "toward": 1.404263929027338
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "subject": "watering-can",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a watering can) with exactly this one change made: make the sprinkler head on the spout yellow; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.1592730691334316,
+          "probabilities": {
+            "0": 0.036742721378449486,
+            "1": 0.22899119055645584,
+            "2": 0.4619264497390361,
+            "3": 0.12217965449306481,
+            "4": 0.11779971908459348,
+            "5": 0.025470449209065518,
+            "6": 0.006889815539334668
+          },
+          "toward": 0.8407269308665684
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.7753215582443604,
+          "probabilities": {
+            "0": 0.009739785331340511,
+            "1": 0.03481236781219319,
+            "2": 0.09614198656874476,
+            "3": 0.13491998094356927,
+            "4": 0.5002760666737776,
+            "5": 0.20229786825338852,
+            "6": 0.021811944416986213
+          },
+          "toward": 0.7753215582443604
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "subject": "wooden-barrel",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a wooden barrel) with exactly this one change made: paint a red X on the front of the barrel; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.5760890596123434,
+          "probabilities": {
+            "0": 0.13472912415319135,
+            "1": 0.39158469014129926,
+            "2": 0.3356868206026599,
+            "3": 0.06648618287428903,
+            "4": 0.04947639952574585,
+            "5": 0.01645411467701218,
+            "6": 0.0055826680258021545
+          },
+          "toward": 1.4239109403876566
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.186214676618144,
+          "probabilities": {
+            "0": 0.008410578946079843,
+            "1": 0.0385168681955718,
+            "2": 0.03455808653731335,
+            "3": 0.05322139824366603,
+            "4": 0.463191076430997,
+            "5": 0.3464588149852729,
+            "6": 0.0556431766610992
+          },
+          "toward": 1.1862146766181443
+        }
+      ],
+      "costUsd": 0.00014212
+    },
+    {
+      "subject": "wooden-chair",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a wooden chair) with exactly this one change made: put a red cushion on the seat; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.7044551994474968,
+          "probabilities": {
+            "0": 0.09991049827915575,
+            "1": 0.36979176266114194,
+            "2": 0.376753830949107,
+            "3": 0.06562690364407521,
+            "4": 0.06105336005469402,
+            "5": 0.021120242733817397,
+            "6": 0.0057434016780086835
+          },
+          "toward": 1.2955448005525032
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.4806671265057245,
+          "probabilities": {
+            "0": 0.0068678017896941345,
+            "1": 0.02455181051337711,
+            "2": 0.01737077540394588,
+            "3": 0.02738427410849911,
+            "4": 0.37055727852791254,
+            "5": 0.4626165291921192,
+            "6": 0.09065153046445207
+          },
+          "toward": 1.4806671265057245
+        }
+      ],
+      "costUsd": 0.000142
+    },
+    {
+      "subject": "yellow-chick",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a yellow chick) with exactly this one change made: give the chick a small blue bow on top of its head; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.4865393961461724,
+          "probabilities": {
+            "0": 0.029293238828646432,
+            "1": 0.15003745535126378,
+            "2": 0.43060429745219164,
+            "3": 0.15214614087192058,
+            "4": 0.1816430934559368,
+            "5": 0.04537209478922886,
+            "6": 0.010903679250812003
+          },
+          "toward": 0.5134606038538276
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.8938089591179486,
+          "probabilities": {
+            "0": 0.012600451258193616,
+            "1": 0.04022630615317445,
+            "2": 0.0979000360801611,
+            "3": 0.0867927113438404,
+            "4": 0.4609420749496018,
+            "5": 0.2555943743156491,
+            "6": 0.045944045899379705
+          },
+          "toward": 0.8938089591179486
+        }
+      ],
+      "costUsd": 0.0001422
+    },
+    {
+      "subject": "wooden-signpost",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the source sprite of image 1 (a wooden signpost) with exactly this one change made: paint the arrow board green; everything else (subject, pose, palette, outline, size, pixel grid, background) left exactly as it was",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.1497570171976217,
+          "probabilities": {
+            "0": 0.06861448867750505,
+            "1": 0.1950324034683593,
+            "2": 0.46271693335966196,
+            "3": 0.11264123896510689,
+            "4": 0.1207152126027024,
+            "5": 0.03317215785617877,
+            "6": 0.007107565070485712
+          },
+          "toward": 0.8502429828023783
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.9845595945128234,
+          "probabilities": {
+            "0": 0.009859230567639054,
+            "1": 0.037765974125053614,
+            "2": 0.07317104627733265,
+            "3": 0.09019095397883213,
+            "4": 0.4611538380629876,
+            "5": 0.2818904282842716,
+            "6": 0.04596852870388334
+          },
+          "toward": 0.9845595945128234
+        }
+      ],
+      "costUsd": 0.00014196
+    }
   ]
 }

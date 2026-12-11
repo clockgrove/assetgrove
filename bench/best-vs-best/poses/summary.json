@@ -2,6 +2,29 @@
   "test": "poses",
   "title": "Same character, new poses",
   "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 24,
+    "comparisons": 48,
+    "selfPairs": 24,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "margin": 1
+  },
   "arms": [
     {
       "arm": "nb3",
@@ -22,6 +45,16 @@
         "wins": 8,
         "losses": 3,
         "ties": 1
+      },
+      "marginHeadToHead": {
+        "wins": 1,
+        "losses": 0,
+        "ties": 11,
+        "tieReasons": {
+          "withinMargin": 11,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 0.7735863,
       "costPerPassUsd": 0.07032602727272727,
@@ -46,6 +79,16 @@
         "wins": 3,
         "losses": 8,
         "ties": 1
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 11,
+        "tieReasons": {
+          "withinMargin": 11,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 2.863109,
       "costPerPassUsd": 0.26028263636363635,

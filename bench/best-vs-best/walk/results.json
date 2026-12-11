@@ -4029,193 +4029,337 @@
   "headToHead": [
     {
       "subject": "lamplighter-south#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002772
     },
     {
       "subject": "lamplighter-south#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002772
     },
     {
       "subject": "lamplighter-north#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002776
     },
     {
       "subject": "lamplighter-north#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002776
     },
     {
       "subject": "lamplighter-south#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002772
     },
     {
       "subject": "lamplighter-north#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002776
     },
     {
       "subject": "lamplighter-west#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-west#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-east#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-east#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-west#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-east#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00008544
     },
     {
       "subject": "courier-south#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002736
     },
     {
       "subject": "courier-south#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002736
     },
     {
       "subject": "courier-north#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.0000274
     },
     {
       "subject": "courier-north#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.0000274
     },
     {
       "subject": "courier-south#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002736
     },
     {
       "subject": "courier-east#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002748
     },
     {
       "subject": "courier-east#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002748
     },
     {
       "subject": "courier-west#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002748
     },
     {
       "subject": "courier-east#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002748
     },
     {
       "subject": "courier-west#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002748
     },
     {
       "subject": "courier-north#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000085
     },
     {
       "subject": "courier-west#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00002748
     }
@@ -4225,5 +4369,2193 @@
     "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made.",
     "Animation QA re-checked on 2026-12-11 (the `qa` step, no new call) with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure), not the lowest foot. Before it, passes were 4/24 (Nano Banana 3) and 3/24 (default).",
     "#914's rerun (2026-12-11): the default's strips regenerated on the `sheet` route as #915 ships it (`quality: \"high\"`); Nano Banana 3's strips kept, their inputs unchanged. Every strip checked and judged again with #915's output comparison and each candidate's metadata beside it."
+  ],
+  "sameArm": [
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-south#1",
+      "files": [
+        "nb3-lamplighter-south-1.png",
+        "nb3-lamplighter-south-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-south-1.png",
+          "score": 2.8684530314363785,
+          "probabilities": {
+            "0": 0.033861465152619334,
+            "1": 0.1181836743459035,
+            "2": 0.2971475867951773,
+            "3": 0.1852821454358311,
+            "4": 0.24708397196891874,
+            "5": 0.09885507849234842,
+            "6": 0.019586077809201612
+          },
+          "toward": 0.13154696856362147
+        },
+        {
+          "shownFirst": "nb3-lamplighter-south-2.png",
+          "score": 3.242690271375669,
+          "probabilities": {
+            "0": 0.04158943840298131,
+            "1": 0.14915676025074676,
+            "2": 0.18447406744290681,
+            "3": 0.10565285205847105,
+            "4": 0.24941470259404802,
+            "5": 0.20830506581757308,
+            "6": 0.06140711343327299
+          },
+          "toward": 0.24269027137566912
+        }
+      ],
+      "costUsd": 0.00003028
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-south#2",
+      "files": [
+        "nb3-lamplighter-south-2.png",
+        "nb3-lamplighter-south-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-south-2.png",
+          "score": 3.4641733815595575,
+          "probabilities": {
+            "0": 0.032415761023549074,
+            "1": 0.1260240068407411,
+            "2": 0.15593307993908967,
+            "3": 0.10144630382207481,
+            "4": 0.2694359098347532,
+            "5": 0.2442689672033531,
+            "6": 0.07047597133643914
+          },
+          "toward": -0.46417338155955745
+        },
+        {
+          "shownFirst": "nb3-lamplighter-south-3.png",
+          "score": 2.503946243614654,
+          "probabilities": {
+            "0": 0.04955019226313441,
+            "1": 0.20323919747797636,
+            "2": 0.33529512554583946,
+            "3": 0.13383995006528296,
+            "4": 0.17845011547536288,
+            "5": 0.08295603208672504,
+            "6": 0.016669387085678798
+          },
+          "toward": -0.4960537563853462
+        }
+      ],
+      "costUsd": 0.00003028
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-east#1",
+      "files": [
+        "nb3-lamplighter-east-1.png",
+        "nb3-lamplighter-east-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-east-1.png",
+          "score": 2.8540861649470464,
+          "probabilities": {
+            "0": 0.026949216271727337,
+            "1": 0.11741492305827,
+            "2": 0.29368530096485435,
+            "3": 0.2099695028472617,
+            "4": 0.25508984251158134,
+            "5": 0.08231452470687403,
+            "6": 0.014576689639431192
+          },
+          "toward": 0.14591383505295363
+        },
+        {
+          "shownFirst": "nb3-lamplighter-east-2.png",
+          "score": 3.146863154415668,
+          "probabilities": {
+            "0": 0.021144983116871338,
+            "1": 0.07770293105152346,
+            "2": 0.22907221706889494,
+            "3": 0.23230531280733746,
+            "4": 0.306883790569413,
+            "5": 0.11077990378906827,
+            "6": 0.022110861596891466
+          },
+          "toward": 0.146863154415668
+        }
+      ],
+      "costUsd": 0.0000304
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-north#1",
+      "files": [
+        "nb3-lamplighter-north-1.png",
+        "nb3-lamplighter-north-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-north-1.png",
+          "score": 3.0082777270477186,
+          "probabilities": {
+            "0": 0.014909847306448393,
+            "1": 0.0708742024003851,
+            "2": 0.26723269500645286,
+            "3": 0.2736466501031392,
+            "4": 0.2976114189575776,
+            "5": 0.0627986088612815,
+            "6": 0.01292657736471538
+          },
+          "toward": -0.008277727047718564
+        },
+        {
+          "shownFirst": "nb3-lamplighter-north-2.png",
+          "score": 3.0052094182896227,
+          "probabilities": {
+            "0": 0.017382579297472573,
+            "1": 0.07323690834499891,
+            "2": 0.26315762685745664,
+            "3": 0.2751941105052375,
+            "4": 0.28726535038198686,
+            "5": 0.0715670244910347,
+            "6": 0.012196400121812825
+          },
+          "toward": 0.005209418289622736
+        }
+      ],
+      "costUsd": 0.00003032
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-east#2",
+      "files": [
+        "nb3-lamplighter-east-2.png",
+        "nb3-lamplighter-east-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-east-2.png",
+          "score": 2.9788437341169387,
+          "probabilities": {
+            "0": 0.01894723473371659,
+            "1": 0.0760400141720763,
+            "2": 0.2735435010048855,
+            "3": 0.2642573256743303,
+            "4": 0.2862239359842758,
+            "5": 0.06787893360929557,
+            "6": 0.013109054821419839
+          },
+          "toward": 0.021156265883061298
+        },
+        {
+          "shownFirst": "nb3-lamplighter-east-3.png",
+          "score": 3.343264307887026,
+          "probabilities": {
+            "0": 0.024493013286796827,
+            "1": 0.07262745187863458,
+            "2": 0.19709323805257936,
+            "3": 0.13392890621532594,
+            "4": 0.4106220880369821,
+            "5": 0.13523650606876042,
+            "6": 0.02599879646092071
+          },
+          "toward": 0.3432643078870261
+        }
+      ],
+      "costUsd": 0.0000304
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-north#2",
+      "files": [
+        "nb3-lamplighter-north-2.png",
+        "nb3-lamplighter-north-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-north-2.png",
+          "score": 3.1467969808216,
+          "probabilities": {
+            "0": 0.022684400183454176,
+            "1": 0.07752532111998278,
+            "2": 0.24958875022066124,
+            "3": 0.18377791115980882,
+            "4": 0.3298513938882397,
+            "5": 0.12007849033921018,
+            "6": 0.016493733088643055
+          },
+          "toward": -0.1467969808216001
+        },
+        {
+          "shownFirst": "nb3-lamplighter-north-3.png",
+          "score": 2.9530259645883032,
+          "probabilities": {
+            "0": 0.02501506808236897,
+            "1": 0.10290811530173363,
+            "2": 0.2698931216945946,
+            "3": 0.22391404972309967,
+            "4": 0.26944614816267526,
+            "5": 0.09213611813578683,
+            "6": 0.016687378899741038
+          },
+          "toward": -0.04697403541169676
+        }
+      ],
+      "costUsd": 0.00003032
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-west#1",
+      "files": [
+        "nb3-lamplighter-west-1.png",
+        "nb3-lamplighter-west-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-west-1.png",
+          "score": 3.088888977192654,
+          "probabilities": {
+            "0": 0.014234501209682988,
+            "1": 0.07256497910650084,
+            "2": 0.2620543597260871,
+            "3": 0.22783446388352896,
+            "4": 0.3208902086429268,
+            "5": 0.0893778721759544,
+            "6": 0.013043615255318932
+          },
+          "toward": -0.0888889771926542
+        },
+        {
+          "shownFirst": "nb3-lamplighter-west-2.png",
+          "score": 2.998818588876092,
+          "probabilities": {
+            "0": 0.017834298161357617,
+            "1": 0.08412139327419656,
+            "2": 0.2698199484028202,
+            "3": 0.24528640990390943,
+            "4": 0.2893878775338241,
+            "5": 0.07965387739412193,
+            "6": 0.01389619532977008
+          },
+          "toward": -0.001181411123908127
+        }
+      ],
+      "costUsd": 0.0000304
+    },
+    {
+      "arm": "nb3",
+      "subject": "lamplighter-west#2",
+      "files": [
+        "nb3-lamplighter-west-2.png",
+        "nb3-lamplighter-west-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lamplighter-west-2.png",
+          "score": 3.1821457954685504,
+          "probabilities": {
+            "0": 0.020022543558698536,
+            "1": 0.08642041798419237,
+            "2": 0.21761384107471599,
+            "3": 0.2032177102858346,
+            "4": 0.3323022008603534,
+            "5": 0.12090395638122267,
+            "6": 0.01951932985498258
+          },
+          "toward": -0.18214579546855036
+        },
+        {
+          "shownFirst": "nb3-lamplighter-west-3.png",
+          "score": 2.97636005066009,
+          "probabilities": {
+            "0": 0.011943708352168552,
+            "1": 0.05270125380587948,
+            "2": 0.2873303703999032,
+            "3": 0.3055033072883821,
+            "4": 0.28924609708122667,
+            "5": 0.04414783257028893,
+            "6": 0.009127430502151044
+          },
+          "toward": -0.023639949339909982
+        }
+      ],
+      "costUsd": 0.0000304
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-south#1",
+      "files": [
+        "nb3-courier-south-1.png",
+        "nb3-courier-south-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-south-1.png",
+          "score": 3.2014140161139175,
+          "probabilities": {
+            "0": 0.06562231116081195,
+            "1": 0.12203973563557632,
+            "2": 0.17843327542311133,
+            "3": 0.12708078871272627,
+            "4": 0.24943718823485742,
+            "5": 0.20080359444299,
+            "6": 0.0565831063899267
+          },
+          "toward": -0.20141401611391752
+        },
+        {
+          "shownFirst": "nb3-courier-south-2.png",
+          "score": 2.7821473930375036,
+          "probabilities": {
+            "0": 0.06224461268158547,
+            "1": 0.17643736614816405,
+            "2": 0.24211151442322038,
+            "3": 0.14986195155667104,
+            "4": 0.2069116775862566,
+            "5": 0.13034283259675497,
+            "6": 0.032090045007347426
+          },
+          "toward": -0.21785260696249642
+        }
+      ],
+      "costUsd": 0.00002992
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-south#2",
+      "files": [
+        "nb3-courier-south-2.png",
+        "nb3-courier-south-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-south-2.png",
+          "score": 2.9593217045715465,
+          "probabilities": {
+            "0": 0.03245979352951746,
+            "1": 0.11967386925620242,
+            "2": 0.2594695421451,
+            "3": 0.1927816749569126,
+            "4": 0.2569595095517186,
+            "5": 0.1174079754157622,
+            "6": 0.021247635144786843
+          },
+          "toward": 0.04067829542845347
+        },
+        {
+          "shownFirst": "nb3-courier-south-3.png",
+          "score": 3.010839150511861,
+          "probabilities": {
+            "0": 0.03821717780864374,
+            "1": 0.12089180193507908,
+            "2": 0.24520405754481184,
+            "3": 0.1721005225178824,
+            "4": 0.25965086811498966,
+            "5": 0.13897923899800754,
+            "6": 0.024956333080585768
+          },
+          "toward": 0.010839150511861018
+        }
+      ],
+      "costUsd": 0.00002992
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-north#2",
+      "files": [
+        "nb3-courier-north-2.png",
+        "nb3-courier-north-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-north-2.png",
+          "score": 3.012453845649525,
+          "probabilities": {
+            "0": 0.01559924470958881,
+            "1": 0.07718217924162857,
+            "2": 0.28088484239931677,
+            "3": 0.23780893768735156,
+            "4": 0.2943440142881828,
+            "5": 0.08238557864911254,
+            "6": 0.011795203024819054
+          },
+          "toward": -0.012453845649524897
+        },
+        {
+          "shownFirst": "nb3-courier-north-3.png",
+          "score": 3.0809861809257173,
+          "probabilities": {
+            "0": 0.01364946674146829,
+            "1": 0.07030527153519396,
+            "2": 0.2548632694113952,
+            "3": 0.251580244088999,
+            "4": 0.3133529694838767,
+            "5": 0.08469091206917266,
+            "6": 0.011557866669894225
+          },
+          "toward": 0.0809861809257173
+        }
+      ],
+      "costUsd": 0.00002996
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-north#1",
+      "files": [
+        "nb3-courier-north-1.png",
+        "nb3-courier-north-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-north-1.png",
+          "score": 3.1456727921629493,
+          "probabilities": {
+            "0": 0.013788979554016692,
+            "1": 0.05891360273052569,
+            "2": 0.24391906182719025,
+            "3": 0.2504594682459662,
+            "4": 0.3302091628035259,
+            "5": 0.08955233920661017,
+            "6": 0.013157385632164995
+          },
+          "toward": -0.14567279216294926
+        },
+        {
+          "shownFirst": "nb3-courier-north-2.png",
+          "score": 3.0275868522815435,
+          "probabilities": {
+            "0": 0.01672171910551465,
+            "1": 0.08251675736178017,
+            "2": 0.26197475047142527,
+            "3": 0.24252040740712122,
+            "4": 0.30052371931662464,
+            "5": 0.08299138353615391,
+            "6": 0.012751262801380118
+          },
+          "toward": 0.02758685228154345
+        }
+      ],
+      "costUsd": 0.00002996
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-east#1",
+      "files": [
+        "nb3-courier-east-1.png",
+        "nb3-courier-east-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-east-1.png",
+          "score": 2.9144194454969643,
+          "probabilities": {
+            "0": 0.016338196370866767,
+            "1": 0.06612528776320217,
+            "2": 0.2990923210483167,
+            "3": 0.29873256890824473,
+            "4": 0.2551549746649748,
+            "5": 0.05404799721387405,
+            "6": 0.010508654030520894
+          },
+          "toward": 0.0855805545030357
+        },
+        {
+          "shownFirst": "nb3-courier-east-2.png",
+          "score": 3.012149983977666,
+          "probabilities": {
+            "0": 0.012752266269622638,
+            "1": 0.053154388380420095,
+            "2": 0.2693834858717402,
+            "3": 0.31066170370604235,
+            "4": 0.2921454179827071,
+            "5": 0.05175458593199516,
+            "6": 0.010148151857472454
+          },
+          "toward": 0.012149983977665979
+        }
+      ],
+      "costUsd": 0.00003004
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-east#2",
+      "files": [
+        "nb3-courier-east-2.png",
+        "nb3-courier-east-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-east-2.png",
+          "score": 2.9045600750898006,
+          "probabilities": {
+            "0": 0.018876094597385335,
+            "1": 0.06807134135877452,
+            "2": 0.3054089162870471,
+            "3": 0.28280639578914923,
+            "4": 0.25703407784972415,
+            "5": 0.05770364231693113,
+            "6": 0.010099531800988687
+          },
+          "toward": 0.09543992491019937
+        },
+        {
+          "shownFirst": "nb3-courier-east-3.png",
+          "score": 2.948982230146363,
+          "probabilities": {
+            "0": 0.018165714032829326,
+            "1": 0.06874596510998016,
+            "2": 0.2869521354294433,
+            "3": 0.28538317549698294,
+            "4": 0.26634842733499603,
+            "5": 0.061638737228046483,
+            "6": 0.0127658453677218
+          },
+          "toward": -0.05101776985363715
+        }
+      ],
+      "costUsd": 0.00003004
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-west#2",
+      "files": [
+        "nb3-courier-west-2.png",
+        "nb3-courier-west-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-west-2.png",
+          "score": 2.9965755102020113,
+          "probabilities": {
+            "0": 0.014711286362169219,
+            "1": 0.058943295570140705,
+            "2": 0.2638530659682141,
+            "3": 0.3203473819178047,
+            "4": 0.27316853769160354,
+            "5": 0.057648808764792024,
+            "6": 0.011327623725275633
+          },
+          "toward": 0.0034244897979887057
+        },
+        {
+          "shownFirst": "nb3-courier-west-3.png",
+          "score": 2.976300001465508,
+          "probabilities": {
+            "0": 0.01812270388935664,
+            "1": 0.06294118269285402,
+            "2": 0.2691958467420884,
+            "3": 0.2989175755205858,
+            "4": 0.2862002565422398,
+            "5": 0.0543212351194926,
+            "6": 0.010301199493382856
+          },
+          "toward": -0.023699998534492117
+        }
+      ],
+      "costUsd": 0.00003004
+    },
+    {
+      "arm": "nb3",
+      "subject": "courier-west#1",
+      "files": [
+        "nb3-courier-west-1.png",
+        "nb3-courier-west-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-courier-west-1.png",
+          "score": 3.0864880066593834,
+          "probabilities": {
+            "0": 0.021608186660175326,
+            "1": 0.07385550088344134,
+            "2": 0.24153585496215874,
+            "3": 0.24479540401563604,
+            "4": 0.31124069506418806,
+            "5": 0.09157434693843973,
+            "6": 0.015390011475960938
+          },
+          "toward": -0.08648800665938339
+        },
+        {
+          "shownFirst": "nb3-courier-west-2.png",
+          "score": 2.9356372639073847,
+          "probabilities": {
+            "0": 0.017265431663620392,
+            "1": 0.06591773389753998,
+            "2": 0.28953892639506335,
+            "3": 0.29622570053080316,
+            "4": 0.26389860268811033,
+            "5": 0.056551464074310304,
+            "6": 0.010602140750552528
+          },
+          "toward": -0.06436273609261534
+        }
+      ],
+      "costUsd": 0.00003004
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-south#1",
+      "files": [
+        "default-lamplighter-south-1.png",
+        "default-lamplighter-south-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-south-1.png",
+          "score": 3.104364539531873,
+          "probabilities": {
+            "0": 0.010976394680750685,
+            "1": 0.05138477210658774,
+            "2": 0.2588828970423346,
+            "3": 0.26668914604464605,
+            "4": 0.3347868462899361,
+            "5": 0.06768051296753491,
+            "6": 0.009599430868209862
+          },
+          "toward": -0.10436453953187286
+        },
+        {
+          "shownFirst": "default-lamplighter-south-2.png",
+          "score": 2.9523030374387016,
+          "probabilities": {
+            "0": 0.011343320456131149,
+            "1": 0.05866919581740611,
+            "2": 0.3008677815292097,
+            "3": 0.28946508829752976,
+            "4": 0.2835211031207972,
+            "5": 0.047382463486459185,
+            "6": 0.008751047292467009
+          },
+          "toward": -0.047696962561298406
+        }
+      ],
+      "costUsd": 0.0000322
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-north#1",
+      "files": [
+        "default-lamplighter-north-1.png",
+        "default-lamplighter-north-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-north-1.png",
+          "score": 3.088453937182891,
+          "probabilities": {
+            "0": 0.011239912861848991,
+            "1": 0.04828234488244991,
+            "2": 0.2535826128322202,
+            "3": 0.29227122614101814,
+            "4": 0.3273591517423565,
+            "5": 0.05683242799711663,
+            "6": 0.01043232354298955
+          },
+          "toward": -0.08845393718289118
+        },
+        {
+          "shownFirst": "default-lamplighter-north-2.png",
+          "score": 2.8648649143385563,
+          "probabilities": {
+            "0": 0.01773097645543987,
+            "1": 0.07890838322772516,
+            "2": 0.3317335765556198,
+            "3": 0.23886422995209253,
+            "4": 0.2686539796041628,
+            "5": 0.0533723555030958,
+            "6": 0.010736498701863944
+          },
+          "toward": -0.13513508566144372
+        }
+      ],
+      "costUsd": 0.00003224
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-south#2",
+      "files": [
+        "default-lamplighter-south-2.png",
+        "default-lamplighter-south-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-south-2.png",
+          "score": 3.1303946315360567,
+          "probabilities": {
+            "0": 0.02052614470576295,
+            "1": 0.06970876835180229,
+            "2": 0.24224756282703533,
+            "3": 0.22586330649103145,
+            "4": 0.3266160931514448,
+            "5": 0.09809230138622957,
+            "6": 0.016945823086693654
+          },
+          "toward": -0.13039463153605668
+        },
+        {
+          "shownFirst": "default-lamplighter-south-3.png",
+          "score": 3.029585609743041,
+          "probabilities": {
+            "0": 0.01831774754534343,
+            "1": 0.08065295339817088,
+            "2": 0.27741620046357224,
+            "3": 0.21806670874377024,
+            "4": 0.3012835325441922,
+            "5": 0.09081114482006009,
+            "6": 0.013451712484890889
+          },
+          "toward": 0.02958560974304092
+        }
+      ],
+      "costUsd": 0.0000322
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-north#2",
+      "files": [
+        "default-lamplighter-north-2.png",
+        "default-lamplighter-north-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-north-2.png",
+          "score": 2.778206054716976,
+          "probabilities": {
+            "0": 0.017872720318837403,
+            "1": 0.08243670063605169,
+            "2": 0.35250662848877207,
+            "3": 0.26257572364041887,
+            "4": 0.23014801546333724,
+            "5": 0.04432440438672125,
+            "6": 0.01013580706586144
+          },
+          "toward": 0.2217939452830242
+        },
+        {
+          "shownFirst": "default-lamplighter-north-3.png",
+          "score": 3.2351812921550023,
+          "probabilities": {
+            "0": 0.014693319884255387,
+            "1": 0.04787518347445216,
+            "2": 0.21318411105903962,
+            "3": 0.25754695927455507,
+            "4": 0.36268058355757304,
+            "5": 0.08654438199223445,
+            "6": 0.01747546075789019
+          },
+          "toward": 0.23518129215500228
+        }
+      ],
+      "costUsd": 0.00003224
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-east#2",
+      "files": [
+        "default-lamplighter-east-2.png",
+        "default-lamplighter-east-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-east-2.png",
+          "score": 3.0266382509187517,
+          "probabilities": {
+            "0": 0.030286862632069946,
+            "1": 0.10280758378841993,
+            "2": 0.24722965820605008,
+            "3": 0.20113060915171363,
+            "4": 0.28804764035081915,
+            "5": 0.10919691336575077,
+            "6": 0.0213007325051767
+          },
+          "toward": -0.026638250918751716
+        },
+        {
+          "shownFirst": "default-lamplighter-east-3.png",
+          "score": 2.861836207997882,
+          "probabilities": {
+            "0": 0.03448335903147085,
+            "1": 0.11287680056376645,
+            "2": 0.29532362516597893,
+            "3": 0.1987240911039766,
+            "4": 0.2505377730960222,
+            "5": 0.08833731482657134,
+            "6": 0.019717036212213723
+          },
+          "toward": -0.13816379200211815
+        }
+      ],
+      "costUsd": 0.00003232
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-west#1",
+      "files": [
+        "default-lamplighter-west-1.png",
+        "default-lamplighter-west-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-west-1.png",
+          "score": 3.1257007879891443,
+          "probabilities": {
+            "0": 0.014304470106510168,
+            "1": 0.05858940105638779,
+            "2": 0.2601497413867242,
+            "3": 0.23608613405633533,
+            "4": 0.3281263961905877,
+            "5": 0.09041522599277695,
+            "6": 0.012328631210677761
+          },
+          "toward": -0.1257007879891443
+        },
+        {
+          "shownFirst": "default-lamplighter-west-2.png",
+          "score": 2.8904536205907805,
+          "probabilities": {
+            "0": 0.013871106239856107,
+            "1": 0.06797157124791366,
+            "2": 0.3037807576813052,
+            "3": 0.30980154440611696,
+            "4": 0.2475545722847152,
+            "5": 0.04682507721751241,
+            "6": 0.010195370922580493
+          },
+          "toward": -0.10954637940921952
+        }
+      ],
+      "costUsd": 0.00003232
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-west#2",
+      "files": [
+        "default-lamplighter-west-2.png",
+        "default-lamplighter-west-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-west-2.png",
+          "score": 2.9002593520085087,
+          "probabilities": {
+            "0": 0.016911487593579598,
+            "1": 0.07572036035332168,
+            "2": 0.3024386702322765,
+            "3": 0.27681592145238026,
+            "4": 0.26260444388522225,
+            "5": 0.05425858760671382,
+            "6": 0.011250528876505848
+          },
+          "toward": 0.0997406479914913
+        },
+        {
+          "shownFirst": "default-lamplighter-west-3.png",
+          "score": 3.136254124881246,
+          "probabilities": {
+            "0": 0.017278180404843656,
+            "1": 0.07652204286403322,
+            "2": 0.25067711038483304,
+            "3": 0.20487541614370605,
+            "4": 0.3259311006877398,
+            "5": 0.10826968702359577,
+            "6": 0.01644646249124843
+          },
+          "toward": 0.13625412488124589
+        }
+      ],
+      "costUsd": 0.00003232
+    },
+    {
+      "arm": "default",
+      "subject": "courier-south#1",
+      "files": [
+        "default-courier-south-1.png",
+        "default-courier-south-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-south-1.png",
+          "score": 3.0386322921429145,
+          "probabilities": {
+            "0": 0.014871043186727266,
+            "1": 0.06060159609965301,
+            "2": 0.26196660367207314,
+            "3": 0.28072367273056004,
+            "4": 0.3084405095692856,
+            "5": 0.06221501621991282,
+            "6": 0.011181558521788098
+          },
+          "toward": -0.038632292142914526
+        },
+        {
+          "shownFirst": "default-courier-south-2.png",
+          "score": 2.8815878457260777,
+          "probabilities": {
+            "0": 0.016207332043638712,
+            "1": 0.06224271198606306,
+            "2": 0.2988462307072415,
+            "3": 0.33062105272221076,
+            "4": 0.23920492139265284,
+            "5": 0.04429667830087126,
+            "6": 0.00858107284732197
+          },
+          "toward": -0.11841215427392227
+        }
+      ],
+      "costUsd": 0.00003184
+    },
+    {
+      "arm": "default",
+      "subject": "lamplighter-east#1",
+      "files": [
+        "default-lamplighter-east-1.png",
+        "default-lamplighter-east-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lamplighter-east-1.png",
+          "score": 2.5233949465469165,
+          "probabilities": {
+            "0": 0.11126964979978575,
+            "1": 0.2658289009421069,
+            "2": 0.19393625439338685,
+            "3": 0.07969989542908137,
+            "4": 0.15182137011419963,
+            "5": 0.161355205854644,
+            "6": 0.03608872346679556
+          },
+          "toward": 0.47660505345308346
+        },
+        {
+          "shownFirst": "default-lamplighter-east-2.png",
+          "score": 2.0870188238732643,
+          "probabilities": {
+            "0": 0.15097882725679557,
+            "1": 0.3067854921331597,
+            "2": 0.22313330620114188,
+            "3": 0.08391941159109817,
+            "4": 0.11544192056899766,
+            "5": 0.09800545120430641,
+            "6": 0.021735591044500603
+          },
+          "toward": -0.9129811761267357
+        }
+      ],
+      "costUsd": 0.00008992
+    },
+    {
+      "arm": "default",
+      "subject": "courier-south#2",
+      "files": [
+        "default-courier-south-2.png",
+        "default-courier-south-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-south-2.png",
+          "score": 2.918182618080845,
+          "probabilities": {
+            "0": 0.023875626808533324,
+            "1": 0.06783880506230547,
+            "2": 0.2747892303112227,
+            "3": 0.31658706849381496,
+            "4": 0.24567385334059869,
+            "5": 0.05910376234889425,
+            "6": 0.012131653634630613
+          },
+          "toward": 0.081817381919155
+        },
+        {
+          "shownFirst": "default-courier-south-3.png",
+          "score": 2.9939029067683385,
+          "probabilities": {
+            "0": 0.0181672020511631,
+            "1": 0.06097641777410088,
+            "2": 0.25536364319502547,
+            "3": 0.320805842391901,
+            "4": 0.2754109675593806,
+            "5": 0.05751775697961286,
+            "6": 0.011758170048816177
+          },
+          "toward": -0.006097093231661521
+        }
+      ],
+      "costUsd": 0.00003184
+    },
+    {
+      "arm": "default",
+      "subject": "courier-north#1",
+      "files": [
+        "default-courier-north-1.png",
+        "default-courier-north-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-north-1.png",
+          "score": 2.9343977972204383,
+          "probabilities": {
+            "0": 0.012844317789269531,
+            "1": 0.06393026106375209,
+            "2": 0.2959905172999419,
+            "3": 0.29467352145595443,
+            "4": 0.27699286273658397,
+            "5": 0.046916631684385396,
+            "6": 0.008651887970112735
+          },
+          "toward": 0.06560220277956175
+        },
+        {
+          "shownFirst": "default-courier-north-2.png",
+          "score": 3.0931120379662658,
+          "probabilities": {
+            "0": 0.012715200440114779,
+            "1": 0.053826995392482126,
+            "2": 0.24621959469490592,
+            "3": 0.29199786451241655,
+            "4": 0.316419766863822,
+            "5": 0.06775027638611786,
+            "6": 0.011070301710140833
+          },
+          "toward": 0.09311203796626577
+        }
+      ],
+      "costUsd": 0.00003188
+    },
+    {
+      "arm": "default",
+      "subject": "courier-east#1",
+      "files": [
+        "default-courier-east-1.png",
+        "default-courier-east-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-east-1.png",
+          "score": 2.8271413012968094,
+          "probabilities": {
+            "0": 0.0512738434003124,
+            "1": 0.1610950050629191,
+            "2": 0.25991618897781193,
+            "3": 0.14452766112028975,
+            "4": 0.2259440404689473,
+            "5": 0.13460479277670845,
+            "6": 0.022638468193010967
+          },
+          "toward": 0.1728586987031906
+        },
+        {
+          "shownFirst": "default-courier-east-2.png",
+          "score": 3.6967359318134116,
+          "probabilities": {
+            "0": 0.03691310516291709,
+            "1": 0.11213420380226935,
+            "2": 0.11696620496403846,
+            "3": 0.08686820331968578,
+            "4": 0.23174775200555403,
+            "5": 0.3291494843714198,
+            "6": 0.08622104637411548
+          },
+          "toward": 0.6967359318134116
+        }
+      ],
+      "costUsd": 0.00003196
+    },
+    {
+      "arm": "default",
+      "subject": "courier-east#2",
+      "files": [
+        "default-courier-east-2.png",
+        "default-courier-east-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-east-2.png",
+          "score": 2.8620929226946235,
+          "probabilities": {
+            "0": 0.04119997344194751,
+            "1": 0.08997030853576067,
+            "2": 0.3066027622881494,
+            "3": 0.2154408354102973,
+            "4": 0.24362652154484066,
+            "5": 0.08086909550171767,
+            "6": 0.0222905032772868
+          },
+          "toward": 0.13790707730537655
+        },
+        {
+          "shownFirst": "default-courier-east-3.png",
+          "score": 2.9351499924362883,
+          "probabilities": {
+            "0": 0.05315193826152323,
+            "1": 0.13687222953739148,
+            "2": 0.2382577179021145,
+            "3": 0.16389055299615257,
+            "4": 0.23876609679988708,
+            "5": 0.13934250611092452,
+            "6": 0.029718958392006563
+          },
+          "toward": -0.06485000756371173
+        }
+      ],
+      "costUsd": 0.00003196
+    },
+    {
+      "arm": "default",
+      "subject": "courier-west#1",
+      "files": [
+        "default-courier-west-1.png",
+        "default-courier-west-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-west-1.png",
+          "score": 2.94122764439435,
+          "probabilities": {
+            "0": 0.014439659882468045,
+            "1": 0.06275356756869123,
+            "2": 0.28031856377069064,
+            "3": 0.3240959699664918,
+            "4": 0.2566868266355722,
+            "5": 0.051430740214003505,
+            "6": 0.01027467196208267
+          },
+          "toward": 0.058772355605650084
+        },
+        {
+          "shownFirst": "default-courier-west-2.png",
+          "score": 2.9270110979782817,
+          "probabilities": {
+            "0": 0.023989059464159024,
+            "1": 0.09884033105880503,
+            "2": 0.2914019160903108,
+            "3": 0.2162907357981688,
+            "4": 0.2657037784307317,
+            "5": 0.0889654613255255,
+            "6": 0.014808717832299128
+          },
+          "toward": -0.07298890202171826
+        }
+      ],
+      "costUsd": 0.00003196
+    },
+    {
+      "arm": "default",
+      "subject": "courier-west#2",
+      "files": [
+        "default-courier-west-2.png",
+        "default-courier-west-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-west-2.png",
+          "score": 3.1878674313055892,
+          "probabilities": {
+            "0": 0.022795440529189623,
+            "1": 0.0933616142049632,
+            "2": 0.21869164823483206,
+            "3": 0.18608131255334318,
+            "4": 0.3196162847584323,
+            "5": 0.13630875437823411,
+            "6": 0.023144945341005425
+          },
+          "toward": -0.18786743130558925
+        },
+        {
+          "shownFirst": "default-courier-west-3.png",
+          "score": 2.9120006188916694,
+          "probabilities": {
+            "0": 0.015525683611323579,
+            "1": 0.06788706820505727,
+            "2": 0.29981100796796406,
+            "3": 0.29631556061821135,
+            "4": 0.25812920241785486,
+            "5": 0.050960819852902815,
+            "6": 0.011370657326686044
+          },
+          "toward": -0.08799938110833061
+        }
+      ],
+      "costUsd": 0.00003196
+    },
+    {
+      "arm": "default",
+      "subject": "courier-north#2",
+      "files": [
+        "default-courier-north-2.png",
+        "default-courier-north-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-courier-north-2.png",
+          "score": 2.9048229225991893,
+          "probabilities": {
+            "0": 0.06976506483629125,
+            "1": 0.17198897925382237,
+            "2": 0.23201092870419512,
+            "3": 0.10249129714366173,
+            "4": 0.20347946485469837,
+            "5": 0.17416525615678852,
+            "6": 0.0460990090505426
+          },
+          "toward": 0.09517707740081072
+        },
+        {
+          "shownFirst": "default-courier-north-3.png",
+          "score": 2.6549435631786498,
+          "probabilities": {
+            "0": 0.10729450177365626,
+            "1": 0.22790265924725236,
+            "2": 0.19340362645125087,
+            "3": 0.08487487286795477,
+            "4": 0.18913155873681123,
+            "5": 0.15527388806066086,
+            "6": 0.042118892862413645
+          },
+          "toward": -0.34505643682135023
+        }
+      ],
+      "costUsd": 0.00008948
+    }
+  ],
+  "graded": [
+    {
+      "subject": "lamplighter-south#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5749205000960855,
+          "probabilities": {
+            "0": 0.0730836718189504,
+            "1": 0.13528722481906674,
+            "2": 0.30658420723452273,
+            "3": 0.20546787683346723,
+            "4": 0.20046470116364434,
+            "5": 0.06647148312909751,
+            "6": 0.012640835001251157
+          },
+          "toward": 0.42507949990391447
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.419458710940649,
+          "probabilities": {
+            "0": 0.02340877609511778,
+            "1": 0.0650935285788338,
+            "2": 0.1863322649908791,
+            "3": 0.1649159361344624,
+            "4": 0.3533084729070589,
+            "5": 0.16792717541345373,
+            "6": 0.039013845880194305
+          },
+          "toward": 0.4194587109406491
+        }
+      ],
+      "costUsd": 0.00003124
+    },
+    {
+      "subject": "lamplighter-south#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.7221988434268063,
+          "probabilities": {
+            "0": 0.07235197338880973,
+            "1": 0.13896414813425487,
+            "2": 0.2713994902632886,
+            "3": 0.1637471214554701,
+            "4": 0.23572626321455703,
+            "5": 0.10057672372038147,
+            "6": 0.017234279823238143
+          },
+          "toward": 0.2778011565731937
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1830286810361375,
+          "probabilities": {
+            "0": 0.03544199898339376,
+            "1": 0.10950161227290961,
+            "2": 0.20714885722535997,
+            "3": 0.15722185982433617,
+            "4": 0.30452714297130995,
+            "5": 0.1474959693818844,
+            "6": 0.0386625593408063
+          },
+          "toward": 0.18302868103613745
+        }
+      ],
+      "costUsd": 0.00003124
+    },
+    {
+      "subject": "lamplighter-north#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5735704331078715,
+          "probabilities": {
+            "0": 0.06411707893397554,
+            "1": 0.15326593442752742,
+            "2": 0.3033635507457008,
+            "3": 0.19795384967947607,
+            "4": 0.19999542735665235,
+            "5": 0.06809081441610207,
+            "6": 0.013213344440565792
+          },
+          "toward": 0.4264295668921285
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.339679913117575,
+          "probabilities": {
+            "0": 0.019833896828477367,
+            "1": 0.07879578026534298,
+            "2": 0.18853651042704517,
+            "3": 0.18221691546127444,
+            "4": 0.3490384822081649,
+            "5": 0.1484640520765122,
+            "6": 0.033114362733183016
+          },
+          "toward": 0.33967991311757517
+        }
+      ],
+      "costUsd": 0.00003128
+    },
+    {
+      "subject": "lamplighter-north#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.634759287599621,
+          "probabilities": {
+            "0": 0.0744413886262094,
+            "1": 0.1355988121985071,
+            "2": 0.28581185399497083,
+            "3": 0.19282487460885878,
+            "4": 0.2198500035567639,
+            "5": 0.07917627273060039,
+            "6": 0.012296794284089701
+          },
+          "toward": 0.36524071240037914
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.2930587965325238,
+          "probabilities": {
+            "0": 0.02003163738015882,
+            "1": 0.08627487972098034,
+            "2": 0.20367290819191597,
+            "3": 0.1709226137633412,
+            "4": 0.3439716883526309,
+            "5": 0.1399741298186715,
+            "6": 0.03515214277230108
+          },
+          "toward": 0.29305879653252376
+        }
+      ],
+      "costUsd": 0.00003128
+    },
+    {
+      "subject": "lamplighter-north#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.304445771357736,
+          "probabilities": {
+            "0": 0.08383552962263803,
+            "1": 0.20329947711166424,
+            "2": 0.3498244512794379,
+            "3": 0.14010182927756293,
+            "4": 0.1461159958436862,
+            "5": 0.0642083807103022,
+            "6": 0.012614336154708562
+          },
+          "toward": 0.6955542286422638
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.737809840746397,
+          "probabilities": {
+            "0": 0.026886240424995524,
+            "1": 0.07800028310358721,
+            "2": 0.11929491241281034,
+            "3": 0.09151116717344261,
+            "4": 0.3348356303410076,
+            "5": 0.2894868893321096,
+            "6": 0.05998487721204711
+          },
+          "toward": 0.7378098407463969
+        }
+      ],
+      "costUsd": 0.00003128
+    },
+    {
+      "subject": "lamplighter-south#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.667474539909376,
+          "probabilities": {
+            "0": 0.058543718238334444,
+            "1": 0.1370472011828239,
+            "2": 0.3112486543212979,
+            "3": 0.17781765190232168,
+            "4": 0.2173881411603641,
+            "5": 0.08280328943361236,
+            "6": 0.015151343761245556
+          },
+          "toward": 0.3325254600906238
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1687673257260407,
+          "probabilities": {
+            "0": 0.040176304238708625,
+            "1": 0.11522219878965956,
+            "2": 0.21483969306903206,
+            "3": 0.13162120367407446,
+            "4": 0.2981650257025031,
+            "5": 0.16351142019005127,
+            "6": 0.03646415433597083
+          },
+          "toward": 0.1687673257260407
+        }
+      ],
+      "costUsd": 0.00003124
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.8585141199628215,
+          "probabilities": {
+            "0": 0.06177259590038559,
+            "1": 0.13557098420305647,
+            "2": 0.2562413331554852,
+            "3": 0.1475925380440653,
+            "4": 0.25114167123478504,
+            "5": 0.12296909439587639,
+            "6": 0.02471178306634607
+          },
+          "toward": 0.14148588003717855
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.3830576917957007,
+          "probabilities": {
+            "0": 0.0288991537658493,
+            "1": 0.09955661438030454,
+            "2": 0.17070855939462246,
+            "3": 0.14019329063236252,
+            "4": 0.32984456262541756,
+            "5": 0.18266107898126788,
+            "6": 0.04813674022017568
+          },
+          "toward": 0.3830576917957007
+        }
+      ],
+      "costUsd": 0.00003136
+    },
+    {
+      "subject": "lamplighter-east#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.6138233430622333,
+          "probabilities": {
+            "0": 0.07466396766926497,
+            "1": 0.1495978329832959,
+            "2": 0.28609275534242457,
+            "3": 0.18102133032313059,
+            "4": 0.20754524353540946,
+            "5": 0.08767818659578906,
+            "6": 0.013400683550685518
+          },
+          "toward": 0.3861766569377667
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.250860926019612,
+          "probabilities": {
+            "0": 0.02823197712876504,
+            "1": 0.10443516696494642,
+            "2": 0.1924775395128802,
+            "3": 0.15760542155397372,
+            "4": 0.32619204316127265,
+            "5": 0.16246086734707793,
+            "6": 0.02859698433108397
+          },
+          "toward": 0.25086092601961196
+        }
+      ],
+      "costUsd": 0.00003136
+    },
+    {
+      "subject": "lamplighter-west#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.579539554289191,
+          "probabilities": {
+            "0": 0.05966644714177233,
+            "1": 0.14692404800806866,
+            "2": 0.3329943161341718,
+            "3": 0.17730977289644445,
+            "4": 0.1936708244181165,
+            "5": 0.07659329075757867,
+            "6": 0.012841300643847637
+          },
+          "toward": 0.420460445710809
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.3970639647671033,
+          "probabilities": {
+            "0": 0.019746214365442785,
+            "1": 0.07752425432917957,
+            "2": 0.17864790169640177,
+            "3": 0.1715711782773156,
+            "4": 0.3489401790300265,
+            "5": 0.1696519777167342,
+            "6": 0.03391829458489943
+          },
+          "toward": 0.39706396476710326
+        }
+      ],
+      "costUsd": 0.00003136
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.438751494667298,
+          "probabilities": {
+            "0": 0.087192447340425,
+            "1": 0.1535176254291503,
+            "2": 0.32468021007901926,
+            "3": 0.18798012354173654,
+            "4": 0.1740543421230149,
+            "5": 0.05973579895708428,
+            "6": 0.012839452529569764
+          },
+          "toward": 0.5612485053327019
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.4066917106421313,
+          "probabilities": {
+            "0": 0.02897873728221014,
+            "1": 0.0887836256716329,
+            "2": 0.17449943408562138,
+            "3": 0.14406346646398607,
+            "4": 0.3289168472279408,
+            "5": 0.18749590711611872,
+            "6": 0.04726198215249005
+          },
+          "toward": 0.4066917106421313
+        }
+      ],
+      "costUsd": 0.00003136
+    },
+    {
+      "subject": "lamplighter-west#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5538837153793494,
+          "probabilities": {
+            "0": 0.054565182053607234,
+            "1": 0.13900977121198813,
+            "2": 0.34372649720588416,
+            "3": 0.20409976155230844,
+            "4": 0.19010895558588775,
+            "5": 0.056253151586829184,
+            "6": 0.012236680803495114
+          },
+          "toward": 0.44611628462065056
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.4797218904315077,
+          "probabilities": {
+            "0": 0.0178697176417432,
+            "1": 0.07311081603850617,
+            "2": 0.16735471858191975,
+            "3": 0.1531943887736045,
+            "4": 0.3658753108371822,
+            "5": 0.1867530612026456,
+            "6": 0.0358419869243986
+          },
+          "toward": 0.4797218904315077
+        }
+      ],
+      "costUsd": 0.00003136
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.493486186274992,
+          "probabilities": {
+            "0": 0.1788220996183588,
+            "1": 0.4692461353163128,
+            "2": 0.18302617217910483,
+            "3": 0.06680300038231218,
+            "4": 0.062190508680824395,
+            "5": 0.0304558322082875,
+            "6": 0.009456251614799653
+          },
+          "toward": 1.506513813725008
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.776466759762035,
+          "probabilities": {
+            "0": 0.022754806744216136,
+            "1": 0.10214134614629909,
+            "2": 0.12244507133956066,
+            "3": 0.08119425002992946,
+            "4": 0.2567801324027174,
+            "5": 0.3293743687877069,
+            "6": 0.08531002454957036
+          },
+          "toward": 0.7764667597620352
+        }
+      ],
+      "costUsd": 0.00008896
+    },
+    {
+      "subject": "courier-south#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5668351153601936,
+          "probabilities": {
+            "0": 0.049857044942799515,
+            "1": 0.12423431912685189,
+            "2": 0.34048012260516486,
+            "3": 0.24226735321309598,
+            "4": 0.1904287706792146,
+            "5": 0.04327092793037279,
+            "6": 0.009461461502500284
+          },
+          "toward": 0.4331648846398064
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.452621110206889,
+          "probabilities": {
+            "0": 0.02061007233883237,
+            "1": 0.07031124726143216,
+            "2": 0.17231490469303137,
+            "3": 0.16696165525305287,
+            "4": 0.3557793282300743,
+            "5": 0.17045897846152358,
+            "6": 0.043563813762053434
+          },
+          "toward": 0.4526211102068891
+        }
+      ],
+      "costUsd": 0.00003088
+    },
+    {
+      "subject": "courier-north#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5941865861426483,
+          "probabilities": {
+            "0": 0.0585619788541293,
+            "1": 0.12741511673949238,
+            "2": 0.3209407678641626,
+            "3": 0.21787048437656267,
+            "4": 0.2153077802770126,
+            "5": 0.04937587189474856,
+            "6": 0.010527999993891677
+          },
+          "toward": 0.4058134138573517
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.3370046545470173,
+          "probabilities": {
+            "0": 0.01665266053095889,
+            "1": 0.05640987163054652,
+            "2": 0.19798470658635134,
+            "3": 0.21100873360638217,
+            "4": 0.3646531625877105,
+            "5": 0.12675867177452413,
+            "6": 0.026532193283526462
+          },
+          "toward": 0.33700465454701733
+        }
+      ],
+      "costUsd": 0.00003092
+    },
+    {
+      "subject": "courier-south#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.2902114451720466,
+          "probabilities": {
+            "0": 0.08639775901798216,
+            "1": 0.20489274599730914,
+            "2": 0.34095618597082017,
+            "3": 0.15343525962133356,
+            "4": 0.14318238094811014,
+            "5": 0.056442986090013324,
+            "6": 0.014692682354431517
+          },
+          "toward": 0.7097885548279534
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.3920564831332545,
+          "probabilities": {
+            "0": 0.0332676812067003,
+            "1": 0.08526802428088998,
+            "2": 0.17357813201243957,
+            "3": 0.14578523036411967,
+            "4": 0.32625284903591856,
+            "5": 0.19782339100813925,
+            "6": 0.03802469209179262
+          },
+          "toward": 0.3920564831332545
+        }
+      ],
+      "costUsd": 0.00003088
+    },
+    {
+      "subject": "courier-south#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.145093610999079,
+          "probabilities": {
+            "0": 0.09941404098269736,
+            "1": 0.27937251685743936,
+            "2": 0.3030952414093704,
+            "3": 0.11424805186896496,
+            "4": 0.11868689724665493,
+            "5": 0.06906064307985445,
+            "6": 0.01612260855501868
+          },
+          "toward": 0.854906389000921
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.408749041037013,
+          "probabilities": {
+            "0": 0.06295156443470419,
+            "1": 0.1057062225767304,
+            "2": 0.14444311543665483,
+            "3": 0.10317982455513142,
+            "4": 0.27521954546470706,
+            "5": 0.24725943312968154,
+            "6": 0.06124029440239054
+          },
+          "toward": 0.40874904103701315
+        }
+      ],
+      "costUsd": 0.00003088
+    },
+    {
+      "subject": "courier-north#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.47463978486552,
+          "probabilities": {
+            "0": 0.06667530948158414,
+            "1": 0.16760540499820084,
+            "2": 0.3314502265576543,
+            "3": 0.18086819766202866,
+            "4": 0.17757569953664715,
+            "5": 0.06372443496397372,
+            "6": 0.01210072679991118
+          },
+          "toward": 0.5253602151344801
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.5061311216566384,
+          "probabilities": {
+            "0": 0.017482383917277335,
+            "1": 0.05712473144808191,
+            "2": 0.16811947389202422,
+            "3": 0.15798756006752426,
+            "4": 0.39020231134460637,
+            "5": 0.17650571913940574,
+            "6": 0.03257782019108016
+          },
+          "toward": 0.5061311216566384
+        }
+      ],
+      "costUsd": 0.00003092
+    },
+    {
+      "subject": "courier-east#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5939632099362875,
+          "probabilities": {
+            "0": 0.06273088415490456,
+            "1": 0.14011316159239337,
+            "2": 0.3259447130452478,
+            "3": 0.18101322977785944,
+            "4": 0.20504503943319818,
+            "5": 0.07217705679135258,
+            "6": 0.012975915205044153
+          },
+          "toward": 0.4060367900637125
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1819771464343907,
+          "probabilities": {
+            "0": 0.026422825598255692,
+            "1": 0.08780804419193626,
+            "2": 0.2252056065338275,
+            "3": 0.1807501277610745,
+            "4": 0.3214894165367661,
+            "5": 0.134394036524328,
+            "6": 0.023929942853811944
+          },
+          "toward": 0.18197714643439067
+        }
+      ],
+      "costUsd": 0.000031
+    },
+    {
+      "subject": "courier-west#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.7577410663272683,
+          "probabilities": {
+            "0": 0.05828202100785435,
+            "1": 0.13030373493918687,
+            "2": 0.28324239380342275,
+            "3": 0.18249418585643998,
+            "4": 0.2332478394388163,
+            "5": 0.09410032126902784,
+            "6": 0.018329503685251936
+          },
+          "toward": 0.24225893367273166
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.03430812862026,
+          "probabilities": {
+            "0": 0.03987269629645866,
+            "1": 0.12172256696082032,
+            "2": 0.24456454128929647,
+            "3": 0.1528874667594191,
+            "4": 0.2669954424710591,
+            "5": 0.1469314084193251,
+            "6": 0.027025877803621187
+          },
+          "toward": 0.03430812862026
+        }
+      ],
+      "costUsd": 0.000031
+    },
+    {
+      "subject": "courier-east#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.6285311673986356,
+          "probabilities": {
+            "0": 0.051549939301081406,
+            "1": 0.1172469182655297,
+            "2": 0.33063996222832925,
+            "3": 0.2282413465001936,
+            "4": 0.20714573053191265,
+            "5": 0.054359255989504945,
+            "6": 0.010816847183448507
+          },
+          "toward": 0.37146883260136443
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.2400014953117835,
+          "probabilities": {
+            "0": 0.023246857313206127,
+            "1": 0.06439828725342525,
+            "2": 0.214217286495508,
+            "3": 0.20667854244084297,
+            "4": 0.35157539662265314,
+            "5": 0.11847035799198695,
+            "6": 0.021413271882377686
+          },
+          "toward": 0.2400014953117835
+        }
+      ],
+      "costUsd": 0.000031
+    },
+    {
+      "subject": "courier-east#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.63482796903151,
+          "probabilities": {
+            "0": 0.06012417633335537,
+            "1": 0.15164690030648773,
+            "2": 0.3011757257535645,
+            "3": 0.18035017179901627,
+            "4": 0.2077635871328102,
+            "5": 0.0849118787589923,
+            "6": 0.014027559915773771
+          },
+          "toward": 0.3651720309684898
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.4581320032402525,
+          "probabilities": {
+            "0": 0.03479337275222574,
+            "1": 0.09436151819100458,
+            "2": 0.1607512599589343,
+            "3": 0.12438994838677549,
+            "4": 0.31671103018734376,
+            "5": 0.2117032239206186,
+            "6": 0.0572896466030975
+          },
+          "toward": 0.4581320032402525
+        }
+      ],
+      "costUsd": 0.000031
+    },
+    {
+      "subject": "courier-west#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.758897754193488,
+          "probabilities": {
+            "0": 0.04212021927569725,
+            "1": 0.11545673932684263,
+            "2": 0.3157664196705959,
+            "3": 0.20283376990669652,
+            "4": 0.2309804345401018,
+            "5": 0.07756937603543788,
+            "6": 0.015273041244627895
+          },
+          "toward": 0.24110224580651218
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.2256947482182867,
+          "probabilities": {
+            "0": 0.023133532266405337,
+            "1": 0.07455669331409215,
+            "2": 0.21947395888841145,
+            "3": 0.19644177694128562,
+            "4": 0.3357831352398601,
+            "5": 0.12393315475559746,
+            "6": 0.026677748594347815
+          },
+          "toward": 0.22569474821828672
+        }
+      ],
+      "costUsd": 0.000031
+    },
+    {
+      "subject": "courier-north#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.4679077513443177,
+          "probabilities": {
+            "0": 0.17306348743396752,
+            "1": 0.4797552433134245,
+            "2": 0.19258575895288185,
+            "3": 0.06248341510897178,
+            "4": 0.053584172778124765,
+            "5": 0.02997348079006264,
+            "6": 0.008554441622566982
+          },
+          "toward": 1.5320922486556823
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.123659692353619,
+          "probabilities": {
+            "0": 0.016480448103406275,
+            "1": 0.07489998370618425,
+            "2": 0.08391380714877612,
+            "3": 0.05585327220602302,
+            "4": 0.23481390574245087,
+            "5": 0.43011484379694614,
+            "6": 0.10392373929621325
+          },
+          "toward": 1.1236596923536188
+        }
+      ],
+      "costUsd": 0.00008852
+    },
+    {
+      "subject": "courier-west#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.7712809885904486,
+          "probabilities": {
+            "0": 0.0498194099326546,
+            "1": 0.12161922443776105,
+            "2": 0.2881024334232013,
+            "3": 0.19880688340628402,
+            "4": 0.2447641272433433,
+            "5": 0.08334779122647391,
+            "6": 0.013540130330281737
+          },
+          "toward": 0.22871901140955142
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.192148469548845,
+          "probabilities": {
+            "0": 0.0216465938224076,
+            "1": 0.07535197949302574,
+            "2": 0.22777645592566714,
+            "3": 0.20930716598447285,
+            "4": 0.32248456473435505,
+            "5": 0.11721561892678334,
+            "6": 0.02621762111328832
+          },
+          "toward": 0.19214846954884512
+        }
+      ],
+      "costUsd": 0.000031
+    }
   ]
 }

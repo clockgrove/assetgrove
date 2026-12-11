@@ -2,6 +2,29 @@
   "test": "style",
   "title": "Style hold",
   "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 48,
+    "comparisons": 96,
+    "selfPairs": 0,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0.010416666666666666,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "margin": 1
+  },
   "arms": [
     {
       "arm": "nb3",
@@ -21,6 +44,16 @@
         "wins": 8,
         "losses": 26,
         "ties": 6
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 40,
+        "tieReasons": {
+          "withinMargin": 40,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 1.23127035,
       "costPerPassUsd": 0.0615635175,
@@ -45,6 +78,16 @@
         "losses": 4,
         "ties": 3
       },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 20,
+        "tieReasons": {
+          "withinMargin": 20,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
+      },
       "totalCostUsd": 5.384005,
       "costPerPassUsd": 0.26920025000000003,
       "meanCallSeconds": 96.79495
@@ -67,6 +110,16 @@
         "wins": 13,
         "losses": 4,
         "ties": 3
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 20,
+        "tieReasons": {
+          "withinMargin": 20,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 6.039364999999999,
       "costPerPassUsd": 0.30196824999999994,

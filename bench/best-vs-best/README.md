@@ -6,13 +6,14 @@ The first run was on 2026-12-10. An audit found tests 1 to 4 unsound. The walk p
 
 ## The bench
 
-- `scripts/best-vs-best.ts`: the six tests, their arms and their checks. `node scripts/best-vs-best.ts <test> [generate|check|h2h|all]` makes, checks and judges only what is missing.
-- `scripts/best-vs-best-lib.ts`: the bench's own settings, caps and ledger on the relay, per-call records, the judge and the head-to-head.
+- `scripts/best-vs-best.ts`: the six tests, their arms and their checks. `node scripts/best-vs-best.ts <test> [generate|check|h2h|all]` makes, checks and judges only what is missing. #987's `margin` and `graded` steps re-judge committed candidates and make no image.
+- `scripts/best-vs-best-lib.ts`: the bench's own settings, caps and ledger on the relay, per-call records, the judge and the head-to-head, forced pick and graded.
+- `scripts/best-vs-best-margin.ts`: #987's graded scale, the margin and the win/tie rule.
 - `scripts/best-vs-best-report.ts`: each test's `table.md`, `summary.json`, `contact.png` and `spot-check.md`.
 
 The judge for every decision check and head-to-head is `perplexity/pplx-decider-v1.2`. #870 re-judged #867's walk sheets on two newer decision models and no verdict moved, which supports keeping today's judge.
 
-**Head-to-head.** The judge sees both arms' candidates for one subject and picks the better game asset for that subject's own ask (recorded with each result). It is asked twice, once in each image order. A win counts only when both orders agree; otherwise the subject is a tie. A small candidate is scaled up by a whole factor, nearest pixel, and a transparent one is laid over a backdrop, since a model reads only an image's colour channels.
+**Head-to-head.** The judge sees both arms' candidates for one subject and picks the better game asset for that subject's own ask (recorded with each result). It is asked twice, once in each image order. A win counts only when both orders agree; otherwise the subject is a tie. This forced pick is the committed `headToHead` of each test. #987 adds the graded head-to-head and its margin, below. A small candidate is scaled up by a whole factor, nearest pixel, and a transparent one is laid over a backdrop, since a model reads only an image's colour channels.
 
 - Test 1 shows each arm's delivered 96 px frame (`<arm>-<subject>.png`, one art pixel per frame pixel), both scaled up by the same whole factor and laid over flat magenta, so holes and halos show. The model's own last image before stage is beside it (`*.made.png`), and the shared pixel-art style references are in `sprite/anchors/`.
 - Test 2 shows each arm's staged strip (`*.strip.png`, frames in order) over magenta, and the ask names the character and the direction.
@@ -63,6 +64,40 @@ What the counts say:
 - **5.** The candidates and checks stand as first run. The head-to-head was re-judged with each subject's own ask, the edit's asked change, with the source sprite shown first. Before that it got only the test's general ask, which left 14 of 20 edits tied. Re-judged, Nano Banana 3 wins all 20 edits.
 - **6.** At `high`, the default reads the exact words in all 20 signs, as Nano Banana 3 does. The head-to-head, given each sign's exact words and each candidate's metadata, is close: Nano Banana 3 wins 7, loses 5 and ties 8, where #873 at `low` had it 5, 7 and 8.
 
+## A win needs a clear margin (#987, 2026-12-11)
+
+A forced pick turns a slight, consistent preference into a win. So #987 re-judges every committed head-to-head on a graded scale, judge calls only. No image was regenerated, and no candidate, context image or absolute check changed.
+
+- **Graded.** With the same prompt, images, order, backdrop and metadata as the forced pick, the judge places each pair on 7 levels: the first shown is much, clearly or slightly closer to the ask; about the same; or the second is slightly, clearly or much closer. Its answer is the expected level (fractional). An order's preference is how many steps it lies from "about the same", toward one arm. Each order's level, its probabilities and its preference are kept with the pair (`graded` in `results.json`).
+- **Margin, measured.** For each test, the same judge compares pairs of two candidates of the same arm and settings (`sameArm` in `results.json`): each candidate with the next of its subject, given that subject's ask and context. Any preference there is noise. The margin is the smallest whole step that same-arm comparisons (one per order) reach in at most 5%. Tests 1, 3 and 5 have one candidate per subject and arm, so each candidate is judged against itself there: a lower bound, measuring only the judge's noise and order bias on identical images.
+- **Win or tie.** A pair is a win only when both orders favour the same arm by at least the margin. Otherwise it is a tie, with its reason. "Orders disagree" means one order favours each arm and one reaches the margin. "Within the margin" covers every other tie.
+- **Paid like any call.** Every judge call reserves against the bench cap and the ledger through the bench's `Caller`. The whole re-judge cost $0.065 on the bench ledger: 1,144 graded calls and `walk-918`'s 48 forced-pick calls, all on `perplexity/pplx-decider-v1.2`.
+
+Same-arm rates per step (share of comparisons reaching it; the share of pairs with both orders reaching it was 0% at every step in every test), the margin, and per test the Nano Banana 3 arm's wins/losses/ties, forced pick against under the margin:
+
+| Test                | same-arm pairs | step 1 | step 2 | step 3 | margin | forced pick | under the margin | ties: within / disagree |
+| ------------------- | -------------- | ------ | ------ | ------ | ------ | ----------- | ---------------- | ----------------------- |
+| 1 `sprite`          | 40 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 15/3/2      | 4/2/14           | 14 / 0                  |
+| 2 `walk`            | 32             | 0.0%   | 0.0%   | 0.0%   | 1      | 24/0/0      | 1/0/23           | 23 / 0                  |
+| 3 `poses`           | 24 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 8/3/1       | 1/0/11           | 11 / 0                  |
+| 4 `style`           | 48             | 1.0%   | 0.0%   | 0.0%   | 1      | 8/26/6      | 0/0/40           | 40 / 0                  |
+| 5 `edit`            | 40 (self)      | 0.0%   | 0.0%   | 0.0%   | 1      | 20/0/0      | 10/0/10          | 10 / 0                  |
+| 6 `text`            | 20             | 0.0%   | 0.0%   | 0.0%   | 1      | 7/5/8       | 0/0/20           | 20 / 0                  |
+| `style-918`         | 48             | 0.0%   | 0.0%   | 0.0%   | 1      | 1/38/1 \*   | 0/29/11          | 11 / 0                  |
+| `style-918-first`   | 48             | 0.0%   | 0.0%   | 0.0%   | 1      | 1/36/3 \*   | 0/31/9           | 9 / 0                   |
+| `walk-918`          | 32             | 1.6%   | 0.0%   | 0.0%   | 1      | 4/18/2 †    | 0/0/24           | 24 / 0                  |
+
+\* #918's forced pick, as committed, was against #873's low-quality default candidates. #914 replaced them in `style/` and their files are not kept, so the graded head-to-head and margin of `style-918` and `style-918-first` are against #914's defaults (`quality: "high"`).
+† `walk-918` had no head-to-head. #987 ran both the forced pick and the graded one, against `walk/`'s committed default strips.
+
+What it says:
+
+- **The judge's slight preferences are not wins.** In every test, same-arm pairs reach one step in at most 1.6% of comparisons, so the measured margin is one step ("slightly closer"). Yet most forced-pick wins do not reach it in both orders. Walk goes from 24/0/0 to 1/0/23, style from 8/26/6 to 40 ties, and text from 7/5/8 to 20 ties.
+- **Clear differences stay.** Edit keeps 10 clear wins for Nano Banana 3 and no loss. Sprite keeps 4 wins to 2 losses. Under the margin, `style-918`'s Nano Banana 3 candidates still lose 29 of 40 to #914's high-quality defaults. Test 4's own Nano Banana 3 candidates, made with #873's request, tie all 40.
+- **No pair tied with the orders disagreeing.** Every tie is within the margin.
+
+Each test's `table.md` and `summary.json` hold the same-arm rates, the margin and both counts per arm. The contact sheets and spot-check lists keep the forced pick.
+
 ## #864's recommendation
 
 #864's rule: switch only where Nano Banana 3 passes at least as often; cost breaks a tie. From the automated scores alone, as a recommendation:
@@ -70,7 +105,7 @@ What the counts say:
 - **`still`, transparent sprites (1):** a tie at 18/20, so cost decides: switch, at $0.096 against $0.303 per pass.
 - **`sheet`, walk (2):** switch. 5/24 against 4/24, cheaper per pass ($0.429 against $1.100), and the head-to-head prefers it in all 24 subjects. Both pass rarely; the margin is one strip.
 - **`still`, new poses (3):** a tie at 11/12, so cost decides: switch, at $0.070 against $0.260 per pass.
-- **`still`, style hold (4):** a tie at 20/20, so cost decides: switch, at $0.062 against $0.269 (4 anchors) and $0.302 (8 anchors) per pass. The head-to-head disagrees (8 wins, 26 losses, 6 ties over both default arms).
+- **`still`, style hold (4):** a tie at 20/20, so cost decides: switch, at $0.062 against $0.269 (4 anchors) and $0.302 (8 anchors) per pass. The forced pick disagrees (8 wins, 26 losses, 6 ties over both default arms). Under #987's margin all 40 pairs tie.
 - **`edit` (5):** switch. 15/20 against 0/20.
 - **`still`, text (6):** a tie at 20/20, so cost decides: switch, at $0.059 against $0.211 per pass.
 

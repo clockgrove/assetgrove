@@ -1,0 +1,22 @@
+# Spot check: Style hold, #918 first attempt (reference order and closing line only)
+
+- gardener#1: nb3-918 passed every check but lost to default
+  - nb3-918-gardener-1.png
+- gardener#1: nb3-918 passed every check but lost to default-8
+  - nb3-918-gardener-1.png
+- gardener#2: nb3-918 passed every check but lost to default
+  - nb3-918-gardener-2.png
+- gardener#3: nb3-918 passed every check but lost to default-8
+  - nb3-918-gardener-3.png
+- gardener#3: nb3-918 passed every check but lost to default
+  - nb3-918-gardener-3.png
+- gardener#2: nb3-918 passed every check but lost to default-8
+  - nb3-918-gardener-2.png
+- gardener#4: nb3-918 passed every check but lost to default-8
+  - nb3-918-gardener-4.png
+- gardener#4: nb3-918 passed every check but lost to default
+  - nb3-918-gardener-4.png
+- gardener#5: nb3-918 passed every check but lost to default
+  - nb3-918-gardener-5.png
+- gardener#5: nb3-918 passed every check but lost to default-8
+  - nb3-918-gardener-5.png

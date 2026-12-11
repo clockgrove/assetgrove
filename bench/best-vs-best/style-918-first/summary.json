@@ -1,0 +1,63 @@
+{
+  "test": "style-918-first",
+  "title": "Style hold, #918 first attempt (reference order and closing line only)",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 48,
+    "comparisons": 96,
+    "selfPairs": 0,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "margin": 1
+  },
+  "arms": [
+    {
+      "arm": "nb3-918",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, 8 style anchors, labelled layout",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "output-settings": 0,
+        "style": 20
+      },
+      "reportedQuality": {
+        "not recorded": 20
+      },
+      "headToHead": {
+        "wins": 1,
+        "losses": 36,
+        "ties": 3
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 31,
+        "ties": 9,
+        "tieReasons": {
+          "withinMargin": 9,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
+      },
+      "totalCostUsd": 1.2081544499999999,
+      "costPerPassUsd": 0.0604077225,
+      "meanCallSeconds": 28.7
+    }
+  ]
+}

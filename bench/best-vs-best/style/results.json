@@ -3462,321 +3462,561 @@
   "headToHead": [
     {
       "subject": "gardener#1",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "nb3"],
+      "orders": [
+        "default",
+        "nb3"
+      ],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#3",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "default"],
+      "orders": [
+        "nb3",
+        "default"
+      ],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#2",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "default-8"],
+      "orders": [
+        "nb3",
+        "default-8"
+      ],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#4",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#4",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#5",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014324
     },
     {
       "subject": "gardener#5",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "nb3"],
+      "orders": [
+        "default-8",
+        "nb3"
+      ],
       "winner": "tie",
       "costUsd": 0.00014324
     },
     {
       "subject": "owl#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#1",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#2",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#3",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#4",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#4",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#5",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "owl#5",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014312
     },
     {
       "subject": "lantern#1",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#2",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "nb3"],
+      "orders": [
+        "default",
+        "nb3"
+      ],
       "winner": "tie",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#3",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#4",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#4",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#5",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.00014304
     },
     {
       "subject": "lantern#5",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014304
     },
     {
       "subject": "bucket#1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#2",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#1",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#3",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#4",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#4",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "default-8"],
+      "orders": [
+        "default-8",
+        "default-8"
+      ],
       "winner": "default-8",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#5",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "bucket#5",
-      "arms": ["nb3", "default-8"],
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
       "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
-      "orders": ["default-8", "nb3"],
+      "orders": [
+        "default-8",
+        "nb3"
+      ],
       "winner": "tie",
       "costUsd": 0.000143
     }
@@ -3786,5 +4026,3441 @@
     "Each candidate's own subject reference is #867's grey clay render, and the request is the product's still prompt (`buildStillPrompt`, the labelled `stillLayout` on Nano Banana 3). The style score reads the candidate as made.",
     "Head-to-head: Nano Banana 3 against each default arm, candidates paired by index. The judge is shown one held-out anchor (image 1) before the candidates, cycling through the four by candidate number offset by the subject's place, so across the 20 pairs of each pairing each held-out anchor is shown 5 times and each model's anchors 10 times.",
     "#914's rerun (2026-12-11): both default arms regenerated on the `still` route as #915 ships it (`quality: \"high\"`), with the same anchors; Nano Banana 3's candidates and the anchors kept, their inputs unchanged. Every candidate checked and judged again with #915's output comparison and each candidate's metadata beside it."
+  ],
+  "sameArm": [
+    {
+      "arm": "nb3",
+      "subject": "gardener#1",
+      "files": [
+        "nb3-gardener-1.png",
+        "nb3-gardener-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-gardener-1.png",
+          "score": 3.9010693896503756,
+          "probabilities": {
+            "0": 0.0065678457961828056,
+            "1": 0.024922432340183327,
+            "2": 0.06517918658110868,
+            "3": 0.10645625014309011,
+            "4": 0.5661281213018953,
+            "5": 0.22256963451411665,
+            "6": 0.008176529323423328
+          },
+          "toward": -0.9010693896503756
+        },
+        {
+          "shownFirst": "nb3-gardener-2.png",
+          "score": 2.234994892429171,
+          "probabilities": {
+            "0": 0.01562734938631541,
+            "1": 0.18706494651711167,
+            "2": 0.5155127680382939,
+            "3": 0.14220629566524062,
+            "4": 0.11326764471846403,
+            "5": 0.020711030081553755,
+            "6": 0.005609965593020728
+          },
+          "toward": -0.7650051075708291
+        }
+      ],
+      "costUsd": 0.00014572
+    },
+    {
+      "arm": "nb3",
+      "subject": "gardener#3",
+      "files": [
+        "nb3-gardener-3.png",
+        "nb3-gardener-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-gardener-3.png",
+          "score": 3.3431376935045543,
+          "probabilities": {
+            "0": 0.007436729171298578,
+            "1": 0.021514693025709394,
+            "2": 0.17306000512605535,
+            "3": 0.29680169871592393,
+            "4": 0.42734308513174074,
+            "5": 0.067337179423632,
+            "6": 0.006506609405639922
+          },
+          "toward": -0.34313769350455425
+        },
+        {
+          "shownFirst": "nb3-gardener-4.png",
+          "score": 3.0110519262497037,
+          "probabilities": {
+            "0": 0.0088758056428641,
+            "1": 0.048543097598114725,
+            "2": 0.2954994049241898,
+            "3": 0.27527055817270507,
+            "4": 0.31993425546133925,
+            "5": 0.045299946764986526,
+            "6": 0.006576931435800692
+          },
+          "toward": 0.011051926249703747
+        }
+      ],
+      "costUsd": 0.00014572
+    },
+    {
+      "arm": "nb3",
+      "subject": "gardener#4",
+      "files": [
+        "nb3-gardener-4.png",
+        "nb3-gardener-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-gardener-4.png",
+          "score": 2.9424737763334403,
+          "probabilities": {
+            "0": 0.007163556389601169,
+            "1": 0.03272842866755444,
+            "2": 0.35384951028780937,
+            "3": 0.26422130187003773,
+            "4": 0.3071830170767992,
+            "5": 0.028474761076231432,
+            "6": 0.006379424631966701
+          },
+          "toward": 0.057526223666559684
+        },
+        {
+          "shownFirst": "nb3-gardener-5.png",
+          "score": 3.216237246252685,
+          "probabilities": {
+            "0": 0.006377150507211709,
+            "1": 0.01741925228533112,
+            "2": 0.24042397072344868,
+            "3": 0.2784701193532067,
+            "4": 0.4097135517775967,
+            "5": 0.04187024476878096,
+            "6": 0.005725710584424085
+          },
+          "toward": 0.21623724625268492
+        }
+      ],
+      "costUsd": 0.00014572
+    },
+    {
+      "arm": "nb3",
+      "subject": "owl#1",
+      "files": [
+        "nb3-owl-1.png",
+        "nb3-owl-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-owl-1.png",
+          "score": 3.1254987844773545,
+          "probabilities": {
+            "0": 0.006027847060518419,
+            "1": 0.030752516773080964,
+            "2": 0.2552503334762132,
+            "3": 0.3021106519633102,
+            "4": 0.35636532113810954,
+            "5": 0.044507617223128994,
+            "6": 0.00498571236563888
+          },
+          "toward": -0.12549878447735452
+        },
+        {
+          "shownFirst": "nb3-owl-2.png",
+          "score": 3.1540892016837567,
+          "probabilities": {
+            "0": 0.005425084430893378,
+            "1": 0.020852518483476596,
+            "2": 0.23232813189771143,
+            "3": 0.33909965935467434,
+            "4": 0.3654198082304181,
+            "5": 0.031646577197795345,
+            "6": 0.005228220405030799
+          },
+          "toward": 0.15408920168375673
+        }
+      ],
+      "costUsd": 0.0001456
+    },
+    {
+      "arm": "nb3",
+      "subject": "owl#2",
+      "files": [
+        "nb3-owl-2.png",
+        "nb3-owl-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-owl-2.png",
+          "score": 3.4803287710886837,
+          "probabilities": {
+            "0": 0.005413113804755118,
+            "1": 0.016471714553862545,
+            "2": 0.13196411779037848,
+            "3": 0.27126412726643245,
+            "4": 0.49387702975790376,
+            "5": 0.07543106083685454,
+            "6": 0.0055788359898132
+          },
+          "toward": -0.48032877108868366
+        },
+        {
+          "shownFirst": "nb3-owl-3.png",
+          "score": 2.6100470869425267,
+          "probabilities": {
+            "0": 0.00823424817914057,
+            "1": 0.0773770310607178,
+            "2": 0.4470820533923382,
+            "3": 0.2608393523396269,
+            "4": 0.18100582095907425,
+            "5": 0.020804356172658762,
+            "6": 0.004657137896443434
+          },
+          "toward": -0.38995291305747326
+        }
+      ],
+      "costUsd": 0.0001456
+    },
+    {
+      "arm": "nb3",
+      "subject": "gardener#2",
+      "files": [
+        "nb3-gardener-2.png",
+        "nb3-gardener-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-gardener-2.png",
+          "score": 2.7973722518777095,
+          "probabilities": {
+            "0": 0.008163326041294737,
+            "1": 0.05669917477556724,
+            "2": 0.3629807953164878,
+            "3": 0.30917503570292626,
+            "4": 0.23316555167687245,
+            "5": 0.02437252626821177,
+            "6": 0.005443590218639928
+          },
+          "toward": 0.20262774812229045
+        },
+        {
+          "shownFirst": "nb3-gardener-3.png",
+          "score": 3.5402099330841503,
+          "probabilities": {
+            "0": 0.006727871794147637,
+            "1": 0.018478337142492016,
+            "2": 0.11392118144382868,
+            "3": 0.25767127984620136,
+            "4": 0.5012553671403018,
+            "5": 0.09582185084398108,
+            "6": 0.006124111789047408
+          },
+          "toward": 0.5402099330841503
+        }
+      ],
+      "costUsd": 0.00014572
+    },
+    {
+      "arm": "nb3",
+      "subject": "owl#4",
+      "files": [
+        "nb3-owl-4.png",
+        "nb3-owl-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-owl-4.png",
+          "score": 2.241131869098808,
+          "probabilities": {
+            "0": 0.01083805508020717,
+            "1": 0.15637214438272523,
+            "2": 0.5602249441925637,
+            "3": 0.1500994306827777,
+            "4": 0.10249059094343764,
+            "5": 0.01579982780085935,
+            "6": 0.004175006917429115
+          },
+          "toward": 0.7588681309011922
+        },
+        {
+          "shownFirst": "nb3-owl-5.png",
+          "score": 4.165897153644558,
+          "probabilities": {
+            "0": 0.004336962351262198,
+            "1": 0.016544974158593677,
+            "2": 0.03664353267715405,
+            "3": 0.04996926309697574,
+            "4": 0.5426417356793392,
+            "5": 0.34359081009667924,
+            "6": 0.006272721939995957
+          },
+          "toward": 1.1658971536445577
+        }
+      ],
+      "costUsd": 0.0001456
+    },
+    {
+      "arm": "nb3",
+      "subject": "owl#3",
+      "files": [
+        "nb3-owl-3.png",
+        "nb3-owl-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-owl-3.png",
+          "score": 2.9597627247648015,
+          "probabilities": {
+            "0": 0.006842385696977019,
+            "1": 0.03498678739026363,
+            "2": 0.3297185638455553,
+            "3": 0.2953524016266529,
+            "4": 0.29185549120724563,
+            "5": 0.03560658142534574,
+            "6": 0.005637788807959584
+          },
+          "toward": 0.04023727523519849
+        },
+        {
+          "shownFirst": "nb3-owl-4.png",
+          "score": 3.0268726428293613,
+          "probabilities": {
+            "0": 0.0067588509760977585,
+            "1": 0.03775722851165674,
+            "2": 0.298653366773505,
+            "3": 0.2800520352044715,
+            "4": 0.33758437642607714,
+            "5": 0.033849783196180594,
+            "6": 0.0053443589120113575
+          },
+          "toward": 0.026872642829361304
+        }
+      ],
+      "costUsd": 0.0001456
+    },
+    {
+      "arm": "nb3",
+      "subject": "lantern#1",
+      "files": [
+        "nb3-lantern-1.png",
+        "nb3-lantern-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lantern-1.png",
+          "score": 3.3774477586955984,
+          "probabilities": {
+            "0": 0.006317509965063404,
+            "1": 0.016616294266640422,
+            "2": 0.1590271003737483,
+            "3": 0.2908924482502809,
+            "4": 0.47276882587488306,
+            "5": 0.04724231218521834,
+            "6": 0.00713550908416584
+          },
+          "toward": -0.37744775869559843
+        },
+        {
+          "shownFirst": "nb3-lantern-2.png",
+          "score": 2.893961556227131,
+          "probabilities": {
+            "0": 0.007803416876497163,
+            "1": 0.03249029338006964,
+            "2": 0.35158102371635863,
+            "3": 0.3081034044222122,
+            "4": 0.2719091165686229,
+            "5": 0.02231393434422036,
+            "6": 0.005798810692019036
+          },
+          "toward": -0.10603844377286897
+        }
+      ],
+      "costUsd": 0.00014552
+    },
+    {
+      "arm": "nb3",
+      "subject": "lantern#3",
+      "files": [
+        "nb3-lantern-3.png",
+        "nb3-lantern-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lantern-3.png",
+          "score": 3.1400683913782945,
+          "probabilities": {
+            "0": 0.008527818108284414,
+            "1": 0.032425831453446796,
+            "2": 0.25964908430117506,
+            "3": 0.280227057276932,
+            "4": 0.3556765084157772,
+            "5": 0.056005016837715436,
+            "6": 0.007488683606669274
+          },
+          "toward": -0.14006839137829452
+        },
+        {
+          "shownFirst": "nb3-lantern-4.png",
+          "score": 3.131474808327583,
+          "probabilities": {
+            "0": 0.010360733198812696,
+            "1": 0.03411303590772565,
+            "2": 0.2729571270832907,
+            "3": 0.2477738213262759,
+            "4": 0.37572469097892025,
+            "5": 0.049196258671081745,
+            "6": 0.00987433283389305
+          },
+          "toward": 0.13147480832758296
+        }
+      ],
+      "costUsd": 0.00014552
+    },
+    {
+      "arm": "nb3",
+      "subject": "lantern#4",
+      "files": [
+        "nb3-lantern-4.png",
+        "nb3-lantern-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lantern-4.png",
+          "score": 2.9750177974705534,
+          "probabilities": {
+            "0": 0.00903920550777015,
+            "1": 0.045976901304130825,
+            "2": 0.3107828863913486,
+            "3": 0.284904429375257,
+            "4": 0.3012417861187672,
+            "5": 0.04053405703347176,
+            "6": 0.0075207342692544185
+          },
+          "toward": 0.024982202529446607
+        },
+        {
+          "shownFirst": "nb3-lantern-5.png",
+          "score": 3.2382739411530954,
+          "probabilities": {
+            "0": 0.006355466067962674,
+            "1": 0.021519383028379507,
+            "2": 0.22886225704531413,
+            "3": 0.2934017844451674,
+            "4": 0.37750103872079216,
+            "5": 0.0653398883388882,
+            "6": 0.007020182353495925
+          },
+          "toward": 0.23827394115309541
+        }
+      ],
+      "costUsd": 0.00014552
+    },
+    {
+      "arm": "nb3",
+      "subject": "lantern#2",
+      "files": [
+        "nb3-lantern-2.png",
+        "nb3-lantern-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lantern-2.png",
+          "score": 3.390362521296913,
+          "probabilities": {
+            "0": 0.006979250688601037,
+            "1": 0.016789888556101206,
+            "2": 0.16224018224107095,
+            "3": 0.27406859422367574,
+            "4": 0.48123661431018283,
+            "5": 0.050172791535297204,
+            "6": 0.008512678445070893
+          },
+          "toward": -0.39036252129691285
+        },
+        {
+          "shownFirst": "nb3-lantern-3.png",
+          "score": 3.081209896664006,
+          "probabilities": {
+            "0": 0.008841826756496536,
+            "1": 0.033348488264552514,
+            "2": 0.2694861939675391,
+            "3": 0.30136671483859745,
+            "4": 0.3365421079889599,
+            "5": 0.043867565110384005,
+            "6": 0.006547103073470587
+          },
+          "toward": 0.08120989666400602
+        }
+      ],
+      "costUsd": 0.00014552
+    },
+    {
+      "arm": "nb3",
+      "subject": "bucket#3",
+      "files": [
+        "nb3-bucket-3.png",
+        "nb3-bucket-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-bucket-3.png",
+          "score": 2.7061996363817626,
+          "probabilities": {
+            "0": 0.010198973148219943,
+            "1": 0.06480818966471726,
+            "2": 0.43620885160957723,
+            "3": 0.22895053429368525,
+            "4": 0.22306028108618917,
+            "5": 0.030758004913589074,
+            "6": 0.006015165284022224
+          },
+          "toward": 0.29380036361823736
+        },
+        {
+          "shownFirst": "nb3-bucket-4.png",
+          "score": 3.233581533193005,
+          "probabilities": {
+            "0": 0.006397755294113039,
+            "1": 0.019495655670253763,
+            "2": 0.22077309035863923,
+            "3": 0.29592684835089017,
+            "4": 0.408008441886375,
+            "5": 0.04366386643107032,
+            "6": 0.005734342008658431
+          },
+          "toward": 0.2335815331930049
+        }
+      ],
+      "costUsd": 0.00014548
+    },
+    {
+      "arm": "nb3",
+      "subject": "bucket#1",
+      "files": [
+        "nb3-bucket-1.png",
+        "nb3-bucket-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-bucket-1.png",
+          "score": 2.7692852015668494,
+          "probabilities": {
+            "0": 0.00803135376098066,
+            "1": 0.053408947525498775,
+            "2": 0.3967975310026657,
+            "3": 0.27875891684847043,
+            "4": 0.23450248493148904,
+            "5": 0.023010093820720775,
+            "6": 0.0054906721101745945
+          },
+          "toward": 0.23071479843315057
+        },
+        {
+          "shownFirst": "nb3-bucket-2.png",
+          "score": 3.2124960346575735,
+          "probabilities": {
+            "0": 0.005852016462170625,
+            "1": 0.01684235900905421,
+            "2": 0.22992110587666129,
+            "3": 0.30585637895149875,
+            "4": 0.39497874992435206,
+            "5": 0.04096901131428634,
+            "6": 0.005580378461976682
+          },
+          "toward": 0.2124960346575735
+        }
+      ],
+      "costUsd": 0.00014548
+    },
+    {
+      "arm": "nb3",
+      "subject": "bucket#2",
+      "files": [
+        "nb3-bucket-2.png",
+        "nb3-bucket-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-bucket-2.png",
+          "score": 3.1554217196673147,
+          "probabilities": {
+            "0": 0.006259818787745821,
+            "1": 0.019974153126929583,
+            "2": 0.2511157934510911,
+            "3": 0.3008393244453086,
+            "4": 0.38417472320398366,
+            "5": 0.03181800842330402,
+            "6": 0.0058181785616371155
+          },
+          "toward": -0.15542171966731466
+        },
+        {
+          "shownFirst": "nb3-bucket-3.png",
+          "score": 2.9389926208982935,
+          "probabilities": {
+            "0": 0.00822904996539051,
+            "1": 0.033029418755543855,
+            "2": 0.3193116002010617,
+            "3": 0.3317425527267129,
+            "4": 0.2724925964284096,
+            "5": 0.029026733690439937,
+            "6": 0.006168048232441537
+          },
+          "toward": -0.061007379101706505
+        }
+      ],
+      "costUsd": 0.00014548
+    },
+    {
+      "arm": "nb3",
+      "subject": "bucket#4",
+      "files": [
+        "nb3-bucket-4.png",
+        "nb3-bucket-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-bucket-4.png",
+          "score": 3.0371247026977573,
+          "probabilities": {
+            "0": 0.010835591387685719,
+            "1": 0.06689938155220813,
+            "2": 0.28257732856590684,
+            "3": 0.23141613839909,
+            "4": 0.33770862986275163,
+            "5": 0.06338985202868687,
+            "6": 0.0071730782036707125
+          },
+          "toward": -0.03712470269775725
+        },
+        {
+          "shownFirst": "nb3-bucket-5.png",
+          "score": 3.0924765998514645,
+          "probabilities": {
+            "0": 0.012783822788450331,
+            "1": 0.06454764574201019,
+            "2": 0.26635201187506136,
+            "3": 0.225461286208135,
+            "4": 0.3431923629953877,
+            "5": 0.07990560259235657,
+            "6": 0.007757267798598837
+          },
+          "toward": 0.0924765998514645
+        }
+      ],
+      "costUsd": 0.00014548
+    },
+    {
+      "arm": "default",
+      "subject": "gardener#1",
+      "files": [
+        "default-gardener-1.png",
+        "default-gardener-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-gardener-1.png",
+          "score": 3.2213055760879477,
+          "probabilities": {
+            "0": 0.009132975284935547,
+            "1": 0.023327397068094034,
+            "2": 0.22390777520458238,
+            "3": 0.2868172619649954,
+            "4": 0.40516784705691805,
+            "5": 0.04084100603481776,
+            "6": 0.010805737385656862
+          },
+          "toward": -0.22130557608794765
+        },
+        {
+          "shownFirst": "default-gardener-2.png",
+          "score": 3.295909282573861,
+          "probabilities": {
+            "0": 0.007424904902717756,
+            "1": 0.016983883754136165,
+            "2": 0.21487923212031496,
+            "3": 0.2594611761436064,
+            "4": 0.4445188549599785,
+            "5": 0.04768370240711387,
+            "6": 0.009048245712132174
+          },
+          "toward": 0.2959092825738612
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default",
+      "subject": "gardener#2",
+      "files": [
+        "default-gardener-2.png",
+        "default-gardener-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-gardener-2.png",
+          "score": 2.7471985074262353,
+          "probabilities": {
+            "0": 0.010559818661046827,
+            "1": 0.06939360360025422,
+            "2": 0.3922434861536421,
+            "3": 0.2546009995496161,
+            "4": 0.24240458773454576,
+            "5": 0.0248884438737055,
+            "6": 0.005909060427189674
+          },
+          "toward": 0.2528014925737647
+        },
+        {
+          "shownFirst": "default-gardener-3.png",
+          "score": 3.371191676262699,
+          "probabilities": {
+            "0": 0.006821294671836181,
+            "1": 0.018442621400281203,
+            "2": 0.17488546299034494,
+            "3": 0.2780029602941459,
+            "4": 0.44770185335870377,
+            "5": 0.06671300914365183,
+            "6": 0.007432798141036026
+          },
+          "toward": 0.3711916762626992
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default",
+      "subject": "owl#1",
+      "files": [
+        "default-owl-1.png",
+        "default-owl-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-owl-1.png",
+          "score": 3.026794738744783,
+          "probabilities": {
+            "0": 0.00685211062303589,
+            "1": 0.0424993720357553,
+            "2": 0.28204038193978226,
+            "3": 0.3066811514477231,
+            "4": 0.31514178968523926,
+            "5": 0.04110717586544839,
+            "6": 0.00567801840301576
+          },
+          "toward": -0.026794738744782887
+        },
+        {
+          "shownFirst": "default-owl-2.png",
+          "score": 3.0295636709308615,
+          "probabilities": {
+            "0": 0.00727295601643138,
+            "1": 0.044946134008931896,
+            "2": 0.2860548929545826,
+            "3": 0.284505218727522,
+            "4": 0.3326285468454361,
+            "5": 0.03907560123412233,
+            "6": 0.005516650212973726
+          },
+          "toward": 0.02956367093086154
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default",
+      "subject": "gardener#4",
+      "files": [
+        "default-gardener-4.png",
+        "default-gardener-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-gardener-4.png",
+          "score": 3.2919572243510986,
+          "probabilities": {
+            "0": 0.005751532877030151,
+            "1": 0.01744456827854143,
+            "2": 0.19761226346019928,
+            "3": 0.296123987359206,
+            "4": 0.42952696568399257,
+            "5": 0.048435789707611976,
+            "6": 0.005104892633418497
+          },
+          "toward": -0.2919572243510986
+        },
+        {
+          "shownFirst": "default-gardener-5.png",
+          "score": 3.0538878096097233,
+          "probabilities": {
+            "0": 0.006529663503955024,
+            "1": 0.028457569379362047,
+            "2": 0.2757003075889863,
+            "3": 0.3219011621048724,
+            "4": 0.3347861806260296,
+            "5": 0.026569284547114585,
+            "6": 0.0060558322496799735
+          },
+          "toward": 0.05388780960972328
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default",
+      "subject": "gardener#3",
+      "files": [
+        "default-gardener-3.png",
+        "default-gardener-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-gardener-3.png",
+          "score": 3.2925421442851452,
+          "probabilities": {
+            "0": 0.006396660378711406,
+            "1": 0.01877544092083477,
+            "2": 0.20612628850955939,
+            "3": 0.2864434124558555,
+            "4": 0.4166661987745809,
+            "5": 0.05803289988344703,
+            "6": 0.007559099077011132
+          },
+          "toward": -0.29254214428514524
+        },
+        {
+          "shownFirst": "default-gardener-4.png",
+          "score": 2.711658583541245,
+          "probabilities": {
+            "0": 0.012271729196563858,
+            "1": 0.08698681898206309,
+            "2": 0.405095917600121,
+            "3": 0.21521489755009718,
+            "4": 0.24097972121405647,
+            "5": 0.031789140890168044,
+            "6": 0.007661774566930337
+          },
+          "toward": -0.288341416458755
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default",
+      "subject": "owl#3",
+      "files": [
+        "default-owl-3.png",
+        "default-owl-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-owl-3.png",
+          "score": 3.181112057972947,
+          "probabilities": {
+            "0": 0.004878328301422517,
+            "1": 0.01658344477336023,
+            "2": 0.1983744362239169,
+            "3": 0.39465917637200854,
+            "4": 0.3482449806678582,
+            "5": 0.03273551300430716,
+            "6": 0.00452412065712652
+          },
+          "toward": -0.18111205797294705
+        },
+        {
+          "shownFirst": "default-owl-4.png",
+          "score": 2.884301498572105,
+          "probabilities": {
+            "0": 0.0062093872517985866,
+            "1": 0.045490823407930224,
+            "2": 0.3255098683322219,
+            "3": 0.33746206766685605,
+            "4": 0.2559831632096646,
+            "5": 0.02459605812866866,
+            "6": 0.004748632002860223
+          },
+          "toward": -0.11569850142789484
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default",
+      "subject": "owl#2",
+      "files": [
+        "default-owl-2.png",
+        "default-owl-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-owl-2.png",
+          "score": 3.0313516298985803,
+          "probabilities": {
+            "0": 0.005807419627934713,
+            "1": 0.026683346484469544,
+            "2": 0.2796482799060672,
+            "3": 0.3396605746660717,
+            "4": 0.3195215972464841,
+            "5": 0.023769081796011338,
+            "6": 0.004909700272961405
+          },
+          "toward": -0.03135162989858031
+        },
+        {
+          "shownFirst": "default-owl-3.png",
+          "score": 3.0963488383852806,
+          "probabilities": {
+            "0": 0.005792261997113731,
+            "1": 0.020109643544358558,
+            "2": 0.26476809162498666,
+            "3": 0.33127716566278803,
+            "4": 0.3429907438282865,
+            "5": 0.029464020765361032,
+            "6": 0.005598072577105618
+          },
+          "toward": 0.09634883838528063
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default",
+      "subject": "owl#4",
+      "files": [
+        "default-owl-4.png",
+        "default-owl-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-owl-4.png",
+          "score": 2.5282013609882563,
+          "probabilities": {
+            "0": 0.011713445173052759,
+            "1": 0.10751060890910671,
+            "2": 0.45738221105259325,
+            "3": 0.22288605361061758,
+            "4": 0.17079710653130223,
+            "5": 0.024183705323062635,
+            "6": 0.0055268694002647695
+          },
+          "toward": 0.4717986390117437
+        },
+        {
+          "shownFirst": "default-owl-5.png",
+          "score": 3.8295371299783674,
+          "probabilities": {
+            "0": 0.005862609906520654,
+            "1": 0.014991157729663251,
+            "2": 0.07796451311647704,
+            "3": 0.1205515763076927,
+            "4": 0.6124447127195134,
+            "5": 0.1619292151061798,
+            "6": 0.006256215113953277
+          },
+          "toward": 0.8295371299783674
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default",
+      "subject": "lantern#1",
+      "files": [
+        "default-lantern-1.png",
+        "default-lantern-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lantern-1.png",
+          "score": 3.1227957137519144,
+          "probabilities": {
+            "0": 0.0077089821660642505,
+            "1": 0.02038044917092902,
+            "2": 0.2644504750758319,
+            "3": 0.31048288255282974,
+            "4": 0.3552002542199232,
+            "5": 0.029397090995391745,
+            "6": 0.01237986581903018
+          },
+          "toward": -0.12279571375191445
+        },
+        {
+          "shownFirst": "default-lantern-2.png",
+          "score": 3.3172176298491465,
+          "probabilities": {
+            "0": 0.006239110850431282,
+            "1": 0.015969160610221182,
+            "2": 0.19524175113965245,
+            "3": 0.286466424519797,
+            "4": 0.43786600902296613,
+            "5": 0.049403605833227345,
+            "6": 0.008813938023704641
+          },
+          "toward": 0.3172176298491465
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default",
+      "subject": "lantern#2",
+      "files": [
+        "default-lantern-2.png",
+        "default-lantern-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lantern-2.png",
+          "score": 3.139593196462492,
+          "probabilities": {
+            "0": 0.0067801178373231834,
+            "1": 0.022468559654305713,
+            "2": 0.2516488986488682,
+            "3": 0.3104498880092965,
+            "4": 0.36702239103263234,
+            "5": 0.03539325755341273,
+            "6": 0.006236887264161265
+          },
+          "toward": -0.13959319646249213
+        },
+        {
+          "shownFirst": "default-lantern-3.png",
+          "score": 3.189348699768347,
+          "probabilities": {
+            "0": 0.006797087756337994,
+            "1": 0.017630825399770542,
+            "2": 0.234488801317233,
+            "3": 0.3157565117146701,
+            "4": 0.3799046519175238,
+            "5": 0.03668060244678289,
+            "6": 0.008741519447681685
+          },
+          "toward": 0.18934869976834712
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default",
+      "subject": "lantern#4",
+      "files": [
+        "default-lantern-4.png",
+        "default-lantern-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lantern-4.png",
+          "score": 3.1405126732401607,
+          "probabilities": {
+            "0": 0.009142613457331666,
+            "1": 0.030739087951988667,
+            "2": 0.24970726380202113,
+            "3": 0.3019873679343502,
+            "4": 0.3479136532149517,
+            "5": 0.05031774081486692,
+            "6": 0.010192272824489593
+          },
+          "toward": -0.1405126732401607
+        },
+        {
+          "shownFirst": "default-lantern-5.png",
+          "score": 3.232929292160544,
+          "probabilities": {
+            "0": 0.009240638409883171,
+            "1": 0.027542379760669065,
+            "2": 0.21369570673119745,
+            "3": 0.30418591186631627,
+            "4": 0.37222181661434534,
+            "5": 0.06213078282438225,
+            "6": 0.010982763793206396
+          },
+          "toward": 0.23292929216054414
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default",
+      "subject": "lantern#3",
+      "files": [
+        "default-lantern-3.png",
+        "default-lantern-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lantern-3.png",
+          "score": 3.1929836376802077,
+          "probabilities": {
+            "0": 0.007912174369680653,
+            "1": 0.023746214156134312,
+            "2": 0.23069734618461557,
+            "3": 0.31514595720558924,
+            "4": 0.3609777139404162,
+            "5": 0.0506295610849741,
+            "6": 0.01089103305858987
+          },
+          "toward": -0.19298363768020765
+        },
+        {
+          "shownFirst": "default-lantern-4.png",
+          "score": 3.0991233731663335,
+          "probabilities": {
+            "0": 0.010136041263815882,
+            "1": 0.04473986555406559,
+            "2": 0.26119601877524556,
+            "3": 0.2691871295923621,
+            "4": 0.35871957579263963,
+            "5": 0.04657643601709539,
+            "6": 0.009444933004775911
+          },
+          "toward": 0.09912337316633346
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default",
+      "subject": "bucket#1",
+      "files": [
+        "default-bucket-1.png",
+        "default-bucket-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-bucket-1.png",
+          "score": 3.414826116565301,
+          "probabilities": {
+            "0": 0.007698401617544334,
+            "1": 0.03424537962539795,
+            "2": 0.16126612235105836,
+            "3": 0.2542077134270518,
+            "4": 0.42475708795479683,
+            "5": 0.11055477000746151,
+            "6": 0.007270525016689381
+          },
+          "toward": -0.4148261165653011
+        },
+        {
+          "shownFirst": "default-bucket-2.png",
+          "score": 2.586378743981639,
+          "probabilities": {
+            "0": 0.013626942585827735,
+            "1": 0.13221618094840423,
+            "2": 0.37591894331487696,
+            "3": 0.250122431616302,
+            "4": 0.19408256216563596,
+            "5": 0.028570503321688066,
+            "6": 0.005462436047265136
+          },
+          "toward": -0.4136212560183612
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default",
+      "subject": "bucket#2",
+      "files": [
+        "default-bucket-2.png",
+        "default-bucket-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-bucket-2.png",
+          "score": 2.5155565523483845,
+          "probabilities": {
+            "0": 0.016910540902379072,
+            "1": 0.15945764219719855,
+            "2": 0.37509215052773487,
+            "3": 0.2326189899493433,
+            "4": 0.17790592282315304,
+            "5": 0.03165457364607401,
+            "6": 0.006360179954117298
+          },
+          "toward": 0.4844434476516155
+        },
+        {
+          "shownFirst": "default-bucket-3.png",
+          "score": 3.4944060813314284,
+          "probabilities": {
+            "0": 0.009403911586504587,
+            "1": 0.03702026996011167,
+            "2": 0.14737749890162824,
+            "3": 0.2313891677984881,
+            "4": 0.41467182459156027,
+            "5": 0.15104795116388756,
+            "6": 0.009089375997819496
+          },
+          "toward": 0.4944060813314284
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default",
+      "subject": "bucket#3",
+      "files": [
+        "default-bucket-3.png",
+        "default-bucket-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-bucket-3.png",
+          "score": 2.9159659692862236,
+          "probabilities": {
+            "0": 0.010135201418568605,
+            "1": 0.06619752345285707,
+            "2": 0.31647914540724303,
+            "3": 0.2666457968470776,
+            "4": 0.2918271434889482,
+            "5": 0.04272694578997889,
+            "6": 0.005988243595326688
+          },
+          "toward": 0.08403403071377635
+        },
+        {
+          "shownFirst": "default-bucket-4.png",
+          "score": 3.3187708380082075,
+          "probabilities": {
+            "0": 0.009953875090890787,
+            "1": 0.031712382525906066,
+            "2": 0.21255173948351672,
+            "3": 0.2175716122488191,
+            "4": 0.44056278633890406,
+            "5": 0.07889663145858646,
+            "6": 0.008750972853377049
+          },
+          "toward": 0.3187708380082075
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default-8",
+      "subject": "gardener#2",
+      "files": [
+        "default-8-gardener-2.png",
+        "default-8-gardener-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-gardener-2.png",
+          "score": 3.167554231306382,
+          "probabilities": {
+            "0": 0.006833211119396001,
+            "1": 0.034717897672260065,
+            "2": 0.25187222165402307,
+            "3": 0.2677302507097322,
+            "4": 0.3745701731507515,
+            "5": 0.05803702856915004,
+            "6": 0.006239217124687208
+          },
+          "toward": -0.16755423130638203
+        },
+        {
+          "shownFirst": "default-8-gardener-3.png",
+          "score": 3.139221769689671,
+          "probabilities": {
+            "0": 0.006940535079150846,
+            "1": 0.02522818964425359,
+            "2": 0.24856529670149288,
+            "3": 0.3128059550365428,
+            "4": 0.3613666319357201,
+            "5": 0.03758175582711549,
+            "6": 0.007511635775724249
+          },
+          "toward": 0.13922176968967115
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default-8",
+      "subject": "gardener#1",
+      "files": [
+        "default-8-gardener-1.png",
+        "default-8-gardener-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-gardener-1.png",
+          "score": 3.336315961252636,
+          "probabilities": {
+            "0": 0.007664106466454052,
+            "1": 0.02123497426931128,
+            "2": 0.18680675319995718,
+            "3": 0.27743622105766047,
+            "4": 0.4352326862530907,
+            "5": 0.06152348012309265,
+            "6": 0.01010177863043382
+          },
+          "toward": -0.3363159612526361
+        },
+        {
+          "shownFirst": "default-8-gardener-2.png",
+          "score": 3.1124571561206675,
+          "probabilities": {
+            "0": 0.00829701197661124,
+            "1": 0.02830754509406556,
+            "2": 0.27485679429547044,
+            "3": 0.28045673541774446,
+            "4": 0.35669524983212264,
+            "5": 0.042035163449976834,
+            "6": 0.009351499934008838
+          },
+          "toward": 0.11245715612066753
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default-8",
+      "subject": "gardener#3",
+      "files": [
+        "default-8-gardener-3.png",
+        "default-8-gardener-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-gardener-3.png",
+          "score": 3.078539587609517,
+          "probabilities": {
+            "0": 0.007576941438398605,
+            "1": 0.021709088085366788,
+            "2": 0.2947894875388605,
+            "3": 0.2787845127330171,
+            "4": 0.362442377829575,
+            "5": 0.027057079319613663,
+            "6": 0.007640513055168304
+          },
+          "toward": -0.07853958760951718
+        },
+        {
+          "shownFirst": "default-8-gardener-4.png",
+          "score": 3.060849983259396,
+          "probabilities": {
+            "0": 0.007503462191426445,
+            "1": 0.02261019573370974,
+            "2": 0.3091039897570341,
+            "3": 0.2715346157964849,
+            "4": 0.34856525631799534,
+            "5": 0.032927945869914876,
+            "6": 0.007754534333434548
+          },
+          "toward": 0.060849983259395835
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default",
+      "subject": "bucket#4",
+      "files": [
+        "default-bucket-4.png",
+        "default-bucket-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-bucket-4.png",
+          "score": 2.9327513668739016,
+          "probabilities": {
+            "0": 0.009030526853086286,
+            "1": 0.0430117464513158,
+            "2": 0.3283243950492767,
+            "3": 0.28832018980038476,
+            "4": 0.2953774270624742,
+            "5": 0.028993736027792066,
+            "6": 0.006941978755670245
+          },
+          "toward": 0.06724863312609841
+        },
+        {
+          "shownFirst": "default-bucket-5.png",
+          "score": 3.401634441214903,
+          "probabilities": {
+            "0": 0.007292416537000925,
+            "1": 0.023100734636815064,
+            "2": 0.177506041319373,
+            "3": 0.23239602267414677,
+            "4": 0.4798496645861298,
+            "5": 0.07219582390682389,
+            "6": 0.007659296339710465
+          },
+          "toward": 0.4016344412149029
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default-8",
+      "subject": "owl#2",
+      "files": [
+        "default-8-owl-2.png",
+        "default-8-owl-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-owl-2.png",
+          "score": 3.0608400028554357,
+          "probabilities": {
+            "0": 0.006903258565124906,
+            "1": 0.03360864931257544,
+            "2": 0.2785318480911839,
+            "3": 0.29944837690864745,
+            "4": 0.341069462101565,
+            "5": 0.035085751897129,
+            "6": 0.0053526531237741435
+          },
+          "toward": -0.06084000285543567
+        },
+        {
+          "shownFirst": "default-8-owl-3.png",
+          "score": 3.0837558217422756,
+          "probabilities": {
+            "0": 0.005132441600888158,
+            "1": 0.027579950538525733,
+            "2": 0.25667410719101164,
+            "3": 0.3430914253495212,
+            "4": 0.3290986750148367,
+            "5": 0.033381721117483144,
+            "6": 0.005041679187733444
+          },
+          "toward": 0.08375582174227558
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default-8",
+      "subject": "owl#1",
+      "files": [
+        "default-8-owl-1.png",
+        "default-8-owl-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-owl-1.png",
+          "score": 3.2403800104570406,
+          "probabilities": {
+            "0": 0.006730892959445939,
+            "1": 0.033443572529544066,
+            "2": 0.21173081766299667,
+            "3": 0.2821846066605012,
+            "4": 0.39921251793599327,
+            "5": 0.06011464263308613,
+            "6": 0.006582949618432654
+          },
+          "toward": -0.2403800104570406
+        },
+        {
+          "shownFirst": "default-8-owl-2.png",
+          "score": 2.8250155739281477,
+          "probabilities": {
+            "0": 0.008902406746137587,
+            "1": 0.06629355456570832,
+            "2": 0.3603794001840572,
+            "3": 0.2597037680964442,
+            "4": 0.27012491718122356,
+            "5": 0.02922347337847631,
+            "6": 0.005372479847952752
+          },
+          "toward": -0.17498442607185227
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default-8",
+      "subject": "gardener#4",
+      "files": [
+        "default-8-gardener-4.png",
+        "default-8-gardener-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-gardener-4.png",
+          "score": 3.208700104608691,
+          "probabilities": {
+            "0": 0.005525310674376942,
+            "1": 0.020133498044589714,
+            "2": 0.23022217252782964,
+            "3": 0.30243351500559185,
+            "4": 0.39348508142012817,
+            "5": 0.04232114315374909,
+            "6": 0.005879279173734656
+          },
+          "toward": -0.20870010460869093
+        },
+        {
+          "shownFirst": "default-8-gardener-5.png",
+          "score": 3.347292300292492,
+          "probabilities": {
+            "0": 0.0059862458661591395,
+            "1": 0.017155413415832294,
+            "2": 0.18702506870240687,
+            "3": 0.280368572793925,
+            "4": 0.4384617003221775,
+            "5": 0.06488376359563422,
+            "6": 0.006119235303865057
+          },
+          "toward": 0.34729230029249214
+        }
+      ],
+      "costUsd": 0.0001478
+    },
+    {
+      "arm": "default-8",
+      "subject": "owl#4",
+      "files": [
+        "default-8-owl-4.png",
+        "default-8-owl-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-owl-4.png",
+          "score": 3.1825705791510726,
+          "probabilities": {
+            "0": 0.005775077635008785,
+            "1": 0.025111692522512583,
+            "2": 0.23256635316614777,
+            "3": 0.30543955600913936,
+            "4": 0.3850252046470576,
+            "5": 0.040586002440187244,
+            "6": 0.005496113579946674
+          },
+          "toward": -0.18257057915107255
+        },
+        {
+          "shownFirst": "default-8-owl-5.png",
+          "score": 3.0867366930357765,
+          "probabilities": {
+            "0": 0.006988871734620643,
+            "1": 0.03936323948065018,
+            "2": 0.28103296170412095,
+            "3": 0.2653521758120824,
+            "4": 0.352892884646553,
+            "5": 0.048539735607413224,
+            "6": 0.005830131014559764
+          },
+          "toward": 0.08673669303577647
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default-8",
+      "subject": "owl#3",
+      "files": [
+        "default-8-owl-3.png",
+        "default-8-owl-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-owl-3.png",
+          "score": 2.833422267641864,
+          "probabilities": {
+            "0": 0.006558190462771151,
+            "1": 0.03400753332757352,
+            "2": 0.34935995168920836,
+            "3": 0.3664397703457941,
+            "4": 0.22123596145633542,
+            "5": 0.017959882236754078,
+            "6": 0.004438710481563261
+          },
+          "toward": 0.1665777323581361
+        },
+        {
+          "shownFirst": "default-8-owl-4.png",
+          "score": 3.1904417527353868,
+          "probabilities": {
+            "0": 0.005651543819319438,
+            "1": 0.02464517609746619,
+            "2": 0.22270009850390537,
+            "3": 0.32107922812994955,
+            "4": 0.3776406931913738,
+            "5": 0.043103639073147716,
+            "6": 0.005179621184837897
+          },
+          "toward": 0.19044175273538677
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default-8",
+      "subject": "lantern#1",
+      "files": [
+        "default-8-lantern-1.png",
+        "default-8-lantern-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-lantern-1.png",
+          "score": 3.3817046686682515,
+          "probabilities": {
+            "0": 0.009290343584464032,
+            "1": 0.03894532462003376,
+            "2": 0.19579914422205486,
+            "3": 0.20629188037836488,
+            "4": 0.42621007474254685,
+            "5": 0.11333427921638792,
+            "6": 0.010128953236147768
+          },
+          "toward": -0.3817046686682515
+        },
+        {
+          "shownFirst": "default-8-lantern-2.png",
+          "score": 2.6292971033237174,
+          "probabilities": {
+            "0": 0.012240787760183587,
+            "1": 0.10018643433364038,
+            "2": 0.41230440018298875,
+            "3": 0.2368441845833765,
+            "4": 0.20513396477684165,
+            "5": 0.026307914411211785,
+            "6": 0.0069823139517574025
+          },
+          "toward": -0.37070289667628264
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default-8",
+      "subject": "lantern#2",
+      "files": [
+        "default-8-lantern-2.png",
+        "default-8-lantern-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-lantern-2.png",
+          "score": 2.754033395747034,
+          "probabilities": {
+            "0": 0.012539510522803913,
+            "1": 0.08769146650140645,
+            "2": 0.36793003371768906,
+            "3": 0.2473793526449077,
+            "4": 0.24103704437201803,
+            "5": 0.036339927059594296,
+            "6": 0.007082665181580436
+          },
+          "toward": 0.24596660425296601
+        },
+        {
+          "shownFirst": "default-8-lantern-3.png",
+          "score": 3.285568104103125,
+          "probabilities": {
+            "0": 0.010463245224430004,
+            "1": 0.045175384107287976,
+            "2": 0.22020115785357333,
+            "3": 0.2225587615419626,
+            "4": 0.3843637333027397,
+            "5": 0.10856712136819387,
+            "6": 0.008670596601812434
+          },
+          "toward": 0.28556810410312483
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default-8",
+      "subject": "lantern#3",
+      "files": [
+        "default-8-lantern-3.png",
+        "default-8-lantern-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-lantern-3.png",
+          "score": 3.3249876116570167,
+          "probabilities": {
+            "0": 0.008755131030820755,
+            "1": 0.027106009093086383,
+            "2": 0.1847754586899036,
+            "3": 0.2778891812942965,
+            "4": 0.4240978876702399,
+            "5": 0.06598640270964237,
+            "6": 0.011389929512010333
+          },
+          "toward": -0.32498761165701673
+        },
+        {
+          "shownFirst": "default-8-lantern-4.png",
+          "score": 2.8473387237051284,
+          "probabilities": {
+            "0": 0.012148916469941345,
+            "1": 0.07162855673949435,
+            "2": 0.31407499707162917,
+            "3": 0.31793605476289843,
+            "4": 0.2376675382240054,
+            "5": 0.03618176475452895,
+            "6": 0.010362171977502313
+          },
+          "toward": -0.15266127629487158
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default-8",
+      "subject": "lantern#4",
+      "files": [
+        "default-8-lantern-4.png",
+        "default-8-lantern-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-lantern-4.png",
+          "score": 3.1868311851970574,
+          "probabilities": {
+            "0": 0.009613292483267399,
+            "1": 0.034619159266820014,
+            "2": 0.22443337314239487,
+            "3": 0.3054149911166335,
+            "4": 0.3541541523803647,
+            "5": 0.06010649288902935,
+            "6": 0.01165853872149029
+          },
+          "toward": -0.18683118519705744
+        },
+        {
+          "shownFirst": "default-8-lantern-5.png",
+          "score": 3.0647943204869885,
+          "probabilities": {
+            "0": 0.007658158251557664,
+            "1": 0.032454093987110515,
+            "2": 0.2636630317767434,
+            "3": 0.33822732167561287,
+            "4": 0.3076544849414549,
+            "5": 0.042343198051389766,
+            "6": 0.007999711316130786
+          },
+          "toward": 0.06479432048698852
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default-8",
+      "subject": "bucket#1",
+      "files": [
+        "default-8-bucket-1.png",
+        "default-8-bucket-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-bucket-1.png",
+          "score": 3.1700304683337195,
+          "probabilities": {
+            "0": 0.010176272481469892,
+            "1": 0.04792459636775202,
+            "2": 0.2316078018029854,
+            "3": 0.2760514632591808,
+            "4": 0.3481277605997311,
+            "5": 0.07844779674975433,
+            "6": 0.007664308739126361
+          },
+          "toward": -0.1700304683337195
+        },
+        {
+          "shownFirst": "default-8-bucket-2.png",
+          "score": 2.576195743337598,
+          "probabilities": {
+            "0": 0.01568017483702457,
+            "1": 0.16059025101463215,
+            "2": 0.35559985808090927,
+            "3": 0.22542186971875697,
+            "4": 0.19271647803798156,
+            "5": 0.042673955011223785,
+            "6": 0.0073174132994718805
+          },
+          "toward": -0.42380425666240207
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default-8",
+      "subject": "bucket#2",
+      "files": [
+        "default-8-bucket-2.png",
+        "default-8-bucket-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-bucket-2.png",
+          "score": 2.7461652501252884,
+          "probabilities": {
+            "0": 0.014836626795625845,
+            "1": 0.12619686601424282,
+            "2": 0.3159192564496242,
+            "3": 0.25275685085888666,
+            "4": 0.2293061052492205,
+            "5": 0.053270870156143534,
+            "6": 0.007713424476256301
+          },
+          "toward": 0.25383474987471155
+        },
+        {
+          "shownFirst": "default-8-bucket-3.png",
+          "score": 3.3109998606695834,
+          "probabilities": {
+            "0": 0.010357198103641376,
+            "1": 0.04550674605644654,
+            "2": 0.20345579091021906,
+            "3": 0.23619523117732708,
+            "4": 0.38003622829821165,
+            "5": 0.116841906657056,
+            "6": 0.007606898797098436
+          },
+          "toward": 0.3109998606695834
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default-8",
+      "subject": "bucket#3",
+      "files": [
+        "default-8-bucket-3.png",
+        "default-8-bucket-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-bucket-3.png",
+          "score": 3.2599331892388532,
+          "probabilities": {
+            "0": 0.006654742940534376,
+            "1": 0.02096545568579759,
+            "2": 0.20578887476468408,
+            "3": 0.3004188466120165,
+            "4": 0.4103545443664128,
+            "5": 0.05018994706134089,
+            "6": 0.00562758856921382
+          },
+          "toward": -0.2599331892388532
+        },
+        {
+          "shownFirst": "default-8-bucket-4.png",
+          "score": 3.0024335257596286,
+          "probabilities": {
+            "0": 0.007461663049488725,
+            "1": 0.03481124284083419,
+            "2": 0.29101184799391844,
+            "3": 0.32367862308299006,
+            "4": 0.3072460924472264,
+            "5": 0.029164835620171282,
+            "6": 0.006625694965370937
+          },
+          "toward": 0.0024335257596286297
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default-8",
+      "subject": "bucket#4",
+      "files": [
+        "default-8-bucket-4.png",
+        "default-8-bucket-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-8-bucket-4.png",
+          "score": 2.748774758991147,
+          "probabilities": {
+            "0": 0.01074633034558742,
+            "1": 0.06560904702346487,
+            "2": 0.39359610521099925,
+            "3": 0.2649577702350678,
+            "4": 0.23172240233559624,
+            "5": 0.025999487597610334,
+            "6": 0.007368857251673984
+          },
+          "toward": 0.25122524100885313
+        },
+        {
+          "shownFirst": "default-8-bucket-5.png",
+          "score": 3.3611634269751733,
+          "probabilities": {
+            "0": 0.007648359549329814,
+            "1": 0.025626652369950712,
+            "2": 0.16886514662136376,
+            "3": 0.27638724157197503,
+            "4": 0.44728705079990416,
+            "5": 0.0656167410779059,
+            "6": 0.008568808009570628
+          },
+          "toward": 0.36116342697517334
+        }
+      ],
+      "costUsd": 0.00014756
+    }
+  ],
+  "graded": [
+    {
+      "subject": "gardener#3",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.404731175230484,
+          "probabilities": {
+            "0": 0.009331476841215375,
+            "1": 0.026478180960300707,
+            "2": 0.18478642720970254,
+            "3": 0.23357266266590443,
+            "4": 0.4344055408131581,
+            "5": 0.09821428045788022,
+            "6": 0.013211431051838626
+          },
+          "toward": -0.40473117523048385
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.857480017366366,
+          "probabilities": {
+            "0": 0.010068946823163559,
+            "1": 0.07379100742560772,
+            "2": 0.3421955060356639,
+            "3": 0.2541793012439145,
+            "4": 0.26971069588191526,
+            "5": 0.042409944928384256,
+            "6": 0.0076445976613507315
+          },
+          "toward": -0.14251998263363408
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#1",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.640761572172893,
+          "probabilities": {
+            "0": 0.009289140014644008,
+            "1": 0.025264326640434702,
+            "2": 0.1162890177136259,
+            "3": 0.18575366337338217,
+            "4": 0.5057310375737691,
+            "5": 0.1433028184148818,
+            "6": 0.014369996269262355
+          },
+          "toward": -0.640761572172893
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.475981735694973,
+          "probabilities": {
+            "0": 0.01764572655790259,
+            "1": 0.15516005227016477,
+            "2": 0.4231046565618403,
+            "3": 0.18836886915932058,
+            "4": 0.17666951919654003,
+            "5": 0.03147937148838457,
+            "6": 0.007571804765847113
+          },
+          "toward": -0.5240182643050271
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.8305204803446333,
+          "probabilities": {
+            "0": 0.006965332677511875,
+            "1": 0.024145314851862915,
+            "2": 0.09018853614243386,
+            "3": 0.12472098389594562,
+            "4": 0.5276067950005185,
+            "5": 0.21683026307237174,
+            "6": 0.009542774359355487
+          },
+          "toward": -0.8305204803446333
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.4583060136116863,
+          "probabilities": {
+            "0": 0.020168558491074292,
+            "1": 0.16140194888876533,
+            "2": 0.43633379164982566,
+            "3": 0.1570322320307554,
+            "4": 0.17991733464745044,
+            "5": 0.03740635901157178,
+            "6": 0.007739775280557156
+          },
+          "toward": -0.5416939863883137
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.187657435868113,
+          "probabilities": {
+            "0": 0.010522406610013097,
+            "1": 0.04393582326250176,
+            "2": 0.24328613989888995,
+            "3": 0.24622482484328725,
+            "4": 0.372475640889792,
+            "5": 0.07275869225429447,
+            "6": 0.010796472241221489
+          },
+          "toward": -0.1876574358681129
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.160669222557237,
+          "probabilities": {
+            "0": 0.007772895356256803,
+            "1": 0.032442709056099944,
+            "2": 0.26262548768958704,
+            "3": 0.26073136595898916,
+            "4": 0.36928911480800003,
+            "5": 0.05920558177340522,
+            "6": 0.007932845357661564
+          },
+          "toward": 0.16066922255723703
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#2",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.923464470848967,
+          "probabilities": {
+            "0": 0.006988112802667972,
+            "1": 0.04374724151317892,
+            "2": 0.3384562062518923,
+            "3": 0.281598537530918,
+            "4": 0.29377106542123627,
+            "5": 0.029708076326335032,
+            "6": 0.005730760153771578
+          },
+          "toward": 0.07653552915103301
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.071608549774508,
+          "probabilities": {
+            "0": 0.007637537098537235,
+            "1": 0.03696187486564214,
+            "2": 0.3039906656602093,
+            "3": 0.2409725161382727,
+            "4": 0.35509753694019036,
+            "5": 0.048681568370021654,
+            "6": 0.006658300927126568
+          },
+          "toward": 0.07160854977450803
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.0464034164932796,
+          "probabilities": {
+            "0": 0.006771841744834758,
+            "1": 0.030337656142236217,
+            "2": 0.2875245509510773,
+            "3": 0.3021155832874571,
+            "4": 0.33745046353761077,
+            "5": 0.02993137158462901,
+            "6": 0.0058685327521549105
+          },
+          "toward": -0.046403416493279614
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.9718792317669562,
+          "probabilities": {
+            "0": 0.008478495504512512,
+            "1": 0.05204107699857553,
+            "2": 0.3142538361005248,
+            "3": 0.26221657413084143,
+            "4": 0.31702286626188453,
+            "5": 0.03933361089469842,
+            "6": 0.0066535401089627315
+          },
+          "toward": -0.02812076823304377
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#5",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.3255000880425865,
+          "probabilities": {
+            "0": 0.007932038611945564,
+            "1": 0.025485038904808723,
+            "2": 0.1990967562388829,
+            "3": 0.25290270822521493,
+            "4": 0.43709923100125164,
+            "5": 0.07018887412801592,
+            "6": 0.007295352889880211
+          },
+          "toward": -0.32550008804258646
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.8041571229715228,
+          "probabilities": {
+            "0": 0.011606502968311049,
+            "1": 0.09418915535484006,
+            "2": 0.37476239757555824,
+            "3": 0.1862905582066916,
+            "4": 0.2725271641614648,
+            "5": 0.0522824891991738,
+            "6": 0.008341732533960538
+          },
+          "toward": -0.19584287702847725
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#4",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.2947365445718653,
+          "probabilities": {
+            "0": 0.008024310601489934,
+            "1": 0.02684830564201747,
+            "2": 0.23112505519679322,
+            "3": 0.22700264369864565,
+            "4": 0.4201612404954533,
+            "5": 0.07704543073509143,
+            "6": 0.009793013630508962
+          },
+          "toward": -0.29473654457186527
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.7781809411857115,
+          "probabilities": {
+            "0": 0.008581237069406587,
+            "1": 0.07891681823868257,
+            "2": 0.3935065233398625,
+            "3": 0.2077988883330096,
+            "4": 0.27302746643917164,
+            "5": 0.03226985396761471,
+            "6": 0.005899212612252468
+          },
+          "toward": -0.22181905881428854
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#5",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.277934581874416,
+          "probabilities": {
+            "0": 0.008387628864089955,
+            "1": 0.026422021830250664,
+            "2": 0.22442553183619285,
+            "3": 0.2368525956560804,
+            "4": 0.4369559203601558,
+            "5": 0.05745778075646589,
+            "6": 0.009498520696764308
+          },
+          "toward": -0.2779345818744159
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.21322127871215,
+          "probabilities": {
+            "0": 0.009457573202471408,
+            "1": 0.039094951845348044,
+            "2": 0.26025188110413355,
+            "3": 0.21327091723745112,
+            "4": 0.38536681063770206,
+            "5": 0.0830046254419889,
+            "6": 0.009553240530904847
+          },
+          "toward": 0.21322127871215013
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "gardener#4",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a short gardener with a wide straw hat and a watering can, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.1930914008297804,
+          "probabilities": {
+            "0": 0.0077221462301413635,
+            "1": 0.025848356299236392,
+            "2": 0.25900978690896936,
+            "3": 0.2543382245496394,
+            "4": 0.3876338581165782,
+            "5": 0.057012402775238655,
+            "6": 0.008435225120196732
+          },
+          "toward": -0.19309140082978038
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.0008590981652863,
+          "probabilities": {
+            "0": 0.008515768389381381,
+            "1": 0.03981472982748938,
+            "2": 0.32294436444640606,
+            "3": 0.2533451485220452,
+            "4": 0.3298148607354366,
+            "5": 0.037530017538345645,
+            "6": 0.008035110540895814
+          },
+          "toward": 0.0008590981652862872
+        }
+      ],
+      "costUsd": 0.00014676
+    },
+    {
+      "subject": "owl#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.5925101886535526,
+          "probabilities": {
+            "0": 0.006588103484329002,
+            "1": 0.03269287086701551,
+            "2": 0.15678105396718833,
+            "3": 0.16114332028831785,
+            "4": 0.4587885016473777,
+            "5": 0.1763656560769338,
+            "6": 0.007640493668837933
+          },
+          "toward": -0.5925101886535526
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.397800019072013,
+          "probabilities": {
+            "0": 0.013915730463822438,
+            "1": 0.15637157884167016,
+            "2": 0.46584086845121503,
+            "3": 0.18090236753641134,
+            "4": 0.15318607644879767,
+            "5": 0.02440497462501099,
+            "6": 0.005378403633072169
+          },
+          "toward": -0.602199980927987
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#1",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.937596502242701,
+          "probabilities": {
+            "0": 0.010074500416127601,
+            "1": 0.084543145881548,
+            "2": 0.3278606461232729,
+            "3": 0.19921144224474432,
+            "4": 0.29888143733051764,
+            "5": 0.07240097996443448,
+            "6": 0.0070278480393551265
+          },
+          "toward": 0.06240349775729914
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.7856720354161246,
+          "probabilities": {
+            "0": 0.011228977590760495,
+            "1": 0.10888840085081641,
+            "2": 0.3530057425732925,
+            "3": 0.1963336202805653,
+            "4": 0.2767203576357301,
+            "5": 0.04804754837890497,
+            "6": 0.005775352689930312
+          },
+          "toward": -0.21432796458387537
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.6158697382257587,
+          "probabilities": {
+            "0": 0.00687464671674656,
+            "1": 0.023702019802455395,
+            "2": 0.13922402037871273,
+            "3": 0.17615576317248902,
+            "4": 0.4932005252010608,
+            "5": 0.15260786102704568,
+            "6": 0.008235163701489856
+          },
+          "toward": -0.6158697382257587
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.4550138451796073,
+          "probabilities": {
+            "0": 0.011267940300892083,
+            "1": 0.13425633950297983,
+            "2": 0.47435097189262543,
+            "3": 0.18024157508232147,
+            "4": 0.17274649889190816,
+            "5": 0.02247520489885938,
+            "6": 0.00466146943041378
+          },
+          "toward": -0.5449861548203927
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#2",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.4943236961509236,
+          "probabilities": {
+            "0": 0.00673381367359485,
+            "1": 0.035603482305038146,
+            "2": 0.17200308303664863,
+            "3": 0.19290584656702575,
+            "4": 0.4351277604292433,
+            "5": 0.15027061757615692,
+            "6": 0.007355396412292278
+          },
+          "toward": -0.49432369615092364
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.539251925370139,
+          "probabilities": {
+            "0": 0.011887382901053107,
+            "1": 0.13860267957146197,
+            "2": 0.42846034448681225,
+            "3": 0.18216789407045378,
+            "4": 0.20239535434977673,
+            "5": 0.03127461050806861,
+            "6": 0.005211734112373463
+          },
+          "toward": -0.4607480746298611
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9676629152678164,
+          "probabilities": {
+            "0": 0.008628966631959886,
+            "1": 0.07340170521314192,
+            "2": 0.3149322622287062,
+            "3": 0.22191242167776956,
+            "4": 0.31369937181553165,
+            "5": 0.06068970129551814,
+            "6": 0.0067355711373726845
+          },
+          "toward": 0.03233708473218355
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1329756577521524,
+          "probabilities": {
+            "0": 0.010344323784852538,
+            "1": 0.07314836450842883,
+            "2": 0.24552614224916655,
+            "3": 0.21507272177028938,
+            "4": 0.36327684685256534,
+            "5": 0.08534014898392228,
+            "6": 0.007291451850774953
+          },
+          "toward": 0.13297565775215237
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#3",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9017441520873155,
+          "probabilities": {
+            "0": 0.008081936382668914,
+            "1": 0.056914958826900196,
+            "2": 0.35679535930513556,
+            "3": 0.23694277936525465,
+            "4": 0.29171460449953557,
+            "5": 0.04375045116679336,
+            "6": 0.005799910453711838
+          },
+          "toward": 0.09825584791268449
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.0798155135169787,
+          "probabilities": {
+            "0": 0.007552510475428992,
+            "1": 0.04838486114514193,
+            "2": 0.2794951629889446,
+            "3": 0.2447455786638194,
+            "4": 0.36662994431544454,
+            "5": 0.04746784132661275,
+            "6": 0.0057241010846078265
+          },
+          "toward": 0.07981551351697869
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#4",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.1618937418581092,
+          "probabilities": {
+            "0": 0.00669606528635072,
+            "1": 0.027761672710208768,
+            "2": 0.2251158856866614,
+            "3": 0.32789078203101,
+            "4": 0.36814983363995524,
+            "5": 0.03868594675315724,
+            "6": 0.005699813892656717
+          },
+          "toward": -0.16189374185810923
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.9484918864261855,
+          "probabilities": {
+            "0": 0.00745075943463719,
+            "1": 0.058001484114401064,
+            "2": 0.304813254108287,
+            "3": 0.28972863987706754,
+            "4": 0.294045167937727,
+            "5": 0.040266864454181935,
+            "6": 0.005693830073698328
+          },
+          "toward": -0.05150811357381446
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#5",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.192845499685453,
+          "probabilities": {
+            "0": 0.009606966218791766,
+            "1": 0.05967991756623634,
+            "2": 0.24189726489548796,
+            "3": 0.21703246755521768,
+            "4": 0.3684302198494409,
+            "5": 0.09556621322412777,
+            "6": 0.007786950690697557
+          },
+          "toward": -0.19284549968545317
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.719504326170693,
+          "probabilities": {
+            "0": 0.011863292771029994,
+            "1": 0.10073317171227951,
+            "2": 0.37869589086258715,
+            "3": 0.22461181289652815,
+            "4": 0.2389261637108165,
+            "5": 0.039178729080163746,
+            "6": 0.005990938966594944
+          },
+          "toward": -0.2804956738293072
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#4",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.804218309330194,
+          "probabilities": {
+            "0": 0.007395770765025324,
+            "1": 0.05175301038743045,
+            "2": 0.379495129806281,
+            "3": 0.28934773084767856,
+            "4": 0.24088568665238114,
+            "5": 0.024846929069580127,
+            "6": 0.006275742471623467
+          },
+          "toward": 0.195781690669806
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.229399784310419,
+          "probabilities": {
+            "0": 0.006413916649308136,
+            "1": 0.028873294131653453,
+            "2": 0.2147789799027629,
+            "3": 0.2910849420870932,
+            "4": 0.4020716613500357,
+            "5": 0.05123617656306156,
+            "6": 0.005541029316084951
+          },
+          "toward": 0.22939978431041919
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "owl#5",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a plump owl with big round eyes standing upright, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.564783359838112,
+          "probabilities": {
+            "0": 0.0061626023023487585,
+            "1": 0.02717411163992131,
+            "2": 0.1413437426834763,
+            "3": 0.19127063089003568,
+            "4": 0.49584487067470945,
+            "5": 0.13149386339475772,
+            "6": 0.006710178414750745
+          },
+          "toward": -0.564783359838112
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.4525589353511723,
+          "probabilities": {
+            "0": 0.011310105688511162,
+            "1": 0.11292581348873107,
+            "2": 0.492667551361645,
+            "3": 0.2049283141938246,
+            "4": 0.1559607975149829,
+            "5": 0.017574620016085642,
+            "6": 0.004632797736219673
+          },
+          "toward": -0.5474410646488277
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "lantern#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.6870722115609715,
+          "probabilities": {
+            "0": 0.009979631401541322,
+            "1": 0.0340144637024745,
+            "2": 0.11813518351508066,
+            "3": 0.1372522056230498,
+            "4": 0.5160567606202052,
+            "5": 0.16656680934752546,
+            "6": 0.017994945790122997
+          },
+          "toward": -0.6870722115609715
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.356872279827744,
+          "probabilities": {
+            "0": 0.012460636890117118,
+            "1": 0.14166271340867462,
+            "2": 0.509019320334433,
+            "3": 0.17953065373516366,
+            "4": 0.13342806837805316,
+            "5": 0.018524952488850242,
+            "6": 0.005373654764708162
+          },
+          "toward": -0.6431277201722558
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#1",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.480643765284008,
+          "probabilities": {
+            "0": 0.010365374595228329,
+            "1": 0.03192274530182247,
+            "2": 0.18065875561770517,
+            "3": 0.1842553139884279,
+            "4": 0.44485577865720277,
+            "5": 0.13243773888500004,
+            "6": 0.015504292954613327
+          },
+          "toward": -0.4806437652840079
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.4929760814428996,
+          "probabilities": {
+            "0": 0.014017770993796332,
+            "1": 0.13176530024480848,
+            "2": 0.44512394316379145,
+            "3": 0.20701014912865934,
+            "4": 0.1665181074093979,
+            "5": 0.029528356510339904,
+            "6": 0.006036372549206524
+          },
+          "toward": -0.5070239185571004
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.304241178915316,
+          "probabilities": {
+            "0": 0.007763575825667894,
+            "1": 0.023612963885354016,
+            "2": 0.2184337965146255,
+            "3": 0.24348352035640913,
+            "4": 0.42928096728783155,
+            "5": 0.06836486500051463,
+            "6": 0.00906031112959742
+          },
+          "toward": -0.3042411789153161
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.6860648597518626,
+          "probabilities": {
+            "0": 0.010971467681244714,
+            "1": 0.08330291110926244,
+            "2": 0.4024345276262144,
+            "3": 0.2555803175617249,
+            "4": 0.21434781851460794,
+            "5": 0.026417078395108116,
+            "6": 0.006945879111837381
+          },
+          "toward": -0.3139351402481374
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#2",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.4469398993934948,
+          "probabilities": {
+            "0": 0.00754024427578966,
+            "1": 0.018835192968341068,
+            "2": 0.18767891330012915,
+            "3": 0.2019217747037094,
+            "4": 0.4831517179524436,
+            "5": 0.09085825689353083,
+            "6": 0.010013899906056407
+          },
+          "toward": -0.44693989939349477
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.604125153241335,
+          "probabilities": {
+            "0": 0.01139367676851507,
+            "1": 0.09516360568810434,
+            "2": 0.4327489631676759,
+            "3": 0.2361145609870442,
+            "4": 0.19386316586973898,
+            "5": 0.024628890335738923,
+            "6": 0.0060871371831826395
+          },
+          "toward": -0.395874846758665
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.125726481346941,
+          "probabilities": {
+            "0": 0.013838215384304046,
+            "1": 0.05617311771995347,
+            "2": 0.28187332742079535,
+            "3": 0.18297340074489815,
+            "4": 0.3824096491257642,
+            "5": 0.06914582757806197,
+            "6": 0.013586462026222672
+          },
+          "toward": -0.1257264813469412
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1706242943740537,
+          "probabilities": {
+            "0": 0.01134193974218864,
+            "1": 0.04874650023862849,
+            "2": 0.2577856237219207,
+            "3": 0.2123327845690326,
+            "4": 0.3929423315259355,
+            "5": 0.06356605433302147,
+            "6": 0.013284765869272738
+          },
+          "toward": 0.1706242943740537
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#3",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.044697737298362,
+          "probabilities": {
+            "0": 0.01266094218564961,
+            "1": 0.0694011556605656,
+            "2": 0.2983371244618714,
+            "3": 0.19854498408561105,
+            "4": 0.3332338966886285,
+            "5": 0.0768795878033367,
+            "6": 0.010942309114337204
+          },
+          "toward": -0.04469773729836213
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.255294525649912,
+          "probabilities": {
+            "0": 0.00985829759161005,
+            "1": 0.05133335679244808,
+            "2": 0.24214007113865924,
+            "3": 0.18375513443756405,
+            "4": 0.4050497222241264,
+            "5": 0.098963772522605,
+            "6": 0.008899645292987202
+          },
+          "toward": 0.2552945256499122
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#4",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.369729398722789,
+          "probabilities": {
+            "0": 0.009634087623955418,
+            "1": 0.030551047150258394,
+            "2": 0.2136080075481451,
+            "3": 0.20255046797082124,
+            "4": 0.4279642952290162,
+            "5": 0.10169881521911081,
+            "6": 0.013993279258692894
+          },
+          "toward": -0.369729398722789
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.8110397490566723,
+          "probabilities": {
+            "0": 0.008935669242683119,
+            "1": 0.06738458518101029,
+            "2": 0.3749406678335735,
+            "3": 0.24689592486778467,
+            "4": 0.26232879062149905,
+            "5": 0.03331528240153133,
+            "6": 0.006199079851918055
+          },
+          "toward": -0.1889602509433277
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#5",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.254872156839332,
+          "probabilities": {
+            "0": 0.009084061258332261,
+            "1": 0.03735253431016815,
+            "2": 0.23604748289969663,
+            "3": 0.22346757574149984,
+            "4": 0.4071065812197141,
+            "5": 0.07505498279711945,
+            "6": 0.011886781773469576
+          },
+          "toward": -0.25487215683933195
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.6315118952252514,
+          "probabilities": {
+            "0": 0.009484605078121652,
+            "1": 0.07969612560422602,
+            "2": 0.43603124504884616,
+            "3": 0.2558067015058107,
+            "4": 0.18877353540020828,
+            "5": 0.024007690771654256,
+            "6": 0.006200096591132826
+          },
+          "toward": -0.3684881047747486
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#4",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.2148422227812627,
+          "probabilities": {
+            "0": 0.007679635069231472,
+            "1": 0.031731410452743546,
+            "2": 0.24579672545967535,
+            "3": 0.25449691529078716,
+            "4": 0.3817695905891806,
+            "5": 0.07020608565020733,
+            "6": 0.008319637488174684
+          },
+          "toward": -0.21484222278126275
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.990737306109363,
+          "probabilities": {
+            "0": 0.008461378580043281,
+            "1": 0.0540590914017882,
+            "2": 0.2989391067423161,
+            "3": 0.27107764944965423,
+            "4": 0.31811312672401293,
+            "5": 0.04298333663518396,
+            "6": 0.00636631046700141
+          },
+          "toward": -0.009262693890637053
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "lantern#5",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a small hanging lantern with a metal frame, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.2341338827649184,
+          "probabilities": {
+            "0": 0.007623471561824009,
+            "1": 0.031087852265777965,
+            "2": 0.24048045239296706,
+            "3": 0.24372018031355303,
+            "4": 0.40293603919177773,
+            "5": 0.06573159763916497,
+            "6": 0.008420406634935304
+          },
+          "toward": -0.23413388276491842
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.7677464632541184,
+          "probabilities": {
+            "0": 0.009867779301840712,
+            "1": 0.06702836821559233,
+            "2": 0.382137654174032,
+            "3": 0.2703927660349188,
+            "4": 0.23405498272796285,
+            "5": 0.030066139600064695,
+            "6": 0.006452309945588426
+          },
+          "toward": -0.23225353674588156
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "bucket#1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.6579312987196593,
+          "probabilities": {
+            "0": 0.020887146753449628,
+            "1": 0.15889550704354038,
+            "2": 0.3261767142181521,
+            "3": 0.20434600056995741,
+            "4": 0.2236008347832702,
+            "5": 0.0573217573929203,
+            "6": 0.008772039238710018
+          },
+          "toward": 0.3420687012803407
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.113906002085844,
+          "probabilities": {
+            "0": 0.014707350452264014,
+            "1": 0.09636668916808713,
+            "2": 0.24158371421440425,
+            "3": 0.19046616845798148,
+            "4": 0.33055110701607343,
+            "5": 0.11718087309642888,
+            "6": 0.009144097594760972
+          },
+          "toward": 0.113906002085844
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#1",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.7592239480405634,
+          "probabilities": {
+            "0": 0.020712368933863873,
+            "1": 0.15821217958217174,
+            "2": 0.28581365667650876,
+            "3": 0.20302557057356396,
+            "4": 0.24934959362875694,
+            "5": 0.07441041476115226,
+            "6": 0.008476215843982277
+          },
+          "toward": 0.24077605195943663
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.2064177293713714,
+          "probabilities": {
+            "0": 0.011459879033486707,
+            "1": 0.07839233302572951,
+            "2": 0.22620364519788216,
+            "3": 0.1961036711046077,
+            "4": 0.36067557718337756,
+            "5": 0.11838458282695366,
+            "6": 0.008780311627962632
+          },
+          "toward": 0.20641772937137137
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.555010329159761,
+          "probabilities": {
+            "0": 0.007972624383327182,
+            "1": 0.04574720806089898,
+            "2": 0.16193979652172938,
+            "3": 0.15606820527690027,
+            "4": 0.43352424835239445,
+            "5": 0.18540558561337295,
+            "6": 0.009342331791376618
+          },
+          "toward": -0.555010329159761
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.56887647892065,
+          "probabilities": {
+            "0": 0.012900181127594,
+            "1": 0.14072723444263752,
+            "2": 0.4055590877653679,
+            "3": 0.19691824957959822,
+            "4": 0.20005855981528525,
+            "5": 0.03697804266976339,
+            "6": 0.006858644599753963
+          },
+          "toward": -0.4311235210793498
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#2",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.2420197368874315,
+          "probabilities": {
+            "0": 0.009620415401624852,
+            "1": 0.057041573762676115,
+            "2": 0.23119790157876038,
+            "3": 0.20258415057188128,
+            "4": 0.39108840012113666,
+            "5": 0.10032904361648069,
+            "6": 0.008138514947440107
+          },
+          "toward": -0.2420197368874315
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.7720465026380143,
+          "probabilities": {
+            "0": 0.011272843096639467,
+            "1": 0.10511128727967495,
+            "2": 0.35680266438151326,
+            "3": 0.21891222030259436,
+            "4": 0.24926282579312573,
+            "5": 0.05228703236368799,
+            "6": 0.006351126782764434
+          },
+          "toward": -0.22795349736198567
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9210037535846642,
+          "probabilities": {
+            "0": 0.017604923066188598,
+            "1": 0.12292051876496493,
+            "2": 0.28691926894645736,
+            "3": 0.18174446241114608,
+            "4": 0.28518671261230444,
+            "5": 0.09548022594950331,
+            "6": 0.010143888249435244
+          },
+          "toward": 0.07899624641533576
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1585640708419884,
+          "probabilities": {
+            "0": 0.012562239212273426,
+            "1": 0.08537545656786823,
+            "2": 0.24457527893674755,
+            "3": 0.1850977957567082,
+            "4": 0.34163896702179336,
+            "5": 0.12231277398432863,
+            "6": 0.008437488520280671
+          },
+          "toward": 0.15856407084198842
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#3",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.847634302352381,
+          "probabilities": {
+            "0": 0.01836282048461531,
+            "1": 0.12209147426616733,
+            "2": 0.3226819622833927,
+            "3": 0.15954793122271765,
+            "4": 0.2938674798625351,
+            "5": 0.07462480088229564,
+            "6": 0.008823530998276173
+          },
+          "toward": 0.15236569764761887
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.1508307862921283,
+          "probabilities": {
+            "0": 0.01291066360537919,
+            "1": 0.09020366539689041,
+            "2": 0.24990601268854024,
+            "3": 0.16312921483714585,
+            "4": 0.3559177643172145,
+            "5": 0.11983968119111645,
+            "6": 0.008092997963713308
+          },
+          "toward": 0.15083078629212832
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#4",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.0689678788194326,
+          "probabilities": {
+            "0": 0.012407026053690531,
+            "1": 0.08361503465261805,
+            "2": 0.25538869134910497,
+            "3": 0.22382039347819666,
+            "4": 0.3311673428015716,
+            "5": 0.08316416016118054,
+            "6": 0.010437351503637551
+          },
+          "toward": -0.06896787881943256
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 2.874095189691632,
+          "probabilities": {
+            "0": 0.013360851400516698,
+            "1": 0.10609350353810652,
+            "2": 0.3100570129034381,
+            "3": 0.2178730234201245,
+            "4": 0.27682783763928237,
+            "5": 0.06776938706204473,
+            "6": 0.008018384036487095
+          },
+          "toward": -0.1259048103083682
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#4",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.832885111811224,
+          "probabilities": {
+            "0": 0.020155364856617737,
+            "1": 0.14499516311590277,
+            "2": 0.29995427568440935,
+            "3": 0.15719035531518702,
+            "4": 0.2827648767976553,
+            "5": 0.08428896119104659,
+            "6": 0.010651003039181262
+          },
+          "toward": 0.16711488818877607
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1987961214801803,
+          "probabilities": {
+            "0": 0.012316062233068402,
+            "1": 0.08328681856260711,
+            "2": 0.23820681263213483,
+            "3": 0.17373136928358826,
+            "4": 0.35317606324897227,
+            "5": 0.1304999274311253,
+            "6": 0.0087829466085038
+          },
+          "toward": 0.19879612148018033
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#5",
+      "arms": [
+        "nb3",
+        "default-8"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.1631796901675546,
+          "probabilities": {
+            "0": 0.015287287151144175,
+            "1": 0.09707336116752027,
+            "2": 0.21869686942298813,
+            "3": 0.1842761257443462,
+            "4": 0.35864795067376193,
+            "5": 0.1148180248154644,
+            "6": 0.01120038102477497
+          },
+          "toward": -0.16317969016755463
+        },
+        {
+          "shownFirst": "default-8",
+          "score": 3.091382836978142,
+          "probabilities": {
+            "0": 0.014059257653616205,
+            "1": 0.09842398492247044,
+            "2": 0.26476793113217173,
+            "3": 0.16813879825070627,
+            "4": 0.32326611354665497,
+            "5": 0.12212134611369346,
+            "6": 0.009222568380686988
+          },
+          "toward": 0.0913828369781422
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "bucket#5",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a wooden bucket with a rope handle, as a game asset drawn in the game's look (a chunky linocut print look: thick dark carved outlines, flat fills in rust orange, deep teal and cream, visible carving marks, no gradients), matching the held-out anchor of the game's approved art in image 1",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.5538996695042093,
+          "probabilities": {
+            "0": 0.02511940576132465,
+            "1": 0.1711081958745917,
+            "2": 0.36193494177683233,
+            "3": 0.18051061421976303,
+            "4": 0.1972183593492084,
+            "5": 0.05613458808984852,
+            "6": 0.00797389492843127
+          },
+          "toward": 0.4461003304957907
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.541878085367443,
+          "probabilities": {
+            "0": 0.013317046540646535,
+            "1": 0.06274688882204882,
+            "2": 0.14838023466962547,
+            "3": 0.1318005533593756,
+            "4": 0.44147172645428934,
+            "5": 0.1926191396132258,
+            "6": 0.009664410540788402
+          },
+          "toward": 0.541878085367443
+        }
+      ],
+      "costUsd": 0.00014652
+    }
   ]
 }

@@ -1,0 +1,69 @@
+{
+  "test": "walk-918",
+  "title": "Walk strip, after #918",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 32,
+    "comparisons": 64,
+    "selfPairs": 0,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0.015625,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "margin": 1
+  },
+  "arms": [
+    {
+      "arm": "nb3-918",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "one transparent row of 6 frames, 8:1 (its widest ratio), 2K",
+      "candidates": 24,
+      "passes": 13,
+      "passRate": 0.5416666666666666,
+      "checks": {
+        "output-settings": 0,
+        "frames": 24,
+        "animation-qa": 21,
+        "edge-halo": 24,
+        "cut-out": 24,
+        "facing": 22,
+        "leg-motion": 24,
+        "passing-pose": 18
+      },
+      "reportedQuality": {
+        "not recorded": 24
+      },
+      "headToHead": {
+        "wins": 4,
+        "losses": 18,
+        "ties": 2
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 24,
+        "tieReasons": {
+          "withinMargin": 24,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
+      },
+      "totalCostUsd": 2.0093115000000004,
+      "costPerPassUsd": 0.1545624230769231,
+      "meanCallSeconds": 55.486375
+    }
+  ]
+}

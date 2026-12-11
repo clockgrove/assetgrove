@@ -4303,161 +4303,281 @@
   "headToHead": [
     {
       "subject": "a wooden barrel",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a wooden barrel, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a round clay pot",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a round clay pot, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003832
     },
     {
       "subject": "a stone lantern",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a stone lantern, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a leafy tree",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a leafy tree, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003832
     },
     {
       "subject": "an apple",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of an apple, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003824
     },
     {
       "subject": "a campfire",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a campfire, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003848
     },
     {
       "subject": "a wooden chair",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a wooden chair, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a lit candle",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a lit candle, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a red mushroom",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a red mushroom, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a treasure chest",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a treasure chest, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "default"],
+      "orders": [
+        "nb3",
+        "default"
+      ],
       "winner": "tie",
       "costUsd": 0.00003828
     },
     {
       "subject": "a small green shrub",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a small green shrub, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00003856
     },
     {
       "subject": "a blue potion bottle",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a blue potion bottle, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003832
     },
     {
       "subject": "a yellow chick",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a yellow chick, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a wooden signpost",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a wooden signpost, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "default"],
+      "orders": [
+        "nb3",
+        "default"
+      ],
       "winner": "tie",
       "costUsd": 0.00003832
     },
     {
       "subject": "a grey cat sitting",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a grey cat sitting, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003832
     },
     {
       "subject": "a garden gnome hat on a post",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a garden gnome hat on a post, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003844
     },
     {
       "subject": "a brass key",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a brass key, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00003848
     },
     {
       "subject": "a loaf of bread",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a loaf of bread, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00003832
     },
     {
       "subject": "a watering can",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a watering can, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     },
     {
       "subject": "a snail",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "a pixel art game sprite of a snail, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00003828
     }
@@ -4467,5 +4587,2349 @@
     "Style references: each model drew the same two objects once as pixel art (`anchors/`), fitted 1:1 and enlarged on white; both arms send all four, alternating the models (the still route's count of 4), so neither model's own look is the target.",
     "Every decision and the head-to-head read each candidate's metadata as text: the asked, reported and returned settings and the asked and measured art size, and treat an off-spec candidate as failing the ask.",
     "Head-to-head: each arm's delivered frame, one art pixel per frame pixel, both scaled up by the same whole factor (5) and laid over flat magenta, so holes and halos show."
+  ],
+  "sameArm": [
+    {
+      "arm": "nb3",
+      "subject": "a stone lantern",
+      "files": [
+        "nb3-stone-lantern.png",
+        "nb3-stone-lantern.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-stone-lantern.png",
+          "score": 2.9577151356019034,
+          "probabilities": {
+            "0": 0.0061305346921063575,
+            "1": 0.015587814442106697,
+            "2": 0.09398736865295182,
+            "3": 0.7990564419717052,
+            "4": 0.07303064943030149,
+            "5": 0.008382484647399522,
+            "6": 0.003824706163429039
+          },
+          "toward": 0.042284864398096644
+        },
+        {
+          "shownFirst": "nb3-stone-lantern.png",
+          "score": 2.9577151356019034,
+          "probabilities": {
+            "0": 0.0061305346921063575,
+            "1": 0.015587814442106697,
+            "2": 0.09398736865295182,
+            "3": 0.7990564419717052,
+            "4": 0.07303064943030149,
+            "5": 0.008382484647399522,
+            "6": 0.003824706163429039
+          },
+          "toward": -0.042284864398096644
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a round clay pot",
+      "files": [
+        "nb3-round-clay-pot.png",
+        "nb3-round-clay-pot.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-round-clay-pot.png",
+          "score": 2.9728322553924458,
+          "probabilities": {
+            "0": 0.004081320464125652,
+            "1": 0.010403045340042119,
+            "2": 0.0737038046761534,
+            "3": 0.843269365683396,
+            "4": 0.06019253590403833,
+            "5": 0.005656207559711035,
+            "6": 0.0026937203725333728
+          },
+          "toward": 0.027167744607554223
+        },
+        {
+          "shownFirst": "nb3-round-clay-pot.png",
+          "score": 2.9728322553924458,
+          "probabilities": {
+            "0": 0.004081320464125652,
+            "1": 0.010403045340042119,
+            "2": 0.0737038046761534,
+            "3": 0.843269365683396,
+            "4": 0.06019253590403833,
+            "5": 0.005656207559711035,
+            "6": 0.0026937203725333728
+          },
+          "toward": -0.027167744607554223
+        }
+      ],
+      "costUsd": 0.00004092
+    },
+    {
+      "arm": "nb3",
+      "subject": "a leafy tree",
+      "files": [
+        "nb3-leafy-tree.png",
+        "nb3-leafy-tree.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-leafy-tree.png",
+          "score": 2.96180493890763,
+          "probabilities": {
+            "0": 0.004286547275811983,
+            "1": 0.010485604236291305,
+            "2": 0.0811636314024651,
+            "3": 0.8378465840351998,
+            "4": 0.05814939703671469,
+            "5": 0.0055546844671532595,
+            "6": 0.0025135515463639685
+          },
+          "toward": 0.03819506109236981
+        },
+        {
+          "shownFirst": "nb3-leafy-tree.png",
+          "score": 2.96180493890763,
+          "probabilities": {
+            "0": 0.004286547275811983,
+            "1": 0.010485604236291305,
+            "2": 0.0811636314024651,
+            "3": 0.8378465840351998,
+            "4": 0.05814939703671469,
+            "5": 0.0055546844671532595,
+            "6": 0.0025135515463639685
+          },
+          "toward": -0.03819506109236981
+        }
+      ],
+      "costUsd": 0.00004092
+    },
+    {
+      "arm": "nb3",
+      "subject": "a campfire",
+      "files": [
+        "nb3-campfire.png",
+        "nb3-campfire.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-campfire.png",
+          "score": 2.9643590469086782,
+          "probabilities": {
+            "0": 0.004569234772578938,
+            "1": 0.009724529541312055,
+            "2": 0.0760260927273958,
+            "3": 0.8471368753497601,
+            "4": 0.05439091892372973,
+            "5": 0.005306061942964623,
+            "6": 0.0028462867422586894
+          },
+          "toward": 0.03564095309132176
+        },
+        {
+          "shownFirst": "nb3-campfire.png",
+          "score": 2.9643590469086782,
+          "probabilities": {
+            "0": 0.004569234772578938,
+            "1": 0.009724529541312055,
+            "2": 0.0760260927273958,
+            "3": 0.8471368753497601,
+            "4": 0.05439091892372973,
+            "5": 0.005306061942964623,
+            "6": 0.0028462867422586894
+          },
+          "toward": -0.03564095309132176
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a wooden barrel",
+      "files": [
+        "nb3-wooden-barrel.png",
+        "nb3-wooden-barrel.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-wooden-barrel.png",
+          "score": 2.969866548125759,
+          "probabilities": {
+            "0": 0.004089791384108189,
+            "1": 0.00877704342668161,
+            "2": 0.057283477043156554,
+            "3": 0.881569565341927,
+            "4": 0.041818538804863116,
+            "5": 0.004229804628050917,
+            "6": 0.002231779371212803
+          },
+          "toward": 0.03013345187424088
+        },
+        {
+          "shownFirst": "nb3-wooden-barrel.png",
+          "score": 2.969866548125759,
+          "probabilities": {
+            "0": 0.004089791384108189,
+            "1": 0.00877704342668161,
+            "2": 0.057283477043156554,
+            "3": 0.881569565341927,
+            "4": 0.041818538804863116,
+            "5": 0.004229804628050917,
+            "6": 0.002231779371212803
+          },
+          "toward": -0.03013345187424088
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "an apple",
+      "files": [
+        "nb3-apple.png",
+        "nb3-apple.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-apple.png",
+          "score": 2.957689028140181,
+          "probabilities": {
+            "0": 0.0052527691775731454,
+            "1": 0.012715854977030561,
+            "2": 0.10809909425072348,
+            "3": 0.7809887189896854,
+            "4": 0.08235192068525583,
+            "5": 0.007148706566765027,
+            "6": 0.0034429353529665317
+          },
+          "toward": 0.04231097185981891
+        },
+        {
+          "shownFirst": "nb3-apple.png",
+          "score": 2.957689028140181,
+          "probabilities": {
+            "0": 0.0052527691775731454,
+            "1": 0.012715854977030561,
+            "2": 0.10809909425072348,
+            "3": 0.7809887189896854,
+            "4": 0.08235192068525583,
+            "5": 0.007148706566765027,
+            "6": 0.0034429353529665317
+          },
+          "toward": -0.04231097185981891
+        }
+      ],
+      "costUsd": 0.00004084
+    },
+    {
+      "arm": "nb3",
+      "subject": "a lit candle",
+      "files": [
+        "nb3-lit-candle.png",
+        "nb3-lit-candle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-lit-candle.png",
+          "score": 2.9700801223093873,
+          "probabilities": {
+            "0": 0.003929528206884126,
+            "1": 0.009411967770286005,
+            "2": 0.07978754502431769,
+            "3": 0.8371672943429422,
+            "4": 0.061603814216289146,
+            "5": 0.0054231780392028335,
+            "6": 0.0026766724000780936
+          },
+          "toward": 0.029919877690612662
+        },
+        {
+          "shownFirst": "nb3-lit-candle.png",
+          "score": 2.9700801223093873,
+          "probabilities": {
+            "0": 0.003929528206884126,
+            "1": 0.009411967770286005,
+            "2": 0.07978754502431769,
+            "3": 0.8371672943429422,
+            "4": 0.061603814216289146,
+            "5": 0.0054231780392028335,
+            "6": 0.0026766724000780936
+          },
+          "toward": -0.029919877690612662
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a wooden chair",
+      "files": [
+        "nb3-wooden-chair.png",
+        "nb3-wooden-chair.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-wooden-chair.png",
+          "score": 2.966373569705522,
+          "probabilities": {
+            "0": 0.00407163079931194,
+            "1": 0.0075513874090837865,
+            "2": 0.04954052174397817,
+            "3": 0.9034915136079312,
+            "4": 0.02957034758025869,
+            "5": 0.0036623854929634355,
+            "6": 0.0021122133664726642
+          },
+          "toward": 0.033626430294478205
+        },
+        {
+          "shownFirst": "nb3-wooden-chair.png",
+          "score": 2.966373569705522,
+          "probabilities": {
+            "0": 0.00407163079931194,
+            "1": 0.0075513874090837865,
+            "2": 0.04954052174397817,
+            "3": 0.9034915136079312,
+            "4": 0.02957034758025869,
+            "5": 0.0036623854929634355,
+            "6": 0.0021122133664726642
+          },
+          "toward": -0.033626430294478205
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a red mushroom",
+      "files": [
+        "nb3-red-mushroom.png",
+        "nb3-red-mushroom.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-red-mushroom.png",
+          "score": 2.970459734283103,
+          "probabilities": {
+            "0": 0.004440840987538657,
+            "1": 0.010024362921697278,
+            "2": 0.09990925751884243,
+            "3": 0.7942828935236572,
+            "4": 0.08205217338758472,
+            "5": 0.0061833477616680165,
+            "6": 0.003107123899011699
+          },
+          "toward": 0.02954026571689683
+        },
+        {
+          "shownFirst": "nb3-red-mushroom.png",
+          "score": 2.970459734283103,
+          "probabilities": {
+            "0": 0.004440840987538657,
+            "1": 0.010024362921697278,
+            "2": 0.09990925751884243,
+            "3": 0.7942828935236572,
+            "4": 0.08205217338758472,
+            "5": 0.0061833477616680165,
+            "6": 0.003107123899011699
+          },
+          "toward": -0.02954026571689683
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a treasure chest",
+      "files": [
+        "nb3-treasure-chest.png",
+        "nb3-treasure-chest.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-treasure-chest.png",
+          "score": 2.955779795129439,
+          "probabilities": {
+            "0": 0.005711121390717036,
+            "1": 0.01227241703122875,
+            "2": 0.08698754663499748,
+            "3": 0.8236491144531852,
+            "4": 0.06155427260101001,
+            "5": 0.006585316268549766,
+            "6": 0.003240211620311779
+          },
+          "toward": 0.04422020487056111
+        },
+        {
+          "shownFirst": "nb3-treasure-chest.png",
+          "score": 2.955779795129439,
+          "probabilities": {
+            "0": 0.005711121390717036,
+            "1": 0.01227241703122875,
+            "2": 0.08698754663499748,
+            "3": 0.8236491144531852,
+            "4": 0.06155427260101001,
+            "5": 0.006585316268549766,
+            "6": 0.003240211620311779
+          },
+          "toward": -0.04422020487056111
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a blue potion bottle",
+      "files": [
+        "nb3-blue-potion-bottle.png",
+        "nb3-blue-potion-bottle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-blue-potion-bottle.png",
+          "score": 2.964870255554338,
+          "probabilities": {
+            "0": 0.004734076858896724,
+            "1": 0.012573188930879966,
+            "2": 0.08457996979468044,
+            "3": 0.8217540198745995,
+            "4": 0.06679392010689446,
+            "5": 0.006689559621572679,
+            "6": 0.002875264812476224
+          },
+          "toward": 0.03512974444566197
+        },
+        {
+          "shownFirst": "nb3-blue-potion-bottle.png",
+          "score": 2.964870255554338,
+          "probabilities": {
+            "0": 0.004734076858896724,
+            "1": 0.012573188930879966,
+            "2": 0.08457996979468044,
+            "3": 0.8217540198745995,
+            "4": 0.06679392010689446,
+            "5": 0.006689559621572679,
+            "6": 0.002875264812476224
+          },
+          "toward": -0.03512974444566197
+        }
+      ],
+      "costUsd": 0.00004092
+    },
+    {
+      "arm": "nb3",
+      "subject": "a small green shrub",
+      "files": [
+        "nb3-small-green-shrub.png",
+        "nb3-small-green-shrub.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-small-green-shrub.png",
+          "score": 2.969581149370468,
+          "probabilities": {
+            "0": 0.005753111445088005,
+            "1": 0.008730658373219156,
+            "2": 0.06918250207452012,
+            "3": 0.8553704848786392,
+            "4": 0.05177422767697529,
+            "5": 0.005856971804958748,
+            "6": 0.003332043746599343
+          },
+          "toward": 0.0304188506295322
+        },
+        {
+          "shownFirst": "nb3-small-green-shrub.png",
+          "score": 2.969581149370468,
+          "probabilities": {
+            "0": 0.005753111445088005,
+            "1": 0.008730658373219156,
+            "2": 0.06918250207452012,
+            "3": 0.8553704848786392,
+            "4": 0.05177422767697529,
+            "5": 0.005856971804958748,
+            "6": 0.003332043746599343
+          },
+          "toward": -0.0304188506295322
+        }
+      ],
+      "costUsd": 0.00004136
+    },
+    {
+      "arm": "nb3",
+      "subject": "a yellow chick",
+      "files": [
+        "nb3-yellow-chick.png",
+        "nb3-yellow-chick.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-yellow-chick.png",
+          "score": 2.973251742709232,
+          "probabilities": {
+            "0": 0.004309190618429792,
+            "1": 0.009532562099629997,
+            "2": 0.07779475350549439,
+            "3": 0.8361235981733502,
+            "4": 0.06413077940466842,
+            "5": 0.005418935730674137,
+            "6": 0.002690180467753052
+          },
+          "toward": 0.026748257290767796
+        },
+        {
+          "shownFirst": "nb3-yellow-chick.png",
+          "score": 2.973251742709232,
+          "probabilities": {
+            "0": 0.004309190618429792,
+            "1": 0.009532562099629997,
+            "2": 0.07779475350549439,
+            "3": 0.8361235981733502,
+            "4": 0.06413077940466842,
+            "5": 0.005418935730674137,
+            "6": 0.002690180467753052
+          },
+          "toward": -0.026748257290767796
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "nb3",
+      "subject": "a wooden signpost",
+      "files": [
+        "nb3-wooden-signpost.png",
+        "nb3-wooden-signpost.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-wooden-signpost.png",
+          "score": 2.962785411268285,
+          "probabilities": {
+            "0": 0.003906356238454585,
+            "1": 0.010302454197093287,
+            "2": 0.0749922410948478,
+            "3": 0.8504135044002294,
+            "4": 0.05308946984962654,
+            "5": 0.0048757630361876995,
+            "6": 0.0024202111835606053
+          },
+          "toward": 0.037214588731715015
+        },
+        {
+          "shownFirst": "nb3-wooden-signpost.png",
+          "score": 2.962785411268285,
+          "probabilities": {
+            "0": 0.003906356238454585,
+            "1": 0.010302454197093287,
+            "2": 0.0749922410948478,
+            "3": 0.8504135044002294,
+            "4": 0.05308946984962654,
+            "5": 0.0048757630361876995,
+            "6": 0.0024202111835606053
+          },
+          "toward": -0.037214588731715015
+        }
+      ],
+      "costUsd": 0.00004092
+    },
+    {
+      "arm": "nb3",
+      "subject": "a grey cat sitting",
+      "files": [
+        "nb3-grey-cat-sitting.png",
+        "nb3-grey-cat-sitting.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-grey-cat-sitting.png",
+          "score": 2.95997921337816,
+          "probabilities": {
+            "0": 0.004453240148000037,
+            "1": 0.009975013089636877,
+            "2": 0.09190074651023283,
+            "3": 0.8195353128413675,
+            "4": 0.06590277574901068,
+            "5": 0.005411804222598682,
+            "6": 0.002821107439153165
+          },
+          "toward": 0.04002078662183983
+        },
+        {
+          "shownFirst": "nb3-grey-cat-sitting.png",
+          "score": 2.95997921337816,
+          "probabilities": {
+            "0": 0.004453240148000037,
+            "1": 0.009975013089636877,
+            "2": 0.09190074651023283,
+            "3": 0.8195353128413675,
+            "4": 0.06590277574901068,
+            "5": 0.005411804222598682,
+            "6": 0.002821107439153165
+          },
+          "toward": -0.04002078662183983
+        }
+      ],
+      "costUsd": 0.00004092
+    },
+    {
+      "arm": "nb3",
+      "subject": "a garden gnome hat on a post",
+      "files": [
+        "nb3-garden-gnome-hat-on-a-post.png",
+        "nb3-garden-gnome-hat-on-a-post.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-garden-gnome-hat-on-a-post.png",
+          "score": 2.9532398606440338,
+          "probabilities": {
+            "0": 0.006062388051537888,
+            "1": 0.016933824515030633,
+            "2": 0.12075606168218986,
+            "3": 0.7478393990467612,
+            "4": 0.09486535374247389,
+            "5": 0.009443537117595336,
+            "6": 0.004099435844411226
+          },
+          "toward": 0.046760139355966235
+        },
+        {
+          "shownFirst": "nb3-garden-gnome-hat-on-a-post.png",
+          "score": 2.9532398606440338,
+          "probabilities": {
+            "0": 0.006062388051537888,
+            "1": 0.016933824515030633,
+            "2": 0.12075606168218986,
+            "3": 0.7478393990467612,
+            "4": 0.09486535374247389,
+            "5": 0.009443537117595336,
+            "6": 0.004099435844411226
+          },
+          "toward": -0.046760139355966235
+        }
+      ],
+      "costUsd": 0.00004104
+    },
+    {
+      "arm": "nb3",
+      "subject": "a brass key",
+      "files": [
+        "nb3-brass-key.png",
+        "nb3-brass-key.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-brass-key.png",
+          "score": 2.9804821618905817,
+          "probabilities": {
+            "0": 0.005537345080696811,
+            "1": 0.007773169413386558,
+            "2": 0.05616738536787646,
+            "3": 0.8723355568540178,
+            "4": 0.050481057474272714,
+            "5": 0.004789593576199606,
+            "6": 0.002915892233550027
+          },
+          "toward": 0.019517838109418317
+        },
+        {
+          "shownFirst": "nb3-brass-key.png",
+          "score": 2.9804821618905817,
+          "probabilities": {
+            "0": 0.005537345080696811,
+            "1": 0.007773169413386558,
+            "2": 0.05616738536787646,
+            "3": 0.8723355568540178,
+            "4": 0.050481057474272714,
+            "5": 0.004789593576199606,
+            "6": 0.002915892233550027
+          },
+          "toward": -0.019517838109418317
+        }
+      ],
+      "costUsd": 0.00004128
+    },
+    {
+      "arm": "nb3",
+      "subject": "a loaf of bread",
+      "files": [
+        "nb3-loaf-of-bread.png",
+        "nb3-loaf-of-bread.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-loaf-of-bread.png",
+          "score": 2.9633711547502672,
+          "probabilities": {
+            "0": 0.004575028645246251,
+            "1": 0.012032255873747056,
+            "2": 0.09375517381145375,
+            "3": 0.8078660477346401,
+            "4": 0.07162413987248545,
+            "5": 0.007150275814814813,
+            "6": 0.0029970782476127157
+          },
+          "toward": 0.036628845249732755
+        },
+        {
+          "shownFirst": "nb3-loaf-of-bread.png",
+          "score": 2.9633711547502672,
+          "probabilities": {
+            "0": 0.004575028645246251,
+            "1": 0.012032255873747056,
+            "2": 0.09375517381145375,
+            "3": 0.8078660477346401,
+            "4": 0.07162413987248545,
+            "5": 0.007150275814814813,
+            "6": 0.0029970782476127157
+          },
+          "toward": -0.036628845249732755
+        }
+      ],
+      "costUsd": 0.00004092
+    },
+    {
+      "arm": "nb3",
+      "subject": "a watering can",
+      "files": [
+        "nb3-watering-can.png",
+        "nb3-watering-can.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-watering-can.png",
+          "score": 2.9574109380898155,
+          "probabilities": {
+            "0": 0.003618865692796521,
+            "1": 0.008918971254904774,
+            "2": 0.08838763239133562,
+            "3": 0.8335044403849021,
+            "4": 0.05891876556751796,
+            "5": 0.00437962962379594,
+            "6": 0.0022716950847469688
+          },
+          "toward": 0.04258906191018452
+        },
+        {
+          "shownFirst": "nb3-watering-can.png",
+          "score": 2.9574109380898155,
+          "probabilities": {
+            "0": 0.003618865692796521,
+            "1": 0.008918971254904774,
+            "2": 0.08838763239133562,
+            "3": 0.8335044403849021,
+            "4": 0.05891876556751796,
+            "5": 0.00437962962379594,
+            "6": 0.0022716950847469688
+          },
+          "toward": -0.04258906191018452
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "default",
+      "subject": "an apple",
+      "files": [
+        "default-apple.png",
+        "default-apple.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-apple.png",
+          "score": 2.9699622219261728,
+          "probabilities": {
+            "0": 0.005008751031701883,
+            "1": 0.011722524633430948,
+            "2": 0.10601226055225263,
+            "3": 0.7779799057022229,
+            "4": 0.0877185241859909,
+            "5": 0.007946841028799567,
+            "6": 0.003611192865601063
+          },
+          "toward": 0.030037778073827237
+        },
+        {
+          "shownFirst": "default-apple.png",
+          "score": 2.9699622219261728,
+          "probabilities": {
+            "0": 0.005008751031701883,
+            "1": 0.011722524633430948,
+            "2": 0.10601226055225263,
+            "3": 0.7779799057022229,
+            "4": 0.0877185241859909,
+            "5": 0.007946841028799567,
+            "6": 0.003611192865601063
+          },
+          "toward": -0.030037778073827237
+        }
+      ],
+      "costUsd": 0.00004268
+    },
+    {
+      "arm": "default",
+      "subject": "a round clay pot",
+      "files": [
+        "default-round-clay-pot.png",
+        "default-round-clay-pot.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-round-clay-pot.png",
+          "score": 2.968899889462977,
+          "probabilities": {
+            "0": 0.004576498503835105,
+            "1": 0.010481930282366467,
+            "2": 0.1127681847825437,
+            "3": 0.7709526506952644,
+            "4": 0.0898705455954881,
+            "5": 0.007559685695237163,
+            "6": 0.0037905044452652193
+          },
+          "toward": 0.031100110537022996
+        },
+        {
+          "shownFirst": "default-round-clay-pot.png",
+          "score": 2.968899889462977,
+          "probabilities": {
+            "0": 0.004576498503835105,
+            "1": 0.010481930282366467,
+            "2": 0.1127681847825437,
+            "3": 0.7709526506952644,
+            "4": 0.0898705455954881,
+            "5": 0.007559685695237163,
+            "6": 0.0037905044452652193
+          },
+          "toward": -0.031100110537022996
+        }
+      ],
+      "costUsd": 0.00004276
+    },
+    {
+      "arm": "nb3",
+      "subject": "a snail",
+      "files": [
+        "nb3-snail.png",
+        "nb3-snail.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-snail.png",
+          "score": 2.960010070915319,
+          "probabilities": {
+            "0": 0.0043205398917328585,
+            "1": 0.009684128369288716,
+            "2": 0.0801106701775783,
+            "3": 0.8437453226708265,
+            "4": 0.05433974871822871,
+            "5": 0.005287901728591495,
+            "6": 0.002511688443753653
+          },
+          "toward": 0.03998992908468102
+        },
+        {
+          "shownFirst": "nb3-snail.png",
+          "score": 2.960010070915319,
+          "probabilities": {
+            "0": 0.0043205398917328585,
+            "1": 0.009684128369288716,
+            "2": 0.0801106701775783,
+            "3": 0.8437453226708265,
+            "4": 0.05433974871822871,
+            "5": 0.005287901728591495,
+            "6": 0.002511688443753653
+          },
+          "toward": -0.03998992908468102
+        }
+      ],
+      "costUsd": 0.00004088
+    },
+    {
+      "arm": "default",
+      "subject": "a wooden barrel",
+      "files": [
+        "default-wooden-barrel.png",
+        "default-wooden-barrel.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-wooden-barrel.png",
+          "score": 2.9731215162956293,
+          "probabilities": {
+            "0": 0.004277958142393411,
+            "1": 0.011122660737763065,
+            "2": 0.11442603096462924,
+            "3": 0.7625947250266256,
+            "4": 0.09597083561471823,
+            "5": 0.008167460993363964,
+            "6": 0.0034403285205063393
+          },
+          "toward": 0.026878483704370737
+        },
+        {
+          "shownFirst": "default-wooden-barrel.png",
+          "score": 2.9731215162956293,
+          "probabilities": {
+            "0": 0.004277958142393411,
+            "1": 0.011122660737763065,
+            "2": 0.11442603096462924,
+            "3": 0.7625947250266256,
+            "4": 0.09597083561471823,
+            "5": 0.008167460993363964,
+            "6": 0.0034403285205063393
+          },
+          "toward": -0.026878483704370737
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a stone lantern",
+      "files": [
+        "default-stone-lantern.png",
+        "default-stone-lantern.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-stone-lantern.png",
+          "score": 2.95931260746134,
+          "probabilities": {
+            "0": 0.004542810515738908,
+            "1": 0.010158270620254125,
+            "2": 0.11469867859017056,
+            "3": 0.7753795289711026,
+            "4": 0.08551723698955524,
+            "5": 0.006671401089854535,
+            "6": 0.0030320732233238717
+          },
+          "toward": 0.04068739253865994
+        },
+        {
+          "shownFirst": "default-stone-lantern.png",
+          "score": 2.95931260746134,
+          "probabilities": {
+            "0": 0.004542810515738908,
+            "1": 0.010158270620254125,
+            "2": 0.11469867859017056,
+            "3": 0.7753795289711026,
+            "4": 0.08551723698955524,
+            "5": 0.006671401089854535,
+            "6": 0.0030320732233238717
+          },
+          "toward": -0.04068739253865994
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a leafy tree",
+      "files": [
+        "default-leafy-tree.png",
+        "default-leafy-tree.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-leafy-tree.png",
+          "score": 2.967579487298444,
+          "probabilities": {
+            "0": 0.004012289952376297,
+            "1": 0.009807955760758172,
+            "2": 0.10232383502572691,
+            "3": 0.7944490255105171,
+            "4": 0.08043600848834873,
+            "5": 0.005792560572351988,
+            "6": 0.0031783246899209036
+          },
+          "toward": 0.03242051270155599
+        },
+        {
+          "shownFirst": "default-leafy-tree.png",
+          "score": 2.967579487298444,
+          "probabilities": {
+            "0": 0.004012289952376297,
+            "1": 0.009807955760758172,
+            "2": 0.10232383502572691,
+            "3": 0.7944490255105171,
+            "4": 0.08043600848834873,
+            "5": 0.005792560572351988,
+            "6": 0.0031783246899209036
+          },
+          "toward": -0.03242051270155599
+        }
+      ],
+      "costUsd": 0.00004276
+    },
+    {
+      "arm": "default",
+      "subject": "a wooden chair",
+      "files": [
+        "default-wooden-chair.png",
+        "default-wooden-chair.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-wooden-chair.png",
+          "score": 2.965596851186456,
+          "probabilities": {
+            "0": 0.004903077808703046,
+            "1": 0.010600970286911262,
+            "2": 0.08376254720445352,
+            "3": 0.827729107211506,
+            "4": 0.06364335191108628,
+            "5": 0.006455616252265185,
+            "6": 0.0029053293250747765
+          },
+          "toward": 0.03440314881354389
+        },
+        {
+          "shownFirst": "default-wooden-chair.png",
+          "score": 2.965596851186456,
+          "probabilities": {
+            "0": 0.004903077808703046,
+            "1": 0.010600970286911262,
+            "2": 0.08376254720445352,
+            "3": 0.827729107211506,
+            "4": 0.06364335191108628,
+            "5": 0.006455616252265185,
+            "6": 0.0029053293250747765
+          },
+          "toward": -0.03440314881354389
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a red mushroom",
+      "files": [
+        "default-red-mushroom.png",
+        "default-red-mushroom.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-red-mushroom.png",
+          "score": 2.965495741010815,
+          "probabilities": {
+            "0": 0.004122477989642054,
+            "1": 0.010124639880477126,
+            "2": 0.11779331372148079,
+            "3": 0.7657610802974236,
+            "4": 0.09170104984027108,
+            "5": 0.0072875961902114025,
+            "6": 0.003209842080494116
+          },
+          "toward": 0.034504258989184855
+        },
+        {
+          "shownFirst": "default-red-mushroom.png",
+          "score": 2.965495741010815,
+          "probabilities": {
+            "0": 0.004122477989642054,
+            "1": 0.010124639880477126,
+            "2": 0.11779331372148079,
+            "3": 0.7657610802974236,
+            "4": 0.09170104984027108,
+            "5": 0.0072875961902114025,
+            "6": 0.003209842080494116
+          },
+          "toward": -0.034504258989184855
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a lit candle",
+      "files": [
+        "default-lit-candle.png",
+        "default-lit-candle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-lit-candle.png",
+          "score": 2.9741095296496156,
+          "probabilities": {
+            "0": 0.003881750086122768,
+            "1": 0.009164167963180418,
+            "2": 0.08482084477112907,
+            "3": 0.8246862985052126,
+            "4": 0.06873667088302893,
+            "5": 0.0059635136515348314,
+            "6": 0.0027467541397914593
+          },
+          "toward": 0.025890470350384387
+        },
+        {
+          "shownFirst": "default-lit-candle.png",
+          "score": 2.9741095296496156,
+          "probabilities": {
+            "0": 0.003881750086122768,
+            "1": 0.009164167963180418,
+            "2": 0.08482084477112907,
+            "3": 0.8246862985052126,
+            "4": 0.06873667088302893,
+            "5": 0.0059635136515348314,
+            "6": 0.0027467541397914593
+          },
+          "toward": -0.025890470350384387
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a small green shrub",
+      "files": [
+        "default-small-green-shrub.png",
+        "default-small-green-shrub.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-small-green-shrub.png",
+          "score": 2.964043639460631,
+          "probabilities": {
+            "0": 0.004422389256580543,
+            "1": 0.009783645867751994,
+            "2": 0.08483447767498051,
+            "3": 0.8297822756327136,
+            "4": 0.06338684224946364,
+            "5": 0.0050453735641355435,
+            "6": 0.0027449957543742294
+          },
+          "toward": 0.035956360539369125
+        },
+        {
+          "shownFirst": "default-small-green-shrub.png",
+          "score": 2.964043639460631,
+          "probabilities": {
+            "0": 0.004422389256580543,
+            "1": 0.009783645867751994,
+            "2": 0.08483447767498051,
+            "3": 0.8297822756327136,
+            "4": 0.06338684224946364,
+            "5": 0.0050453735641355435,
+            "6": 0.0027449957543742294
+          },
+          "toward": -0.035956360539369125
+        }
+      ],
+      "costUsd": 0.0000428
+    },
+    {
+      "arm": "default",
+      "subject": "a campfire",
+      "files": [
+        "default-campfire.png",
+        "default-campfire.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-campfire.png",
+          "score": 2.966797680590106,
+          "probabilities": {
+            "0": 0.004297312797209734,
+            "1": 0.0063143038380140066,
+            "2": 0.046333101528241896,
+            "3": 0.9114154498725789,
+            "4": 0.026532795965898456,
+            "5": 0.0032025757740640945,
+            "6": 0.0019044602239928668
+          },
+          "toward": 0.03320231940989382
+        },
+        {
+          "shownFirst": "default-campfire.png",
+          "score": 2.966797680590106,
+          "probabilities": {
+            "0": 0.004297312797209734,
+            "1": 0.0063143038380140066,
+            "2": 0.046333101528241896,
+            "3": 0.9114154498725789,
+            "4": 0.026532795965898456,
+            "5": 0.0032025757740640945,
+            "6": 0.0019044602239928668
+          },
+          "toward": -0.03320231940989382
+        }
+      ],
+      "costUsd": 0.00004312
+    },
+    {
+      "arm": "default",
+      "subject": "a treasure chest",
+      "files": [
+        "default-treasure-chest.png",
+        "default-treasure-chest.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-treasure-chest.png",
+          "score": 2.9643002482775356,
+          "probabilities": {
+            "0": 0.006221644248631183,
+            "1": 0.013785212887525742,
+            "2": 0.1281769196095065,
+            "3": 0.731305494957381,
+            "4": 0.10639452636704577,
+            "5": 0.0100306057487901,
+            "6": 0.004085596181119893
+          },
+          "toward": 0.03569975172246442
+        },
+        {
+          "shownFirst": "default-treasure-chest.png",
+          "score": 2.9643002482775356,
+          "probabilities": {
+            "0": 0.006221644248631183,
+            "1": 0.013785212887525742,
+            "2": 0.1281769196095065,
+            "3": 0.731305494957381,
+            "4": 0.10639452636704577,
+            "5": 0.0100306057487901,
+            "6": 0.004085596181119893
+          },
+          "toward": -0.03569975172246442
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a blue potion bottle",
+      "files": [
+        "default-blue-potion-bottle.png",
+        "default-blue-potion-bottle.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-blue-potion-bottle.png",
+          "score": 2.9659052144682767,
+          "probabilities": {
+            "0": 0.004129341636232196,
+            "1": 0.009260438336713767,
+            "2": 0.08261645494777622,
+            "3": 0.835115502003391,
+            "4": 0.06088363548318756,
+            "5": 0.0054369472631077935,
+            "6": 0.0025576803295914293
+          },
+          "toward": 0.03409478553172329
+        },
+        {
+          "shownFirst": "default-blue-potion-bottle.png",
+          "score": 2.9659052144682767,
+          "probabilities": {
+            "0": 0.004129341636232196,
+            "1": 0.009260438336713767,
+            "2": 0.08261645494777622,
+            "3": 0.835115502003391,
+            "4": 0.06088363548318756,
+            "5": 0.0054369472631077935,
+            "6": 0.0025576803295914293
+          },
+          "toward": -0.03409478553172329
+        }
+      ],
+      "costUsd": 0.00004276
+    },
+    {
+      "arm": "default",
+      "subject": "a wooden signpost",
+      "files": [
+        "default-wooden-signpost.png",
+        "default-wooden-signpost.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-wooden-signpost.png",
+          "score": 2.9690167698099494,
+          "probabilities": {
+            "0": 0.0037840850576980663,
+            "1": 0.009512186330362877,
+            "2": 0.09325313516132297,
+            "3": 0.8122331243621416,
+            "4": 0.07268340149222813,
+            "5": 0.005639071475874723,
+            "6": 0.0028949961203716765
+          },
+          "toward": 0.03098323019005056
+        },
+        {
+          "shownFirst": "default-wooden-signpost.png",
+          "score": 2.9690167698099494,
+          "probabilities": {
+            "0": 0.0037840850576980663,
+            "1": 0.009512186330362877,
+            "2": 0.09325313516132297,
+            "3": 0.8122331243621416,
+            "4": 0.07268340149222813,
+            "5": 0.005639071475874723,
+            "6": 0.0028949961203716765
+          },
+          "toward": -0.03098323019005056
+        }
+      ],
+      "costUsd": 0.00004276
+    },
+    {
+      "arm": "default",
+      "subject": "a yellow chick",
+      "files": [
+        "default-yellow-chick.png",
+        "default-yellow-chick.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-yellow-chick.png",
+          "score": 2.9657368796255206,
+          "probabilities": {
+            "0": 0.004553432148669867,
+            "1": 0.00967239421373658,
+            "2": 0.09902661158659994,
+            "3": 0.8013888296179844,
+            "4": 0.07602230313599585,
+            "5": 0.006263014941432266,
+            "6": 0.003073414355580888
+          },
+          "toward": 0.03426312037447943
+        },
+        {
+          "shownFirst": "default-yellow-chick.png",
+          "score": 2.9657368796255206,
+          "probabilities": {
+            "0": 0.004553432148669867,
+            "1": 0.00967239421373658,
+            "2": 0.09902661158659994,
+            "3": 0.8013888296179844,
+            "4": 0.07602230313599585,
+            "5": 0.006263014941432266,
+            "6": 0.003073414355580888
+          },
+          "toward": -0.03426312037447943
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a grey cat sitting",
+      "files": [
+        "default-grey-cat-sitting.png",
+        "default-grey-cat-sitting.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-grey-cat-sitting.png",
+          "score": 2.967527728713775,
+          "probabilities": {
+            "0": 0.003651479556945517,
+            "1": 0.009144862712455711,
+            "2": 0.104301002785383,
+            "3": 0.7940445480788951,
+            "4": 0.07970211972786112,
+            "5": 0.006097185548333518,
+            "6": 0.003058801590126006
+          },
+          "toward": 0.032472271286224874
+        },
+        {
+          "shownFirst": "default-grey-cat-sitting.png",
+          "score": 2.967527728713775,
+          "probabilities": {
+            "0": 0.003651479556945517,
+            "1": 0.009144862712455711,
+            "2": 0.104301002785383,
+            "3": 0.7940445480788951,
+            "4": 0.07970211972786112,
+            "5": 0.006097185548333518,
+            "6": 0.003058801590126006
+          },
+          "toward": -0.032472271286224874
+        }
+      ],
+      "costUsd": 0.00004276
+    },
+    {
+      "arm": "default",
+      "subject": "a garden gnome hat on a post",
+      "files": [
+        "default-garden-gnome-hat-on-a-post.png",
+        "default-garden-gnome-hat-on-a-post.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-garden-gnome-hat-on-a-post.png",
+          "score": 2.9741871040993186,
+          "probabilities": {
+            "0": 0.0056891756995734455,
+            "1": 0.014646685140331876,
+            "2": 0.14026598283992733,
+            "3": 0.698011667111595,
+            "4": 0.12638640860737704,
+            "5": 0.01057266609233336,
+            "6": 0.004427414508862005
+          },
+          "toward": 0.025812895900681365
+        },
+        {
+          "shownFirst": "default-garden-gnome-hat-on-a-post.png",
+          "score": 2.9741871040993186,
+          "probabilities": {
+            "0": 0.0056891756995734455,
+            "1": 0.014646685140331876,
+            "2": 0.14026598283992733,
+            "3": 0.698011667111595,
+            "4": 0.12638640860737704,
+            "5": 0.01057266609233336,
+            "6": 0.004427414508862005
+          },
+          "toward": -0.025812895900681365
+        }
+      ],
+      "costUsd": 0.00004288
+    },
+    {
+      "arm": "default",
+      "subject": "a brass key",
+      "files": [
+        "default-brass-key.png",
+        "default-brass-key.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-brass-key.png",
+          "score": 2.968145420794997,
+          "probabilities": {
+            "0": 0.0052021602247298284,
+            "1": 0.011307421436847768,
+            "2": 0.1342978462304106,
+            "3": 0.7248899733026535,
+            "4": 0.11192543959361334,
+            "5": 0.008392326655555062,
+            "6": 0.003984832556189861
+          },
+          "toward": 0.03185457920500312
+        },
+        {
+          "shownFirst": "default-brass-key.png",
+          "score": 2.968145420794997,
+          "probabilities": {
+            "0": 0.0052021602247298284,
+            "1": 0.011307421436847768,
+            "2": 0.1342978462304106,
+            "3": 0.7248899733026535,
+            "4": 0.11192543959361334,
+            "5": 0.008392326655555062,
+            "6": 0.003984832556189861
+          },
+          "toward": -0.03185457920500312
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a loaf of bread",
+      "files": [
+        "default-loaf-of-bread.png",
+        "default-loaf-of-bread.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-loaf-of-bread.png",
+          "score": 2.9655572865316526,
+          "probabilities": {
+            "0": 0.006199185310994945,
+            "1": 0.016258649666956487,
+            "2": 0.14053288761056482,
+            "3": 0.699426584743783,
+            "4": 0.12243803687722965,
+            "5": 0.01066697483952788,
+            "6": 0.004477680950943166
+          },
+          "toward": 0.034442713468347375
+        },
+        {
+          "shownFirst": "default-loaf-of-bread.png",
+          "score": 2.9655572865316526,
+          "probabilities": {
+            "0": 0.006199185310994945,
+            "1": 0.016258649666956487,
+            "2": 0.14053288761056482,
+            "3": 0.699426584743783,
+            "4": 0.12243803687722965,
+            "5": 0.01066697483952788,
+            "6": 0.004477680950943166
+          },
+          "toward": -0.034442713468347375
+        }
+      ],
+      "costUsd": 0.00004276
+    },
+    {
+      "arm": "default",
+      "subject": "a watering can",
+      "files": [
+        "default-watering-can.png",
+        "default-watering-can.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-watering-can.png",
+          "score": 2.94744182719047,
+          "probabilities": {
+            "0": 0.004289050026032955,
+            "1": 0.010533412632833226,
+            "2": 0.12063673362827212,
+            "3": 0.7746723474345819,
+            "4": 0.08073179163472885,
+            "5": 0.006129249402874873,
+            "6": 0.0030074152406761403
+          },
+          "toward": 0.052558172809530124
+        },
+        {
+          "shownFirst": "default-watering-can.png",
+          "score": 2.94744182719047,
+          "probabilities": {
+            "0": 0.004289050026032955,
+            "1": 0.010533412632833226,
+            "2": 0.12063673362827212,
+            "3": 0.7746723474345819,
+            "4": 0.08073179163472885,
+            "5": 0.006129249402874873,
+            "6": 0.0030074152406761403
+          },
+          "toward": -0.052558172809530124
+        }
+      ],
+      "costUsd": 0.00004272
+    },
+    {
+      "arm": "default",
+      "subject": "a snail",
+      "files": [
+        "default-snail.png",
+        "default-snail.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-snail.png",
+          "score": 2.9702984020977743,
+          "probabilities": {
+            "0": 0.004258267530603642,
+            "1": 0.00967216009300812,
+            "2": 0.08823495492975188,
+            "3": 0.8191654903530272,
+            "4": 0.06951182498441104,
+            "5": 0.006331251506652429,
+            "6": 0.002826050602545813
+          },
+          "toward": 0.029701597902225707
+        },
+        {
+          "shownFirst": "default-snail.png",
+          "score": 2.9702984020977743,
+          "probabilities": {
+            "0": 0.004258267530603642,
+            "1": 0.00967216009300812,
+            "2": 0.08823495492975188,
+            "3": 0.8191654903530272,
+            "4": 0.06951182498441104,
+            "5": 0.006331251506652429,
+            "6": 0.002826050602545813
+          },
+          "toward": -0.029701597902225707
+        }
+      ],
+      "costUsd": 0.00004272
+    }
+  ],
+  "graded": [
+    {
+      "subject": "a stone lantern",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a stone lantern, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.9784603030699797,
+          "probabilities": {
+            "0": 0.0971722838677439,
+            "1": 0.26786562737368913,
+            "2": 0.3765989565624074,
+            "3": 0.13253280788500119,
+            "4": 0.08136981254274189,
+            "5": 0.03244398186499433,
+            "6": 0.012016529903422165
+          },
+          "toward": 1.0215396969300203
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.5053935067365027,
+          "probabilities": {
+            "0": 0.013808841881110734,
+            "1": 0.04249568900364221,
+            "2": 0.1104809554038225,
+            "3": 0.24768777886234192,
+            "4": 0.4514389834161967,
+            "5": 0.11140987192391211,
+            "6": 0.02267787950897377
+          },
+          "toward": 0.5053935067365027
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a round clay pot",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a round clay pot, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.788162594516391,
+          "probabilities": {
+            "0": 0.10112343171700011,
+            "1": 0.32511640953309867,
+            "2": 0.37408537699907735,
+            "3": 0.11864045983231579,
+            "4": 0.054715550200734035,
+            "5": 0.017820779621389463,
+            "6": 0.008497992096384485
+          },
+          "toward": 1.211837405483609
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.5673643533109485,
+          "probabilities": {
+            "0": 0.011852356195826702,
+            "1": 0.0296277689553632,
+            "2": 0.09674478738125662,
+            "3": 0.25398263796197423,
+            "4": 0.4773168844521916,
+            "5": 0.10982183242194299,
+            "6": 0.02065373263144466
+          },
+          "toward": 0.5673643533109485
+        }
+      ],
+      "costUsd": 0.00004184
+    },
+    {
+      "subject": "a wooden barrel",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a wooden barrel, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.051303341746664,
+          "probabilities": {
+            "0": 0.09634572169906809,
+            "1": 0.21054037852136476,
+            "2": 0.4118365053515281,
+            "3": 0.1562529073849477,
+            "4": 0.08698662776059567,
+            "5": 0.027842436369956265,
+            "6": 0.010195422912539312
+          },
+          "toward": 0.9486966582533358
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.5690521794546584,
+          "probabilities": {
+            "0": 0.01195261257935838,
+            "1": 0.027283146589983237,
+            "2": 0.09290332803241398,
+            "3": 0.25316873124565015,
+            "4": 0.499901590662061,
+            "5": 0.09189372492854758,
+            "6": 0.022896865961985743
+          },
+          "toward": 0.5690521794546584
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "an apple",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of an apple, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.9315566119254988,
+          "probabilities": {
+            "0": 0.08300869545891884,
+            "1": 0.23285982113276785,
+            "2": 0.4570592965411898,
+            "3": 0.15290191765037717,
+            "4": 0.05257956439695214,
+            "5": 0.013990041747353526,
+            "6": 0.007600663072440571
+          },
+          "toward": 1.0684433880745012
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.751320178546583,
+          "probabilities": {
+            "0": 0.013084138026047588,
+            "1": 0.02760519964092841,
+            "2": 0.06592291571211113,
+            "3": 0.1886083565000004,
+            "4": 0.536309732983643,
+            "5": 0.13001279677675795,
+            "6": 0.03845686036051155
+          },
+          "toward": 0.7513201785465831
+        }
+      ],
+      "costUsd": 0.00004176
+    },
+    {
+      "subject": "a leafy tree",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a leafy tree, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.0010928045891796,
+          "probabilities": {
+            "0": 0.09833951324767051,
+            "1": 0.268881815598472,
+            "2": 0.3477631929090332,
+            "3": 0.15111360019386338,
+            "4": 0.09692002885378334,
+            "5": 0.026227408007147724,
+            "6": 0.010754441190029856
+          },
+          "toward": 0.9989071954108204
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.463185464210389,
+          "probabilities": {
+            "0": 0.014085177976823671,
+            "1": 0.03251839189192096,
+            "2": 0.12816851265696116,
+            "3": 0.27550181094214743,
+            "4": 0.42047327180802796,
+            "5": 0.10958548139872083,
+            "6": 0.019667353325397922
+          },
+          "toward": 0.463185464210389
+        }
+      ],
+      "costUsd": 0.00004184
+    },
+    {
+      "subject": "a campfire",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a campfire, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 0.19941582675610395,
+          "probabilities": {
+            "0": 0.8204181036379479,
+            "1": 0.1711515696130198,
+            "2": 0.002969140724803837,
+            "3": 0.002038640482616378,
+            "4": 0.001521829627167559,
+            "5": 0.001281559749710188,
+            "6": 0.0006191561647343589
+          },
+          "toward": 2.800584173243896
+        },
+        {
+          "shownFirst": "default",
+          "score": 5.835732575470473,
+          "probabilities": {
+            "0": 0.0015577872980622564,
+            "1": 0.0016031830930714555,
+            "2": 0.0021665337354262334,
+            "3": 0.0027983577609383753,
+            "4": 0.005142277211014821,
+            "5": 0.11955902262924549,
+            "6": 0.8671728382722413
+          },
+          "toward": 2.835732575470473
+        }
+      ],
+      "costUsd": 0.000042
+    },
+    {
+      "subject": "a wooden chair",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a wooden chair, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.750791831066756,
+          "probabilities": {
+            "0": 0.06913215397168983,
+            "1": 0.16119675917375423,
+            "2": 0.262325634920188,
+            "3": 0.13376686526847564,
+            "4": 0.22961589759866083,
+            "5": 0.11859651855083196,
+            "6": 0.025366170516399292
+          },
+          "toward": 0.24920816893324416
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.7114791569741423,
+          "probabilities": {
+            "0": 0.049050078405922286,
+            "1": 0.15017370062764526,
+            "2": 0.2995108938162705,
+            "3": 0.16647350781261538,
+            "4": 0.2290897728449385,
+            "5": 0.08770822505929228,
+            "6": 0.01799382143331576
+          },
+          "toward": -0.2885208430258577
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a lit candle",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a lit candle, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.9586536740468523,
+          "probabilities": {
+            "0": 0.10447103838290209,
+            "1": 0.27159416855391233,
+            "2": 0.3677277128163888,
+            "3": 0.12723500378583827,
+            "4": 0.08661391059281533,
+            "5": 0.030705569077472405,
+            "6": 0.011652596790670716
+          },
+          "toward": 1.0413463259531477
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.5663383779450504,
+          "probabilities": {
+            "0": 0.017736202574000933,
+            "1": 0.05895728198289966,
+            "2": 0.11557837889032195,
+            "3": 0.1774812345359783,
+            "4": 0.44361297741381733,
+            "5": 0.150474822699588,
+            "6": 0.03615910190339379
+          },
+          "toward": 0.5663383779450504
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a red mushroom",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a red mushroom, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.594531025204511,
+          "probabilities": {
+            "0": 0.08512453422353249,
+            "1": 0.39438044252963395,
+            "2": 0.4192812453522204,
+            "3": 0.06473657633469318,
+            "4": 0.020823832712683423,
+            "5": 0.009837180967796958,
+            "6": 0.005816187879439703
+          },
+          "toward": 1.405468974795489
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.151940060891925,
+          "probabilities": {
+            "0": 0.009123352567831566,
+            "1": 0.01811064002512945,
+            "2": 0.024317596760667116,
+            "3": 0.06497890685726018,
+            "4": 0.5717328813207774,
+            "5": 0.267093753319434,
+            "6": 0.04464286914890022
+          },
+          "toward": 1.151940060891925
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a small green shrub",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a small green shrub, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 5.66129507621606,
+          "probabilities": {
+            "0": 0.0015179999669988735,
+            "1": 0.001999459289269823,
+            "2": 0.00291018812601922,
+            "3": 0.0036089305275047185,
+            "4": 0.008493614316980423,
+            "5": 0.28014485481504486,
+            "6": 0.701324952958182
+          },
+          "toward": -2.66129507621606
+        },
+        {
+          "shownFirst": "default",
+          "score": 0.27244113271983145,
+          "probabilities": {
+            "0": 0.750493719907286,
+            "1": 0.23929915600480972,
+            "2": 0.004115071015362317,
+            "3": 0.0022698213413924217,
+            "4": 0.0017461111166533966,
+            "5": 0.0013387974934718667,
+            "6": 0.000737323121024488
+          },
+          "toward": -2.7275588672801687
+        }
+      ],
+      "costUsd": 0.00004208
+    },
+    {
+      "subject": "a blue potion bottle",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a blue potion bottle, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.4563878309095346,
+          "probabilities": {
+            "0": 0.10367269870389323,
+            "1": 0.5162596347500475,
+            "2": 0.2734454699675387,
+            "3": 0.05431667143782226,
+            "4": 0.03589580398774207,
+            "5": 0.011754300957762438,
+            "6": 0.004655420195193699
+          },
+          "toward": 1.5436121690904654
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.206324521951077,
+          "probabilities": {
+            "0": 0.010088400625868027,
+            "1": 0.0506359037659025,
+            "2": 0.06390941014636407,
+            "3": 0.04156888239806343,
+            "4": 0.3309170327567325,
+            "5": 0.4377872021710903,
+            "6": 0.0650931681359791
+          },
+          "toward": 1.2063245219510774
+        }
+      ],
+      "costUsd": 0.00004184
+    },
+    {
+      "subject": "a treasure chest",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a treasure chest, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.7999794795200117,
+          "probabilities": {
+            "0": 0.05108644205032114,
+            "1": 0.12577617069597907,
+            "2": 0.29072986271110546,
+            "3": 0.1644225530247077,
+            "4": 0.2616230685846483,
+            "5": 0.08518776761032489,
+            "6": 0.021174135322913505
+          },
+          "toward": 0.2000205204799883
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.643648715323515,
+          "probabilities": {
+            "0": 0.04963148259024861,
+            "1": 0.12942559978146984,
+            "2": 0.33294986654202874,
+            "3": 0.1910216010571804,
+            "4": 0.22612062924166862,
+            "5": 0.05432886240465075,
+            "6": 0.016521958382752996
+          },
+          "toward": -0.35635128467648514
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a wooden signpost",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a wooden signpost, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.1884504896785333,
+          "probabilities": {
+            "0": 0.0357186514621982,
+            "1": 0.116671034654714,
+            "2": 0.18663190850283037,
+            "3": 0.11372064937448202,
+            "4": 0.4012342248647128,
+            "5": 0.12372439641051228,
+            "6": 0.022299134730550077
+          },
+          "toward": -0.18845048967853328
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.6279633481461904,
+          "probabilities": {
+            "0": 0.02915488825183653,
+            "1": 0.15337679007910915,
+            "2": 0.3998059468347946,
+            "3": 0.10849972656110225,
+            "4": 0.21225131519998414,
+            "5": 0.0809977745247918,
+            "6": 0.015913558548381602
+          },
+          "toward": -0.37203665185380963
+        }
+      ],
+      "costUsd": 0.00004184
+    },
+    {
+      "subject": "a yellow chick",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a yellow chick, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.626813409913042,
+          "probabilities": {
+            "0": 0.10071963229747971,
+            "1": 0.3338851349105693,
+            "2": 0.47201481232274456,
+            "3": 0.050653826947456126,
+            "4": 0.023488851411931723,
+            "5": 0.012444688792023238,
+            "6": 0.006793053317795344
+          },
+          "toward": 1.373186590086958
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.7108551983229527,
+          "probabilities": {
+            "0": 0.014529042680406772,
+            "1": 0.055055434637182064,
+            "2": 0.07966389100031658,
+            "3": 0.09701832661781044,
+            "4": 0.586960930522642,
+            "5": 0.14306096750871425,
+            "6": 0.023711407032927873
+          },
+          "toward": 0.7108551983229527
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a grey cat sitting",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a grey cat sitting, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.9161556254621814,
+          "probabilities": {
+            "0": 0.11178736161275403,
+            "1": 0.22369906400029174,
+            "2": 0.44815248036230515,
+            "3": 0.11451512606083163,
+            "4": 0.06667948192332945,
+            "5": 0.025110621381461407,
+            "6": 0.01005586465902661
+          },
+          "toward": 1.0838443745378186
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.6447654990040133,
+          "probabilities": {
+            "0": 0.01747254503104959,
+            "1": 0.04727835974175233,
+            "2": 0.12249841862729859,
+            "3": 0.12850548879047746,
+            "4": 0.48165783562364173,
+            "5": 0.17518161997301737,
+            "6": 0.027405732212762983
+          },
+          "toward": 0.6447654990040133
+        }
+      ],
+      "costUsd": 0.00004184
+    },
+    {
+      "subject": "a garden gnome hat on a post",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a garden gnome hat on a post, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.7774290003460815,
+          "probabilities": {
+            "0": 0.12344734912370695,
+            "1": 0.33147674062263377,
+            "2": 0.34246043699724954,
+            "3": 0.09950012879653136,
+            "4": 0.0639116071904615,
+            "5": 0.02833785303899268,
+            "6": 0.010865884230424202
+          },
+          "toward": 1.2225709996539185
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.400518990914255,
+          "probabilities": {
+            "0": 0.015173129093731499,
+            "1": 0.05017099000264074,
+            "2": 0.12187923987703217,
+            "3": 0.2819225271147436,
+            "4": 0.4117264884374144,
+            "5": 0.10084976678296396,
+            "6": 0.018277858691473674
+          },
+          "toward": 0.400518990914255
+        }
+      ],
+      "costUsd": 0.00004196
+    },
+    {
+      "subject": "a brass key",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a brass key, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 5.771602607918247,
+          "probabilities": {
+            "0": 0.0018425791937545864,
+            "1": 0.002256643167233452,
+            "2": 0.002824905422453284,
+            "3": 0.0033178399909945732,
+            "4": 0.006618688212723504,
+            "5": 0.17156818299481477,
+            "6": 0.8115711610180258
+          },
+          "toward": -2.771602607918247
+        },
+        {
+          "shownFirst": "default",
+          "score": 0.25518681221648315,
+          "probabilities": {
+            "0": 0.767450501039199,
+            "1": 0.22265094233948765,
+            "2": 0.0036942882684067374,
+            "3": 0.002397146256797378,
+            "4": 0.0017466099541188454,
+            "5": 0.001393658098627936,
+            "6": 0.0006668540433624766
+          },
+          "toward": -2.744813187783517
+        }
+      ],
+      "costUsd": 0.000042
+    },
+    {
+      "subject": "a loaf of bread",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a loaf of bread, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.373941442946346,
+          "probabilities": {
+            "0": 0.02755151342086174,
+            "1": 0.08013040209055193,
+            "2": 0.16503232319880193,
+            "3": 0.157505131931544,
+            "4": 0.3860897023399964,
+            "5": 0.15527337280589085,
+            "6": 0.028417554212353133
+          },
+          "toward": -0.3739414429463461
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.5842648962379786,
+          "probabilities": {
+            "0": 0.0686008327651246,
+            "1": 0.17017734654751607,
+            "2": 0.29266980011801863,
+            "3": 0.13674649064324362,
+            "4": 0.25456951888828594,
+            "5": 0.0631856642553153,
+            "6": 0.014050346782495749
+          },
+          "toward": -0.4157351037620214
+        }
+      ],
+      "costUsd": 0.00004184
+    },
+    {
+      "subject": "a watering can",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a watering can, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.713536799750432,
+          "probabilities": {
+            "0": 0.10986409707040148,
+            "1": 0.28991981938187145,
+            "2": 0.46530834517016567,
+            "3": 0.07305002419743643,
+            "4": 0.04241264866948663,
+            "5": 0.012470770305856938,
+            "6": 0.006974295204781479
+          },
+          "toward": 1.286463200249568
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.036158706162831,
+          "probabilities": {
+            "0": 0.009995232545200744,
+            "1": 0.020840437733258454,
+            "2": 0.03889144007719793,
+            "3": 0.08909724349552724,
+            "4": 0.5759288662590588,
+            "5": 0.22495248658618108,
+            "6": 0.040294293303575715
+          },
+          "toward": 1.0361587061628308
+        }
+      ],
+      "costUsd": 0.0000418
+    },
+    {
+      "subject": "a snail",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "a pixel art game sprite of a snail, 48 pixels tall, in the game's approved pixel-art look, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.3509629368177993,
+          "probabilities": {
+            "0": 0.0860618723626911,
+            "1": 0.21305952601673267,
+            "2": 0.3301954672545624,
+            "3": 0.10471262021881782,
+            "4": 0.18400066965185888,
+            "5": 0.0644471299439693,
+            "6": 0.01752271455136778
+          },
+          "toward": 0.6490370631822007
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.5764445932142843,
+          "probabilities": {
+            "0": 0.015464124801678495,
+            "1": 0.03588610613754563,
+            "2": 0.14723612329858615,
+            "3": 0.16522618381773202,
+            "4": 0.46121913105664775,
+            "5": 0.14427882052708063,
+            "6": 0.030689510360729408
+          },
+          "toward": 0.5764445932142843
+        }
+      ],
+      "costUsd": 0.0000418
+    }
   ]
 }

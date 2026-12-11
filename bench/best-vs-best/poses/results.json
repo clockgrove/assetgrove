@@ -1344,97 +1344,169 @@
   "headToHead": [
     {
       "subject": "pose-1",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) waving hello with the free hand: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "nb3"],
+      "orders": [
+        "default",
+        "nb3"
+      ],
       "winner": "tie",
       "costUsd": 0.00014296
     },
     {
       "subject": "pose-6",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) lighting a street lamp with the lantern pole raised high: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014312
     },
     {
       "subject": "pose-2",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) sitting on a wooden crate: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014292
     },
     {
       "subject": "pose-4",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) jumping with both feet off the ground: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.000143
     },
     {
       "subject": "pose-3",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) running fast: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.0001428
     },
     {
       "subject": "pose-5",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) crouching low: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014288
     },
     {
       "subject": "pose-8",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) pointing into the distance: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014288
     },
     {
       "subject": "pose-7",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) bowing politely: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014284
     },
     {
       "subject": "pose-10",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) laughing with the head tilted back: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014296
     },
     {
       "subject": "pose-12",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) an angry expression, frowning with clenched fist: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014312
     },
     {
       "subject": "pose-11",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) yawning sleepily, eyes half closed: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["nb3", "nb3"],
+      "orders": [
+        "nb3",
+        "nb3"
+      ],
       "winner": "nb3",
       "costUsd": 0.00014304
     },
     {
       "subject": "pose-9",
-      "arms": ["nb3", "default"],
+      "arms": [
+        "nb3",
+        "default"
+      ],
       "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) a surprised expression, eyes wide and mouth open: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
-      "orders": ["default", "default"],
+      "orders": [
+        "default",
+        "default"
+      ],
       "winner": "default",
       "costUsd": 0.00014308
     }
@@ -1442,5 +1514,1413 @@
   "notes": [
     "Rerun of 2026-12-10's first run, whose identity score could not fail and never asked whether the pose was drawn. References, in order: the lamplighter's committed turnaround, its four views cut from it, then frames of #867's committed default walk strips; both arms get the same first 14, Nano Banana 3's listed maximum.",
     "The head-to-head judge is shown the character's approved turnaround (image 1) before the two candidates."
+  ],
+  "sameArm": [
+    {
+      "arm": "nb3",
+      "subject": "pose-6",
+      "files": [
+        "nb3-pose-6.png",
+        "nb3-pose-6.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-6.png",
+          "score": 3.000113307550614,
+          "probabilities": {
+            "0": 0.004348912757179224,
+            "1": 0.011132202194565257,
+            "2": 0.14671759953963304,
+            "3": 0.6719511947906545,
+            "4": 0.15309370697171584,
+            "5": 0.009220808459557226,
+            "6": 0.0035355752866949313
+          },
+          "toward": -0.00011330755061411679
+        },
+        {
+          "shownFirst": "nb3-pose-6.png",
+          "score": 3.000113307550614,
+          "probabilities": {
+            "0": 0.004348912757179224,
+            "1": 0.011132202194565257,
+            "2": 0.14671759953963304,
+            "3": 0.6719511947906545,
+            "4": 0.15309370697171584,
+            "5": 0.009220808459557226,
+            "6": 0.0035355752866949313
+          },
+          "toward": 0.00011330755061411679
+        }
+      ],
+      "costUsd": 0.0001456
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-4",
+      "files": [
+        "nb3-pose-4.png",
+        "nb3-pose-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-4.png",
+          "score": 2.9562332110222806,
+          "probabilities": {
+            "0": 0.004866466830244013,
+            "1": 0.013021130004260459,
+            "2": 0.20675719959155278,
+            "3": 0.5901789128659397,
+            "4": 0.17065320539154652,
+            "5": 0.010590390227828855,
+            "6": 0.0039326950886275245
+          },
+          "toward": 0.04376678897771935
+        },
+        {
+          "shownFirst": "nb3-pose-4.png",
+          "score": 2.9562332110222806,
+          "probabilities": {
+            "0": 0.004866466830244013,
+            "1": 0.013021130004260459,
+            "2": 0.20675719959155278,
+            "3": 0.5901789128659397,
+            "4": 0.17065320539154652,
+            "5": 0.010590390227828855,
+            "6": 0.0039326950886275245
+          },
+          "toward": -0.04376678897771935
+        }
+      ],
+      "costUsd": 0.00014548
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-1",
+      "files": [
+        "nb3-pose-1.png",
+        "nb3-pose-1.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-1.png",
+          "score": 2.9951566391442777,
+          "probabilities": {
+            "0": 0.0035165801970321736,
+            "1": 0.010775065488428874,
+            "2": 0.19786963436102628,
+            "3": 0.5791845452991008,
+            "4": 0.19573137628555146,
+            "5": 0.009373626318875347,
+            "6": 0.0035491720499851373
+          },
+          "toward": 0.004843360855722345
+        },
+        {
+          "shownFirst": "nb3-pose-1.png",
+          "score": 2.9951566391442777,
+          "probabilities": {
+            "0": 0.0035165801970321736,
+            "1": 0.010775065488428874,
+            "2": 0.19786963436102628,
+            "3": 0.5791845452991008,
+            "4": 0.19573137628555146,
+            "5": 0.009373626318875347,
+            "6": 0.0035491720499851373
+          },
+          "toward": -0.004843360855722345
+        }
+      ],
+      "costUsd": 0.00014544
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-3",
+      "files": [
+        "nb3-pose-3.png",
+        "nb3-pose-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-3.png",
+          "score": 2.9824452083334725,
+          "probabilities": {
+            "0": 0.004006470062404019,
+            "1": 0.011101199856621571,
+            "2": 0.17954323871303138,
+            "3": 0.6256463529237478,
+            "4": 0.16691342030622863,
+            "5": 0.009071117773168087,
+            "6": 0.003718200364798332
+          },
+          "toward": 0.017554791666527514
+        },
+        {
+          "shownFirst": "nb3-pose-3.png",
+          "score": 2.9824452083334725,
+          "probabilities": {
+            "0": 0.004006470062404019,
+            "1": 0.011101199856621571,
+            "2": 0.17954323871303138,
+            "3": 0.6256463529237478,
+            "4": 0.16691342030622863,
+            "5": 0.009071117773168087,
+            "6": 0.003718200364798332
+          },
+          "toward": -0.017554791666527514
+        }
+      ],
+      "costUsd": 0.00014528
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-2",
+      "files": [
+        "nb3-pose-2.png",
+        "nb3-pose-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-2.png",
+          "score": 2.986921170805496,
+          "probabilities": {
+            "0": 0.005209578375215151,
+            "1": 0.016612999508638343,
+            "2": 0.18979817080894457,
+            "3": 0.5836168185702265,
+            "4": 0.18813517907355595,
+            "5": 0.012442864306452564,
+            "6": 0.004184389356966979
+          },
+          "toward": 0.013078829194503871
+        },
+        {
+          "shownFirst": "nb3-pose-2.png",
+          "score": 2.986921170805496,
+          "probabilities": {
+            "0": 0.005209578375215151,
+            "1": 0.016612999508638343,
+            "2": 0.18979817080894457,
+            "3": 0.5836168185702265,
+            "4": 0.18813517907355595,
+            "5": 0.012442864306452564,
+            "6": 0.004184389356966979
+          },
+          "toward": -0.013078829194503871
+        }
+      ],
+      "costUsd": 0.0001454
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-5",
+      "files": [
+        "nb3-pose-5.png",
+        "nb3-pose-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-5.png",
+          "score": 3.002865006592776,
+          "probabilities": {
+            "0": 0.004319941636183239,
+            "1": 0.011772527653490565,
+            "2": 0.19927203408813632,
+            "3": 0.5647982200082672,
+            "4": 0.20486618620214192,
+            "5": 0.011137536541041394,
+            "6": 0.003833553870739459
+          },
+          "toward": -0.0028650065927759982
+        },
+        {
+          "shownFirst": "nb3-pose-5.png",
+          "score": 3.002865006592776,
+          "probabilities": {
+            "0": 0.004319941636183239,
+            "1": 0.011772527653490565,
+            "2": 0.19927203408813632,
+            "3": 0.5647982200082672,
+            "4": 0.20486618620214192,
+            "5": 0.011137536541041394,
+            "6": 0.003833553870739459
+          },
+          "toward": 0.0028650065927759982
+        }
+      ],
+      "costUsd": 0.00014536
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-7",
+      "files": [
+        "nb3-pose-7.png",
+        "nb3-pose-7.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-7.png",
+          "score": 2.9534975773681715,
+          "probabilities": {
+            "0": 0.006917846218199776,
+            "1": 0.014581148563345027,
+            "2": 0.16777462731407455,
+            "3": 0.6602884423203055,
+            "4": 0.13402067510616555,
+            "5": 0.01208441607635831,
+            "6": 0.00433284440155119
+          },
+          "toward": 0.046502422631828466
+        },
+        {
+          "shownFirst": "nb3-pose-7.png",
+          "score": 2.9534975773681715,
+          "probabilities": {
+            "0": 0.006917846218199776,
+            "1": 0.014581148563345027,
+            "2": 0.16777462731407455,
+            "3": 0.6602884423203055,
+            "4": 0.13402067510616555,
+            "5": 0.01208441607635831,
+            "6": 0.00433284440155119
+          },
+          "toward": -0.046502422631828466
+        }
+      ],
+      "costUsd": 0.00014532
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-9",
+      "files": [
+        "nb3-pose-9.png",
+        "nb3-pose-9.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-9.png",
+          "score": 2.9744124364040982,
+          "probabilities": {
+            "0": 0.004239653754337258,
+            "1": 0.011179378072422695,
+            "2": 0.1790338859301904,
+            "3": 0.6327563244022943,
+            "4": 0.16066809080575875,
+            "5": 0.00851205216860355,
+            "6": 0.0036106148663931827
+          },
+          "toward": 0.025587563595901752
+        },
+        {
+          "shownFirst": "nb3-pose-9.png",
+          "score": 2.9744124364040982,
+          "probabilities": {
+            "0": 0.004239653754337258,
+            "1": 0.011179378072422695,
+            "2": 0.1790338859301904,
+            "3": 0.6327563244022943,
+            "4": 0.16066809080575875,
+            "5": 0.00851205216860355,
+            "6": 0.0036106148663931827
+          },
+          "toward": -0.025587563595901752
+        }
+      ],
+      "costUsd": 0.00014556
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-8",
+      "files": [
+        "nb3-pose-8.png",
+        "nb3-pose-8.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-8.png",
+          "score": 3.0157369564970984,
+          "probabilities": {
+            "0": 0.004072720994690462,
+            "1": 0.011154978309265135,
+            "2": 0.18598662717796008,
+            "3": 0.5798908196371992,
+            "4": 0.20515991364015893,
+            "5": 0.010113031084677615,
+            "6": 0.0036219091560485703
+          },
+          "toward": -0.015736956497098387
+        },
+        {
+          "shownFirst": "nb3-pose-8.png",
+          "score": 3.0157369564970984,
+          "probabilities": {
+            "0": 0.004072720994690462,
+            "1": 0.011154978309265135,
+            "2": 0.18598662717796008,
+            "3": 0.5798908196371992,
+            "4": 0.20515991364015893,
+            "5": 0.010113031084677615,
+            "6": 0.0036219091560485703
+          },
+          "toward": 0.015736956497098387
+        }
+      ],
+      "costUsd": 0.00014536
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-10",
+      "files": [
+        "nb3-pose-10.png",
+        "nb3-pose-10.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-10.png",
+          "score": 2.9867729954046056,
+          "probabilities": {
+            "0": 0.0041829477611971255,
+            "1": 0.009305479812463002,
+            "2": 0.15985751414554494,
+            "3": 0.6647834906754725,
+            "4": 0.14944247160732352,
+            "5": 0.008936447142652335,
+            "6": 0.003491648855346616
+          },
+          "toward": 0.013227004595394387
+        },
+        {
+          "shownFirst": "nb3-pose-10.png",
+          "score": 2.9867729954046056,
+          "probabilities": {
+            "0": 0.0041829477611971255,
+            "1": 0.009305479812463002,
+            "2": 0.15985751414554494,
+            "3": 0.6647834906754725,
+            "4": 0.14944247160732352,
+            "5": 0.008936447142652335,
+            "6": 0.003491648855346616
+          },
+          "toward": -0.013227004595394387
+        }
+      ],
+      "costUsd": 0.00014544
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-11",
+      "files": [
+        "nb3-pose-11.png",
+        "nb3-pose-11.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-11.png",
+          "score": 2.9756981428727127,
+          "probabilities": {
+            "0": 0.00433232278599139,
+            "1": 0.011483421942215319,
+            "2": 0.1805407501247059,
+            "3": 0.6290497435273659,
+            "4": 0.16080552434490789,
+            "5": 0.009967530929525447,
+            "6": 0.003820706345288181
+          },
+          "toward": 0.024301857127287274
+        },
+        {
+          "shownFirst": "nb3-pose-11.png",
+          "score": 2.9756981428727127,
+          "probabilities": {
+            "0": 0.00433232278599139,
+            "1": 0.011483421942215319,
+            "2": 0.1805407501247059,
+            "3": 0.6290497435273659,
+            "4": 0.16080552434490789,
+            "5": 0.009967530929525447,
+            "6": 0.003820706345288181
+          },
+          "toward": -0.024301857127287274
+        }
+      ],
+      "costUsd": 0.00014552
+    },
+    {
+      "arm": "nb3",
+      "subject": "pose-12",
+      "files": [
+        "nb3-pose-12.png",
+        "nb3-pose-12.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "nb3-pose-12.png",
+          "score": 2.961619712804823,
+          "probabilities": {
+            "0": 0.004781172431941396,
+            "1": 0.011007645330625752,
+            "2": 0.19456396669008458,
+            "3": 0.6142640666971924,
+            "4": 0.16225110355071884,
+            "5": 0.009104751997046325,
+            "6": 0.004027293302390669
+          },
+          "toward": 0.038380287195177054
+        },
+        {
+          "shownFirst": "nb3-pose-12.png",
+          "score": 2.961619712804823,
+          "probabilities": {
+            "0": 0.004781172431941396,
+            "1": 0.011007645330625752,
+            "2": 0.19456396669008458,
+            "3": 0.6142640666971924,
+            "4": 0.16225110355071884,
+            "5": 0.009104751997046325,
+            "6": 0.004027293302390669
+          },
+          "toward": -0.038380287195177054
+        }
+      ],
+      "costUsd": 0.0001456
+    },
+    {
+      "arm": "default",
+      "subject": "pose-1",
+      "files": [
+        "default-pose-1.png",
+        "default-pose-1.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-1.png",
+          "score": 3.0176100367056615,
+          "probabilities": {
+            "0": 0.004148474773043193,
+            "1": 0.01053140575038679,
+            "2": 0.19847091077691392,
+            "3": 0.5544505986488101,
+            "4": 0.21907865171616958,
+            "5": 0.00944934341772014,
+            "6": 0.0038706149169562593
+          },
+          "toward": -0.017610036705661525
+        },
+        {
+          "shownFirst": "default-pose-1.png",
+          "score": 3.0176100367056615,
+          "probabilities": {
+            "0": 0.004148474773043193,
+            "1": 0.01053140575038679,
+            "2": 0.19847091077691392,
+            "3": 0.5544505986488101,
+            "4": 0.21907865171616958,
+            "5": 0.00944934341772014,
+            "6": 0.0038706149169562593
+          },
+          "toward": 0.017610036705661525
+        }
+      ],
+      "costUsd": 0.00014752
+    },
+    {
+      "arm": "default",
+      "subject": "pose-4",
+      "files": [
+        "default-pose-4.png",
+        "default-pose-4.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-4.png",
+          "score": 2.927622094527886,
+          "probabilities": {
+            "0": 0.0077945082921609555,
+            "1": 0.023891979264876573,
+            "2": 0.19702229988200093,
+            "3": 0.6013968942541051,
+            "4": 0.14942780354781024,
+            "5": 0.015015470008826396,
+            "6": 0.005451044750219828
+          },
+          "toward": 0.07237790547211409
+        },
+        {
+          "shownFirst": "default-pose-4.png",
+          "score": 2.927622094527886,
+          "probabilities": {
+            "0": 0.0077945082921609555,
+            "1": 0.023891979264876573,
+            "2": 0.19702229988200093,
+            "3": 0.6013968942541051,
+            "4": 0.14942780354781024,
+            "5": 0.015015470008826396,
+            "6": 0.005451044750219828
+          },
+          "toward": -0.07237790547211409
+        }
+      ],
+      "costUsd": 0.00014756
+    },
+    {
+      "arm": "default",
+      "subject": "pose-2",
+      "files": [
+        "default-pose-2.png",
+        "default-pose-2.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-2.png",
+          "score": 2.9778129659869674,
+          "probabilities": {
+            "0": 0.004738699826346823,
+            "1": 0.01426854187158248,
+            "2": 0.18422712830776403,
+            "3": 0.6100121551034253,
+            "4": 0.1729078217731594,
+            "5": 0.009651503609388004,
+            "6": 0.004194149508333948
+          },
+          "toward": 0.02218703401303257
+        },
+        {
+          "shownFirst": "default-pose-2.png",
+          "score": 2.9778129659869674,
+          "probabilities": {
+            "0": 0.004738699826346823,
+            "1": 0.01426854187158248,
+            "2": 0.18422712830776403,
+            "3": 0.6100121551034253,
+            "4": 0.1729078217731594,
+            "5": 0.009651503609388004,
+            "6": 0.004194149508333948
+          },
+          "toward": -0.02218703401303257
+        }
+      ],
+      "costUsd": 0.00014748
+    },
+    {
+      "arm": "default",
+      "subject": "pose-3",
+      "files": [
+        "default-pose-3.png",
+        "default-pose-3.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-3.png",
+          "score": 2.9709738858813903,
+          "probabilities": {
+            "0": 0.004338701255615029,
+            "1": 0.01136763065720166,
+            "2": 0.15227704146292978,
+            "3": 0.6885486200186433,
+            "4": 0.13156441171605707,
+            "5": 0.008272903959147688,
+            "6": 0.003630690930405441
+          },
+          "toward": 0.02902611411860967
+        },
+        {
+          "shownFirst": "default-pose-3.png",
+          "score": 2.9709738858813903,
+          "probabilities": {
+            "0": 0.004338701255615029,
+            "1": 0.01136763065720166,
+            "2": 0.15227704146292978,
+            "3": 0.6885486200186433,
+            "4": 0.13156441171605707,
+            "5": 0.008272903959147688,
+            "6": 0.003630690930405441
+          },
+          "toward": -0.02902611411860967
+        }
+      ],
+      "costUsd": 0.00014736
+    },
+    {
+      "arm": "default",
+      "subject": "pose-5",
+      "files": [
+        "default-pose-5.png",
+        "default-pose-5.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-5.png",
+          "score": 2.98865582932372,
+          "probabilities": {
+            "0": 0.004093771685541419,
+            "1": 0.010201512216473762,
+            "2": 0.18115278558689746,
+            "3": 0.6185220563691598,
+            "4": 0.17327245482348808,
+            "5": 0.009051758378616992,
+            "6": 0.0037056609398224407
+          },
+          "toward": 0.011344170676280019
+        },
+        {
+          "shownFirst": "default-pose-5.png",
+          "score": 2.98865582932372,
+          "probabilities": {
+            "0": 0.004093771685541419,
+            "1": 0.010201512216473762,
+            "2": 0.18115278558689746,
+            "3": 0.6185220563691598,
+            "4": 0.17327245482348808,
+            "5": 0.009051758378616992,
+            "6": 0.0037056609398224407
+          },
+          "toward": -0.011344170676280019
+        }
+      ],
+      "costUsd": 0.00014744
+    },
+    {
+      "arm": "default",
+      "subject": "pose-6",
+      "files": [
+        "default-pose-6.png",
+        "default-pose-6.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-6.png",
+          "score": 2.969787617814942,
+          "probabilities": {
+            "0": 0.005475600355596103,
+            "1": 0.013616738271832556,
+            "2": 0.17577755322748956,
+            "3": 0.6328489883144249,
+            "4": 0.15921075905890816,
+            "5": 0.009196392721268279,
+            "6": 0.0038739680504803445
+          },
+          "toward": 0.03021238218505795
+        },
+        {
+          "shownFirst": "default-pose-6.png",
+          "score": 2.969787617814942,
+          "probabilities": {
+            "0": 0.005475600355596103,
+            "1": 0.013616738271832556,
+            "2": 0.17577755322748956,
+            "3": 0.6328489883144249,
+            "4": 0.15921075905890816,
+            "5": 0.009196392721268279,
+            "6": 0.0038739680504803445
+          },
+          "toward": -0.03021238218505795
+        }
+      ],
+      "costUsd": 0.00014768
+    },
+    {
+      "arm": "default",
+      "subject": "pose-7",
+      "files": [
+        "default-pose-7.png",
+        "default-pose-7.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-7.png",
+          "score": 2.96563673977568,
+          "probabilities": {
+            "0": 0.004902791199050502,
+            "1": 0.01463537678067917,
+            "2": 0.20567354045395123,
+            "3": 0.5789276254295755,
+            "4": 0.18056084928277996,
+            "5": 0.011170892456529581,
+            "6": 0.004128924397434061
+          },
+          "toward": 0.03436326022431979
+        },
+        {
+          "shownFirst": "default-pose-7.png",
+          "score": 2.96563673977568,
+          "probabilities": {
+            "0": 0.004902791199050502,
+            "1": 0.01463537678067917,
+            "2": 0.20567354045395123,
+            "3": 0.5789276254295755,
+            "4": 0.18056084928277996,
+            "5": 0.011170892456529581,
+            "6": 0.004128924397434061
+          },
+          "toward": -0.03436326022431979
+        }
+      ],
+      "costUsd": 0.0001474
+    },
+    {
+      "arm": "default",
+      "subject": "pose-8",
+      "files": [
+        "default-pose-8.png",
+        "default-pose-8.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-8.png",
+          "score": 2.989214170809899,
+          "probabilities": {
+            "0": 0.004090872755899021,
+            "1": 0.010232996857133027,
+            "2": 0.2127586905015091,
+            "3": 0.5536869975099008,
+            "4": 0.20726919389919335,
+            "5": 0.008441466034914785,
+            "6": 0.003519782441449771
+          },
+          "toward": 0.010785829190100849
+        },
+        {
+          "shownFirst": "default-pose-8.png",
+          "score": 2.989214170809899,
+          "probabilities": {
+            "0": 0.004090872755899021,
+            "1": 0.010232996857133027,
+            "2": 0.2127586905015091,
+            "3": 0.5536869975099008,
+            "4": 0.20726919389919335,
+            "5": 0.008441466034914785,
+            "6": 0.003519782441449771
+          },
+          "toward": -0.010785829190100849
+        }
+      ],
+      "costUsd": 0.00014744
+    },
+    {
+      "arm": "default",
+      "subject": "pose-9",
+      "files": [
+        "default-pose-9.png",
+        "default-pose-9.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-9.png",
+          "score": 2.9530583873961715,
+          "probabilities": {
+            "0": 0.005152700523876214,
+            "1": 0.013856665294101761,
+            "2": 0.23619508364536299,
+            "3": 0.5306185432837912,
+            "4": 0.19987889897723407,
+            "5": 0.01034832060276786,
+            "6": 0.003949787672865799
+          },
+          "toward": 0.04694161260382845
+        },
+        {
+          "shownFirst": "default-pose-9.png",
+          "score": 2.9530583873961715,
+          "probabilities": {
+            "0": 0.005152700523876214,
+            "1": 0.013856665294101761,
+            "2": 0.23619508364536299,
+            "3": 0.5306185432837912,
+            "4": 0.19987889897723407,
+            "5": 0.01034832060276786,
+            "6": 0.003949787672865799
+          },
+          "toward": -0.04694161260382845
+        }
+      ],
+      "costUsd": 0.00014764
+    },
+    {
+      "arm": "default",
+      "subject": "pose-10",
+      "files": [
+        "default-pose-10.png",
+        "default-pose-10.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-10.png",
+          "score": 2.9778901322622047,
+          "probabilities": {
+            "0": 0.004198376076830396,
+            "1": 0.01033083149384091,
+            "2": 0.18190693311188927,
+            "3": 0.6254581154918081,
+            "4": 0.1665315794932457,
+            "5": 0.008200215898135362,
+            "6": 0.0033739484342502368
+          },
+          "toward": 0.02210986773779533
+        },
+        {
+          "shownFirst": "default-pose-10.png",
+          "score": 2.9778901322622047,
+          "probabilities": {
+            "0": 0.004198376076830396,
+            "1": 0.01033083149384091,
+            "2": 0.18190693311188927,
+            "3": 0.6254581154918081,
+            "4": 0.1665315794932457,
+            "5": 0.008200215898135362,
+            "6": 0.0033739484342502368
+          },
+          "toward": -0.02210986773779533
+        }
+      ],
+      "costUsd": 0.00014752
+    },
+    {
+      "arm": "default",
+      "subject": "pose-11",
+      "files": [
+        "default-pose-11.png",
+        "default-pose-11.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-11.png",
+          "score": 2.984703003217292,
+          "probabilities": {
+            "0": 0.004388991046228847,
+            "1": 0.01149859755708751,
+            "2": 0.193171890954575,
+            "3": 0.595196897362903,
+            "4": 0.18112274995513072,
+            "5": 0.010946306902626117,
+            "6": 0.003674566221448643
+          },
+          "toward": 0.015296996782708128
+        },
+        {
+          "shownFirst": "default-pose-11.png",
+          "score": 2.984703003217292,
+          "probabilities": {
+            "0": 0.004388991046228847,
+            "1": 0.01149859755708751,
+            "2": 0.193171890954575,
+            "3": 0.595196897362903,
+            "4": 0.18112274995513072,
+            "5": 0.010946306902626117,
+            "6": 0.003674566221448643
+          },
+          "toward": -0.015296996782708128
+        }
+      ],
+      "costUsd": 0.0001476
+    },
+    {
+      "arm": "default",
+      "subject": "pose-12",
+      "files": [
+        "default-pose-12.png",
+        "default-pose-12.png"
+      ],
+      "orders": [
+        {
+          "shownFirst": "default-pose-12.png",
+          "score": 2.990853130450981,
+          "probabilities": {
+            "0": 0.00480872484854824,
+            "1": 0.011779630036783683,
+            "2": 0.1873910196032909,
+            "3": 0.5958967036105814,
+            "4": 0.1879359824472363,
+            "5": 0.008270216134430271,
+            "6": 0.003917723319129159
+          },
+          "toward": 0.009146869549018888
+        },
+        {
+          "shownFirst": "default-pose-12.png",
+          "score": 2.990853130450981,
+          "probabilities": {
+            "0": 0.00480872484854824,
+            "1": 0.011779630036783683,
+            "2": 0.1873910196032909,
+            "3": 0.5958967036105814,
+            "4": 0.1879359824472363,
+            "5": 0.008270216134430271,
+            "6": 0.003917723319129159
+          },
+          "toward": -0.009146869549018888
+        }
+      ],
+      "costUsd": 0.00014768
+    }
+  ],
+  "graded": [
+    {
+      "subject": "pose-1",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) waving hello with the free hand: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.033703720524461,
+          "probabilities": {
+            "0": 0.005447778849214749,
+            "1": 0.020246948500745904,
+            "2": 0.26838880465417686,
+            "3": 0.373463394690384,
+            "4": 0.31045883522771156,
+            "5": 0.017511790733238674,
+            "6": 0.004482447344528322
+          },
+          "toward": -0.03370372052446102
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.1286288569901064,
+          "probabilities": {
+            "0": 0.0053100511772660895,
+            "1": 0.020813337750194602,
+            "2": 0.22661717769701814,
+            "3": 0.3677402324706186,
+            "4": 0.3510250257670197,
+            "5": 0.023704687461356875,
+            "6": 0.004789487676526123
+          },
+          "toward": 0.1286288569901064
+        }
+      ],
+      "costUsd": 0.00014648
+    },
+    {
+      "subject": "pose-2",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) sitting on a wooden crate: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.919109175456391,
+          "probabilities": {
+            "0": 0.008375452643144826,
+            "1": 0.060268648953919694,
+            "2": 0.3405281140397247,
+            "3": 0.23606799043692503,
+            "4": 0.31020935692415946,
+            "5": 0.03855972259714917,
+            "6": 0.00599071440497715
+          },
+          "toward": 0.08089082454360907
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.406056106753109,
+          "probabilities": {
+            "0": 0.007377408487216118,
+            "1": 0.02826724439782809,
+            "2": 0.18474743015117553,
+            "3": 0.20345158352057535,
+            "4": 0.49045464348321544,
+            "5": 0.07808946220159468,
+            "6": 0.007612227758394795
+          },
+          "toward": 0.406056106753109
+        }
+      ],
+      "costUsd": 0.00014644
+    },
+    {
+      "subject": "pose-6",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) lighting a street lamp with the lantern pole raised high: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.637961182828156,
+          "probabilities": {
+            "0": 0.018021192869868977,
+            "1": 0.09027726274666054,
+            "2": 0.13014414194708518,
+            "3": 0.09120563203631911,
+            "4": 0.36914934474290195,
+            "5": 0.2700331928362259,
+            "6": 0.03116923282093847
+          },
+          "toward": -0.637961182828156
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.8961844153779843,
+          "probabilities": {
+            "0": 0.041531768749431826,
+            "1": 0.16276045702866504,
+            "2": 0.25614606646005056,
+            "3": 0.12462721687294727,
+            "4": 0.24759543274466717,
+            "5": 0.14716590503372182,
+            "6": 0.02017315311051648
+          },
+          "toward": -0.10381558462201568
+        }
+      ],
+      "costUsd": 0.00014664
+    },
+    {
+      "subject": "pose-3",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) running fast: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.8909391343304542,
+          "probabilities": {
+            "0": 0.008192085780807592,
+            "1": 0.04813169966106932,
+            "2": 0.33873182442616157,
+            "3": 0.2995062058503169,
+            "4": 0.2660164461665003,
+            "5": 0.033771045090757255,
+            "6": 0.005650693024387274
+          },
+          "toward": 0.10906086566954576
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.2901553891252697,
+          "probabilities": {
+            "0": 0.008743519516575322,
+            "1": 0.03983933565090266,
+            "2": 0.20608531537513367,
+            "3": 0.24469572709627183,
+            "4": 0.4068660990792689,
+            "5": 0.08602617457287628,
+            "6": 0.007743828708971265
+          },
+          "toward": 0.2901553891252697
+        }
+      ],
+      "costUsd": 0.00014632
+    },
+    {
+      "subject": "pose-4",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) jumping with both feet off the ground: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 1.6722018234728642,
+          "probabilities": {
+            "0": 0.1488932922914903,
+            "1": 0.447116309622789,
+            "2": 0.20492978209114723,
+            "3": 0.06100166452506958,
+            "4": 0.0702937547710372,
+            "5": 0.05554524318237794,
+            "6": 0.012219953516088922
+          },
+          "toward": 1.3277981765271358
+        },
+        {
+          "shownFirst": "default",
+          "score": 4.90297070937125,
+          "probabilities": {
+            "0": 0.008743474970281608,
+            "1": 0.02264480956643152,
+            "2": 0.021394515273331895,
+            "3": 0.01754903947356705,
+            "4": 0.10562029292533048,
+            "5": 0.5818786276102128,
+            "6": 0.24216924018084457
+          },
+          "toward": 1.9029707093712496
+        }
+      ],
+      "costUsd": 0.00014652
+    },
+    {
+      "subject": "pose-5",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) crouching low: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.914334197222336,
+          "probabilities": {
+            "0": 0.008704523296604915,
+            "1": 0.05331122074861589,
+            "2": 0.34037476555662943,
+            "3": 0.2601417044283407,
+            "4": 0.2938652520767538,
+            "5": 0.037227879589908065,
+            "6": 0.006374654303147349
+          },
+          "toward": 0.085665802777664
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.3391773514011494,
+          "probabilities": {
+            "0": 0.007151895242769711,
+            "1": 0.02843513306202516,
+            "2": 0.1951255546744802,
+            "3": 0.2457988376757826,
+            "4": 0.44183410397904477,
+            "5": 0.07416867214875006,
+            "6": 0.007485803217147795
+          },
+          "toward": 0.33917735140114935
+        }
+      ],
+      "costUsd": 0.0001464
+    },
+    {
+      "subject": "pose-7",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) bowing politely: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.398067244186089,
+          "probabilities": {
+            "0": 0.009516109934430193,
+            "1": 0.046884916699032574,
+            "2": 0.041888039142868115,
+            "3": 0.027995888685158093,
+            "4": 0.2801123233600754,
+            "5": 0.4986470433650695,
+            "6": 0.09495567881336615
+          },
+          "toward": -1.3980672441860893
+        },
+        {
+          "shownFirst": "default",
+          "score": 2.097905004111992,
+          "probabilities": {
+            "0": 0.0761675273663249,
+            "1": 0.2948770860376247,
+            "2": 0.35189392331210656,
+            "3": 0.08740373601438783,
+            "4": 0.12288848008063066,
+            "5": 0.0551405400490837,
+            "6": 0.01162870713984165
+          },
+          "toward": -0.902094995888008
+        }
+      ],
+      "costUsd": 0.00014636
+    },
+    {
+      "subject": "pose-8",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) pointing into the distance: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.8935311408176823,
+          "probabilities": {
+            "0": 0.007344891479249793,
+            "1": 0.04804734933135638,
+            "2": 0.33672919288678765,
+            "3": 0.2945832036872558,
+            "4": 0.28379653742166644,
+            "5": 0.023903306197785336,
+            "6": 0.005595518995898455
+          },
+          "toward": 0.10646885918231774
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.29842132519404,
+          "probabilities": {
+            "0": 0.0058028991556736045,
+            "1": 0.022943394184259554,
+            "2": 0.19168571178654595,
+            "3": 0.2839230414185208,
+            "4": 0.4435231725900467,
+            "5": 0.04648599236878064,
+            "6": 0.005635788496172669
+          },
+          "toward": 0.29842132519403997
+        }
+      ],
+      "costUsd": 0.0001464
+    },
+    {
+      "subject": "pose-9",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) a surprised expression, eyes wide and mouth open: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.114469217086779,
+          "probabilities": {
+            "0": 0.010579586364747292,
+            "1": 0.06636554793263104,
+            "2": 0.2562771399132406,
+            "3": 0.21639207365398888,
+            "4": 0.3729507438367415,
+            "5": 0.07003925677317006,
+            "6": 0.007395651525480586
+          },
+          "toward": -0.11446921708677893
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.005146080293561,
+          "probabilities": {
+            "0": 0.008622716720398143,
+            "1": 0.05831668566847073,
+            "2": 0.28460015431625285,
+            "3": 0.2677023018821395,
+            "4": 0.33570603133645227,
+            "5": 0.03861460545736232,
+            "6": 0.0064375046189242184
+          },
+          "toward": 0.005146080293561006
+        }
+      ],
+      "costUsd": 0.0001466
+    },
+    {
+      "subject": "pose-10",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) laughing with the head tilted back: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9128113901740678,
+          "probabilities": {
+            "0": 0.010376603629409096,
+            "1": 0.06592453525615315,
+            "2": 0.33361935397309617,
+            "3": 0.24252258836230564,
+            "4": 0.29205193496359444,
+            "5": 0.04915726086222088,
+            "6": 0.006347722953220524
+          },
+          "toward": 0.08718860982593224
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.361783897692469,
+          "probabilities": {
+            "0": 0.00850400494521797,
+            "1": 0.035508131041432245,
+            "2": 0.19791968315954464,
+            "3": 0.2144944168203996,
+            "4": 0.43919321451160687,
+            "5": 0.09610300530647092,
+            "6": 0.008277544215327795
+          },
+          "toward": 0.3617838976924692
+        }
+      ],
+      "costUsd": 0.00014648
+    },
+    {
+      "subject": "pose-11",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) yawning sleepily, eyes half closed: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.8266116875346388,
+          "probabilities": {
+            "0": 0.011488082203369016,
+            "1": 0.06773332596119594,
+            "2": 0.3505764670983766,
+            "3": 0.2683580541255984,
+            "4": 0.2631085667208632,
+            "5": 0.032196025227140136,
+            "6": 0.006539478663456771
+          },
+          "toward": 0.17338831246536124
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.3925370621104527,
+          "probabilities": {
+            "0": 0.007431481699246774,
+            "1": 0.031562252657924846,
+            "2": 0.17615170553135873,
+            "3": 0.22585800208934398,
+            "4": 0.47177789905577,
+            "5": 0.07932615789943528,
+            "6": 0.00789250106692037
+          },
+          "toward": 0.3925370621104527
+        }
+      ],
+      "costUsd": 0.00014656
+    },
+    {
+      "subject": "pose-12",
+      "arms": [
+        "nb3",
+        "default"
+      ],
+      "ask": "the locked character of image 1 (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) an angry expression, frowning with clenched fist: unmistakably the same character as its turnaround, the asked pose or expression, one whole figure, nothing added, as a game asset",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9171030501494704,
+          "probabilities": {
+            "0": 0.005471439340398548,
+            "1": 0.027249021655268282,
+            "2": 0.3014838770981653,
+            "3": 0.3993783921133997,
+            "4": 0.2477496829620711,
+            "5": 0.014253154874794395,
+            "6": 0.004414431955902695
+          },
+          "toward": 0.08289694985052964
+        },
+        {
+          "shownFirst": "default",
+          "score": 3.099421854339443,
+          "probabilities": {
+            "0": 0.005139961873686627,
+            "1": 0.021760035764061453,
+            "2": 0.23950449146924763,
+            "3": 0.36599987494953484,
+            "4": 0.34195361992801004,
+            "5": 0.02101336501651428,
+            "6": 0.004628650998945076
+          },
+          "toward": 0.09942185433944317
+        }
+      ],
+      "costUsd": 0.00014664
+    }
   ]
 }

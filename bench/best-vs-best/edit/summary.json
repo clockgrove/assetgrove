@@ -2,6 +2,29 @@
   "test": "edit",
   "title": "Targeted edit",
   "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 40,
+    "comparisons": 80,
+    "selfPairs": 40,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "margin": 1
+  },
   "arms": [
     {
       "arm": "nb3",
@@ -15,11 +38,24 @@
         "identity": 19,
         "outside-change": 16
       },
+      "reportedQuality": {
+        "not recorded": 20
+      },
       "atAskedSize": 7,
       "headToHead": {
         "wins": 20,
         "losses": 0,
         "ties": 0
+      },
+      "marginHeadToHead": {
+        "wins": 10,
+        "losses": 0,
+        "ties": 10,
+        "tieReasons": {
+          "withinMargin": 10,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 0.8273685000000001,
       "costPerPassUsd": 0.0551579,
@@ -37,11 +73,24 @@
         "identity": 19,
         "outside-change": 1
       },
+      "reportedQuality": {
+        "not recorded": 20
+      },
       "atAskedSize": 9,
       "headToHead": {
         "wins": 0,
         "losses": 20,
         "ties": 0
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 10,
+        "ties": 10,
+        "tieReasons": {
+          "withinMargin": 10,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 0.8000000000000002,
       "costPerPassUsd": null,
