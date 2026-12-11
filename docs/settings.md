@@ -271,15 +271,9 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP tool `settings_change`) is the file's only writer. It writes only the caps, one provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` packages (`--extension`, repeatable), each on a person's confirmation:
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, one provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` packages (`--extension`, repeatable). A person confirms each write: in an MCP form, which writes what they submit, or with `assetgrove confirm <id>` after exit 8 `confirmation_required`. Headless settings exit 8 and write nothing.
 
-- An MCP form shows the proposed values; an accept writes what the person submitted.
-- Otherwise it exits 8 `confirmation_required`; `assetgrove confirm <id>` at a terminal writes it.
-- Headless settings exit 8 and write nothing.
-
-A write changes only those fields, adds `confirmedBy.<field path>` and keeps every other byte. It creates a missing core provider entry or file.
-
-A package not resolving from the project, or whose `api` core refuses, exits 2 before asking. The confirmation shows each version; a listed one is `unchanged`; each added gets `confirmedBy.extensions.<package>`.
+A write changes only those fields and their `confirmedBy.<field path>` (one per added package), creating a missing core provider entry or file. Each package must resolve from the project with an `api` core accepts, else it exits 2 unasked; the confirmation shows each version, marking a listed one `unchanged`.
 
 ## Delegation
 
