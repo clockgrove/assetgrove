@@ -1,22 +1,24 @@
 {
   "test": "sprite",
   "title": "Transparent sprite",
-  "ask": "a pixel art game sprite about 48 pixels tall, cut out cleanly from its background, ready to drop into a game",
+  "ask": "a pixel art game sprite 48 pixels tall (40 to 56), in the game's approved pixel-art look, cut out cleanly from its background, ready to drop into a game",
   "checks": {
-    "pixel-grid": "art at one art pixel per frame pixel, in a frame the art fits 1:1 (#823, #872)",
-    "edge-halo": "edge halo (#548): the matte left no fringe of the old background; an image that came already transparent is measured by its soft edge",
-    "drawn": "a Boolean decision on perplexity/pplx-decider-v1.2: the model's own image, before background removal (a transparent one over magenta), shows the whole subject cleanly drawn; a failure is a drawing fault",
-    "cut-out": "stage's cut-out decision (#364), on perplexity/pplx-decider-v1.2: no part of the subject lost, no background kept; a failure whose drawn decision passed is a matte fault"
+    "output-settings": "#915's comparison of the asked output settings with what the provider reported and what came back (size or ratio and tier, quality, background, format); a candidate whose output does not match what was asked fails",
+    "art-size": "the delivered art is 40 to 56 px tall, 48 asked (#913's band, one sixth either side), measured as the delivered frame's opaque box",
+    "pixel-grid": "the still generator's own pixel-grid check on the delivered frame: one art pixel per frame pixel (#823, #872, #913)",
+    "edge-halo": "the still generator's own edge-halo check (#548): the matte left no fringe of the old background",
+    "drawn": "a Boolean decision on perplexity/pplx-decider-v1.2, given the metadata: the model's own last image, before background removal (a transparent one over magenta), shows the whole subject cleanly drawn; a failure is a drawing fault",
+    "cut-out": "stage's cut-out question (#364) on perplexity/pplx-decider-v1.2, given the metadata: the delivered frame lost no part of the subject and kept no background; a failure whose drawn decision passed is a matte fault"
   },
   "judge": "perplexity/pplx-decider-v1.2",
   "arms": {
     "nb3": {
       "model": "google/gemini-nano-banana-3",
-      "settings": "1:1, 1K, transparent background asked in its image output options"
+      "settings": "the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame"
     },
     "default": {
       "model": "openai/gpt-image-2",
-      "settings": "the `still` route as shipped (1024x1024, opaque), then stage's background removal"
+      "settings": "the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal"
     }
   },
   "extraCalls": [
@@ -26,13 +28,15 @@
       "settings": {
         "providerOptions": {
           "openai": {
-            "background": "transparent"
+            "quality": "high",
+            "background": "transparent",
+            "outputFormat": "png"
           }
         }
       },
       "references": 0,
       "costUsd": 0,
-      "ms": 1086,
+      "ms": 600,
       "requestId": "",
       "what": "probe: a transparent background asked of openai/gpt-image-2: refused, gateway image: Transparent background is not supported for this model. (HTTP 400, code internal_server_error)"
     },
@@ -58,13 +62,354 @@
         }
       },
       "references": 0,
-      "costUsd": 0.038667,
-      "ms": 9693,
-      "requestId": "gen_01M9H5WNK8FS7PJKS64JWT5B0V",
+      "costUsd": 0.0464145,
+      "ms": 15348,
+      "requestId": "gen_01M9J8P29F6RPJHBY7368W4CJ3",
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        }
+      },
       "what": "probe: a transparent background asked of google/gemini-nano-banana-3: honoured, a 1024x1024 PNG with 77% of its pixels not opaque (`probe-nb3.png`)"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.0389235,
+      "ms": 7256,
+      "requestId": "gen_01M9J8PHB2HW70ETGKBTGTKJ1N",
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "pixel-art style anchor `anchors/nb3-1.png` (as made: `anchors/nb3-1.made.png`): a wooden crate, art 68x64"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        }
+      },
+      "references": 0,
+      "costUsd": 0.041001,
+      "ms": 8766,
+      "requestId": "gen_01M9J8PVCS7G3KZSAS4GCGAZEM",
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "pixel-art style anchor `anchors/nb3-2.png` (as made: `anchors/nb3-2.made.png`): a green frog, art 41x40"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        }
+      },
+      "references": 0,
+      "costUsd": 0.211015,
+      "ms": 99299,
+      "requestId": "gen_01M9J8Q7AB5A1CQGTQD6NB93MY",
+      "output": {
+        "requested": {
+          "size": "1024x1024",
+          "quality": "high",
+          "background": "opaque",
+          "outputFormat": "png"
+        },
+        "reported": {
+          "size": "1024x1024",
+          "quality": "high",
+          "background": "opaque",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "pixel-art style anchor `anchors/default-1.png` (as made: `anchors/default-1.made.png`): a wooden crate, art 55x63"
+    },
+    {
+      "operation": "still",
+      "model": "openai/gpt-image-2",
+      "settings": {
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        }
+      },
+      "references": 0,
+      "costUsd": 0.211015,
+      "ms": 98283,
+      "requestId": "gen_01M9J8TBWYVHCBS3D1YT862TB4",
+      "output": {
+        "requested": {
+          "size": "1024x1024",
+          "quality": "high",
+          "background": "opaque",
+          "outputFormat": "png"
+        },
+        "reported": {
+          "size": "1024x1024",
+          "quality": "high",
+          "background": "opaque",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "pixel-art style anchor `anchors/default-2.png` (as made: `anchors/default-2.made.png`): a green frog, art 34x34"
     }
   ],
   "candidates": [
+    {
+      "subject": "an apple",
+      "arm": "nb3",
+      "file": "nb3-apple.png",
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "responseFormat": [
+                {
+                  "type": "image",
+                  "background": "transparent"
+                }
+              ]
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.09082573999999999,
+        "ms": 47526,
+        "requestId": "gen_01M9J8XFRD4JTG0VRJ9Q46HE2J",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "art-size": {
+          "passed": true,
+          "detail": "art 45x48 against 48 px asked (40 to 56)",
+          "value": 48
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "not measured"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 0.97",
+          "value": 0.9654801786401209
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+          "value": 0.04660864224922498
+        }
+      },
+      "passed": true,
+      "redrawn": 0,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (45x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        }
+      },
+      "made": "nb3-apple.made.png",
+      "artSize": {
+        "width": 45,
+        "height": 48,
+        "atAskedSize": true
+      }
+    },
+    {
+      "subject": "an apple",
+      "arm": "default",
+      "file": "default-apple.png",
+      "call": {
+        "operation": "still",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 5,
+        "styleReferences": 4,
+        "costUsd": 0.50909924,
+        "ms": 234735,
+        "requestId": "gen_01M9J8Z8XMZK2W4YWBP9YHH3K9",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1024x1024, quality high, background opaque, outputFormat png; provider reported size 1024x1024, quality high, background opaque, outputFormat png; returned size 1024x1024, transparent false, outputFormat png"
+        },
+        "art-size": {
+          "passed": true,
+          "detail": "art 45x47 against 48 px asked (40 to 56)",
+          "value": 47
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "drawn": {
+          "passed": true,
+          "detail": "probability it is drawn whole and clean 1.00",
+          "value": 0.9957064686242619
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.09451034282194619
+        }
+      },
+      "passed": true,
+      "redrawn": 1,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (45x47 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
+        }
+      },
+      "made": "default-apple.made.png",
+      "artSize": {
+        "width": 45,
+        "height": 47,
+        "atAskedSize": true
+      }
+    },
     {
       "subject": "a round clay pot",
       "arm": "nb3",
@@ -88,39 +433,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.038631,
-        "ms": 7848,
-        "requestId": "gen_01M9FKHKB87VXXKWC7X5HX4E37"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.08653228,
+        "ms": 103602,
+        "requestId": "gen_01M9J97ANS5YPYV1MQEBW4QQAV",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.95",
-          "value": 0.9517688430231219
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+          "detail": "the art (45x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "shown": "nb3-round-clay-pot.cutout.png",
-      "artSize": {
-        "width": 36,
-        "height": 36,
-        "atAskedSize": false
-      }
+      "made": "nb3-round-clay-pot.made.png"
     },
     {
       "subject": "a wooden barrel",
@@ -145,39 +496,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.044157,
-        "ms": 13854,
-        "requestId": "gen_01M9FKHTZ7HCWK2TEV26GCRFR3"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.07310529999999998,
+        "ms": 78632,
+        "requestId": "gen_01M9J9AYQG3H98YG52HT1CW1V6",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9904869093788117
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
+          "detail": "the art (38x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 70,
-        "height": 90,
-        "atAskedSize": false
-      },
-      "shown": "nb3-wooden-barrel.cutout.png"
+      "made": "nb3-wooden-barrel.made.png"
     },
     {
       "subject": "a red mushroom",
@@ -202,39 +559,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0369195,
-        "ms": 8019,
-        "requestId": "gen_01M9FKJ8GCQCH9VDCHMG5Q2KN5"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.0727318,
+        "ms": 59806,
+        "requestId": "gen_01M9J9CVA4ZHYCN0Y5Y2KT9SR8",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9872145134542274
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+          "detail": "the art (45x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 26,
-        "height": 28,
-        "atAskedSize": false
-      },
-      "shown": "nb3-red-mushroom.cutout.png"
+      "made": "nb3-red-mushroom.made.png"
     },
     {
       "subject": "a small green shrub",
@@ -259,39 +622,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0376935,
-        "ms": 9280,
-        "requestId": "gen_01M9FKJGB50WYB65KDPVGC03DD"
+        "references": 5,
+        "styleReferences": 4,
+        "costUsd": 0.1443198,
+        "ms": 140973,
+        "requestId": "gen_01M9J9F5T0XJF9H7DD91KCBH4E",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 1,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.93",
-          "value": 0.9290488861743804
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+          "detail": "the art (50x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 38,
-        "height": 34,
-        "atAskedSize": false
-      },
-      "shown": "nb3-small-green-shrub.cutout.png"
+      "made": "nb3-small-green-shrub.made.png"
     },
     {
       "subject": "a stone lantern",
@@ -316,39 +685,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.044382,
-        "ms": 12439,
-        "requestId": "gen_01M9FKJSEM9D6AZAJZR70QC253"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.0791518,
+        "ms": 96205,
+        "requestId": "gen_01M9J9KH0BA0XZPBY4FKJDQEV9",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.86",
-          "value": 0.8634658315001194
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+          "detail": "the art (24x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 34,
-        "height": 64,
-        "atAskedSize": false
-      },
-      "shown": "nb3-stone-lantern.cutout.png"
+      "made": "nb3-stone-lantern.made.png"
     },
     {
       "subject": "a treasure chest",
@@ -373,39 +748,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0458445,
-        "ms": 14161,
-        "requestId": "gen_01M9FKK5JAB91M5V7S1K6F85EC"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.07798926,
+        "ms": 87058,
+        "requestId": "gen_01M9J9PEKHNNFC3JSW0GASS12P",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.87",
-          "value": 0.8650826173593472
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)"
+          "detail": "the art (58x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 31,
-        "height": 28,
-        "atAskedSize": false
-      },
-      "shown": "nb3-treasure-chest.cutout.png"
+      "made": "nb3-treasure-chest.made.png"
     },
     {
       "subject": "a blue potion bottle",
@@ -430,39 +811,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0397035,
-        "ms": 9032,
-        "requestId": "gen_01M9FKKKE37WQNXKZT1WDC4FPB"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.09399782,
+        "ms": 93517,
+        "requestId": "gen_01M9J9RVETDKPYEAF8JDGXYE9G",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.94",
-          "value": 0.9399627203980104
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+          "detail": "the art (33x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 36,
-        "height": 56,
-        "atAskedSize": true
-      },
-      "shown": "nb3-blue-potion-bottle.cutout.png"
+      "made": "nb3-blue-potion-bottle.made.png"
     },
     {
       "subject": "a wooden signpost",
@@ -487,39 +874,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0412785,
-        "ms": 9499,
-        "requestId": "gen_01M9FKKW746CJA4PH72M04P8P1"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.06494881999999999,
+        "ms": 76499,
+        "requestId": "gen_01M9J9VND174E2PSYSKCRY3MA5",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.96",
-          "value": 0.9623622036043195
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+          "detail": "the art (43x47 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 70,
-        "height": 86,
-        "atAskedSize": false
-      },
-      "shown": "nb3-wooden-signpost.cutout.png"
+      "made": "nb3-wooden-signpost.made.png"
     },
     {
       "subject": "a yellow chick",
@@ -544,39 +937,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0412695,
-        "ms": 9307,
-        "requestId": "gen_01M9FKM5GDMH4DZJVB18H7NTCS"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.09311976,
+        "ms": 98144,
+        "requestId": "gen_01M9J9YBH3NXW7FT9JTR25XS4N",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9862194319834101
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "the art (43x55 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 27,
-        "height": 39,
-        "atAskedSize": false
-      },
-      "shown": "nb3-yellow-chick.cutout.png"
+      "made": "nb3-yellow-chick.made.png"
     },
     {
       "subject": "a grey cat sitting",
@@ -601,39 +1000,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.042351,
-        "ms": 16756,
-        "requestId": "gen_01M9FKMEM4E1Y9KM3T6QF5F038"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.08336132,
+        "ms": 77960,
+        "requestId": "gen_01M9JA0M8B6BHFY2RQTFNT9V4M",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.96",
-          "value": 0.9574539600195296
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+          "detail": "the art (39x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 23,
-        "height": 32,
-        "atAskedSize": false
-      },
-      "shown": "nb3-grey-cat-sitting.cutout.png"
+      "made": "nb3-grey-cat-sitting.made.png"
     },
     {
       "subject": "a garden gnome hat on a post",
@@ -658,39 +1063,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.040983,
-        "ms": 9262,
-        "requestId": "gen_01M9FKMYYT7FHJRZCKHCNNAGEC"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.07509934,
+        "ms": 69755,
+        "requestId": "gen_01M9JA3EWZP8WMK727KZ9VSN9G",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.98",
-          "value": 0.9808082332559028
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
+          "detail": "the art (18x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 36,
-        "height": 77,
-        "atAskedSize": false
-      },
-      "shown": "nb3-garden-gnome-hat-on-a-post.cutout.png"
+      "made": "nb3-garden-gnome-hat-on-a-post.made.png"
     },
     {
       "subject": "a leafy tree",
@@ -715,39 +1126,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.040017,
-        "ms": 9670,
-        "requestId": "gen_01M9FKN80E0B0ZTSWB351NWMXB"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.08479928,
+        "ms": 76460,
+        "requestId": "gen_01M9JA5EJ2P73X1A8NXWXKTYH6",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.96",
-          "value": 0.9635576721204877
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
+          "detail": "the art (40x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 72,
-        "height": 85,
-        "atAskedSize": false
-      },
-      "shown": "nb3-leafy-tree.cutout.png"
+      "made": "nb3-leafy-tree.made.png"
     },
     {
       "subject": "a brass key",
@@ -772,39 +1189,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.037197,
-        "ms": 8497,
-        "requestId": "gen_01M9FKNHF3NV9ASM6Y1CF62XYK"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.06439326,
+        "ms": 97898,
+        "requestId": "gen_01M9JA7T9NEHAY7RJN7JN5P3S9",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.96",
-          "value": 0.9571158839820865
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
+          "detail": "the art (21x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 26,
-        "height": 64,
-        "atAskedSize": false
-      },
-      "shown": "nb3-brass-key.cutout.png"
+      "made": "nb3-brass-key.made.png"
     },
     {
       "subject": "a loaf of bread",
@@ -829,39 +1252,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0391335,
-        "ms": 9774,
-        "requestId": "gen_01M9FKNSS511Y8K4EYH49PW3Y3"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.07468228,
+        "ms": 85167,
+        "requestId": "gen_01M9JAATAXGSM0B85Q4ZZSEBB7",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.94",
-          "value": 0.9377701638927524
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+          "detail": "the art (84x50 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 40,
-        "height": 30,
-        "atAskedSize": false
-      },
-      "shown": "nb3-loaf-of-bread.cutout.png"
+      "made": "nb3-loaf-of-bread.made.png"
     },
     {
       "subject": "a watering can",
@@ -886,39 +1315,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0379845,
-        "ms": 7327,
-        "requestId": "gen_01M9FKP3AKGTV1HEJ10J7SKXEC"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.0744028,
+        "ms": 88780,
+        "requestId": "gen_01M9JAD9FMQGZTVDR66HQDYR50",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.97",
-          "value": 0.9696978807268926
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
+          "detail": "the art (61x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 66,
-        "height": 50,
-        "atAskedSize": true
-      },
-      "shown": "nb3-watering-can.cutout.png"
+      "made": "nb3-watering-can.made.png"
     },
     {
       "subject": "a campfire",
@@ -943,39 +1378,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.044493,
-        "ms": 14573,
-        "requestId": "gen_01M9FKPAFRXRJ675W81T11MG87"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.05857126,
+        "ms": 73444,
+        "requestId": "gen_01M9JAFRF6BQ6HK4BJZXYCD6HQ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.98",
-          "value": 0.9800366620712138
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+          "detail": "the art (39x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 54,
-        "height": 66,
-        "atAskedSize": false
-      },
-      "shown": "nb3-campfire.cutout.png"
+      "made": "nb3-campfire.made.png"
     },
     {
       "subject": "a snail",
@@ -1000,96 +1441,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
-        },
-        "references": 0,
-        "costUsd": 0.0379005,
-        "ms": 7843,
-        "requestId": "gen_01M9FKPRQE72MGV2TR9JTM60W6"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.97",
-          "value": 0.9669066223124889
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 38,
-        "height": 26,
-        "atAskedSize": false
-      },
-      "shown": "nb3-snail.cutout.png"
-    },
-    {
-      "subject": "an apple",
-      "arm": "nb3",
-      "file": "nb3-apple.png",
-      "call": {
-        "operation": "still",
-        "model": "google/gemini-nano-banana-3",
-        "settings": {
-          "size": "1024x1024",
-          "providerOptions": {
-            "google": {
-              "responseFormat": [
-                {
-                  "type": "image",
-                  "background": "transparent"
-                }
-              ]
-            }
           },
-          "languageImage": {
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
+        },
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.07101828,
+        "ms": 73992,
+        "requestId": "gen_01M9JAJQM19QE5H1RB9208MT32",
+        "output": {
+          "requested": {
             "aspectRatio": "1:1",
             "imageSize": "1K",
-            "maxOutputTokens": 4096
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
           }
-        },
-        "references": 0,
-        "costUsd": 0.049038,
-        "ms": 17084,
-        "requestId": "gen_01M9FKQ0CMCYEHF1TK92NR0DYK"
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.97",
-          "value": 0.9693674136854324
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
+          "detail": "the art (57x41 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 24,
-        "height": 28,
-        "atAskedSize": false
-      },
-      "shown": "nb3-apple.cutout.png"
+      "made": "nb3-snail.made.png"
     },
     {
       "subject": "a wooden chair",
@@ -1114,39 +1504,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0371595,
-        "ms": 8652,
-        "requestId": "gen_01M9FKQH2KY2VRXDWXKPGF3263"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.062338260000000006,
+        "ms": 73394,
+        "requestId": "gen_01M9JAMZ8RQE5NSNWRXJBHS77D",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.96",
-          "value": 0.9646911842006769
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "the art (30x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 36,
-        "height": 56,
-        "atAskedSize": true
-      },
-      "shown": "nb3-wooden-chair.cutout.png"
+      "made": "nb3-wooden-chair.made.png"
     },
     {
       "subject": "a lit candle",
@@ -1171,39 +1567,45 @@
             "aspectRatio": "1:1",
             "imageSize": "1K",
             "maxOutputTokens": 4096
-          }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.0409845,
-        "ms": 10998,
-        "requestId": "gen_01M9FKQSH7AT58JFFSJ4X16QCR"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.06916626000000001,
+        "ms": 64565,
+        "requestId": "gen_01M9JAPRD5V69RGZCVDEMJK6M3",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's soft edge carries the figure's own colours: at most 0.0% of it is more than 64 from every opaque colour within 3 px (limit 22.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.98",
-          "value": 0.9816815040932543
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
+          "detail": "the art (18x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 22,
-        "height": 49,
-        "atAskedSize": true
-      },
-      "shown": "nb3-lit-candle.cutout.png"
+      "made": "nb3-lit-candle.made.png"
     },
     {
       "subject": "a round clay pot",
@@ -1213,39 +1615,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.00618,
-        "ms": 10418,
-        "requestId": "gen_01M9FKR49WCYEQ4CBZ92Q0CRXX"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25560028,
+        "ms": 154299,
+        "requestId": "gen_01M9JARWAZPSDGTK2PQHVWPJJC",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (44x50 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9970432726372278
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 49,
-        "height": 55,
-        "atAskedSize": true
-      },
-      "shown": "default-round-clay-pot.cutout.png"
+      "made": "default-round-clay-pot.made.png"
     },
     {
       "subject": "a wooden barrel",
@@ -1255,39 +1681,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 9414,
-        "requestId": "gen_01M9FKREEX0DCZ61YH152ZV69C"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.2582108,
+        "ms": 149321,
+        "requestId": "gen_01M9JAXGVK8ER3RF2MG4W18DJ8",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (36x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9958901174706126
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 39,
-        "height": 52,
-        "atAskedSize": true
-      },
-      "shown": "default-wooden-barrel.cutout.png"
+      "made": "default-wooden-barrel.made.png"
     },
     {
       "subject": "a red mushroom",
@@ -1297,40 +1747,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 9685,
-        "requestId": "gen_01M9FKRQMW1NCQ3P6TN4JNCJGB"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25584676000000006,
+        "ms": 146950,
+        "requestId": "gen_01M9JB2272DDB6GWNWY36WBJ0F",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (35x41 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9976383516248136
-        },
-        "cut-out": {
-          "passed": false,
-          "detail": "background removal cut part of the subject away or left background attached (probability 0.92)"
         }
       },
-      "passed": false,
-      "fault": "matte",
-      "artSize": {
-        "width": 39,
-        "height": 40,
-        "atAskedSize": true
-      },
-      "shown": "default-red-mushroom.cutout.png"
+      "made": "default-red-mushroom.made.png"
     },
     {
       "subject": "a small green shrub",
@@ -1340,39 +1813,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.00618,
-        "ms": 10041,
-        "requestId": "gen_01M9FKS13VXFZTNVE752CYHJA2"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25743632,
+        "ms": 179788,
+        "requestId": "gen_01M9JB6M4B2B99PP34G23AE6KH",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (37x40 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9938780456434574
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.21)"
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 67,
-        "height": 66,
-        "atAskedSize": false
-      },
-      "shown": "default-small-green-shrub.cutout.png"
+      "made": "default-small-green-shrub.made.png"
     },
     {
       "subject": "a stone lantern",
@@ -1382,39 +1879,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 11045,
-        "requestId": "gen_01M9FKSAXDTBZ8M4T4GYVEZR3T"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.26808076000000003,
+        "ms": 164323,
+        "requestId": "gen_01M9JBBT01P87KE206DZ3KBKS9",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (25x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9968909280100435
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.04)"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 39,
-        "height": 75,
-        "atAskedSize": false
-      },
-      "shown": "default-stone-lantern.cutout.png"
+      "made": "default-stone-lantern.made.png"
     },
     {
       "subject": "a treasure chest",
@@ -1424,39 +1945,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 9663,
-        "requestId": "gen_01M9FKSNPQXYHQNYW6HV9BN1DM"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.27325276000000004,
+        "ms": 182997,
+        "requestId": "gen_01M9JBH4W6Y8DDMB53ACMMS41S",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (53x44 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9947943003363948
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 47,
-        "height": 36,
-        "atAskedSize": false
-      },
-      "shown": "default-treasure-chest.cutout.png"
+      "made": "default-treasure-chest.made.png"
     },
     {
       "subject": "a blue potion bottle",
@@ -1466,40 +2011,63 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.00618,
-        "ms": 10682,
-        "requestId": "gen_01M9FKSZ4XRJV52YY7FAJ9X0CQ"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.26336132,
+        "ms": 241744,
+        "requestId": "gen_01M9JBSGZ8P9NPG56GHTZNAN4T",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
-      "checks": {
+      "checks": {},
+      "passed": false,
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
+        "pixel-fit": {
+          "passed": true,
+          "detail": "the art (37x51 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
+        },
         "edge-halo": {
           "passed": true,
           "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9975616568114002
-        },
-        "cut-out": {
-          "passed": false,
-          "detail": "background removal cut part of the subject away or left background attached (probability 0.82)"
         }
       },
-      "passed": false,
-      "fault": "matte",
-      "artSize": {
-        "width": 59,
-        "height": 85,
-        "atAskedSize": false
-      },
-      "shown": "default-blue-potion-bottle.cutout.png"
+      "made": "default-blue-potion-bottle.made.png"
     },
     {
       "subject": "a wooden signpost",
@@ -1509,709 +2077,70 @@
         "operation": "still",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1024x1024"
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          },
+          "frame": {
+            "width": 96,
+            "height": 96
+          },
+          "artHeight": 48
         },
-        "references": 0,
-        "costUsd": 0.01347,
-        "ms": 15023,
-        "requestId": "gen_01M9FKT9JK7A2DJTS6EYB9MQ7Y"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.98",
-          "value": 0.9829267456630807
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+        "references": 7,
+        "styleReferences": 4,
+        "costUsd": 0.25922732,
+        "ms": 232570,
+        "requestId": "gen_01M9JC0W7YSCVP74SVC8T2AWXR",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 43,
-        "height": 45,
-        "atAskedSize": true
-      },
-      "shown": "default-wooden-signpost.cutout.png"
-    },
-    {
-      "subject": "a yellow chick",
-      "arm": "default",
-      "file": "default-yellow-chick.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 11327,
-        "requestId": "gen_01M9FKTRA4S3NWK53C7S5YBYDT"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.991849258011629
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 30,
-        "height": 42,
-        "atAskedSize": true
-      },
-      "shown": "default-yellow-chick.cutout.png"
-    },
-    {
-      "subject": "a grey cat sitting",
-      "arm": "default",
-      "file": "default-grey-cat-sitting.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.00618,
-        "ms": 11735,
-        "requestId": "gen_01M9FKV3AGED0VRMM1366B39V1"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9949583258547422
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 78,
-        "height": 97,
-        "atAskedSize": false
-      },
-      "shown": "default-grey-cat-sitting.cutout.png"
-    },
-    {
-      "subject": "a garden gnome hat on a post",
-      "arm": "default",
-      "file": "default-garden-gnome-hat-on-a-post.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.0062,
-        "ms": 9363,
-        "requestId": "gen_01M9FKVES043E54HQD40Y1K8QD"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9965323855598283
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 29,
-        "height": 71,
-        "atAskedSize": false
-      },
-      "shown": "default-garden-gnome-hat-on-a-post.cutout.png"
-    },
-    {
-      "subject": "a leafy tree",
-      "arm": "default",
-      "file": "default-leafy-tree.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.013465,
-        "ms": 13555,
-        "requestId": "gen_01M9FKVQXMWHPJ6W9RV0S3Y6Q2"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9967583533257194
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 46,
-        "height": 53,
-        "atAskedSize": true
-      },
-      "shown": "default-leafy-tree.cutout.png"
-    },
-    {
-      "subject": "a brass key",
-      "arm": "default",
-      "file": "default-brass-key.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 11994,
-        "requestId": "gen_01M9FKW55H02TZQDPGDPVHME5T"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9946483186682882
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 16,
-        "height": 34,
-        "atAskedSize": false
-      },
-      "shown": "default-brass-key.cutout.png"
-    },
-    {
-      "subject": "a loaf of bread",
-      "arm": "default",
-      "file": "default-loaf-of-bread.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.00618,
-        "ms": 10104,
-        "requestId": "gen_01M9FKWGWW9Z174ZHAB93WAHRG"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.95",
-          "value": 0.9521009712077383
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 49,
-        "height": 44,
-        "atAskedSize": true
-      },
-      "shown": "default-loaf-of-bread.cutout.png"
-    },
-    {
-      "subject": "a watering can",
-      "arm": "default",
-      "file": "default-watering-can.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.013465,
-        "ms": 14599,
-        "requestId": "gen_01M9FKWTR1CV4VAD7B3S7HV1KK"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9948201840309978
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 52,
-        "height": 39,
-        "atAskedSize": false
-      },
-      "shown": "default-watering-can.cutout.png"
-    },
-    {
-      "subject": "a campfire",
-      "arm": "default",
-      "file": "default-campfire.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.006175,
-        "ms": 9974,
-        "requestId": "gen_01M9FKX90A91T53PM5NFJ27H91"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9969646376099822
-        },
-        "cut-out": {
-          "passed": false,
-          "detail": "background removal cut part of the subject away or left background attached (probability 0.60)"
-        }
-      },
+      "checks": {},
       "passed": false,
-      "fault": "matte",
-      "artSize": {
-        "width": 93,
-        "height": 110,
-        "atAskedSize": false
-      },
-      "shown": "default-campfire.cutout.png"
-    },
-    {
-      "subject": "a snail",
-      "arm": "default",
-      "file": "default-snail.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.00617,
-        "ms": 10094,
-        "requestId": "gen_01M9FKXJR6F48T8E7RZ2XPNZMR"
-      },
-      "checks": {
+      "redrawn": 0,
+      "stage": {
         "pixel-grid": {
           "passed": true,
           "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
         },
-        "edge-halo": {
+        "pixel-fit": {
           "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9960463544949653
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 47,
-        "height": 33,
-        "atAskedSize": false
-      },
-      "shown": "default-snail.cutout.png"
-    },
-    {
-      "subject": "an apple",
-      "arm": "default",
-      "file": "default-apple.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.00617,
-        "ms": 9204,
-        "requestId": "gen_01M9FKXWM1QAQBVG283RYMZNKC"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+          "detail": "the art (41x48 px) fits the 96x96 frame one art pixel per frame pixel, at the asked 48 px art height"
         },
         "edge-halo": {
           "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9960755774942678
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fdfdfd than to the figure's interior within 4 px (limit 8.0%)"
         }
       },
-      "passed": true,
-      "artSize": {
-        "width": 31,
-        "height": 34,
-        "atAskedSize": false
-      },
-      "shown": "default-apple.cutout.png"
-    },
-    {
-      "subject": "a wooden chair",
-      "arm": "default",
-      "file": "default-wooden-chair.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.013465,
-        "ms": 13838,
-        "requestId": "gen_01M9FKY5K6KSARBPX7SDR7V8PF"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.0% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 0.99",
-          "value": 0.9947324109404768
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 41,
-        "height": 70,
-        "atAskedSize": false
-      },
-      "shown": "default-wooden-chair.cutout.png"
-    },
-    {
-      "subject": "a lit candle",
-      "arm": "default",
-      "file": "default-lit-candle.png",
-      "call": {
-        "operation": "still",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1024x1024"
-        },
-        "references": 0,
-        "costUsd": 0.013465,
-        "ms": 11683,
-        "requestId": "gen_01M9FKYK46JAF3CYDE3DKC7W1K"
-      },
-      "checks": {
-        "pixel-grid": {
-          "passed": true,
-          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.3% of its edge pixels are closer to the matte's background #fefefe than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "drawn": {
-          "passed": true,
-          "detail": "probability it is drawn whole and clean 1.00",
-          "value": 0.9966862406300043
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
-        }
-      },
-      "passed": true,
-      "artSize": {
-        "width": 23,
-        "height": 62,
-        "atAskedSize": false
-      },
-      "shown": "default-lit-candle.cutout.png"
+      "made": "default-wooden-signpost.made.png"
     }
   ],
-  "headToHead": [
-    {
-      "subject": "a stone lantern",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a stone lantern, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002556
-    },
-    {
-      "subject": "a red mushroom",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a red mushroom, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00003036
-    },
-    {
-      "subject": "a wooden barrel",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a wooden barrel, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002672
-    },
-    {
-      "subject": "a treasure chest",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a treasure chest, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002788
-    },
-    {
-      "subject": "a small green shrub",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a small green shrub, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002796
-    },
-    {
-      "subject": "a round clay pot",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a round clay pot, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002676
-    },
-    {
-      "subject": "a blue potion bottle",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a blue potion bottle, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.0000256
-    },
-    {
-      "subject": "a wooden signpost",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a wooden signpost, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00002676
-    },
-    {
-      "subject": "a yellow chick",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a yellow chick, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002788
-    },
-    {
-      "subject": "a grey cat sitting",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a grey cat sitting, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002916
-    },
-    {
-      "subject": "a garden gnome hat on a post",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a garden gnome hat on a post, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00002928
-    },
-    {
-      "subject": "a brass key",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a brass key, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002796
-    },
-    {
-      "subject": "a leafy tree",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a leafy tree, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00002676
-    },
-    {
-      "subject": "a loaf of bread",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a loaf of bread, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.0000304
-    },
-    {
-      "subject": "a watering can",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a watering can, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "nb3"],
-      "winner": "tie",
-      "costUsd": 0.00002788
-    },
-    {
-      "subject": "a campfire",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a campfire, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002672
-    },
-    {
-      "subject": "a snail",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a snail, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002788
-    },
-    {
-      "subject": "an apple",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of an apple, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.00003032
-    },
-    {
-      "subject": "a wooden chair",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a wooden chair, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.00002796
-    },
-    {
-      "subject": "a lit candle",
-      "arms": ["nb3", "default"],
-      "ask": "a pixel art game sprite of a lit candle, about 48 pixels tall, cut out cleanly from its background (no holes, no halo), ready to drop into a game",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00003036
-    }
-  ],
+  "headToHead": [],
   "notes": [
-    "Head-to-head: each arm's 1:1 cut-out after stage's background removal, scaled up by a whole factor and laid over flat magenta, so holes and halos show."
+    "#914's rerun: both arms regenerated through the shipped `still` generator with #913's pixel-art sizing (`frames.artHeight` 48 in a 96 px frame, art drawn finer resampled onto the grid, art drawn coarser redrawn finer at most twice) and #913's bible inputs (`bench/pixel-size/`: each subject's smoothed reference, the palette, a neutral perspective). Each candidate is the delivered frame; the model's own last image is beside it (`*.made.png`).",
+    "Style references: each model drew the same two objects once as pixel art (`anchors/`), fitted 1:1 and enlarged on white; both arms send all four, alternating the models (the still route's count of 4), so neither model's own look is the target.",
+    "Every decision and the head-to-head read each candidate's metadata as text: the asked, reported and returned settings and the asked and measured art size, and treat an off-spec candidate as failing the ask.",
+    "Head-to-head: each arm's delivered frame, one art pixel per frame pixel, both scaled up by the same whole factor (5) and laid over flat magenta, so holes and halos show."
   ]
 }

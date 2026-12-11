@@ -41,6 +41,8 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 
 ## Results
 
+**#914's rerun is unfinished.** #914 reruns tests 1, 2, 3, 4 and 6 with `gpt-image-2` at `quality: "high"`. Every candidate also gets #915's `output-settings` check, and every judge reads each candidate's metadata. On 2026-12-11 the AI Gateway's team budget ran out after 29 of test 1's 40 candidates had been made, and only 2 had been checked. So [`sprite/`](sprite/) holds a partial rerun: its table, contact sheet and spot-check list are not a result. `node scripts/best-vs-best.ts sprite all` makes and checks only what is missing. Test 5's sources moved to [`edit/sources/`](edit/sources/) so test 5 stands. Every count below is still #873's.
+
 The rerun finished on 2026-12-10, and every test is complete. Per test and arm: passes (every check passed), head-to-head wins/losses/ties, cost per passing candidate, mean seconds per call. Each test's `table.md` names its checks and bars and counts each check's passes.
 
 | Test (operation)   | Nano Banana 3                            | Default                                                                            | Checks                                                                                                     |

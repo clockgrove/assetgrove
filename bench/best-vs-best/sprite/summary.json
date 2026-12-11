@@ -6,56 +6,64 @@
     {
       "arm": "nb3",
       "model": "google/gemini-nano-banana-3",
-      "settings": "1:1, 1K, transparent background asked in its image output options",
+      "settings": "the `still` route moved to it (1:1, 1K), transparent background asked, 48 px art in a 96 px frame",
       "candidates": 20,
-      "passes": 20,
-      "passRate": 1,
+      "passes": 1,
+      "passRate": 0.05,
       "checks": {
-        "pixel-grid": 20,
-        "edge-halo": 20,
-        "drawn": 20,
-        "cut-out": 20
+        "output-settings": 1,
+        "art-size": 1,
+        "pixel-grid": 1,
+        "edge-halo": 1,
+        "drawn": 1,
+        "cut-out": 1
       },
-      "atAskedSize": 4,
+      "reportedQuality": {
+        "none": 20
+      },
       "faults": {
         "drawing": 0,
         "matte": 0
       },
       "headToHead": {
-        "wins": 7,
-        "losses": 8,
-        "ties": 5
+        "wins": 0,
+        "losses": 0,
+        "ties": 0
       },
-      "totalCostUsd": 0.8171205,
-      "costPerPassUsd": 0.040856025000000004,
-      "meanCallSeconds": 10.69375
+      "totalCostUsd": 1.5945547199999999,
+      "costPerPassUsd": 1.5945547199999999,
+      "meanCallSeconds": 83.16885
     },
     {
       "arm": "default",
       "model": "openai/gpt-image-2",
-      "settings": "the `still` route as shipped (1024x1024, opaque), then stage's background removal",
-      "candidates": 20,
-      "passes": 17,
-      "passRate": 0.85,
+      "settings": "the `still` route as shipped (1024x1024, quality high, opaque), 48 px art in a 96 px frame, stage's background removal",
+      "candidates": 9,
+      "passes": 1,
+      "passRate": 0.1111111111111111,
       "checks": {
-        "pixel-grid": 20,
-        "edge-halo": 20,
-        "drawn": 20,
-        "cut-out": 17
+        "output-settings": 1,
+        "art-size": 1,
+        "pixel-grid": 1,
+        "edge-halo": 1,
+        "drawn": 1,
+        "cut-out": 1
       },
-      "atAskedSize": 7,
+      "reportedQuality": {
+        "high": 9
+      },
       "faults": {
         "drawing": 0,
-        "matte": 3
+        "matte": 0
       },
       "headToHead": {
-        "wins": 8,
-        "losses": 7,
-        "ties": 5
+        "wins": 0,
+        "losses": 0,
+        "ties": 0
       },
-      "totalCostUsd": 0.15999500000000003,
-      "costPerPassUsd": 0.009411470588235295,
-      "meanCallSeconds": 11.172049999999999
+      "totalCostUsd": 2.6001155600000003,
+      "costPerPassUsd": 2.6001155600000003,
+      "meanCallSeconds": 187.4141111111111
     }
   ]
 }
