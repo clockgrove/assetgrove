@@ -37,6 +37,12 @@ function need(args: BibleArgs, key: keyof BibleArgs): string {
   return value;
 }
 
+/** A refused field, with the values it takes when they are a fixed set. */
+const refused = (error: BibleFieldError | LookError) => ({
+  field: error.field,
+  ...(error.allowed !== undefined && { allowed: error.allowed }),
+});
+
 const PRESET_IDS = Object.keys(BIBLE_PRESETS).join(", ");
 
 export const bibleCommand = defineCommand<BibleArgs>({
@@ -131,7 +137,8 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       if (!args.stylePreset) throw new InputError("bible preview requires --style-preset");
       if (!Object.hasOwn(BIBLE_PRESETS, args.stylePreset)) {
         const message = `unknown style preset ${args.stylePreset}; use one of ${PRESET_IDS}`;
-        return refusal("invalid_input", message, { field: "stylePreset" }, message);
+        const fields = { field: "stylePreset", allowed: Object.keys(BIBLE_PRESETS) };
+        return refusal("invalid_input", message, fields, message);
       }
       try {
         const preview = await previewBible({
@@ -142,7 +149,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         return { exitCode: 0, fields: { ...preview }, human: preview.bible.replace(/\n$/, "") };
       } catch (error) {
         if (!(error instanceof LookError)) throw error;
-        return refusal("invalid_input", error.message, { field: error.field }, error.message);
+        return refusal("invalid_input", error.message, refused(error), error.message);
       }
     }
     if (action === "describe" || action === "preset") {
@@ -186,7 +193,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       return { exitCode: 0, fields: { ...result }, human: `${what}\n${result.notice}` };
     } catch (error) {
       if (error instanceof BibleFieldError)
-        return refusal("invalid_input", error.message, { field: error.field }, error.message);
+        return refusal("invalid_input", error.message, refused(error), error.message);
       throw error;
     }
   },
