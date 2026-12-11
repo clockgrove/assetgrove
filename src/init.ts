@@ -8,7 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, BIBLE_PRESETS, serializeBible } from "./bible.ts";
-import { applyLook, readLook } from "./bible-look.ts";
+import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
 import { routeDataFlows, type RouteDataFlow } from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
@@ -307,6 +307,27 @@ export function withDefaults(options: InitOptions): {
   return { options: { ...options, ...defaults } as ResolvedOptions, defaults };
 }
 
+/** The BIBLE.md `init` writes for a preset, world and look, and which fields the look set. */
+export async function previewBible(options: {
+  stylePreset: string;
+  world?: string;
+  look?: string;
+}): Promise<{ bible: string; fromLook: string[]; fromPreset: string[] }> {
+  const style = BIBLE_PRESETS[options.stylePreset];
+  if (!style)
+    throw new InputError(
+      `unknown style preset ${options.stylePreset}; use one of ${Object.keys(BIBLE_PRESETS).join(", ")}`,
+    );
+  const world = options.world ?? "Your world";
+  if (!world.trim()) throw new LookError("world", "must be a non-empty string");
+  let data = structuredClone(style);
+  data.world = world;
+  data.referenceLicense = "NOASSERTION";
+  const look = options.look === undefined ? undefined : await readLook(options.look);
+  if (look !== undefined) data = applyLook(data, look);
+  return { bible: serializeBible(data, bibleProse(world)), ...lookOrigins(data, look) };
+}
+
 /** Every project file init wants and its content, apart from .gitignore. */
 async function desiredFiles(directory: string, options: ResolvedOptions): Promise<Desired[]> {
   const profile = PROFILE_PRESETS[options.profilePreset];
@@ -314,17 +335,9 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
     throw new InputError(
       `unknown profile preset ${options.profilePreset}; use one of ${Object.keys(PROFILE_PRESETS).join(", ")}`,
     );
-  const style = BIBLE_PRESETS[options.stylePreset];
-  if (!style)
-    throw new InputError(
-      `unknown style preset ${options.stylePreset}; use one of ${Object.keys(BIBLE_PRESETS).join(", ")}`,
-    );
   if (!options.world.trim()) throw new InputError("world must be a non-empty string");
+  const { bible } = await previewBible(options);
   const prose = bibleProse(options.world);
-  let data = structuredClone(style);
-  data.world = options.world;
-  data.referenceLicense = "NOASSERTION";
-  if (options.look !== undefined) data = applyLook(data, await readLook(options.look));
   const biblePath = join(directory, BIBLE_PATH);
   const template = await readFile(
     new URL("../skills/art-direction/default.md", import.meta.url),
@@ -336,7 +349,7 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
       role: "profile",
       content: `${JSON.stringify(profile(), null, 2)}\n`,
     },
-    { path: biblePath, role: "bible", content: serializeBible(data, prose) },
+    { path: biblePath, role: "bible", content: bible },
     ...Object.entries(BIBLE_PRESETS).map(([name, value]) => ({
       path: join(dirname(biblePath), "presets", `${name}.md`),
       role: "style-preset" as const,

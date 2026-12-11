@@ -5,7 +5,9 @@ import {
   InitConflictError,
   InitRefusedError,
   initProject,
+  previewBible,
   PROFILE_PRESETS,
+  withDefaults,
 } from "../init.ts";
 import { BIBLE_PRESETS } from "../bible.ts";
 import { LookError } from "../bible-look.ts";
@@ -23,6 +25,11 @@ interface InitArgs {
   overwrite?: boolean;
   look?: string;
 }
+
+const origins = ({ fromLook, fromPreset }: { fromLook: string[]; fromPreset: string[] }) => ({
+  fromLook,
+  fromPreset,
+});
 
 export const initCommand = defineCommand<InitArgs>({
   name: "init",
@@ -167,7 +174,21 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       ].join("\n");
       return {
         exitCode: 0,
-        fields: { ...result, ...(delegation && { delegation }) },
+        fields: {
+          ...result,
+          ...(delegation && { delegation }),
+          ...(args.look !== undefined &&
+            origins(
+              await previewBible(
+                withDefaults({
+                  directory: args.directory,
+                  look: args.look,
+                  ...(args.stylePreset !== undefined && { stylePreset: args.stylePreset }),
+                  ...(args.world !== undefined && { world: args.world }),
+                }).options,
+              ),
+            )),
+        },
         human,
       };
     } catch (error) {

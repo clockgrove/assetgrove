@@ -1,6 +1,6 @@
 # Assetgrove commands
 
-One section per command: usage, behaviour, and the MCP tool with its arguments. `assetgrove <command> --help` prints the rules. Every command takes `--help`; every command except `mcp` takes `--json`.
+One section per command: usage, behaviour, and its MCP tool with arguments. `assetgrove <command> --help` prints the rules. Every command takes `--help`; every command except `mcp` takes `--json`.
 
 ## How paid commands run
 
@@ -9,7 +9,7 @@ A paid command (one `estimate` takes) runs in two steps.
 - **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read. `estimate` returns it too.
 - **Real run.** A person confirms the spend, by headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
 - The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
-- Repeating a finished request returns its run with `reused: true` and no provider call. Repeating an interrupted one pays only for calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
+- Repeating a finished request returns its run with `reused: true`, calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is part of the digest, so a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
 - The run's first call is the prompt policy's model check when the request carries prompt text. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
 
@@ -17,7 +17,7 @@ A paid command (one `estimate` takes) runs in two steps.
 
 ## Image regions
 
-`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256). A bad box or mask exits 2 `invalid_input`. A file existing as written is read whole.
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256). A bad box or mask exits 2 `invalid_input`. A file named exactly so is read whole.
 
 ## Setup
 
@@ -27,10 +27,10 @@ A paid command (one `estimate` takes) runs in two steps.
 init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
 ```
 
-Sets up a target repository and returns a person's next steps. Never interactive; calls no model, spends nothing. `--world` defaults to the folder name.
+Sets up a target repository, returning a person's next steps. Never interactive; calls no model. `--world` defaults to the folder name.
 
 - Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and scenes; no frame size).
-- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins; refusals name `field`.
+- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
 - Writes the prompt template, `art-direction` skill (in `.claude/skills/` and `.agents/skills/`) and output-folder `.gitignore` rules.
 - Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
 - Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git.
@@ -39,10 +39,10 @@ Sets up a target repository and returns a person's next steps. Never interactive
 It returns:
 
 - `defaults`: each option init filled, with its value.
-- `steps` (`{id, status, detail}`): the guard, files, Git LFS, the key recipe for `--harness` (`claude-code`, `claude-code-cloud`, `copilot-cli`, `codex`, `other`), `settings` (call `settings_change`), `spend-check` and notices.
+- `steps` (`{id, status, detail}`): the guard, files, Git LFS, the `--harness` key recipe, `settings` (call `settings_change`), `spend-check` and notices.
 - `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default).
 - `providers`: each route's operation, host, provider terms and retention.
-- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with their defaults (never written), `files`, and any `delegation`.
+- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, and any `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `harness`, `providers`, `overwrite`.
 
@@ -51,11 +51,12 @@ MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`
 ```text
 bible describe --bible <BIBLE.md> [--json]
 bible preset --bible <BIBLE.md> --preset <preset> [--json]
+bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
 ```
 
-`describe` validates a bible and prints its art constitution as JSON. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`) and keeps its palette, anchors and identity locks. `apply` then refuses plans made from the earlier bible. Calls no model and spends nothing. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible as JSON, with `warnings` for non-`accent` palette colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors and locks; `apply` then refuses older plans. `preview` prints `init --look`'s BIBLE.md, writing nothing; `--json` adds `fromLook`, `fromPreset`. Local. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
-MCP tool: `bible`, arguments `action`, `bible`, `preset`.
+MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`.
 
 ### `migrate`
 
@@ -63,7 +64,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`.
 migrate <file> --kind <kind> [--json]
 ```
 
-Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file that has none, and moves an older target profile forward, in place. Markdown keeps its front matter comments, key order and prose. A current file is not written. A newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
+Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) to a file lacking one, and moves an older target profile forward, in place, keeping Markdown comments, key order and prose. A current file is left alone; a newer or mismatched format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
 
 MCP tool: `migrate`, arguments `file`, `kind`.
 
@@ -354,7 +355,7 @@ MCP tool: `animation_qa`, arguments `strip`, `family`, `profile`, `import`, `tar
 fix-frame --strip <strip.png> --family <name> --profile <profile.json> --frame <n> (--from <n> | --key-pose <image>) --out <directory> [--subject <name>] [--spec <spec.json>] [--note <text>] [--provenance <strip>.provenance.json] [--bible <BIBLE.md>] [--anchor x,y] [--cap 2] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Regenerates one frame (1-based) with a reference-guided edit from an approved neighbour or the key pose. When the figure's scale is ambiguous, a `fix-scale` decision picks it. Only that frame changes. Writes the strip, provenance and QA into `--out`. A provenance file that is not the strip's own exits 2.
+Regenerates one frame (1-based) with a reference-guided edit from an approved neighbour or the key pose. When the figure's scale is ambiguous, a `fix-scale` decision picks it. Only that frame changes. Writes the strip, provenance and QA into `--out`. Another strip's provenance file exits 2.
 
 MCP tool: `fix_frame`, arguments `strip`, `family`, `profile`, `frame`, `from`, `keyPose`, `out`, `subject`, `spec`, `note`, `provenance`, `bible`, `anchor`, `cap`, `workItem`, `runs`, `round`.
 
@@ -700,7 +701,7 @@ MCP tool: `storage_push`, arguments `target`, `profile`.
 storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Writes each private asset's media that is missing or differs here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build that needs the media.
+Writes each private asset's media that is missing or differs here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build needing the media.
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
@@ -824,7 +825,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`. The pr
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. Paid runs retry them at start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
 
