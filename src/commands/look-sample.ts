@@ -21,6 +21,7 @@ import {
 import type { Histogram, WhitePoint } from "../image/sample.ts";
 import { decodeWebp } from "../image/webp-decode.ts";
 import { sha256, sniffMediaType } from "../request.ts";
+import { noteRead, suffixSource } from "../local-use.ts";
 import { segmentImage } from "./look-segment.ts";
 import { defineCommand } from "./types.ts";
 
@@ -62,12 +63,14 @@ function histogram(image: Raster, box: Box, included?: Uint8Array): Histogram {
 
 /** Reads `value` (`--image`, or the source segmentation printed): the file, its region and its mask. */
 async function readMeasured(value: string) {
-  const { path, selector, mask } = splitImageArg(value, "--image");
+  const { path, selector, mask, use } = splitImageArg(value, "--image");
   const full = resolve(path);
   let bytes: Uint8Array;
   let image: Raster;
   try {
     bytes = new Uint8Array(await readFile(full));
+    // A local image is read as usual and recorded by sha256 (#939).
+    noteRead(full, path, bytes, use === "local" ? suffixSource("--image") : undefined);
     image =
       sniffMediaType(bytes) === "image/webp" ? await decodeWebp(bytes, path) : decodeImage(bytes);
   } catch (error) {
