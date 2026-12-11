@@ -35,6 +35,12 @@ export interface LandmarkResult {
   found: { x: number; y: number };
   /** The straight-line distance from `given` to `found`, in the composition image's pixels. */
   distance: number;
+  /**
+   * How far a found point can lie from where the landmark is through band rounding alone: half a
+   * band each way, straight-line, in the composition image's pixels. A tolerance below it is decided
+   * by that rounding, not by where the landmark is.
+   */
+  resolution: number;
   within: boolean;
 }
 
@@ -145,8 +151,8 @@ export function landmarkQuestions(name: string): {
 export const LANDMARK_CALLS_PER_LANDMARK = 2;
 
 /**
- * Checks each landmark on a candidate: the decision model is shown the image the model returned
- * (never the layout, so it cannot answer from it) and asked where each landmark lies, across and
+ * Checks each landmark on a candidate: the decision model is shown the delivered image, after
+ * background removal and fitting (never the layout, so it cannot answer from it) and asked where each landmark lies, across and
  * down. The found position, mapped onto the composition image, is within when its distance from the
  * caller's position is at most the tolerance. Each landmark gives one advisory `landmark` reason:
  * recorded and shown, never filtering, never approving.
@@ -188,6 +194,9 @@ export async function checkLandmarks(
       tolerance: landmark.tolerance,
       found,
       distance,
+      resolution: round(
+        Math.hypot(composition.size.width / (2 * STEPS), composition.size.height / (2 * STEPS)),
+      ),
       within: distance <= landmark.tolerance,
     });
   }
@@ -195,7 +204,7 @@ export async function checkLandmarks(
     (r): Reason => ({
       check: LANDMARK_CHECK,
       passed: r.within,
-      reason: `${r.within ? "within" : "out"}: landmark "${r.name}" found at (${r.found.x}, ${r.found.y}), ${r.distance} px from (${r.given.x}, ${r.given.y}), tolerance ${r.tolerance} px`,
+      reason: `${r.within ? "within" : "out"}: landmark "${r.name}" found at (${r.found.x}, ${r.found.y}), ${r.distance} px from (${r.given.x}, ${r.given.y}), tolerance ${r.tolerance} px, resolution ${r.resolution} px`,
       source: "decision",
       shadow: true,
     }),

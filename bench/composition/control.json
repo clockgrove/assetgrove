@@ -15,6 +15,7 @@
           "y": 384.3
         },
         "distance": 328.9,
+        "resolution": 36.2,
         "within": false
       },
       {
@@ -29,6 +30,7 @@
           "y": 151.9
         },
         "distance": 340.5,
+        "resolution": 36.2,
         "within": false
       }
     ]
@@ -49,6 +51,7 @@
           "y": 358.6
         },
         "distance": 338.2,
+        "resolution": 36.2,
         "within": false
       },
       {
@@ -63,6 +66,7 @@
           "y": 136.8
         },
         "distance": 349.9,
+        "resolution": 36.2,
         "within": false
       }
     ]

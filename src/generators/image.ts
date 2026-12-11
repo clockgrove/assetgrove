@@ -178,7 +178,10 @@ async function finish(
   refs: LoadedReference[],
   prompt: string,
   parameters: Record<string, unknown>,
-  extraReasons: Reason[] = [],
+  /** A check of the delivered strip, run beside the judges: its reasons and recorded parameters. */
+  delivered?: (
+    strip: Raster,
+  ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
@@ -270,7 +273,14 @@ async function finish(
   });
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let verdict!: string;
+  let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
+    reasons: [],
+    parameters: {},
+  };
   await concurrentCalls([
+    async () => {
+      if (delivered) checked = await delivered(strip);
+    },
     async () => {
       cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
     },
@@ -295,10 +305,11 @@ async function finish(
         palette,
       },
     },
-    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout], extraReasons),
+    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout], checked.reasons),
     prompt,
     parameters: {
       ...recorded,
+      ...checked.parameters,
       frame: grid.frame,
       frameCount: grid.count,
       anchor,
@@ -427,31 +438,28 @@ export const stillGenerator: Generator = {
       refined.push({ art: { width: art.width, height: art.height }, prompt: again });
     }
     const qaRefs = [...inputs.subject, inputs.perspective];
-    // Each landmark is located in the image the model returned, before background removal (#916).
-    const landmarks =
-      composition !== undefined ? await checkLandmarks(ctx.call, composition, raster) : undefined;
+    // Each landmark is located in the delivered image, after background removal and fitting (#916).
+    const located =
+      composition === undefined
+        ? undefined
+        : async (strip: Raster) => {
+            const { results, reasons } = await checkLandmarks(ctx.call, composition, strip);
+            const image = {
+              path: composition.reference.path,
+              sha256: composition.reference.sha256,
+              ...composition.size,
+            };
+            const kept = results.every((r) => r.within);
+            return { reasons, parameters: { composition: { image, landmarks: results, kept } } };
+          };
     return finish(
       ctx,
       grid,
       [raster],
       qaRefs,
       prompt,
-      {
-        ...(refined.length > 0 && { refined }),
-        ...(composition !== undefined &&
-          landmarks !== undefined && {
-            composition: {
-              image: {
-                path: composition.reference.path,
-                sha256: composition.reference.sha256,
-                ...composition.size,
-              },
-              landmarks: landmarks.results,
-              kept: landmarks.results.every((r) => r.within),
-            },
-          }),
-      },
-      landmarks?.reasons ?? [],
+      { ...(refined.length > 0 && { refined }) },
+      located,
     );
   },
 };

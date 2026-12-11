@@ -34,10 +34,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 359.4,
-            "y": 111.6
+            "x": 357.5,
+            "y": 112.8
           },
-          "distance": 29.6,
+          "distance": 30.5,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -48,10 +49,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 134.5,
-            "y": 364.2
+            "x": 132.6,
+            "y": 345.3
           },
-          "distance": 20.8,
+          "distance": 39,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -97,16 +99,40 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0071775,
           "requestId": "gen_01M9J2NRH8ZDY0340NDSH4B8VH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54HG3Z2QQ2RR82DVSBSRH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54JMZ7KTDF2ZEWVTKHYS2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54KX229NF7JD4ZYD61RDV"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54MVDMXF3G2JGATHYX0GK"
         }
       ],
-      "costUsd": 0.23125800000000005,
+      "costUsd": 0.23130648,
       "ms": 572696
     },
     {
       "arm": "gpt-image-2",
       "model": "openai/gpt-image-2",
       "candidate": 2,
-      "kept": true,
+      "kept": false,
       "file": "gpt-image-2-2.png",
       "landmarks": [
         {
@@ -117,11 +143,12 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 356.8,
-            "y": 126.2
+            "x": 320.6,
+            "y": 137.5
           },
-          "distance": 27.3,
-          "within": true
+          "distance": 64.1,
+          "resolution": 36.2,
+          "within": false
         },
         {
           "name": "pond",
@@ -131,10 +158,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 132.8,
-            "y": 362.7
+            "x": 130.4,
+            "y": 355.8
           },
-          "distance": 21.8,
+          "distance": 28.3,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -180,9 +208,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0058425,
           "requestId": "gen_01M9J3MR1KBEC6MFZBKG9W6441"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54NNWQHXFTHE95TXS15BT"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54PBCFFM34PJ0VZAG876W"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54Q7NVTC07JK5GPJ04SBE"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54RKQQAXWJN127X05NAET"
         }
       ],
-      "costUsd": 0.22992300000000004,
+      "costUsd": 0.22997148,
       "ms": 339714
     },
     {
@@ -200,10 +252,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 350.1,
-            "y": 129.3
+            "x": 342.1,
+            "y": 127.6
           },
-          "distance": 33.9,
+          "distance": 41.9,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -214,10 +267,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 131.9,
-            "y": 378.5
+            "x": 131.4,
+            "y": 376.4
           },
-          "distance": 6.7,
+          "distance": 8.3,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -263,9 +317,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0085485,
           "requestId": "gen_01M9J2NZVS1T6X9WT4NNVXTD9F"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54SQJ6RVVE9JB6MFZQWKJ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54TAH7TN0AWJZHHCMQPVK"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54V41EMKAXZFT4WRH1JRP"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54VMVGJDVPBH58VEWWPVH"
         }
       ],
-      "costUsd": 0.23262900000000003,
+      "costUsd": 0.23267748,
       "ms": 281839
     },
     {
@@ -283,10 +361,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 375.9,
-            "y": 99.5
+            "x": 377.1,
+            "y": 96
           },
-          "distance": 29.6,
+          "distance": 32.7,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -297,10 +376,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 138.3,
-            "y": 356.7
+            "x": 137.5,
+            "y": 344.2
           },
-          "distance": 29.2,
+          "distance": 40.9,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -346,9 +426,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0061185,
           "requestId": "gen_01M9J321XT4TH31RRJTRJPBX8E"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54W5X399WXVK0DVKRYMF3"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54WPVXFXS73V6BZ8J5TY8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54X63WXH2T95P3NGWGHA9"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54XR7PZ6QM4WJD7VGNKRH"
         }
       ],
-      "costUsd": 0.23019900000000004,
+      "costUsd": 0.23024748,
       "ms": 399209
     },
     {
@@ -366,10 +470,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 373.8,
-            "y": 118.1
+            "x": 368.3,
+            "y": 118.6
           },
-          "distance": 14.2,
+          "distance": 18.3,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -380,10 +485,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 134.5,
-            "y": 372.2
+            "x": 131.9,
+            "y": 373.7
           },
-          "distance": 13.5,
+          "distance": 11,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -429,9 +535,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0121305,
           "requestId": "gen_01M9J3N0HHE65D4P38212ZSR58"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54YCDBKBHRVEX4J1MSTSZ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J54YXARQTYQRN6JTJGMXAM"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J54ZFMS1Q35MSMMYCSGBKK"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J5503W22SMN18QTQ2A9MGE"
         }
       ],
-      "costUsd": 0.23621100000000003,
+      "costUsd": 0.23625948,
       "ms": 361991
     },
     {
@@ -449,10 +579,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 380.3,
-            "y": 134.5
+            "x": 375.2,
+            "y": 132.7
           },
-          "distance": 7.5,
+          "distance": 10,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -463,10 +594,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 130.3,
-            "y": 379.3
+            "x": 128.2,
+            "y": 376.8
           },
-          "distance": 5.2,
+          "distance": 7.2,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -512,9 +644,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0117645,
           "requestId": "gen_01M9J23PBHEY09H4EESQJP1GH2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J550RHDGCVGEQY96R5K667"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J5516ZWNW8B9FJMC60MMHD"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J551SVNXMEP5FY4B27NKXZ"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J5529S26YMJEE34VVV8SVQ"
         }
       ],
-      "costUsd": 0.0768265,
+      "costUsd": 0.07687498,
       "ms": 157835
     },
     {
@@ -532,10 +688,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 376.1,
-            "y": 140.7
+            "x": 369.9,
+            "y": 145.8
           },
-          "distance": 15,
+          "distance": 22.7,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -546,10 +703,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 132.7,
-            "y": 378.8
+            "x": 125.8,
+            "y": 377.8
           },
-          "distance": 7,
+          "distance": 6.6,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -595,9 +753,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0112725,
           "requestId": "gen_01M9J326JC1DYK3JYW0QQAW1VH"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J552TF5FYW2BEP3MWV4SWD"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J55398P650DFZBMX7A3A7Y"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J553RTE459RZ400DED3MY2"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J5549RAEQE76J1A88WX3Q3"
         }
       ],
-      "costUsd": 0.08575450000000003,
+      "costUsd": 0.08580298000000001,
       "ms": 105207
     },
     {
@@ -615,10 +797,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 378.1,
-            "y": 136
+            "x": 375,
+            "y": 138.4
           },
-          "distance": 9.9,
+          "distance": 13.8,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -629,10 +812,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 132.5,
-            "y": 379.9
+            "x": 129.6,
+            "y": 377.2
           },
-          "distance": 6.1,
+          "distance": 7,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -678,9 +862,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0127965,
           "requestId": "gen_01M9J364GYWGCW993GYS1403V5"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J554VT5G014BP0GVZG4ECS"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J555A6QYAD6RJ441AMHY5X"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J555R4Z50AS6FMC2N9MFG7"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J556895XXRF0GW8QCXBEB4"
         }
       ],
-      "costUsd": 0.07745350000000002,
+      "costUsd": 0.07750198000000001,
       "ms": 152404
     },
     {
@@ -698,10 +906,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 377.7,
-            "y": 135.7
+            "x": 375.5,
+            "y": 137.4
           },
-          "distance": 9.9,
+          "distance": 12.7,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -712,10 +921,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 131.5,
-            "y": 379.3
+            "x": 129.3,
+            "y": 376.9
           },
-          "distance": 5.9,
+          "distance": 7.2,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -761,9 +971,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0080565,
           "requestId": "gen_01M9J3692HNEC4H9GSSDQ2NW1W"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J556M7QEGAQZ1T7HQJV1F6"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J5570S0FTR183PRZMYE5P8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J557EPW78AGD75G9J6X3Q8"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J557Y0MTFSP08PBDX38WQ3"
         }
       ],
-      "costUsd": 0.08497600000000001,
+      "costUsd": 0.08502448,
       "ms": 129104
     },
     {
@@ -781,10 +1015,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 377.7,
-            "y": 132.4
+            "x": 373,
+            "y": 135
           },
-          "distance": 7.7,
+          "distance": 13,
+          "resolution": 36.2,
           "within": true
         },
         {
@@ -795,10 +1030,11 @@
           },
           "tolerance": 51,
           "found": {
-            "x": 132.4,
-            "y": 380.3
+            "x": 132,
+            "y": 373.4
           },
-          "distance": 5.7,
+          "distance": 11.3,
+          "resolution": 36.2,
           "within": true
         }
       ],
@@ -844,9 +1080,33 @@
           "model": "google/gemini-3-flash",
           "costUsd": 0.0047295,
           "requestId": "gen_01M9J39ZJ06Z7A8THRV3RYSFHC"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J558KVBB7SMKVEFB15NK0V"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.00001214,
+          "requestId": "gen_01M9J559EFCRXMVTXTP0D37ZSV"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J55A50W7JF3J0N9B066N1T"
+        },
+        {
+          "operation": "landmark",
+          "model": "perplexity/pplx-decider-v1.2",
+          "costUsd": 0.0000121,
+          "requestId": "gen_01M9J55B03MTJJZ3TYW5GJFC0S"
         }
       ],
-      "costUsd": 0.07999150000000001,
+      "costUsd": 0.08003998,
       "ms": 109726
     }
   ]

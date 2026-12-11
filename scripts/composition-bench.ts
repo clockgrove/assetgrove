@@ -17,6 +17,9 @@
  * `node scripts/composition-bench.ts control` is the check's negative control: the first candidate
  * of each route turned 180 degrees, where both landmarks lie far from the caller's positions, goes
  * through the shipped landmark check alone; its results go to `control.json`.
+ * `node scripts/composition-bench.ts recheck` runs the shipped landmark check again on each
+ * delivered PNG already made (decision calls only) and replaces its landmark results, adding the
+ * check's calls to its cost.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -297,6 +300,38 @@ if (wanted[0] === "control") {
   }
   await writeFile(join(DIR, "control.json"), `${JSON.stringify(control, null, 2)}\n`);
   console.log(JSON.stringify(control.map((c) => c.landmarks.map((l) => l.within))));
+  process.exit(0);
+}
+if (wanted[0] === "recheck") {
+  const results = await loadResults();
+  const layout = { width: SIDE, height: SIDE };
+  for (const r of results.results) {
+    if (r.file === undefined) continue;
+    const what = `composition recheck ${r.file}`;
+    const caller = bench.caller(benchRoutes(undefined, []), what);
+    const delivered = decodeImage(await readFile(join(DIR, r.file)));
+    const checked = await bench.cleared(what, () =>
+      checkLandmarks(
+        caller,
+        { reference: {} as never, size: layout, landmarks: LANDMARKS },
+        delivered,
+      ),
+    );
+    r.landmarks = checked.results;
+    r.kept = checked.results.every((l) => l.within);
+    for (const c of caller.records) {
+      r.calls.push({
+        operation: c.operation,
+        model: c.model,
+        costUsd: c.costUsd,
+        requestId: c.requestId,
+      });
+      r.costUsd += c.costUsd;
+    }
+    console.log(`${r.file}: ${r.kept ? "kept" : "moved"}`);
+  }
+  await save(results);
+  console.log(`composition: bench ledger spent $${bench.spentUsd().toFixed(4)} in all`);
   process.exit(0);
 }
 const results = await loadResults();

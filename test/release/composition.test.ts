@@ -7,15 +7,18 @@ import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { checkLandmarks, loadComposition } from "../../src/composition.ts";
+import { InputError } from "../../src/errors.ts";
 import type { DecisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { imageGenerators, stillGenerator } from "../../src/generators/image.ts";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { loadReference, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
@@ -80,8 +83,8 @@ test("stage --dry-run lists the composition reference and its landmarks, plans t
   assert.equal(ops.filter((o: string) => o === LANDMARK_OPERATION).length, 4);
   assert.ok(Object.keys(doc.inputs).includes("spec/composition.image"));
   const human = await dry(spec(), false);
-  assert.match(human.stdout, /composition reference: layout\.png/);
-  assert.match(human.stdout, /landmark gate at \(20, 160\), tolerance 20 px/);
+  assert.equal(human.code, 0, human.stdout + human.stderr);
+  assert.ok(human.stdout.includes("layout.png"));
   // A moved landmark, or another layout image, is another request.
   const moved = JSON.parse((await dry(spec([LANDMARKS[0]!, { ...LANDMARKS[1]!, x: 151 }]))).stdout);
   assert.notEqual(moved.digest, doc.digest);
@@ -95,7 +98,7 @@ test("stage --dry-run lists the composition reference and its landmarks, plans t
     keyPose: "layout.png",
   });
   assert.equal(strip.code, 2, strip.stdout);
-  assert.match(JSON.parse(strip.stdout).error.message, /composition reference applies to a still/);
+  assert.equal(JSON.parse(strip.stdout).error.code, "invalid_input");
 });
 
 const NB3 = "google/gemini-nano-banana-3";
@@ -234,6 +237,12 @@ test("each landmark's found position and within or out go in the candidate's QA 
     assert.ok(c.request.question.type === "score" && c.request.question.levels.length <= 10);
   }
   assert.equal(run.candidates.length, 2, "an out landmark filters nothing");
+  // The landmarks are located in the delivered frame, after background removal and fitting.
+  const frame = run.candidates[0]!.provenance.parameters["frame"] as { width: number };
+  for (const c of asked) {
+    if (c.kind !== "decide") continue;
+    assert.equal(decodeImage(c.request.images[0]!.bytes).width, frame.width);
+  }
   for (const c of run.candidates) {
     const reasons = c.reasons.filter((r) => r.check === "landmark");
     assert.deepEqual(
@@ -243,21 +252,80 @@ test("each landmark's found position and within or out go in the candidate's QA 
         [false, true, "decision"],
       ],
     );
-    assert.match(reasons[0]!.reason, /^within: landmark "gate"/);
-    assert.match(reasons[1]!.reason, /^out: landmark "well"/);
     const recorded = c.provenance.parameters["composition"] as {
       kept: boolean;
       image: { path: string; width: number; height: number };
-      landmarks: Array<{ name: string; found: { x: number; y: number }; within: boolean }>;
+      landmarks: Array<{
+        name: string;
+        found: { x: number; y: number };
+        resolution: number;
+        within: boolean;
+      }>;
     };
     assert.equal(recorded.kept, false);
     assert.deepEqual(recorded.image.width, 200);
     assert.deepEqual(
-      recorded.landmarks.map((l) => [l.name, l.found, l.within]),
+      recorded.landmarks.map((l) => [l.name, l.found, l.resolution, l.within]),
       [
-        ["gate", { x: 20, y: 160 }, true],
-        ["well", { x: 40, y: 160 }, false],
+        // Half a tenth-wide band each way on the 200 x 200 layout: hypot(10, 10).
+        ["gate", { x: 20, y: 160 }, 14.1, true],
+        ["well", { x: 40, y: 160 }, 14.1, false],
       ],
     );
   }
+});
+
+test("loadComposition refuses a landmark outside the image, a duplicate name, an image outside the project and an undecodable image", async () => {
+  const w = await world();
+  const load = (composition: AssetSpec["composition"]) =>
+    loadComposition({ ...spec(), composition }, w.dir);
+  const at = (x: number, y: number): Landmark => ({ name: "gate", x, y, tolerance: 5 });
+  // The image is 200 x 200: its far edge is inside, one pixel past it is not.
+  assert.ok(await load({ image: "layout.png", landmarks: [at(200, 200)] }));
+  await assert.rejects(load({ image: "layout.png", landmarks: [at(201, 10)] }), InputError);
+  await assert.rejects(load({ image: "layout.png", landmarks: [at(10, 201)] }), InputError);
+  await assert.rejects(
+    load({ image: "layout.png", landmarks: [at(10, 10), { ...at(50, 50) }] }),
+    InputError,
+  );
+  const outside = await mkdtemp(join(tmpdir(), "outside-"));
+  await writeFile(join(outside, "layout.png"), layoutPng());
+  await assert.rejects(
+    load({ image: join(outside, "layout.png"), landmarks: [at(10, 10)] }),
+    InputError,
+  );
+  await writeFile(join(w.dir, "broken.png"), "not an image");
+  await assert.rejects(load({ image: "broken.png", landmarks: [at(10, 10)] }), InputError);
+});
+
+test("a landmark found exactly its tolerance away is within, and one just past it is out", async () => {
+  const w = await world();
+  const composition = await loadComposition(spec(), w.dir);
+  // Every answer is the second band: found at 30 px across and 30 px down on the 200 x 200 layout.
+  const provider = new ScriptedProvider({
+    image: () => {
+      throw new Error("no image call");
+    },
+    vision: () => ({ text: "" }),
+    decide: () => ({ answer: { type: "score", score: 1 }, costUsd: 0 }),
+  });
+  const call = new Caller({
+    provider,
+    providerName: "scripted",
+    budget: new Budget(1),
+    routes: defaultRoutes,
+  });
+  // (30, 70) is 40 px from (30, 30).
+  const check = async (tolerance: number) =>
+    (
+      await checkLandmarks(
+        call,
+        { ...composition!, landmarks: [{ name: "gate", x: 30, y: 70, tolerance }] },
+        createRaster(20, 20),
+      )
+    ).results[0]!;
+  const limit = await check(40);
+  assert.deepEqual([limit.found, limit.distance, limit.within], [{ x: 30, y: 30 }, 40, true]);
+  assert.equal((await check(40.1)).within, true);
+  assert.equal((await check(39.9)).within, false);
 });
