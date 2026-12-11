@@ -14,6 +14,7 @@ import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
 import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import { currentCommand, refuseLocal } from "./local-use.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
 import type {
@@ -181,6 +182,19 @@ export class Caller {
       this.provider.checkPrompt(prompt, operation);
     const served = this.serve(route, operation);
     const name = `${served.id}:${operation}:${route.model}`;
+    // The backstop for an image no plan step declared (#939): refused before it is reserved.
+    const local = new Map(
+      [...references, ...(styleSent ?? [])].flatMap((r) =>
+        r.local ? [[`${r.local.sha256}\0${r.local.path}`, r.local] as const] : [],
+      ),
+    );
+    refuseLocal(
+      [...local.values()].map((image) => ({
+        ...image,
+        command: currentCommand() ?? "the command",
+        route: name,
+      })),
+    );
     const scope = currentRunScope();
     const journal = scope?.journal;
     const callKey = journal?.key({

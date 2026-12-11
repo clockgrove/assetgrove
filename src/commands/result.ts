@@ -3,6 +3,7 @@ import { BudgetExceededError, capFromClause } from "../budget.ts";
 import { EXIT, InputError, ProviderError } from "../errors.ts";
 import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
+import { LocalImageRefusedError } from "../local-use.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
@@ -67,6 +68,8 @@ export function classify(error: unknown): Failure {
       template: { name, field, ...(optional !== undefined && { optional }) },
     };
   }
+  if (error instanceof LocalImageRefusedError)
+    return { code: "invalid_input", message, localImages: error.localImages };
   if (error instanceof InputError) return { code: "invalid_input", message };
   if (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS")) {
     return { code: "invalid_input", message };

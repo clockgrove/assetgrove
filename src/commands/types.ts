@@ -88,6 +88,8 @@ export interface RunContext {
 export interface Failure {
   code: ErrorCode;
   message: string;
+  /** For `invalid_input` from a request that would send an image marked `use: local` (#939): each such image, with its sha256, source, command and route. */
+  localImages?: import("../local-use.ts").RefusedLocalImage[];
   /** For `format_unsupported`: why the format line was refused (`missing`, `too_old`, `too_new`, `unknown`). */
   reason?: string;
   /** For exit 8: what a person must confirm, and how (design section 7). */

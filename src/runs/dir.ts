@@ -2,8 +2,9 @@
  * A request's run directory (design section 6): `<runs>/r-<first 16 hex of the digest>/`, holding
  * `request.json` (the WorkPlan) and `run.json` (the run record). Records are named by hex only.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import type { LocalImage } from "../local-use.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
 import type { WorkPlan } from "./plan.ts";
 
@@ -45,11 +46,26 @@ export interface CommandRunRecord {
   promptPolicy?: PromptPolicyRecord;
   /** The person's confirmation of the request's spend (design section 7), when it needed one. */
   confirmation?: import("../types.ts").ConfirmationRecord;
+  /** Each image marked `use: local` the run read, by sha256 (#939). */
+  localImages?: LocalImage[];
 }
 
 /** Writes a command's run record to `run.json` in its run directory. */
 export async function writeRunRecord(record: CommandRunRecord): Promise<void> {
   await writeFile(join(record.runDir, RUN_RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** Adds the local images a run read to its `run.json`, whoever wrote it (#939); none, no change. */
+export async function recordLocalImages(runDir: string, images: LocalImage[]): Promise<void> {
+  if (images.length === 0) return;
+  const path = join(runDir, RUN_RECORD_FILE);
+  let record: Record<string, unknown>;
+  try {
+    record = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+  } catch {
+    return;
+  }
+  await writeFile(path, `${JSON.stringify({ ...record, localImages: images }, null, 2)}\n`);
 }
 
 /** The run id of a run directory: its base name. */

@@ -81,20 +81,23 @@ function styleNotesOf(bible: ArtBible): {
 function referencesOf(bible: ArtBible): BibleReference[] {
   const anchors = bible.anchors.positive
     .filter((anchor) => anchor.path !== bible.perspective || anchor.subject !== undefined)
-    .map(({ path, role, subject, look, view, license }) => ({
+    .map(({ path, role, subject, look, view, license, use }) => ({
       path,
       role,
       ...(subject !== undefined && { subject }),
       ...(look !== undefined && { look }),
       ...(view !== undefined && { view }),
       ...(license !== undefined && { license }),
+      ...(use !== undefined && { use }),
     }));
   const listed = new Set(anchors.map((r) => `${r.subject ?? ""}\0${r.path}`));
   const locked: BibleReference[] = Object.entries(bible.identities).flatMap(([subject, lock]) =>
     [
       { path: lock.turnaround, role: "approved turnaround", subject },
       ...(lock.references ?? []).map((path) => ({ path, role: "identity reference", subject })),
-    ].filter((r) => !listed.has(`${subject}\0${r.path}`)),
+    ]
+      .map((r) => (lock.use !== undefined ? { ...r, use: lock.use } : r))
+      .filter((r) => !listed.has(`${subject}\0${r.path}`)),
   );
   return [...anchors, ...locked];
 }
@@ -126,9 +129,15 @@ function subjectsOf(bible: ArtBible): StyleBible["subjects"] {
 /** The bible's style references; an anchor's look and licence default to its anchor's. */
 function styleReferencesOf(bible: ArtBible): StyleReference[] {
   return (bible.styleReferences ?? []).map((entry) => {
+    const anchorUse =
+      entry.anchor !== undefined
+        ? bible.anchors.positive.find((a) => a.path === entry.anchor)?.use
+        : undefined;
+    const use = entry.use ?? anchorUse;
     const common = {
       rights: entry.rights,
       ...(entry.kind !== undefined && { kind: entry.kind }),
+      ...(use !== undefined && { use }),
     };
     if (entry.asset !== undefined) {
       return {

@@ -6,6 +6,7 @@ import { SettingsError } from "../env.ts";
 import { EXIT, InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { checkTrackedKeys } from "../guard.ts";
+import { localReads, withLocalScope } from "../local-use.ts";
 import { redact } from "../redact.ts";
 import { executeRun } from "../runs/execute.ts";
 import { DEFAULT_ROUND } from "../runs/plan.ts";
@@ -190,6 +191,17 @@ function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
  * The command's log is redacted.
  */
 export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
+  return withLocalScope(spec.name, async () => {
+    const outcome = await runInScope(spec, args, ctx);
+    // Provenance of the images marked `use: local` the command read (#939), by sha256.
+    const local = localReads();
+    return local.length > 0
+      ? { ...outcome, fields: { ...outcome.fields, localImages: local } }
+      : outcome;
+  });
+}
+
+async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
   try {
     const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
     if (spec.requires === "search") {
