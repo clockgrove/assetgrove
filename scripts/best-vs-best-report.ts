@@ -4,7 +4,8 @@
  *
  * `node scripts/best-vs-best-report.ts [test ...]` (default: every directory under
  * `bench/best-vs-best` holding a `results.json`) writes into each test's directory
- * `table.md` and `summary.json` (per arm: pass rate, each check's passes, head-to-head, cost, time),
+ * `table.md` and `summary.json` (per arm: pass rate, each check's passes, head-to-head, cost, time;
+ * #987: the margin measured from same-arm pairs and the head-to-head under it, beside the forced pick),
  * `contact.png` (one row per subject, each candidate over a checkerboard with its model, verdict and
  * head-to-head outcome under it, readable on a phone) and `spot-check.md` (at most 10 subjects for a
  * person to look at: the judge and the checks disagreeing first, then ties).
@@ -21,6 +22,7 @@ import { resampleTo } from "../src/image/resample.ts";
 import { blit } from "../src/sheet/import.ts";
 import { checker, OUT, reportedQuality } from "./best-vs-best-lib.ts";
 import type { Results } from "./best-vs-best-lib.ts";
+import { gradedOutcome, measureMargin, NOISE_RATE } from "./best-vs-best-margin.ts";
 
 const CELL = 160;
 const PAD = 8;
@@ -62,7 +64,28 @@ const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9\-:_. ]/g, "-");
 const countBy = (values: string[]) =>
   values.reduce<Record<string, number>>((o, v) => ({ ...o, [v]: (o[v] ?? 0) + 1 }), {});
 
+/** #987: the margin from the test's same-arm pairs, when it has them. */
+const marginOf = (r: Results) => (r.sameArm === undefined ? undefined : measureMargin(r.sameArm));
+
+/** #987: `arm`'s wins, losses and ties under the margin, the ties by reason. */
+function underMargin(r: Results, arm: string, margin: number | null) {
+  const mine = (r.graded ?? []).filter((h) => h.arms.includes(arm));
+  const outcomes = mine.map((h) => gradedOutcome(h, margin));
+  const ties = outcomes.filter((o) => o.winner === "tie");
+  return {
+    wins: outcomes.filter((o) => o.winner === arm).length,
+    losses: outcomes.filter((o) => o.winner !== arm && o.winner !== "tie").length,
+    ties: ties.length,
+    tieReasons: {
+      withinMargin: ties.filter((o) => o.reason === "within-margin").length,
+      ordersDisagree: ties.filter((o) => o.reason === "orders-disagree").length,
+      noImage: ties.filter((o) => o.reason === "no-image").length,
+    },
+  };
+}
+
 function summarize(r: Results) {
+  const margin = marginOf(r);
   const arms = Object.entries(r.arms).map(([arm, info]) => {
     const mine = r.candidates.filter((c) => c.arm === arm);
     const passes = mine.filter((c) => c.passed).length;
@@ -92,19 +115,47 @@ function summarize(r: Results) {
         },
       }),
       headToHead: { wins: count("win"), losses: count("loss"), ties: count("tie") },
+      ...(r.graded !== undefined &&
+        margin !== undefined && { marginHeadToHead: underMargin(r, arm, margin.margin) }),
       totalCostUsd: cost,
       costPerPassUsd: passes === 0 ? null : cost / passes,
       meanCallSeconds:
         mine.length === 0 ? 0 : mine.reduce((s, c) => s + c.call.ms, 0) / mine.length / 1000,
     };
   });
-  return { test: r.test, title: r.title, judge: r.judge, arms };
+  return { test: r.test, title: r.title, judge: r.judge, ...(margin && { margin }), arms };
+}
+
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+
+/** #987: the margin's section of a test's table. */
+function marginLines(s: ReturnType<typeof summarize>): string[] {
+  const m = s.margin;
+  if (m === undefined) return [];
+  const line = (cells: unknown[]) => `| ${cells.join(" | ")} |`;
+  return [
+    "Margin (#987):",
+    "",
+    `The judge places each pair on a 7-level scale in each order, from much closer (3 steps) through clearly (2) and slightly (1) to about the same (0). ${m.pairs} pairs of two candidates of the same arm and settings, ${m.comparisons} comparisons (one per order), measure the noise: the margin is the smallest step they reach in at most ${NOISE_RATE * 100}% of comparisons.${m.selfPairs > 0 ? ` ${m.selfPairs} of the pairs are a candidate against itself (its arm has one candidate a subject and no image is made), so this margin measures only the judge's noise and order bias on identical images: a lower bound.` : ""}`,
+    "",
+    line([
+      "step",
+      "same-arm comparisons reaching it",
+      "same-arm pairs with both orders reaching it",
+    ]),
+    line(["---", "---", "---"]),
+    ...m.rates.map((r) => line([r.step, pct(r.comparisons), pct(r.pairs)])),
+    "",
+    `Margin: ${m.margin === null ? "none: every step is reached in more than 5% of same-arm comparisons, so every pair ties" : `${m.margin} step${m.margin === 1 ? "" : "s"}`}. A pair is a win only when both orders favour the same arm by at least the margin; otherwise a tie, within the margin or with the orders disagreeing (one order favours each arm and one reaches the margin).`,
+    "",
+  ];
 }
 
 function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
   const pixel = s.arms.some((a) => a.atAskedSize !== undefined);
   const faults = s.arms.some((a) => a.faults !== undefined);
   const pixelSize = r.candidates.some((c) => c.artSize);
+  const graded = s.arms.some((a) => a.marginHeadToHead !== undefined);
   const header = [
     "arm",
     "model and settings",
@@ -114,7 +165,8 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     ...(pixel ? ["at asked size"] : []),
     ...(faults ? ["drawing faults", "matte faults"] : []),
     "reported quality",
-    "h2h w/l/t",
+    graded ? "forced-pick h2h w/l/t" : "h2h w/l/t",
+    ...(graded ? ["margin h2h w/l/t", "ties within margin / orders disagree"] : []),
     "total cost",
     "cost per pass",
     "mean s per call",
@@ -131,6 +183,14 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
       .map(([q, n]) => `${q} ×${n}`)
       .join(", "),
     `${a.headToHead.wins}/${a.headToHead.losses}/${a.headToHead.ties}`,
+    ...(graded
+      ? a.marginHeadToHead === undefined
+        ? ["-", "-"]
+        : [
+            `${a.marginHeadToHead.wins}/${a.marginHeadToHead.losses}/${a.marginHeadToHead.ties}`,
+            `${a.marginHeadToHead.tieReasons.withinMargin} / ${a.marginHeadToHead.tieReasons.ordersDisagree}${a.marginHeadToHead.tieReasons.noImage > 0 ? ` (${a.marginHeadToHead.tieReasons.noImage} no image)` : ""}`,
+          ]
+      : []),
     fmt(a.totalCostUsd),
     a.costPerPassUsd === null ? "none" : fmt(a.costPerPassUsd),
     a.meanCallSeconds.toFixed(1),
@@ -147,6 +207,7 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
     line(header.map(() => "---")),
     ...rows.map(line),
     "",
+    ...marginLines(s),
     "Checks:",
     ...Object.entries(r.checks).map(([id, d]) => `- ${id}: ${d}`),
     ...(pixel
@@ -160,6 +221,11 @@ function tableOf(r: Results, s: ReturnType<typeof summarize>): string {
         ]
       : []),
     "- reported quality: the quality the provider reported it made each candidate at (#915); `none`: the provider reports no quality (Gemini models); `not recorded`: no output record",
+    ...(graded
+      ? [
+          "- forced-pick h2h: each order a forced pick, a win when both orders agree (the committed head-to-head); margin h2h: the graded head-to-head under the margin (#987)",
+        ]
+      : []),
     "",
     "Candidates:",
     "",
