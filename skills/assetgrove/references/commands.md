@@ -104,7 +104,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each extension the settings' `extensions` list loaded: `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package that is missing, declares another `api` or has a Git-tracked entry makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each loaded extension, as `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package that is missing, declares another `api` or has a Git-tracked entry makes every command exit 2. See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -502,7 +502,7 @@ MCP tool: `pick_batch`, arguments `entries`.
 intake <file> --target <target directory> [--profile <profile>] [--json]
 ```
 
-Lists every exact byte match in the target's library under `matches`, historical versions included. `outcome` is `distinct`, or `decision-required` with the outcomes `existing-version`, `keep-separate` and `exit` that pick chooses for a staged candidate. Different bytes are distinct, whatever the name or look. An unfetched Git LFS pointer exits 2. Read-only and free.
+Lists every exact byte match in the target's library under `matches`, historical versions included. `outcome` is `distinct`, or `decision-required` with the outcomes `existing-version`, `keep-separate` and `exit` that pick chooses for a staged candidate. Same name or look, different bytes, is distinct. An unfetched Git LFS pointer exits 2. Read-only and free.
 
 MCP tool: `intake`, arguments `file`, `target`, `profile`.
 
@@ -557,7 +557,7 @@ MCP tool: `library_adopt`, arguments `address`, `asset`, `original`, `target`, `
 card edit <address> [--title <text>] [--description <text>] [--tag <tag>]... [--label <label>]... [--body <markdown>] [--field <name=value>]... [--json]
 ```
 
-Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only for edits the person asked for.
+Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only for edits the person requested.
 
 MCP tool: `card_edit`, arguments `address`, `title`, `description`, `tag`, `label`, `body`, `field`.
 
@@ -589,7 +589,7 @@ MCP tool: `card_accept`, arguments `proposal`, `field`.
 library check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Checks the library at `library.root`. Every pick needs a card and a review record, each card's machine fields must match the records, and media must be in Git LFS. A file differing only in layout is under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
+Checks the library under the profile's `library.root`. Every pick needs a card and a review record, cards' machine fields must match the records, and media must be in Git LFS. Files differing only in layout go under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
 MCP tool: `library_check`, arguments `target`, `profile`.
 
@@ -669,7 +669,7 @@ MCP tool: `library_drift`, arguments `target`, `profile`, `bible`.
 library judge-stale [--target <dir>] [--profile <profile.json>] [--bible <bible>] [--asset <id>]... [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset with no local thumbnail stays unjudged (`noThumbnail`). A bible with no version exits 2. Rerunning a finished request replays its journal free.
+For each asset made under another bible version and not yet judged (or each `--asset`), makes one `bible-staleness` decision: should it be redone? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset with no local thumbnail stays unjudged (`noThumbnail`). An unversioned bible exits 2. Rerunning a finished request replays its journal, refilling a lost cache free.
 
 MCP tool: `library_judge_stale`, arguments `target`, `profile`, `bible`, `asset`, `cap`, `workItem`, `runs`, `round`.
 
@@ -809,7 +809,7 @@ MCP tool: `disclosure`, arguments `root`, `out`, `selected` (array of media path
 estimate <command> [--args <json>] [--work-item <label>] [--provider-script <module>] [--json]
 ```
 
-Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the request's sha256. A forecast over a cap exits 3. A free or unknown command, or one free under these settings, exits 2.
+Runs a paid command's plan step and returns what its dry run prints with `--json`, under that command's name. `--args` holds the command's tool arguments. The digest is the request's sha256. A forecast exceeding a cap exits 3. A free or unknown command, or one free under these settings, exits 2.
 
 MCP tool: `estimate`, arguments `command`, `args`, `workItem`.
 
