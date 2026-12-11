@@ -321,6 +321,13 @@ export const STYLE_REFERENCE_LABEL =
 export const STYLE_REFERENCE_LEAD =
   "The style reference images that follow show this look: the new image must look as if it were drawn by the same hand.";
 
+/**
+ * Closes the labelled layout's text when the call sends style references (#918): the rendering
+ * comes from the style references alone, whatever the other references look like.
+ */
+export const STYLE_REFERENCE_CLOSE =
+  "Draw it exactly as the style reference images are drawn: their line weight, fills, shading, palette use and texture. The other reference images give only shape, identity, camera angle or colours, never the rendering.";
+
 /** `STYLE_REFERENCE_LEAD` for a layout with no style text of its own (`plainLayout`). */
 export const STYLE_REFERENCE_PLAIN_LEAD =
   "The style reference images that follow show the game's look: the new image must look as if it were drawn by the same hand.";
@@ -403,6 +410,9 @@ export function stillLayout(
           ? COMPOSITION_FRAME_LINE
           : "One whole subject, uncropped and centred, on a plain background.",
         ...(grid.artHeight === undefined ? [scaledLine(grid)] : pixelAskLines(grid)),
+        // The palette restated beside the subject (#918): Nano Banana 3 drew the subject's own
+        // colours when the palette was named only in the look text before the images.
+        `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
       ].join("\n"),
       note,
     ),
