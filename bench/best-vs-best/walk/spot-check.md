@@ -1,32 +1,32 @@
 # Spot check: Walk strip
 
-- lamplighter-north#3: nb3 failed a check but won the head-to-head against default
-  - nb3-lamplighter-north-3.png
-  - default-lamplighter-north-3.png
-- lamplighter-south#2: the judge chose nb3, which failed checks, over default, which passed every check
+- lamplighter-south#2: nb3 failed a check but won the head-to-head against default
   - nb3-lamplighter-south-2.png
   - default-lamplighter-south-2.png
-- lamplighter-south#1: the judge chose nb3, which failed checks, over default, which passed every check
-  - nb3-lamplighter-south-1.png
-  - default-lamplighter-south-1.png
-- lamplighter-south#3: nb3 failed a check but won the head-to-head against default
+- lamplighter-south#3: the judge chose nb3, which failed checks, over default, which passed every check
   - nb3-lamplighter-south-3.png
   - default-lamplighter-south-3.png
+- lamplighter-north#1: nb3 failed a check but won the head-to-head against default
+  - nb3-lamplighter-north-1.png
+  - default-lamplighter-north-1.png
 - lamplighter-north#2: nb3 failed a check but won the head-to-head against default
   - nb3-lamplighter-north-2.png
   - default-lamplighter-north-2.png
-- lamplighter-east#1: nb3 failed a check but won the head-to-head against default
-  - nb3-lamplighter-east-1.png
-  - default-lamplighter-east-1.png
+- lamplighter-south#1: nb3 failed a check but won the head-to-head against default
+  - nb3-lamplighter-south-1.png
+  - default-lamplighter-south-1.png
+- lamplighter-north#3: nb3 failed a check but won the head-to-head against default
+  - nb3-lamplighter-north-3.png
+  - default-lamplighter-north-3.png
 - lamplighter-west#1: nb3 failed a check but won the head-to-head against default
   - nb3-lamplighter-west-1.png
   - default-lamplighter-west-1.png
+- lamplighter-east#2: the judge chose nb3, which failed checks, over default, which passed every check
+  - nb3-lamplighter-east-2.png
+  - default-lamplighter-east-2.png
 - lamplighter-east#3: nb3 failed a check but won the head-to-head against default
   - nb3-lamplighter-east-3.png
   - default-lamplighter-east-3.png
-- lamplighter-east#2: the judge chose default, which failed checks, over nb3, which passed every check
-  - nb3-lamplighter-east-2.png
-  - default-lamplighter-east-2.png
-- courier-south#1: default passed every check but lost to nb3
-  - nb3-courier-south-1.png
-  - default-courier-south-1.png
+- lamplighter-west#3: nb3 failed a check but won the head-to-head against default
+  - nb3-lamplighter-west-3.png
+  - default-lamplighter-west-3.png

@@ -3,10 +3,11 @@
   "title": "Walk strip",
   "ask": "a walk cycle strip of one game character facing the asked direction, frames in order: a real walk, the same character in every frame, whole, cut out cleanly, on a steady ground line",
   "checks": {
+    "output-settings": "#915's comparison of the asked output settings with what the provider reported and what came back (size or ratio and tier, quality, background, format); a candidate whose output does not match what was asked fails",
     "frames": "the sheet slices into exactly 6 figures (`sliceSheet`, the import's slicer)",
     "animation-qa": "animation QA of the 128 px strip (`animationQa`, walk template: beats contact, passing, contact, passing; edge halo among its checks)",
     "edge-halo": "animation QA's edge-halo check alone",
-    "cut-out": "stage's cut-out decision on the strip's frames (#364), on perplexity/pplx-decider-v1.2",
+    "cut-out": "stage's cut-out question on the strip's frames (#364), on perplexity/pplx-decider-v1.2, given the metadata",
     "facing": "a choice decision on perplexity/pplx-decider-v1.2: the strip faces the asked direction; any other answer fails",
     "leg-motion": "not a walk when the legs barely change: the largest change of the legs' silhouette (bottom 25% of the figure) between any two frames must be at least 0.25 (the bar)",
     "passing-pose": "not a walk when no frame reaches a passing pose: a Boolean decision on perplexity/pplx-decider-v1.2 that some frame has the feet together, passing at 0.5"
@@ -53,9 +54,27 @@
         "references": 3,
         "costUsd": 0.082263,
         "ms": 35895,
-        "requestId": "gen_01M9H677N5EDK071FEPYTZVPQQ"
+        "requestId": "gen_01M9H677N5EDK071FEPYTZVPQQ",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -70,7 +89,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.0874612209514331
         },
         "facing": {
           "passed": true,
@@ -83,62 +103,12 @@
         },
         "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.49",
-          "value": 0.4928333899264557
+          "detail": "probability of a passing pose 0.48",
+          "value": 0.48113383901380224
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-south-1.strip.png"
-    },
-    {
-      "subject": "lamplighter-south#1",
-      "arm": "default",
-      "file": "default-lamplighter-south-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029082,
-        "ms": 15182,
-        "requestId": "gen_01M9H68APHQ5TQ1AMXKYSVE03M"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #d5d5d5, #d5d4d5, #d5d4d4 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces south"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.302 against the bar 0.25",
-          "value": 0.3021806853582555
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.53",
-          "value": 0.5265367785772722
-        }
-      },
-      "passed": true,
-      "shown": "default-lamplighter-south-1.strip.png"
     },
     {
       "subject": "lamplighter-south#2",
@@ -169,9 +139,27 @@
         "references": 3,
         "costUsd": 0.083118,
         "ms": 38399,
-        "requestId": "gen_01M9H68SER30NNX4DA80B1EG78"
+        "requestId": "gen_01M9H68SER30NNX4DA80B1EG78",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -186,11 +174,12 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+          "value": 0.10799307386075949
         },
         "facing": {
           "passed": false,
-          "detail": "asked south, faces west"
+          "detail": "asked south, faces east"
         },
         "leg-motion": {
           "passed": true,
@@ -199,62 +188,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.61",
-          "value": 0.6080453030135162
+          "detail": "probability of a passing pose 0.54",
+          "value": 0.5372403162039512
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-south-2.strip.png"
-    },
-    {
-      "subject": "lamplighter-south#2",
-      "arm": "default",
-      "file": "default-lamplighter-south-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029082,
-        "ms": 15328,
-        "requestId": "gen_01M9H69Z4R5ZNQ8R6JY0VHKV71"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 2.1% of its edge pixels are closer to the matte's background #d3d3d3, #d4d3d3 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces south"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.341 against the bar 0.25",
-          "value": 0.3408594319009468
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.62",
-          "value": 0.6171587056104788
-        }
-      },
-      "passed": true,
-      "shown": "default-lamplighter-south-2.strip.png"
     },
     {
       "subject": "lamplighter-south#3",
@@ -285,9 +224,27 @@
         "references": 3,
         "costUsd": 0.0784905,
         "ms": 40603,
-        "requestId": "gen_01M9H6ADYC6JGEVP17E4ZVYRDY"
+        "requestId": "gen_01M9H6ADYC6JGEVP17E4ZVYRDY",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -302,7 +259,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+          "value": 0.06714192222420111
         },
         "facing": {
           "passed": true,
@@ -315,62 +273,12 @@
         },
         "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.47",
-          "value": 0.4740416952351504
+          "detail": "probability of a passing pose 0.44",
+          "value": 0.43686931105460775
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-south-3.strip.png"
-    },
-    {
-      "subject": "lamplighter-south#3",
-      "arm": "default",
-      "file": "default-lamplighter-south-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029082,
-        "ms": 16341,
-        "requestId": "gen_01M9H6BNP3G1FV25XNP2BFNBCR"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.1% of its edge pixels are closer to the matte's background #d4d3d3 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces south"
-        },
-        "leg-motion": {
-          "passed": false,
-          "detail": "largest leg change 0.190 against the bar 0.25",
-          "value": 0.1901840490797546
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.56",
-          "value": 0.55979537752274
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-south-3.strip.png"
     },
     {
       "subject": "lamplighter-north#1",
@@ -401,9 +309,27 @@
         "references": 3,
         "costUsd": 0.080088,
         "ms": 51496,
-        "requestId": "gen_01M9H6C6WGGSTJW0Q19CQJPZK7"
+        "requestId": "gen_01M9H6C6WGGSTJW0Q19CQJPZK7",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -418,7 +344,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+          "value": 0.11202330281469468
         },
         "facing": {
           "passed": true,
@@ -430,63 +357,13 @@
           "value": 0.4731182795698925
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.64",
-          "value": 0.6359915496607034
-        }
-      },
-      "passed": true,
-      "shown": "nb3-lamplighter-north-1.strip.png"
-    },
-    {
-      "subject": "lamplighter-north#1",
-      "arm": "default",
-      "file": "default-lamplighter-north-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059952,
-        "ms": 23805,
-        "requestId": "gen_01M9H6DRBB3VBJJRRPEF9E87PE"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.3% of its edge pixels are closer to the matte's background #d9d8d8, #d8d8d8 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces north"
-        },
-        "leg-motion": {
           "passed": false,
-          "detail": "largest leg change 0.234 against the bar 0.25",
-          "value": 0.23380726698262244
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.40",
-          "value": 0.3991897994888263
+          "detail": "probability of a passing pose 0.46",
+          "value": 0.4618216279274945
         }
       },
       "passed": false,
-      "shown": "default-lamplighter-north-1.strip.png"
+      "shown": "nb3-lamplighter-north-1.strip.png"
     },
     {
       "subject": "lamplighter-north#2",
@@ -517,9 +394,27 @@
         "references": 3,
         "costUsd": 0.0680805,
         "ms": 25782,
-        "requestId": "gen_01M9H6EF54XP390S2A6Q2WJDXZ"
+        "requestId": "gen_01M9H6EF54XP390S2A6Q2WJDXZ",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -534,7 +429,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+          "value": 0.0827449214976427
         },
         "facing": {
           "passed": true,
@@ -546,63 +442,13 @@
           "value": 0.21182634730538918
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.51",
-          "value": 0.5073143985938143
+          "passed": false,
+          "detail": "probability of a passing pose 0.29",
+          "value": 0.29142376006863135
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-north-2.strip.png"
-    },
-    {
-      "subject": "lamplighter-north#2",
-      "arm": "default",
-      "file": "default-lamplighter-north-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029082,
-        "ms": 16867,
-        "requestId": "gen_01M9H6F8C014S7ABQAVPFAQAKJ"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.7% of its edge pixels are closer to the matte's background #d8d7d8, #d8d7d7 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces north"
-        },
-        "leg-motion": {
-          "passed": false,
-          "detail": "largest leg change 0.154 against the bar 0.25",
-          "value": 0.1535234899328859
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.20",
-          "value": 0.20207143100949176
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-north-2.strip.png"
     },
     {
       "subject": "lamplighter-north#3",
@@ -633,9 +479,27 @@
         "references": 3,
         "costUsd": 0.102828,
         "ms": 64599,
-        "requestId": "gen_01M9H6FRQ5JBFGPFB4TN0RNS1A"
+        "requestId": "gen_01M9H6FRQ5JBFGPFB4TN0RNS1A",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -650,7 +514,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+          "value": 0.08203226835427552
         },
         "facing": {
           "passed": false,
@@ -662,63 +527,13 @@
           "value": 0.4434137291280148
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.59",
-          "value": 0.5914372891161122
+          "passed": false,
+          "detail": "probability of a passing pose 0.38",
+          "value": 0.38346023542170526
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-north-3.strip.png"
-    },
-    {
-      "subject": "lamplighter-north#3",
-      "arm": "default",
-      "file": "default-lamplighter-north-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059952,
-        "ms": 29415,
-        "requestId": "gen_01M9H6HQV4GW0BSFGHRX37V8AS"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 2.3% of its edge pixels are closer to the matte's background #d6d5d5 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces north"
-        },
-        "leg-motion": {
-          "passed": false,
-          "detail": "largest leg change 0.209 against the bar 0.25",
-          "value": 0.20928402832415416
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.18",
-          "value": 0.1810729243688007
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-north-3.strip.png"
     },
     {
       "subject": "lamplighter-east#1",
@@ -749,9 +564,27 @@
         "references": 3,
         "costUsd": 0.091989,
         "ms": 41172,
-        "requestId": "gen_01M9H6JN88FVY6A27TEG6YW80E"
+        "requestId": "gen_01M9H6JN88FVY6A27TEG6YW80E",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -766,7 +599,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.28)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.25)",
+          "value": 0.25385143312653513
         },
         "facing": {
           "passed": true,
@@ -778,63 +612,13 @@
           "value": 0.6009667024704619
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.89",
-          "value": 0.8857724284371395
+          "passed": false,
+          "detail": "probability of a passing pose 0.32",
+          "value": 0.3203221605353907
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-east-1.strip.png"
-    },
-    {
-      "subject": "lamplighter-east#1",
-      "arm": "default",
-      "file": "default-lamplighter-east-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029077,
-        "ms": 14244,
-        "requestId": "gen_01M9H6KWV07XC0B1A8B0S521XX"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.4% of its edge pixels are closer to the matte's background #d5d4d4, #d5d4d5 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces east"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.447 against the bar 0.25",
-          "value": 0.44666666666666666
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.40",
-          "value": 0.39563208903631675
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-east-1.strip.png"
     },
     {
       "subject": "lamplighter-east#2",
@@ -865,9 +649,27 @@
         "references": 3,
         "costUsd": 0.0939615,
         "ms": 47299,
-        "requestId": "gen_01M9H6MAPCC9H7XPP4M43KQZ76"
+        "requestId": "gen_01M9H6MAPCC9H7XPP4M43KQZ76",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -882,7 +684,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.09406733809812896
         },
         "facing": {
           "passed": true,
@@ -894,63 +697,13 @@
           "value": 0.5388631090487239
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.85",
-          "value": 0.8453669841161641
-        }
-      },
-      "passed": true,
-      "shown": "nb3-lamplighter-east-2.strip.png"
-    },
-    {
-      "subject": "lamplighter-east#2",
-      "arm": "default",
-      "file": "default-lamplighter-east-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059947,
-        "ms": 26877,
-        "requestId": "gen_01M9H6NRWCEWBEVDESHMKZRA81"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.2% of its edge pixels are closer to the matte's background #d2d1d1 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces east"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.474 against the bar 0.25",
-          "value": 0.47443006777572394
-        },
-        "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.37",
-          "value": 0.36556748520015697
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.48927590828456813
         }
       },
       "passed": false,
-      "shown": "default-lamplighter-east-2.strip.png"
+      "shown": "nb3-lamplighter-east-2.strip.png"
     },
     {
       "subject": "lamplighter-east#3",
@@ -981,9 +734,27 @@
         "references": 3,
         "costUsd": 0.1050015,
         "ms": 60886,
-        "requestId": "gen_01M9H6PK85PSADZ9HNB0594076"
+        "requestId": "gen_01M9H6PK85PSADZ9HNB0594076",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -998,11 +769,12 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+          "value": 0.0747790489525807
         },
         "facing": {
-          "passed": true,
-          "detail": "faces east"
+          "passed": false,
+          "detail": "asked east, faces west"
         },
         "leg-motion": {
           "passed": true,
@@ -1011,62 +783,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.95",
-          "value": 0.9450998576811322
+          "detail": "probability of a passing pose 0.79",
+          "value": 0.7882249767134746
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-east-3.strip.png"
-    },
-    {
-      "subject": "lamplighter-east#3",
-      "arm": "default",
-      "file": "default-lamplighter-east-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029077,
-        "ms": 18380,
-        "requestId": "gen_01M9H6REN37N4Y0EHFM3SPJCWZ"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.9% of its edge pixels are closer to the matte's background #d3d3d3, #d3d3d2 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces east"
-        },
-        "leg-motion": {
-          "passed": false,
-          "detail": "largest leg change 0.217 against the bar 0.25",
-          "value": 0.21666666666666667
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.19",
-          "value": 0.18794845425493012
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-east-3.strip.png"
     },
     {
       "subject": "lamplighter-west#1",
@@ -1097,9 +819,27 @@
         "references": 3,
         "costUsd": 0.1163715,
         "ms": 71817,
-        "requestId": "gen_01M9H6S3BRN5K4CN0T53JXCFAQ"
+        "requestId": "gen_01M9H6S3BRN5K4CN0T53JXCFAQ",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1114,7 +854,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+          "value": 0.11021585192050308
         },
         "facing": {
           "passed": false,
@@ -1127,62 +868,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.94",
-          "value": 0.9392812288473336
+          "detail": "probability of a passing pose 0.78",
+          "value": 0.7791864992792576
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-west-1.strip.png"
-    },
-    {
-      "subject": "lamplighter-west#1",
-      "arm": "default",
-      "file": "default-lamplighter-west-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059947,
-        "ms": 27619,
-        "requestId": "gen_01M9H6V6TTQ2Z3PRMS0VAM56C7"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.3% of its edge pixels are closer to the matte's background #d2d2d2, #d3d2d2 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces west"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.419 against the bar 0.25",
-          "value": 0.4188582424631174
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.17",
-          "value": 0.1699264997807056
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-west-1.strip.png"
     },
     {
       "subject": "lamplighter-west#2",
@@ -1213,9 +904,27 @@
         "references": 3,
         "costUsd": 0.0797265,
         "ms": 42674,
-        "requestId": "gen_01M9H6W20GJK42DSRZ0N2X5VYH"
+        "requestId": "gen_01M9H6W20GJK42DSRZ0N2X5VYH",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1230,7 +939,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.08611264854003489
         },
         "facing": {
           "passed": true,
@@ -1243,62 +953,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.93",
-          "value": 0.9251572865109705
+          "detail": "probability of a passing pose 0.56",
+          "value": 0.5605449184400169
         }
       },
       "passed": true,
       "shown": "nb3-lamplighter-west-2.strip.png"
-    },
-    {
-      "subject": "lamplighter-west#2",
-      "arm": "default",
-      "file": "default-lamplighter-west-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029077,
-        "ms": 17188,
-        "requestId": "gen_01M9H6XBG0XJWVX8B60FF95RWX"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.5% of its edge pixels are closer to the matte's background #d1d1d1 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces west"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.407 against the bar 0.25",
-          "value": 0.40696950840074675
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.25",
-          "value": 0.2529952690241982
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-west-2.strip.png"
     },
     {
       "subject": "lamplighter-west#3",
@@ -1329,9 +989,27 @@
         "references": 3,
         "costUsd": 0.0842565,
         "ms": 40110,
-        "requestId": "gen_01M9H6XW5Q414KBJETREPMT21R"
+        "requestId": "gen_01M9H6XW5Q414KBJETREPMT21R",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1346,7 +1024,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+          "value": 0.12783024187400127
         },
         "facing": {
           "passed": true,
@@ -1359,62 +1038,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.86",
-          "value": 0.8630063506434903
+          "detail": "probability of a passing pose 0.66",
+          "value": 0.6604786934584357
         }
       },
       "passed": false,
       "shown": "nb3-lamplighter-west-3.strip.png"
-    },
-    {
-      "subject": "lamplighter-west#3",
-      "arm": "default",
-      "file": "default-lamplighter-west-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059947,
-        "ms": 31459,
-        "requestId": "gen_01M9H8V1MDG5M74FS3MMYJ1KQB"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": false,
-          "detail": "silhouette: frame 2 → frame 3: silhouette change 0.41 is outside 0.01..0.4; silhouette: frame 3 → frame 4: silhouette change 0.43 is outside 0.01..0.4"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #d2d1d1, #d2d1d2 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces west"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.560 against the bar 0.25",
-          "value": 0.5601307189542484
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.70",
-          "value": 0.7015695345501729
-        }
-      },
-      "passed": false,
-      "shown": "default-lamplighter-west-3.strip.png"
     },
     {
       "subject": "courier-south#1",
@@ -1445,9 +1074,27 @@
         "references": 3,
         "costUsd": 0.067467,
         "ms": 124995,
-        "requestId": "gen_01M9H8XD5X9Z0V3FFCSA5XEEHT"
+        "requestId": "gen_01M9H8XD5X9Z0V3FFCSA5XEEHT",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1462,7 +1109,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+          "value": 0.12848311204912652
         },
         "facing": {
           "passed": true,
@@ -1475,62 +1123,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.56",
-          "value": 0.5601711221456015
+          "detail": "probability of a passing pose 0.51",
+          "value": 0.5137380345534839
         }
       },
       "passed": true,
       "shown": "nb3-courier-south-1.strip.png"
-    },
-    {
-      "subject": "courier-south#1",
-      "arm": "default",
-      "file": "default-courier-south-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029042,
-        "ms": 44000,
-        "requestId": "gen_01M9H90MQBY1ZPKH6368N15ZDK"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 2.9% of its edge pixels are closer to the matte's background #d9d8d8 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces south"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.441 against the bar 0.25",
-          "value": 0.4408602150537635
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.57",
-          "value": 0.5695260510452088
-        }
-      },
-      "passed": true,
-      "shown": "default-courier-south-1.strip.png"
     },
     {
       "subject": "courier-south#2",
@@ -1561,9 +1159,27 @@
         "references": 3,
         "costUsd": 0.1163445,
         "ms": 95297,
-        "requestId": "gen_01M9H91W3AYM2YAW6MGJQH0NTW"
+        "requestId": "gen_01M9H91W3AYM2YAW6MGJQH0NTW",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1578,7 +1194,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+          "value": 0.16164048440352066
         },
         "facing": {
           "passed": false,
@@ -1591,62 +1208,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.75",
-          "value": 0.7467849630944748
+          "detail": "probability of a passing pose 0.50",
+          "value": 0.5044752356374655
         }
       },
       "passed": false,
       "shown": "nb3-courier-south-2.strip.png"
-    },
-    {
-      "subject": "courier-south#2",
-      "arm": "default",
-      "file": "default-courier-south-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029042,
-        "ms": 45645,
-        "requestId": "gen_01M9H94Y7GEWAM1SF7VN0JM6M2"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 5.0% of its edge pixels are closer to the matte's background #d9d9d9 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces south"
-        },
-        "leg-motion": {
-          "passed": false,
-          "detail": "largest leg change 0.219 against the bar 0.25",
-          "value": 0.2193708609271523
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.76",
-          "value": 0.7644593234364954
-        }
-      },
-      "passed": false,
-      "shown": "default-courier-south-2.strip.png"
     },
     {
       "subject": "courier-south#3",
@@ -1677,9 +1244,27 @@
         "references": 3,
         "costUsd": 0.080892,
         "ms": 62763,
-        "requestId": "gen_01M9H966DEX073VVX3JF75C5K3"
+        "requestId": "gen_01M9H966DEX073VVX3JF75C5K3",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1694,7 +1279,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+          "value": 0.07373462438022214
         },
         "facing": {
           "passed": true,
@@ -1707,35 +1293,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.63",
-          "value": 0.6345844546005521
+          "detail": "probability of a passing pose 0.51",
+          "value": 0.5104605191143264
         }
       },
       "passed": true,
       "shown": "nb3-courier-south-3.strip.png"
-    },
-    {
-      "subject": "courier-south#3",
-      "arm": "default",
-      "file": "default-courier-south-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059912,
-        "ms": 60594,
-        "requestId": "gen_01M9H98C2D8V9N64BJETB8HCVN"
-      },
-      "checks": {
-        "frames": {
-          "passed": false,
-          "detail": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40)"
-        }
-      },
-      "passed": false
     },
     {
       "subject": "courier-north#1",
@@ -1766,9 +1329,27 @@
         "references": 3,
         "costUsd": 0.0844545,
         "ms": 70045,
-        "requestId": "gen_01M9H9A82GMMXETWTQ22A0DMS2"
+        "requestId": "gen_01M9H9A82GMMXETWTQ22A0DMS2",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1783,7 +1364,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+          "value": 0.16177183032986248
         },
         "facing": {
           "passed": true,
@@ -1796,62 +1378,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.59",
-          "value": 0.5866935238022083
+          "detail": "probability of a passing pose 0.51",
+          "value": 0.5094919720464343
         }
       },
       "passed": true,
       "shown": "nb3-courier-north-1.strip.png"
-    },
-    {
-      "subject": "courier-north#1",
-      "arm": "default",
-      "file": "default-courier-north-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029042,
-        "ms": 50701,
-        "requestId": "gen_01M9H9CD5KPN41T3B8SFABJH3F"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 7.0% of its edge pixels are closer to the matte's background #d7d6d6, #d6d6d6 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces north"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.305 against the bar 0.25",
-          "value": 0.3048327137546468
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.30",
-          "value": 0.2951110724822868
-        }
-      },
-      "passed": false,
-      "shown": "default-courier-north-1.strip.png"
     },
     {
       "subject": "courier-north#2",
@@ -1882,9 +1414,27 @@
         "references": 3,
         "costUsd": 0.080922,
         "ms": 58992,
-        "requestId": "gen_01M9H9DM8T8T244N86QMKYV8PS"
+        "requestId": "gen_01M9H9DM8T8T244N86QMKYV8PS",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -1899,7 +1449,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.21)",
+          "value": 0.20902784566645002
         },
         "facing": {
           "passed": true,
@@ -1911,63 +1462,13 @@
           "value": 0.6016949152542372
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.62",
-          "value": 0.6211498224217734
+          "passed": false,
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.49100162397598923
         }
       },
-      "passed": true,
+      "passed": false,
       "shown": "nb3-courier-north-2.strip.png"
-    },
-    {
-      "subject": "courier-north#2",
-      "arm": "default",
-      "file": "default-courier-north-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029042,
-        "ms": 47095,
-        "requestId": "gen_01M9H9FNHNW3YTRDNH83A6BRVP"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 3.7% of its edge pixels are closer to the matte's background #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces north"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.291 against the bar 0.25",
-          "value": 0.2911490683229814
-        },
-        "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.67",
-          "value": 0.673528962327354
-        }
-      },
-      "passed": true,
-      "shown": "default-courier-north-2.strip.png"
     },
     {
       "subject": "courier-north#3",
@@ -1998,9 +1499,27 @@
         "references": 3,
         "costUsd": 0.0835995,
         "ms": 63762,
-        "requestId": "gen_01M9H9GWSKNMCK2CT6CGAKHEEM"
+        "requestId": "gen_01M9H9GWSKNMCK2CT6CGAKHEEM",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2015,7 +1534,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+          "value": 0.15714531637666948
         },
         "facing": {
           "passed": true,
@@ -2028,62 +1548,12 @@
         },
         "passing-pose": {
           "passed": true,
-          "detail": "probability of a passing pose 0.65",
-          "value": 0.6460826124098633
+          "detail": "probability of a passing pose 0.54",
+          "value": 0.5356457074710843
         }
       },
       "passed": true,
       "shown": "nb3-courier-north-3.strip.png"
-    },
-    {
-      "subject": "courier-north#3",
-      "arm": "default",
-      "file": "default-courier-north-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029042,
-        "ms": 44677,
-        "requestId": "gen_01M9H9JWS81N0X51MY6GF2Y312"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 7.1% of its edge pixels are closer to the matte's background #d8d6d8, #d7d6d7, #d8d6d7 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.33)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces north"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.261 against the bar 0.25",
-          "value": 0.2611607142857143
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.46",
-          "value": 0.45720771762684276
-        }
-      },
-      "passed": false,
-      "shown": "default-courier-north-3.strip.png"
     },
     {
       "subject": "courier-east#1",
@@ -2114,9 +1584,27 @@
         "references": 3,
         "costUsd": 0.0842505,
         "ms": 83357,
-        "requestId": "gen_01M9H9MN6J24EWYH4QT8080MDG"
+        "requestId": "gen_01M9H9MN6J24EWYH4QT8080MDG",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2131,7 +1619,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+          "value": 0.11260543622980793
         },
         "facing": {
           "passed": true,
@@ -2143,63 +1632,13 @@
           "value": 0.6919315403422983
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.55",
-          "value": 0.5477515990175577
-        }
-      },
-      "passed": true,
-      "shown": "nb3-courier-east-1.strip.png"
-    },
-    {
-      "subject": "courier-east#1",
-      "arm": "default",
-      "file": "default-courier-east-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029037,
-        "ms": 52563,
-        "requestId": "gen_01M9H9Q2VR0NWD422CX0NQ3YK0"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 2.5% of its edge pixels are closer to the matte's background #d7d7d7 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces east"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.618 against the bar 0.25",
-          "value": 0.6177829099307159
-        },
-        "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.40",
-          "value": 0.40361804444086863
+          "detail": "probability of a passing pose 0.30",
+          "value": 0.2962874582809326
         }
       },
       "passed": false,
-      "shown": "default-courier-east-1.strip.png"
+      "shown": "nb3-courier-east-1.strip.png"
     },
     {
       "subject": "courier-east#2",
@@ -2230,9 +1669,27 @@
         "references": 3,
         "costUsd": 0.1082655,
         "ms": 83284,
-        "requestId": "gen_01M9H9RNWY6WV3FW55HMP6B4J5"
+        "requestId": "gen_01M9H9RNWY6WV3FW55HMP6B4J5",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2247,7 +1704,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)",
+          "value": 0.16855969540583066
         },
         "facing": {
           "passed": true,
@@ -2259,63 +1717,13 @@
           "value": 0.629016553067186
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.51",
-          "value": 0.5065830717991742
-        }
-      },
-      "passed": true,
-      "shown": "nb3-courier-east-2.strip.png"
-    },
-    {
-      "subject": "courier-east#2",
-      "arm": "default",
-      "file": "default-courier-east-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029037,
-        "ms": 71009,
-        "requestId": "gen_01M9H9VSJZQT8069PER0STT4ET"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.0% of its edge pixels are closer to the matte's background #d7d7d7, #d7d6d6, #d7d7d6 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces east"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.410 against the bar 0.25",
-          "value": 0.40991253644314873
-        },
-        "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.44",
-          "value": 0.4431073448202841
+          "detail": "probability of a passing pose 0.47",
+          "value": 0.4698770505880416
         }
       },
       "passed": false,
-      "shown": "default-courier-east-2.strip.png"
+      "shown": "nb3-courier-east-2.strip.png"
     },
     {
       "subject": "courier-east#3",
@@ -2346,9 +1754,27 @@
         "references": 3,
         "costUsd": 0.090438,
         "ms": 71711,
-        "requestId": "gen_01M9H9X6YX4K5NWDNVNY8MMJ5T"
+        "requestId": "gen_01M9H9X6YX4K5NWDNVNY8MMJ5T",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2363,7 +1789,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+          "value": 0.09995936294031214
         },
         "facing": {
           "passed": true,
@@ -2375,63 +1802,13 @@
           "value": 0.6554121151936445
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.61",
-          "value": 0.6079121056198884
-        }
-      },
-      "passed": true,
-      "shown": "nb3-courier-east-3.strip.png"
-    },
-    {
-      "subject": "courier-east#3",
-      "arm": "default",
-      "file": "default-courier-east-3.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029037,
-        "ms": 55172,
-        "requestId": "gen_01M9H9ZMB9090BKVN771P95BPK"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 2.7% of its edge pixels are closer to the matte's background #d6d6d6 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces east"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.281 against the bar 0.25",
-          "value": 0.28103339634530555
-        },
-        "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.25",
-          "value": 0.25050324762102927
+          "detail": "probability of a passing pose 0.35",
+          "value": 0.3492125503695198
         }
       },
       "passed": false,
-      "shown": "default-courier-east-3.strip.png"
+      "shown": "nb3-courier-east-3.strip.png"
     },
     {
       "subject": "courier-west#1",
@@ -2462,9 +1839,27 @@
         "references": 3,
         "costUsd": 0.100473,
         "ms": 96024,
-        "requestId": "gen_01M9HA18KSTRPMXDP9PMG6KQKA"
+        "requestId": "gen_01M9HA18KSTRPMXDP9PMG6KQKA",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2479,7 +1874,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+          "value": 0.1004023156392294
         },
         "facing": {
           "passed": true,
@@ -2491,63 +1887,13 @@
           "value": 0.7072710103871577
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.53",
-          "value": 0.5316406312086976
+          "passed": false,
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.49206514223953624
         }
       },
       "passed": false,
       "shown": "nb3-courier-west-1.strip.png"
-    },
-    {
-      "subject": "courier-west#1",
-      "arm": "default",
-      "file": "default-courier-west-1.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.029037,
-        "ms": 57743,
-        "requestId": "gen_01M9HA47Q5C6VVDA8RAN3E4RSN"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.7% of its edge pixels are closer to the matte's background #dadada, #dadad9, #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces west"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.594 against the bar 0.25",
-          "value": 0.5935935935935936
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.22",
-          "value": 0.22409259077138952
-        }
-      },
-      "passed": false,
-      "shown": "default-courier-west-1.strip.png"
     },
     {
       "subject": "courier-west#2",
@@ -2578,9 +1924,27 @@
         "references": 3,
         "costUsd": 0.0875355,
         "ms": 94205,
-        "requestId": "gen_01M9HA6F7SM3FY6Z5P1N7CW7YJ"
+        "requestId": "gen_01M9HA6F7SM3FY6Z5P1N7CW7YJ",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2595,7 +1959,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+          "value": 0.13014802763062644
         },
         "facing": {
           "passed": true,
@@ -2607,63 +1972,13 @@
           "value": 0.6103359173126615
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.66",
-          "value": 0.6557481887580646
+          "passed": false,
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.48593058165745284
         }
       },
       "passed": false,
       "shown": "nb3-courier-west-2.strip.png"
-    },
-    {
-      "subject": "courier-west#2",
-      "arm": "default",
-      "file": "default-courier-west-2.png",
-      "call": {
-        "operation": "sheet",
-        "model": "openai/gpt-image-2",
-        "settings": {
-          "size": "1536x1024"
-        },
-        "references": 3,
-        "costUsd": 0.059907,
-        "ms": 68888,
-        "requestId": "gen_01M9HA90AEV6GA5H18YWKK2N6Z"
-      },
-      "checks": {
-        "frames": {
-          "passed": true,
-          "detail": "6 figures"
-        },
-        "animation-qa": {
-          "passed": true,
-          "detail": "passed"
-        },
-        "edge-halo": {
-          "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 2.6% of its edge pixels are closer to the matte's background #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
-        },
-        "cut-out": {
-          "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)"
-        },
-        "facing": {
-          "passed": true,
-          "detail": "faces west"
-        },
-        "leg-motion": {
-          "passed": true,
-          "detail": "largest leg change 0.293 against the bar 0.25",
-          "value": 0.2927847346451997
-        },
-        "passing-pose": {
-          "passed": false,
-          "detail": "probability of a passing pose 0.10",
-          "value": 0.10090249931780369
-        }
-      },
-      "passed": false,
-      "shown": "default-courier-west-2.strip.png"
     },
     {
       "subject": "courier-west#3",
@@ -2694,9 +2009,27 @@
         "references": 3,
         "costUsd": 0.093738,
         "ms": 77145,
-        "requestId": "gen_01M9HAAWN45GE185ATQ6DJDBWX"
+        "requestId": "gen_01M9HAAWN45GE185ATQ6DJDBWX",
+        "output": {
+          "requested": {
+            "aspectRatio": "8:1",
+            "imageSize": "2K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "5632x704",
+            "transparent": true,
+            "outputFormat": "png"
+          },
+          "derived": true
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 8:1, imageSize 2K, outputFormat png, background transparent; provider reported nothing; returned size 5632x704, transparent true, outputFormat png (compared after the call, from the file)"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2711,7 +2044,8 @@
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)",
+          "value": 0.19934087329716035
         },
         "facing": {
           "passed": true,
@@ -2723,30 +2057,60 @@
           "value": 0.5902808738296923
         },
         "passing-pose": {
-          "passed": true,
-          "detail": "probability of a passing pose 0.60",
-          "value": 0.5969662768613029
+          "passed": false,
+          "detail": "probability of a passing pose 0.44",
+          "value": 0.4372236159691528
         }
       },
-      "passed": true,
+      "passed": false,
       "shown": "nb3-courier-west-3.strip.png"
     },
     {
-      "subject": "courier-west#3",
+      "subject": "lamplighter-south#1",
       "arm": "default",
-      "file": "default-courier-west-3.png",
+      "file": "default-lamplighter-south-1.png",
       "call": {
         "operation": "sheet",
         "model": "openai/gpt-image-2",
         "settings": {
-          "size": "1536x1024"
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
         },
         "references": 3,
-        "costUsd": 0.029037,
-        "ms": 55603,
-        "requestId": "gen_01M9HADDGDDTJSWXGTBE1A15SD"
+        "costUsd": 0.183432,
+        "ms": 69643,
+        "requestId": "gen_01M9KC4F9FEHFF3SCJDZ8A7QT1",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
       },
       "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
         "frames": {
           "passed": true,
           "detail": "6 figures"
@@ -2757,11 +2121,740 @@
         },
         "edge-halo": {
           "passed": true,
-          "detail": "every frame's edge keeps the figure's colours: at most 1.9% of its edge pixels are closer to the matte's background #dad9d9, #d9d9d9 than to the figure's interior within 4 px (limit 8.0%)"
+          "detail": "every frame's edge keeps the figure's colours: at most 1.0% of its edge pixels are closer to the matte's background #d4d3d3 than to the figure's interior within 4 px (limit 8.0%)"
         },
         "cut-out": {
           "passed": true,
-          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)"
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+          "value": 0.06737165827461451
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.221 against the bar 0.25",
+          "value": 0.22056384742951907
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.30",
+          "value": 0.2999671967867882
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "833f66b27503b51fbe094249918f4c8fb3d0a7050b3e1b2659978f726fcd0847"
+      },
+      "shown": "default-lamplighter-south-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-south#2",
+      "arm": "default",
+      "file": "default-lamplighter-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183432,
+        "ms": 70091,
+        "requestId": "gen_01M9KC6JXJB0P9R5C0Q7B63SJ7",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.7% of its edge pixels are closer to the matte's background #d3d1d1, #d3d1d2 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+          "value": 0.07649239024901577
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.578 against the bar 0.25",
+          "value": 0.5777450257921887
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.46",
+          "value": 0.45791403309821793
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "f9917c41dadb4d1d5b8d6162c810bad270a9fcd8dd80ca45a9731e23807ba848"
+      },
+      "shown": "default-lamplighter-south-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-south#3",
+      "arm": "default",
+      "file": "default-lamplighter-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183432,
+        "ms": 67758,
+        "requestId": "gen_01M9KC8QCGHWW1B8D3XRRHRA4X",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.8% of its edge pixels are closer to the matte's background #d5d4d4, #d5d3d4 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+          "value": 0.07655105540987744
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.444 against the bar 0.25",
+          "value": 0.44403261675315053
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.55",
+          "value": 0.5522866960822299
+        }
+      },
+      "passed": true,
+      "sha256": {
+        "file": "5a658d928525149fd45cdbd6332fe9c0ef3a981621bc308e6213e3e7f2708600"
+      },
+      "shown": "default-lamplighter-south-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-north#1",
+      "arm": "default",
+      "file": "default-lamplighter-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183432,
+        "ms": 70950,
+        "requestId": "gen_01M9KCASHXJVNHJ5YNS72PMM5E",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.0% of its edge pixels are closer to the matte's background #d6d4d5, #d6d4d4 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+          "value": 0.07899107930820952
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.429 against the bar 0.25",
+          "value": 0.4289044289044289
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.48",
+          "value": 0.4825474620695179
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "9ca1a2d1f2b7e80f6fc8f864e83814101d3e2fbe43228a1c570681b2da5eb50c"
+      },
+      "shown": "default-lamplighter-north-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-north#2",
+      "arm": "default",
+      "file": "default-lamplighter-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183432,
+        "ms": 67539,
+        "requestId": "gen_01M9KCCYX191YB6BY5X2TRHGMD",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.5% of its edge pixels are closer to the matte's background #dddcdc than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+          "value": 0.11013152043896149
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.407 against the bar 0.25",
+          "value": 0.4070796460176991
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.47",
+          "value": 0.47322452951674493
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "19111b9030c1daef89e1e1f1509ad03a2b80831b8365ca7207b67286a453a3f2"
+      },
+      "shown": "default-lamplighter-north-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-north#3",
+      "arm": "default",
+      "file": "default-lamplighter-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183432,
+        "ms": 69451,
+        "requestId": "gen_01M9KCF0SEZ5WM1S8J6K1QQWH9",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.7% of its edge pixels are closer to the matte's background #d4d3d3, #d3d3d3 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.09486190658575964
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.163 against the bar 0.25",
+          "value": 0.1629515757109915
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.27",
+          "value": 0.2696004439355364
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "f3a4fca233de914a7d962996d1e8dae25fff1952deacc2b6d216c03f89f1ed2d"
+      },
+      "shown": "default-lamplighter-north-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arm": "default",
+      "file": "default-lamplighter-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183427,
+        "ms": 67953,
+        "requestId": "gen_01M9KCH4MDPAMT3P2NPK96PR9W",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": false,
+          "detail": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40)"
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "bcd25117bf560a96545086e1a82ddf1b5288ef1a2da899ecbdfce9d85441fc46"
+      }
+    },
+    {
+      "subject": "lamplighter-east#2",
+      "arm": "default",
+      "file": "default-lamplighter-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183427,
+        "ms": 67258,
+        "requestId": "gen_01M9KCK70JK0X0PJ4WGPNYEREG",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #d3d2d2 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.09172710216981458
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.428 against the bar 0.25",
+          "value": 0.4283707865168539
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.54",
+          "value": 0.5445729230367968
+        }
+      },
+      "passed": true,
+      "sha256": {
+        "file": "e2eed72be8e264f52c4831d28c8714f5c93754a22baa1f1e1008016e4c5e238d"
+      },
+      "shown": "default-lamplighter-east-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arm": "default",
+      "file": "default-lamplighter-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183427,
+        "ms": 65588,
+        "requestId": "gen_01M9KCN8NZKZHA8GT2978PTGB9",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": false,
+          "detail": "silhouette: frame 2 → frame 3: silhouette change 0.42 is outside 0.01..0.4; silhouette: frame 4 → frame 5: silhouette change 0.47 is outside 0.01..0.4"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.6% of its edge pixels are closer to the matte's background #d9d9d9, #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+          "value": 0.08821903693932952
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.623 against the bar 0.25",
+          "value": 0.622961104140527
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.67",
+          "value": 0.6684824139369537
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "3fe5a16eb2072df44efd96b54d23233aac53a0ff9dc6c4029bf27da513b51db3"
+      },
+      "shown": "default-lamplighter-east-3.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#1",
+      "arm": "default",
+      "file": "default-lamplighter-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183427,
+        "ms": 67278,
+        "requestId": "gen_01M9KCQ8VVFDXJ8W344TH0PHJJ",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.8% of its edge pixels are closer to the matte's background #d4d3d3 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+          "value": 0.10024750353116106
         },
         "facing": {
           "passed": true,
@@ -2769,43 +2862,1178 @@
         },
         "leg-motion": {
           "passed": true,
-          "detail": "largest leg change 0.268 against the bar 0.25",
-          "value": 0.26751207729468596
+          "detail": "largest leg change 0.354 against the bar 0.25",
+          "value": 0.35416666666666663
         },
         "passing-pose": {
           "passed": false,
-          "detail": "probability of a passing pose 0.28",
-          "value": 0.28213360429729567
+          "detail": "probability of a passing pose 0.25",
+          "value": 0.25095652602754087
         }
       },
       "passed": false,
+      "sha256": {
+        "file": "b37d7641b2eba8d518c899d0d1920f60e1039a4bc1a789961ea60515942f1848"
+      },
+      "shown": "default-lamplighter-west-1.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#2",
+      "arm": "default",
+      "file": "default-lamplighter-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183427,
+        "ms": 92482,
+        "requestId": "gen_01M9KCSAGTW4WT6HDVPK8HF7YR",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.4% of its edge pixels are closer to the matte's background #d8d6d6, #d7d6d6, #d7d6d5, #d8d7d6 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+          "value": 0.10324178187380963
+        },
+        "facing": {
+          "passed": false,
+          "detail": "asked west, faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.517 against the bar 0.25",
+          "value": 0.5169210351692104
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.30",
+          "value": 0.2952694074630817
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "c86cd2c938affdd45d52cd8b200ed61b195eff34f3167bd2e018263f58c1466c"
+      },
+      "shown": "default-lamplighter-west-2.strip.png"
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arm": "default",
+      "file": "default-lamplighter-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183427,
+        "ms": 64835,
+        "requestId": "gen_01M9KCW4SEEFQSQBAEQK4B4ZDR",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.2% of its edge pixels are closer to the matte's background #dedede, #dedddd, #deddde than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+          "value": 0.08190036994578552
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.466 against the bar 0.25",
+          "value": 0.46557377049180326
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.31",
+          "value": 0.3062674213092828
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "31a649a0f20f82f57e13eb26195ca96352cd168ed4b726d3a09e7b4f6d3a60fe"
+      },
+      "shown": "default-lamplighter-west-3.strip.png"
+    },
+    {
+      "subject": "courier-south#1",
+      "arm": "default",
+      "file": "default-courier-south-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183392,
+        "ms": 67737,
+        "requestId": "gen_01M9KCY439X5TXAGX0RSP4W2FD",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 3.7% of its edge pixels are closer to the matte's background #dbdada, #dadada than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+          "value": 0.11481071290172642
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": false,
+          "detail": "largest leg change 0.246 against the bar 0.25",
+          "value": 0.24647887323943662
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.33",
+          "value": 0.3328853626559147
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "055af8ee05527d0d57328e74a48f3d438858f24cbbe8d7b704d4e2395ddd5117"
+      },
+      "shown": "default-courier-south-1.strip.png"
+    },
+    {
+      "subject": "courier-south#2",
+      "arm": "default",
+      "file": "default-courier-south-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183392,
+        "ms": 68824,
+        "requestId": "gen_01M9KD068KE4WK1B2HW0N3D0X8",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 4.7% of its edge pixels are closer to the matte's background #dbdbdb than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+          "value": 0.15100059701871646
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.294 against the bar 0.25",
+          "value": 0.29436325678496866
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.52",
+          "value": 0.5220146806908794
+        }
+      },
+      "passed": true,
+      "sha256": {
+        "file": "443c9805e5f983b492504af33c5feb58d9f363f13b83a3fdbdc52ecb2239bdff"
+      },
+      "shown": "default-courier-south-2.strip.png"
+    },
+    {
+      "subject": "courier-south#3",
+      "arm": "default",
+      "file": "default-courier-south-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183392,
+        "ms": 91732,
+        "requestId": "gen_01M9KD29FA4VKYCSERHPM4Y9TK",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 3.7% of its edge pixels are closer to the matte's background #d7d7d7, #d7d6d6, #d7d6d7, #d8d7d7 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+          "value": 0.10135728228534885
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces south"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.319 against the bar 0.25",
+          "value": 0.31876412961567446
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.40",
+          "value": 0.3970579344369159
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "7521c94261cdc10e75ad53158f390abb1f37d0e708cf96f67409eb765fc13410"
+      },
+      "shown": "default-courier-south-3.strip.png"
+    },
+    {
+      "subject": "courier-north#1",
+      "arm": "default",
+      "file": "default-courier-north-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183392,
+        "ms": 66710,
+        "requestId": "gen_01M9KD533EN8NWE72RQ3PB9WPG",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 7.9% of its edge pixels are closer to the matte's background #d9d8d9, #d9d8d8, #d9d9d8, #d9d9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)",
+          "value": 0.11994235183162416
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.647 against the bar 0.25",
+          "value": 0.6471408647140865
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.49",
+          "value": 0.48526070513414743
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "9073d6688637d5e47126ed60d0ab56b932823a6ac70727c4b01915829da5fbb1"
+      },
+      "shown": "default-courier-north-1.strip.png"
+    },
+    {
+      "subject": "courier-north#2",
+      "arm": "default",
+      "file": "default-courier-north-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183392,
+        "ms": 89902,
+        "requestId": "gen_01M9KD74AJ2H8N89S320DN2YRY",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 5.8% of its edge pixels are closer to the matte's background #dcdad9, #dbdad9, #dfdddc than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)",
+          "value": 0.14007355900036725
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces north"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.292 against the bar 0.25",
+          "value": 0.291869918699187
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.31",
+          "value": 0.30710043589518715
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "dd78a675962dc691abf73aa31a896231fbd6b0a5d35baeccaa8d7a38ddef9e63"
+      },
+      "shown": "default-courier-north-2.strip.png"
+    },
+    {
+      "subject": "courier-north#3",
+      "arm": "default",
+      "file": "default-courier-north-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183392,
+        "ms": 65332,
+        "requestId": "gen_01M9KD9W129NY5EKNV70PHG763",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": false,
+          "detail": "slicing found 5 figures on the sheet where 6 are asked for: no figure in the cell at row 2, column 3: nothing in it differs from the background by more than the colour tolerance (40)"
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "f90b62e87d67d8ab01e0ddb59815a601bb1fc1b930015e817542c45abd9d71f1"
+      }
+    },
+    {
+      "subject": "courier-east#1",
+      "arm": "default",
+      "file": "default-courier-east-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183387,
+        "ms": 68591,
+        "requestId": "gen_01M9KDBVYQZTY696XGTGPD2AGR",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.5% of its edge pixels are closer to the matte's background #dddddd than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+          "value": 0.14729345174896374
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.414 against the bar 0.25",
+          "value": 0.41398217957505146
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.31",
+          "value": 0.3147439190223831
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "06f3c14e6e95d61cf0e8cfcb3aeec56918ea182e85687e9e56edbe1118a81f3f"
+      },
+      "shown": "default-courier-east-1.strip.png"
+    },
+    {
+      "subject": "courier-east#2",
+      "arm": "default",
+      "file": "default-courier-east-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183387,
+        "ms": 68349,
+        "requestId": "gen_01M9KDDYSY65BN42X6CANRH6D9",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.5% of its edge pixels are closer to the matte's background #dedede, #dfdede than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)",
+          "value": 0.11745276228354395
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.612 against the bar 0.25",
+          "value": 0.6115560640732265
+        },
+        "passing-pose": {
+          "passed": true,
+          "detail": "probability of a passing pose 0.58",
+          "value": 0.5810888335411426
+        }
+      },
+      "passed": true,
+      "sha256": {
+        "file": "7a9a183ab03e8277e86e34ce77aa8a67f75fc2494841eb5b91f2780960561201"
+      },
+      "shown": "default-courier-east-2.strip.png"
+    },
+    {
+      "subject": "courier-east#3",
+      "arm": "default",
+      "file": "default-courier-east-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183387,
+        "ms": 67682,
+        "requestId": "gen_01M9KDG1NDKCB7G7QKAHW9A9FY",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.2% of its edge pixels are closer to the matte's background #dcdbdb than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)",
+          "value": 0.13579605754933255
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces east"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.594 against the bar 0.25",
+          "value": 0.5940959409594095
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.24",
+          "value": 0.24384073128378692
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "48e6959d0fcc997f5400fdc07ce5167c53d0b32f57d3b608113a0ab0549eaff2"
+      },
+      "shown": "default-courier-east-3.strip.png"
+    },
+    {
+      "subject": "courier-west#1",
+      "arm": "default",
+      "file": "default-courier-west-1.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183387,
+        "ms": 69740,
+        "requestId": "gen_01M9KDJ3NKXECBEGSXEGZ94SY0",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 1.0% of its edge pixels are closer to the matte's background #d6d5d6, #d6d6d6, #d6d5d5 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)",
+          "value": 0.17705639286648395
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.596 against the bar 0.25",
+          "value": 0.5962837837837838
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.18",
+          "value": 0.1819689605110874
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "31023dce6bd0b22a7fd5a25c615a6e5c80fc8385fd8c43fc921782fbb660c517"
+      },
+      "shown": "default-courier-west-1.strip.png"
+    },
+    {
+      "subject": "courier-west#2",
+      "arm": "default",
+      "file": "default-courier-west-2.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183387,
+        "ms": 69218,
+        "requestId": "gen_01M9KDM7V9MR9QEH0M9A6FPPT8",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 2.0% of its edge pixels are closer to the matte's background #dddcdc, #dcdcdc than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+          "value": 0.15139880241098963
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.409 against the bar 0.25",
+          "value": 0.4093959731543624
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.11",
+          "value": 0.11480557617970812
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "d50cd64b83e4bb442a095ae9da7e2a812efadfbf84a73d98f79c2aff8e4f62ef"
+      },
+      "shown": "default-courier-west-2.strip.png"
+    },
+    {
+      "subject": "courier-west#3",
+      "arm": "default",
+      "file": "default-courier-west-3.png",
+      "call": {
+        "operation": "sheet",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1536x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 3,
+        "costUsd": 0.183387,
+        "ms": 69410,
+        "requestId": "gen_01M9KDPBF14RA1AVTXBVM1512N",
+        "output": {
+          "requested": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1536x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1536x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 1536x1024, quality high, background opaque, outputFormat png; provider reported size 1536x1024, quality high, background opaque, outputFormat png; returned size 1536x1024, transparent false, outputFormat png"
+        },
+        "frames": {
+          "passed": true,
+          "detail": "6 figures"
+        },
+        "animation-qa": {
+          "passed": true,
+          "detail": "passed"
+        },
+        "edge-halo": {
+          "passed": true,
+          "detail": "every frame's edge keeps the figure's colours: at most 0.6% of its edge pixels are closer to the matte's background #dad9d9 than to the figure's interior within 4 px (limit 8.0%)"
+        },
+        "cut-out": {
+          "passed": true,
+          "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)",
+          "value": 0.14224952296997603
+        },
+        "facing": {
+          "passed": true,
+          "detail": "faces west"
+        },
+        "leg-motion": {
+          "passed": true,
+          "detail": "largest leg change 0.412 against the bar 0.25",
+          "value": 0.4117647058823529
+        },
+        "passing-pose": {
+          "passed": false,
+          "detail": "probability of a passing pose 0.41",
+          "value": 0.4128461314024742
+        }
+      },
+      "passed": false,
+      "sha256": {
+        "file": "3e30623e9da0835be8eaa123fc2aa777596a5df118e0b4a8c732d60493f43738"
+      },
       "shown": "default-courier-west-3.strip.png"
     }
   ],
   "headToHead": [
-    {
-      "subject": "lamplighter-north#3",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002012
-    },
     {
       "subject": "lamplighter-south#2",
       "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00002008
-    },
-    {
-      "subject": "lamplighter-south#1",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002008
+      "costUsd": 0.00002772
     },
     {
       "subject": "lamplighter-south#3",
@@ -2813,15 +4041,7 @@
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00002008
-    },
-    {
-      "subject": "lamplighter-north#2",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00002012
+      "costUsd": 0.00002772
     },
     {
       "subject": "lamplighter-north#1",
@@ -2829,15 +4049,31 @@
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00002012
+      "costUsd": 0.00002776
     },
     {
-      "subject": "lamplighter-east#1",
+      "subject": "lamplighter-north#2",
       "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.0000202
+      "costUsd": 0.00002776
+    },
+    {
+      "subject": "lamplighter-south#1",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002772
+    },
+    {
+      "subject": "lamplighter-north#3",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002776
     },
     {
       "subject": "lamplighter-west#1",
@@ -2845,15 +4081,7 @@
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.0000202
-    },
-    {
-      "subject": "lamplighter-east#3",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.0000202
+      "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-west#2",
@@ -2861,23 +4089,39 @@
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.0000202
-    },
-    {
-      "subject": "lamplighter-west#3",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "default"],
-      "winner": "tie",
-      "costUsd": 0.0000202
+      "costUsd": 0.00002784
     },
     {
       "subject": "lamplighter-east#2",
       "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["default", "default"],
-      "winner": "default",
-      "costUsd": 0.0000202
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002784
+    },
+    {
+      "subject": "lamplighter-east#3",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002784
+    },
+    {
+      "subject": "lamplighter-west#3",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002784
+    },
+    {
+      "subject": "lamplighter-east#1",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of lamplighter (a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00008544
     },
     {
       "subject": "courier-south#1",
@@ -2885,7 +4129,7 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001972
+      "costUsd": 0.00002736
     },
     {
       "subject": "courier-south#2",
@@ -2893,15 +4137,7 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001972
-    },
-    {
-      "subject": "courier-north#3",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00001976
+      "costUsd": 0.00002736
     },
     {
       "subject": "courier-north#1",
@@ -2909,7 +4145,7 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001976
+      "costUsd": 0.0000274
     },
     {
       "subject": "courier-north#2",
@@ -2917,7 +4153,7 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001976
+      "costUsd": 0.0000274
     },
     {
       "subject": "courier-south#3",
@@ -2925,31 +4161,7 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing south, toward the viewer (a front view), frames in order from left to right: a real walk that alternates strides and passing poses, facing south in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00007732
-    },
-    {
-      "subject": "courier-east#1",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00001984
-    },
-    {
-      "subject": "courier-west#1",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00001984
-    },
-    {
-      "subject": "courier-west#2",
-      "arms": ["nb3", "default"],
-      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
-      "orders": ["nb3", "nb3"],
-      "winner": "nb3",
-      "costUsd": 0.00001984
+      "costUsd": 0.00002736
     },
     {
       "subject": "courier-east#2",
@@ -2957,15 +4169,23 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001984
+      "costUsd": 0.00002748
     },
     {
-      "subject": "courier-west#3",
+      "subject": "courier-east#1",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002748
+    },
+    {
+      "subject": "courier-west#1",
       "arms": ["nb3", "default"],
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001984
+      "costUsd": 0.00002748
     },
     {
       "subject": "courier-east#3",
@@ -2973,12 +4193,37 @@
       "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing east, toward the right of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing east in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
       "orders": ["nb3", "nb3"],
       "winner": "nb3",
-      "costUsd": 0.00001984
+      "costUsd": 0.00002748
+    },
+    {
+      "subject": "courier-west#2",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002748
+    },
+    {
+      "subject": "courier-north#3",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing north, away from the viewer (a back view), frames in order from left to right: a real walk that alternates strides and passing poses, facing north in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.000085
+    },
+    {
+      "subject": "courier-west#3",
+      "arms": ["nb3", "default"],
+      "ask": "a walk cycle strip of courier (a stout badger courier in a blue vest, a red mailbag hanging on the left hip and a black eye patch over the right eye) facing west, toward the left of the image (a side view), frames in order from left to right: a real walk that alternates strides and passing poses, facing west in every frame, the same character in every frame, whole, cut out cleanly, on a steady ground line",
+      "orders": ["nb3", "nb3"],
+      "winner": "nb3",
+      "costUsd": 0.00002748
     }
   ],
   "notes": [
     "Rerun of 2026-12-10's first run, whose results are replaced: both arms get the prompt the shipped `sheet` route sends for a walk (`buildSheetPrompt` with the walk template's `motionLines` and the facing lines) and the same references (the turnaround as subject reference and perspective, the palette swatch). Nano Banana 3's prompt differs only in the layout line (one row of 6 cells) and the background line (transparent).",
     "The head-to-head is told the character and the asked direction, and sees each staged strip (`*.strip.png`, frames in order left to right) over flat magenta; a sheet that did not slice into 6 figures shows the sheet as made.",
-    "Animation QA re-checked on 2026-12-11 (the `qa` step, no new call) with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure), not the lowest foot. Before it, passes were 4/24 (Nano Banana 3) and 3/24 (default)."
+    "Animation QA re-checked on 2026-12-11 (the `qa` step, no new call) with #912's footprint-drift check, which measures both feet (the bottom 15% of the figure), not the lowest foot. Before it, passes were 4/24 (Nano Banana 3) and 3/24 (default).",
+    "#914's rerun (2026-12-11): the default's strips regenerated on the `sheet` route as #915 ships it (`quality: \"high\"`); Nano Banana 3's strips kept, their inputs unchanged. Every strip checked and judged again with #915's output comparison and each candidate's metadata beside it."
   ]
 }
