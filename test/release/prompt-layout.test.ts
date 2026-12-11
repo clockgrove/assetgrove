@@ -19,9 +19,10 @@ import { encodePng } from "../../src/image/raster.ts";
 import { loadReference } from "../../src/request.ts";
 import { defaultRoutes, resolveRoute } from "../../src/routes.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
-import { STYLE_REFERENCE_LABEL } from "../../src/request.ts";
+import { STYLE_REFERENCE_CLOSE, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import type { Routes } from "../../src/routes.ts";
-import { generateSheet } from "../../src/sheet/generate.ts";
+import { frameGuidance, generateSheet, sheetLayout } from "../../src/sheet/generate.ts";
+import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import type { StyleBible } from "../../src/types.ts";
 import { drawSubject, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -30,7 +31,8 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 
 /**
  * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
- * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (f4d325f).
+ * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (aa962fc, re-pinned by #918
+ * before its Gemini-route changes, which leave them unchanged).
  */
 function pinned(request: ImageRequest): string {
   return hash(
@@ -85,8 +87,10 @@ async function requests(
       styleReferences,
     } as never),
   );
-  const sent = provider.calls.filter((c) => c.kind === "image").map((c) => c.request);
-  assert.equal(sent.length, 3);
+  // The still, the first frame edit (the strip's frame edits are all sent together) and the sheet.
+  const all = provider.calls.filter((c) => c.kind === "image").map((c) => c.request);
+  const sent = [all[0], all[1], all.at(-1)];
+  assert.equal(all.length, 8);
   return { sent: sent as ImageRequest[], records: call.records, style };
 }
 
@@ -124,26 +128,29 @@ const nb3: Routes = {
 const shape = (r: ImageRequest) => r.parts!.map((p) => ("text" in p ? "t" : p.reference));
 const texts = (r: ImageRequest) => r.parts!.flatMap((p) => ("text" in p ? [p.text] : []));
 
-test("Gemini route: the look, each style reference, each subject reference, the perspective sample and the palette swatch with its label, the subject last", async () => {
+test("Gemini route: the look, each subject reference, the perspective sample, the palette swatch and each style reference with its label, the subject last", async () => {
   const { sent, style } = await requests(nb3, undefined, "gw");
   const [still, edit, sheet] = sent as [ImageRequest, ImageRequest, ImageRequest];
+  // The call's own references first, the style references nearest the subject (#918).
   assert.deepEqual(shape(still), ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t"]);
-  assert.equal(still.references[0]!.bytes, style.bytes);
+  assert.equal(still.references[4]!.bytes, style.bytes);
   const t = texts(still);
   assert.match(t[0]!, /^Look and style/);
-  assert.equal(t[1], STYLE_REFERENCE_LABEL);
   assert.match(
-    t[2]!,
+    t[1]!,
     /^Subject reference \(character sheet\): take only the subject's shape, proportions and identity/,
   );
-  assert.match(t[3]!, /^Subject reference \(turnaround\)/);
-  assert.match(t[4]!, /^Perspective sample/);
-  assert.match(t[5]!, /^Palette swatch: use only these colours, in the style the style references/);
+  assert.match(t[2]!, /^Subject reference \(turnaround\)/);
+  assert.match(t[3]!, /^Perspective sample/);
+  assert.match(t[4]!, /^Palette swatch: use only these colours, in the style the style references/);
+  assert.equal(t[5], STYLE_REFERENCE_LABEL);
   assert.match(t[6]!, /^Subject: fern/);
+  assert.ok(t[6]!.endsWith(STYLE_REFERENCE_CLOSE));
   assert.equal(still.prompt, t.join("\n"));
-  // The frame edit: the key pose with its label; the sheet: style first, then its own references.
+  // The frame edit: the key pose with its label, then the style; the sheet: style last.
   assert.deepEqual(shape(edit), ["t", "t", 0, "t", 1, "t"]);
-  assert.equal(texts(sheet)[1], STYLE_REFERENCE_LABEL);
+  assert.equal(edit.references[1]!.bytes, style.bytes);
+  assert.equal(texts(sheet).at(-2), STYLE_REFERENCE_LABEL);
 });
 
 test("Gemini route: no pixel art or sprite unless the look asks for it; the frame is scaled down", async () => {
@@ -178,7 +185,7 @@ test("each image call's provenance records its layout", async () => {
   assert.deepEqual(layouts, ["labelled", "labelled", "flat", "flat"]);
 });
 
-test("Gemini route: a call without a layout sends each style reference, then each image, after its label, its prompt last", async () => {
+test("Gemini route: a call without a layout sends each image, then each style reference, after its label, its prompt last", async () => {
   const provider = scripted();
   const styleReferences = { operations: ["edit"], references: [{ ...ref, sha256: "s" }] };
   const call = new Caller({
@@ -192,7 +199,11 @@ test("Gemini route: a call without a layout sends each style reference, then eac
   const sent = provider.calls[0]!.request as ImageRequest;
   assert.deepEqual(shape(sent), ["t", "t", 0, "t", 1, "t"]);
   const label = "Reference image (prop): use it as the instructions below describe.";
-  assert.deepEqual(texts(sent).slice(1), [STYLE_REFERENCE_LABEL, label, "make it blue"]);
+  assert.deepEqual(texts(sent).slice(1), [
+    label,
+    STYLE_REFERENCE_LABEL,
+    `make it blue\n${STYLE_REFERENCE_CLOSE}`,
+  ]);
   assert.match(texts(sent)[0]!, /^The style reference images that follow show the game's look/);
 });
 
@@ -214,4 +225,26 @@ test("a file's provenance prompt is the text the call sent on the labelled layou
     prompts.push((await call.imageSent("still", "flat den", [ref], 1, { layout })).prompt);
   }
   assert.deepEqual(prompts, ["look\nsubject\na den", "flat den"]);
+});
+
+test("Gemini route: a faced sheet states its facing, the view to take and each frame's beat (#918)", async () => {
+  const walk = BUILTIN_TEMPLATES.find((t) => t.name === "walk")!;
+  const guide = frameGuidance(walk, 6);
+  assert.equal(guide.length, 7);
+  assert.equal(guide[1], "Frame 1: contact a.");
+  assert.equal(guide[4], "Frame 4: contact b.");
+  assert.match(guide[2]!, /^Frame 2: from contact a toward passing a, about 67%/);
+  assert.match(guide[6]!, /^Frame 6: from passing b toward contact a, about 33%/);
+  assert.deepEqual(frameGuidance(walk, 1), []);
+  const bible = { version: "1", palette: ["#000000"], references: [] } as unknown as StyleBible;
+  const sub = { ...ref, role: "turnaround" };
+  const inputs = { subject: [sub], perspective: { ...ref, role: "perspective" }, palette: ref };
+  const grid = { frame: { width: 64, height: 64 }, count: 6 };
+  const spec = { kind: "sheet", assetId: "fox", animationFamily: "walk" } as const;
+  const faced = sheetLayout({ ...spec, facing: "east" } as never, bible, grid, inputs, false);
+  assert.match(faced.labels[0] as string, /draw the side that faces east/);
+  assert.match(faced.subject, /^Every frame shows the character facing east/m);
+  assert.match(faced.subject.split("\n").at(-1)!, /faces east .* in every frame\.$/);
+  const plain = sheetLayout(spec as never, bible, grid, inputs, false);
+  assert.doesNotMatch(plain.subject, /facing/);
 });

@@ -192,6 +192,34 @@ const FACING_GLOSS: Record<string, string> = {
   northwest: "away from the viewer and to the left",
 };
 
+/**
+ * The labelled layout's frame-by-frame guidance (#918): each frame's place in the family's beats,
+ * so a model spreads one cycle over every frame instead of stepping a whole beat each frame (a beat
+ * that falls between two frames is otherwise drawn in both). None without beats or for one frame.
+ */
+export function frameGuidance(template: MotionTemplate | undefined, count: number): string[] {
+  const beats = [...(template?.beats ?? [])].sort((a, b) => a.at - b.at);
+  if (beats.length === 0 || count < 2) return [];
+  const loop = template?.loop === true;
+  const name = (b: { name: string }) => b.name.replace(/[-_]+/g, " ");
+  const lines = [
+    `Frame by frame, the ${count} frames make one cycle, each a small step on from the frame before:`,
+  ];
+  for (let i = 0; i < count; i++) {
+    const at = loop ? i / count : i / (count - 1);
+    const from = [...beats].reverse().find((b) => b.at <= at + 1e-6) ?? beats[0]!;
+    const k = beats.indexOf(from);
+    const next = beats[k + 1] ?? (loop ? { ...beats[0]!, at: beats[0]!.at + 1 } : undefined);
+    const share = next === undefined ? 0 : Math.round(((at - from.at) / (next.at - from.at)) * 100);
+    lines.push(
+      next === undefined || share <= 0
+        ? `Frame ${i + 1}: ${name(from)}.`
+        : `Frame ${i + 1}: from ${name(from)} toward ${name(next)}, about ${share}% of the way.`,
+    );
+  }
+  return lines;
+}
+
 /** The lines a faced spec adds to the sheet prompt; none without a facing. */
 export function facingLines(spec: AssetSpec): string[] {
   if (spec.facing === undefined) return [];
@@ -278,7 +306,12 @@ export function sheetLayout(
             "Approved key pose, the same character already in the game's art: keep its design, proportions and rendering.",
           ]
         : []),
-      ...inputs.subject.map((r) => referenceLabel(r, bible)),
+      ...inputs.subject.map((r) => {
+        const label = referenceLabel(r, bible);
+        return spec.facing === undefined || typeof label !== "string"
+          ? label
+          : `${label} Where it shows the character from several sides, draw the side that faces ${spec.facing} (${FACING_GLOSS[spec.facing] ?? spec.facing}).`;
+      }),
       ...(directionRoles ?? []).map(
         (role) =>
           `Existing direction (${role}) of the same character: keep its design, colours, proportions and scale.`,
@@ -290,13 +323,19 @@ export function sheetLayout(
       [
         description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
         `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as one sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
-        ...(directionRoles ? facingLines(spec) : []),
+        // Every faced sheet states its facing on this route (#918), and restates it last.
+        ...facingLines(spec),
         "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
         ...motion,
         ...(grid.artHeight === undefined
           ? [scaledLine(grid, "Each frame")]
           : pixelAskLines(grid, true)),
         "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
+        ...(spec.facing === undefined
+          ? []
+          : [
+              `Check before drawing: the character faces ${spec.facing} (${FACING_GLOSS[spec.facing] ?? spec.facing}) in every frame.`,
+            ]),
       ].join("\n"),
       note,
     ),
@@ -428,7 +467,7 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
       grid,
       inputs,
       keyPose.length > 0,
-      motionLines(template, options.brief),
+      [...motionLines(template, options.brief), ...frameGuidance(template, grid.count)],
       fill ? directions.map((r) => r.role) : undefined,
       options.note,
     ),
