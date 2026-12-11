@@ -11,7 +11,7 @@ Before generating or reviewing art, read the bible, its anchor images and Do's a
 
 ## A bible from a reference image
 
-1. Write the image's look and colours as a [look file](references/bible-format.md#passing-a-look) and run `assetgrove init --look <file.json>`. [Measure them first](references/from-reference.md).
+1. [Measure the image](references/from-reference.md) with `look sample`, write its look as a [look file](references/bible-format.md#passing-a-look) and run `assetgrove init --look <file.json>`.
 2. Show the person `assetgrove bible swatch --bible BIBLE.md --out swatch.png`: the palette models receive.
 3. Add it: `assetgrove bible anchor add --bible BIBLE.md --image <file>[#xywh=…] --role positive --license <id>`. `bible anchor remove` unlists an anchor. Bump `version` yourself.
 

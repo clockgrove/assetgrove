@@ -110,7 +110,7 @@ export function crop(
  * pixel, set where the mask includes it. An alpha mask (PNG colour types 4 and 6) includes alpha at
  * least 128; any other PNG its grey value (an RGB pixel's luma) at least 128.
  */
-async function readMask(
+export async function readMask(
   maskPath: string,
   option: string,
   value: string,

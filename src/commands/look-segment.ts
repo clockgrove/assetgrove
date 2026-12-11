@@ -16,7 +16,7 @@ import { LOCAL_SUFFIX, noteRead, suffixSource } from "../local-use.ts";
 import type { LocalImage } from "../local-use.ts";
 import { defineCommand } from "./types.ts";
 
-interface LookSegmentArgs {
+export interface LookSegmentArgs {
   image?: string;
   exclude?: string[];
   include?: string[];
@@ -29,7 +29,7 @@ interface LookSegmentArgs {
  * inode (a symlink, a hard link or another letter case on a case-insensitive volume all reach the same
  * one); otherwise its real parent directory and its name, as a new file there would be created.
  */
-async function fileIdentity(file: string): Promise<string> {
+export async function fileIdentity(file: string): Promise<string> {
   const info = await stat(file).catch(() => undefined);
   if (info !== undefined) return `inode:${info.dev}:${info.ino}`;
   const parent = await realpath(dirname(resolve(file))).catch(() => dirname(resolve(file)));
@@ -89,6 +89,82 @@ function parseBoxes(
   });
 }
 
+/**
+ * Segments `args.image` and writes the mask, the art mask and, when asked, the preview: what `look segment`
+ * does, shared with `look sample` (#923), which segments an image given no mask.
+ */
+export async function segmentImage(args: LookSegmentArgs) {
+  if (args.image === undefined || args.image === "") throw new InputError("--image needs a file");
+  if (args.out === undefined || args.out === "") throw new InputError("--out needs a file");
+  if (args.preview === "") throw new InputError("--preview needs a file");
+  const artMask = join(dirname(args.out), `${basename(args.out, extname(args.out))}.art.png`);
+  if (artMask.includes("#"))
+    throw new InputError(
+      `--out ${args.out}: the art mask ${artMask} would hold "#", which the printed source's #mask= cannot carry`,
+    );
+  const { path, image, origin, local } = await readImage(args.image);
+  // Each file the command reads or writes, the option naming it and what it is; no two may be one.
+  const files: [string, string, string][] = [
+    ["--image", path, "the image"],
+    ["--out", args.out, "the mask"],
+    ["--out", artMask, "the art mask"],
+    ...(args.preview !== undefined
+      ? [["--preview", args.preview, "the preview"] as [string, string, string]]
+      : []),
+  ];
+  const identities = await Promise.all(files.map(([, file]) => fileIdentity(file)));
+  for (const [i, [option, file, what]] of files.entries())
+    for (const [j, [, , otherWhat]] of files.slice(0, i).entries())
+      if (identities[i] === identities[j])
+        throw new InputError(
+          `${option} ${option === "--out" ? args.out : file}: ${what} ${file} would overwrite ${otherWhat}; give each file its own path`,
+        );
+  const exclude = parseBoxes(args.exclude ?? [], "--exclude", image, origin);
+  const include = parseBoxes(args.include ?? [], "--include", image, origin);
+  const result = segment(image, { exclude, include });
+  const total = image.width * image.height;
+  const art = result.parts[0]!;
+  if (art.box === null)
+    throw new InputError(
+      `--image ${args.image}: no art is left (art share 0): the background, frame and --exclude boxes cover every pixel`,
+    );
+  const inFile = (box: PixelBox | null) =>
+    box === null ? null : { x: box.x + origin.x, y: box.y + origin.y, w: box.w, h: box.h };
+  const parts = result.parts.map((p) => ({
+    role: p.role,
+    share: p.count / total,
+    box: inFile(p.box),
+  }));
+  const artBox = inFile(art.box)!;
+  // A local image keeps its mark on the suggested source, so the value passed on stays local.
+  const source = `${path}#xywh=${artBox.x},${artBox.y},${artBox.w},${artBox.h}&mask=${artMask}${local ? `&${LOCAL_SUFFIX}` : ""}`;
+  const writes: [string, Raster][] = [
+    [args.out, maskRaster(result)],
+    [artMask, maskRaster(result, art.box)],
+    ...(args.preview !== undefined
+      ? [[args.preview, previewRaster(image, result)] as [string, Raster]]
+      : []),
+  ];
+  for (const [file, raster] of writes) {
+    await mkdir(dirname(resolve(file)), { recursive: true });
+    await writeFile(resolve(file), encodePng(raster));
+  }
+  const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+  return {
+    fields: {
+      mask: args.out as string,
+      source,
+      ...(args.preview !== undefined && { preview: args.preview }),
+      parts,
+    },
+    human: [
+      `wrote ${args.out}${args.preview !== undefined ? ` and ${args.preview}` : ""}`,
+      parts.map((p) => `${p.role} ${percent(p.share)}`).join(", "),
+      `source ${source}`,
+    ].join("\n"),
+  };
+}
+
 export const lookSegmentCommand = defineCommand<LookSegmentArgs>({
   name: "look segment",
   tool: "look_segment",
@@ -140,75 +216,6 @@ Deterministic and free: no model call.`,
   },
   effect: { readOnly: false, spends: "never", writes: "out" },
   async run(args) {
-    if (args.image === undefined || args.image === "") throw new InputError("--image needs a file");
-    if (args.out === undefined || args.out === "") throw new InputError("--out needs a file");
-    if (args.preview === "") throw new InputError("--preview needs a file");
-    const artMask = join(dirname(args.out), `${basename(args.out, extname(args.out))}.art.png`);
-    if (artMask.includes("#"))
-      throw new InputError(
-        `--out ${args.out}: the art mask ${artMask} would hold "#", which the printed source's #mask= cannot carry`,
-      );
-    const { path, image, origin, local } = await readImage(args.image);
-    // Each file the command reads or writes, the option naming it and what it is; no two may be one.
-    const files: [string, string, string][] = [
-      ["--image", path, "the image"],
-      ["--out", args.out, "the mask"],
-      ["--out", artMask, "the art mask"],
-      ...(args.preview !== undefined
-        ? [["--preview", args.preview, "the preview"] as [string, string, string]]
-        : []),
-    ];
-    const identities = await Promise.all(files.map(([, file]) => fileIdentity(file)));
-    for (const [i, [option, file, what]] of files.entries())
-      for (const [j, [, , otherWhat]] of files.slice(0, i).entries())
-        if (identities[i] === identities[j])
-          throw new InputError(
-            `${option} ${option === "--out" ? args.out : file}: ${what} ${file} would overwrite ${otherWhat}; give each file its own path`,
-          );
-    const exclude = parseBoxes(args.exclude ?? [], "--exclude", image, origin);
-    const include = parseBoxes(args.include ?? [], "--include", image, origin);
-    const result = segment(image, { exclude, include });
-    const total = image.width * image.height;
-    const art = result.parts[0]!;
-    if (art.box === null)
-      throw new InputError(
-        `--image ${args.image}: no art is left (art share 0): the background, frame and --exclude boxes cover every pixel`,
-      );
-    const inFile = (box: PixelBox | null) =>
-      box === null ? null : { x: box.x + origin.x, y: box.y + origin.y, w: box.w, h: box.h };
-    const parts = result.parts.map((p) => ({
-      role: p.role,
-      share: p.count / total,
-      box: inFile(p.box),
-    }));
-    const artBox = inFile(art.box)!;
-    // A local image keeps its mark on the suggested source, so the value passed on stays local.
-    const source = `${path}#xywh=${artBox.x},${artBox.y},${artBox.w},${artBox.h}&mask=${artMask}${local ? `&${LOCAL_SUFFIX}` : ""}`;
-    const writes: [string, Raster][] = [
-      [args.out, maskRaster(result)],
-      [artMask, maskRaster(result, art.box)],
-      ...(args.preview !== undefined
-        ? [[args.preview, previewRaster(image, result)] as [string, Raster]]
-        : []),
-    ];
-    for (const [file, raster] of writes) {
-      await mkdir(dirname(resolve(file)), { recursive: true });
-      await writeFile(resolve(file), encodePng(raster));
-    }
-    const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
-    return {
-      exitCode: 0,
-      fields: {
-        mask: args.out,
-        source,
-        ...(args.preview !== undefined && { preview: args.preview }),
-        parts,
-      },
-      human: [
-        `wrote ${args.out}${args.preview !== undefined ? ` and ${args.preview}` : ""}`,
-        parts.map((p) => `${p.role} ${percent(p.share)}`).join(", "),
-        `source ${source}`,
-      ].join("\n"),
-    };
+    return { exitCode: 0, ...(await segmentImage(args)) };
   },
 });

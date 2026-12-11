@@ -146,6 +146,9 @@ function normalise(value: unknown): unknown {
       .replace(/("version":\d+,"sha256":)"[0-9a-f]{64}"/g, '$1"<signed>"')
       // An annotation's id hashes its creation time.
       .replace(/#[0-9a-f]{16}/g, "#<annotation>")
+      // A scripted request's index is its arrival order, which concurrent calls (#887) may swap
+      // between two runs, as identity eval's two identical cases do; the kind of request stays.
+      .replace(/"requestId":"(scripted-[a-z-]+)-\d+"/g, '"requestId":"$1-<n>"')
       // doctor's server says which process answered: "server" over MCP, "cli" from the shell.
       .replace(/"from":"(?:cli|server)","startedAt"/g, '"from":"<process>","startedAt"'),
   );
@@ -698,6 +701,15 @@ const rows: Row[] = [
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, "ref.png"), encodePng(drawSubject(48)));
       return { image: join(dir, "ref.png"), exclude: ["0,0,4,4"], out: join(dir, "m.png") };
+    },
+  },
+  {
+    tool: "look_sample",
+    prepare: async () => {
+      const dir = join(work, "sample");
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "ref.png"), encodePng(drawSubject(48)));
+      return { image: join(dir, "ref.png"), exclude: ["0,0,4,4"], swatches: join(dir, "s.png") };
     },
   },
   {
