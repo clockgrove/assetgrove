@@ -567,9 +567,17 @@ export async function importSheet(
     });
   }
 
+  // Fitted pixel art is previewed as write-families places it, at scale 1; a frame that failed
+  // pixel-fit (art larger than the frame, say) may not show at scale 1, so a sheet with one is
+  // previewed at the fitted scale and its refusal reasons are kept in the record (#913).
+  const atScale1 =
+    asked !== undefined &&
+    cleaned.every((item) =>
+      (item.meta["checks"] as Reason[]).every((c) => c.check !== "pixel-fit" || c.passed),
+    );
   const preview = runOperation(
     cleaned,
-    { op: "register", params: { frame, anchor, ...(asked !== undefined && { scale: 1 }) } },
+    { op: "register", params: { frame, anchor, ...(atScale1 && { scale: 1 }) } },
     { style },
   );
   const styled = runOperation(preview.items, { op: "apply-style" }, { style });

@@ -1294,24 +1294,31 @@ test("a fill-facings sheet states its facing and sends the existing directions b
   );
 });
 
+/** An ellipse 0.7 as wide as it is tall: the default figure of `pixelSheet`. */
+const ELLIPSE = {
+  width: (h: number) => Math.round(h * 0.7),
+  inside: (x: number, y: number, w: number, h: number) =>
+    Math.hypot((x + 0.5 - w / 2) / (w / 2), (y + 0.5 - h / 2) / (h / 2)) < 1,
+};
+
 /**
- * A 2x2 sheet of pixel art, each figure `heights[i]` art pixels tall (an ellipse of random
- * colours, 0.7 as wide), drawn `k` image pixels per art pixel on the sheet's light background.
+ * A 2x2 sheet of pixel art, each figure `heights[i]` art pixels tall (by default an ellipse of
+ * random colours, 0.7 as wide), drawn `k` image pixels per art pixel on the sheet's light background.
  */
-function pixelSheet(heights: number[], k: number): Uint8Array {
-  const cell = Math.ceil(Math.max(...heights) * k * 1.4);
+function pixelSheet(heights: number[], k: number, shape = ELLIPSE): Uint8Array {
+  const cell = Math.ceil(Math.max(...heights.map((h) => Math.max(h, shape.width(h)))) * k * 1.4);
   const sheet = createRaster(cell * 2, cell * 2);
   for (let i = 0; i < sheet.width * sheet.height; i++)
     sheet.data.set([...SHEET_BACKGROUND, 255], i * 4);
   let seed = 1;
   const next = () => (seed = (seed * 1664525 + 1013904223) >>> 0) >>> 24;
   heights.forEach((h, f) => {
-    const w = Math.round(h * 0.7);
+    const w = shape.width(h);
     const ox = (f % 2) * cell + Math.floor((cell - w * k) / 2) + 3;
     const oy = Math.floor(f / 2) * cell + Math.floor((cell - h * k) / 2) + 2;
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        if (Math.hypot((x + 0.5 - w / 2) / (w / 2), (y + 0.5 - h / 2) / (h / 2)) >= 1) continue;
+        if (!shape.inside(x, y, w, h)) continue;
         const colour = [next() % 128, (next() % 128) + 64, next() % 200, 255];
         for (let i = 0; i < k * k; i++)
           setPixel(sheet, ox + x * k + (i % k), oy + y * k + Math.floor(i / k), colour);
@@ -1320,7 +1327,11 @@ function pixelSheet(heights: number[], k: number): Uint8Array {
   return encodePng(sheet);
 }
 
-test("a generated sheet under pixel rendering fits each frame to the asked art height, registers it at scale 1 and records pixel-grid and pixel-fit per frame; coarser art is refused naming both sizes (#913)", async () => {
+/**
+ * A pixel-rendered world whose idle sheet asks a 24 px art height in 32x32 frames, and a
+ * `generate` that imports a scripted sheet into it through `generateSheet`.
+ */
+async function pixelWorld() {
   const world = await syntheticWorld();
   const { importsDir, targetDir } = await dirs();
   const profile: TargetProfile = { ...syntheticProfile(), style: { rendering: "pixel" } };
@@ -1355,10 +1366,18 @@ test("a generated sheet under pixel rendering fits each frame to the asked art h
     });
     return { provider, made };
   };
-  const check = (
-    f: { checks: { check: string; passed: boolean; reason: string }[] },
-    name: string,
-  ) => f.checks.find((c) => c.check === name)!;
+  return { targetDir, generate };
+}
+
+/** A frame's named check. */
+const frameCheck = (
+  f: { checks: { check: string; passed: boolean; reason: string }[] },
+  name: string,
+) => f.checks.find((c) => c.check === name)!;
+
+test("a generated sheet under pixel rendering fits each frame to the asked art height, registers it at scale 1 and records pixel-grid and pixel-fit per frame; coarser art is refused naming both sizes (#913)", async () => {
+  const { targetDir, generate } = await pixelWorld();
+  const check = frameCheck;
 
   // Drawn finer than asked (40 art pixels, 4 image pixels each): one factor from the tallest frame.
   const fine = generate(pixelSheet([40, 39, 38, 36], 4));
@@ -1404,5 +1423,49 @@ test("a generated sheet under pixel rendering fits each frame to the asked art h
       targetDir,
     }),
     (error: Error) => error instanceof Error && /frames 1, 2, 3, 4/.test(error.message),
+  );
+});
+
+test("a generated pixel sheet whose ungridded art is far larger than the frame keeps its import and records pixel-fit naming both sizes (#913)", async () => {
+  const { generate } = await pixelWorld();
+  // 200 px figures with no art-pixel grid, their legs wide apart: nothing of them lies in a 32x32
+  // window around their feet, so they cannot be previewed at scale 1.
+  const legs = {
+    width: () => 140,
+    inside: (x: number, y: number) => y < 30 || x < 20 || x >= 120,
+  };
+  const { record, importDir } = await generate(pixelSheet([200, 200, 200, 200], 1, legs)).made;
+  await access(join(importDir, "import.json"));
+  assert.equal(record.artHeight, 24);
+  for (const f of record.frames) {
+    const fit = frameCheck(f, "pixel-fit");
+    assert.equal(fit.passed, false);
+    assert.ok(fit.reason.includes("140x200 px") && fit.reason.includes("24 px"), fit.reason);
+  }
+});
+
+test("write-families refuses a fitted pixel frame that its pin's placement at scale 1 would clip (#913)", async () => {
+  const { targetDir, generate } = await pixelWorld();
+  // Art as wide as the 32 px frame, standing on one foot at its far left: pinned by its feet to the
+  // frame's centre, its right half leaves the frame.
+  const boot = {
+    width: () => 32,
+    inside: (x: number, y: number) => y < 20 || x < 4,
+  };
+  const { record, importDir, grouping } = await generate(pixelSheet([24, 24, 24, 24], 4, boot))
+    .made;
+  for (const f of record.frames)
+    for (const name of ["pixel-grid", "pixel-fit"])
+      assert.equal(
+        frameCheck(f, name).passed,
+        true,
+        `${f.id} ${name}: ${frameCheck(f, name).reason}`,
+      );
+  await assert.rejects(
+    writeFamilies({ importDir, grouping: { ...grouping, status: "confirmed" }, targetDir }),
+    (error: Error) =>
+      /frames 1, 2, 3, 4 do not fit the 32x32 frame at scale 1, and pixel art is not shrunk/.test(
+        error.message,
+      ),
   );
 });
