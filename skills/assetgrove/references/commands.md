@@ -54,7 +54,7 @@ bible preset --bible <BIBLE.md> --preset <preset> [--json]
 bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
 ```
 
-`describe` validates a bible and prints it as JSON; `warnings` names palette colours outside `valueRange` or `saturation`, `accent` ones excepted. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`), keeping its palette, anchors and locks; `apply` then refuses older plans. `preview` prints the BIBLE.md `init --look` would write, writing nothing; `--json` adds `fromLook` and `fromPreset`. Calls no model. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates a bible and prints it as JSON, `warnings` naming palette colours outside `valueRange` or `saturation` unless `accent`. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`), keeping its palette, anchors and locks; `apply` then refuses older plans. `preview` prints `init --look`'s BIBLE.md without writing it; `--json` adds `fromLook` and `fromPreset`. Calls no model. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`.
 
