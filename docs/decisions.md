@@ -1010,6 +1010,16 @@ Image models draw "pixel art" at high resolution with uneven pixel sizes, so fit
 
 **Measured** with `scripts/pixel-grid-sample.ts` on 13 `openai/gpt-image-2` candidates: `pixel-grid` passed none before `regrid`, and after it 9 at 64 × 64 and 13 at 128 × 128. Size a profile's frame for the art its model draws.
 
+## Pixel art comes out at the asked art height (#913)
+
+Image models ignore a pixel art size asked in words (#873: 4 and 7 of 20 near the asked 48 px). So under `style.rendering: "pixel"`, a spec's `frames.artHeight` is met in three steps, all keeping one art pixel per frame pixel (#872).
+
+- **Ask.** The still prompt asks for the subject twice as tall, measured top to bottom (`PIXEL_ASK_FACTOR`).
+- **Fit.** `fit-art` recovers any grid left after `regrid` and the matte, then resamples art taller than the band (one sixth either side) onto the asked grid with `@xprite/pixelate`'s even blocks and `two-stage` picker: each new pixel takes one of its block's own colours, so nothing blurs. A strip shares one factor.
+- **Redraw.** Coarser art cannot be enlarged without mixing pixel sizes. The still route shows the model its own art and asks for it again with 2 or 3 times as many pixels, at most twice (`PIXEL_REFINE_ROUNDS`, reserved at plan). Art still coarser fails `pixel-fit`, naming both sizes.
+
+**Measured** on 2026-12-10 with `scripts/pixel-size-bench.ts` ([bench/pixel-size/](../bench/pixel-size/table.md)): #867's 20 subjects through the `still` generator, 48 px asked in a 96 px frame. 20 of 20 per model within 40 to 56 px, `pixel-grid` passed and no grid found in the PNG; `gpt-image-2` redrew 9, Nano Banana 3 none. $0.642 and $1.466. Three runs without the redraw passed 11 to 16 of 20 per model: wording did not change the pixel size of small, round subjects.
+
 ## Animation cycles from an image-to-video route (#821)
 
 Image-to-video models hold identity across motion better. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
