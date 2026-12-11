@@ -11,12 +11,16 @@
       "passes": 20,
       "passRate": 1,
       "checks": {
+        "output-settings": 20,
         "style": 20
       },
+      "reportedQuality": {
+        "none": 20
+      },
       "headToHead": {
-        "wins": 1,
-        "losses": 36,
-        "ties": 3
+        "wins": 8,
+        "losses": 26,
+        "ties": 6
       },
       "totalCostUsd": 1.23127035,
       "costPerPassUsd": 0.0615635175,
@@ -30,16 +34,20 @@
       "passes": 20,
       "passRate": 1,
       "checks": {
+        "output-settings": 20,
         "style": 20
       },
-      "headToHead": {
-        "wins": 18,
-        "losses": 1,
-        "ties": 1
+      "reportedQuality": {
+        "high": 20
       },
-      "totalCostUsd": 1.352815,
-      "costPerPassUsd": 0.06764075,
-      "meanCallSeconds": 42.7955
+      "headToHead": {
+        "wins": 13,
+        "losses": 4,
+        "ties": 3
+      },
+      "totalCostUsd": 5.384005,
+      "costPerPassUsd": 0.26920025000000003,
+      "meanCallSeconds": 96.79495
     },
     {
       "arm": "default-8",
@@ -49,16 +57,20 @@
       "passes": 20,
       "passRate": 1,
       "checks": {
+        "output-settings": 20,
         "style": 20
       },
-      "headToHead": {
-        "wins": 18,
-        "losses": 0,
-        "ties": 2
+      "reportedQuality": {
+        "high": 20
       },
-      "totalCostUsd": 1.971724999999999,
-      "costPerPassUsd": 0.09858624999999996,
-      "meanCallSeconds": 40.85155
+      "headToHead": {
+        "wins": 13,
+        "losses": 4,
+        "ties": 3
+      },
+      "totalCostUsd": 6.039364999999999,
+      "costPerPassUsd": 0.30196824999999994,
+      "meanCallSeconds": 96.49455
     }
   ]
 }
