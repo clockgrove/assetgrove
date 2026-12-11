@@ -1,7 +1,7 @@
 /**
  * Near matches through the plan step of plan, stage, apply and generate-sheet (issue #240, design
  * section 7.6): with a stub search slot listed, each command's `--dry-run` plan lists the pick the
- * slot returns in `nearMatches` with a sheet, and plan and apply hand the slot the same reference
+ * slot returns in `nearMatches.matches` with a sheet, and plan and apply hand the slot the same reference
  * images. The real slot has its own tests in the search package.
  */
 import "../fixtures/env.ts";
@@ -113,10 +113,13 @@ async function dryRun(args: string[]): Promise<Doc> {
 }
 
 function listsThePick(name: string, d: Doc): void {
-  assert.equal(d["nearMatches"]?.length, 1, `${name} nearMatches`);
-  assert.match(d["nearMatches"][0].address, /^asset:\/\/test-grove\//, name);
-  assert.ok(d["nearMatchSheet"] && existsSync(d["nearMatchSheet"]), `${name} sheet`);
-  assert.equal(d["searchError"], undefined, name);
+  const near = d["nearMatches"];
+  assert.equal(near?.searched, true, `${name} searched`);
+  assert.ok(near.libraryCount >= near.considered && near.considered > 0, name);
+  assert.equal(near.matches.length, 1, `${name} matches`);
+  assert.match(near.matches[0].address, /^asset:\/\/test-grove\//, name);
+  assert.ok(near.sheet && existsSync(near.sheet), `${name} sheet`);
+  assert.equal(near.error, undefined, name);
 }
 
 test("the plan step of plan, stage, apply and generate-sheet lists the near match the slot returns", async () => {

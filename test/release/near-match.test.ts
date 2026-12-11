@@ -1,8 +1,8 @@
 /**
  * Near matches before paid generation (issue #240, design section 7.6), with a stub search slot:
  * core lists up to three picks the slot ranks beside the plan, with a sheet, as candidates to look
- * at; references count by their bytes; the digest ignores them; a missing slot or
- * `nearMatch: false` leaves them absent; a failing search records `searchError`.
+ * at; references count by their bytes; the digest ignores them. Every plan step says whether it
+ * searched (issue #941): each reason not to, and a failing search's `error`.
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -57,6 +57,7 @@ const slot: SearchSlot = {
         view: "",
         fields: { kind: i.kind, subject: i.subject },
         sharedText: { title: "Lantern" },
+        why: { words: n === 0, references: query.references.map((_, i) => i) },
       })),
       fresh: true,
       builtFrom: null,
@@ -102,22 +103,25 @@ function context(
 test("lists the picks of the kind, with a sheet", async () => {
   const same = await nearMatchesFor({ kind: "still", assetId: "lantern" }, [], context(slot));
   assert.deepEqual(
-    same.nearMatches?.map((m) => [m.address, m.rank]),
+    same.matches.map((m) => [m.address, m.rank, m.kind, m.title, m.why.words]),
     [
-      ["asset://test-grove/big", 1],
-      ["asset://test-grove/lantern", 2],
-      ["asset://test-grove/fern", 3],
+      ["asset://test-grove/big", 1, "still", "Lantern", true],
+      ["asset://test-grove/lantern", 2, "still", "Lantern", false],
+      ["asset://test-grove/fern", 3, "still", "Lantern", false],
     ],
   );
-  assert.ok(same.nearMatchSheet && existsSync(same.nearMatchSheet));
-  assert.equal(same.searchError, undefined);
+  assert.equal(same.searched, true);
+  assert.equal(same.reason, undefined);
+  assert.ok(same.libraryCount > same.considered && same.considered >= 3);
+  assert.ok(same.sheet && existsSync(same.sheet));
+  assert.equal(same.error, undefined);
   const otherKind = await nearMatchesFor(
     { kind: "sprite-strip", assetId: "lantern" },
     [],
     context(slot),
   );
   assert.deepEqual(
-    otherKind.nearMatches?.map((m) => [m.address, m.rank]),
+    otherKind.matches.map((m) => [m.address, m.rank]),
     [["asset://test-grove/walk", 1]],
   );
 });
@@ -138,7 +142,7 @@ test("lists at most three when the slot returns more", async () => {
   const near = await nearMatchesFor({ kind: "still", assetId: "lantern" }, [], context(many));
   assert.ok(returned > 3);
   assert.deepEqual(
-    near.nearMatches?.map((m) => m.rank),
+    near.matches.map((m) => m.rank),
     [1, 2, 3],
   );
 });
@@ -151,8 +155,14 @@ test("a reference with an unusual extension is still used", async () => {
     const text = join(dir, "notes.png");
     writeFileSync(text, "not an image");
     seen.length = 0;
-    await nearMatchesFor({ kind: "still", assetId: "lantern" }, [odd, odd, text], context(slot));
+    const near = await nearMatchesFor(
+      { kind: "still", assetId: "lantern" },
+      [odd, odd, text],
+      context(slot),
+    );
     assert.deepEqual(seen, [{ kind: "still", subject: "lantern", references: 1 }]);
+    // The slot's reference index names the file it came from.
+    assert.deepEqual(near.matches[0]?.why, { words: true, references: [odd] });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -239,19 +249,48 @@ test("the brief's words reach the slot as one text", async () => {
   assert.equal(seen[0]?.brief, "a lamp the cellar calm");
 });
 
-test("is absent with near matches off or the slot empty, and records a failing search", async () => {
+test("says why it did not search: pack off, setting off, library empty, platform, model missing; records a failing search", async () => {
   const spec = { kind: "still", assetId: "lantern" };
-  assert.deepEqual(await nearMatchesFor(spec, [], context(slot, false)), {});
-  assert.deepEqual(await nearMatchesFor(spec, [], context(undefined)), {});
-  const failing: SearchSlot = {
+  const refusing = (error: Error): SearchSlot => ({
     ...slot,
     async nearMatch() {
-      throw new Error("index unreadable");
+      throw error;
     },
-  };
-  const failed = await nearMatchesFor(spec, [], context(failing));
-  assert.match(failed.searchError ?? "", /index unreadable/);
-  assert.equal(failed.nearMatches, undefined);
+  });
+  const coded = (code: string, extra: Record<string, unknown>) =>
+    Object.assign(new Error(code), { code, ...extra });
+  const off = await nearMatchesFor(spec, [], context(undefined));
+  assert.deepEqual(
+    { ...off, libraryCount: 0, considered: 0 },
+    { searched: false, reason: "pack-off", libraryCount: 0, considered: 0, matches: [] },
+  );
+  assert.ok(off.considered > 0, "counted without the pack");
+  assert.equal((await nearMatchesFor(spec, [], context(slot, false))).reason, "setting-off");
+  // No pick of the kind: the slot (and its model) is never called.
+  const called = refusing(new Error("the slot was called"));
+  const empty = await nearMatchesFor({ kind: "mesh", assetId: "x" }, [], context(called));
+  assert.deepEqual(
+    [empty.searched, empty.reason, empty.considered, empty.error],
+    [false, "library-empty", 0, undefined],
+  );
+  const platform = coded("extension_unavailable", {
+    details: { reason: "platform", platform: "darwin", arch: "x64" },
+  });
+  const onMac = await nearMatchesFor(spec, [], context(refusing(platform)));
+  assert.deepEqual(
+    [onMac.searched, onMac.reason, onMac.platform],
+    [false, "platform", "darwin-x64"],
+  );
+  const hint = "Run `assetgrove extensions setup search` to download the model.";
+  const noModel = await nearMatchesFor(
+    spec,
+    [],
+    context(refusing(coded("model_missing", { hint }))),
+  );
+  assert.deepEqual([noModel.searched, noModel.reason, noModel.fix], [false, "model-missing", hint]);
+  const failed = await nearMatchesFor(spec, [], context(refusing(new Error("index unreadable"))));
+  assert.match(failed.error ?? "", /index unreadable/);
+  assert.deepEqual([failed.searched, failed.reason, failed.matches], [true, undefined, []]);
 });
 
 test("the request digest is the same with and without near matches; the spend form names them", async () => {
@@ -272,21 +311,15 @@ test("the request digest is the same with and without near matches; the spend fo
   const withNear = await buildWorkPlan(spec, {}, { ...parts, near });
   assert.equal(withNear.digest, without.digest);
   assert.equal(without.nearMatches, undefined);
-  assert.equal(withNear.nearMatches?.length, 3);
+  assert.equal(withNear.nearMatches?.matches.length, 3);
   const form = spendRequest("plan", 1, withNear);
   assert.match(form.summary, /1\. asset:\/\/[^ ]+ "Lantern"/);
-  assert.ok(
-    withNear.nearMatchSheet && form.summary.includes(`contact sheet: ${withNear.nearMatchSheet}`),
-  );
+  const sheet = withNear.nearMatches?.sheet;
+  assert.ok(sheet && form.summary.includes(`contact sheet: ${sheet}`));
   assert.doesNotMatch(form.summary, /near match/i);
-  assert.deepEqual(
-    form.details["nearMatches"],
-    withNear.nearMatches?.map((m) => ({ rank: m.rank, address: m.address, title: "Lantern" })),
-  );
-  assert.equal(form.details["nearMatchSheet"], withNear.nearMatchSheet);
+  assert.deepEqual(form.details["nearMatches"], near);
   assert.equal(form.id, spendRequest("plan", 1, without).id);
   const bare = spendRequest("plan", 1, without);
   assert.doesNotMatch(bare.summary, /contact sheet|picked assets/);
   assert.equal(bare.details["nearMatches"], undefined);
-  assert.equal(bare.details["nearMatchSheet"], undefined);
 });

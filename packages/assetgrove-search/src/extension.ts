@@ -25,6 +25,7 @@ import type {
 import type { Embedder } from "./embedder.ts";
 import { SearchError } from "./errors.ts";
 import {
+  assetOf,
   bestViewPerAsset,
   mergeByScore,
   rankAcross,
@@ -609,10 +610,14 @@ export async function nearMatchesWith(
   const wordVec =
     !options.paid && words !== "" ? (await embedder.embedTexts([words]))[0] : undefined;
   const refVecs: Float32Array[] = [];
+  const refIndex: number[] = [];
   if (!options.paid) {
-    if (q.references.length > 0) refVecs.push(...(await embedder.embedImages(q.references)));
+    if (q.references.length > 0) {
+      refVecs.push(...(await embedder.embedImages(q.references)));
+      refVecs.forEach((_, i) => refIndex.push(i));
+    }
   } else {
-    for (const bytes of q.references) {
+    for (const [index, bytes] of q.references.entries()) {
       const sha256 = sha256Hex(bytes);
       for (const { store, tree } of searched) {
         const found = await store.query({
@@ -625,6 +630,7 @@ export async function nearMatchesWith(
         const vec = found.find((h) => h.row.imageVec)?.row.imageVec;
         if (vec) {
           refVecs.push(vec);
+          refIndex.push(index);
           break;
         }
       }
@@ -651,12 +657,23 @@ export async function nearMatchesWith(
       across({ vector: { column: "textVec", value: wordVec }, limit: pool }),
     );
   }
-  const lists: Hit[][] = [rrf(await Promise.all(wordLists))];
+  const wordRanking = rrf(await Promise.all(wordLists));
+  const lists: Hit[][] = [wordRanking];
   for (const value of refVecs) {
     lists.push(await across({ vector: { column: "imageVec", value }, limit: pool }));
   }
   const ranked = rrf(lists);
-  const hits = bestViewPerAsset(ranked).slice(0, q.limit).map(toHit);
+  const byWords = new Set(wordRanking.map(assetOf));
+  const byRef = lists.slice(1).map((l) => new Set(l.map(assetOf)));
+  const hits = bestViewPerAsset(ranked)
+    .slice(0, q.limit)
+    .map((h, i) => ({
+      ...toHit(h, i),
+      why: {
+        words: byWords.has(assetOf(h)),
+        references: byRef.flatMap((set, n) => (set.has(assetOf(h)) ? [refIndex[n] as number] : [])),
+      },
+    }));
   if (!remote) {
     return { hits, fresh: refreshed, builtFrom: (await local.store.builtFrom(local.tree)) ?? null };
   }
@@ -666,8 +683,10 @@ export async function nearMatchesWith(
   return { hits, fresh, builtFrom: built ?? null };
 }
 
-const nearMatch = async (q: NearMatchQuery, ctx: SearchContext) =>
-  nearMatchesWith(q, ctx, { paid: (await embedderFor(ctx)).paid === true });
+const nearMatch = async (q: NearMatchQuery, ctx: SearchContext) => {
+  assertSupportedPlatform();
+  return nearMatchesWith(q, ctx, { paid: (await embedderFor(ctx)).paid === true });
+};
 
 const sumPending = (a: PendingWork, b: PendingWork): PendingWork => ({
   images: a.images + b.images,

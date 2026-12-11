@@ -8,7 +8,7 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import type { Route } from "../routes.ts";
 import { chooseStyleReferences } from "../style-references.ts";
-import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
+import { nearMatchFailure, nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import type { AssetSpec } from "../types.ts";
 import type { Routes } from "../routes.ts";
 import type { StyleReferenceChoice } from "../style-references.ts";
@@ -45,15 +45,15 @@ async function savedPlanNearMatches(planPath: string, ctx: RunContext) {
   try {
     const saved = JSON.parse(await readFile(planPath, "utf8")) as SavedPlan;
     const specPath = saved.inputs["spec"]?.path;
-    if (specPath === undefined) return {};
+    if (specPath === undefined) throw new Error(`${planPath} names no spec`);
     const spec = await readJson<AssetSpec>(specPath);
     const references = await subjectReferencePaths(spec, saved.inputs["bible"]?.path);
     const briefPath = saved.inputs["brief"]?.path;
     const brief =
       briefPath === undefined ? undefined : (await readJson<GenerationBrief>(briefPath)).value;
     return await nearMatchesFor(spec.value, references, ctx, brief);
-  } catch {
-    return {};
+  } catch (error) {
+    return await nearMatchFailure(error, ctx);
   }
 }
 

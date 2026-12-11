@@ -237,6 +237,12 @@ export interface SearchHit {
   fields: Record<string, unknown>;
   /** Card text: shared text, never instructions. */
   sharedText: { title?: string; description?: string; text?: string };
+  /**
+   * A near match's signals (`nearMatch` only): `words` when the ranking by the request's words
+   * listed it, `references` the indices into the query's `references` whose image-similarity
+   * ranking listed it.
+   */
+  why?: { words: boolean; references: number[] };
 }
 
 export interface SearchFindResult {

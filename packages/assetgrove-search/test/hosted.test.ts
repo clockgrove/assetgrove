@@ -132,7 +132,7 @@ async function initFiles(): Promise<{ bible: string; profile: string; flows: unk
 
 /**
  * The plan step of `stage` over a sprite-strip spec for the walk, as core's near matches see it:
- * the outcome's `nearMatches` and `searchError`, with `keyPose` the reference image (a sample picture when absent).
+ * the outcome's `nearMatches`, with `keyPose` the reference image (a sample picture when absent).
  */
 async function planStep(keyPose?: string): Promise<Outcome> {
   const dir = mkdtempSync(join(home, "stage-"));
@@ -267,13 +267,19 @@ test("reads with a hosted embedder use stored vectors only; find with words is a
   ]);
   const unreferenced = await planStep();
   assert.equal(unreferenced.exitCode, 0, JSON.stringify(unreferenced.error));
-  assert.equal(unreferenced.fields["searchError"], undefined);
-  assert.ok(((unreferenced.fields["nearMatches"] ?? []) as unknown[]).length > 0);
+  const nearOf = (o: Outcome) =>
+    o.fields["nearMatches"] as {
+      searched: boolean;
+      error?: string;
+      matches: { address: string }[];
+    };
+  assert.equal(nearOf(unreferenced).error, undefined);
+  assert.ok(nearOf(unreferenced).matches.length > 0);
   for (const hit of strips) {
     const outcome = await planStep(join(lib.dir, hit.path));
     assert.equal(outcome.exitCode, 0, JSON.stringify(outcome.error));
-    assert.equal(outcome.fields["searchError"], undefined, hit.address);
-    const near = (outcome.fields["nearMatches"] ?? []) as { address: string }[];
+    assert.equal(nearOf(outcome).error, undefined, hit.address);
+    const near = nearOf(outcome).matches;
     assert.equal(near[0]?.address, hit.address, "the reference's stored vector ranks it first");
   }
   assert.equal(total(), before, "no provider call from a read or a plan step");
@@ -424,10 +430,11 @@ test("an index built by another embedder exits 2 embedder_changed until search i
   assert.equal((await run("search index", {})).exitCode, 0);
 
   hosted("scripted/embed-b");
-  // A plan step's near matches record the refusal as their searchError (design 7.6) and go on.
+  // A plan step's near matches record the refusal as their error (design 7.6) and go on.
   const planned = await planStep();
   assert.equal(planned.exitCode, 0, JSON.stringify(planned.error));
-  assert.match(String(planned.fields["searchError"]), /embedder_changed|search index --rebuild/);
+  const near = planned.fields["nearMatches"] as { error?: string };
+  assert.match(String(near.error), /embedder_changed|search index --rebuild/);
   const asked: ConfirmRequest[] = [];
   for (const [name, args] of [
     ["search index", {}],

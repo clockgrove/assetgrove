@@ -79,6 +79,14 @@ describe("near matches by rank", () => {
     );
   });
 
+  it("says which signals ranked each hit", async () => {
+    const w = await nearMatchesWith(query(), p.context(), { paid: false });
+    for (const h of w.hits) assert.deepEqual(h.why, { words: true, references: [] });
+    const refs = [Buffer.from("green oak tree")];
+    const r = await nearMatchesWith(query({ references: refs }), p.context(), { paid: false });
+    assert.ok(r.hits.every((h) => h.why?.references.includes(0)));
+  });
+
   it("never lists another kind", async () => {
     const r = await nearMatchesWith(query({ limit: 10 }), p.context(), { paid: false });
     assert.ok(!addresses(r).includes(addr("lantern-tile")));

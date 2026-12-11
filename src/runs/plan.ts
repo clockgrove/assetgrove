@@ -25,7 +25,7 @@ import type { PromptPolicyCut } from "../policy/cuts.ts";
 import { PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Route, RouteOptions } from "../routes.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
-import type { NearMatch, NearMatchOutcome } from "../search/near-match.ts";
+import type { NearMatches } from "../search/near-match.ts";
 import type { StyleReferencePlan } from "../style-references.ts";
 import { runDirOf } from "./dir.ts";
 
@@ -67,15 +67,11 @@ export interface WorkPlan {
   /** The prompt policy's check of that text. */
   promptPolicy?: PromptPolicyRecord;
   /**
-   * Up to three picked assets of exactly the spec's kind and subject (design section 7.6), when
-   * search is loaded and near matches are on. Never part of the digest: a changing index must not
-   * void a confirmation.
+   * Whether the plan step searched for picked assets of the spec's kind near the request, and
+   * what it found or why it did not (design section 7.6); set by every command that searches.
+   * Never part of the digest: a changing index must not void a confirmation.
    */
-  nearMatches?: NearMatch[];
-  /** The numbered sheet of `nearMatches`. */
-  nearMatchSheet?: string;
-  /** Why the near-match search failed; the plan went on without it. */
-  searchError?: string;
+  nearMatches?: NearMatches;
   /** The request's style references; kept out of the digest, the chosen files are in `inputs` through reads. */
   styleReferences?: StyleReferencePlan;
   /** sha256 hex of the canonical JSON of the request (`requestDigest`). */
@@ -318,7 +314,7 @@ export interface WorkPlanParts {
    */
   applyPolicy?: { modelWritten: boolean };
   /** The plan step's near matches (src/search/near-match.ts); kept out of the digest. */
-  near?: NearMatchOutcome;
+  near?: NearMatches;
   /** The request's style references (src/style-references.ts); kept out of the digest. */
   styleReferences?: StyleReferencePlan;
   /**
@@ -535,9 +531,7 @@ export async function buildWorkPlan(
     runDir: runDirOf(resolve(runs), digest),
   };
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
-  if (parts.near?.nearMatches !== undefined) plan.nearMatches = parts.near.nearMatches;
-  if (parts.near?.nearMatchSheet !== undefined) plan.nearMatchSheet = parts.near.nearMatchSheet;
-  if (parts.near?.searchError !== undefined) plan.searchError = parts.near.searchError;
+  if (parts.near !== undefined) plan.nearMatches = parts.near;
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;
 }
