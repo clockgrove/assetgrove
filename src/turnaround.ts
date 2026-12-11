@@ -15,6 +15,7 @@ import type { ArtBible, IdentityLock } from "./bible.ts";
 import { biblePalette, loadBible, serializeBible } from "./bible.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
+import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
@@ -608,9 +609,11 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       let states: FilteringState[] = [];
       let row: { number: number; images: Raster[] } | undefined;
       try {
-        const image = await collectCalls(calls, () =>
-          call.image(TURNAROUND_OPERATION, prompt, photos, seed),
+        // Other settings than asked fail the candidate's `output-settings` check (#915).
+        const { value: image, mismatches } = await collectOutputMismatches(() =>
+          collectCalls(calls, () => call.image(TURNAROUND_OPERATION, prompt, photos, seed)),
         );
+        const failedOutput = outputSettingsReason(mismatches);
         await writeFile(join(dir, "sheet.png"), image.bytes);
         candidate.sheet.sha256 = sha256(image.bytes);
         const sheet = decodeImage(image.bytes);
@@ -628,9 +631,11 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
             views: layoutViews(layout),
           }),
         );
-        const stable = applyStability([...cut.reasons, judged], runRoutes, {
-          ...(options.stability !== undefined && { entries: options.stability }),
-        });
+        const stable = applyStability(
+          [...cut.reasons, judged, ...(failedOutput !== undefined ? [failedOutput] : [])],
+          runRoutes,
+          { ...(options.stability !== undefined && { entries: options.stability }) },
+        );
         states = stable.filtering;
         candidate.reasons = stable.reasons;
         const shown: Raster[] = [];

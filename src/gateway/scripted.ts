@@ -50,6 +50,11 @@ import {
  * answered by the script, and every request is kept in `calls` so tests can inspect it.
  */
 export interface Script {
+  /**
+   * Whether its images are checked against what each call asked (#915, src/image-output.ts). A
+   * script's images are fixtures, not made to the request, so they are not unless it sets this.
+   */
+  outputChecked?: boolean;
   /** `image` and `vision` may answer with a promise, so a test can hold calls open together. */
   image(
     request: ImageRequest,
@@ -304,9 +309,13 @@ export class ScriptedProvider implements GenerationProvider {
   private mapFlickerCount = 0;
   private clipMapCount = 0;
 
+  /** False unless the script sets `outputChecked`: its images are fixtures. */
+  readonly outputChecked: boolean;
+
   /** Free unless the script sets `paid`; `billing` overrides the descriptor's other fields. */
   constructor(script: Script, billing?: Partial<Omit<Billing, "paid">>) {
     this.script = script;
+    this.outputChecked = script.outputChecked === true;
     const read = script.limitReading?.bind(script);
     const cost = script.callCost?.bind(script);
     this.billing = {

@@ -94,8 +94,8 @@ function parseRatio(ratio: string): [number, number] | undefined {
 /**
  * The settings a route's `size` (`WxH` in px) is sent as: its ratio in lowest terms and the smallest
  * size tier whose area holds it. Without a size, the ratio and tier the route's own
- * `providerOptions` ask for, the tier else 1K: a tier is always sent, so the call is forecast at the
- * tier it gets. Returns the reason when the model does not take that ratio or that tier.
+ * `providerOptions` ask for, the ratio else 1:1 and the tier else 1K: both are always sent (#915),
+ * so the call is forecast at the tier it gets and never shaped by the model's own default. Returns the reason when the model does not take that ratio or that tier.
  */
 export function languageImageSettings(
   modelId: string,
@@ -113,7 +113,13 @@ export function languageImageSettings(
     // `size`'s is: left in the other form, the model ignores it.
     const ownRatio = ownImageOption(modelId, own, "aspectRatio");
     const parsed = ownRatio === undefined ? undefined : parseRatio(ownRatio);
-    const aspectRatio = parsed === undefined ? undefined : modelRatio(model, ...parsed);
+    // Neither asks one: 1:1 is sent rather than left to the model's own default (#915).
+    const aspectRatio =
+      ownRatio === undefined
+        ? modelRatio(model, 1, 1)
+        : parsed === undefined
+          ? undefined
+          : modelRatio(model, ...parsed);
     if (ownRatio !== undefined && aspectRatio === undefined)
       return {
         refused: `its providerOptions ask for aspect ratio ${ownRatio}, which the model does not take (it takes ${model.aspectRatios.join(", ")})`,

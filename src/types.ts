@@ -373,6 +373,11 @@ export interface CallRecord {
    * first, each image with its role, the subject last), else `flat` (all text, then the images).
    */
   promptLayout?: "flat" | "labelled";
+  /**
+   * An image call's output settings (#915): what it asked, what the provider reports it made and
+   * what the returned image is, with every mismatch among them.
+   */
+  output?: import("./image-output.ts").OutputRecord;
   seed?: number;
   requestId: string;
   /** `provider` when the gateway reported the ID; `local` when Assetgrove had to generate one. */

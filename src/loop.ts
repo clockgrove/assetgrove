@@ -20,6 +20,7 @@ import type { CapSource } from "./budget.ts";
 import { SpendHoldError, ledgerFor } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller, concurrentCalls } from "./calls.ts";
+import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
 import { AskOrder } from "./concurrent.ts";
 import { currentRunScope } from "./runs/journal.ts";
 import { referenceLicenses } from "./bible.ts";
@@ -502,8 +503,10 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     await concurrentCalls(
       calls.map((call, index) => async () => {
         try {
-          generations[index] = {
-            generated: await generator.generate({
+          // A call that returned other settings than it asked fails the candidate's
+          // `output-settings` check rather than its generation (#915).
+          const { value: made, mismatches } = await collectOutputMismatches(() =>
+            generator.generate({
               spec,
               specDir: options.specDir,
               bible,
@@ -518,6 +521,13 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
               clipMaps,
               stability: registry.entries,
             }),
+          );
+          const failed = outputSettingsReason(mismatches);
+          generations[index] = {
+            generated:
+              failed === undefined
+                ? made
+                : { ...made, qa: { passed: false, reasons: [...made.qa.reasons, failed] } },
           };
         } catch (error) {
           if (!isFatal(error)) {

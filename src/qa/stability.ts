@@ -110,6 +110,8 @@ export const IMAGE_QA_CHECKS: readonly QaCheck[] = [
   image("edge-halo"),
   image("pixel-grid"),
   image("pixel-fit"),
+  // An image call returned other settings than it asked (#915, src/image-output.ts).
+  image("output-settings"),
   vision("transparency", "vision"),
   vision("frame-count", "vision"),
   vision("identity", "vision"),

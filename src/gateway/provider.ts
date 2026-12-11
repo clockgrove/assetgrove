@@ -317,6 +317,12 @@ export interface GenerationProvider {
   /** What its calls cost and where they go, from its adapter. */
   readonly billing: Billing;
   /**
+   * False on a stand-in whose images are fixtures rather than made to the request (the scripted
+   * provider, unless its script asks): its image calls record what they asked and got, and compare
+   * nothing (#915). Every other provider's are compared.
+   */
+  readonly outputChecked?: boolean;
+  /**
    * The typed per-call parameters it maps (src/call-parameters.ts), read when it is called
    * directly rather than through a provider set (which reads its adapter's). None when absent.
    */
