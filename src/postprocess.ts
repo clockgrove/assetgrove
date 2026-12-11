@@ -486,6 +486,8 @@ export interface PixelGridOutcome {
     recovered: boolean;
     art?: Size;
     left?: PixelGrid;
+    /** The frame's own number, where it is not its position plus one (an imported sheet's frame). */
+    id?: number;
   }>;
   /** The asked art height (#913) and the band of heights that count as it. */
   asked?: { height: number; band: [number, number] };
@@ -495,10 +497,17 @@ export interface PixelGridOutcome {
   art: Size;
 }
 
+/** A frame's number in the checks' reasons: its own, else its position plus one. */
+function frameNumber(f: PixelGridOutcome["frames"][number], i: number): number {
+  return f.id ?? i + 1;
+}
+
 /** Each frame no grid was found for, with why: its art was left as drawn. */
 function unfoundGrids(outcome: PixelGridOutcome): string[] {
   return outcome.frames
-    .map((f, i) => (f.reason && !f.rejected ? `frame ${i + 1}: ${f.reason}` : undefined))
+    .map((f, i) =>
+      f.reason && !f.rejected ? `frame ${frameNumber(f, i)}: ${f.reason}` : undefined,
+    )
     .filter((r) => r !== undefined);
 }
 
@@ -522,7 +531,7 @@ export function pixelFitReason(outcome: PixelGridOutcome): Reason {
     outcome.frames.forEach((f, i) => {
       if (f.art && (f.art.height < asked.band[0] || f.art.height > asked.band[1]))
         failures.push(
-          `frame ${i + 1}'s art is ${f.art.width}x${f.art.height} px, not the asked ${asked.height} px art height (${asked.band[0]} to ${asked.band[1]})${f.art.height < asked.band[0] ? ": drawn coarser than asked, and pixel art is not enlarged" : !f.grid && f.reason ? `: no art-pixel grid was recovered (${f.reason}), so it is not resampled` : ""}`,
+          `frame ${frameNumber(f, i)}'s art is ${f.art.width}x${f.art.height} px, not the asked ${asked.height} px art height (${asked.band[0]} to ${asked.band[1]})${f.art.height < asked.band[0] ? ": drawn coarser than asked, and pixel art is not enlarged" : !f.grid && f.reason ? `: no art-pixel grid was recovered (${f.reason}), so it is not resampled` : ""}`,
         );
     });
   return {
@@ -547,12 +556,12 @@ export function pixelGridReason(outcome: PixelGridOutcome): Reason {
   outcome.frames.forEach((f, i) => {
     if (f.grid && !f.recovered)
       failures.push(
-        `frame ${i + 1} has art pixels of ${f.grid.size.width}x${f.grid.size.height} image pixels, not resampled onto its grid`,
+        `frame ${frameNumber(f, i)} has art pixels of ${f.grid.size.width}x${f.grid.size.height} image pixels, not resampled onto its grid`,
       );
-    if (f.rejected) failures.push(`frame ${i + 1} was not resampled: ${f.reason}`);
+    if (f.rejected) failures.push(`frame ${frameNumber(f, i)} was not resampled: ${f.reason}`);
     if (f.left)
       failures.push(
-        `frame ${i + 1}'s placed art still has art pixels of ${f.left.size.width}x${f.left.size.height} frame pixels`,
+        `frame ${frameNumber(f, i)}'s placed art still has art pixels of ${f.left.size.width}x${f.left.size.height} frame pixels`,
       );
   });
   const recovered = outcome.frames.filter((f) => f.recovered).length;
