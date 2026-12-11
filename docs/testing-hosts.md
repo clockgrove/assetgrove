@@ -38,7 +38,7 @@ Register at user scope, with the key in the server's env (`key:claude-code.user-
 claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
 ```
 
-- `key:claude-code.plugin-registered`: a plugin's server gets the key from a `sensitive` `userConfig` option; reconnect with `/reload-plugins` or in `/mcp`.
+- `key:claude-code.plugin-registered`: a plugin's server gets the key from a `sensitive` `userConfig` option; closing `/plugin` runs `/reload-plugins`; after `claude plugin configure`, or outside an interactive terminal, restart Claude Code.
 - `key:claude-code.deny-read`: deny reads of `~/.claude.json`, configDir and stateDir (permissions and sandbox `denyRead`).
 - `key:claude-code.deny-edit`: deny edits to configDir and stateDir.
 - `key:claude-code.no-provider-hosts`: no provider hosts in the sandbox network allowlist.

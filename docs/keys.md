@@ -18,7 +18,7 @@ A plugin may register the server for you; then the plugin-registered step says h
   claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp
   ```
 
-- `key:claude-code.plugin-registered`: a plugin declares a `sensitive: true` option in `userConfig` and puts `${user_config.<KEY>}` in the server's `env`; set it in `/plugin` → the plugin → Configure, or `claude plugin configure <plugin> --values-stdin`. Reconnect: `/reload-plugins`, or Reconnect in `/mcp`. A plugin without such an option cannot carry a key: use `claude-code.user-scope` and disable the plugin's server.
+- `key:claude-code.plugin-registered`: a plugin declares a `sensitive: true` option in `userConfig` and puts `${user_config.<KEY>}` in the server's `env`; the value goes to the platform's secure credential store. Set it with `/plugin configure <plugin>`, or `claude plugin configure <plugin>@<marketplace> --values-stdin` with a JSON object on stdin. Reconnect: closing `/plugin` runs `/reload-plugins`; after `claude plugin configure`, or outside an interactive terminal, restart Claude Code. A plugin without such an option cannot carry a key: use `claude-code.user-scope` and disable the plugin's server.
 - `key:claude-code.deny-read`: in `~/.claude/settings.json`, deny reads of `~/.claude.json`, `<configDir>` and `<stateDir>`, in the tools and in the sandbox:
 
   ```json

@@ -34,7 +34,7 @@ Each step carries its id from the Claude Code recipe; [keys.md](keys.md#claude-c
   claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp # timed-run: register
   ```
 
-- `key:claude-code.plugin-registered`: if a plugin registers the server, set its `sensitive` plugin option in `/plugin` (or `claude plugin configure <plugin> --values-stdin`), then `/reload-plugins`.
+- `key:claude-code.plugin-registered`: if a plugin registers the server, set its `sensitive` plugin option with `/plugin configure <plugin>` (closing `/plugin` runs `/reload-plugins`), or with `claude plugin configure <plugin>@<marketplace> --values-stdin`, then restart Claude Code.
 - `key:claude-code.deny-read`: in `~/.claude/settings.json`, deny reads of `~/.claude.json`, the config directory and the state directory, in the tools and in the sandbox.
 - `key:claude-code.deny-edit`: in the same file, deny edits to the config and state directories.
 - `key:claude-code.no-provider-hosts`: keep the provider hosts out of the sandbox network allowlist.
