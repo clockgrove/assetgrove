@@ -14,7 +14,7 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 
 **Head-to-head.** The judge sees both arms' candidates for one subject and picks the better game asset for that subject's own ask (recorded with each result). It is asked twice, once in each image order. A win counts only when both orders agree; otherwise the subject is a tie. A small candidate is scaled up by a whole factor, nearest pixel, and a transparent one is laid over a backdrop, since a model reads only an image's colour channels.
 
-- Test 1 shows each arm's 1:1 cut-out (`*.cutout.png`) over flat magenta, so holes and halos show.
+- Test 1 shows each arm's delivered 96 px frame (`<arm>-<subject>.png`, one art pixel per frame pixel), both scaled up by the same whole factor and laid over flat magenta, so holes and halos show. The model's own last image before stage is beside it (`*.made.png`), and the shared pixel-art style references are in `sprite/anchors/`.
 - Test 2 shows each arm's staged strip (`*.strip.png`, frames in order) over magenta, and the ask names the character and the direction.
 - Test 3 shows the character's approved turnaround first.
 - Test 4 shows one held-out anchor first, balanced so each model's anchors are shown in half the pairs, and Nano Banana 3 has one head-to-head against each default arm.
@@ -30,14 +30,14 @@ The judge for every decision check and head-to-head is `perplexity/pplx-decider-
 
 | Test                        | Directory            | Subjects                                                      |
 | --------------------------- | -------------------- | ------------------------------------------------------------- |
-| 1 transparent sprite        | [`sprite/`](sprite/) | #867's 20 pixel-grid props and characters                     |
+| 1 transparent sprite        | [`sprite/`](sprite/) | #867's 20 pixel-grid props and characters; delivered frames, `*.made.png` and `anchors/` |
 | 2 walk strip                | [`walk/`](walk/)     | 2 characters × 4 directions × 3 repeats                       |
 | 3 same character, new poses | [`poses/`](poses/)   | 12 poses and expressions of the lamplighter's lock            |
 | 4 style hold                | [`style/`](style/)   | #867's style-references subjects, anchors from both models    |
 | 5 targeted edit             | [`edit/`](edit/)     | 20 edits of test 1's default stills, each changing one detail |
 | 6 text in the image         | [`text/`](text/)     | 10 signs with exact wording, 2 candidates per sign per model  |
 
-**Probe (test 1).** The gateway refuses a transparent background on `openai/gpt-image-2`: HTTP 400, "Transparent background is not supported for this model". So the default model's own transparency is not an arm. Nano Banana 3 honours `background: "transparent"`. Both calls are in `sprite/results.json` under `extraCalls`.
+**Probe (test 1).** The gateway refuses a transparent background on `openai/gpt-image-2`: HTTP 400, "Transparent background is not supported for this model". So the default model's own transparency is not an arm. Nano Banana 3 honours `background: "transparent"`. Both calls are in `sprite/results.json` under `extraCalls`, beside #914's four style anchors' calls (`anchors/`, each with its `*.made.png`).
 
 ## Results
 

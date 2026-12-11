@@ -183,6 +183,37 @@ export function derivedOutput(route: Route, call: CallNote, bytes: Uint8Array): 
   return { requested, returned, ...(mismatches.length > 0 && { mismatches }), derived: true };
 }
 
+/**
+ * The background a route asks through Gemini's `responseFormat` (`{ type: "image", background }`),
+ * which #915's `requestedOutput` reads only from an images-API route's options.
+ */
+export function responseFormatBackground(route: Pick<Route, "providerOptions">): string | undefined {
+  for (const options of Object.values(route.providerOptions ?? {})) {
+    const formats = options?.["responseFormat"];
+    if (!Array.isArray(formats)) continue;
+    for (const f of formats as Array<Record<string, unknown>>)
+      if (f?.["type"] === "image" && typeof f["background"] === "string") return f["background"];
+  }
+  return undefined;
+}
+
+/**
+ * `output` with the route's `responseFormat` background among the asked settings, compared again,
+ * so `output-settings` and the judge's metadata cover the background a language-served route asks.
+ */
+export function withAskedBackground(
+  route: Route,
+  output: CallNote["output"],
+): CallNote["output"] {
+  const background = responseFormatBackground(route);
+  if (output === undefined || background === undefined || output.requested.background !== undefined)
+    return output;
+  const requested = { ...output.requested, background };
+  const mismatches = compareOutput(requested, output.reported, output.returned, route.imageModel);
+  const { mismatches: _m, ...rest } = output;
+  return { ...rest, requested, ...(mismatches.length > 0 && { mismatches }) };
+}
+
 /** One image call through `caller`, timed, with its record. */
 export async function timedImage(
   caller: Caller,
@@ -489,6 +520,8 @@ export interface Candidate {
   shown?: string;
   /** Test 1 (#914): the model's own last image before stage, beside the delivered frame `file`. */
   made?: string;
+  /** The sha256 of `file` and of `made` as generated, so a check never reads a file its record does not describe. */
+  sha256?: { file: string; made?: string };
   /** Test 1 (#914): how many times the still generator redrew the art finer (#913). */
   redrawn?: number;
   /** Test 1 (#914): the still generator's own deterministic checks on the delivered frame. */

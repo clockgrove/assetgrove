@@ -73,6 +73,7 @@ import {
   type Bench,
   type Candidate,
   derivedOutput,
+  withAskedBackground,
   headToHead,
   judge,
   JUDGE,
@@ -498,7 +499,7 @@ async function spriteChecks(
       value: artSize.height,
     },
     "pixel-grid": stage["pixel-grid"] ?? { passed: false, detail: "not measured" },
-    "edge-halo": stage["edge-halo"] ?? { passed: true, detail: "not measured" },
+    "edge-halo": stage["edge-halo"] ?? softEdgeHalo(delivered),
     drawn,
     "cut-out": cut,
   };
@@ -508,6 +509,21 @@ async function spriteChecks(
     passed: Object.values(checks).every((v) => v.passed),
     artSize,
     ...(fault && { fault }),
+  };
+}
+
+/**
+ * The edge-halo check where stage measured none: a frame the model made transparent has no matte
+ * background to measure a fringe against, so its delivered frame is measured by its soft edge.
+ */
+function softEdgeHalo(delivered: Raster): Verdict {
+  const halo = edgeHaloReasons([delivered], thresholdsFor(SPRITE_PROFILE)).filter(
+    (r) => r.check === "edge-halo",
+  );
+  if (halo.length === 0) return { passed: false, detail: "not measured" };
+  return {
+    passed: halo.every((r) => r.passed),
+    detail: `came transparent, so no matte fringe; soft edge: ${halo.map((r) => r.reason).join("; ")}`,
   };
 }
 
@@ -596,7 +612,7 @@ const sprite: Test = {
       "pixel-grid":
         "the still generator's own pixel-grid check on the delivered frame: one art pixel per frame pixel (#823, #872, #913)",
       "edge-halo":
-        "the still generator's own edge-halo check (#548): the matte left no fringe of the old background",
+        "the still generator's own edge-halo check (#548): the matte left no fringe of the old background; a frame the model made transparent, which stage does not measure, is measured by its soft edge share against `edgeHaloShare`",
       drawn: `a Boolean decision on ${JUDGE}, given the metadata: the model's own last image, before background removal (a transparent one over magenta), shows the whole subject cleanly drawn; a failure is a drawing fault`,
       "cut-out": `stage's cut-out question (#364) on ${JUDGE}, given the metadata: the delivered frame lost no part of the subject and kept no background; a failure whose drawn decision passed is a matte fault`,
     },
@@ -2046,11 +2062,15 @@ async function generate(bench: Bench, test: Test, results: Results): Promise<voi
             : await timedImage(caller, j.arm.operation, j.prompt, j.references, j.layout);
           const { bytes, call } = made;
           await writeFile(join(testDir(results.test), file), bytes);
-          let extra: Partial<Candidate> = {};
+          let extra: Partial<Candidate> = { sha256: { file: sha256(bytes) } };
           if (made.made !== undefined) {
             const own = file.replace(/\.png$/, ".made.png");
             await writeFile(join(testDir(results.test), own), made.made);
-            extra = { ...made.extra, made: own };
+            extra = {
+              ...made.extra,
+              made: own,
+              sha256: { file: sha256(bytes), made: sha256(made.made) },
+            };
           }
           results.candidates.push({
             subject: j.subject,
@@ -2100,11 +2120,17 @@ async function check(bench: Bench, test: Test, results: Results): Promise<void> 
     pool(
       todo.map((c) => async () => {
         const bytes = new Uint8Array(await readFile(join(testDir(results.test), c.file)));
-        // A candidate made before #915 recorded its output is compared from its route and file.
-        if (c.call.output === undefined) {
-          const route = test.arms().find((a) => a.id === c.arm)!.routes[c.call.operation]!;
-          c.call.output = derivedOutput(route, c.call, bytes);
+        // A file a later run overwrote is not the generation its record describes: stop, never judge it.
+        if (c.sha256) {
+          const made = c.made && new Uint8Array(await readFile(join(testDir(results.test), c.made)));
+          if (sha256(bytes) !== c.sha256.file || (made && sha256(made) !== c.sha256.made))
+            throw new Error(`${c.file}: the file is not the one its record was made with`);
         }
+        const route = test.arms().find((a) => a.id === c.arm)!.routes[c.call.operation]!;
+        // A candidate made before #915 recorded its output is compared from its route and file.
+        if (c.call.output === undefined) c.call.output = derivedOutput(route, c.call, bytes);
+        // The background a language-served route asks is compared and shown too.
+        c.call.output = withAskedBackground(route, c.call.output);
         // A failed decision call (a provider error) leaves the candidate unchecked for a re-run.
         try {
           Object.assign(c, await test.check(bench, c, bytes));
