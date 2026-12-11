@@ -15,6 +15,7 @@ import {
   doDontSection,
   loadBible,
   loadDesignColors,
+  paletteWarnings,
   parseBible,
   projectRoot,
   requireInsideProject,
@@ -71,7 +72,13 @@ test("bible initializes all three repository-owned preset constitutions and skil
       assert.equal(document.data.preset, preset);
       assert.equal(document.data.world, "Synthetic world");
       assert.equal(document.hash.length, 64);
-      assert.deepEqual(biblePalette(document.data), ["#292433", "#c49b70", "#7c93a8"]);
+      assert.deepEqual(
+        biblePalette(document.data),
+        preset === "dark-gritty-isometric"
+          ? ["#292433", "#a3815d", "#66798a"]
+          : ["#292433", "#c49b70", "#7c93a8"],
+      );
+      assert.deepEqual((await describeBible(paths.biblePath)).warnings, []);
       assert.deepEqual(
         paths.skillPaths.map((p) => relative(root, p).split(sep).join("/")),
         [".claude/skills/art-direction/SKILL.md", ".agents/skills/art-direction/SKILL.md"],
@@ -571,4 +578,50 @@ test("bible refuses a sided feature whose side is neither left nor right", () =>
     sidedFeatures: [{ feature: "sword", side: "up" as never }],
   };
   assert.throws(() => validateBible(b), /sidedFeatures/);
+});
+
+test("palette colours outside the value or saturation range warn, except an accent", async () => {
+  const gray = (v: number, s = 0.3) => ({
+    $type: "color",
+    $value: { colorSpace: "srgb", components: [v, v * (1 - s), v * (1 - s)] },
+  });
+  const dark = () => {
+    const data = structuredClone(BIBLE_PRESETS["dark-gritty-isometric"]!);
+    data.referenceLicense = "NOASSERTION";
+    return data;
+  };
+  const withColour = (token: unknown) => {
+    const data = dark();
+    (data.tokens["palette"] as Record<string, unknown>)["bright"] = token;
+    return data;
+  };
+  assert.deepEqual(paletteWarnings(dark()), []);
+  const bright = paletteWarnings(withColour(gray(0.92)));
+  assert.deepEqual(
+    bright.map((w) => w.field),
+    ["tokens.palette.bright"],
+  );
+  const accent = { ...gray(0.92), $extensions: { assetgrove: { role: "accent" } } };
+  assert.deepEqual(paletteWarnings(withColour(accent)), []);
+  const other = { ...gray(0.92), $extensions: { assetgrove: { role: "ground" } } };
+  assert.equal(paletteWarnings(withColour(other)).length, 1);
+  assert.equal(paletteWarnings(withColour(gray(0.65))).length, 0);
+  assert.equal(paletteWarnings(withColour(gray(0.66))).length, 1);
+  assert.equal(paletteWarnings(withColour(gray(0.05, 0.3))).length, 0);
+  assert.equal(paletteWarnings(withColour(gray(0.04))).length, 1);
+  assert.equal(paletteWarnings(withColour(gray(0.5, 0.11))).length, 0);
+  assert.equal(paletteWarnings(withColour(gray(0.5, 0.5))).length, 0);
+  assert.equal(paletteWarnings(withColour(gray(0.5, 0.05))).length, 1);
+  assert.equal(paletteWarnings(withColour(gray(0.5, 0.6))).length, 1);
+
+  const directory = await mkdtemp(join(tmpdir(), "bible-warn-"));
+  try {
+    const path = join(directory, "BIBLE.md");
+    await writeFile(path, serializeBible(withColour(gray(0.92)), "## Do's and Don'ts\n\nDo.\n"));
+    const described = await cli("bible", "describe", "--bible", path);
+    assert.equal(described.code, 0);
+    assert.equal((described.doc["warnings"] as unknown[]).length, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
