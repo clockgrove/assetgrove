@@ -17,7 +17,7 @@ A paid command (one `estimate` takes) runs in two steps.
 
 ## Image regions
 
-`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256). A bad box or mask exits 2 `invalid_input`. A file named exactly so is read whole.
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the working directory) turn transparent. Records name region and mask (path, sha256). A bad box or mask exits 2 `invalid_input`. A file existing as written is read whole.
 
 ## Setup
 
@@ -54,7 +54,7 @@ bible preset --bible <BIBLE.md> --preset <preset> [--json]
 bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
 ```
 
-`describe` validates a bible and prints it as JSON, `warnings` naming palette colours outside `valueRange` or `saturation` unless `accent`. `preset` rewrites the bible's look and tone from a preset (`cozy-storybook`, `flat-cartoon-kids`, `dark-gritty-isometric`), keeping its palette, anchors and locks; `apply` then refuses older plans. `preview` prints `init --look`'s BIBLE.md without writing it; `--json` adds `fromLook` and `fromPreset`. Calls no model. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible as JSON, with `warnings` for non-`accent` palette colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors and locks; `apply` then refuses older plans. `preview` prints `init --look`'s BIBLE.md, writing nothing; `--json` adds `fromLook`, `fromPreset`. Local. See the [BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`.
 
@@ -355,7 +355,7 @@ MCP tool: `animation_qa`, arguments `strip`, `family`, `profile`, `import`, `tar
 fix-frame --strip <strip.png> --family <name> --profile <profile.json> --frame <n> (--from <n> | --key-pose <image>) --out <directory> [--subject <name>] [--spec <spec.json>] [--note <text>] [--provenance <strip>.provenance.json] [--bible <BIBLE.md>] [--anchor x,y] [--cap 2] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Regenerates one frame (1-based) with a reference-guided edit from an approved neighbour or the key pose. When the figure's scale is ambiguous, a `fix-scale` decision picks it. Only that frame changes. Writes the strip, provenance and QA into `--out`. A provenance file that is not the strip's own exits 2.
+Regenerates one frame (1-based) with a reference-guided edit from an approved neighbour or the key pose. When the figure's scale is ambiguous, a `fix-scale` decision picks it. Only that frame changes. Writes the strip, provenance and QA into `--out`. Another strip's provenance file exits 2.
 
 MCP tool: `fix_frame`, arguments `strip`, `family`, `profile`, `frame`, `from`, `keyPose`, `out`, `subject`, `spec`, `note`, `provenance`, `bible`, `anchor`, `cap`, `workItem`, `runs`, `round`.
 
@@ -701,7 +701,7 @@ MCP tool: `storage_push`, arguments `target`, `profile`.
 storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Writes each private asset's media that is missing or differs here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build that needs the media.
+Writes each private asset's media that is missing or differs here, from the store, after checking the store's copy (exit 6 otherwise, writing nothing). Local assets are listed under `local`. Run it before a build needing the media.
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
@@ -825,7 +825,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`. The pr
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. A paid run also retries lookups at its start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs were unreported when it ended. A gap between the ledger and the provider above the settings' margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. A lookup unanswered past `reconcile.pendingMaxAgeHours` resolves as failed. Paid runs retry them at start. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
 
