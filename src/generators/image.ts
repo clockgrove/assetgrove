@@ -171,11 +171,11 @@ async function finish(
       anchor,
       style,
       backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
-      ...(pixel && { pixel: {} }),
+      ...(pixel && { pixel: grid.artHeight === undefined ? {} : { artHeight: grid.artHeight } }),
     });
     if (!styled) throw new Error("a frame has no subject after background removal");
     ({ strip, bounds, backgrounds } = styled);
-    steps = styled.gridStep ? [styled.gridStep, styled.step] : [styled.step];
+    steps = [styled.gridStep, styled.fitStep, styled.step].filter((s) => s !== undefined);
     fringe = fringeFrames(styled, style, grid.frame);
     const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {

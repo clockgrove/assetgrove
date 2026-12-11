@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { combineDigitalSourceTypes, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { InputError } from "../errors.ts";
 import { applyStyle } from "../image/apply-style.ts";
-import { detectPixelGrid } from "../image/pixel-grid.ts";
+import { detectPixelGrid, fitArtHeight } from "../image/pixel-grid.ts";
 import { createRaster, decodeImage, encodePng, toHex } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { flipHorizontal, resampleTo } from "../image/resample.ts";
@@ -239,6 +239,19 @@ const regridOp: OperationImpl = ([item]) => {
   };
 };
 
+const fitArt: OperationImpl = (items, p) => {
+  if (items.length === 0) throw new InputError("fit-art needs at least one image");
+  const height = p["height"] as number;
+  const fit = fitArtHeight(
+    items.map((it) => it.raster),
+    height,
+  );
+  return {
+    items: items.map((it, i) => (fit.arts[i] === it.raster ? it : derive(it, fit.arts[i]!))),
+    report: { height, factor: fit.factor, perInput: fit.frames },
+  };
+};
+
 const register: OperationImpl = (items, p) => {
   const frame = p["frame"] as Size | undefined;
   if (!frame)
@@ -364,6 +377,7 @@ export const rasterEngine: ImageEngine = {
     slice,
     matte,
     regrid: regridOp,
+    "fit-art": fitArt,
     "apply-style": style,
     register,
     join,

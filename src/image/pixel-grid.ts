@@ -18,6 +18,7 @@ import {
   pixelateImage,
 } from "@xprite/pixelate";
 import type { PixelGridAnalysis } from "@xprite/pixelate";
+import { createRaster, opaqueBox } from "./raster.ts";
 import type { Raster } from "./raster.ts";
 
 /** The art-pixel grid found in an image, as provenance records it. */
@@ -184,5 +185,89 @@ export function detectPixelGrid(src: Raster): GridDetection {
       cells: { columns: art.width, rows: art.height },
     },
     art,
+  };
+}
+
+/** The art heights counted as the asked height `asked`: one sixth either side (#913). */
+export function artHeightBand(asked: number): [number, number] {
+  return [Math.round((asked * 5) / 6), Math.round((asked * 7) / 6)];
+}
+
+/**
+ * Resamples pixel art already one art pixel per image pixel onto a coarser grid of `size` art
+ * pixels: the art is cut into that many even blocks and each block gets one colour of its own
+ * pixels (`@xprite/pixelate`'s block picker, with the `two-stage` cell colour `regrid` uses), so no
+ * colour is blended and the result is one art pixel per image pixel again.
+ */
+export function resampleArt(art: Raster, size: { width: number; height: number }): Raster {
+  const out = pixelateImage(
+    { width: art.width, height: art.height, data: new Uint8ClampedArray(art.data) },
+    {
+      mode: PixelationMode.Convert,
+      targetWidth: size.width,
+      targetHeight: size.height,
+      blockPicker: true,
+      colorPicker: CellColorPicker.TwoStage,
+    },
+  );
+  return { width: out.width, height: out.height, data: new Uint8Array(out.data) };
+}
+
+/** The art cropped to its pixels with any opacity. */
+function trimmed(art: Raster): Raster {
+  const box = opaqueBox(art);
+  if (!box || (box.width === art.width && box.height === art.height)) return art;
+  const out = createRaster(box.width, box.height);
+  for (let y = 0; y < box.height; y++) {
+    const from = ((box.y + y) * art.width + box.x) * 4;
+    out.data.set(art.data.subarray(from, from + box.width * 4), y * box.width * 4);
+  }
+  return out;
+}
+
+/** What fitting one frame's art to the asked height did ({@link fitArtHeight}). */
+export interface FittedArt {
+  /** The art's size as it came, in art pixels. */
+  from: { width: number; height: number };
+  /** A grid still found in the art and recovered again before measuring. */
+  regrid?: PixelGrid;
+  /** The art's size once fitted. */
+  to: { width: number; height: number };
+}
+
+/**
+ * Fits pixel art to the asked art height (#913). Each item is one frame's art, cropped to its
+ * subject, one art pixel per image pixel as `regrid` left it. Art still on a grid of several image
+ * pixels per art pixel is recovered once more. Then, when the tallest frame is taller than the band
+ * ({@link artHeightBand}), every frame is resampled by one common factor that brings the tallest to
+ * the asked height ({@link resampleArt}). Art at or below the band is left as it is: pixel art is
+ * never enlarged, and the `pixel-fit` check judges the height that results.
+ */
+export function fitArtHeight(
+  arts: readonly Raster[],
+  asked: number,
+): { arts: Raster[]; frames: FittedArt[]; factor: number | null } {
+  const recovered = arts.map((art) => {
+    const again = detectPixelGrid(art);
+    return again.grid ? { art: trimmed(again.art), regrid: again.grid } : { art };
+  });
+  const tallest = Math.max(...recovered.map((r) => r.art.height));
+  const factor = tallest > (artHeightBand(asked)[1] as number) ? asked / tallest : null;
+  const out = recovered.map((r) =>
+    factor === null
+      ? r.art
+      : resampleArt(r.art, {
+          width: Math.max(1, Math.round(r.art.width * factor)),
+          height: Math.max(1, Math.round(r.art.height * factor)),
+        }),
+  );
+  return {
+    arts: out,
+    frames: recovered.map((r, i) => ({
+      from: { width: arts[i]!.width, height: arts[i]!.height },
+      ...(r.regrid && { regrid: r.regrid }),
+      to: { width: out[i]!.width, height: out[i]!.height },
+    })),
+    factor: factor === null ? null : round(factor),
   };
 }

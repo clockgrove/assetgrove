@@ -213,6 +213,19 @@ export const OPERATIONS: OperationSpec[] = [
     params: { type: "object", properties: {} },
   },
   {
+    name: "fit-art",
+    summary:
+      "fit pixel art, each image one frame's art cropped to its subject, to an asked art height: a grid still in the art is recovered again, then art taller than the height by more than a sixth is resampled down onto the asked grid, one colour of its own per new art pixel, one common factor for every image; art is never enlarged",
+    scope: "all",
+    params: {
+      type: "object",
+      properties: {
+        height: { type: "integer", minimum: 1, description: "the asked art height, in art pixels" },
+      },
+      required: ["height"],
+    },
+  },
+  {
     name: "apply-style",
     summary:
       "re-apply the style profile's alpha and colour rule (binary alpha, palette snap) and clear transparent colour",
