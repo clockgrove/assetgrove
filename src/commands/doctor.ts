@@ -126,7 +126,15 @@ the vendor's free subscription endpoint.`,
     if (args.profile === undefined)
       return {
         ...outcome,
-        fields: { server, harness, keys, prerequisites, ready, later, ...(delegation && { delegation }) },
+        fields: {
+          server,
+          harness,
+          keys,
+          prerequisites,
+          ready,
+          later,
+          ...(delegation && { delegation }),
+        },
         human: withDelegation(listed.join("\n")),
       };
     const profile = (await loadProfile(resolve(args.profile))).value;
