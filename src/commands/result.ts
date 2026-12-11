@@ -78,14 +78,21 @@ export function classify(error: unknown): Failure {
     const limit = {
       name: error.limit,
       ...(error.workItem !== undefined && { workItem: error.workItem }),
+      ...(error.target !== undefined && { target: error.target }),
       limitUsd: error.limitUsd,
       spentUsd: error.spentUsd,
       requestedUsd: error.requestedUsd,
       ledger: error.ledger,
     };
-    return { code: "cap_refused", message, limit };
+    return {
+      code: "cap_refused",
+      message,
+      limit,
+      ...(error.project && { project: error.project }),
+    };
   }
-  if (error instanceof BudgetExceededError) return { code: "cap_refused", message };
+  if (error instanceof BudgetExceededError)
+    return { code: "cap_refused", message, ...(error.project && { project: error.project }) };
   if (error instanceof ProviderError) return { code: "provider_error", message };
   if (error instanceof LicenseError)
     return {

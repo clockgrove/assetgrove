@@ -1091,6 +1091,17 @@ On a route with `imageModel` (#862), a `still`, `sheet` or strip frame `edit` go
 - **Measured** live, 4 candidates per subject on six subjects, with style references. Passes (0.7) and mean score per subject and arm, before and after, are in [the bench README](../bench/nano-banana-3/style-references/README.md). Before is #867, or the flat layout for new props.
 - **Result.** No, Nano Banana 3 still passes less often: 18 of 24 (from 14) to the default's 24 of 24, so `still` stays on `openai/gpt-image-2` (#864's rule). Its misses are glossy, not pixel art.
 
+## Nano Banana 3's request on the Gemini route (#918, 2026-12-11)
+
+Part of #864, after #873 and #886. Gemini route only: other routes' requests are pinned byte for byte (`test/release/prompt-layout.test.ts`), and no default route changes. Counts, costs and diagnoses are in [the bench README](../bench/nb3-hold/README.md).
+
+- **Verified.** A recorded request checks each reference's bytes, size, format, label and order, and the text and output options, as sent (`best-vs-best.ts <test> requests`). Nothing was downscaled, re-encoded, dropped or reordered.
+- **Facing.** A faced sheet never stated its facing outside `fill-facings`. Now every one does, names the side to draw from the turnaround, and restates it last. 4 of 24 walk strips faced wrong, now 2.
+- **Motion.** 6 frames over 4 beats had no frame plan. `frameGuidance` puts each beat on its nearest frame. Silhouette changes above 0.4: 5 strips, now 3. Passing poses fell from 22 to 18, near the judge's bar. Passes: 12, now 13.
+- **Style, not improved.** Style references now go last, a closing line names them, and the still restates the palette. The head-to-head is unchanged at 1 win in 40. The gap left is the model's thinner line work.
+
+Live: $6.68 on `perplexity/pplx-decider-v1.2`.
+
 ## Concurrent provider calls: no pool cap without a measured rate (#877)
 
 `runConcurrently` (`src/concurrent.ts`) starts every task at once; no provider rate is measured (#27's 429 backoff records none). Set `limit` only for a measured cause, recorded here.

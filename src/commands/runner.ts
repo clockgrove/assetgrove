@@ -243,6 +243,7 @@ async function planned(spec: CommandSpec, args: Args, ctx: RunContext): Promise<
     ctx,
     round: typeof args["round"] === "number" ? args["round"] : DEFAULT_ROUND,
     ...(typeof args["workItem"] === "string" && { workItem: args["workItem"] }),
+    ...(typeof args["profile"] === "string" && { profile: args["profile"] }),
     ...(prior && { prior: () => prior(args, ctx, plan) }),
     run: (runCtx) => spec.run(args, runCtx),
     toOutcome: errorOutcome,

@@ -7,7 +7,9 @@
  *
  * Tests: `sprite` (transparent sprite), `walk` (walk strip), `poses` (same character, new poses),
  * `style` (style hold), `edit` (targeted edit, from `sprite`'s default stills), `text` (text in the
- * image). Each step resumes: a candidate already made, checked or judged is not paid for again.
+ * image). #918's after-runs: `walk-918` and `style-918`, Nano Banana 3 on the Gemini route's
+ * request as it now ships, against #873's committed results. Their `requests` step records one
+ * request as the gateway SDK posts it, without sending it, and checks it against what was meant. Each step resumes: a candidate already made, checked or judged is not paid for again.
  * Everything a test keeps is in `bench/best-vs-best/<test>/`: the candidates, `results.json` (each
  * call's model, settings, cost and time, each check's verdict, each head-to-head). The report
  * (`scripts/best-vs-best-report.ts`) writes the table, contact sheet and spot-check list from it.
@@ -16,6 +18,7 @@
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { edgeHaloReasons } from "../src/animation/halo.ts";
 import { BUILTIN_TEMPLATES, thresholdsFor } from "../src/animation/templates.ts";
@@ -31,6 +34,7 @@ import {
   scoreIdentity,
 } from "../src/identity.ts";
 import { decodeImage, encodePng } from "../src/image/raster.ts";
+import { languageImageSettings } from "../src/image-model.ts";
 import type { Region } from "../src/regions.ts";
 import {
   buildStillPrompt,
@@ -39,9 +43,17 @@ import {
   loadReference,
   type PromptLayout,
   sha256,
+  STYLE_REFERENCE_CLOSE,
+  STYLE_REFERENCE_LABEL,
+  STYLE_REFERENCE_LEAD,
   stillLayout,
 } from "../src/request.ts";
-import { buildSheetPrompt, motionLines } from "../src/sheet/generate.ts";
+import {
+  buildSheetPrompt,
+  frameGuidance,
+  motionLines,
+  sheetLayout,
+} from "../src/sheet/generate.ts";
 import { sliceSheet } from "../src/sheet/slice.ts";
 import type { AssetSpec, LoadedReference, StyleBible } from "../src/types.ts";
 import type { Raster } from "../src/image/raster.ts";
@@ -735,6 +747,9 @@ async function passingCheck(bench: Bench, c: Candidate, strip: Raster): Promise<
   return { passed: p >= 0.5, detail: `probability of a passing pose ${p.toFixed(2)}`, value: p };
 }
 
+/** The walk test being run (`walk`, `walk-918`): where its staged strips are written. */
+let walkTest = "walk";
+
 // Edge halo is one of animation QA's checks, so it counts through animation QA.
 const walkPassed = (checks: Record<string, Verdict>) =>
   Object.entries(checks).every(([id, v]) => id === "edge-halo" || v.passed);
@@ -764,7 +779,7 @@ async function walkQa(c: Candidate, bytes: Uint8Array) {
     return { ok: false as const, checks };
   }
   const shown = c.file.replace(/\.png$/, ".strip.png");
-  await writeFile(join(testDir("walk"), shown), encodePng(styled.strip));
+  await writeFile(join(testDir(walkTest), shown), encodePng(styled.strip));
   const frames = splitStrip(styled.strip, WALK_FRAME);
   const report = animationQa(
     {
@@ -1493,9 +1508,282 @@ const edit: Test = {
   },
 };
 
+// --- #918: the after-runs -----------------------------------------------------------------------
+
+/**
+ * The walk request the Gemini route now sends (#918): the shipped `sheetLayout` with the walk
+ * template's motion and `frameGuidance`, the facing stated, with #873's two Nano Banana 3 bench
+ * substitutions (one row of 6 cells, a transparent background). #873 sent the flat prompt.
+ */
+async function walkRequest918(c: (typeof CHARACTERS)[number], facing: string) {
+  const { prompt, references } = await walkRequest(c, facing, true);
+  const spec = {
+    kind: "sheet",
+    assetId: `${c.id}-walk-${facing}`,
+    subject: c.id,
+    animationFamily: "walk",
+    facing,
+    frames: { count: WALK_FRAMES, ...WALK_FRAME },
+  } as AssetSpec;
+  const bible = characterBible(c);
+  const inputs = await loadBibleInputs(spec, bible, join(FILL, "turnarounds"));
+  const grid = { frame: WALK_FRAME, count: WALK_FRAMES };
+  const shipped = sheetLayout(spec, bible, grid, inputs, false, [
+    ...motionLines(WALK_TEMPLATE, undefined),
+    ...frameGuidance(WALK_TEMPLATE, WALK_FRAMES),
+  ]);
+  const subject = shipped.subject
+    .split("\n")
+    .map((line) =>
+      line.startsWith("Draw one complete")
+        ? `Draw one complete "walk" animation cycle of ${WALK_FRAMES} frames, as one single row of ${WALK_FRAMES} equal cells, frames in order from left to right.`
+        : line.startsWith("Plain flat uniform light background")
+          ? "A fully transparent background across the whole image, no grid lines, no borders, no text, no numbers, no shadow on the ground."
+          : line,
+    )
+    .join("\n");
+  return { prompt, references, layout: { ...shipped, subject } };
+}
+
+const walk918: Test = {
+  ...walk,
+  results: () => ({
+    ...walk.results(),
+    test: "walk-918",
+    title: "Walk strip, after #918",
+    notes: [
+      "#918's after-run of test 2 (`walk/`): the same 24 subjects, references, route (one transparent row of 6 frames, 8:1, 2K) and checks. The request is the Gemini route's labelled `sheetLayout` as #918 ships it (facing stated, the view to take from the turnaround, the facing restated last, frame-by-frame beats), with #873's row and background lines. #873 sent the flat prompt with plain labels.",
+      "No head-to-head: #918 measures facing and animation QA against #873's committed Nano Banana 3 strips.",
+    ],
+  }),
+  arms: () => [{ ...walk.arms()[0]!, id: "nb3-918" }],
+  jobs: async (arms) => {
+    const jobs: Job[] = [];
+    for (const c of CHARACTERS)
+      for (const facing of DIRECTIONS) {
+        const asked = await walkRequest918(c, facing);
+        for (let r = 1; r <= WALK_REPEATS; r++)
+          jobs.push({ subject: `${c.id}-${facing}#${r}`, arm: arms[0]!, ...asked });
+      }
+    return jobs;
+  },
+  pairs: () => [],
+};
+
+/** #873's committed style candidates of the default arms, read from `style/`. */
+async function committedStyleDefaults(): Promise<Candidate[]> {
+  const before = JSON.parse(
+    await readFile(join(testDir("style"), "results.json"), "utf8"),
+  ) as Results;
+  return before.candidates
+    .filter((c) => c.arm !== "nb3")
+    .map((c) => ({ ...c, file: join("..", "style", c.file) }));
+}
+let styleDefaults: Candidate[] = [];
+
+const style918: Test = {
+  ...style,
+  results: () => ({
+    ...style.results(),
+    test: "style-918",
+    title: "Style hold, after #918",
+    notes: [
+      "#918's after-run of test 4 (`style/`): the same subjects, the same 8 style anchors and held-out anchors (`style/anchors/`), route (1:1, 1K) and style score. The request is the labelled `stillLayout` as #918 ships it: the call's own references first, the style references nearest the subject text, and a closing line that the rendering comes from the style references.",
+      "Head-to-head: each Nano Banana 3 candidate against #873's committed candidate of the same subject and index from each default arm (`style/default-*`, `style/default-8-*`), with the same held-out anchor shown first.",
+    ],
+  }),
+  arms: () => [{ ...style.arms()[0]!, id: "nb3-918" }],
+  pairs: (results) => {
+    const out: Array<{ subject: string; a: Candidate; b: Candidate }> = [];
+    for (const a of results.candidates)
+      for (const b of styleDefaults.filter((d) => d.subject === a.subject))
+        out.push({ subject: a.subject, a, b });
+    return out;
+  },
+};
+
+/** One file part of a captured request: what reached the wire. */
+interface WirePart {
+  mediaType: string;
+  sha256: string;
+  bytes: number;
+  width: number;
+  height: number;
+  format: string;
+}
+
+/** The PNG, JPEG or WebP header's format and pixel size; enough to see a downscale or re-encode. */
+function imageHeader(bytes: Uint8Array): { format: string; width: number; height: number } {
+  const raster = decodeImage(bytes);
+  const format =
+    bytes[0] === 0x89 && bytes[1] === 0x50
+      ? "png"
+      : bytes[0] === 0xff && bytes[1] === 0xd8
+        ? "jpeg"
+        : bytes[8] === 0x57 && bytes[9] === 0x45
+          ? "webp"
+          : "other";
+  return { format, width: raster.width, height: raster.height };
+}
+
+/**
+ * The `requests` step (#918): builds the test's first job, sends it through the product's Caller
+ * and the gateway adapter to a `fetch` that keeps the body the gateway SDK posts and answers 400,
+ * so nothing leaves the process and nothing is spent. It then checks the captured body against
+ * what was meant: each reference's bytes, pixel size and format against its source, each label
+ * just before its image and in the meant order (the call's own references, then the style
+ * references), the text parts against the Caller's record, and the output options against the
+ * route's. Writes `requests.json` in the test's directory.
+ */
+async function recordRequest(bench: Bench, test: Test, results: Results): Promise<void> {
+  const arms = test.arms();
+  const job = (await test.jobs(arms))[0]!;
+  const styleReferences = test.styleReferences
+    ? { operations: ["still"], references: await test.styleReferences(bench) }
+    : undefined;
+  let body: Record<string, unknown> | undefined;
+  let url = "";
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    url = String(input instanceof Request ? input.url : input);
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(JSON.stringify({ error: { message: "captured", type: "bad_request" } }), {
+      status: 400,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof fetch;
+  const caller = bench.caller(job.arm.routes, `requests ${results.test}`, styleReferences);
+  try {
+    await bench.cleared(`requests ${results.test}`, () =>
+      caller.image(job.arm.operation, job.prompt, job.references, undefined, {
+        ...(job.layout && { layout: job.layout }),
+      }),
+    );
+  } catch {
+    // The capture answers 400 by design.
+  } finally {
+    globalThis.fetch = real;
+  }
+  if (body === undefined) throw new Error("no request reached fetch");
+  const route = caller.route(job.arm.operation);
+  // What was meant: the call's own references with their labels, then each style reference sent.
+  const sent = new Set(job.references.map((r) => r.sha256));
+  const style = (styleReferences?.references ?? [])
+    .filter((r) => !sent.has(r.sha256))
+    .slice(0, route.styleReferences ?? 0);
+  const label = (l: PromptLayout["labels"][number]) =>
+    typeof l === "string" ? l : style.length > 0 ? l.styled : l.plain;
+  const meant = [
+    ...job.references.map((r, i) => ({ ref: r, label: label(job.layout!.labels[i]!) })),
+    ...style.map((r) => ({ ref: r, label: STYLE_REFERENCE_LABEL })),
+  ];
+  const content = (body["prompt"] as Array<{ content: Array<Record<string, unknown>> }>)[0]!
+    .content;
+  const parts = content.map((p) => {
+    if (p["type"] === "text") return { text: p["text"] as string };
+    const data = p["data"] as string | { data: string };
+    const bytes = new Uint8Array(
+      Buffer.from(typeof data === "string" ? data : data.data, "base64"),
+    );
+    const file: WirePart = {
+      mediaType: p["mediaType"] as string,
+      sha256: sha256(bytes),
+      bytes: bytes.length,
+      ...imageHeader(bytes),
+    };
+    return { file };
+  });
+  const files = parts.flatMap((p, i) => ("file" in p ? [{ i, file: p.file! }] : []));
+  const checks: Array<{ check: string; passed: boolean; detail: string }> = [];
+  const add = (check: string, passed: boolean, detail: string) =>
+    checks.push({ check, passed, detail });
+  add("count", files.length === meant.length, `${files.length} images sent, ${meant.length} meant`);
+  meant.forEach((m, k) => {
+    const f = files[k];
+    const src = imageHeader(m.ref.bytes);
+    const before = f === undefined ? undefined : parts[f.i - 1];
+    add(
+      `image ${k + 1} (${m.ref.role})`,
+      f !== undefined &&
+        f.file.sha256 === m.ref.sha256 &&
+        f.file.width === src.width &&
+        f.file.height === src.height &&
+        f.file.format === src.format &&
+        f.file.mediaType === m.ref.mediaType &&
+        before !== undefined &&
+        "text" in before &&
+        before.text === m.label,
+      f === undefined
+        ? "not sent"
+        : `${f.file.format} ${f.file.width}x${f.file.height}, ${f.file.bytes} bytes, ${f.file.sha256 === m.ref.sha256 ? "the source's own bytes" : "bytes differ from the source"}; source ${src.format} ${src.width}x${src.height}; label ${before && "text" in before && before.text === m.label ? "just before it, as meant" : "missing or different"}`,
+    );
+  });
+  const texts = parts.flatMap((p) => ("text" in p ? [p.text!] : []));
+  // The meant text: the look (with the style lead when style references go), each label, then
+  // the subject (with the closing style line when they go).
+  const layout = job.layout!;
+  const lead = [layout.style, ...(style.length > 0 ? [STYLE_REFERENCE_LEAD] : [])].filter(
+    (t) => t !== "",
+  );
+  const meantTexts = [
+    ...(lead.length > 0 ? [lead.join("\n")] : []),
+    ...meant.map((m) => m.label),
+    style.length > 0 ? `${layout.subject}\n${STYLE_REFERENCE_CLOSE}` : layout.subject,
+  ];
+  add(
+    "text parts",
+    JSON.stringify(texts) === JSON.stringify(meantTexts),
+    `${texts.length} text parts sent, ${meantTexts.length} meant; ${JSON.stringify(texts) === JSON.stringify(meantTexts) ? "each equal to the meant text, in order" : "they differ"}`,
+  );
+  const google = (body["providerOptions"] as Record<string, Record<string, unknown>>)["google"]!;
+  const asked = languageImageSettings(
+    route.model,
+    route.imageModel!,
+    route.size,
+    route.providerOptions,
+  );
+  if ("refused" in asked) throw new Error(asked.refused);
+  const languageImage = asked.settings as unknown as Record<string, unknown>;
+  const format = (google["responseFormat"] as Array<Record<string, unknown>>)?.[0] ?? {};
+  add(
+    "output options",
+    format["type"] === "image" &&
+      format["mimeType"] === "image/png" &&
+      format["aspectRatio"] === languageImage["aspectRatio"] &&
+      format["imageSize"] === languageImage["imageSize"] &&
+      body["maxOutputTokens"] === languageImage["maxOutputTokens"],
+    `responseFormat ${JSON.stringify(format)}, maxOutputTokens ${String(body["maxOutputTokens"])}; the route asks ${JSON.stringify(languageImage)}`,
+  );
+  const out = {
+    what: `${results.test}: the first job (${job.subject}) as the gateway SDK posts it, captured at fetch and never sent`,
+    endpoint: new URL(url).pathname,
+    model: String((body["modelId"] as string | undefined) ?? route.model),
+    parts: parts.map((p) => ("text" in p ? { text: p.text } : { image: p.file })),
+    providerOptions: body["providerOptions"],
+    maxOutputTokens: body["maxOutputTokens"],
+    checks,
+    passed: checks.every((c) => c.passed),
+  };
+  await mkdir(testDir(results.test), { recursive: true });
+  await writeFile(
+    join(testDir(results.test), "requests.json"),
+    `${JSON.stringify(out, null, 2)}\n`,
+  );
+  for (const c of checks) console.log(`${c.passed ? "ok  " : "FAIL"} ${c.check}: ${c.detail}`);
+}
+
 // --- The steps ----------------------------------------------------------------------------------
 
-const TESTS: Record<string, Test> = { sprite, walk, poses, style, edit, text };
+const TESTS: Record<string, Test> = {
+  sprite,
+  walk,
+  poses,
+  style,
+  edit,
+  text,
+  "walk-918": walk918,
+  "style-918": style918,
+};
 
 async function generate(bench: Bench, test: Test, results: Results): Promise<void> {
   const arms = test.arms();
@@ -1677,11 +1965,17 @@ async function h2h(bench: Bench, test: Test, results: Results): Promise<void> {
 
 const [name, step = "all"] = process.argv.slice(2);
 const test = name === undefined ? undefined : TESTS[name];
-if (test === undefined || !["generate", "check", "qa", "h2h", "all"].includes(step)) {
+if (test === undefined || !["generate", "check", "qa", "h2h", "all", "requests"].includes(step)) {
   console.error(
-    `usage: node scripts/best-vs-best.ts <${Object.keys(TESTS).join("|")}> [generate|check|qa|h2h|all]`,
+    `usage: node scripts/best-vs-best.ts <${Object.keys(TESTS).join("|")}> [generate|check|qa|h2h|all|requests]`,
   );
   process.exit(2);
+}
+// The request record sends nothing: a bench of its own, on a dummy key and an endpoint never reached.
+if (step === "requests") {
+  process.env["PENDULUM_STATE_DIR"] = join(tmpdir(), `best-vs-best-requests-${process.pid}`);
+  process.env["AI_GATEWAY_BASE_URL"] = "https://capture.invalid/v4/ai";
+  process.env["AI_GATEWAY_API_KEY"] = "capture-only";
 }
 const bench = openBench();
 const results = await loadResults(name!, test.results);
@@ -1689,6 +1983,12 @@ const results = await loadResults(name!, test.results);
 const { title, ask, checks, judge: judgeModel, notes } = test.results();
 Object.assign(results, { title, ask, checks, judge: judgeModel, notes });
 styleResults = results;
+if (name!.startsWith("walk")) walkTest = name!;
+if (name === "style-918") styleDefaults = await committedStyleDefaults();
+if (step === "requests") {
+  await recordRequest(bench, test, results);
+  process.exit(0);
+}
 if (!existsSync(testDir(name!))) await saveResults(results);
 if (step === "generate" || step === "all") await generate(bench, test, results);
 if (step === "check" || step === "all") await check(bench, test, results);

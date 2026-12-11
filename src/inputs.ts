@@ -1,4 +1,5 @@
 import { checkDeclaredView } from "./model3d/views.ts";
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadBible } from "./bible.ts";
@@ -16,6 +17,7 @@ import { parseDigitalSourceType } from "./metadata.ts";
 import type { DigitalSourceType } from "./metadata.ts";
 import type { SliceOptions } from "./sheet/types.ts";
 import { validateProfile } from "./profile.ts";
+import { markTarget } from "./spend.ts";
 import { resolveStyle } from "./style.ts";
 import { readRecipe } from "./transform/run.ts";
 import type { Recipe } from "./transform/types.ts";
@@ -33,7 +35,8 @@ export { readJson } from "./json.ts";
 export async function loadProfile(path: string): Promise<{ value: TargetProfile; dir: string }> {
   const { value, dir } = await readJson<unknown>(path);
   const current = readFormat("target-profile", value, path).value;
-  return { value: validateProfile(current, path), dir };
+  // The profile's target, which the spend ledger records and its project limit counts.
+  return { value: markTarget(validateProfile(current, path), realpathSync(resolve(path))), dir };
 }
 
 /**

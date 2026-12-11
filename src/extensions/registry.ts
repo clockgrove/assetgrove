@@ -350,16 +350,16 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Checks one listed package and imports its entry; every refusal is before the import. */
-async function loadOne(
+/**
+ * The package `name` as it resolves from `cwd`: its directory, manifest and `assetgrove` block,
+ * refused (exit 2) when it does not resolve, its package.json cannot be read, or its declared api
+ * and peer range are not ones this core loads. Reads only package.json; imports nothing.
+ */
+function readPack(
   name: string,
-  index: number,
   cwd: string,
-  settingsPath: string,
-  block: Record<string, unknown> | undefined,
-  log: ((line: string) => void) | undefined,
-): Promise<RegistryEntry> {
-  const line = `extensions[${index}] "${name}" of ${settingsPath}`;
+  line: string,
+): { dir: string; manifest: Manifest; declared: NonNullable<Manifest["assetgrove"]> } {
   if (!PACKAGE_NAME.test(name)) {
     throw new ExtensionError("extension_unavailable", `${line} is not a package name`);
   }
@@ -391,6 +391,33 @@ async function loadOne(
   }
   const problem = compatibilityProblem(declared.api, manifest.peerDependencies, coreVersion());
   if (problem !== undefined) throw new ExtensionError("extension_refused", `${line} ${problem}`);
+  return { dir, manifest, declared };
+}
+
+/**
+ * The package and version a settings change proposes to list, as it resolves from `cwd`; exit 2
+ * (`extension_unavailable` or `extension_refused`), naming the package, when it does not resolve
+ * or its declared api and peer range are not ones this core loads. Its entry is not imported.
+ */
+export function proposedPack(
+  name: string,
+  cwd: string,
+): { package: string; version: string | null } {
+  const { manifest } = readPack(name, cwd, `extension package "${name}"`);
+  return { package: name, version: typeof manifest.version === "string" ? manifest.version : null };
+}
+
+/** Checks one listed package and imports its entry; every refusal is before the import. */
+async function loadOne(
+  name: string,
+  index: number,
+  cwd: string,
+  settingsPath: string,
+  block: Record<string, unknown> | undefined,
+  log: ((line: string) => void) | undefined,
+): Promise<RegistryEntry> {
+  const line = `extensions[${index}] "${name}" of ${settingsPath}`;
+  const { dir, manifest, declared } = readPack(name, cwd, line);
   if (typeof declared.entry !== "string" || declared.entry === "") {
     throw new ExtensionError("extension_refused", `${line}: assetgrove.entry must name a file`);
   }

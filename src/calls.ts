@@ -53,6 +53,7 @@ import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 import {
   plainLayout,
+  STYLE_REFERENCE_CLOSE,
   STYLE_REFERENCE_LABEL,
   STYLE_REFERENCE_LEAD,
   STYLE_REFERENCE_PLAIN_LEAD,
@@ -688,22 +689,27 @@ export class Caller {
     }
     let parts: ImagePart[] | undefined;
     if (layout !== undefined) {
-      // The look first, each image just after its label (style references before the call's
-      // own), the subject last; the prompt is the text parts joined.
+      // The look first, each image just after its label, the subject last; the prompt is the
+      // text parts joined. The call's own references go before the style references, so the
+      // images nearest the subject text are the game's art, not a subject reference's rendering
+      // (#918), and a styled call closes by restating where the rendering comes from.
       const own = references;
-      references = [...styleSent, ...own];
+      references = [...own, ...styleSent];
       const intro = layout.style === "" ? STYLE_REFERENCE_PLAIN_LEAD : STYLE_REFERENCE_LEAD;
       const lead = styleSent.length > 0 ? [layout.style, intro] : [layout.style];
       const label = (l: LayoutLabel): string =>
         typeof l === "string" ? l : styleSent.length > 0 ? l.styled : l.plain;
       parts = [
         ...(lead.some((t) => t !== "") ? [{ text: lead.filter((t) => t !== "").join("\n") }] : []),
-        ...styleSent.flatMap((_r, i) => [{ text: STYLE_REFERENCE_LABEL }, { reference: i }]),
-        ...own.flatMap((_r, i) => [
-          { text: label(layout.labels[i]!) },
-          { reference: styleSent.length + i },
+        ...own.flatMap((_r, i) => [{ text: label(layout.labels[i]!) }, { reference: i }]),
+        ...styleSent.flatMap((_r, i) => [
+          { text: STYLE_REFERENCE_LABEL },
+          { reference: own.length + i },
         ]),
-        { text: layout.subject },
+        {
+          text:
+            styleSent.length > 0 ? `${layout.subject}\n${STYLE_REFERENCE_CLOSE}` : layout.subject,
+        },
       ];
       prompt = parts.flatMap((p) => ("text" in p ? [p.text] : [])).join("\n");
     } else if (styleSent.length > 0) {

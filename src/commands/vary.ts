@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { bindProvenance } from "../provenance-binding.ts";
 import { writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { Budget, runCapParts } from "../budget.ts";
+import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
 import { Caller, concurrentCalls } from "../calls.ts";
 import { compareRasters, comparisonFields, writeCompareSheet } from "../compare.ts";
 import type { CompareRow } from "../compare.ts";
@@ -15,7 +15,7 @@ import { framesOf } from "../frames.ts";
 import { mediaOf } from "../media.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
-import { readRun } from "../loop.ts";
+import { readRun, spendProfile } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { loadReference, sha256 } from "../request.ts";
@@ -162,7 +162,7 @@ provider call. Variations are not QA-filtered and are never marked approved.
     const dir = ctx.run?.dir ?? work.runDir;
     const reference = await loadReference(file, `candidate ${candidate.id}`, ".");
     const before = decodeImage(reference.bytes);
-    const budget = new Budget(capUsd, ledgerFor(ledger, providers, run.profile));
+    const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(run)));
     const prompt = [
       "Reference image 1 is the approved candidate.",
       "Draw a variation of it: keep the subject, identity, design, palette, style, framing and scale; change only incidental detail.",
@@ -273,6 +273,9 @@ provider call. Variations are not QA-filtered and are never marked approved.
       ...variations.map((v) => `  ${v["file"]}  outsideChange ${v["outsideChange"]}`),
       ...errors,
     ].join("\n");
+    // A spend limit that refused every variation is the command's refusal: exit 3 `cap_refused`.
+    const refused = edits.find((e) => "error" in e && e.error instanceof BudgetExceededError);
+    if (variations.length === 0 && refused !== undefined && "error" in refused) throw refused.error;
     if (variations.length === 0)
       return refusal("provider_error", errors[0] ?? "no variation was made", fields, human);
     return { exitCode: 0, fields, human };

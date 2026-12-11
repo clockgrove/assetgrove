@@ -1,0 +1,99 @@
+{
+  "what": "walk-918 (first attempt): the first job (lamplighter-south#1) as the gateway SDK posts it, captured at fetch and never sent",
+  "endpoint": "/v4/ai/language-model",
+  "model": "google/gemini-nano-banana-3",
+  "parts": [
+    {
+      "text": "Look and style of the image:\nPalette, use only these colours: #2b2a33, #3f7a4a, #8a5a3a, #e2c04a, #c2452b, #3a5a9a, #f1e6cf.\nPaint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow."
+    },
+    {
+      "text": "Subject reference (subject reference): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture. Where it shows the character from several sides, draw the side that faces south (toward the viewer, a front view)."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "cc399b3e2da8f760a3b4201fa618c1a8abe1633cf2e8ca1f2964c0ce95e4b4e4",
+        "bytes": 1789781,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Perspective sample: match only its camera angle, nothing else."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "cc399b3e2da8f760a3b4201fa618c1a8abe1633cf2e8ca1f2964c0ce95e4b4e4",
+        "bytes": 1789781,
+        "format": "png",
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "text": "Palette swatch: use only these colours."
+    },
+    {
+      "image": {
+        "mediaType": "image/png",
+        "sha256": "843d3ec016f4ad1d0d428649d9b60e13dc62c83c4f541d71120149aa73cb6f10",
+        "bytes": 218,
+        "format": "png",
+        "width": 112,
+        "height": 16
+      }
+    },
+    {
+      "text": "Subject: lamplighter, a short round lamplighter in a long green coat and a brown cap, holding a tall lantern pole in the right hand, a yellow satchel on the left hip.\nDraw one complete \"walk\" animation cycle of 6 frames, as one single row of 6 equal cells, frames in order from left to right.\nEvery frame shows the character facing south (toward the viewer, a front view).\nKeep any one-sided feature (a held item, an eye patch, a one-sided cape) on the same side of the character's body as in the references.\nThe same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.\nMotion: a walk cycle: two contacts and two passing poses, feet on the ground line. Beats, in order: contact-a from the first frame, then passing-a about 25% through, then contact-b about 50% through, then passing-b about 75% through.\nThe cycle loops: the last frame leads straight back into the first.\nFrame by frame, the 6 frames make one cycle, each a small step on from the frame before:\nFrame 1: contact a.\nFrame 2: from contact a toward passing a, about 67% of the way.\nFrame 3: from passing a toward contact b, about 33% of the way.\nFrame 4: contact b.\nFrame 5: from contact b toward passing b, about 67% of the way.\nFrame 6: from passing b toward contact a, about 33% of the way.\nEach frame will be scaled down to 128x128 px, so keep the silhouette clear and readable.\nA fully transparent background across the whole image, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCheck before drawing: the character faces south (toward the viewer, a front view) in every frame."
+    }
+  ],
+  "providerOptions": {
+    "google": {
+      "responseFormat": [
+        {
+          "type": "image",
+          "background": "transparent",
+          "aspectRatio": "8:1",
+          "imageSize": "2K",
+          "mimeType": "image/png"
+        }
+      ]
+    }
+  },
+  "maxOutputTokens": 4096,
+  "checks": [
+    {
+      "check": "count",
+      "passed": true,
+      "detail": "3 images sent, 3 meant"
+    },
+    {
+      "check": "image 1 (subject reference)",
+      "passed": true,
+      "detail": "png 1024x1024, 1789781 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 2 (perspective)",
+      "passed": true,
+      "detail": "png 1024x1024, 1789781 bytes, the source's own bytes; source png 1024x1024; label just before it, as meant"
+    },
+    {
+      "check": "image 3 (palette)",
+      "passed": true,
+      "detail": "png 112x16, 218 bytes, the source's own bytes; source png 112x16; label just before it, as meant"
+    },
+    {
+      "check": "text parts",
+      "passed": true,
+      "detail": "5 text parts sent, 5 meant; each equal to the meant text, in order"
+    },
+    {
+      "check": "output options",
+      "passed": true,
+      "detail": "responseFormat {\"type\":\"image\",\"background\":\"transparent\",\"aspectRatio\":\"8:1\",\"imageSize\":\"2K\",\"mimeType\":\"image/png\"}, maxOutputTokens 4096; the route asks {\"aspectRatio\":\"8:1\",\"imageSize\":\"2K\",\"maxOutputTokens\":4096}"
+    }
+  ],
+  "passed": true
+}

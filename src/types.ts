@@ -359,9 +359,10 @@ export interface TargetProfile {
   };
   /**
    * Provider spend limits across runs (docs/target-profile.md#spend): USD over the last 24 hours,
-   * and USD per work item. The stricter of these and the environment's applies.
+   * and USD per work item. The stricter of these and the environment's applies. `projectLimitUsd`
+   * caps all that the ledger records for this profile's target; no settings cap matches it.
    */
-  spend?: { dailyLimitUsd?: number; workItemLimitUsd?: number };
+  spend?: { dailyLimitUsd?: number; workItemLimitUsd?: number; projectLimitUsd?: number };
   /** 3D characters: format, budgets, forward axis, units and turntable (docs/characters-3d.md). */
   model3d?: import("./model3d/profile.ts").Model3dProfile;
   /** Audio kinds: sample rate, channels, tolerances and the `loudness` block (docs/target-profile.md). */

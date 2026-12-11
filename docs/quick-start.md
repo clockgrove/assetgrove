@@ -75,7 +75,7 @@ The developer settings are one file per user, outside every repository. Make its
 mkdir -p ~/.config/assetgrove
 ```
 
-The agent calls `settings_change` with the caps and your provider's limit. Only your confirmation writes them: in the form, or with `npx assetgrove confirm <id>`. Provider endpoints, roles and packs are hand edits ([settings.md](settings.md)). Then check each provider's limit:
+The agent calls `settings_change` with the caps and your provider's limit. Only your confirmation writes them: in the form, or with `npx assetgrove confirm <id>`. It can also add a pack, such as search. Provider endpoints and roles are hand edits ([settings.md](settings.md)). Then check each provider's limit:
 
 ```sh
 npx assetgrove spend check

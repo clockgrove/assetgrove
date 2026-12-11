@@ -218,7 +218,7 @@ Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass 
 | `caps.dailyUsd`    | Everything recorded in the last 24 hours.                                                      | $10     |
 | `caps.workItemUsd` | One work item, named by `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies. | $5      |
 
-A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` may lower the other two caps. Only a person raises a cap, here.
+A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps ([target-profile.md](target-profile.md#spend)). Only a person raises a cap, here.
 
 Spend refusals exit 3:
 
@@ -227,7 +227,7 @@ Spend refusals exit 3:
 - `provider_limit_mismatch`: a `prepaid` limit whose `usd` the provider's balance exceeds (`spend check`).
 - `spend_hold`: a spend hold is not acknowledged.
 
-`assetgrove spend status` shows the ledger, the caps and the holds. `assetgrove spend check` reports each provider's limit and reading. It reads the balance of the gateway (`getCredits`), Tripo and Stability (credits × `usdPerCredit`); other providers' limits are declared only. A reading verifies only a `prepaid` limit with `usd`.
+`assetgrove spend status` shows the ledger, caps, holds and (`--profile`) project total. `assetgrove spend check` reports each provider's limit and reading. It reads the balance of the gateway (`getCredits`), Tripo and Stability (credits × `usdPerCredit`); other providers' limits are declared only. A reading verifies only a `prepaid` limit with `usd`.
 
 ### Reconcile
 
@@ -271,13 +271,9 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP tool `settings_change`) is the only command that writes the file. It writes only the caps, one provider's `limit`, `spend.acknowledgedHolds` and `keyGuard.acknowledgedBlobs`, each on a person's confirmation:
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, one provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` packages (`--extension`, repeatable). A person confirms each write: in an MCP form, which writes their submission, or with `assetgrove confirm <id>` after exit 8 `confirmation_required`. Headless settings exit 8 and write nothing.
 
-- An MCP client with form elicitation shows the proposed values; an accept writes what the person submitted.
-- Otherwise it exits 8 `confirmation_required`, and `assetgrove confirm <id>` at a terminal writes it.
-- Headless settings exit 8 and write nothing.
-
-A write changes only those fields, adds `confirmedBy.<field path>` and leaves every other byte as it was. It creates a missing core provider entry, or a missing file.
+A write changes only those fields and their `confirmedBy.<field path>` (one per added package), creating a missing core provider entry or file. Each package must resolve from the project with an `api` core accepts, else it exits 2 unasked; the confirmation shows each version, marking a listed one `unchanged`.
 
 ## Delegation
 
