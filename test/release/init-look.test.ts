@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { parse } from "yaml";
 import { BIBLE_PRESETS } from "../../src/bible.ts";
+import { Client } from "@modelcontextprotocol/client";
 import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { git } from "../fixtures/git.ts";
 
 const temporary: string[] = [];
@@ -282,6 +284,23 @@ test("bible preview prints the BIBLE.md init writes, names what the look set, an
     assert.ok(json.fromPreset.includes(field), field);
   for (const list of [json.fromLook, json.fromPreset])
     assert.ok(!list.includes("world") && !list.includes("referenceLicense"));
+  const client = new Client({ name: "assetgrove-preview-test", version: "0.0.0" });
+  // The MCP server refuses proxy variables (src/env.ts); a sandboxed run may set them.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/proxy$/i.test(k)));
+  await connectMcp(client, { env });
+  const tool = await client.callTool({
+    name: "bible",
+    arguments: {
+      action: "preview",
+      look: file,
+      stylePreset: "cozy-storybook",
+      world: "Synthetic world",
+    },
+  });
+  await client.close();
+  const doc = tool.structuredContent as Record<string, unknown>;
+  assert.equal(doc["bible"], written);
+  assert.deepEqual(doc["fromLook"], initJson.fromLook);
   const unnamed = JSON.parse((await cli(args.concat("--json"), OPEN)).stdout);
   assert.match(unnamed.bible, /# Your world art direction/);
 });
