@@ -48,7 +48,7 @@ export function platformName(): string {
 
 /** Every prerequisite, in a fixed order: Git, Git LFS, its hooks, Node, packs, keys, hosts. */
 export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prerequisite[]> {
-  const env = input.env ?? process.env;
+  const env = input.env;
   const gitEnv = gitReadOnlyEnv(env);
   const git = async (args: string[]): Promise<string | undefined> => {
     try {

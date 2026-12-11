@@ -779,7 +779,9 @@ export default function searchExtension(
     forecast: checked(forecast),
   };
   const downloadOrigins = [
-    ...new Set([MODEL_MANIFEST.primaryBase, MODEL_MANIFEST.mirrorBase].map((u) => new URL(u).origin)),
+    ...new Set(
+      [MODEL_MANIFEST.primaryBase, MODEL_MANIFEST.mirrorBase].map((u) => new URL(u).origin),
+    ),
   ];
   let unsupported: string | undefined;
   try {

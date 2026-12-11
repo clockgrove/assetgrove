@@ -122,7 +122,7 @@ MCP tool: `extensions_setup`, argument `name`.
 doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--json]
 ```
 
-Run it first, before `init`. It returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` is `ok`, `missing` or `unsupported`; `blocks` is `now` (needed for `init` and a first generation), `pack:<package>` or `provider:<id>`; `fix` is the step, `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>` and `host:<host>` (a pack's download origin answers; `--offline` skips). A pack that cannot load does not stop it.
+Run it before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` is `ok`, `missing` or `unsupported`; `blocks` is `now` (needed for `init` and a first generation), `pack:<package>` or `provider:<id>`; `fix` is the step, `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>` and `host:<host>` (a pack's download origin answers; `--offline` skips). A pack that cannot load does not stop it.
 
 With `--profile` it also returns hygiene `findings` `{code, path, line?, problem, correction, presets}` and `errors` (a preset whose doctor fails). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (a plan refused, as ElevenLabs' free tier, or unreadable) and `restricted-media-tracked` (private or local media tracked in a public repository).
 
