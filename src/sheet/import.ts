@@ -76,7 +76,7 @@ import { registrationPin, templatesFor, thresholdsFor } from "../animation/templ
 import type { Facing } from "../animation/facing.ts";
 import type { AnimationReport } from "../animation/types.ts";
 import type { BlobKind, FamilyGroup, Grouping, MatteQuality, SliceOptions } from "./types.ts";
-import type { ConfirmationRecord, LoadedReference } from "../types.ts";
+import type { ConfirmationRecord, LoadedReference, SourceRegion } from "../types.ts";
 import { scoreIdentity } from "../identity.ts";
 import type {
   CastMember,
@@ -214,7 +214,7 @@ export interface ImportRecord {
    * point as parameters).
    */
   render?: RenderSource;
-  sheet: SheetSource;
+  sheet: SheetSource & { region?: string };
   profile: TargetProfile;
   bibleVersion: string;
   style: ResolvedStyle;
@@ -301,6 +301,8 @@ export interface ImportOptions {
   sheet: Uint8Array;
   /** Recorded as the sheet's path in provenance. */
   sheetPath: string;
+  /** Set when the sheet bytes are a region of the file at `sheetPath`. */
+  sheetRegion?: SourceRegion;
   /** The model or tool that made the sheet, for example "image generator". */
   tool: string;
   assetId: string;
@@ -607,9 +609,10 @@ export async function importSheet(
     ...(options.render !== undefined && { render: options.render }),
     sheet: {
       path: options.sheetPath,
-      sha256: sheetSha,
-      mediaType: sniffMediaType(options.sheet),
+      sha256: options.sheetRegion?.sha256 ?? sheetSha,
+      mediaType: options.sheetRegion?.mediaType ?? sniffMediaType(options.sheet),
       tool: options.tool,
+      ...(options.sheetRegion && { region: options.sheetRegion.selector }),
     },
     profile,
     bibleVersion: options.bible?.version ?? "none",
@@ -783,9 +786,10 @@ async function keepRefusedSheet(
     file,
     sheet: {
       path: options.sheetPath,
-      sha256: sha256(options.sheet),
-      mediaType,
+      sha256: options.sheetRegion?.sha256 ?? sha256(options.sheet),
+      mediaType: options.sheetRegion?.mediaType ?? mediaType,
       tool: options.tool,
+      ...(options.sheetRegion && { region: options.sheetRegion.selector }),
     },
     digitalSourceType,
     generation: options.generation,

@@ -11,13 +11,13 @@ import { Caller } from "../calls.ts";
 import {
   declarationOption,
   lockFor,
-  readBytes,
   sliceOptions,
   loadProfile,
   loadStyleBible,
 } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { loadBibleInputs } from "../request.ts";
+import { loadBibleInputs, sha256 } from "../request.ts";
+import { readSourceImage } from "../image/region.ts";
 import { CONTACT_FILE, GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportOptions, ImportRecord } from "../sheet/import.ts";
 import type { Grouping } from "../sheet/types.ts";
@@ -90,6 +90,7 @@ export function formatImport(record: ImportRecord, importDir: string, grouping: 
 /** `import --spec`: the file taken in by the spec's kind and staged as a run, or what it read. */
 async function importBySpec(
   args: ImportArgs,
+  image: Awaited<ReturnType<typeof readSourceImage>>,
   spec: { value: AssetSpec; dir: string },
   requestDir: string,
   ctx: RunContext,
@@ -108,8 +109,9 @@ async function importBySpec(
     spec: spec.value,
     specDir: spec.dir,
     profile,
-    sheet: await readBytes(args.sheet, "sheet"),
-    sheetPath: resolve(args.sheet),
+    sheet: image.bytes,
+    sheetPath: resolve(image.path),
+    ...(image.region && { sheetRegion: image.region }),
     tool: args.tool,
     origin,
     ...(declared !== undefined && { digitalSourceType: declared }),
@@ -272,7 +274,8 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   // A BIBLE.md holds the identity locks too: it is the lock bible unless --lock-bible names another.
   const lockBible = args.lockBible ?? args.bible;
   const subject = args.subject ?? args.asset;
-  const sheet = await readBytes(args.sheet, "sheet");
+  const image = await readSourceImage(args.sheet, "--sheet");
+  const sheet = image.bytes;
   const digitalSourceType = declarationOption(args.digitalSourceType);
   const providers = await providerSet(args.providerScript, ctx);
   const lock = await lockFor(
@@ -326,13 +329,15 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const work = await buildWorkPlan(importCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
-    // The spec and the label vocabulary its kind checks labels against are in the digest.
-    ...(args.spec !== undefined && {
-      hashes: await hashInputs({
-        spec: args.spec,
-        labels: vocabularyPath(dirname(resolve(args.profile))),
-      }),
-    }),
+    hashes: {
+      sheet: sha256(sheet),
+      // The spec and the label vocabulary its kind checks labels against are in the digest.
+      ...(args.spec !== undefined &&
+        (await hashInputs({
+          spec: args.spec,
+          labels: vocabularyPath(dirname(resolve(args.profile))),
+        }))),
+    },
     reads: {
       ...(bible ? styleBibleReads("bible", bible) : {}),
       ...(lock && lockBible !== undefined
@@ -369,6 +374,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     bible,
     subject,
     sheet,
+    image,
     digitalSourceType,
     lock,
     providers,
@@ -431,7 +437,8 @@ strip. --asset must be the spec's assetId.`,
       },
       sheet: {
         type: "string",
-        description: "the contact sheet image, or with --spec the file to import",
+        description:
+          "the contact sheet image, or with --spec the file to import; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region",
         placeholder: "<sheet.png>",
       },
       spec: {
@@ -544,6 +551,7 @@ strip. --asset must be the spec's assetId.`,
       bible,
       subject,
       sheet,
+      image,
       digitalSourceType,
       lock,
       providers,
@@ -556,6 +564,7 @@ strip. --asset must be the spec's assetId.`,
     if (spec !== undefined)
       return importBySpec(
         args,
+        image,
         spec,
         ctx.run?.dir ?? work.runDir,
         ctx,
@@ -596,7 +605,8 @@ strip. --asset must be the spec's assetId.`,
     }
     const { record, importDir, grouping } = await importSheet({
       sheet,
-      sheetPath: resolve(args.sheet),
+      sheetPath: resolve(image.path),
+      ...(image.region && { sheetRegion: image.region }),
       ...(origin && { origin }),
       tool: args.tool,
       ...(digitalSourceType !== undefined && { digitalSourceType }),
