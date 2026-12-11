@@ -7,6 +7,7 @@ import { rigReads } from "../model3d/rig/template.ts";
 import { lookdevSettings } from "../model3d/lookdev/settings.ts";
 import type { AssetSpec } from "../types.ts";
 import { subjectOf } from "../request.ts";
+import { subjectBibleReferences } from "../model3d/views.ts";
 import { readProvenance } from "../model3d/rig/command.ts";
 import { checkSpecValues } from "../paths.ts";
 import { dryRunOutcome, formatRun, refusal, usd } from "./result.ts";
@@ -61,6 +62,11 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
   // The groom prompts name each season the profile declares and carry its traits.
   const { seasons, traits } = lookdevSettings(profile.value);
   const work = await buildWorkPlan(lookDevCommand, args, {
+    // The subject's own references go to the restyling and view calls; the rest of the bible stays.
+    sends: subjectBibleReferences(spec.value, bible.value, { byLook: true }).map((r) => ({
+      path: r.path,
+      baseDir: bible.dir,
+    })),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["model", "provenance", "spec", "bible", "profile"],
     reads: {

@@ -44,7 +44,9 @@ import {
   styleBibleReads,
   jobsOf,
   paidBy,
+  routesOf,
 } from "../runs/plan.ts";
+import type { ImageSend } from "../local-use.ts";
 import { dryRunOutcome, formatWork } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext } from "./types.ts";
@@ -326,9 +328,30 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
             providers.routes,
           )
         : [];
+  const lockReads =
+    lock && lockBible !== undefined
+      ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
+      : {};
+  const routesFor = (operations: readonly string[]) =>
+    routesOf(jobs.filter((j) => operations.includes(j.operation)));
+  // The sheet goes to a provider only when a call is made; the grouping call also sends the
+  // subject's bible references (not the perspective sample), and each identity call the lock's.
+  const sends: ImageSend[] = [
+    ...(jobs.length > 0 ? [{ path: args.sheet, option: "--sheet" }] : []),
+    ...(bible && !args.noPropose && spec === undefined
+      ? bible.value.references
+          .filter((r) => r.subject === subject && r.role !== "perspective" && r.look === undefined)
+          .map((r) => ({ path: resolve(bible.dir, r.path), routes: routesFor(["vision"]) }))
+      : []),
+    ...Object.values(lockReads).map((path) => ({
+      path,
+      routes: routesFor([IDENTITY_OPERATION, IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION]),
+    })),
+  ];
   const work = await buildWorkPlan(importCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["sheet", "profile", "bible", "lockBible", "origin"],
+    sends,
     hashes: {
       sheet: sha256(sheet),
       // The spec and the label vocabulary its kind checks labels against are in the digest.
@@ -340,9 +363,7 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
     },
     reads: {
       ...(bible ? styleBibleReads("bible", bible) : {}),
-      ...(lock && lockBible !== undefined
-        ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
-        : {}),
+      ...lockReads,
       // The recorded threshold decides which candidates enforce mode drops.
       ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
     },

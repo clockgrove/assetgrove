@@ -12,7 +12,13 @@ import { nearMatchFailure, nearMatchesFor, subjectReferencePaths } from "../sear
 import type { AssetSpec } from "../types.ts";
 import type { Routes } from "../routes.ts";
 import type { StyleReferenceChoice } from "../style-references.ts";
-import { applyJobs, applyPlan, planDigest, plannedReferenceHashes } from "../planning.ts";
+import {
+  applyJobs,
+  applyPlan,
+  planDigest,
+  plannedReferenceHashes,
+  withoutLocalStyle,
+} from "../planning.ts";
 import type { GenerationBrief, SavedPlan } from "../planning.ts";
 import { bindingAllows, readConfirmation, writeConfirmation } from "../confirm/records.ts";
 import { sharedTexts, withSharedText } from "../request.ts";
@@ -86,7 +92,7 @@ async function savedPlanStyleReferences(
   // A strip's planned call edits the approved key pose, which takes no style references.
   if (isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY)) return none;
   return chooseStyleReferences({
-    bible: styleBibleOf(doc),
+    bible: withoutLocalStyle(styleBibleOf(doc)),
     bibleDir: doc.dir,
     spec: spec.value,
     operations: ["planned"],

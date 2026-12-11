@@ -32,6 +32,8 @@ import {
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
+import { localMarkOf, localSends } from "./local-use.ts";
+import type { RefusedLocalImage } from "./local-use.ts";
 import { frameGrid, loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
 import { decodeImage, encodePng } from "./image/raster.ts";
 import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./postprocess.ts";
@@ -61,7 +63,14 @@ import {
   scoreIdentity,
 } from "./identity.ts";
 import type { IdentityMode, IdentityQuestionKind, IdentityRecordCheck } from "./identity.ts";
-import type { AssetSpec, CallRecord, LoadedReference, Reason, TargetProfile } from "./types.ts";
+import type {
+  AssetSpec,
+  CallRecord,
+  LoadedReference,
+  Reason,
+  StyleBible,
+  TargetProfile,
+} from "./types.ts";
 import { filteringState, mergeFiltering, STYLE_SCORE_CHECK } from "./qa/stability.ts";
 import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
@@ -2097,6 +2106,46 @@ export async function plannedReferenceHashes(
   return (await referencesFor(doc, spec, specDir)).references.map((r) => r.sha256);
 }
 
+/** Whether the bible marks the image at `path` (as the bible writes it) `use: local`. */
+function isLocal(doc: BibleDocument, path: string): boolean {
+  return localMarkOf(resolve(doc.dir, path)) !== undefined;
+}
+
+/**
+ * The images planning leaves out of every request (#939): the local anchors, the local identity
+ * turnaround and the local style references the request would otherwise send to `route`.
+ */
+export function leftOutImages(
+  doc: BibleDocument,
+  spec: AssetSpec,
+  route: string,
+): RefusedLocalImage[] {
+  const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
+  const lock = doc.data.identities[subjectOf(spec)];
+  const files = [
+    ...doc.data.anchors.positive.filter(forLook).map((r) => r.path),
+    ...doc.data.anchors.negative.filter(forLook).map((r) => r.path),
+    ...(lock ? [lock.turnaround] : []),
+    ...(doc.data.styleReferences ?? []).filter(forLook).flatMap((r) => r.anchor ?? []),
+  ];
+  return localSends(
+    "plan",
+    files.map((path) => ({ path, baseDir: doc.dir })),
+    [route],
+  );
+}
+
+/** The style view without its local references: none of them is chosen. */
+export function withoutLocalStyle(view: StyleBible): StyleBible {
+  return {
+    ...view,
+    references: view.references.filter((r) => r.use !== "local"),
+    ...(view.styleReferences && {
+      styleReferences: view.styleReferences.filter((r) => r.use !== "local"),
+    }),
+  };
+}
+
 async function referencesFor(
   doc: BibleDocument,
   spec: AssetSpec,
@@ -2105,21 +2154,24 @@ async function referencesFor(
   const subject = subjectOf(spec);
   if (spec.keyPose) requireInsideProject([spec.keyPose], specDir, "the spec's keyPose");
   const lock = doc.data.identities[subject];
+  const sent = lock && !isLocal(doc, lock.turnaround) ? lock : undefined;
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
   const refs = await Promise.all([
     ...doc.data.anchors.positive
       .filter(forLook)
+      .filter((r) => !isLocal(doc, r.path))
       .map((r) => loadReference(r.path, `positive:${r.role}`, doc.dir)),
     ...doc.data.anchors.negative
       .filter(forLook)
+      .filter((r) => !isLocal(doc, r.path))
       .map((r) => loadReference(r.path, `negative:${r.role}`, doc.dir)),
-    ...(lock ? [loadReference(lock.turnaround, "identity:approved-turnaround", doc.dir)] : []),
+    ...(sent ? [loadReference(sent.turnaround, "identity:approved-turnaround", doc.dir)] : []),
     ...(spec.keyPose ? [loadReference(spec.keyPose, "key-pose:approved", specDir)] : []),
   ]);
   refs.push(paletteSwatch(biblePalette(doc.data)));
   return {
     references: refs,
-    ...(lock && { identity: { subject, version: lock.version, sha256: hash(lock) } }),
+    ...(sent && { identity: { subject, version: sent.version, sha256: hash(sent) } }),
   };
 }
 

@@ -41,7 +41,8 @@ import { parseGlb } from "../model3d/glb.ts";
 import { clips } from "../model3d/scene.ts";
 import { libraryConfig, libraryFile } from "../library/write.ts";
 import { subjectReferencePaths } from "../search/near-match.ts";
-import { chooseStyleReferences, fileHashes } from "../style-references.ts";
+import { chooseStyleReferences, fileHashes, routesFor, stillSends } from "../style-references.ts";
+import type { ImageSend } from "../local-use.ts";
 import { checkSpecValues } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { mergeFiltering } from "../qa/stability.ts";
@@ -254,8 +255,29 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     ctx,
     own: await fileHashes(queryPaths),
   });
+  const lockReads =
+    lock && lockBible !== undefined
+      ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
+      : {};
+  // Every handedness call sends the lock's turnaround, whatever the identity mode.
+  const sidedReads =
+    sided && lockBible !== undefined ? await bibleReads("lockBible", lockBible, [subject]) : {};
+  const sends: ImageSend[] = [
+    ...(directionSpecs.length > 0 && !rendering
+      ? stillSends({ spec, bible, jobs, operations: ["sheet"], choice })
+      : []),
+    ...Object.values(lockReads).map((path) => ({
+      path,
+      ...routesFor(jobs, [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION]),
+    })),
+    ...Object.values(sidedReads).map((path) => ({
+      path,
+      ...routesFor(jobs, [HANDEDNESS_OPERATION]),
+    })),
+  ];
   const work = await buildWorkPlan(fillFacingsCommand, args, {
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
+    sends,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile", "lockBible"],
     reads: {
@@ -264,13 +286,8 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
       ...specReads("spec", spec),
       ...(rendering && { model: rendering.path }),
       ...Object.fromEntries(existing.map((e) => [`existing/${e.facing}/${e.assetId}`, e.strip])),
-      ...(lock && lockBible !== undefined
-        ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
-        : {}),
-      // Every handedness call sends the lock's turnaround, whatever the identity mode.
-      ...(sided &&
-        lockBible !== undefined &&
-        (await bibleReads("lockBible", lockBible, [subject]))),
+      ...lockReads,
+      ...sidedReads,
       ...(lock?.recordPath !== undefined && {
         "lockBible/identity-thresholds": lock.recordPath,
       }),

@@ -43,6 +43,8 @@ import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
 import { imageSize } from "../model3d/scene.ts";
+import { subjectBibleReferences } from "../model3d/views.ts";
+import type { ImageSend } from "../local-use.ts";
 import { loadAsset, locateAsset, withLibraryLock, writeAsset } from "../library/actions.ts";
 import { freeChecks } from "../library/adopt.ts";
 import type { LoadedAsset } from "../library/actions.ts";
@@ -72,6 +74,7 @@ import {
   jobsOf,
   mergeJobs,
   paidBy,
+  routesOf,
   styleBibleReads,
 } from "../runs/plan.ts";
 import type { PlanJob } from "../runs/plan.ts";
@@ -399,9 +402,37 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   if (bible !== undefined) Object.assign(reads, styleBibleReads("bible", bible));
   if (biblePath !== undefined && args.bible === undefined) reads["bible"] = biblePath;
   Object.assign(reads, palettes);
+  // What the calls send: the version being edited, each region's mask and references, the palette
+  // swatches and, for a 3D round, the subject's bible references. The bible's other images stay.
+  const editRoutes = routesOf(jobs.filter((j) => j.operation === "edit"));
+  const regionImages = regions.flatMap((r) => [
+    ...(r.shape.kind === "mask" ? [r.shape.path] : []),
+    ...r.refs,
+  ]);
+  const sends: ImageSend[] = [
+    ...(kind === "still" || kind === "frame"
+      ? [
+          { path: asset.mediaPath, ...(kind === "still" && { routes: editRoutes }) },
+          ...regionImages.map((path) => ({ path, routes: editRoutes })),
+        ]
+      : []),
+    ...(kind === "3d"
+      ? [
+          ...regionImages.map((path) => ({ path })),
+          ...(bible !== undefined
+            ? subjectBibleReferences(source.spec, bible.value).map((r) => ({
+                path: r.path,
+                baseDir: bible.dir,
+              }))
+            : []),
+        ]
+      : []),
+    ...Object.values(palettes).map((path) => ({ path })),
+  ];
   const work = await buildWorkPlan(requestChangeCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible"],
+    sends,
     reads,
     hashes: {
       version: version.sha256,

@@ -22,6 +22,7 @@ import {
   buildWorkPlan,
   jobsOf,
   paidBy,
+  routesOf,
 } from "../runs/plan.ts";
 
 interface FixFrameArgs {
@@ -80,6 +81,19 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   const work = await buildWorkPlan(fixFrameCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["strip", "profile", "spec", "keyPose", "provenance", "bible"],
+    // The key pose goes to the edit call alone.
+    sends: [
+      { path: args.strip },
+      ...(args.keyPose !== undefined
+        ? [
+            {
+              path: args.keyPose,
+              option: "--key-pose",
+              routes: routesOf(jobs.filter((j) => j.operation === "edit")),
+            },
+          ]
+        : []),
+    ],
     ...(keyPoseHash !== undefined && { hashes: { keyPose: keyPoseHash } }),
     // Without --provenance the fix reads the strip's sidecar when it exists.
     reads: { provenance: `${args.strip}.provenance.json` },

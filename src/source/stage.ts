@@ -120,7 +120,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   let path = options.source;
   let bytes: Uint8Array;
   let region: SourceRegion | undefined;
-  let local = false;
+  let local: boolean;
   if (frames === "single" && !sound) {
     const image = await readSourceImage(options.source, "--source");
     ({ path, bytes, region } = image);

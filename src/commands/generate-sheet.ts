@@ -1,11 +1,12 @@
-import { chooseStyleReferences, fileHashes } from "../style-references.ts";
+import { chooseStyleReferences, fileHashes, routesFor, stillSends } from "../style-references.ts";
+import type { ImageSend } from "../local-use.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { resolve } from "node:path";
 import type { GenerationBrief } from "../planning.ts";
 import { readJson, lockFor, loadProfile, loadStyleBible } from "../inputs.ts";
 import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION } from "../routes.ts";
+import { IDENTITY_CAST_OPERATION, IDENTITY_CHECK_OPERATION, VIDEO_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { generateSheet, motionLines, planSheet, sheetBrief } from "../sheet/generate.ts";
 import { ClipError, generateVideoCycle, planVideoCycle } from "../sheet/video.ts";
@@ -148,9 +149,41 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     ctx,
     own: await fileHashes(styleQuery),
   });
+  const lockReads =
+    lock && lockBible !== undefined
+      ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
+      : {};
+  const startReads =
+    startLock && !lock && lockBible !== undefined
+      ? await bibleReads("lockBible", lockBible, [subject])
+      : {};
+  const baseDir = spec.dir;
+  const toVideo = routesFor(jobs, [VIDEO_OPERATION]);
+  const frame = (path: string | undefined, option: string) =>
+    path === undefined ? [] : [{ path, baseDir, option, ...toVideo }];
+  const identityOperations = [IDENTITY_CAST_OPERATION, "identity", IDENTITY_CHECK_OPERATION];
+  const sends: ImageSend[] = [
+    ...(video
+      ? [
+          ...(spec.value.keyPose !== undefined
+            ? [{ path: spec.value.keyPose, baseDir, ...toVideo }]
+            : frame(args.firstFrame, "--first-frame")),
+          ...frame(args.lastFrame, "--last-frame"),
+          // With neither a key pose nor a first frame, the clip starts from the lock's first reference.
+          ...Object.values(startLock ? (lock ? lockReads : startReads) : {})
+            .slice(0, 1)
+            .map((path) => ({ path, ...toVideo })),
+        ]
+      : stillSends({ spec, bible, jobs, operations: ["sheet"], choice })),
+    ...Object.values(lockReads).map((path) => ({
+      path,
+      ...routesFor(jobs, identityOperations),
+    })),
+  ];
   const work = await buildWorkPlan(generateSheetCommand, args, {
     near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
+    sends,
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["spec", "bible", "profile", "brief", "lockBible", "firstFrame", "lastFrame"],
     hashes: frameHashes,
@@ -158,12 +191,8 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       ...bibleFiles,
       ...choice.reads,
       ...specReads("spec", spec),
-      ...(lock && lockBible !== undefined
-        ? await bibleReads("lockBible", lockBible, lock.cast ? undefined : [lock.record.subject])
-        : {}),
-      ...(startLock && !lock && lockBible !== undefined
-        ? await bibleReads("lockBible", lockBible, [subject])
-        : {}),
+      ...lockReads,
+      ...startReads,
       // The recorded threshold decides which candidates enforce mode drops.
       ...(lock?.recordPath !== undefined && { "lockBible/identity-thresholds": lock.recordPath }),
     },
