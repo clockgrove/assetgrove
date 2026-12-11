@@ -7,6 +7,7 @@ import { isStripKind } from "../frames.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { loadBible } from "../bible.ts";
 import { styleBibleOf } from "../bible-view.ts";
+import { PROMPT_POLICY_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { chooseStyleReferences, localStyleAssets } from "../style-references.ts";
 import { localMarkOf } from "../local-use.ts";
@@ -62,7 +63,8 @@ async function leftOutOf(
   jobs: readonly PlanJob[],
   stateDir: string,
 ): Promise<RefusedLocalImage[]> {
-  const job = jobs.find((j) => j.operation === "still" || j.operation === "edit");
+  // The planned call's route: the first job that is not the prompt-policy check.
+  const job = jobs.find((j) => j.operation !== PROMPT_POLICY_OPERATION);
   const spec = await readJson<AssetSpec>(args.spec);
   const doc = await loadBible(args.bible);
   const route = routesOf(job ? [job] : jobs).join(", ");

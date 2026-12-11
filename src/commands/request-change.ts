@@ -410,9 +410,9 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     ...r.refs,
   ]);
   const sends: ImageSend[] = [
-    ...(kind === "still" || kind === "frame"
+    ...(kind !== "3d" && kind !== "audio"
       ? [
-          { path: asset.mediaPath, ...(kind === "still" && { routes: editRoutes }) },
+          { path: asset.mediaPath, ...(kind !== "frame" && { routes: editRoutes }) },
           ...regionImages.map((path) => ({ path, routes: editRoutes })),
         ]
       : []),
