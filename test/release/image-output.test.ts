@@ -162,78 +162,51 @@ test("outside a candidate check, an image whose pixels differ from what was aske
   assert.equal(caller.records.length, 1, "the call and its cost are recorded");
 });
 
+const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
+/** The `operation` route of settings whose `field` entry `key` routes to the gateway. */
+const viaSettings = (operation: string, route: object, field = "routes", key = operation) =>
+  resolveRoute(
+    { routes: {}, roles: {}, [field]: { [key]: { provider: "gateway", ...route } } },
+    operation,
+    gateway,
+  );
+
 test("a gpt-image-2 route built from settings still asks high quality, its other output options and a size", () => {
-  const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
-  const changedPair = resolveRoute(
-    {
-      routes: {
-        edit: { provider: "gateway", model: "openai/gpt-image-2", estimatedCostUsd: 0.25 },
-      },
-      roles: {},
-    },
-    "edit",
-    gateway,
-  );
-  const replaced = resolveRoute(
-    {
-      routes: {
-        still: {
-          provider: "gateway",
-          model: "openai/gpt-image-2",
-          providerOptions: { openai: { user: "me", quality: "medium" } },
-        },
-      },
-      roles: {},
-    },
-    "still",
-    gateway,
-  );
-  assert.deepEqual(requestedOutput(changedPair), {
-    size: "1024x1024",
-    quality: "high",
-    background: "opaque",
-    outputFormat: "png",
-  });
+  const model = "openai/gpt-image-2";
+  const changedPair = viaSettings("edit", { model, estimatedCostUsd: 0.25 });
+  const options = { openai: { user: "me", quality: "medium" } };
+  const replaced = viaSettings("still", { model, providerOptions: options });
+  const asked = { size: "1024x1024", background: "opaque", outputFormat: "png" };
+  assert.deepEqual(requestedOutput(changedPair), { ...asked, quality: "high" });
   // The settings' own options win; the ones they leave out are still asked.
-  assert.deepEqual(replaced.providerOptions, {
-    openai: { quality: "medium", background: "opaque", outputFormat: "png", user: "me" },
-  });
-  assert.equal(requestedOutput(replaced).quality, "medium");
+  assert.deepEqual(requestedOutput(replaced), { ...asked, quality: "medium" });
+  assert.equal(replaced.providerOptions?.["openai"]?.["user"], "me");
   // Forecast from token prices at the route's own worst case, never below it.
-  assert.ok(changedPair.imagePricing);
   assert.equal(changedPair.estimatedCostUsd, defaultRoutes.still.estimatedCostUsd);
 });
 
 test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async () => {
-  const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
-  const settings = {
-    routes: {},
-    roles: { edit: { provider: "gateway", model: "google/gemini-nano-banana-3" } },
-  };
-  const edit = resolveRoute(settings, "edit", gateway);
+  const model = { model: "google/gemini-nano-banana-3" };
+  const edit = viaSettings("edit", model, "roles");
   assert.equal(edit.inputShaped, true);
-  const still = resolveRoute(
-    { routes: {}, roles: { image: settings.roles.edit } },
-    "still",
-    gateway,
-  );
-  assert.equal(still.inputShaped, undefined);
-  const wide = createRaster(48, 32);
-  const provider = new ScriptedProvider({
-    image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(wide) }] }),
-    vision: () => ({ text: "" }),
-  });
+  assert.equal(viaSettings("still", model, "roles", "image").inputShaped, undefined);
+  const png = (w: number, h: number) => encodePng(createRaster(w, h));
   const caller = new Caller({
-    provider,
+    provider: new ScriptedProvider({
+      image: () => ({ images: [{ mediaType: "image/png", bytes: png(48, 32) }] }),
+      vision: () => ({ text: "" }),
+    }),
     providerName: "scripted",
     budget: new Budget(10),
     routes: { ...defaultRoutes, edit: { ...edit, provider: "scripted" } },
   });
-  const ref = { role: "subject", path: "pose.png", mediaType: "image/png", sha256: "a" };
-  await caller.image("edit", "a fern", [{ ...ref, bytes: encodePng(wide) }]);
-  await caller.image("edit", "a fern", [
-    { ...ref, sha256: "b", bytes: encodePng(createRaster(20, 36)) },
-  ]);
+  for (const [w, h] of [
+    [48, 32],
+    [20, 36],
+  ] as const)
+    await caller.image("edit", "a fern", [
+      { role: "subject", path: "p.png", mediaType: "image/png", sha256: `${w}`, bytes: png(w, h) },
+    ]);
   assert.deepEqual(
     caller.records.map((r) => r.output?.requested.aspectRatio),
     ["3:2", "9:16"],

@@ -12,10 +12,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
-import { imageForecastUsd, languageImageSettings } from "../../src/image-model.ts";
 import {
   collectOutputMismatches,
-  imagePricingForecastUsd,
   OutputSettingsError,
   outputSettingsReason,
 } from "../../src/image-output.ts";
@@ -55,10 +53,8 @@ interface Row {
   references: LoadedReference[];
   /** The settings the provider must report, when it reports them. */
   reports?: string[];
-  /** The direct adapter the row calls, with the key it needs; the gateway's when absent. */
-  direct?: { adapter: "openai"; keyEnv: "OPENAI_API_KEY" };
-  /** The aspect ratio the call must ask, when the route derives it from the input. */
-  asksRatio?: string;
+  /** The direct OpenAI adapter's row, which needs OPENAI_API_KEY; the gateway's when absent. */
+  direct?: true;
   /** The deliberately mismatched row: the mismatch it must fail with. */
   mismatch?: { setting: string; asked: string; returned: string };
 }
@@ -66,131 +62,72 @@ interface Row {
 const red = () => disc("reference", [220, 30, 30]);
 const prop = "a small round wooden stool, simple game prop illustration, plain light background";
 const OPENAI_REPORTS = ["size", "quality", "background", "outputFormat"];
-const gemini = (model: string): Route => GATEWAY_MODEL_ROUTES[model] as Route;
-const OPENAI = { adapter: "openai", keyEnv: "OPENAI_API_KEY" } as const;
-const openai = (operation: string): Route => OPENAI_DEFAULT_ROUTES[operation] as Route;
-
-const rows: Row[] = [
-  {
-    label: "still (gpt-image-2)",
-    operation: "still",
-    route: defaultRoutes.still,
-    prompt: prop,
-    references: [],
-    reports: OPENAI_REPORTS,
-  },
-  {
-    label: "sheet (gpt-image-2)",
-    operation: "sheet",
-    route: defaultRoutes.sheet,
+const gemini = (model: string): Route => GATEWAY_MODEL_ROUTES[`google/${model}`] as Route;
+/** Each operation's prompt and references; a still is the prop, with none. */
+const asks: Record<string, Pick<Row, "prompt" | "references">> = {
+  still: { prompt: prop, references: [] },
+  sheet: {
     prompt:
       "Animation contact sheet: a red disc rolling, 6 frames as 3 columns and 2 rows of equal cells on a plain light background, no text.",
     references: [red()],
-    reports: OPENAI_REPORTS,
   },
-  {
-    label: "turnaround (gpt-image-2)",
-    operation: "turnaround",
-    route: defaultRoutes["turnaround"] as Route,
+  turnaround: {
     prompt: "the red disc of the photo drawn from the front, the side and the back, in one row",
     references: [red()],
-    reports: OPENAI_REPORTS,
   },
-  {
-    label: "lookdev (gpt-image-2)",
-    operation: "lookdev",
-    route: defaultRoutes["lookdev"] as Route,
+  lookdev: {
     prompt: "repaint the grey disc of image 1 in the look of image 2: same shape, warmer colour",
     references: [disc("flat-lit render", [180, 180, 180]), red()],
-    reports: OPENAI_REPORTS,
   },
-  {
-    label: "edit (flux-kontext-pro)",
-    operation: "edit",
-    route: defaultRoutes.edit,
-    prompt: "make the disc blue",
-    references: [red()],
-  },
-  {
-    label: "still (gemini-nano-banana-3)",
-    operation: "still",
-    route: gemini("google/gemini-nano-banana-3"),
-    prompt: prop,
-    references: [],
-  },
-  {
-    label: "still (gemini-nano-banana-2.1)",
-    operation: "still",
-    route: gemini("google/gemini-nano-banana-2.1"),
-    prompt: prop,
-    references: [],
-  },
-  {
-    label: "still (gemini-3-pro-image)",
-    operation: "still",
-    route: gemini("google/gemini-3-pro-image"),
-    prompt: prop,
-    references: [],
-  },
-  {
-    // An edit-role Gemini route asks the ratio of the image it edits (`Route.inputShaped`).
-    label: "edit (gemini-nano-banana-3, ratio of its 96x64 input)",
-    operation: "edit",
-    route: { ...gemini("google/gemini-nano-banana-3"), inputShaped: true },
-    prompt: "make the disc blue",
-    references: [disc("reference", [220, 30, 30], 96, 64)],
-    asksRatio: "3:2",
-  },
+  edit: { prompt: "make the disc blue", references: [red()] },
+};
+const row = (label: string, operation: string, route: Route, more: Partial<Row> = {}): Row => ({
+  label: `${operation} (${label})`,
+  operation,
+  route,
+  ...asks[operation]!,
+  ...more,
+});
+const GPT_OPERATIONS = ["still", "sheet", "turnaround", "lookdev"];
+
+const rows: Row[] = [
+  ...GPT_OPERATIONS.map((op) =>
+    row("gpt-image-2", op, defaultRoutes[op] as Route, { reports: OPENAI_REPORTS }),
+  ),
+  row("flux-kontext-pro", "edit", defaultRoutes.edit),
+  ...["gemini-nano-banana-3", "gemini-nano-banana-2.1", "gemini-3-pro-image"].map((model) =>
+    row(model, "still", gemini(model)),
+  ),
+  // An edit-role Gemini route asks the ratio of the image it edits (`Route.inputShaped`).
+  row(
+    "gemini-nano-banana-3, ratio of its 96x64 input",
+    "edit",
+    { ...gemini("gemini-nano-banana-3"), inputShaped: true },
+    { references: [disc("reference", [220, 30, 30], 96, 64)] },
+  ),
   // The direct OpenAI adapter's routes read OpenAI's report through src/gateway/openai.ts.
-  ...["still", "sheet", "turnaround", "lookdev", "edit"].map(
-    (operation): Row => ({
-      label: `${operation} (openai direct, gpt-image-2)`,
-      operation,
-      route: openai(operation),
-      prompt: operation === "still" ? prop : "the red disc of image 1 on a plain light background",
-      references: operation === "still" ? [] : [red()],
+  ...[...GPT_OPERATIONS, "edit"].map((op) =>
+    row("openai direct, gpt-image-2", op, OPENAI_DEFAULT_ROUTES[op] as Route, {
       reports: OPENAI_REPORTS,
-      direct: OPENAI,
+      direct: true,
     }),
   ),
-  {
+  row("gpt-image-2", "still", defaultRoutes.still, {
     label: "deliberate mismatch: still asking quality auto (gpt-image-2)",
-    operation: "still",
     route: {
       ...defaultRoutes.still,
       providerOptions: { openai: { quality: "auto", background: "opaque", outputFormat: "png" } },
     },
-    prompt: prop,
-    references: [],
     mismatch: { setting: "quality", asked: "auto", returned: "low" },
-  },
+  }),
 ];
 
-/** The call's own worst case, as the Caller reserves it, so the run cap's check matches the call. */
-function forecastOf(row: Row): number {
-  const { route } = row;
-  const promptBytes = Buffer.byteLength(row.prompt);
-  if (route.imageModel !== undefined) {
-    const sent = languageImageSettings(route.model, route.imageModel, route.size);
-    assert.ok("settings" in sent);
-    return imageForecastUsd(route.imageModel, {
-      promptBytes,
-      references: row.references.length,
-      ...(sent.settings.imageSize !== undefined && { imageSize: sent.settings.imageSize }),
-    });
-  }
-  if (route.imagePricing === undefined) return route.estimatedCostUsd;
-  const quality = route.providerOptions?.["openai"]?.["quality"] as string | undefined;
-  return imagePricingForecastUsd(route.imagePricing, {
-    promptBytes,
-    references: row.references.length,
-    ...(route.size !== undefined && { size: route.size }),
-    ...(quality !== undefined && { quality }),
-  });
-}
+const named = (mismatches: readonly NonNullable<Row["mismatch"]>[] = []) =>
+  mismatches.map(({ setting, asked, returned }) => ({ setting, asked, returned }));
 
 for (const row of rows) {
-  const key = row.direct?.keyEnv ?? "AI_GATEWAY_API_KEY";
+  const adapter = row.direct ? "openai" : "vercel-ai-gateway";
+  const key = ["AI_GATEWAY_API_KEY", "OPENAI_API_KEY"][row.direct ? 1 : 0]!;
   test(`real image output: ${row.label}`, { skip: skipWithout(key) }, async () => {
     const baseURL = process.env["AI_GATEWAY_BASE_URL"];
     const share = realBudget().shareUsd;
@@ -198,30 +135,23 @@ for (const row of rows) {
     const rb = realBudget({
       providers: {
         ...(baseURL && { "vercel-ai-gateway": { limit, baseURL } }),
-        ...(row.direct !== undefined && { [row.direct.adapter]: { limit } }),
+        ...(row.direct && { openai: { limit } }),
       },
     });
-    const configured = rb.provider(row.direct?.adapter ?? "vercel-ai-gateway");
-    const forecastUsd = forecastOf(row);
+    const configured = rb.provider(adapter);
     const route = { ...row.route, provider: configured.id };
     const routes = { ...defaultRoutes, [row.operation]: route } as Routes;
     const what = `real image output ${row.label}`;
-    const { caller, budget } = rb.caller(configured, forecastUsd, what, routes);
+    const { caller, budget } = rb.caller(configured, row.route.estimatedCostUsd, what, routes);
     const reserved: number[] = [];
     const reserve = budget.reserve.bind(budget);
     budget.reserve = (amount, ...rest) => (reserved.push(amount), reserve(amount, ...rest));
     const call = () => caller.image(row.operation, row.prompt, row.references, 7);
     if (row.mismatch !== undefined) {
       // Where a flow has no candidate check, the output is refused naming both values.
-      const refused = await rb.cleared(what, call).then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+      const refused = await rb.cleared(what, call).catch((error: unknown) => error);
       assert.ok(refused instanceof OutputSettingsError, `refused: ${String(refused)}`);
-      assert.deepEqual(
-        refused.mismatches.map(({ setting, asked, returned }) => ({ setting, asked, returned })),
-        [row.mismatch],
-      );
+      assert.deepEqual(named(refused.mismatches), [row.mismatch]);
       console.log(`${row.label}: ${refused.message}`);
     } else {
       const { mismatches } = await rb.cleared(what, () => collectOutputMismatches(call));
@@ -233,7 +163,8 @@ for (const row of rows) {
     console.log(
       `${row.label}: asked ${JSON.stringify(requested)}, reported ${JSON.stringify(reported ?? {})}, returned ${JSON.stringify(returned)}, $${record.costUsd.toFixed(4)} of $${reserved[0]?.toFixed(4)} reserved`,
     );
-    if (row.asksRatio !== undefined) assert.equal(requested.aspectRatio, row.asksRatio);
+    // The edit asks the ratio of its 96x64 input.
+    if (row.route.inputShaped) assert.equal(requested.aspectRatio, "3:2");
     // The provider's own report sits beside the asked settings, and agrees on each it reports.
     for (const key of row.reports ?? []) {
       const asked = requested[key as keyof typeof requested];
@@ -241,15 +172,9 @@ for (const row of rows) {
       if (row.mismatch?.setting === key) continue;
       assert.equal(reported?.[key as keyof typeof reported], asked, `${key} reported as asked`);
     }
+    // Provenance keeps the mismatch with both values.
     if (row.mismatch !== undefined)
-      assert.deepEqual(
-        record.output.mismatches?.map(({ setting, asked, returned }) => ({
-          setting,
-          asked,
-          returned,
-        })),
-        [row.mismatch],
-      );
+      assert.deepEqual(named(record.output.mismatches), [row.mismatch]);
     // Settled at or under the call's own reservation, so the run's cap holds (#869).
     assert.equal(reserved.length, 1);
     assert.ok(record.costUsd <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);

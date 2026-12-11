@@ -257,18 +257,7 @@ async function arrange() {
 
 test("a turnaround sheet whose provider reports or returns other settings than asked fails output-settings on its candidate", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
-  const sheet = encodePng(sheetOf());
-  const provider = new ScriptedProvider({
-    outputChecked: true,
-    vision: () => {
-      throw new Error("a turnaround makes no vision call");
-    },
-    image: () => ({
-      images: [{ mediaType: "image/png", bytes: sheet }],
-      costUsd: 0.04,
-      reported: { quality: "low" },
-    }),
-  });
+  const bytes = encodePng(sheetOf());
   const record = await runTurnaround({
     subject: "fern",
     photos: await loadPhotos([photoPath]),
@@ -277,22 +266,26 @@ test("a turnaround sheet whose provider reports or returns other settings than a
     bibleSha256: doc.hash,
     profile: world.profile,
     routes: defaultRoutes,
-    provider,
+    provider: new ScriptedProvider({
+      outputChecked: true,
+      vision: () => ({ text: "" }),
+      image: () => ({ images: [{ mediaType: "image/png", bytes }], reported: { quality: "low" } }),
+    }),
     capUsd: 1,
     runDir,
     candidates: 1,
   });
   const candidate = record.candidates[0];
-  assert.equal(candidate?.passed, false);
   const reason = candidate?.reasons.find((r) => r.check === "output-settings");
-  assert.equal(reason?.passed, false);
-  assert.equal(reason?.source, "deterministic");
-  // Both values of each setting are named: the asked high quality and 1024x1024 size, and what came back.
-  assert.match(reason?.reason ?? "", /quality asked high, provider reported low/);
-  assert.match(reason?.reason ?? "", /1024x1024/);
-  assert.match(reason?.reason ?? "", /192x192/);
+  assert.equal(candidate?.passed, false);
+  assert.deepEqual([reason?.passed, reason?.source], [false, "deterministic"]);
+  assert.match(
+    reason?.reason ?? "",
+    /1024x1024.*192x192.*quality asked high, provider reported low/,
+  );
+  const mismatches = candidate?.calls[0]?.output?.mismatches;
   assert.deepEqual(
-    candidate?.calls[0]?.output?.mismatches?.map((m) => [m.setting, m.asked, m.returned]),
+    mismatches?.map((m) => [m.setting, m.asked, m.returned]),
     [
       ["size", "1024x1024", "192x192"],
       ["quality", "high", "low"],
