@@ -39,6 +39,7 @@ import { MASK_LABEL, imageForecastUsd, languageImageSettings, sendsMask } from "
 import {
   compareOutput,
   imagePricingForecastUsd,
+  nativeAlphaRoute,
   raiseOutputMismatches,
   requestedOutput,
   returnedImage,
@@ -666,11 +667,27 @@ export class Caller {
       layout?: PromptLayout;
       /** A full-frame still (#954): the route's `background` options ask `opaque` for this call. */
       opaque?: boolean;
+      /**
+       * A cut-out still (#1013): on a route with `nativeAlpha` whose model draws a transparent
+       * background, ask for one (`nativeAlphaRoute`); any other route asks as it always did. An
+       * opaque answer is no mismatch: stage removes the background itself.
+       */
+      transparent?: boolean;
     } = {},
   ): Promise<ImageInput> {
     const { mask } = options;
-    const route =
-      options.opaque === true ? opaqueRoute(this.route(operation)) : this.route(operation);
+    const own = this.route(operation);
+    const native =
+      options.transparent === true && options.opaque !== true ? nativeAlphaRoute(own) : undefined;
+    const route = options.opaque === true ? opaqueRoute(own) : (native ?? own);
+    // The provider options the request sends on the route the call is served on.
+    const sentOptions = (r: Route) =>
+      (options.opaque === true
+        ? opaqueRoute(r)
+        : native !== undefined
+          ? (nativeAlphaRoute(r) ?? r)
+          : r
+      ).providerOptions;
     /** The call's own first reference: the image an edit changes, before any style reference. */
     const edited = references[0];
     const layout =
@@ -800,10 +817,7 @@ export class Caller {
         ...(mask !== undefined && { mask: { mediaType: mask.mediaType, bytes: mask.bytes } }),
         ...(r.size !== undefined && { size: r.size }),
         ...(sendSeed !== undefined && { seed: sendSeed }),
-        ...(r.providerOptions !== undefined && {
-          providerOptions:
-            options.opaque === true ? opaqueRoute(r).providerOptions : r.providerOptions,
-        }),
+        ...(sentOptions(r) !== undefined && { providerOptions: sentOptions(r) }),
         ...(output !== undefined && { output: output.sent }),
         ...(languageImage !== undefined && { languageImage }),
         ...(parts !== undefined && { parts }),
@@ -817,10 +831,14 @@ export class Caller {
       (r) => {
         const made = r.images[0];
         const returned = made === undefined ? undefined : returnedImage(made);
-        const mismatches =
+        const mismatches = (
           returned === undefined || !compared
             ? []
-            : compareOutput(requested, r.reported, returned, route.imageModel);
+            : compareOutput(requested, r.reported, returned, route.imageModel)
+        ).filter(
+          // A transparent background asked natively and an opaque image returned: stage mattes it.
+          (m) => native === undefined || m.setting !== "background" || m.source !== "image",
+        );
         return {
           requested,
           ...(r.reported !== undefined && { reported: r.reported }),

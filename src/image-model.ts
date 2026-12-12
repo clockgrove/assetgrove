@@ -28,6 +28,12 @@ export interface ImageModel {
    * past `maxOutputTokens` (#869, #1000). Absent, the forecast prices `maxOutputTokens`.
    */
   forecastOutputTokens?: number;
+  /**
+   * The model draws a transparent background, an RGBA PNG, when its `responseFormat` image entry
+   * asks `background: "transparent"` (#1013's probe, `bench/nb3-transparency/`). Only a model on
+   * the Interactions API (`INTERACTIONS_IMAGE_MODELS`) takes that entry.
+   */
+  transparentBackground?: true;
 }
 
 /** The settings a language-served image call sends, recorded in its provenance. */

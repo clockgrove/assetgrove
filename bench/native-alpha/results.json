@@ -1,0 +1,3306 @@
+{
+  "objective": "#1013",
+  "model": "google/gemini-nano-banana-3",
+  "route": "the `still` default (1:1, 1K), through the product's Caller on the gateway",
+  "date": "2026-12-12",
+  "subjects": 20,
+  "repeats": 2,
+  "frame": {
+    "width": 96,
+    "height": 96
+  },
+  "artHeight": 48,
+  "prompt": "Pixel art game sprite of <subject>. Draw a single still image of the subject.\nOne whole subject, uncropped and centred, on a plain background.\nDetailed pixel art on a fine grid: the subject itself measures about 96 art pixels from its top to its bottom, whatever its width (a wide subject is wider than 96 art pixels, never shorter), and fills most of the image's height.\nEvery art pixel is one crisp square block of image pixels, all the same size; no smoothing, blur or anti-aliasing.\nNo text, no shadow on the ground.",
+  "armSettings": {
+    "native": "`nativeAlpha` on: a transparent background asked; stage keeps the alpha, and mattes an opaque answer",
+    "matting": "the route as shipped before #1013: no background asked, opaque image, stage's matte"
+  },
+  "checks": {
+    "cutout": "stage's `cutout` decision (judgeCutout) on the model's image and the delivered frame",
+    "holes": "the `holes` decision (checkHoles), its before-and-after view: the model's image at the matte's resolution and the matte"
+  },
+  "judge": "perplexity/pplx-decider-v1.2",
+  "benchUsd": 14,
+  "arms": [
+    {
+      "arm": "native",
+      "candidates": 40,
+      "nativeAlpha": 40,
+      "matting": 0,
+      "undelivered": 0,
+      "cutoutFailures": 0,
+      "holesFailures": 2,
+      "failures": 2,
+      "failureRate": 0.05,
+      "cutoutFailureRate": 0,
+      "holesFailureRate": 0.05,
+      "passes": 38,
+      "imageUsd": 1.683584,
+      "judgeUsd": 0.00156,
+      "totalUsd": 1.685144,
+      "costPerPassUsd": 0.044346
+    },
+    {
+      "arm": "matting",
+      "candidates": 40,
+      "nativeAlpha": 0,
+      "matting": 40,
+      "undelivered": 0,
+      "cutoutFailures": 1,
+      "holesFailures": 4,
+      "failures": 4,
+      "failureRate": 0.1,
+      "cutoutFailureRate": 0.025,
+      "holesFailureRate": 0.1,
+      "passes": 36,
+      "imageUsd": 1.765349,
+      "judgeUsd": 0.001598,
+      "totalUsd": 1.766947,
+      "costPerPassUsd": 0.049082
+    }
+  ],
+  "decision": "native alpha fails less: it becomes the default",
+  "nativeDefault": true,
+  "candidates": [
+    {
+      "id": "native-1-round-clay-pot",
+      "arm": "native",
+      "subject": "a round clay pot",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MRTZX4EHTMN3TVVJZYTS2M",
+        "costUsd": 0.044583,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 12829
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 47,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.032010780419343694,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-round-clay-pot",
+      "arm": "native",
+      "subject": "a round clay pot",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MRVBPMWW1DJWZ9GQHSFJ0C",
+        "costUsd": 0.040788,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22733
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 54,
+        "height": 54
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.11,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.024876186077482713,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-wooden-barrel",
+      "arm": "native",
+      "subject": "a wooden barrel",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MRVNCXAX37PTRDCY88D295",
+        "costUsd": 0.041679,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 33021
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 35,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.09,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.0341002372424312,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-wooden-barrel",
+      "arm": "native",
+      "subject": "a wooden barrel",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MRVZE182ZER9GAT31T845C",
+        "costUsd": 0.039189,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 42165
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 33,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.021258957605022978,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-red-mushroom",
+      "arm": "native",
+      "subject": "a red mushroom",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MRWP98QK25RDEF76ZV5TSV",
+        "costUsd": 0.0413415,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 23606
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 39,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.06,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.014573687188381606,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-red-mushroom",
+      "arm": "native",
+      "subject": "a red mushroom",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MRY632RGAQS5JZQT5N4F8Y",
+        "costUsd": 0.040119,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 44610
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 42,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.08,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.01495000662122509,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-small-green-shrub",
+      "arm": "native",
+      "subject": "a small green shrub",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MRXF8X3RHF505P1295YZ9Y",
+        "costUsd": 0.0401955,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22695
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 49,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.16,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.07607812790613479,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001136
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-small-green-shrub",
+      "arm": "native",
+      "subject": "a small green shrub",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MRXS9989VJ6A4PTHMNK02C",
+        "costUsd": 0.0419205,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 35806
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 45,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.19,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.19)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.0832090940393699,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001136
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-stone-lantern",
+      "arm": "native",
+      "subject": "a stone lantern",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MRYWABE7BN53RGPDN0M0ZW",
+        "costUsd": 0.0451215,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 24303
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 23,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.1,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": true,
+        "probability": 0.6873029706260677,
+        "detail": "part of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": true
+    },
+    {
+      "id": "native-2-stone-lantern",
+      "arm": "native",
+      "subject": "a stone lantern",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MRZND4CA2HNCXG3370BPA1",
+        "costUsd": 0.043329,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 24092
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 24,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.13,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": true,
+        "probability": 0.5863466043601597,
+        "detail": "part of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": true
+    },
+    {
+      "id": "native-1-treasure-chest",
+      "arm": "native",
+      "subject": "a treasure chest",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS0ASXW82WTEE54CAB7MDQ",
+        "costUsd": 0.0419415,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 45136
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 62,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.12,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.034074442060162545,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-treasure-chest",
+      "arm": "native",
+      "subject": "a treasure chest",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS00A29DA6Z5KP6RMA6KQD",
+        "costUsd": 0.0396615,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 34850
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 54,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.15,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.01929342848022022,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-blue-potion-bottle",
+      "arm": "native",
+      "subject": "a blue potion bottle",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS13802Q2JQHBVRVH9P2T2",
+        "costUsd": 0.038898,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 21673
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 26,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.16,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.022744577765849015,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-blue-potion-bottle",
+      "arm": "native",
+      "subject": "a blue potion bottle",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS1SFA74X2SF2WM7SXGFF4",
+        "costUsd": 0.0401355,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 23395
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 28,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.16,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02806006351677345,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-wooden-signpost",
+      "arm": "native",
+      "subject": "a wooden signpost",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS23Y12GHCRD3FFBG177GZ",
+        "costUsd": 0.0448455,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 37204
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 30,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.27,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.27)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.0458954558765567,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-wooden-signpost",
+      "arm": "native",
+      "subject": "a wooden signpost",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS2HDMMW41ABAH6X2NN1FE",
+        "costUsd": 0.0433155,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 47692
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 33,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.17,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02032809863212432,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-yellow-chick",
+      "arm": "native",
+      "subject": "a yellow chick",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS3ARSGB2Z8KCYTBTW47N2",
+        "costUsd": 0.038109,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 20536
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 35,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.09,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.020599375223168515,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-yellow-chick",
+      "arm": "native",
+      "subject": "a yellow chick",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS4JY6AC2954JR6S1DYNQY",
+        "costUsd": 0.038499,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 41091
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 37,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.03364820400821378,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-grey-cat-sitting",
+      "arm": "native",
+      "subject": "a grey cat sitting",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS405W8C14D3CGBV83FACW",
+        "costUsd": 0.0406905,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22876
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 35,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.28,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.28)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.40338001401026247,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-grey-cat-sitting",
+      "arm": "native",
+      "subject": "a grey cat sitting",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS4A1VCK60SRYTVPSSG7Y2",
+        "costUsd": 0.037893,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 31968
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 34,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.17,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.28401210954228795,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-garden-gnome-hat-on-a-post",
+      "arm": "native",
+      "subject": "a garden gnome hat on a post",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS598QS92ZHTMVKSN0FFX7",
+        "costUsd": 0.04761,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 29518
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 18,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.1,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+        "costUsd": 0.00002684
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.03507344763842947,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000114
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-garden-gnome-hat-on-a-post",
+      "arm": "native",
+      "subject": "a garden gnome hat on a post",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS75FWNSHPCVJ38VN6V5ZC",
+        "costUsd": 0.04458,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 59723
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 24,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.15,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+        "costUsd": 0.00002684
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.05823329032127386,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000114
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-leafy-tree",
+      "arm": "native",
+      "subject": "a leafy tree",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS6H4Y0TFEYMQX7WX9WGCS",
+        "costUsd": 0.0424665,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 33306
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 44,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.25,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.25)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.12033656537930383,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-leafy-tree",
+      "arm": "native",
+      "subject": "a leafy tree",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS6VDASRWVZJ7B3TA9NSN8",
+        "costUsd": 0.039639,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 43630
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 41,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.2,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.11745310827859008,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-brass-key",
+      "arm": "native",
+      "subject": "a brass key",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS82M6PPRZ8DD7DA14ME6S",
+        "costUsd": 0.040029,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 23204
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 17,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.25,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.25)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.03137906712455058,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-brass-key",
+      "arm": "native",
+      "subject": "a brass key",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS8TA5RKTTSMJD6CDK6BBD",
+        "costUsd": 0.041139,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22831
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 19,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.21,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.21)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02717278589610891,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-loaf-of-bread",
+      "arm": "native",
+      "subject": "a loaf of bread",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MS94H70HKNPVJW39PVRKWT",
+        "costUsd": 0.042963,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 33783
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 68,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.11,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.023791477322385752,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-loaf-of-bread",
+      "arm": "native",
+      "subject": "a loaf of bread",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MS9F870195D1B4F4RY4WYP",
+        "costUsd": 0.039783,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 44116
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 65,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.06,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.021728605421184703,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-watering-can",
+      "arm": "native",
+      "subject": "a watering can",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSA6YZE9TTQGMY8EZBJS92",
+        "costUsd": 0.0428265,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 27501
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 62,
+        "height": 52
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.040663962395763004,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-watering-can",
+      "arm": "native",
+      "subject": "a watering can",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSBCKP8VK7CW0YZ5C7JXER",
+        "costUsd": 0.0377865,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 30685
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 61,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.14,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.028868099533401175,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-campfire",
+      "arm": "native",
+      "subject": "a campfire",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSB3A478TP55KE3SK94NWE",
+        "costUsd": 0.0398325,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22357
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 42,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.13,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.03641641735082565,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-campfire",
+      "arm": "native",
+      "subject": "a campfire",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSBPPS6J6CFVPA3NP73K1Y",
+        "costUsd": 0.0599175,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 60778
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 38,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.23,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.23)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.1352618612250024,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-snail",
+      "arm": "native",
+      "subject": "a snail",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSCZKX4YEJRTWQJ90SBKEY",
+        "costUsd": 0.04233,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 24502
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 83,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.24,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.24)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.023535640036200466,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-snail",
+      "arm": "native",
+      "subject": "a snail",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSDRZZTEBM33NDG6KHA2V5",
+        "costUsd": 0.03894,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22313
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 72,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.11,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02818371529996943,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-apple",
+      "arm": "native",
+      "subject": "an apple",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSEM5TWZMK4DX03GRY8FKV",
+        "costUsd": 0.04179,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 51948
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 39,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.11,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.11)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.020276636426392936,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000113
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-apple",
+      "arm": "native",
+      "subject": "an apple",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSE2824VVWGA87EAPR5SPS",
+        "costUsd": 0.0439125,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 38415
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 39,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.09,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02048431580919814,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000113
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-wooden-chair",
+      "arm": "native",
+      "subject": "a wooden chair",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSFCJGMJFJ9ZZJ8ZCANWWR",
+        "costUsd": 0.0435465,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 22935
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 32,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.13,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.024155952561450134,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-wooden-chair",
+      "arm": "native",
+      "subject": "a wooden chair",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSG49Q0QF0RCXBKRK01CG2",
+        "costUsd": 0.0396015,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 21790
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 30,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.08,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.015109191743593448,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-1-lit-candle",
+      "arm": "native",
+      "subject": "a lit candle",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSGS87BYDSWTCVZJ9QF9SJ",
+        "costUsd": 0.048234,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 52251
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 25,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.14,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.14)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.01978227396783352,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "native-2-lit-candle",
+      "arm": "native",
+      "subject": "a lit candle",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSGDA572AQPCEY3PSN021N",
+        "costUsd": 0.0444015,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        },
+        "ms": 34001
+      },
+      "alphaPath": "native-alpha",
+      "matteBackground": null,
+      "artSize": {
+        "width": 23,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.17,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02863274271625479,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-round-clay-pot",
+      "arm": "matting",
+      "subject": "a round clay pot",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSHRMTA6HB7H91FCRYE9NS",
+        "costUsd": 0.041208,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 22898
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d8d8d8",
+      "artSize": {
+        "width": 42,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.04,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.04)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.022053418616065017,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-round-clay-pot",
+      "arm": "matting",
+      "subject": "a round clay pot",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSJG5BDS7TECV4WFNAZAZT",
+        "costUsd": 0.0477255,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 28066
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d3d7d8",
+      "artSize": {
+        "width": 49,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.02056820000228886,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-wooden-barrel",
+      "arm": "matting",
+      "subject": "a wooden barrel",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSJZB8K0RZRRS230WET4NS",
+        "costUsd": 0.041019,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 37766
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d0d5d8",
+      "artSize": {
+        "width": 34,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.012123064658893236,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-wooden-barrel",
+      "arm": "matting",
+      "subject": "a wooden barrel",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSK8TV1BV5Q6APN0H8DXDC",
+        "costUsd": 0.039114,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 46367
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d4d9dc",
+      "artSize": {
+        "width": 36,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.010669389307323003,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-red-mushroom",
+      "arm": "matting",
+      "subject": "a red mushroom",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSKZ4EZPTSD0K9XSY7090H",
+        "costUsd": 0.044094,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 23839
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e5e9ef",
+      "artSize": {
+        "width": 38,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": true,
+        "probability": 0.5903050903416717,
+        "detail": "part of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": true
+    },
+    {
+      "id": "matting-2-red-mushroom",
+      "arm": "matting",
+      "subject": "a red mushroom",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSN5VMCR3MJQK7YH2K5MJ0",
+        "costUsd": 0.0437115,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 38209
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e1e5e7",
+      "artSize": {
+        "width": 44,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.017036084082024203,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-small-green-shrub",
+      "arm": "matting",
+      "subject": "a small green shrub",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSMQ1A2M4DCGS0CHKEYPGC",
+        "costUsd": 0.0459555,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 27266
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e2e6e4",
+      "artSize": {
+        "width": 54,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.1,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.06830270714027252,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001136
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-small-green-shrub",
+      "arm": "matting",
+      "subject": "a small green shrub",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSNGJ814M8ANXQXDFY02RA",
+        "costUsd": 0.041583,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 47011
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e3e9eb",
+      "artSize": {
+        "width": 58,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.08,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.08)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.03581470661016961,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001136
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-stone-lantern",
+      "arm": "matting",
+      "subject": "a stone lantern",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSP6M3HM6Y54GHDGNYX2W2",
+        "costUsd": 0.053214,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 34231
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#dde0e3",
+      "artSize": {
+        "width": 23,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.21,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.21)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.014706169336745076,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-stone-lantern",
+      "arm": "matting",
+      "subject": "a stone lantern",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSQ72C0N9J0FZXA6QXKSMG",
+        "costUsd": 0.0426315,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 20341
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d7d7d6",
+      "artSize": {
+        "width": 22,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.26,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.26)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.07443315014009597,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-treasure-chest",
+      "arm": "matting",
+      "subject": "a treasure chest",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSQX41FGP2DZMYFAXS4E7S",
+        "costUsd": 0.0412665,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 43688
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d9dfe7",
+      "artSize": {
+        "width": 58,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.09,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.019557910703196218,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-treasure-chest",
+      "arm": "matting",
+      "subject": "a treasure chest",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSR7SW7AYVG22EF9WDBRCN",
+        "costUsd": 0.044289,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 55673
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#c2c9cf",
+      "artSize": {
+        "width": 55,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.06,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.023543750715656547,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-blue-potion-bottle",
+      "arm": "matting",
+      "subject": "a blue potion bottle",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSSBP2QB06NXBPEYM9GQ9D",
+        "costUsd": 0.0452205,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 35088
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#1a1a1f",
+      "artSize": {
+        "width": 28,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.09,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.018355507641998194,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-blue-potion-bottle",
+      "arm": "matting",
+      "subject": "a blue potion bottle",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSTG11RCA5R00FWTSWDN81",
+        "costUsd": 0.042813,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 34400
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#13161d",
+      "artSize": {
+        "width": 27,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.15,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.2005397902585243,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-wooden-signpost",
+      "arm": "matting",
+      "subject": "a wooden signpost",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSTSPQ9SQBRK9NXKT3RA01",
+        "costUsd": 0.0437055,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 44245
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d4d8dc",
+      "artSize": {
+        "width": 29,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.12,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.01059055067561323,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-wooden-signpost",
+      "arm": "matting",
+      "subject": "a wooden signpost",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSV3A6H5C7SK5T6EYEPS5P",
+        "costUsd": 0.0459855,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 55678
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d7dbde",
+      "artSize": {
+        "width": 29,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.13,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.13)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.025032327764054924,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-yellow-chick",
+      "arm": "matting",
+      "subject": "a yellow chick",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSW7X2QKD0PVM7TKHGQAFT",
+        "costUsd": 0.0450165,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 38398
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#eef1f4",
+      "artSize": {
+        "width": 34,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.021461952242549754,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-yellow-chick",
+      "arm": "matting",
+      "subject": "a yellow chick",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSX2QAQQAREQ0GH7Y470G8",
+        "costUsd": 0.041019,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 23355
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e5ebef",
+      "artSize": {
+        "width": 36,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.04,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.04)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.036503525607382514,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-grey-cat-sitting",
+      "arm": "matting",
+      "subject": "a grey cat sitting",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSXPDF65TR8FK02AGZR87K",
+        "costUsd": 0.0391305,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 40850
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#efefea",
+      "artSize": {
+        "width": 33,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.2,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.20)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.23794908621033847,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-grey-cat-sitting",
+      "arm": "matting",
+      "subject": "a grey cat sitting",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSXDH8X2Y1XT0XBFQ7PNR9",
+        "costUsd": 0.0409155,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 32402
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e5e9eb",
+      "artSize": {
+        "width": 32,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.18,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.18)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.0902851459729483,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-garden-gnome-hat-on-a-post",
+      "arm": "matting",
+      "subject": "a garden gnome hat on a post",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSYCE08CRNHNS630VGWFNS",
+        "costUsd": 0.05187,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 31086
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#dce1e7",
+      "artSize": {
+        "width": 23,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.17,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)",
+        "costUsd": 0.00002684
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.025675287206327977,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000114
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-garden-gnome-hat-on-a-post",
+      "arm": "matting",
+      "subject": "a garden gnome hat on a post",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSZMRM9CV068R00F1AB73Z",
+        "costUsd": 0.0446775,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 32502
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e3e7ea",
+      "artSize": {
+        "width": 20,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.45,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.45)",
+        "costUsd": 0.00002684
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.022456131774509235,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001588
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-leafy-tree",
+      "arm": "matting",
+      "subject": "a leafy tree",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MSZBGTE3MC7MTT0T8AM0MY",
+        "costUsd": 0.0421515,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 21669
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#eaeaea",
+      "artSize": {
+        "width": 44,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.1,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+        "costUsd": 0.0000268
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.46693128698385095,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-leafy-tree",
+      "arm": "matting",
+      "subject": "a leafy tree",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MSZZ8705HWWV71QMEGTMYF",
+        "costUsd": 0.0416115,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 43003
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e3e7e9",
+      "artSize": {
+        "width": 43,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.15,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.15)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.057023738470127,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001582
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-brass-key",
+      "arm": "matting",
+      "subject": "a brass key",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT0QASPBV9Q7QH0BRZAGTW",
+        "costUsd": 0.0401115,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 20760
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#22262a",
+      "artSize": {
+        "width": 17,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.32,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.32)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": true,
+        "probability": 0.9487107860476955,
+        "detail": "part of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": true
+    },
+    {
+      "id": "matting-2-brass-key",
+      "arm": "matting",
+      "subject": "a brass key",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT0ZFJN1HRKBMQ14ST95S7",
+        "costUsd": 0.039714,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 28646
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#1a1d24",
+      "artSize": {
+        "width": 19,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.17,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.17)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.4052793160405608,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-loaf-of-bread",
+      "arm": "matting",
+      "subject": "a loaf of bread",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT17NKX66VE7AN288A8BF2",
+        "costUsd": 0.0502905,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 45753
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#efeee9",
+      "artSize": {
+        "width": 52,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.07554688416610757,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-loaf-of-bread",
+      "arm": "matting",
+      "subject": "a loaf of bread",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT263BNX4EXFWJRVCSBWAQ",
+        "costUsd": 0.045348,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 24222
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e5e5e7",
+      "artSize": {
+        "width": 68,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.03,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.03)",
+        "costUsd": 0.00002682
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.027769991757796778,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001134
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-watering-can",
+      "arm": "matting",
+      "subject": "a watering can",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT2YZCC69J4NC999Y3J4JF",
+        "costUsd": 0.0488265,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 28991
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#dee1d9",
+      "artSize": {
+        "width": 57,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.12,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.12)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.027520008982136097,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-watering-can",
+      "arm": "matting",
+      "subject": "a watering can",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT3F0WVD3WFX7W43JM6JS2",
+        "costUsd": 0.0463215,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 41454
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e0e4e7",
+      "artSize": {
+        "width": 55,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.1,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.10)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.031037276927929354,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-campfire",
+      "arm": "matting",
+      "subject": "a campfire",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT3V687HHEVNV23PVXB675",
+        "costUsd": 0.0480225,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 55665
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#141417",
+      "artSize": {
+        "width": 39,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.21,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.21)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.05448329112806273,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-campfire",
+      "arm": "matting",
+      "subject": "a campfire",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT4Q2E2D110YEP546RK4F4",
+        "costUsd": 0.0453825,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 23845
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#1b1e25",
+      "artSize": {
+        "width": 43,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.16,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.16)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": true,
+        "probability": 0.761317610768128,
+        "detail": "part of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": true
+    },
+    {
+      "id": "matting-1-snail",
+      "arm": "matting",
+      "subject": "a snail",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT5G8PR3M7TGEF64TJN2SE",
+        "costUsd": 0.04383,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 24620
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#ebebeb",
+      "artSize": {
+        "width": 80,
+        "height": 56
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.06,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.05067447999339043,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-snail",
+      "arm": "matting",
+      "subject": "a snail",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT5W2WHQTCNS67AA3RP0TC",
+        "costUsd": 0.0489,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 41224
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#daddde",
+      "artSize": {
+        "width": 74,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.09,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.09)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.3886928031515505,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-apple",
+      "arm": "matting",
+      "subject": "an apple",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT6CAPYKK782BEYV555H9Z",
+        "costUsd": 0.04092,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 50545
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#e5e9ec",
+      "artSize": {
+        "width": 41,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.07,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.07)",
+        "costUsd": 0.00002674
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.01599934724549511,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000113
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-apple",
+      "arm": "matting",
+      "subject": "an apple",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT7329XM8C2YK6M144C0HW",
+        "costUsd": 0.0449025,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 26048
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#f0f0f0",
+      "artSize": {
+        "width": 41,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.06,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.06)",
+        "costUsd": 0.00002674
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.035716106517145525,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000113
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-wooden-chair",
+      "arm": "matting",
+      "subject": "a wooden chair",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT87EVQJGSHMZ008Q5R768",
+        "costUsd": 0.0439065,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 32671
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#d5d9dc",
+      "artSize": {
+        "width": 30,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.22957805463704994,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-wooden-chair",
+      "arm": "matting",
+      "subject": "a wooden chair",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT7XMMA29XQ3XQ4TXYN7Y1",
+        "costUsd": 0.040134,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 22477
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#dcdcdb",
+      "artSize": {
+        "width": 30,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.05,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.05)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.011704686445928562,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.0000158
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-1-lit-candle",
+      "arm": "matting",
+      "subject": "a lit candle",
+      "repeat": 1,
+      "made": {
+        "requestId": "gen_01M9MT8HDDMZJXKJSVS17TD7P8",
+        "costUsd": 0.047664,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 45075
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#17171b",
+      "artSize": {
+        "width": 21,
+        "height": 48
+      },
+      "cutout": {
+        "failed": false,
+        "probability": 0.25,
+        "detail": "background removal kept the whole subject and removed the background (probability of a fault 0.25)",
+        "costUsd": 0.00002678
+      },
+      "holes": {
+        "failed": false,
+        "probability": 0.2437791922706466,
+        "detail": "nothing of the subject is missing after background removal",
+        "costUsd": 0.00001132
+      },
+      "failed": false
+    },
+    {
+      "id": "matting-2-lit-candle",
+      "arm": "matting",
+      "subject": "a lit candle",
+      "repeat": 2,
+      "made": {
+        "requestId": "gen_01M9MT9B4TG0R1PZ3EJT32ZF2B",
+        "costUsd": 0.0411465,
+        "asked": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        },
+        "ms": 21600
+      },
+      "alphaPath": "matting",
+      "matteBackground": "#181723",
+      "artSize": {
+        "width": 17,
+        "height": 48
+      },
+      "cutout": {
+        "failed": true,
+        "probability": 0.59,
+        "detail": "background removal cut part of the subject away or left background attached (probability 0.59)",
+        "costUsd": 0.00002676
+      },
+      "holes": {
+        "failed": true,
+        "probability": 0.6669879778292217,
+        "detail": "part of the subject is missing after background removal",
+        "costUsd": 0.0000134
+      },
+      "failed": true
+    }
+  ]
+}

@@ -14,6 +14,7 @@ import type { Raster } from "../image/raster.ts";
 import { edgeHaloReasons } from "../animation/halo.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { thresholdsFor } from "../animation/templates.ts";
+import { checkHoles } from "../animation/holes.ts";
 import {
   fringeFrames,
   overContrast,
@@ -26,7 +27,7 @@ import {
 } from "../postprocess.ts";
 import type { PixelGridOutcome } from "../postprocess.ts";
 import { parseSummary } from "../library/summary.ts";
-import { type Caller, concurrentCalls } from "../calls.ts";
+import { type Caller, collectCalls, concurrentCalls } from "../calls.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
 import {
   buildVisionPrompt,
@@ -68,14 +69,51 @@ import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
+import { nativeAlphaRoute } from "../image-output.ts";
 import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
-import type { AssetSpec, Box, LoadedReference, Point, Reason, TargetProfile } from "../types.ts";
+import type {
+  AssetSpec,
+  Box,
+  CallRecord,
+  LoadedReference,
+  Point,
+  Reason,
+  TargetProfile,
+} from "../types.ts";
 import type { GeneratedCandidate, Generator, GeneratorContext, PlannedCall } from "./generator.ts";
-import { CUTOUT_CHECK, declarationOf, IMAGE_QA_CHECKS } from "../qa/stability.ts";
+import {
+  ANIMATION_VISION_CHECKS,
+  CUTOUT_CHECK,
+  declarationOf,
+  IMAGE_QA_CHECKS,
+} from "../qa/stability.ts";
 
-/** The checks an image kind's reasons name: image QA's and the cut-out's (src/qa/stability.ts). */
-const IMAGE_KIND_CHECKS = [...IMAGE_QA_CHECKS, CUTOUT_CHECK].map(declarationOf);
+/**
+ * The record of which way a candidate's background went (#1013): `native-alpha`, the model's own
+ * transparency kept, or `matting`, stage's background removal. Always passes; it filters nothing.
+ */
+export const ALPHA_PATH_CHECK = "alpha-path";
+
+/** How a candidate's background was removed (#1013), in its provenance and its `alpha-path` reason. */
+export type AlphaPath = "native-alpha" | "matting";
+
+/** Animation QA's `holes` check, which also judges a cut-out still (#1013). */
+const HOLES_CHECK = ANIMATION_VISION_CHECKS.find((c) => c.id === "holes")!;
+
+/**
+ * The checks an image kind's reasons name: image QA's and the cut-out's (src/qa/stability.ts), and
+ * the record of the alpha path.
+ */
+const IMAGE_KIND_CHECKS = [
+  ...[...IMAGE_QA_CHECKS, CUTOUT_CHECK, HOLES_CHECK].map(declarationOf),
+  {
+    name: ALPHA_PATH_CHECK,
+    mode: "exact" as const,
+    version: "1",
+    source: "deterministic" as const,
+  },
+];
 
 /**
  * The still's landmark check (#916, src/composition.ts): declared so its reasons are judged as a
@@ -193,6 +231,31 @@ function usedPalette(strip: Raster, palette: readonly string[]): string[] {
     .map((rgb) => toHex(rgb));
 }
 
+/**
+ * The `holes` check on a cut-out (#1013), as animation QA runs it (`checkHoles`, its decision
+ * unchanged, at the profile's `holeMinShare` and `holeCutoff`): each frame's before-and-after view,
+ * the frame the matte read beside the matte, both at the matte's resolution.
+ */
+export async function judgeHoles(
+  call: Caller,
+  subject: string,
+  unmatted: readonly Raster[],
+  matted: readonly Raster[],
+  thresholds: { holeMinShare: number; holeCutoff: number },
+): Promise<Reason[]> {
+  const { reasons } = await checkHoles({
+    frames: [...matted],
+    family: "still",
+    subject,
+    threshold: 128,
+    minShare: thresholds.holeMinShare,
+    cutoff: thresholds.holeCutoff,
+    call,
+    sources: matted.map((after, i) => ({ before: unmatted[i] as Raster, after })),
+  });
+  return reasons.map(({ check, passed, reason, source }) => ({ check, passed, reason, source }));
+}
+
 /** What fitting a candidate's frames into their grid made ({@link fitFrames}). */
 interface Fitted {
   strip: Raster;
@@ -203,6 +266,10 @@ interface Fitted {
   steps: TransformStep[];
   /** Per frame, the matte's background colour, or null for a frame already cut out. */
   backgrounds: Array<string | null>;
+  /** Per frame, the matte (or the kept alpha) before the fit: the `holes` check's "after" view. */
+  matted: Raster[];
+  /** Per frame, the frame the matte read, at its resolution: the `holes` check's "before" view. */
+  unmatted: Raster[];
   /** The frames the edge-halo check reads, under a style. */
   fringe?: Raster[];
   /** Under pixel rendering, what the `pixel-grid` and `pixel-fit` checks read. */
@@ -246,6 +313,8 @@ function fitFrames(
       style,
       steps: [styled.gridStep, styled.fitStep, styled.step].filter((s) => s !== undefined),
       backgrounds: styled.backgrounds,
+      matted: styled.matted,
+      unmatted: styled.unmatted,
       fringe: fringeFrames(styled, style, grid.frame),
       ...(styled.grid && { grid: styled.grid }),
       palette: [],
@@ -257,8 +326,8 @@ function fitFrames(
     anchor,
     palette: biblePalette,
   });
-  const { strip, bounds, palette, backgrounds } = processed;
-  return { strip, bounds, steps: [], backgrounds, palette };
+  const { strip, bounds, palette, backgrounds, matted, unmatted } = processed;
+  return { strip, bounds, steps: [], backgrounds, matted, unmatted, palette };
 }
 
 /** Whether fitting a still under `profile` maps it onto the bible's palette, so needs one. */
@@ -330,11 +399,23 @@ async function finish(
   delivered?: (
     strip: Raster,
   ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
+  /**
+   * Whether the candidate came from a route that asks its model for transparency (#1013): its
+   * alpha path is recorded and the `holes` check judges each frame's matte. Any other candidate is
+   * made, judged and recorded as before.
+   */
+  nativeAlpha = false,
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
   const fitted = fitFrames(frames, grid, anchor, ctx.profile, bible.palette);
   const { strip, bounds, style, steps, backgrounds, fringe } = fitted;
+  // Native alpha when every frame kept the model's own transparency; matting when any was matted.
+  const alphaPath: AlphaPath | undefined = !nativeAlpha
+    ? undefined
+    : backgrounds.every((b) => b === null)
+      ? "native-alpha"
+      : "matting";
   let palette: string[];
   let deterministic: Reason[];
   if (style) {
@@ -360,9 +441,26 @@ async function finish(
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
-  const recorded = { ...parameters, matteBackgrounds: backgrounds };
+  const recorded = {
+    ...parameters,
+    matteBackgrounds: backgrounds,
+    ...(alphaPath !== undefined && { alphaPath }),
+  };
   deterministic = [
     ...deterministic,
+    ...(alphaPath === undefined
+      ? []
+      : [
+          {
+            check: ALPHA_PATH_CHECK,
+            passed: true,
+            reason:
+              alphaPath === "native-alpha"
+                ? "native alpha: the model's own transparency was kept, and no background was removed"
+                : `matting: stage removed the background (${backgrounds.map((b) => b ?? "own alpha").join(", ")})`,
+            source: "deterministic" as const,
+          },
+        ]),
     ...edgeHaloReasons(
       fringe ?? splitStrip(strip, grid.frame),
       thresholdsFor(ctx.profile),
@@ -391,6 +489,7 @@ async function finish(
     referenceRoles: refs.map((r) => r.role),
   });
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
+  let holed: Reason[] = [];
   let verdict!: string;
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
@@ -402,6 +501,16 @@ async function finish(
     },
     async () => {
       cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
+    },
+    async () => {
+      if (nativeAlpha)
+        holed = await judgeHoles(
+          ctx.call,
+          subject,
+          fitted.unmatted,
+          fitted.matted,
+          thresholdsFor(ctx.profile),
+        );
     },
     async () => {
       verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
@@ -424,7 +533,7 @@ async function finish(
         palette,
       },
     },
-    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout], checked.reasons),
+    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout, ...holed], checked.reasons),
     prompt,
     parameters: {
       ...recorded,
@@ -629,6 +738,7 @@ export const stillGenerator: Generator = {
   operations: {
     still: "image",
     [CUTOUT_OPERATION]: "decisions",
+    holes: "decisions",
     [LANDMARK_OPERATION]: "decisions",
     vision: "vision",
   },
@@ -645,6 +755,10 @@ export const stillGenerator: Generator = {
       ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
       // A full-frame still has no background removal, so no cut-out to judge (#954).
       ...(full ? [] : [plannedCall(routes, CUTOUT_OPERATION)]),
+      // A route that asks its model for transparency has its cut-out judged by `holes` too (#1013).
+      ...(!full && routes.still !== undefined && nativeAlphaRoute(routes.still) !== undefined
+        ? [plannedCall(routes, "holes")]
+        : []),
       ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
       plannedCall(routes, "vision"),
     ];
@@ -660,10 +774,16 @@ export const stillGenerator: Generator = {
     };
     const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
-    const { image, prompt } = await ctx.call.imageSent("still", flat, refs, ctx.seed, {
-      layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
-      ...(whole !== undefined && { opaque: true }),
-    });
+    // A cut-out still asks a route that draws transparency for it (#1013); a full frame is opaque.
+    const transparent = whole === undefined;
+    // Each still call's record, journaled or new: what the kept image's request asked.
+    const stills: CallRecord[] = [];
+    const { image, prompt } = await collectCalls(stills, () =>
+      ctx.call.imageSent("still", flat, refs, ctx.seed, {
+        layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
+        ...(whole !== undefined ? { opaque: true } : { transparent }),
+      }),
+    );
     let raster = asRaster(image, "still");
     // A full-frame still with no frame size keeps the model's own (#954).
     if (grid.unsized === true)
@@ -680,7 +800,9 @@ export const stillGenerator: Generator = {
       const again = refinePrompt(subjectOf(ctx.spec), art, times);
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
-        await ctx.call.image("still", again, [coarse], ctx.seed + round + 1),
+        await collectCalls(stills, () =>
+          ctx.call.image("still", again, [coarse], ctx.seed + round + 1, { transparent }),
+        ),
         "still",
       );
       refined.push({ art: { width: art.width, height: art.height }, prompt: again });
@@ -702,14 +824,19 @@ export const stillGenerator: Generator = {
           };
     if (whole !== undefined)
       return finishFullFrame(ctx, grid, raster, qaRefs, prompt, whole, located);
+    // Whether the request of the image kept (the last image call, a redraw or the first) asked a
+    // transparent background, as its record says: a journaled answer records what it asked then.
+    const used = stills.findLast((r) => r.output?.requested !== undefined);
+    const nativeAlphaAsked = used?.output?.requested?.background === "transparent";
     return finish(
       ctx,
       grid,
       [raster],
       qaRefs,
       prompt,
-      { ...(refined.length > 0 && { refined }) },
+      { ...(refined.length > 0 && { refined }), ...(nativeAlphaAsked && { nativeAlphaAsked }) },
       located,
+      nativeAlphaRoute(ctx.call.route("still")) !== undefined,
     );
   },
 };

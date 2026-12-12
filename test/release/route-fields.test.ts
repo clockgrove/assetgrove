@@ -106,8 +106,10 @@ test("every settable field of a core route is accepted in a settings route and k
     model: "openai/gpt-image-2",
     size: "512x512",
     styleReferences: 2,
+    nativeAlpha: true,
   });
   assert.equal(still.size, "512x512");
+  assert.equal(still.nativeAlpha, true, "the override's nativeAlpha is kept");
   assert.equal(still.styleReferences, 2, "the override's styleReferences is kept");
   const edit = resolve("edit", {
     provider: "gateway",
@@ -123,6 +125,7 @@ test("every settable field of a core route is accepted in a settings route and k
     "forward",
     "library",
     "rigTypes",
+    "nativeAlpha",
   ]);
 });
 

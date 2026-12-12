@@ -154,6 +154,14 @@ export interface Script {
     requestId?: string;
   };
   /**
+   * Answers whether part of a subject is missing or holed after background removal (the `holes`
+   * Boolean decision). A script without it answers those from `decide`, and one with neither
+   * fails the call as before; its calls do not count toward `decide`'s index.
+   */
+  holes?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
+    requestId?: string;
+  };
+  /**
    * Answers what an ambiguous blob on a sheet is (the `sheet-blob` choice decision: figure, part,
    * label or speck). A script without it answers label, the area rule's drop; its calls do not
    * count toward `decide`'s index.
@@ -302,6 +310,7 @@ export class ScriptedProvider implements GenerationProvider {
   private templateCount = 0;
   private turnaroundSubjectCount = 0;
   private cutoutCount = 0;
+  private holesCount = 0;
   private sheetBlobCount = 0;
   private verdictCount = 0;
   private clampCount = 0;
@@ -437,6 +446,10 @@ export class ScriptedProvider implements GenerationProvider {
         ? this.script.cutout(request)
         : { answer: { type: "boolean" as const, probability: 0 }, costUsd: 0 };
       return { requestId: `scripted-cutout-${index}`, ...answer };
+    }
+    if (request.operation === "holes" && this.script.holes) {
+      const index = this.holesCount++;
+      return { requestId: `scripted-holes-${index}`, ...this.script.holes(request) };
     }
     if (request.operation === TURNAROUND_SUBJECT_OPERATION) {
       const index = this.turnaroundSubjectCount++;
