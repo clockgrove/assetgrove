@@ -4,10 +4,26 @@ Ask: a walk cycle strip of one game character facing the asked direction, frames
 
 Judge: perplexity/pplx-decider-v1.2
 
-| arm     | model and settings                                                                      | candidates | passes  | output-settings | frames | animation-qa | edge-halo | cut-out | facing | leg-motion | passing-pose | reported quality | h2h w/l/t | total cost | cost per pass | mean s per call |
-| ------- | --------------------------------------------------------------------------------------- | ---------- | ------- | --------------- | ------ | ------------ | --------- | ------- | ------ | ---------- | ------------ | ---------------- | --------- | ---------- | ------------- | --------------- |
-| nb3     | google/gemini-nano-banana-3 one transparent row of 6 frames, 8:1 (its widest ratio), 2K | 24         | 5 (21%) | 24              | 24     | 19           | 24        | 24      | 19     | 22         | 10           | none ×24         | 24/0/0    | $2.145     | $0.429        | 64.3            |
-| default | openai/gpt-image-2 the `sheet` route as shipped (1536x1024, 3 x 2 grid, opaque)         | 24         | 4 (17%) | 24              | 22     | 21           | 22        | 22      | 21     | 19         | 5            | high ×24         | 0/24/0    | $4.402     | $1.100        | 71.0            |
+| arm     | model and settings                                                                      | candidates | passes  | output-settings | frames | animation-qa | edge-halo | cut-out | facing | leg-motion | passing-pose | reported quality | forced-pick h2h w/l/t | margin h2h w/l/t | ties within margin / orders disagree | total cost | cost per pass | mean s per call |
+| ------- | --------------------------------------------------------------------------------------- | ---------- | ------- | --------------- | ------ | ------------ | --------- | ------- | ------ | ---------- | ------------ | ---------------- | --------------------- | ---------------- | ------------------------------------ | ---------- | ------------- | --------------- |
+| nb3     | google/gemini-nano-banana-3 one transparent row of 6 frames, 8:1 (its widest ratio), 2K | 24         | 5 (21%) | 24              | 24     | 19           | 24        | 24      | 19     | 22         | 10           | none ×24         | 24/0/0                | 1/0/23           | 23 / 0                               | $2.145     | $0.429        | 64.3            |
+| default | openai/gpt-image-2 the `sheet` route as shipped (1536x1024, 3 x 2 grid, opaque)         | 24         | 4 (17%) | 24              | 22     | 21           | 22        | 22      | 21     | 19         | 5            | high ×24         | 0/24/0                | 0/1/23           | 23 / 0                               | $4.402     | $1.100        | 71.0            |
+
+Margin (#987):
+
+The judge places each pair on a 7-level scale in each order, from much closer (3 steps) through clearly (2) and slightly (1) to about the same (0). Pairs of two candidates of the same arm and settings measure the noise: the margin is the smallest step they reach in at most 5% of comparisons (one per order).
+
+32 same-arm pairs of two candidates, 64 comparisons:
+
+| step | same-arm comparisons reaching it | same-arm pairs with both orders reaching it |
+| ---- | -------------------------------- | ------------------------------------------- |
+| 1    | 0.0%                             | 0.0%                                        |
+| 2    | 0.0%                             | 0.0%                                        |
+| 3    | 0.0%                             | 0.0%                                        |
+
+Margin: 1 step.
+
+A pair is a win only when both orders favour the same arm by at least the margin; otherwise a tie, within the margin or with the orders disagreeing (one order favours each arm and one reaches the margin).
 
 Checks:
 
@@ -20,6 +36,7 @@ Checks:
 - leg-motion: not a walk when the legs barely change: the largest change of the legs' silhouette (bottom 25% of the figure) between any two frames must be at least 0.25 (the bar)
 - passing-pose: not a walk when no frame reaches a passing pose: a Boolean decision on perplexity/pplx-decider-v1.2 that some frame has the feet together, passing at 0.5
 - reported quality: the quality the provider reported it made each candidate at (#915); `none`: the provider reports no quality (Gemini models); `not recorded`: no output record
+- forced-pick h2h: each order a forced pick, a win when both orders agree (the committed head-to-head); margin h2h: the graded head-to-head under the margin (#987)
 
 Candidates:
 

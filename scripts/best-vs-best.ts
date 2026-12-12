@@ -3,13 +3,15 @@
  * settings it is sold on against each operation's default on its own best settings, scored by the
  * repository's checks and a two-order head-to-head on the decision judge (scripts/best-vs-best-lib.ts).
  *
- *   node scripts/best-vs-best.ts <test> [generate|check|h2h|all]
+ *   node scripts/best-vs-best.ts <test> [generate|check|h2h|all|margin|graded]
  *
  * Tests: `sprite` (transparent sprite), `walk` (walk strip), `poses` (same character, new poses),
  * `style` (style hold), `edit` (targeted edit, from `sprite`'s default stills), `text` (text in the
  * image). #918's after-runs: `walk-918` and `style-918`, Nano Banana 3 on the Gemini route's
  * request as it now ships, against #873's committed results. Their `requests` step records one
  * request as the gateway SDK posts it, without sending it, and checks it against what was meant. Each step resumes: a candidate already made, checked or judged is not paid for again.
+ * #987's `margin` and `graded` steps re-judge committed candidates on a graded scale, making no
+ * image: `margin` judges pairs of two candidates of one arm, `graded` every head-to-head pair.
  * Everything a test keeps is in `bench/best-vs-best/<test>/`: the candidates, `results.json` (each
  * call's model, settings, cost and time, each check's verdict, each head-to-head). The report
  * (`scripts/best-vs-best-report.ts`) writes the table, contact sheet and spot-check list from it.
@@ -74,6 +76,7 @@ import {
   type Candidate,
   derivedOutput,
   withAskedBackground,
+  gradedHeadToHead,
   headToHead,
   judge,
   JUDGE,
@@ -84,6 +87,7 @@ import {
   openBench,
   judgeView,
   type JudgeContext,
+  type Side,
   outputVerdict,
   over,
   pixelBible,
@@ -1804,7 +1808,8 @@ const walk918: Test = {
     title: "Walk strip, after #918",
     notes: [
       "#918's after-run of test 2 (`walk/`): the same 24 subjects, references, route (one transparent row of 6 frames, 8:1, 2K) and checks. The request is the Gemini route's labelled `sheetLayout` as #918 ships it (facing stated, the view to take from the turnaround, the facing restated last, frame-by-frame beats), with #873's row and background lines. #873 sent the flat prompt with plain labels.",
-      "No head-to-head: #918 measures facing and animation QA against #873's committed Nano Banana 3 strips.",
+      "#918 had no head-to-head: it measured facing and animation QA against #873's committed Nano Banana 3 strips.",
+      '#987 added a head-to-head, forced pick and graded: each Nano Banana 3 strip against the committed default strip of the same subject in `walk/` (#914\'s, `quality: "high"`), over magenta as in `walk/`.',
     ],
   }),
   arms: () => [{ ...walk.arms()[0]!, id: "nb3-918" }],
@@ -1818,19 +1823,35 @@ const walk918: Test = {
       }
     return jobs;
   },
-  pairs: () => [],
+  pairs: (results) => {
+    const out: Array<{ subject: string; a: Candidate; b: Candidate }> = [];
+    for (const a of results.candidates)
+      for (const b of committedDefaults.filter((d) => d.subject === a.subject))
+        out.push({ subject: a.subject, a, b });
+    return out;
+  },
 };
 
-/** #873's committed style candidates of the default arms, read from `style/`. */
-async function committedStyleDefaults(): Promise<Candidate[]> {
-  const before = JSON.parse(
-    await readFile(join(testDir("style"), "results.json"), "utf8"),
-  ) as Results;
+/**
+ * The committed candidates of `test`'s default arms, their files relative to an after-run's
+ * directory. #873's style defaults were replaced by #914's (`quality: "high"`), so a re-judge reads
+ * #914's.
+ */
+async function committedDefaultsOf(test: string): Promise<Candidate[]> {
+  const before = JSON.parse(await readFile(join(testDir(test), "results.json"), "utf8")) as Results;
   return before.candidates
     .filter((c) => c.arm !== "nb3")
-    .map((c) => ({ ...c, file: join("..", "style", c.file) }));
+    .map((c) => ({
+      ...c,
+      file: join("..", test, c.file),
+      ...(c.shown !== undefined && { shown: join("..", test, c.shown) }),
+    }));
 }
-let styleDefaults: Candidate[] = [];
+let committedDefaults: Candidate[] = [];
+
+/** #987's note on an after-run of `style/` re-judged on the graded scale. */
+const STYLE_918_REJUDGED =
+  "#987 re-judged the head-to-head on the graded scale. #873's low-quality default candidates it was first judged against were replaced in `style/` by #914's (`quality: \"high\"`), and their files are not kept, so the graded head-to-head and its margin are against #914's defaults; the forced-pick counts are #918's, as committed.";
 
 const style918: Test = {
   ...style,
@@ -1841,16 +1862,25 @@ const style918: Test = {
     notes: [
       "#918's after-run of test 4 (`style/`): the same subjects, the same 8 style anchors and held-out anchors (`style/anchors/`), route (1:1, 1K) and style score. The request is the labelled `stillLayout` as #918 ships it: the call's own references first, the style references nearest the subject text, and a closing line that the rendering comes from the style references.",
       "Head-to-head: each Nano Banana 3 candidate against #873's committed candidate of the same subject and index from each default arm (`style/default-*`, `style/default-8-*`), with the same held-out anchor shown first.",
+      STYLE_918_REJUDGED,
     ],
   }),
   arms: () => [{ ...style.arms()[0]!, id: "nb3-918" }],
-  pairs: (results) => {
-    const out: Array<{ subject: string; a: Candidate; b: Candidate }> = [];
-    for (const a of results.candidates)
-      for (const b of styleDefaults.filter((d) => d.subject === a.subject))
-        out.push({ subject: a.subject, a, b });
-    return out;
-  },
+  pairs: walk918.pairs!,
+};
+
+/** #918's first style after-run, kept as evidence: re-judged by #987, never made again. */
+const style918First: Test = {
+  ...style918,
+  results: () => ({
+    ...style918.results(),
+    test: "style-918-first",
+    title: "Style hold, #918 first attempt (reference order and closing line only)",
+    notes: [
+      "#918's first after-run, kept as evidence: the call's own references first, style references nearest the subject, a closing style line. Superseded by `style-918/`, which also restates the palette beside the subject.",
+      ...style918.results().notes,
+    ],
+  }),
 };
 
 /** One file part of a captured request: what reached the wire. */
@@ -2034,6 +2064,7 @@ const TESTS: Record<string, Test> = {
   text,
   "walk-918": walk918,
   "style-918": style918,
+  "style-918-first": style918First,
 };
 
 async function generate(bench: Bench, test: Test, results: Results): Promise<void> {
@@ -2202,6 +2233,44 @@ function defaultPairs(results: Results) {
   return out;
 }
 
+/** What the judge is shown for one pair of candidates: both sides, the ask, context and backdrop. */
+async function pairInputs(
+  test: Test,
+  results: Results,
+  subject: string,
+  a: Candidate,
+  b: Candidate,
+) {
+  for (const c of [a, b])
+    if (c.shown === undefined && test.show)
+      c.shown = await test.show(
+        c,
+        new Uint8Array(await readFile(join(testDir(results.test), c.file))),
+      );
+  const side = async (c: Candidate, id: string): Promise<Side> => ({
+    arm: id,
+    image: png(
+      judgeView(
+        new Uint8Array(await readFile(join(testDir(results.test), c.shown ?? c.file))),
+        test.backdrop,
+        test.scale,
+      ),
+      "candidate",
+      c.shown ?? c.file,
+    ),
+    metadata: metadataOf(c, test.art),
+  });
+  const context = test.context ? await test.context({ subject, a, b }) : undefined;
+  return {
+    side,
+    ask: test.askOf?.(subject) ?? results.ask,
+    options: {
+      ...(context && { context }),
+      ...(test.backdrop && { backdrop: test.backdrop }),
+    },
+  };
+}
+
 async function h2h(bench: Bench, test: Test, results: Results): Promise<void> {
   const pairs = (test.pairs ?? defaultPairs)(results).filter(
     ({ subject, a, b }) =>
@@ -2225,37 +2294,119 @@ async function h2h(bench: Bench, test: Test, results: Results): Promise<void> {
             costUsd: 0,
           });
         } else {
-          for (const c of [a, b])
-            if (c.shown === undefined && test.show)
-              c.shown = await test.show(
-                c,
-                new Uint8Array(await readFile(join(testDir(results.test), c.file))),
-              );
-          const load = async (c: Candidate) =>
-            png(
-              judgeView(
-                new Uint8Array(await readFile(join(testDir(results.test), c.shown ?? c.file))),
-                test.backdrop,
-                test.scale,
-              ),
-              "candidate",
-              c.shown ?? c.file,
-            );
+          const { side, ask, options } = await pairInputs(test, results, subject, a, b);
           const caller = bench.caller(routes, `${results.test} head-to-head ${subject}`);
-          const context = test.context ? await test.context({ subject, a, b }) : undefined;
           results.headToHead.push(
             await headToHead(
               caller,
               subject,
-              test.askOf?.(subject) ?? results.ask,
-              { arm: a.arm, image: await load(a), metadata: metadataOf(a, test.art) },
-              { arm: b.arm, image: await load(b), metadata: metadataOf(b, test.art) },
-              {
-                ...(context && { context }),
-                ...(test.backdrop && { backdrop: test.backdrop }),
-              },
+              ask,
+              await side(a, a.arm),
+              await side(b, b.arm),
+              options,
             ),
           );
+        }
+        await saveResults(results);
+      }),
+      JUDGE_CONCURRENCY,
+    ),
+  );
+}
+
+/**
+ * #987's same-arm pairs: in each arm of the test's head-to-heads, each candidate of a subject with
+ * the next (`x#1` with `x#2`, and so on), judged with the ask and context of the first. An arm with
+ * one candidate a subject has no pair (no image is made, and a candidate against itself shows only
+ * the judge's repeat noise): its test's margin is unmeasured, and the report borrows one (#987).
+ */
+function sameArmPairs(test: Test, results: Results) {
+  const byArm = new Map<string, Candidate[]>();
+  for (const { a, b } of (test.pairs ?? defaultPairs)(results))
+    for (const c of [a, b]) {
+      const list = byArm.get(c.arm) ?? [];
+      if (!c.error && !list.some((x) => x.file === c.file)) list.push(c);
+      byArm.set(c.arm, list);
+    }
+  const out: Array<{ arm: string; subject: string; a: Candidate; b: Candidate }> = [];
+  for (const [arm, list] of byArm) {
+    const groups = new Map<string, Candidate[]>();
+    for (const c of list) {
+      const base = c.subject.split("#")[0]!;
+      groups.set(base, [...(groups.get(base) ?? []), c]);
+    }
+    for (const group of groups.values()) {
+      group.sort(
+        (x, y) => Number(x.subject.split("#")[1] ?? 0) - Number(y.subject.split("#")[1] ?? 0),
+      );
+      for (let i = 0; i + 1 < group.length; i++)
+        out.push({ arm, subject: group[i]!.subject, a: group[i]!, b: group[i + 1]! });
+    }
+  }
+  return out;
+}
+
+/** #987's `margin` step: each same-arm pair judged graded in both orders. No image is made. */
+async function margin(bench: Bench, test: Test, results: Results): Promise<void> {
+  results.sameArm ??= [];
+  const done = results.sameArm;
+  const pairs = sameArmPairs(test, results).filter(
+    ({ a, b }) => !done.some((p) => p.files[0] === a.file && p.files[1] === b.file),
+  );
+  console.log(`${results.test}: ${pairs.length} same-arm pair(s) to judge`);
+  const routes = benchRoutes(undefined, []);
+  await bench.cleared(`best-vs-best ${results.test} same-arm margin`, () =>
+    pool(
+      pairs.map(({ arm, subject, a, b }) => async () => {
+        const { side, ask, options } = await pairInputs(test, results, subject, a, b);
+        const caller = bench.caller(routes, `${results.test} same-arm ${a.file} ${b.file}`);
+        const graded = await gradedHeadToHead(
+          caller,
+          await side(a, a.file),
+          await side(b, b.file),
+          ask,
+          options,
+        );
+        done.push({ arm, subject, files: [a.file, b.file], ...graded });
+        await saveResults(results);
+      }),
+      JUDGE_CONCURRENCY,
+    ),
+  );
+}
+
+/** #987's `graded` step: every head-to-head pair judged graded in both orders. No image is made. */
+async function graded(bench: Bench, test: Test, results: Results): Promise<void> {
+  results.graded ??= [];
+  const done = results.graded;
+  const pairs = (test.pairs ?? defaultPairs)(results).filter(
+    ({ subject, a, b }) =>
+      !done.some((h) => h.subject === subject && h.arms.includes(a.arm) && h.arms.includes(b.arm)),
+  );
+  console.log(`${results.test}: ${pairs.length} graded head-to-head(s) to judge`);
+  const routes = benchRoutes(undefined, []);
+  await bench.cleared(`best-vs-best ${results.test} graded head-to-head`, () =>
+    pool(
+      pairs.map(({ subject, a, b }) => async () => {
+        if (a.error || b.error) {
+          // No call: a candidate with no image loses, as in the forced pick.
+          done.push({
+            subject,
+            arms: [a.arm, b.arm],
+            noImage: [a, b].filter((c) => c.error).map((c) => c.arm),
+            costUsd: 0,
+          });
+        } else {
+          const { side, ask, options } = await pairInputs(test, results, subject, a, b);
+          const caller = bench.caller(routes, `${results.test} graded head-to-head ${subject}`);
+          const g = await gradedHeadToHead(
+            caller,
+            await side(a, a.arm),
+            await side(b, b.arm),
+            ask,
+            options,
+          );
+          done.push({ subject, arms: [a.arm, b.arm], ask, ...g });
         }
         await saveResults(results);
       }),
@@ -2268,10 +2419,10 @@ const [name, step = "all"] = process.argv.slice(2);
 const test = name === undefined ? undefined : TESTS[name];
 if (
   test === undefined ||
-  !["generate", "check", "qa", "h2h", "all", "requests", "rerun"].includes(step)
+  !["generate", "check", "qa", "h2h", "all", "requests", "rerun", "margin", "graded"].includes(step)
 ) {
   console.error(
-    `usage: node scripts/best-vs-best.ts <${Object.keys(TESTS).join("|")}> [generate|check|qa|h2h|all|requests|rerun]`,
+    `usage: node scripts/best-vs-best.ts <${Object.keys(TESTS).join("|")}> [generate|check|qa|h2h|all|requests|rerun|margin|graded]`,
   );
   process.exit(2);
 }
@@ -2289,7 +2440,8 @@ Object.assign(results, { title, ask, checks, judge: judgeModel, notes });
 styleResults = results;
 spriteResults = results;
 if (name!.startsWith("walk")) walkTest = name!;
-if (name === "style-918") styleDefaults = await committedStyleDefaults();
+if (name!.startsWith("style-918")) committedDefaults = await committedDefaultsOf("style");
+if (name === "walk-918") committedDefaults = await committedDefaultsOf("walk");
 if (step === "requests") {
   await recordRequest(bench, test, results);
   process.exit(0);
@@ -2300,5 +2452,7 @@ if (step === "check" || step === "all") await check(bench, test, results);
 if (step === "qa") await recheck(test, results);
 if (step === "rerun") await rerun(test, results);
 if (step === "h2h" || step === "all") await h2h(bench, test, results);
+if (step === "margin") await margin(bench, test, results);
+if (step === "graded") await graded(bench, test, results);
 await saveResults(results);
 console.log(`${name}: bench ledger spent $${bench.spentUsd().toFixed(4)} in all`);

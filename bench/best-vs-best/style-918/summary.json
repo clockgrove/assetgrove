@@ -1,0 +1,68 @@
+{
+  "test": "style-918",
+  "title": "Style hold, after #918",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 48,
+    "comparisons": 96,
+    "selfPairs": 0,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "measured": true,
+    "margin": 1
+  },
+  "appliedMargin": {
+    "margin": 1,
+    "from": "own"
+  },
+  "arms": [
+    {
+      "arm": "nb3-918",
+      "model": "google/gemini-nano-banana-3",
+      "settings": "1:1, 1K, 8 style anchors, labelled layout",
+      "candidates": 20,
+      "passes": 20,
+      "passRate": 1,
+      "checks": {
+        "output-settings": 0,
+        "style": 20
+      },
+      "reportedQuality": {
+        "not recorded": 20
+      },
+      "headToHead": {
+        "wins": 1,
+        "losses": 38,
+        "ties": 1
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 29,
+        "ties": 11,
+        "tieReasons": {
+          "withinMargin": 11,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
+      },
+      "totalCostUsd": 1.1980144500000003,
+      "costPerPassUsd": 0.05990072250000002,
+      "meanCallSeconds": 21.2254
+    }
+  ]
+}
