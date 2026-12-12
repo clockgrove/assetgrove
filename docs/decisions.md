@@ -1194,7 +1194,8 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 | 6 text (`still`)   | 20/20, $0.059 | 20/20, $0.211                        |
 
 - **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 with either anchor count); #987 re-judges it with a margin.
+- **#822 not re-measured.** Test 4 always had anchors; the with/without run (`scripts/style-references-bench.ts`) is due.
 - **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#image-routes-before-991)).
 - **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
-- **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), about 10 times the old forecast. Caps and forecast stay; #1000 bounds the reservation or raises the caps.
-- **Live.** `scripts/default-nb3-live.ts` made one call per operation through its caps and ledger; each passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
+- **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.
+- **Live.** One call per operation through caps and ledger (`scripts/default-nb3-live.ts`) passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
