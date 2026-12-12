@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approveProfile } from "../fixtures/env.ts";
+import { approveProfile, writeSettings } from "../fixtures/env.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
@@ -89,6 +89,7 @@ test("docs/prices.md lists the table renderPriceTable returns", () => {
 });
 
 test("a turnaround dry run forecasts the listed price of its default run", async () => {
+  writeSettings({ routes: {} });
   const w = await syntheticWorld();
   const dir = realpathSync(w.dir);
   gitTarget(dir);

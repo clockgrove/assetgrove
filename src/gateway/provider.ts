@@ -86,9 +86,17 @@ export interface ReportedImageSettings {
   quality?: string;
   background?: string;
   outputFormat?: string;
+  /** The thinking level the model ran at (#1020), where the provider reports it. */
+  thinkingLevel?: string;
 }
 
-const REPORTED_IMAGE_KEYS = ["size", "quality", "background", "outputFormat"] as const;
+const REPORTED_IMAGE_KEYS = [
+  "size",
+  "quality",
+  "background",
+  "outputFormat",
+  "thinkingLevel",
+] as const;
 
 /**
  * The settings in a result's provider metadata: the first entry of the first vendor's `images`

@@ -28,6 +28,7 @@ import {
   turnaroundLayout,
   turnaroundPrompt,
 } from "../../src/turnaround.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -84,7 +85,12 @@ test("a wide layout's larger sheet raises the turnaround sheet's planned cost bo
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
   assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
-  assert.equal(sheet.estimatedCostUsd, Math.round(square.estimatedCostUsd * 1.5 * 1e6) / 1e6);
+  // Nano Banana 3 (#1020): the worst case at the wide size's tier, 2K.
+  assert.equal(sheet.estimatedCostUsd, 0.147648);
+  // A route priced by area (gpt-image-2): its bound scaled by the larger size's pixel count.
+  const gpt = planTurnaround(oldRoutes, 1, wide)[0]!;
+  const gptSquare = oldRoutes["turnaround"]!.estimatedCostUsd;
+  assert.equal(gpt.estimatedCostUsd, Math.round(gptSquare * 1.5 * 1e6) / 1e6);
   const subject = plan.find((p) => p.operation === "turnaround-subject")!;
   assert.equal(subject.estimatedCostUsd, defaultRoutes["turnaround-subject"]?.estimatedCostUsd);
   // A square layout at the route's own size keeps the route's bound.
@@ -107,7 +113,7 @@ test("turnaround has its own route: a redrawing model by default, a settings rou
     },
   ];
   const routes = resolveRoutes({ roles: {}, routes: {} }, providers);
-  assert.equal(routes["turnaround"]?.model, "openai/gpt-image-2");
+  assert.equal(routes["turnaround"]?.model, "google/gemini-nano-banana-3");
   assert.equal(routes.edit.model, "google/gemini-nano-banana-3");
   const overridden = resolveRoutes(
     {
@@ -265,7 +271,7 @@ test("a turnaround sheet whose provider reports or returns other settings than a
     biblePath: doc.path,
     bibleSha256: doc.hash,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: new ScriptedProvider({
       outputChecked: true,
       vision: () => ({ text: "" }),

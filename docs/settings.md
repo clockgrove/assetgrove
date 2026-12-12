@@ -218,6 +218,15 @@ Gateway routes ([why](decisions.md#nano-banana-3-is-the-default-for-still-sheet-
 "edit":{"provider":"vercel-ai-gateway","model":"bfl/flux-kontext-pro"}}
 ```
 
+### Image routes before #1020
+
+`lookdev` and `turnaround` on gpt-image-2 at `high`, 1024x1024 ([why](decisions.md#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround-1020-2026-12-12)):
+
+```json
+"routes":{"lookdev":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
+"turnaround":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"}}
+```
+
 ## Caps and ledger
 
 Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass a cap is refused before it is made.

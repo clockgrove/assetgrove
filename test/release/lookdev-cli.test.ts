@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile } from "../fixtures/env.ts";
+import { approve, approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -280,6 +280,20 @@ test("look-dev forecasts its calls, refuses over the cap and needs a model3d pro
   const bare = await world({ model3d: false });
   const refused = await cli([...lookDevArgs(bare, none), "--dry-run"]);
   assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+});
+
+test("with no route settings, look-dev's dry run plans each restyle on Nano Banana 3 at low thinking, at #1000's reservation (#1020)", async () => {
+  writeSettings({ routes: {} });
+  const w = await world();
+  const r = await cli([...lookDevArgs(w, await unreadInputs(w)), "--dry-run"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const restyles = doc(r)["plan"].calls.filter((c: Doc) => c["operation"] === "lookdev");
+  assert.equal(restyles.length, 8);
+  for (const c of restyles)
+    assert.deepEqual(
+      [c["model"], c["thinkingLevel"], Math.round(c["estimatedCostUsd"] * 1e6) / 1e6],
+      ["google/gemini-nano-banana-3", "low", 0.114048],
+    );
 });
 
 test("look-dev refuses a spec missing a value the layout names, before any paid call", async () => {

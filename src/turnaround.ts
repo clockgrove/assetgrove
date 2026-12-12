@@ -15,7 +15,7 @@ import type { ArtBible, IdentityLock } from "./bible.ts";
 import { biblePalette, loadBible, serializeBible } from "./bible.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
-import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
+import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
@@ -25,8 +25,12 @@ import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/ra
 import type { Raster } from "./image/raster.ts";
 import type { ReferenceView } from "./model3d/views.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
-import { TURNAROUND_OPERATION, TURNAROUND_SUBJECT_OPERATION } from "./routes.ts";
-import type { Routes } from "./routes.ts";
+import {
+  imageCallEstimateUsd,
+  TURNAROUND_OPERATION,
+  TURNAROUND_SUBJECT_OPERATION,
+} from "./routes.ts";
+import type { Route, Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
 import { matteChecks, matteFigure } from "./sheet/matte.ts";
@@ -270,12 +274,18 @@ function pixels(size: string | undefined): number | undefined {
  * route's cost bound raised by the size's pixel count over the route's own size (never lowered),
  * so a 1536x1024 sheet is reserved and capped above a 1024x1024 one.
  */
-export function turnaroundRoute<R extends { estimatedCostUsd: number; size?: string }>(
+export function turnaroundRoute<R extends Route>(
   route: R,
   layout: Pick<TurnaroundLayout, "size"> | undefined,
 ): R {
   const size = layout?.size;
   if (size === undefined || size === route.size) return route;
+  // A language-served route is priced by its size tier (#1020): its worst case at the new size.
+  if (route.imageModel !== undefined) {
+    const sized = { ...route, size };
+    const worst = imageCallEstimateUsd(sized, route.imageModel.maxReferences);
+    return { ...sized, estimatedCostUsd: Math.max(route.estimatedCostUsd, worst) };
+  }
   const asked = pixels(size);
   const own = pixels(route.size);
   const scale = asked !== undefined && own !== undefined && asked > own ? asked / own : 1;
@@ -302,9 +312,15 @@ export function planTurnaround(
     const declared = routes[operation];
     if (!declared) throw new InputError(`no model route for operation "${operation}"`);
     const route = operation === TURNAROUND_OPERATION ? turnaroundRoute(declared, layout) : declared;
+    const thinkingLevel = thinkingLevelOf(route);
     const perCandidate = operation === TURNAROUND_OPERATION ? 1 : layoutViews(layout).length;
     for (let i = 0; i < candidates * perCandidate; i++)
-      calls.push({ operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd });
+      calls.push({
+        operation,
+        model: route.model,
+        estimatedCostUsd: route.estimatedCostUsd,
+        ...(thinkingLevel !== undefined && { thinkingLevel }),
+      });
   }
   return calls;
 }
