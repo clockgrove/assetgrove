@@ -44,7 +44,7 @@ import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/raster.ts";
 import { fullFrameOf } from "../full-frame.ts";
 import { alphaThreshold } from "../style.ts";
-import { compositeMasked } from "../image/masked-edit.ts";
+import { compositeMasked, sameShape } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
@@ -1139,8 +1139,9 @@ version is appended with answers naming the requests. The run that made the asse
               });
             }
             // A masked edit is delivered in place (#1014): only the masked pixels are the result's,
-            // every other pixel the version's own, after any fit to the frame.
-            if (mask !== undefined) {
+            // every other pixel the version's own, after any fit to the frame. A result of another
+            // shape is delivered as it came, so its checks (tiles:grid, frame-count) refuse it.
+            if (mask !== undefined && sameShape(original, decoded)) {
               decoded = compositeMasked(original, decoded, decodeImage(mask.bytes));
               image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
               // The staged bounds are the composite's own visible figure, not the fitted raster's

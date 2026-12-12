@@ -33,7 +33,7 @@ import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
 import { DEFAULT_THRESHOLDS } from "./templates.ts";
 import { regionFields } from "../image/region.ts";
-import { compositeMasked, spliceMasked } from "../image/masked-edit.ts";
+import { compositeMasked, sameShape, spliceMasked } from "../image/masked-edit.ts";
 
 export const DEFAULT_FIX_CAP_USD = 2;
 
@@ -437,7 +437,8 @@ export async function fixFrame(
 
   const steps: TransformStep[] = [];
   const edited = decodeImage(returned.bytes);
-  if (options.mask !== undefined && maskRef !== undefined) {
+  // A result of another shape than the frame takes the whole-frame path below, not a stretch.
+  if (options.mask !== undefined && maskRef !== undefined && sameShape(bad, edited)) {
     // The target's style is applied to the masked pixels only, as a whole-frame fix applies it
     // to the frame; every other pixel stays the frame's own.
     const composed = compositeMasked(bad, edited, options.mask);
