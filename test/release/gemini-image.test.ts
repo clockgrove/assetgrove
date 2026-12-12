@@ -13,9 +13,11 @@ import { Caller } from "../../src/calls.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { imageForecastUsd } from "../../src/image-model.ts";
+import { OutputSettingsError } from "../../src/image-output.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
-import { RouteUnavailableError, resolveRoute } from "../../src/routes.ts";
+import { defaultRoutes, RouteUnavailableError, resolveRoute } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 
 const providers = [{ id: "gw", adapter: gatewayAdapter }];
@@ -273,6 +275,69 @@ test("the gateway sends a labelled Gemini image request's parts in order, each i
         : Buffer.from((p["data"] as { data: string }).data, "base64")[2],
     );
     assert.deepEqual(shape, ["look", "style label", 1, "subject label", 2, "a gem"]);
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+});
+
+test("through the gateway, a reported thinking level other than the one asked fails output-settings on lookdev and turnaround (#1020)", async () => {
+  let level = "high";
+  const bytes = Buffer.from(encodePng(createRaster(1024, 1024))).toString("base64");
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          content: [{ type: "file", mediaType: "image/png", data: { type: "data", data: bytes } }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: { inputTokens: { total: 9 }, outputTokens: { total: 1309, reasoning: 189 } },
+          providerMetadata: {
+            gateway: { cost: "0.04", generationId: "gen_think" },
+            google: { images: [{ thinkingLevel: level }] },
+          },
+          warnings: [],
+        }),
+      );
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+  try {
+    // Unpaid, so the call needs no declared limit: the output check is what is exercised.
+    const provider = new VercelGateway({
+      apiKey: "test-key",
+      baseURL: `http://127.0.0.1:${port}/v4/ai`,
+      billing: {
+        adapter: "vercel-ai-gateway",
+        providerId: "vercel-ai-gateway",
+        paid: false,
+        settle: "reported",
+        reconcile: "lookup",
+      },
+    });
+    const routes: Routes = {
+      ...defaultRoutes,
+      lookdev: { ...defaultRoutes["lookdev"]!, provider: "gw" },
+      turnaround: { ...defaultRoutes["turnaround"]!, provider: "gw" },
+    };
+    for (const op of ["lookdev", "turnaround"]) {
+      const caller = new Caller({ provider, providerName: "gw", budget: new Budget(10), routes });
+      level = "high";
+      const refused = await caller.image(op, "a fern", []).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      assert.ok(refused instanceof OutputSettingsError, `${op}: ${String(refused)}`);
+      assert.deepEqual(
+        refused.mismatches.map((m) => [m.setting, m.asked, m.returned, m.source]),
+        [["thinkingLevel", "low", "high", "reported"]],
+        op,
+      );
+      level = "low";
+      await caller.image(op, "a fern", []);
+      assert.equal(caller.records.at(-1)?.output?.reported?.thinkingLevel, "low", op);
+    }
   } finally {
     await new Promise((done) => server.close(done));
   }

@@ -27,6 +27,7 @@ import type { ReferenceView } from "./model3d/views.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
 import {
   imageCallEstimateUsd,
+  tierForecast,
   TURNAROUND_OPERATION,
   TURNAROUND_SUBJECT_OPERATION,
 } from "./routes.ts";
@@ -199,11 +200,26 @@ function cellShape(layout: TurnaroundLayout, routeSize: string | undefined): str
 /**
  * The cells in pixels, from the layout's size or else the route's: each cell's size, where the
  * invisible borders between cells fall, and the box inside each cell a figure keeps to with
- * `CELL_MARGIN` clear on every side. None when no size is known.
+ * `CELL_MARGIN` clear on every side. None when no size is known. On a `tiered` route (#1020), whose
+ * model draws at its size tier rather than at the size's pixels, the same as shares of the sheet.
  */
-function cellGeometry(layout: TurnaroundLayout, routeSize: string | undefined): string | undefined {
+function cellGeometry(
+  layout: TurnaroundLayout,
+  routeSize: string | undefined,
+  tiered = false,
+): string | undefined {
   const match = /^(\d+)x(\d+)$/.exec(layout.size ?? routeSize ?? "");
   if (!match) return undefined;
+  if (tiered) {
+    const share = (count: number) =>
+      Array.from({ length: count - 1 }, (_, i) => `${Math.round(((i + 1) * 100) / count)}%`);
+    const lines = [
+      ...share(layout.columns).map((v) => `${v} of its width`),
+      ...share(layout.rows).map((v) => `${v} of its height`),
+    ].join(", ");
+    const inner = Math.round((1 - 2 * CELL_MARGIN) * 100);
+    return `Each cell is exactly 1/${layout.columns} of the sheet's width and 1/${layout.rows} of its height, the invisible borders between cells at ${lines}. Keep each figure inside the central ${inner}% of its own cell's width and height, never crossing a border.`;
+  }
   const width = Math.floor(Number(match[1]) / layout.columns);
   const height = Math.floor(Number(match[2]) / layout.rows);
   const borders = (count: number, step: number, axis: string) =>
@@ -227,7 +243,7 @@ export function turnaroundPrompt(
   candidate: number,
   count: number,
   photoCount: number,
-  options: { routeSize?: string } = {},
+  options: { routeSize?: string; tiered?: boolean } = {},
 ): string {
   const entry = bible.subjects?.[subject];
   const description = entry?.description;
@@ -236,7 +252,7 @@ export function turnaroundPrompt(
   const views = layoutViews(layout);
   const percent = Math.round(CELL_MARGIN * 100);
   const shape = cellShape(layout, options.routeSize);
-  const geometry = cellGeometry(layout, options.routeSize);
+  const geometry = cellGeometry(layout, options.routeSize, options.tiered);
   const grid =
     layout.columns === 1
       ? `${layout.rows} rows of equal cells in one column`
@@ -280,8 +296,8 @@ export function turnaroundRoute<R extends Route>(
 ): R {
   const size = layout?.size;
   if (size === undefined || size === route.size) return route;
-  // A language-served route is priced by its size tier (#1020): its worst case at the new size.
-  if (route.imageModel !== undefined) {
+  // Nano Banana 3 is priced by its size tier (#1020): its worst case at the new size.
+  if (route.imageModel !== undefined && tierForecast(route)) {
     const sized = { ...route, size };
     const worst = imageCallEstimateUsd(sized, route.imageModel.maxReferences);
     return { ...sized, estimatedCostUsd: Math.max(route.estimatedCostUsd, worst) };
@@ -617,6 +633,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         ...(runRoutes[TURNAROUND_OPERATION]?.size !== undefined && {
           routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
+        tiered: runRoutes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       });
       const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
       const candidate: TurnaroundCandidate = {

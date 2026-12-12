@@ -10,6 +10,7 @@ import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import {
   AUDIO_OPERATION,
   imageCallEstimateUsd,
+  tierForecast,
   LOOKDEV_OPERATION,
   LOOKDEV_REFERENCES,
   PRICES_LISTED_ON,
@@ -62,7 +63,7 @@ const PRICED = (adapter: ProviderAdapter) =>
 /**
  * The images an operation's plan forecasts each of its calls at, where that is fewer than the
  * route's maximum: a look-dev restyle sends its flat render and at most three references, on an
- * images-API route or a language-served one (#1020).
+ * images-API route or Nano Banana 3 (#1020).
  */
 const PLANNED_IMAGES: Readonly<Record<string, number>> = {
   [LOOKDEV_OPERATION]: 1 + LOOKDEV_REFERENCES,
@@ -108,7 +109,7 @@ export function routePrice(operation: string, provider: string, route: Route): R
     throw new Error(`no price date for the default route ${provider}:${operation}:${route.model}`);
   const pricing = route.imagePricing;
   const planned =
-    pricing === undefined && route.imageModel === undefined ? undefined : PLANNED_IMAGES[operation];
+    pricing === undefined && !tierForecast(route) ? undefined : PLANNED_IMAGES[operation];
   const references =
     pricing !== undefined
       ? Math.min(planned ?? 0, pricing.maxReferences)

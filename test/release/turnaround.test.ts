@@ -200,6 +200,16 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
   // The same cell sentence as every layout (#643): 7 of 9 passed live with it, 4 of 9 with the ratio.
   assert.match(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
   assert.doesNotMatch(requests[0]?.prompt ?? "", /2\.5:1/);
+  // Nano Banana 3 draws at its 2K tier, not at 1536 x 1024: the grid as shares of the sheet (#1020).
+  assert.match(
+    requests[0]?.prompt ?? "",
+    /borders between cells at 50% of its width, 50% of its height\. Keep each figure inside the central 80% of its own cell/,
+  );
+  assert.doesNotMatch(requests[0]?.prompt ?? "", /1536 x 1024|x = 768/);
+  // A route that draws the size's own pixels (gpt-image-2) keeps the exact coordinates.
+  const exact = turnaroundPrompt(styleBibleOf(doc), "bench", 1, 1, 1);
+  assert.match(exact, /The sheet is 1536 x 1024 px; each cell is exactly 768 x 512 px/);
+  assert.match(exact, /x = 768, y = 512 px/);
   assert.ok(record.candidates[0]?.passed, JSON.stringify(record.candidates[0]?.reasons));
   const picked = await pickTurnaround({ runDir, candidate: "c1" });
   assert.equal(picked.views.length, 4);

@@ -73,6 +73,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
         ...(routes[TURNAROUND_OPERATION]?.size !== undefined && {
           routeSize: routes[TURNAROUND_OPERATION]?.size,
         }),
+        tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       }),
     ],
     jobs,

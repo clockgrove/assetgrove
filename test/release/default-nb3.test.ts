@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { thinkingLevelOf } from "../../src/image-output.ts";
-import { defaultRoutes, resolveRoute } from "../../src/routes.ts";
+import { defaultRoutes, imageCallEstimateUsd, resolveRoute } from "../../src/routes.ts";
+import { turnaroundRoute } from "../../src/turnaround.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import {
@@ -196,4 +197,26 @@ test("with no settings, a default 4-candidate sprite-strip stage --dry-run fits 
     [NB3, 24, 0.130848],
   );
   assert.ok(dry["forecastUsd"] <= dry["capUsd"], `forecast ${dry["forecastUsd"]}`);
+});
+
+test("a Gemini 3 Pro Image route set for lookdev or turnaround keeps its own bound: only Nano Banana 3 is forecast per tier (#1020)", () => {
+  const gateway = "vercel-ai-gateway";
+  const pro = { provider: gateway, model: "google/gemini-3-pro-image", size: "1024x1024" };
+  const routes = { lookdev: pro, turnaround: pro };
+  const at = (op: string) =>
+    resolveRoute({ roles: {}, routes }, op, [{ id: gateway, adapter: gatewayAdapter }]);
+  const round = (usd: number) => Math.round(usd * 1e6) / 1e6;
+  const restyle = at("lookdev");
+  assert.equal(restyle.estimatedCostUsd, 0.231296);
+  // A restyle's 4 images: the route's bound, as before #1020.
+  assert.equal(imageCallEstimateUsd(restyle, 4), 0.231296);
+  // A wide sheet: the bound scaled by its pixels, as before #1020.
+  const wide = turnaroundRoute(at("turnaround"), { size: "1536x1024" });
+  assert.equal(round(wide.estimatedCostUsd), 0.346944);
+  // Nano Banana 3 at the same size and references: its own forecast.
+  assert.equal(round(imageCallEstimateUsd(defaultRoutes["lookdev"]!, 4)), 0.114048);
+  assert.equal(
+    round(turnaroundRoute(defaultRoutes["turnaround"]!, { size: "1536x1024" }).estimatedCostUsd),
+    0.147648,
+  );
 });

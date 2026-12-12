@@ -217,12 +217,20 @@ export interface Route {
 }
 
 /**
+ * Whether `route` is forecast per call at its own size tier and references (#1020): Nano Banana 3,
+ * `lookdev` and `turnaround`'s default. Any other language-served model keeps its route's bound.
+ */
+export function tierForecast(route: Pick<Route, "model" | "imageModel">): boolean {
+  return route.imageModel !== undefined && route.model === "google/gemini-nano-banana-3";
+}
+
+/**
  * The most one image call on `route` can cost when its flow sends at most `references` images
  * (#915): its `imagePricing` forecast at the plan's prompt allowance, its size and its quality;
- * the route's estimate on a route without token prices.
+ * on Nano Banana 3 its thinking forecast (`tierForecast`); else the route's estimate.
  */
 export function imageCallEstimateUsd(route: Route, references: number): number {
-  if (route.imageModel !== undefined) {
+  if (route.imageModel !== undefined && tierForecast(route)) {
     // A language-served route (#1000): its thinking forecast at its own size tier and references.
     const sent = languageImageSettings(
       route.model,
