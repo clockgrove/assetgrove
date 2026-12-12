@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
+import { lfsPullCommand } from "./library/lfs.ts";
 import { noteRead } from "./local-use.ts";
 import { COMPOSITION_FRAME_LINE, compositionInstruction, compositionLabel } from "./composition.ts";
 import type { LoadedComposition } from "./composition.ts";
@@ -110,6 +111,11 @@ export async function loadReference(
     bytes = new Uint8Array(await readFile(full));
   } catch (error) {
     throw new InputError(`cannot read the ${role} image ${full}`, { cause: error });
+  }
+  if (isLfsPointer(bytes)) {
+    throw new InputError(
+      `the ${role} image ${full} is a Git LFS pointer, not the image: fetch it with \`${lfsPullCommand(full)}\` and run again`,
+    );
   }
   const problem = referenceImageProblem(bytes);
   if (problem) throw new InputError(`the ${role} image ${full} ${problem}`);

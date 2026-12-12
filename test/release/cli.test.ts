@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { InputError } from "../../src/errors.ts";
+import { loadReference } from "../../src/request.ts";
 import { run } from "../../src/cli/main.ts";
 import { loadExtensions } from "../../src/extensions/registry.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -556,6 +558,20 @@ test("generate-sheet refuses Git LFS pointer references as invalid_input with no
   assert.match(d.error.message, /git lfs pull/);
   assert.equal(existsSync(provider.marker), false, "a provider call was made");
   assert.equal(existsSync(join(world.dir, "imports")), false);
+});
+
+test("a pointer reference names its file and the one command that fetches it", async () => {
+  const root = bareGitTarget(realpathSync(await mkdtemp(join(tmpdir(), "lfs-pull-"))));
+  await mkdir(join(root, "refs"));
+  const ref = join(root, "refs", "ref.png");
+  await writeFile(ref, LFS_POINTER);
+  await assert.rejects(
+    loadReference("refs/ref.png", "style", root),
+    (error: Error) =>
+      error instanceof InputError &&
+      error.message.includes(ref) &&
+      error.message.includes('`git lfs pull -I "refs/ref.png" -X ""`'),
+  );
 });
 
 test("stage refuses a reference that is not an image, naming the file, with no provider call", async () => {
