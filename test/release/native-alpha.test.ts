@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { ImageRequest } from "../../src/gateway/provider.ts";
+import type { DecisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
 import {
   ALPHA_PATH_CHECK,
   imageGenerators,
@@ -17,6 +17,7 @@ import {
   stillGenerator,
 } from "../../src/generators/image.ts";
 import type { Caller } from "../../src/calls.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { createRaster, decodePng } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
@@ -35,10 +36,7 @@ const SIZE = 1024;
 /** The background a scripted image request's Gemini `responseFormat` image entry asks, if any. */
 function askedBackground(request: ImageRequest): unknown {
   const formats = request.providerOptions?.["google"]?.["responseFormat"];
-  const image = Array.isArray(formats)
-    ? (formats as Array<Record<string, unknown>>).find((f) => f["type"] === "image")
-    : undefined;
-  return image?.["background"];
+  return Array.isArray(formats) ? formats.find((f) => f.type === "image")?.background : undefined;
 }
 
 /** The synthetic subject with its plain background made transparent, as a model draws it cut out. */
@@ -58,7 +56,7 @@ async function staged(
   approveProfile(profile, { targetDir: w.targetDir });
   // Each image is checked against what its call asked (#915).
   const provider = scriptedProvider({
-    drawFrame: (_frame, request) => draw(request),
+    drawFrame: (_f, q) => draw(q),
     cutout: () => 0.1,
     reported: {},
   });
@@ -91,18 +89,13 @@ function judgedEvery(s: Awaited<ReturnType<typeof staged>>, path: string): void 
 /** Whether a delivered image has a row inside its subject's rows with no opaque pixel. */
 function rowGap(r: Raster): boolean {
   const opaque = Array.from({ length: r.height }, (_, y) =>
-    Array.from({ length: r.width }, (_, x) => r.data[(y * r.width + x) * 4 + 3]!).some(
-      (a) => a >= 128,
-    ),
+    r.data.subarray(y * r.width * 4, (y + 1) * r.width * 4).some((a, i) => i % 4 === 3 && a >= 128),
   );
   const [first, last] = [opaque.indexOf(true), opaque.lastIndexOf(true)];
   return opaque.slice(first, last + 1).includes(false);
 }
 
-const nativeRoutes: Routes = {
-  ...defaultRoutes,
-  still: { ...defaultRoutes.still, nativeAlpha: true },
-};
+const nativeRoutes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: true } };
 
 test("on a route that draws transparency, stage asks for it, keeps the returned alpha and records native alpha; cutout and holes judge every candidate", async () => {
   const s = await staged(nativeRoutes, (r) =>
@@ -216,11 +209,9 @@ test("under pixel rendering, a still regridded onto non-square cells keeps its b
   // grid, the art's bottom row red across its whole width.
   const [art, rows, red] = [pixelSprite(24, 3), 22, [255, 0, 0, 255]];
   const image = createRaster(SIZE, SIZE);
+  const cell = (v: number, n: number) => Math.floor((v * n) / SIZE);
   for (let i = 0; i < SIZE * SIZE; i++) {
-    const [ax, ay] = [
-      Math.floor(((i % SIZE) * 24) / SIZE),
-      Math.floor((Math.floor(i / SIZE) * rows) / SIZE),
-    ];
+    const [ax, ay] = [cell(i % SIZE, 24), cell(Math.floor(i / SIZE), rows)];
     const at = (ay * 24 + ax) * 4;
     image.data.set(ay === rows - 1 ? red : art.data.subarray(at, at + 4), i * 4);
   }
@@ -242,4 +233,9 @@ test("under pixel rendering, a still regridded onto non-square cells keeps its b
   const last = (height - 1) * width * 4;
   for (let x = 0; x < width; x++)
     assert.deepEqual([...before!.data.subarray(last + x * 4, last + x * 4 + 4)], red, `x ${x}`);
+});
+
+test("a provider script with neither a holes nor a decide handler fails a holes decision, as before", async () => {
+  const request = { operation: "holes" } as DecisionRequest;
+  await assert.rejects(new ScriptedProvider({} as never).decide(request), /no decide answer/);
 });

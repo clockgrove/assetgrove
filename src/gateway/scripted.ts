@@ -156,7 +156,7 @@ export interface Script {
   /**
    * Answers whether part of a subject is missing or holed after background removal (the `holes`
    * Boolean decision). A script without it answers those from `decide`, and one with neither
-   * answers no (probability 0); its calls do not count toward `decide`'s index.
+   * fails the call as before; its calls do not count toward `decide`'s index.
    */
   holes?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
     requestId?: string;
@@ -447,12 +447,9 @@ export class ScriptedProvider implements GenerationProvider {
         : { answer: { type: "boolean" as const, probability: 0 }, costUsd: 0 };
       return { requestId: `scripted-cutout-${index}`, ...answer };
     }
-    if (request.operation === "holes" && (this.script.holes || !this.script.decide)) {
+    if (request.operation === "holes" && this.script.holes) {
       const index = this.holesCount++;
-      const answer = this.script.holes
-        ? this.script.holes(request)
-        : { answer: { type: "boolean" as const, probability: 0 }, costUsd: 0 };
-      return { requestId: `scripted-holes-${index}`, ...answer };
+      return { requestId: `scripted-holes-${index}`, ...this.script.holes(request) };
     }
     if (request.operation === TURNAROUND_SUBJECT_OPERATION) {
       const index = this.turnaroundSubjectCount++;

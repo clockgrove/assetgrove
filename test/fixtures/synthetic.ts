@@ -185,6 +185,7 @@ export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider 
         ...(options.cutoutCostUsd !== undefined && { costUsd: options.cutoutCostUsd }),
       }),
     }),
+    holes: () => ({ answer: { type: "boolean" as const, probability: 0 }, costUsd: 0 }),
     image: (request) => ({
       images: [
         {

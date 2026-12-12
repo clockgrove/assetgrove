@@ -274,6 +274,8 @@ for (const { variant, repeat, subject } of plan) {
       costReported: reported !== undefined,
     };
   } catch (e) {
+    // A failure after the call settled (writing or decoding its image) is thrown as it is.
+    if (reservation.settled) throw e;
     budget.settle(reservation, reservationUsd);
     const status = num((e as { statusCode?: unknown }).statusCode);
     if (status === undefined || status < 400 || status >= 500) throw e;
