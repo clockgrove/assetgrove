@@ -172,7 +172,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: bowl, a round ceramic pet food bowl, pale blue.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the bowl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the bowl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "bowl",
@@ -301,7 +337,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: bowl, a round ceramic pet food bowl, pale blue.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the bowl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the bowl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "bowl",
@@ -437,7 +546,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: bowl, a round ceramic pet food bowl, pale blue.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the bowl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the bowl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fence-panel",
@@ -575,7 +764,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004788
+      "checkUsd": 0.00004788,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: fence-panel, a white wooden picket fence panel.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the fence-panel alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the fence-panel, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fence-panel",
@@ -704,7 +929,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004788
+      "checkUsd": 0.00004788,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: fence-panel, a white wooden picket fence panel.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the fence-panel alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the fence-panel, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fence-panel",
@@ -840,7 +1138,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004788
+      "checkUsd": 0.00004788,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: fence-panel, a white wooden picket fence panel.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the fence-panel alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the fence-panel, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "garage",
@@ -978,7 +1356,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004804
+      "checkUsd": 0.00004804,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: garage, a small single-car wooden garage with a red door.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the garage alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the garage, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "garage",
@@ -1107,7 +1521,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004804
+      "checkUsd": 0.00004804,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: garage, a small single-car wooden garage with a red door.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the garage alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the garage, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "garage",
@@ -1243,7 +1730,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004804
+      "checkUsd": 0.00004804,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: garage, a small single-car wooden garage with a red door.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the garage alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the garage, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "lantern",
@@ -1381,7 +1948,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: lantern, a garden lantern on a short black iron post.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the lantern alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the lantern, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "lantern",
@@ -1510,7 +2113,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: lantern, a garden lantern on a short black iron post.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the lantern alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the lantern, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "lantern",
@@ -1646,7 +2322,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: lantern, a garden lantern on a short black iron post.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the lantern alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the lantern, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "wheelbarrow",
@@ -1784,7 +2540,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004804
+      "checkUsd": 0.00004804,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: wheelbarrow, a green metal wheelbarrow with one wheel.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the wheelbarrow alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the wheelbarrow, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "wheelbarrow",
@@ -1901,7 +2693,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004804
+      "checkUsd": 0.00004804,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: wheelbarrow, a green metal wheelbarrow with one wheel.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the wheelbarrow alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the wheelbarrow, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "wheelbarrow",
@@ -2037,7 +2902,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004804
+      "checkUsd": 0.00004804,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: wheelbarrow, a green metal wheelbarrow with one wheel.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the wheelbarrow alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the wheelbarrow, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "mailbox",
@@ -2175,7 +3120,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.000047720000000000004
+      "checkUsd": 0.000047720000000000004,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: mailbox, a red mailbox on a wooden post.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the mailbox alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the mailbox, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "mailbox",
@@ -2304,7 +3285,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.000047720000000000004
+      "checkUsd": 0.000047720000000000004,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: mailbox, a red mailbox on a wooden post.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the mailbox alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the mailbox, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "mailbox",
@@ -2440,7 +3494,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.000047720000000000004
+      "checkUsd": 0.000047720000000000004,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: mailbox, a red mailbox on a wooden post.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the mailbox alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the mailbox, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox",
@@ -2578,7 +3712,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: fox, a small orange fox with a white-tipped tail.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the fox alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the fox, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox",
@@ -2707,7 +3877,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: fox, a small orange fox with a white-tipped tail.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the fox alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the fox, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox",
@@ -2843,7 +4086,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004796000000000001
+      "checkUsd": 0.00004796000000000001,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: fox, a small orange fox with a white-tipped tail.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the fox alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the fox, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "owl",
@@ -2981,7 +4304,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: owl, a small brown owl.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the owl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the owl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "owl",
@@ -3110,7 +4469,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: owl, a small brown owl.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the owl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the owl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "owl",
@@ -3246,7 +4678,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: owl, a small brown owl.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the owl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the owl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "rabbit",
@@ -3384,7 +4896,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: rabbit, a small grey rabbit.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the rabbit alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the rabbit, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "rabbit",
@@ -3513,7 +5061,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: rabbit, a small grey rabbit.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the rabbit alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the rabbit, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "rabbit",
@@ -3649,7 +5270,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: rabbit, a small grey rabbit.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the rabbit alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the rabbit, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "armchair",
@@ -3787,7 +5488,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: armchair, an armchair.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the armchair alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the armchair, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "armchair",
@@ -3916,7 +5653,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: armchair, an armchair.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the armchair alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the armchair, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "armchair",
@@ -4052,7 +5862,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004748
+      "checkUsd": 0.00004748,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: armchair, an armchair.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the armchair alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the armchair, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "easel-sign",
@@ -4190,7 +6080,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.000047720000000000004
+      "checkUsd": 0.000047720000000000004,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: easel-sign, a folding easel sign.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the easel-sign alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the easel-sign, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "easel-sign",
@@ -4319,7 +6245,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.000047720000000000004
+      "checkUsd": 0.000047720000000000004,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: easel-sign, a folding easel sign.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the easel-sign alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the easel-sign, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "easel-sign",
@@ -4455,7 +6454,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.000047720000000000004
+      "checkUsd": 0.000047720000000000004,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: easel-sign, a folding easel sign.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the easel-sign alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the easel-sign, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "grill-counter",
@@ -4593,7 +6672,43 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004756
+      "checkUsd": 0.00004756,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: grill-counter, a grill counter.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the grill-counter alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the grill-counter, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "grill-counter",
@@ -4722,7 +6837,80 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004756
+      "checkUsd": 0.00004756,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: grill-counter, a grill counter.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the grill-counter alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the grill-counter, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "grill-counter",
@@ -4858,7 +7046,87 @@
           "source": "decision"
         }
       ],
-      "checkUsd": 0.00004756
+      "checkUsd": 0.00004756,
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: grill-counter, a grill counter.\nThe subject is a structure, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the grill-counter alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the grill-counter, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     }
   ],
   "graded": [

@@ -101,7 +101,43 @@
       ],
       "markings": [],
       "overlap": 0.9367112618694279,
-      "checkUsd": 0.0033105
+      "checkUsd": 0.0033105,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-1, a small fox-like creature with a long tail, orange coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-1",
@@ -241,7 +277,80 @@
         }
       ],
       "overlap": 0.9942590227683246,
-      "checkUsd": 0.004381580000000001
+      "checkUsd": 0.004381580000000001,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-1, a small fox-like creature with a long tail, orange coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-1",
@@ -379,7 +488,87 @@
         }
       ],
       "overlap": 0.975338989770835,
-      "checkUsd": 0.004339559999999999
+      "checkUsd": 0.004339559999999999,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-1, a small fox-like creature with a long tail, orange coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-2",
@@ -474,7 +663,43 @@
         }
       ],
       "overlap": 0.9553883726805715,
-      "checkUsd": 0.0022905000000000004
+      "checkUsd": 0.0022905000000000004,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-2, a small fox-like creature with a long tail, grey coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-2",
@@ -560,7 +785,80 @@
         }
       ],
       "overlap": 0.9955414489714802,
-      "checkUsd": 0.00230476
+      "checkUsd": 0.00230476,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-2, a small fox-like creature with a long tail, grey coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-2",
@@ -653,7 +951,87 @@
         }
       ],
       "overlap": 0.909493894495109,
-      "checkUsd": 0.0022942199999999996
+      "checkUsd": 0.0022942199999999996,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-2, a small fox-like creature with a long tail, grey coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-3",
@@ -748,7 +1126,43 @@
         }
       ],
       "overlap": 0.9438912089088768,
-      "checkUsd": 0.00229868
+      "checkUsd": 0.00229868,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-3, a small fox-like creature with a long tail, tan coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-3",
@@ -834,7 +1248,80 @@
         }
       ],
       "overlap": 0.9647119992766073,
-      "checkUsd": 0.0023048999999999995
+      "checkUsd": 0.0023048999999999995,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-3, a small fox-like creature with a long tail, tan coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-3",
@@ -927,7 +1414,87 @@
         }
       ],
       "overlap": 0.9675761281850409,
-      "checkUsd": 0.0023087999999999997
+      "checkUsd": 0.0023087999999999997,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-3, a small fox-like creature with a long tail, tan coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-4",
@@ -1031,7 +1598,43 @@
         }
       ],
       "overlap": 0.9319058813093232,
-      "checkUsd": 0.00265534
+      "checkUsd": 0.00265534,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-4, a small fox-like creature with a long tail, teal coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-4",
@@ -1135,7 +1738,80 @@
         }
       ],
       "overlap": 0.9939517983626162,
-      "checkUsd": 0.011996179999999999
+      "checkUsd": 0.011996179999999999,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-4, a small fox-like creature with a long tail, teal coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "fox-4",
@@ -1228,7 +1904,87 @@
         }
       ],
       "overlap": 0.9776223935497831,
-      "checkUsd": 0.00228694
+      "checkUsd": 0.00228694,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-4, a small fox-like creature with a long tail, teal coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-1",
@@ -1350,7 +2106,43 @@
         }
       ],
       "overlap": 0.9874932950925551,
-      "checkUsd": 0.0030583799999999994
+      "checkUsd": 0.0030583799999999994,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-1, a round, short-legged hamster-like creature with a short tail, grey coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-1",
@@ -1463,7 +2255,80 @@
         }
       ],
       "overlap": 0.9865113561275032,
-      "checkUsd": 0.0033136399999999996
+      "checkUsd": 0.0033136399999999996,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-1, a round, short-legged hamster-like creature with a short tail, grey coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-1",
@@ -1592,7 +2457,87 @@
         }
       ],
       "overlap": 0.9869935323029485,
-      "checkUsd": 0.00441704
+      "checkUsd": 0.00441704,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-1, a round, short-legged hamster-like creature with a short tail, grey coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-2",
@@ -1687,7 +2632,43 @@
         }
       ],
       "overlap": 0.9817574637182247,
-      "checkUsd": 0.0022994200000000004
+      "checkUsd": 0.0022994200000000004,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-2, a round, short-legged hamster-like creature with a short tail, tan coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-2",
@@ -1773,7 +2754,80 @@
         }
       ],
       "overlap": 0.9902394771070379,
-      "checkUsd": 0.00231654
+      "checkUsd": 0.00231654,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-2, a round, short-legged hamster-like creature with a short tail, tan coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-2",
@@ -1866,7 +2920,87 @@
         }
       ],
       "overlap": 0.9879491062982869,
-      "checkUsd": 0.00229892
+      "checkUsd": 0.00229892,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-2, a round, short-legged hamster-like creature with a short tail, tan coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-3",
@@ -1961,7 +3095,43 @@
         }
       ],
       "overlap": 0.9838767977041962,
-      "checkUsd": 0.00229018
+      "checkUsd": 0.00229018,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-3, a round, short-legged hamster-like creature with a short tail, teal coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-3",
@@ -2092,7 +3262,80 @@
         }
       ],
       "overlap": 0.988075765506412,
-      "checkUsd": 0.004036060000000001
+      "checkUsd": 0.004036060000000001,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-3, a round, short-legged hamster-like creature with a short tail, teal coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-3",
@@ -2185,7 +3428,87 @@
         }
       ],
       "overlap": 0.9845304048159135,
-      "checkUsd": 0.0022724599999999996
+      "checkUsd": 0.0022724599999999996,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-3, a round, short-legged hamster-like creature with a short tail, teal coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-4",
@@ -2298,7 +3621,43 @@
         }
       ],
       "overlap": 0.9851045623749857,
-      "checkUsd": 0.00935164
+      "checkUsd": 0.00935164,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-4, a round, short-legged hamster-like creature with a short tail, orange coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-4",
@@ -2393,7 +3752,80 @@
         }
       ],
       "overlap": 0.9898046714929655,
-      "checkUsd": 0.008654119999999998
+      "checkUsd": 0.008654119999999998,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-4, a round, short-legged hamster-like creature with a short tail, orange coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "round-4",
@@ -2495,7 +3927,87 @@
         }
       ],
       "overlap": 0.9882615164115336,
-      "checkUsd": 0.0026150599999999998
+      "checkUsd": 0.0026150599999999998,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: round-4, a round, short-legged hamster-like creature with a short tail, orange coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-1",
@@ -2617,7 +4129,43 @@
         }
       ],
       "overlap": 0.9485801176454896,
-      "checkUsd": 0.00456476
+      "checkUsd": 0.00456476,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-1, a long-bodied, short-legged otter-like creature, tan coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-1",
@@ -2730,7 +4278,80 @@
         }
       ],
       "overlap": 0.9654842182433012,
-      "checkUsd": 0.0048280400000000005
+      "checkUsd": 0.0048280400000000005,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-1, a long-bodied, short-legged otter-like creature, tan coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-1",
@@ -2877,7 +4498,87 @@
         }
       ],
       "overlap": 0.9800785577600967,
-      "checkUsd": 0.004367540000000001
+      "checkUsd": 0.004367540000000001,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-1, a long-bodied, short-legged otter-like creature, tan coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-2",
@@ -2972,7 +4673,43 @@
         }
       ],
       "overlap": 0.9839895386575063,
-      "checkUsd": 0.00229646
+      "checkUsd": 0.00229646,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-2, a long-bodied, short-legged otter-like creature, teal coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-2",
@@ -3058,7 +4795,80 @@
         }
       ],
       "overlap": 0.9773139928310609,
-      "checkUsd": 0.0023072
+      "checkUsd": 0.0023072,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-2, a long-bodied, short-legged otter-like creature, teal coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-2",
@@ -3151,7 +4961,87 @@
         }
       ],
       "overlap": 0.9760444640399749,
-      "checkUsd": 0.0023307600000000003
+      "checkUsd": 0.0023307600000000003,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-2, a long-bodied, short-legged otter-like creature, teal coat, with a dark mask around the eye, a dark stripe along the back and a pale tail tip; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-3",
@@ -3282,7 +5172,43 @@
         }
       ],
       "overlap": 0.923922004973557,
-      "checkUsd": 0.0039491199999999995
+      "checkUsd": 0.0039491199999999995,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-3, a long-bodied, short-legged otter-like creature, orange coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-3",
@@ -3404,7 +5330,80 @@
         }
       ],
       "overlap": 0.9933933156701017,
-      "checkUsd": 0.0036490800000000003
+      "checkUsd": 0.0036490800000000003,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-3, a long-bodied, short-legged otter-like creature, orange coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-3",
@@ -3497,7 +5496,87 @@
         }
       ],
       "overlap": 0.9953843531617522,
-      "checkUsd": 0.0022959599999999997
+      "checkUsd": 0.0022959599999999997,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-3, a long-bodied, short-legged otter-like creature, orange coat, with five dark round spots on the body, a pale blaze on the chest and dark ear tips; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-4",
@@ -3601,7 +5680,43 @@
         }
       ],
       "overlap": 0.93766209707299,
-      "checkUsd": 0.0026208
+      "checkUsd": 0.0026208,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-4, a long-bodied, short-legged otter-like creature, grey coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "openai/gpt-image-2",
+        "estimatedCostUsd": 0.48576,
+        "size": "1024x1024",
+        "providerOptions": {
+          "openai": {
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          }
+        },
+        "imagePricing": {
+          "textInputUsdPerMillion": 5,
+          "imageInputUsdPerMillion": 8,
+          "outputUsdPerMillion": 30,
+          "referenceTokens": 1600,
+          "maxReferences": 16,
+          "outputTokens": {
+            "low": 250,
+            "medium": 2000,
+            "high": 8000
+          },
+          "unsizedArea": 1.5
+        },
+        "outputGrant": {
+          "license": "LicenseRef-openai-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07"
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-4",
@@ -3696,7 +5811,80 @@
         }
       ],
       "overlap": 0.9950210125530422,
-      "checkUsd": 0.0027456000000000004
+      "checkUsd": 0.0027456000000000004,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-4, a long-bodied, short-legged otter-like creature, grey coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     },
     {
       "subject": "long-4",
@@ -3789,7 +5977,87 @@
         }
       ],
       "overlap": 0.98399212417904,
-      "checkUsd": 0.0022926
+      "checkUsd": 0.0022926,
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: long-4, a long-bodied, short-legged otter-like creature, grey coat, with two broad dark bands across the body, a pale muzzle and a dark tail; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "provider": "vercel-ai-gateway",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "inputShaped": true,
+        "keyedRouteOptions": {
+          "size": "1024x1024"
+        },
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-11T23:41:30-08:00",
+      "atSource": "backfilled: the time of commit 38dead2, which committed this run; the call's own time was not recorded"
     }
   ],
   "graded": [

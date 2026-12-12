@@ -5,6 +5,7 @@
  * check, and #987's graded head-to-head judges every pair of arms on every subject.
  *
  *   node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all]
+ *   node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> provenance <made-at> <its source>
  *
  * - `lookdev`: code-drawn creatures. Each subject has a reference view with its identity markings
  *   and a flat render of the same creature (other proportions, one flat colour, no markings). The
@@ -19,12 +20,14 @@
  * a time, the arms interleaved per subject. Each step resumes from `results.json`: nothing made,
  * checked or judged is paid for again. Everything is kept in `bench/nb3-lookdev-turnaround/<op>/`.
  *
- * Needs VERCEL_AI_GATEWAY_API_KEY; the endpoint is AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL's relay.
+ * Each candidate keeps its provenance: the prompt it was made from, its route and when it was made
+ * (`provenance` backfills the first run's records from the same generation inputs).
+ *
+ * Needs VERCEL_AI_GATEWAY_API_KEY; the endpoint is AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL's
+ * relay, which settings take only over https or on a loopback host.
  */
 import { existsSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { collectCalls } from "../src/calls.ts";
 import type { Caller } from "../src/calls.ts";
@@ -52,7 +55,7 @@ import {
   LOOKDEV_OPERATION,
   TURNAROUND_OPERATION,
 } from "../src/routes.ts";
-import type { Routes } from "../src/routes.ts";
+import type { Route, Routes } from "../src/routes.ts";
 import { resolveStyle } from "../src/style.ts";
 import {
   cutTurnaround,
@@ -127,6 +130,14 @@ interface BenchCandidate extends Candidate {
   overlap?: number;
   /** The check calls' spend (decisions and the box call), beside the image call's. */
   checkUsd?: number;
+  /** Provenance: the generation prompt the image call sent, as sent. */
+  prompt?: string;
+  /** Provenance: the operation's route the image call ran on. */
+  route?: Route;
+  /** Provenance: when the image was made (ISO 8601); see `atSource`. */
+  at?: string;
+  /** Set when `at` was backfilled rather than taken at the call. */
+  atSource?: string;
 }
 
 interface BenchResults {
@@ -167,12 +178,21 @@ async function load(op: Op): Promise<BenchResults> {
   };
 }
 
-async function save(results: BenchResults): Promise<void> {
-  await mkdir(dirOf(results.operation), { recursive: true });
-  await writeFile(
-    join(dirOf(results.operation), "results.json"),
-    `${JSON.stringify(results, null, 2)}\n`,
-  );
+let saving: Promise<void> = Promise.resolve();
+
+/**
+ * Checkpoints `results`: saves run one at a time, each writing the latest snapshot to a temporary
+ * file and renaming it over `results.json`, so concurrent workers never interleave or roll back.
+ */
+function save(results: BenchResults): Promise<void> {
+  const write = async () => {
+    await mkdir(dirOf(results.operation), { recursive: true });
+    const path = join(dirOf(results.operation), "results.json");
+    await writeFile(`${path}.tmp`, `${JSON.stringify(results, null, 2)}\n`);
+    await rename(`${path}.tmp`, path);
+  };
+  saving = saving.then(write, write);
+  return saving;
 }
 
 const ref = (image: Raster, role: string, path: string): LoadedReference =>
@@ -577,6 +597,36 @@ async function photosOf(s: (typeof TURNAROUND_SUBJECTS)[number]): Promise<Loaded
 
 const fileOf = (subject: string, arm: string) => `${subject}-${arm}.png`;
 
+/** The image call's request for one subject on one arm: the prompt and references it sends. */
+async function requestOf(
+  op: Op,
+  subject: string,
+  arm: Arm,
+): Promise<{ prompt: string; references: LoadedReference[] }> {
+  if (op === "lookdev") {
+    const c = CREATURES.find((x) => x.id === subject)!;
+    const { reference, render } = await lookdevInputs(c);
+    return {
+      prompt: restylePrompt({ kind: "character", assetId: c.id }, lookdevBible(), LOOKDEV_VIEW, [
+        REFERENCE_ROLE,
+      ]),
+      references: [
+        ref(render.image, `flat-lit render, ${LOOKDEV_VIEW} view`, `${c.id}-render.png`),
+        ref(reference.image, REFERENCE_ROLE, `${c.id}-reference.png`),
+      ],
+    };
+  }
+  const s = TURNAROUND_SUBJECTS.find((x) => x.id === subject)!;
+  const references = await photosOf(s);
+  const size = arm.routes[OPERATIONS[op]]?.size;
+  return {
+    prompt: turnaroundPrompt(turnaroundBible(), s.id, 1, 1, references.length, {
+      ...(size !== undefined && { routeSize: size }),
+    }),
+    references,
+  };
+}
+
 async function generate(op: Op, results: BenchResults): Promise<void> {
   const bench = openBench();
   const operation = OPERATIONS[op];
@@ -584,26 +634,8 @@ async function generate(op: Op, results: BenchResults): Promise<void> {
     for (const arm of arms(op)) {
       if (results.candidates.some((c) => c.subject === subject && c.arm === arm.id)) continue;
       const caller = bench.caller(arm.routes, `${op} ${subject} ${arm.id}`);
-      let prompt: string;
-      let references: LoadedReference[];
-      if (op === "lookdev") {
-        const c = CREATURES.find((x) => x.id === subject)!;
-        const { reference, render } = await lookdevInputs(c);
-        prompt = restylePrompt({ kind: "character", assetId: c.id }, lookdevBible(), LOOKDEV_VIEW, [
-          REFERENCE_ROLE,
-        ]);
-        references = [
-          ref(render.image, `flat-lit render, ${LOOKDEV_VIEW} view`, `${c.id}-render.png`),
-          ref(reference.image, REFERENCE_ROLE, `${c.id}-reference.png`),
-        ];
-      } else {
-        const s = TURNAROUND_SUBJECTS.find((x) => x.id === subject)!;
-        references = await photosOf(s);
-        const size = arm.routes[operation]?.size;
-        prompt = turnaroundPrompt(turnaroundBible(), s.id, 1, 1, references.length, {
-          ...(size !== undefined && { routeSize: size }),
-        });
-      }
+      const { prompt, references } = await requestOf(op, subject, arm);
+      const at = new Date().toISOString();
       let made;
       try {
         made = await bench.cleared(`${op} ${subject} ${arm.id}`, () =>
@@ -622,6 +654,9 @@ async function generate(op: Op, results: BenchResults): Promise<void> {
         arm: arm.id,
         file,
         call: made.call,
+        prompt,
+        route: arm.routes[operation]!,
+        at,
         checks: {},
         passed: false,
       });
@@ -630,6 +665,21 @@ async function generate(op: Op, results: BenchResults): Promise<void> {
         `${op} ${subject} ${arm.id}: $${made.call.costUsd.toFixed(6)}, ${made.call.ms} ms`,
       );
     }
+}
+
+/**
+ * Backfills the provenance of candidates made before it was recorded: the prompt from the same
+ * generation inputs `generate` sends, the route from the arm, and `at` from `madeAt` (marked so).
+ */
+async function provenance(op: Op, results: BenchResults, madeAt: string, source: string) {
+  const byArm = new Map(arms(op).map((a) => [a.id, a]));
+  for (const c of results.candidates) {
+    const arm = byArm.get(c.arm)!;
+    c.prompt ??= (await requestOf(op, c.subject, arm)).prompt;
+    c.route ??= arm.routes[OPERATIONS[op]]!;
+    if (c.at === undefined) Object.assign(c, { at: madeAt, atSource: source });
+  }
+  await save(results);
 }
 
 /** The spend of every call `body` makes through its caller. */
@@ -862,6 +912,12 @@ async function graded(op: Op, results: BenchResults): Promise<void> {
     image: png(judgeView(await readFile(join(dirOf(op), c.file))), `candidate ${c.arm}`, c.file),
     metadata: metadataOf(c),
   });
+  const has = (subject: string, arm: string) =>
+    results.candidates.some((c) => c.subject === subject && c.arm === arm);
+  // A pair recorded with no image is judged again once both its candidates exist.
+  results.graded = results.graded.filter(
+    (g) => !g.noImage || g.arms.some((a) => !has(g.subject, a)),
+  );
   const tasks = results.subjects.flatMap((subject) =>
     PAIRS.filter(
       ([a, b]) =>
@@ -949,52 +1005,11 @@ async function report(op: Op, results: BenchResults): Promise<string> {
   return text;
 }
 
-/**
- * Settings take an http endpoint only on a loopback host, and Pendulum's relay is plain http: when
- * it is the endpoint, a loopback forwarder in this process passes each request on to it unchanged.
- */
-async function relayOnLoopback(): Promise<void> {
-  const relay = process.env["PENDULUM_GATEWAY_URL"];
-  if (process.env["AI_GATEWAY_BASE_URL"] || !relay?.startsWith("http:")) return;
-  const target = relay.replace(/\/$/, "");
-  const server = createServer(async (req, res) => {
-    try {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(chunk as Buffer);
-      const headers = new Headers();
-      for (const [k, v] of Object.entries(req.headers))
-        if (v !== undefined && !["host", "connection", "content-length"].includes(k))
-          headers.set(k, Array.isArray(v) ? v.join(", ") : v);
-      const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
-      const answer = await fetch(`${target}${req.url ?? ""}`, {
-        method: req.method ?? "GET",
-        headers,
-        ...(body !== undefined && req.method !== "GET" && req.method !== "HEAD" && { body }),
-      });
-      const out: Record<string, string> = {};
-      answer.headers.forEach((v, k) => {
-        if (!["content-encoding", "content-length", "transfer-encoding", "connection"].includes(k))
-          out[k] = v;
-      });
-      res.writeHead(answer.status, out);
-      res.end(Buffer.from(await answer.arrayBuffer()));
-    } catch (error) {
-      res.writeHead(502, { "content-type": "text/plain" });
-      res.end(`relay forwarder: ${(error as Error).message}`);
-    }
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  server.unref();
-  const { port } = server.address() as AddressInfo;
-  process.env["AI_GATEWAY_BASE_URL"] = `http://127.0.0.1:${port}/v4/ai`;
-}
-
 async function main(): Promise<void> {
-  await relayOnLoopback();
   const [opArg, step = "all"] = process.argv.slice(2);
   if (opArg !== "lookdev" && opArg !== "turnaround") {
     console.error(
-      "usage: node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all]",
+      "usage: node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all|provenance <made-at> <its source>]",
     );
     process.exit(2);
   }
@@ -1003,6 +1018,11 @@ async function main(): Promise<void> {
   if (step === "generate" || step === "all") await generate(op, results);
   if (step === "check" || step === "all") await check(op, results);
   if (step === "graded" || step === "all") await graded(op, results);
+  if (step === "provenance") {
+    const [madeAt, source] = process.argv.slice(4);
+    if (!madeAt || !source) throw new Error("provenance needs <made-at ISO time> <its source>");
+    await provenance(op, results, madeAt, source);
+  }
   if (step === "inputs") {
     for (const c of CREATURES) await lookdevInputs(c);
     return;
