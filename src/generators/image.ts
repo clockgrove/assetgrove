@@ -799,9 +799,9 @@ export const stillGenerator: Generator = {
           };
     if (whole !== undefined)
       return finishFullFrame(ctx, grid, raster, qaRefs, prompt, whole, located);
-    // Whether the request of the image kept (the last still call, a redraw or the first) asked a
+    // Whether the request of the image kept (the last image call, a redraw or the first) asked a
     // transparent background, as its record says: a journaled answer records what it asked then.
-    const used = stills.filter((r) => r.operation === "still").at(-1);
+    const used = stills.findLast((r) => r.output?.requested !== undefined);
     const nativeAlphaAsked = used?.output?.requested?.background === "transparent";
     return finish(
       ctx,

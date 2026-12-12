@@ -120,6 +120,7 @@ test("the summary adds no call: the stage's spend form lists the same jobs, and 
     ["prompt-policy", 1],
     ["still", 1],
     ["cutout", 1],
+    ["holes", 1],
     ["vision", 1],
   ];
   const plain = await setup(still(), plainScript, ["--dry-run"]);
