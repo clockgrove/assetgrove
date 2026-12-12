@@ -1232,3 +1232,24 @@ Unknown prompt sizes count 8,192 bytes. A call settling above its reservation st
 Measured ([bench/masked-edit](../bench/masked-edit/README.md), masked vs whole image): test 5's 20 edits pass 18 vs 15, outside change 0% vs 2.49%, identity 0.735 vs 0.732; 5 frame fixes flicker 0.012 vs 0.101 against their neighbours. The live run on the default `edit` route changed 0 of 9,856 pixels outside ($0.0416595).
 
 Decision: the masked edit did better on both; it is the default for an edit and a frame fix wherever the model takes a mask; not a setting.
+
+## Nano Banana 3 for lookdev and turnaround, and its low thinking level (#1015, 2026-12-11)
+
+Part of #864. One run per operation was made on 12 neutral subjects, scored by `lookdev-marking` (through `lookdev-markings`) and by `turnaround-subject` with `runTurnaround`'s other checks. The graded head-to-head used #987's pooled one-step margin. $8.032 went through the bench cap and ledger ([README](../bench/nb3-lookdev-turnaround/README.md)).
+
+Each cell gives passes, cost per pass and mean time per call:
+
+| Operation    | gpt-image-2         | Nano Banana 3       | Nano Banana 3, low  |
+| ------------ | ------------------- | ------------------- | ------------------- |
+| `lookdev`    | 11/12, $0.250, 83 s | 11/12, $0.064, 16 s | 12/12, $0.043, 10 s |
+| `turnaround` | 11/12, $0.250, 90 s | 11/12, $0.059, 16 s | 11/12, $0.047, 11 s |
+
+Under the margin, 71 of 72 pairs tie; gpt-image-2 wins one `turnaround` pair against unset Nano Banana 3. The forced pick leans gpt-image-2.
+
+**No default changes here; the maintainer decides.** #864's rule recommends:
+
+- **`lookdev`: Nano Banana 3.** It passes as often, and cost breaks the tie.
+- **`turnaround`: Nano Banana 3.** It passes as often, and cost breaks the tie.
+- **Thinking level: `low` on both.** It passes at least as often as unset (12 against 11, then a tie) and costs less. `still`, `sheet` and `edit` were not measured at `low`.
+
+The `lookdev` measure is a stand-in: code-drawn creatures, one restyle each, and an advisory check.
