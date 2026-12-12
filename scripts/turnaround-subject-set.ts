@@ -31,7 +31,7 @@ import { resampleTo } from "../src/image/resample.ts";
 import { qualifies, TURNAROUND_SUBJECT_CHECK } from "../src/qa/stability.ts";
 import type { StabilityEntry } from "../src/qa/stability.ts";
 import { sha256 } from "../src/request.ts";
-import { defaultRoutes } from "../src/routes.ts";
+import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import { matteFigure } from "../src/sheet/matte.ts";
 import { wholeImageFigure } from "../src/sheet/slice.ts";
@@ -210,7 +210,10 @@ async function generate(): Promise<void> {
   if (missing.length === 0) return;
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
-  const still = { ...defaultRoutes.still, estimatedCostUsd: IMAGE_ESTIMATE_USD };
+  const still = {
+    ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!,
+    estimatedCostUsd: IMAGE_ESTIMATE_USD,
+  };
   // A three-cell column is asked for on `sheet`, at its own size; every other source on `still`.
   const base: Routes = {
     ...defaultRoutes,
