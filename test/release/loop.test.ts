@@ -616,7 +616,17 @@ test("stage held by a spend hold collects its submitted job, then exits 3 spend_
           return Promise.resolve(`job-${submitted.length}`);
         },
         status: () => Promise.resolve(status),
-        result: (handle: string, request: ImageRequest) => {
+        result: async (handle: string, request: ImageRequest) => {
+          // Answers once candidate 2 has met the hold, so candidate 1 is stopped by it (#1023).
+          for (let turn = 0; ; turn++) {
+            assert.ok(turn < 10_000, "candidate 2 met the hold");
+            await new Promise((resolve) => setImmediate(resolve));
+            try {
+              throwIfStopped();
+            } catch {
+              break;
+            }
+          }
           collected.push(handle);
           return provider.generateImage(request);
         },
