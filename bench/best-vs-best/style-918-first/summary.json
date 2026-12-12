@@ -23,7 +23,12 @@
         "pairs": 0
       }
     ],
+    "measured": true,
     "margin": 1
+  },
+  "appliedMargin": {
+    "margin": 1,
+    "from": "own"
   },
   "arms": [
     {

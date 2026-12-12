@@ -11,15 +11,21 @@ Judge: perplexity/pplx-decider-v1.2
 
 Margin (#987):
 
-The judge places each pair on a 7-level scale in each order, from much closer (3 steps) through clearly (2) and slightly (1) to about the same (0). 40 pairs of two candidates of the same arm and settings, 80 comparisons (one per order), measure the noise: the margin is the smallest step they reach in at most 5% of comparisons. 40 of the pairs are a candidate against itself (its arm has one candidate a subject and no image is made), so this margin measures only the judge's noise and order bias on identical images: a lower bound.
+The judge places each pair on a 7-level scale in each order, from much closer (3 steps) through clearly (2) and slightly (1) to about the same (0). Pairs of two candidates of the same arm and settings measure the noise: the margin is the smallest step they reach in at most 5% of comparisons (one per order).
+
+Margin: unmeasured in this test. Each arm has one candidate a subject and no image is made, so it has no pair of two candidates. Its 40 recorded pairs of a candidate against itself show only the judge's repeat noise on identical images and are not measured.
+
+The margin applied here is borrowed: measured from the same judge's same-arm pairs of two candidates pooled over `style`, `style-918`, `style-918-first`, `text`, `walk`, `walk-918` (228 pairs, 456 comparisons):
 
 | step | same-arm comparisons reaching it | same-arm pairs with both orders reaching it |
 | ---- | -------------------------------- | ------------------------------------------- |
-| 1    | 0.0%                             | 0.0%                                        |
+| 1    | 0.4%                             | 0.0%                                        |
 | 2    | 0.0%                             | 0.0%                                        |
 | 3    | 0.0%                             | 0.0%                                        |
 
-Margin: 1 step. A pair is a win only when both orders favour the same arm by at least the margin; otherwise a tie, within the margin or with the orders disagreeing (one order favours each arm and one reaches the margin).
+Borrowed margin: 1 step. The maintainer may decide otherwise for this test.
+
+A pair is a win only when both orders favour the same arm by at least the margin; otherwise a tie, within the margin or with the orders disagreeing (one order favours each arm and one reaches the margin).
 
 Checks:
 

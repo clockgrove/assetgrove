@@ -10,7 +10,9 @@ Judge: perplexity/pplx-decider-v1.2
 
 Margin (#987):
 
-The judge places each pair on a 7-level scale in each order, from much closer (3 steps) through clearly (2) and slightly (1) to about the same (0). 32 pairs of two candidates of the same arm and settings, 64 comparisons (one per order), measure the noise: the margin is the smallest step they reach in at most 5% of comparisons.
+The judge places each pair on a 7-level scale in each order, from much closer (3 steps) through clearly (2) and slightly (1) to about the same (0). Pairs of two candidates of the same arm and settings measure the noise: the margin is the smallest step they reach in at most 5% of comparisons (one per order).
+
+32 same-arm pairs of two candidates, 64 comparisons:
 
 | step | same-arm comparisons reaching it | same-arm pairs with both orders reaching it |
 | ---- | -------------------------------- | ------------------------------------------- |
@@ -18,7 +20,9 @@ The judge places each pair on a 7-level scale in each order, from much closer (3
 | 2    | 0.0%                             | 0.0%                                        |
 | 3    | 0.0%                             | 0.0%                                        |
 
-Margin: 1 step. A pair is a win only when both orders favour the same arm by at least the margin; otherwise a tie, within the margin or with the orders disagreeing (one order favours each arm and one reaches the margin).
+Margin: 1 step.
+
+A pair is a win only when both orders favour the same arm by at least the margin; otherwise a tie, within the margin or with the orders disagreeing (one order favours each arm and one reaches the margin).
 
 Checks:
 

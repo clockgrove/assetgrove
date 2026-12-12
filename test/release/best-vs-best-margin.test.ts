@@ -70,9 +70,19 @@ test("the margin is the smallest step reached in at most 5% of same-arm comparis
   assert.equal(over.rates[0]!.pairs, 0.05);
 });
 
-test("no step clear of noise gives no margin; self-pairs are counted", () => {
-  const noisy = measureMargin([sameArm(3, -3, "f1"), sameArm(3, 3)]);
+test("no step clear of noise gives no margin", () => {
+  const noisy = measureMargin([sameArm(3, 3), sameArm(-3, 3)]);
   assert.equal(noisy.margin, null);
-  assert.equal(noisy.selfPairs, 1);
+  assert.equal(noisy.measured, true);
   assert.equal(measureMargin([]).margin, null);
+});
+
+test("a candidate against itself measures no margin: only pairs of two candidates count", () => {
+  const self = measureMargin([sameArm(0, 0, "f1"), sameArm(0.1, 0, "f1")]);
+  assert.deepEqual([self.measured, self.margin, self.pairs, self.selfPairs], [false, null, 0, 2]);
+  const mixed = measureMargin([sameArm(0, 0, "f1"), sameArm(3, 3), sameArm(3, 3)]);
+  assert.deepEqual(
+    [mixed.measured, mixed.margin, mixed.pairs, mixed.selfPairs],
+    [true, null, 2, 1],
+  );
 });

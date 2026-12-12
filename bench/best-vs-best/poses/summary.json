@@ -3,8 +3,8 @@
   "title": "Same character, new poses",
   "judge": "perplexity/pplx-decider-v1.2",
   "margin": {
-    "pairs": 24,
-    "comparisons": 48,
+    "pairs": 0,
+    "comparisons": 0,
     "selfPairs": 24,
     "rates": [
       {
@@ -23,7 +23,39 @@
         "pairs": 0
       }
     ],
-    "margin": 1
+    "measured": false,
+    "margin": null
+  },
+  "borrowedMargin": {
+    "from": ["style", "style-918", "style-918-first", "text", "walk", "walk-918"],
+    "measure": {
+      "pairs": 228,
+      "comparisons": 456,
+      "selfPairs": 0,
+      "rates": [
+        {
+          "step": 1,
+          "comparisons": 0.0043859649122807015,
+          "pairs": 0
+        },
+        {
+          "step": 2,
+          "comparisons": 0,
+          "pairs": 0
+        },
+        {
+          "step": 3,
+          "comparisons": 0,
+          "pairs": 0
+        }
+      ],
+      "measured": true,
+      "margin": 1
+    }
+  },
+  "appliedMargin": {
+    "margin": 1,
+    "from": ["style", "style-918", "style-918-first", "text", "walk", "walk-918"]
   },
   "arms": [
     {

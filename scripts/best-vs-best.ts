@@ -2317,8 +2317,8 @@ async function h2h(bench: Bench, test: Test, results: Results): Promise<void> {
 /**
  * #987's same-arm pairs: in each arm of the test's head-to-heads, each candidate of a subject with
  * the next (`x#1` with `x#2`, and so on), judged with the ask and context of the first. An arm with
- * one candidate a subject pairs it with itself (no image is made), which measures only the judge's
- * noise and order bias on identical images.
+ * one candidate a subject has no pair (no image is made, and a candidate against itself shows only
+ * the judge's repeat noise): its test's margin is unmeasured, and the report borrows one (#987).
  */
 function sameArmPairs(test: Test, results: Results) {
   const byArm = new Map<string, Candidate[]>();
@@ -2339,8 +2339,6 @@ function sameArmPairs(test: Test, results: Results) {
       group.sort(
         (x, y) => Number(x.subject.split("#")[1] ?? 0) - Number(y.subject.split("#")[1] ?? 0),
       );
-      if (group.length === 1)
-        out.push({ arm, subject: group[0]!.subject, a: group[0]!, b: group[0]! });
       for (let i = 0; i + 1 < group.length; i++)
         out.push({ arm, subject: group[i]!.subject, a: group[i]!, b: group[i + 1]! });
     }

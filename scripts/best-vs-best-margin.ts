@@ -103,18 +103,24 @@ export interface StepRate {
 }
 
 export interface MarginMeasure {
-  /** Same-arm pairs and comparisons (two per pair) measured. */
+  /** Same-arm pairs of two candidates and their comparisons (two per pair) measured. */
   pairs: number;
   comparisons: number;
-  /** Pairs of a candidate with itself (an arm with one candidate a subject). */
+  /**
+   * Pairs of a candidate with itself (an arm with one candidate a subject), kept as recorded but not
+   * measured: identical images show only the judge's repeat noise, not two candidates' difference.
+   */
   selfPairs: number;
   rates: StepRate[];
   /** The smallest step reached in at most `NOISE_RATE` of comparisons, or `null` when none is. */
   margin: number | null;
+  /** False when no pair is of two candidates: the margin is unmeasured (`margin` is `null`). */
+  measured: boolean;
 }
 
-/** The margin of a test from its same-arm pairs. */
-export function measureMargin(pairs: readonly SameArmPair[]): MarginMeasure {
+/** The margin from same-arm pairs of two candidates; a candidate against itself is not measured. */
+export function measureMargin(recorded: readonly SameArmPair[]): MarginMeasure {
+  const pairs = recorded.filter((p) => p.files[0] !== p.files[1]);
   const answers = pairs.flatMap((p) => p.orders.map((o) => o.toward));
   const share = (n: number, of: number) => (of === 0 ? 0 : n / of);
   const rates = GRADED_STEPS.map((step) => ({
@@ -131,8 +137,9 @@ export function measureMargin(pairs: readonly SameArmPair[]): MarginMeasure {
   return {
     pairs: pairs.length,
     comparisons: answers.length,
-    selfPairs: pairs.filter((p) => p.files[0] === p.files[1]).length,
+    selfPairs: recorded.length - pairs.length,
     rates,
+    measured: pairs.length > 0,
     margin:
       pairs.length === 0
         ? null
