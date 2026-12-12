@@ -188,11 +188,14 @@ const routesOf = (arm: Arm): Routes => ({
   still: { ...still, nativeAlpha: arm === "native" },
 });
 
+// One budget for the whole run, shared by every concurrent candidate: what is left of the bench
+// cap, never above the settings' `caps.runUsd` (the lowest run cap applies, docs/settings.md).
+const budget = new Budget(
+  Math.min(Math.max(0, BENCH_USD - spent()), settings.caps.runUsd),
+  ledgerFor(ledger, provider, undefined),
+);
+
 function caller(arm: Arm): Caller {
-  const budget = new Budget(
-    Math.max(0, BENCH_USD - spent()),
-    ledgerFor(ledger, provider, undefined),
-  );
   return new Caller({
     provider,
     providerName: "vercel-ai-gateway",

@@ -141,7 +141,9 @@ const settings = loadSettings({ env, cwd: work });
 // No paid call while a spend hold is open, as every paid run (#1000).
 assertNoOpenHold(settings);
 const ledger = SpendLedger.fromSettings(settings, { workItem: WORK_ITEM, env });
-const budget = new Budget(BENCH_USD, ledger);
+// The lowest run cap applies (docs/settings.md, Caps and ledger): the bench cap or the settings'
+// `caps.runUsd`, which a resumed work directory's operator may have lowered.
+const budget = new Budget(Math.min(BENCH_USD, settings.caps.runUsd), ledger);
 budget.check(forecastUsd, "the Nano Banana 3 transparency probe");
 const gateway = createGateway({
   apiKey,
