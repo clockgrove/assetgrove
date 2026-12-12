@@ -100,7 +100,7 @@ test("a route setting still picks gpt-image-2 for still and sheet and Flux Konte
   const gateway = "vercel-ai-gateway";
   const routes = {
     still: { provider: gateway, model: "openai/gpt-image-2" },
-    sheet: { provider: gateway, model: "openai/gpt-image-2", size: "1536x1024" },
+    sheet: { provider: gateway, model: "openai/gpt-image-2" },
     edit: { provider: gateway, model: "bfl/flux-kontext-pro" },
   };
   const at = (op: string) => {

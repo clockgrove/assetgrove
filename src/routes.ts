@@ -641,8 +641,8 @@ function nanoBanana3(size: string | undefined): Route {
 /**
  * The defaults before #991, each a gateway model route a `settings.routes` entry picks by naming
  * the gateway provider and its model, with its own options, prices, grant and terms: gpt-image-2
- * at `high` and 1024x1024 unless the entry sets a size (the old `sheet` was 1536x1024), and Flux
- * Kontext Pro, which keeps its input's ratio.
+ * at `high` and 1024x1024 (1536x1024 for `sheet`, `modelRouteFor`) unless the entry sets a size,
+ * and Flux Kontext Pro, which keeps its input's ratio.
  */
 const FORMER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
   "openai/gpt-image-2": {
@@ -681,6 +681,21 @@ const FORMER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
     providerTermsAsOf: "2026-11-07",
   },
 };
+
+/**
+ * An adapter's model route for `operation`: gpt-image-2 picked for `sheet` keeps the old `sheet`
+ * default's 1536x1024 and its estimate, as it did before #991.
+ */
+function modelRouteFor(
+  routes: Readonly<Record<string, Route>> | undefined,
+  model: string,
+  operation: string,
+): Route | undefined {
+  const known = routes?.[model];
+  if (known === undefined || operation !== "sheet" || !GPT_IMAGE_2_MODEL.test(known.model))
+    return known;
+  return { ...known, ...gptImage2("1536x1024") };
+}
 
 /**
  * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models (#862)
@@ -1515,7 +1530,9 @@ export function resolveRoute(
     // A model the adapter knows beyond its default carries its own terms, grant and estimate.
     const p = providers.find((q) => q.id === override.provider);
     const known =
-      fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
+      fallback?.model === override.model
+        ? undefined
+        : modelRouteFor(p?.adapter.modelRoutes, override.model, operation);
     if (p !== undefined && known !== undefined) {
       fallback = { ...structuredClone(known), provider: p.id };
       keyBase = fallback;
