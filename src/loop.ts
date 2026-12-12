@@ -483,6 +483,12 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     error instanceof JobStoppedError ||
     error instanceof ConcurrentStopError ||
     error instanceof SpendHoldError;
+  // The spend hold a candidate stopped by another's failure met, through nested helpers.
+  const stoppedByHold = (error: unknown): SpendHoldError | undefined => {
+    let cause = error;
+    while (cause instanceof ConcurrentStopError) cause = cause.cause;
+    return cause instanceof SpendHoldError ? cause : undefined;
+  };
   // Concurrent candidates can meet the same refusal (a spend hold, a bad input): the run records
   // the first, once; a later one only stops its own candidate.
   let refused = false;
@@ -558,8 +564,11 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
             generations[index] = { error };
             return;
           }
-          if (!(error instanceof ConcurrentStopError) && !(fatal && fatal.index < index))
-            fatal = { index, error };
+          // A spend hold refuses every new paid call of the run, so a candidate stopped by
+          // another's hold would have met it too; it is recorded once, for the lowest index (#1023).
+          const own =
+            stoppedByHold(error) ?? (error instanceof ConcurrentStopError ? undefined : error);
+          if (own !== undefined && !(fatal && fatal.index < index)) fatal = { index, error: own };
           throw error;
         } finally {
           order.settle(index);
