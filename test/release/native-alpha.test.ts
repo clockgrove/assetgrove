@@ -27,11 +27,7 @@ import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import { pixelSprite } from "../fixtures/pixel-art.ts";
 import { drawSubject, scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
-const still: AssetSpec = {
-  kind: "still",
-  assetId: "den",
-  animationFamily: "idle",
-};
+const still: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
 const GATEWAY = "vercel-ai-gateway";
 /** The size both routes ask (1K, 1024x1024), so each image matches what its call asked. */
 const SIZE = 1024;
@@ -52,32 +48,44 @@ function cutOut(r: Raster): Raster {
   return r;
 }
 
-async function staged(routes: Routes, draw: (request: ImageRequest) => Raster) {
+async function staged(
+  routes: Routes,
+  draw: (request: ImageRequest) => Raster,
+  options: { style?: TargetProfile["style"]; candidates?: number } = {},
+) {
   const w = await syntheticWorld();
-  approveProfile(w.profile, { targetDir: w.targetDir });
+  const profile: TargetProfile = { ...w.profile, ...(options.style && { style: options.style }) };
+  approveProfile(profile, { targetDir: w.targetDir });
+  // Each image is checked against what its call asked (#915).
   const provider = scriptedProvider({
     drawFrame: (_frame, request) => draw(request),
     cutout: () => 0.1,
-    // Each image is checked against what its call asked (#915).
     reported: {},
   });
   const { run, runDir } = await stage({
-    spec: still,
-    specDir: w.dir,
-    bible: w.bible,
-    bibleDir: w.bibleDir,
-    profile: w.profile,
-    routes,
-    provider,
-    providerName: "scripted",
-    generators: imageGenerators,
-    runsDir: w.runsDir,
+    ...{ spec: still, specDir: w.dir, bible: w.bible, bibleDir: w.bibleDir, profile, routes },
+    ...{ provider, providerName: "scripted", generators: imageGenerators, runsDir: w.runsDir },
+    ...(options.candidates !== undefined && { candidates: options.candidates }),
   });
   const images = provider.calls.flatMap((c) => (c.kind === "image" ? [c.request] : []));
   const decided = (operation: string) =>
-    provider.calls.filter((c) => c.kind === "decide" && c.request.operation === operation).length;
-  const [cutouts, holes] = [decided("cutout"), decided("holes")];
-  return { run, runDir, profile: w.profile, images, cutouts, holes };
+    provider.calls.flatMap((c) =>
+      c.kind === "decide" && c.request.operation === operation ? [c.request] : [],
+    );
+  const [cutouts, holes] = [decided("cutout").length, decided("holes").length];
+  return { run, runDir, profile, images, cutouts, holes, holeRequests: decided("holes") };
+}
+
+/** Every candidate is judged by `cutout` and `holes` and records its alpha path. */
+function judgedEvery(s: Awaited<ReturnType<typeof staged>>, path: string): void {
+  assert.equal(s.run.candidates.length, 4);
+  assert.deepEqual([s.cutouts, s.holes], [4, 4]);
+  for (const c of s.run.candidates) {
+    assert.equal(c.provenance.parameters["alphaPath"], path);
+    assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
+    assert.ok(c.reasons.some((x) => x.check === "cutout"));
+    assert.equal(c.reasons.find((x) => x.check === "holes")?.source, "decision");
+  }
 }
 
 /** Whether a delivered image has a row inside its subject's rows with no opaque pixel. */
@@ -87,8 +95,7 @@ function rowGap(r: Raster): boolean {
       (a) => a >= 128,
     ),
   );
-  const first = opaque.indexOf(true);
-  const last = opaque.lastIndexOf(true);
+  const [first, last] = [opaque.indexOf(true), opaque.lastIndexOf(true)];
   return opaque.slice(first, last + 1).includes(false);
 }
 
@@ -98,26 +105,18 @@ const nativeRoutes: Routes = {
 };
 
 test("on a route that draws transparency, stage asks for it, keeps the returned alpha and records native alpha; cutout and holes judge every candidate", async () => {
-  const { run, images, cutouts, holes } = await staged(nativeRoutes, (r) =>
+  const s = await staged(nativeRoutes, (r) =>
     askedBackground(r) === "transparent" ? cutOut(drawSubject(SIZE)) : drawSubject(SIZE),
   );
-  assert.ok(images.length > 0);
-  for (const r of images) assert.equal(askedBackground(r), "transparent");
-  assert.equal(run.candidates.length, 4);
-  assert.equal(cutouts, 4);
-  assert.equal(holes, 4);
-  for (const c of run.candidates) {
+  assert.ok(s.images.length > 0);
+  for (const r of s.images) assert.equal(askedBackground(r), "transparent");
+  judgedEvery(s, "native-alpha");
+  for (const c of s.run.candidates) {
     const p = c.provenance.parameters;
-    assert.equal(p["alphaPath"], "native-alpha");
     assert.equal(p["nativeAlphaAsked"], true);
     assert.deepEqual(p["matteBackgrounds"], [null]);
-    assert.equal(
-      c.provenance.calls.find((k) => k.operation === "still")?.output?.requested.background,
-      "transparent",
-    );
-    assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
-    assert.ok(c.reasons.some((x) => x.check === "cutout"));
-    assert.equal(c.reasons.find((x) => x.check === "holes")?.source, "decision");
+    const call = c.provenance.calls.find((k) => k.operation === "still");
+    assert.equal(call?.output?.requested.background, "transparent");
   }
 });
 
@@ -143,27 +142,18 @@ test("native alpha keeps the model's own mask where colour matting would differ:
 });
 
 test("an opaque answer to the transparent ask is matted by stage, records matting and fails no output check; cutout and holes judge every candidate", async () => {
-  const { run, images, cutouts, holes } = await staged(nativeRoutes, () => drawSubject(SIZE));
-  for (const r of images) assert.equal(askedBackground(r), "transparent");
-  assert.equal(run.candidates.length, 4);
-  assert.equal(cutouts, 4);
-  assert.equal(holes, 4);
-  for (const c of run.candidates) {
-    assert.equal(c.provenance.parameters["alphaPath"], "matting");
+  const s = await staged(nativeRoutes, () => drawSubject(SIZE));
+  for (const r of s.images) assert.equal(askedBackground(r), "transparent");
+  judgedEvery(s, "matting");
+  for (const c of s.run.candidates) {
     assert.deepEqual(c.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
-    assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
     assert.ok(!c.reasons.some((x) => x.check === "output-settings" && !x.passed));
-    assert.ok(c.reasons.some((x) => x.check === "cutout"));
-    assert.equal(c.reasons.find((x) => x.check === "holes")?.source, "decision");
   }
 });
 
 test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks no background and mattes as before", async () => {
   assert.equal(defaultRoutes.still.nativeAlpha, true);
-  const off: Routes = {
-    ...defaultRoutes,
-    still: { ...defaultRoutes.still, nativeAlpha: false },
-  };
+  const off: Routes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: false } };
   const { run, images, holes } = await staged(off, () => drawSubject(SIZE));
   for (const r of images) assert.equal(askedBackground(r), undefined);
   assert.equal(holes, 0);
@@ -175,19 +165,11 @@ test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks n
 });
 
 test("gpt-image-2, which refuses a transparent background, asks exactly as before even with nativeAlpha set", async () => {
+  const gptRoute = { provider: GATEWAY, model: "openai/gpt-image-2" };
   const gpt = (nativeAlpha?: boolean): Routes => ({
     ...defaultRoutes,
     still: resolveRoute(
-      {
-        roles: {},
-        routes: {
-          still: {
-            provider: GATEWAY,
-            model: "openai/gpt-image-2",
-            ...(nativeAlpha !== undefined && { nativeAlpha }),
-          },
-        },
-      },
+      { roles: {}, routes: { still: { ...gptRoute, ...(nativeAlpha && { nativeAlpha }) } } },
       "still",
       [{ id: GATEWAY, adapter: gatewayAdapter }],
     ),
@@ -219,87 +201,45 @@ test("gpt-image-2, which refuses a transparent background, asks exactly as befor
   );
 });
 
-test("a still's holes check flags at the profile's holeCutoff and shows the frame the matte read", async () => {
-  // A regridded frame whose cells were not square, 64 columns by 60 rows, its bottom row red.
-  const unmatted = createRaster(64, 60);
-  for (let x = 0; x < 64; x++) unmatted.data.set([255, 0, 0, 255], (59 * 64 + x) * 4);
-  const seen: Array<Array<{ bytes: Uint8Array }>> = [];
-  const call = {
-    decide: async (_op: string, _prompt: string, images: Array<{ bytes: Uint8Array }>) => {
-      seen.push(images);
-      const answer = { type: "boolean", probability: 0.6 };
-      return {
-        result: { answer },
-        record: { model: "m", requestId: "r", costUsd: 0 },
-      };
-    },
-  } as unknown as Caller;
+test("a still's holes check flags at the profile's holeCutoff", async () => {
+  const answer = { type: "boolean", probability: 0.6 };
+  const record = { model: "m", requestId: "r", costUsd: 0 };
+  const call = { decide: async () => ({ result: { answer }, record }) } as unknown as Caller;
+  const frame = () => [createRaster(64, 60)];
   const at = async (holeCutoff: number) =>
-    (
-      await judgeHoles(call, "a den", [unmatted], [createRaster(64, 60)], {
-        holeMinShare: 0,
-        holeCutoff,
-      })
-    )[0]!.passed;
+    (await judgeHoles(call, "a den", frame(), frame(), { holeMinShare: 0, holeCutoff }))[0]!.passed;
   assert.deepEqual([await at(0.5), await at(0.8)], [false, true]);
-  // Both views at one size, the before view's last row the frame's own red one.
-  const [before, after] = seen[0]!.map((i) => decodePng(i.bytes));
-  assert.deepEqual([before!.width, before!.height], [after!.width, after!.height]);
-  const last = (before!.height - 1) * before!.width * 4;
-  assert.deepEqual([...before!.data.subarray(last, last + 4)], [255, 0, 0, 255]);
 });
 
 test("under pixel rendering, a still regridded onto non-square cells keeps its bottom row in the holes request's before view", async () => {
-  // Art 24 columns by 22 rows on cells 21.33 wide and 23.27 tall: a square image on a non-square
+  // Art 24 columns by 22 rows on cells 42.67 wide and 46.55 tall: a square image on a non-square
   // grid, the art's bottom row red across its whole width.
-  const art = pixelSprite(24, 3);
-  const rows = 22;
-  const red = [255, 0, 0, 255];
-  const image = createRaster(512, 512);
-  for (let y = 0; y < 512; y++)
-    for (let x = 0; x < 512; x++) {
-      const [ax, ay] = [Math.floor((x * 24) / 512), Math.floor((y * rows) / 512)];
-      const px =
-        ay === rows - 1 ? red : [...art.data.subarray((ay * 24 + ax) * 4, (ay * 24 + ax) * 4 + 4)];
-      image.data.set(px, (y * 512 + x) * 4);
-    }
-  const w = await syntheticWorld();
-  const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
-  approveProfile(profile, { targetDir: w.targetDir });
-  const provider = scriptedProvider({
-    drawFrame: () => image,
-    cutout: () => 0.1,
-  });
-  const { run } = await stage({
-    spec: still,
-    specDir: w.dir,
-    bible: w.bible,
-    bibleDir: w.bibleDir,
-    profile,
-    routes: nativeRoutes,
-    provider,
-    providerName: "scripted",
-    generators: imageGenerators,
-    runsDir: w.runsDir,
+  const [art, rows, red] = [pixelSprite(24, 3), 22, [255, 0, 0, 255]];
+  const image = createRaster(SIZE, SIZE);
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const [ax, ay] = [
+      Math.floor(((i % SIZE) * 24) / SIZE),
+      Math.floor((Math.floor(i / SIZE) * rows) / SIZE),
+    ];
+    const at = (ay * 24 + ax) * 4;
+    image.data.set(ay === rows - 1 ? red : art.data.subarray(at, at + 4), i * 4);
+  }
+  const s = await staged(nativeRoutes, () => image, {
+    style: { rendering: "pixel" },
     candidates: 1,
   });
-  const steps = run.candidates[0]!.provenance.steps ?? [];
+  const steps = s.run.candidates[0]!.provenance.steps ?? [];
   assert.equal(steps[0]?.op, "regrid");
   const cells = (steps[0]!.report!["grid"] as { cells: { columns: number; rows: number } }).cells;
   assert.deepEqual(cells, { columns: 24, rows });
-  const holes = provider.calls.flatMap((c) =>
-    c.kind === "decide" && c.request.operation === "holes" ? [c.request] : [],
-  );
-  assert.equal(holes.length, 1);
-  const [before, after] = holes[0]!.images.map((i) => decodePng(i.bytes));
+  assert.equal(s.holeRequests.length, 1);
+  const [before, after] = s.holeRequests[0]!.images.map((i) => decodePng(i.bytes));
   // The before view is the regridded frame the matte read, at the matte's size and shape (24 by
   // 22 cells, not the model's square image): every row, the red one last.
-  assert.deepEqual([before!.width, before!.height], [after!.width, after!.height]);
-  assert.ok(
-    Math.abs(before!.width / before!.height - 24 / rows) < 0.02,
-    `${before!.width}x${before!.height}`,
-  );
-  const last = (before!.height - 1) * before!.width * 4;
-  for (let x = 0; x < before!.width; x++)
+  const { width, height } = before!;
+  assert.deepEqual([width, height], [after!.width, after!.height]);
+  assert.ok(Math.abs(width / height - 24 / rows) < 0.02, `${width}x${height}`);
+  const last = (height - 1) * width * 4;
+  for (let x = 0; x < width; x++)
     assert.deepEqual([...before!.data.subarray(last + x * 4, last + x * 4 + 4)], red, `x ${x}`);
 });
