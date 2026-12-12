@@ -3,7 +3,7 @@
  * back to the frame by the still's own matte, fit and style steps, and a profile with no frame size
  * keeps the edit as it came back.
  */
-import { approve } from "../fixtures/env.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -104,27 +104,42 @@ async function change(framed: boolean, opaque: boolean) {
   });
 }
 
-for (const opaque of [true, false]) {
-  test(`a framed still's ${opaque ? "opaque" : "cut-out"} 1024x1024 edit on the default edit route is fitted to its 128x128 frame, background transparent`, async () => {
-    const { run, bytes } = await change(true, opaque);
-    const [candidate] = run.candidates;
-    assert.ok(candidate);
-    assert.deepEqual(candidate.provenance.models, ["bfl/flux-kontext-pro"]);
-    const image = decodePng(bytes);
-    assert.deepEqual([image.width, image.height], [128, 128]);
-    assert.equal(getPixel(image, 0, 0)[3], 0, "the background is transparent");
-    assert.equal(getPixel(image, 64, 100)[3], 255, "the stem is kept");
-    const check = (name: string) => candidate.reasons.find((r) => r.check === name);
-    assert.equal(check("frame-count")?.passed, true);
-    assert.equal(check("transparency")?.passed, true);
-    assert.equal(check("fit")?.passed, true);
-    const fit = candidate.provenance.parameters["fit"] as Record<string, unknown>;
-    assert.deepEqual(fit["from"], { width: 1024, height: 1024 });
-    assert.deepEqual(fit["to"], { width: 128, height: 128 });
-    assert.deepEqual(fit["matteBackgrounds"], [opaque ? "#ffffff" : null]);
-    assert.ok(candidate.provenance.steps?.some((s) => s.op === "apply-style"));
-  });
-}
+/** The default `edit` route (no route settings), and Flux Kontext Pro selected through `settings.routes`. */
+const ROUTES = [
+  {
+    name: "the default edit route (Nano Banana 3)",
+    model: "google/gemini-nano-banana-3",
+    routes: {},
+  },
+  {
+    name: "bfl/flux-kontext-pro (settings.routes)",
+    model: "bfl/flux-kontext-pro",
+    routes: { edit: { provider: "scripted", model: "bfl/flux-kontext-pro" } },
+  },
+];
+
+for (const route of ROUTES)
+  for (const opaque of [true, false])
+    test(`a framed still's ${opaque ? "opaque" : "cut-out"} 1024x1024 edit on ${route.name} is fitted to its 128x128 frame, background transparent`, async () => {
+      writeSettings({ routes: route.routes });
+      const { run, bytes } = await change(true, opaque);
+      const [candidate] = run.candidates;
+      assert.ok(candidate);
+      assert.deepEqual(candidate.provenance.models, [route.model]);
+      const image = decodePng(bytes);
+      assert.deepEqual([image.width, image.height], [128, 128]);
+      assert.equal(getPixel(image, 0, 0)[3], 0, "the background is transparent");
+      assert.equal(getPixel(image, 64, 100)[3], 255, "the stem is kept");
+      const check = (name: string) => candidate.reasons.find((r) => r.check === name);
+      assert.equal(check("frame-count")?.passed, true);
+      assert.equal(check("transparency")?.passed, true);
+      assert.equal(check("fit")?.passed, true);
+      const fit = candidate.provenance.parameters["fit"] as Record<string, unknown>;
+      assert.deepEqual(fit["from"], { width: 1024, height: 1024 });
+      assert.deepEqual(fit["to"], { width: 128, height: 128 });
+      assert.deepEqual(fit["matteBackgrounds"], [opaque ? "#ffffff" : null]);
+      assert.ok(candidate.provenance.steps?.some((s) => s.op === "apply-style"));
+    });
 
 test("a profile with no frame size delivers the edit at the size it came back, byte for byte", async () => {
   const { run, bytes, returned } = await change(false, false);
