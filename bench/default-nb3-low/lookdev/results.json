@@ -13,11 +13,7 @@
       "settings": "the default route with no route settings: 1:1 at 1K, thinkingLevel low"
     }
   },
-  "subjects": [
-    "fox-1",
-    "fox-2",
-    "fox-3"
-  ],
+  "subjects": ["fox-1", "fox-2", "fox-3"],
   "candidates": [
     {
       "subject": "fox-1",

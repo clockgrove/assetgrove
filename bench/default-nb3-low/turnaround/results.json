@@ -13,11 +13,7 @@
       "settings": "the default route with no route settings: 1:1 at 1K, thinkingLevel low"
     }
   },
-  "subjects": [
-    "bowl",
-    "fence-panel",
-    "garage"
-  ],
+  "subjects": ["bowl", "fence-panel", "garage"],
   "candidates": [
     {
       "subject": "bowl",
