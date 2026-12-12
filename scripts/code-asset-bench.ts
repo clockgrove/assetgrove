@@ -25,6 +25,7 @@
  * Needs VERCEL_AI_GATEWAY_API_KEY (and TRIPO_API_KEY for 3D).
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -380,6 +381,15 @@ async function save(results: Results): Promise<void> {
     join(dirOf(results.medium), "results.json"),
     `${JSON.stringify(results, null, 2)}\n`,
   );
+}
+
+/** The repo's biome formats what the bench writes, so `pnpm check` passes on it as written. */
+function formatOutput(medium: Medium): void {
+  const files = ["results.json", "table.md"]
+    .map((f) => join(dirOf(medium), f))
+    .filter((f) => existsSync(f));
+  if (files.length === 0) return;
+  execFileSync("node_modules/.bin/biome", ["check", "--write", ...files], { stdio: "inherit" });
 }
 
 const usd = (n: number) => `$${n.toFixed(3)}`;
@@ -1472,10 +1482,23 @@ async function run(
   const results = await load(medium);
   if (["check", "graded", "all"].includes(step))
     requireFetched(...results.candidates.map((c) => join("bench/code-assets", medium, c.file)));
-  if (step === "generate" || step === "all") await generate(medium, results, only, onlyArms);
-  if (step === "check" || step === "all") await check(medium, results);
-  if (step === "graded" || step === "all") await graded(medium, results);
-  console.log(await report(medium, results));
+  try {
+    if (step === "generate" || step === "all") {
+      await generate(medium, results, only, onlyArms);
+      formatOutput(medium);
+    }
+    if (step === "check" || step === "all") {
+      await check(medium, results);
+      formatOutput(medium);
+    }
+    if (step === "graded" || step === "all") {
+      await graded(medium, results);
+      formatOutput(medium);
+    }
+    console.log(await report(medium, results));
+  } finally {
+    formatOutput(medium);
+  }
   if (step !== "report")
     console.log(
       `bench spend so far: ${usd(openBench({ workItem: WORK_ITEM, capUsd: BENCH_CAP_USD }).spentUsd())}`,
