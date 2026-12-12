@@ -95,14 +95,7 @@
                 "width": 695,
                 "height": 1022
               },
-              "palette": [
-                "#2b2a33",
-                "#3f7a4a",
-                "#8a5a3a",
-                "#e2c04a",
-                "#c2452b",
-                "#f1e6cf"
-              ]
+              "palette": ["#2b2a33", "#3f7a4a", "#8a5a3a", "#e2c04a", "#c2452b", "#f1e6cf"]
             },
             "provenance": {
               "generator": "still",
@@ -114,9 +107,7 @@
               ],
               "prompt": "Look and style of the image:\nPalette, use only these colours: #2b2a33, #3f7a4a, #8a5a3a, #e2c04a, #c2452b, #3a5a9a, #f1e6cf.\nMood: [sharedText:12], [sharedText:13], [sharedText:14].\nStyle note: [sharedText:0]\nStyle note: [sharedText:1]\nStyle note: [sharedText:2]\nStyle note: [sharedText:3]\nStyle note: [sharedText:4]\nStyle note: [sharedText:5]\nStyle note: [sharedText:6]\nStyle note: [sharedText:7]\nStyle note: [sharedText:8]\nStyle note: [sharedText:9]\nStyle note: [sharedText:10]\nStyle note: [sharedText:11]\nSubject reference (subject): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.\nPerspective sample: match only its camera angle, nothing else.\nPalette swatch: use only these colours.\nSubject: lamplighter, [sharedText:15].\nDraw a single still image of the subject.\nOne whole subject, uncropped and centred, on a plain background.\nThe image will be scaled down to 1024x1024 px, so keep the silhouette clear and readable.\nColour it only in the palette's colours (#2b2a33, #3f7a4a, #8a5a3a, #e2c04a, #c2452b, #3a5a9a, #f1e6cf), even where the subject's real colours differ.",
               "parameters": {
-                "matteBackgrounds": [
-                  "#f1e6cf"
-                ],
+                "matteBackgrounds": ["#f1e6cf"],
                 "frame": {
                   "width": 1024,
                   "height": 1024
@@ -279,7 +270,7 @@
                   "requestIdSource": "provider",
                   "startedAt": "2026-12-12T04:18:12.040Z",
                   "finishedAt": "2026-12-12T04:18:13.798Z",
-                  "costUsd": 4.596e-05,
+                  "costUsd": 4.596e-5,
                   "costSource": "provider",
                   "providerTerms": "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
                   "providerTermsAsOf": "2026-11-17",
@@ -383,12 +374,8 @@
                     "name": "assetgrove-xmp",
                     "version": "1"
                   },
-                  "inputs": [
-                    "525fa3089c340d93ddc87fb438ae6b21964a6d9eb8e5ceae807448241fc2beef"
-                  ],
-                  "outputs": [
-                    "525fa3089c340d93ddc87fb438ae6b21964a6d9eb8e5ceae807448241fc2beef"
-                  ]
+                  "inputs": ["525fa3089c340d93ddc87fb438ae6b21964a6d9eb8e5ceae807448241fc2beef"],
+                  "outputs": ["525fa3089c340d93ddc87fb438ae6b21964a6d9eb8e5ceae807448241fc2beef"]
                 }
               ]
             },
@@ -404,7 +391,7 @@
         {
           "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M7HA7BXBT1BY2VX81YGQR2",
-          "costUsd": 2.516e-05
+          "costUsd": 2.516e-5
         },
         {
           "route": "vercel-ai-gateway:still:google/gemini-nano-banana-3",
@@ -414,7 +401,7 @@
         {
           "route": "vercel-ai-gateway:cutout:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M7J20ZCYBEM5293KMWDRGA",
-          "costUsd": 4.596e-05
+          "costUsd": 4.596e-5
         },
         {
           "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
@@ -463,7 +450,7 @@
         {
           "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M7JPG6CJV09VFPBQK12K0H",
-          "costUsd": 7.12e-06
+          "costUsd": 7.12e-6
         },
         {
           "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
@@ -488,7 +475,7 @@
         {
           "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M7K2HXCFPN534YXBR8E6HA",
-          "costUsd": 2.832e-05
+          "costUsd": 2.832e-5
         },
         {
           "route": "vercel-ai-gateway:sheet:google/gemini-nano-banana-3",
