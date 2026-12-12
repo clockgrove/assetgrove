@@ -13,7 +13,7 @@
  * no count, so it is recorded but never judged honoured on its own.
  *
  * The probe calls the gateway itself, because the product's route fixes `maxOutputTokens`. Every
- * call is still reserved first, at the route's documented worst case, against the bench's own run
+ * call is still reserved first, at its worst case (thinking at the listed 65,536), against the bench's own run
  * cap (`Budget`) and spend ledger (`<work>/state/spend.jsonl`, work item `nb3-limits`), and is
  * settled at the cost the gateway reports, or at its reservation when the call fails. A 4xx answer
  * is recorded as the limits refused; any other failure, or a cap or ledger refusal, stops the probe
@@ -88,14 +88,20 @@ const PROMPT =
 const REFERENCE = join(ROOT, "bench", "best-vs-best", "poses", "default-pose-1.png");
 const promptBytes = Buffer.byteLength(PROMPT);
 
-/** The reservation of one call: the route's documented worst case at the tier. */
+/** The model's most output tokens (the gateway's `GET /v1/models`), the bound of an unlimited call. */
+const LISTED_MAX_OUTPUT_TOKENS = 65536;
+
+/** The reservation of one call: its worst case at the tier, thinking at the listed maximum. */
 const worstUsd = (tier: string) =>
-  imageForecastUsd(model, { promptBytes, references: 1, imageSize: tier });
+  imageForecastUsd(
+    { ...model, maxOutputTokens: LISTED_MAX_OUTPUT_TOKENS },
+    { promptBytes, references: 1, imageSize: tier },
+  );
 
 /** What a call would reserve with `tokens` as its thinking and text bound. */
 const limitReservationUsd = (tier: string, tokens: number) =>
   imageForecastUsd(
-    { ...model, maxOutputTokens: tokens, forecastOutputTokens: tokens },
+    { ...model, maxOutputTokens: tokens },
     {
       promptBytes,
       references: 1,

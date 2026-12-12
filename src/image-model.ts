@@ -21,13 +21,11 @@ export interface ImageModel {
   outputUsdPerMillion: number;
   /** The most input tokens one reference image counts as. */
   imageInputTokens: number;
-  /** The thinking cap sent as the call's `maxOutputTokens`: thinking and text, not the image. */
-  maxOutputTokens: number;
   /**
-   * The output tokens the forecast prices when the model thinks past `maxOutputTokens` (#869): its
-   * listed maximum output. Absent, the forecast prices `maxOutputTokens`.
+   * The thinking cap sent as the call's `maxOutputTokens`: thinking and text, not the image. The
+   * forecast prices it at the output price.
    */
-  forecastOutputTokens?: number;
+  maxOutputTokens: number;
 }
 
 /** The settings a language-served image call sends, recorded in its provenance. */
@@ -168,7 +166,7 @@ export function languageImageSettings(
 /**
  * The most one call can cost at the listed prices: each prompt byte as one input token, each
  * reference as the model's per-image maximum, the output image at its tier's price, and the
- * thinking at the output price, at `forecastOutputTokens` else the thinking cap.
+ * thinking cap at the output price.
  */
 export function imageForecastUsd(
   model: ImageModel,
@@ -178,8 +176,7 @@ export function imageForecastUsd(
     model.sizeTiers.find((t) => t.tier === (sent.imageSize ?? "1K")) ?? model.sizeTiers[0];
   const inputTokens = sent.promptBytes + sent.references * model.imageInputTokens;
   return (
-    (inputTokens * model.inputUsdPerMillion +
-      (model.forecastOutputTokens ?? model.maxOutputTokens) * model.outputUsdPerMillion) /
+    (inputTokens * model.inputUsdPerMillion + model.maxOutputTokens * model.outputUsdPerMillion) /
       1e6 +
     (tier?.usd ?? 0)
   );

@@ -1199,3 +1199,19 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 - **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
 - **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.
 - **Live.** One call per operation through caps and ledger (`scripts/default-nb3-live.ts`) passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
+
+## Nano Banana 3 reserves its 4,096-token thinking cap (#1000, 2026-12-12)
+
+#991's reservation priced 65,536 thinking tokens, so a default 4-candidate sprite-strip `stage --dry-run` forecast $13.55 against the $5 run cap. #1000's probe ([results](../bench/nb3-limits/results.json), 36 calls, $1.905227) sent each limit 3 times at 1K and 2K:
+
+- **Honoured:** `maxOutputTokens` 4,096, with or without `thinkingLevel: "low"`; every call returned an image, thinking and text peaked at 2,323 tokens at 1K.
+- **Not:** `maxOutputTokens` 1,024 (two of three 1K calls returned no image); `thinkingBudget` 1,024 (up to 5,376 thinking tokens); `thinkingLevel: "low"` alone names no bound.
+
+Maintainer's decision: calls keep sending 4,096, and each reserves the tier price, the prompt and references, and 4,096 tokens at the output price. The thinking level is unchanged. Plan estimates (14 references, 8,192 prompt bytes): $0.100128 at 1K, $0.116928 at 2K. The dry run forecasts $2.49; caps stay.
+
+Measured against it:
+
+- The probe's costliest call at the cap: $0.063752 at 2K.
+- #991's live calls: $0.050657, $0.041484, $0.093588.
+- #914's costliest single call: a 2K sheet with 3 references, $0.116372, under the 2K estimate. Its $0.176 candidate was two 1K calls (one redraw).
+- #869 saw thinking pass the cap (up to 6,358 tokens, $0.1203 at 2K with 3 references). Such a call settles at its cost; above its route's estimate it holds ([settings](settings.md#billing)).

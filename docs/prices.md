@@ -10,9 +10,9 @@
 <!-- prices:start -->
 | Route                | Provider            | Model                                  | Unit            | USD    | Quality | Size      | References | Reservation | Calls per run | Run USD | Listed on  |
 | -------------------- | ------------------- | -------------------------------------- | --------------- | ------ | ------- | --------- | ---------- | ----------- | ------------- | ------- | ---------- |
-| `still`              | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.560928    |               |         | 2026-12-09 |
-| `edit`               | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | image           | 0.0336 |         |           | 0          | 0.560928    |               |         | 2026-12-09 |
-| `sheet`              | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | 1536x1024 image | 0.0504 |         | 1536x1024 | 0          | 0.577728    |               |         | 2026-12-09 |
+| `still`              | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.100128    |               |         | 2026-12-09 |
+| `edit`               | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | image           | 0.0336 |         |           | 0          | 0.100128    |               |         | 2026-12-09 |
+| `sheet`              | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | 1536x1024 image | 0.0504 |         | 1536x1024 | 0          | 0.116928    |               |         | 2026-12-09 |
 | `vision`             | `vercel-ai-gateway` | `google/gemini-3-flash`                | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-12-04 |
 | `identity`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `prompt-policy`      | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |

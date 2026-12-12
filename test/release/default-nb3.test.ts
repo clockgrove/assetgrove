@@ -30,7 +30,7 @@ async function ok(args: string[], cwd?: string): Promise<Doc> {
 test("with no route settings, the dry runs of stage, generate-sheet and request-change plan Nano Banana 3 at its listed reservation", async () => {
   writeSettings({ routes: {} });
   // The reservations settings show lists (below).
-  const reservation: Record<string, number> = { still: 0.560928, sheet: 0.577728, edit: 0.560928 };
+  const reservation: Record<string, number> = { still: 0.100128, sheet: 0.116928, edit: 0.100128 };
   const world = await syntheticWorld();
   const target = gitTarget(world.targetDir);
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -89,9 +89,9 @@ test("settings show prices each Nano Banana 3 default at its size tier, with its
     const p = pick(route);
     return [p["model"], p["unit"], p["usd"], p["size"], p["reservationUsd"], p["listedOn"]];
   };
-  const listed = [0.560928, "2026-12-09"];
+  const listed = [0.100128, "2026-12-09"];
   assert.deepEqual(at("still"), [NB3, "1024x1024 image", 0.0336, "1024x1024", ...listed]);
-  assert.deepEqual(at("sheet"), [NB3, "1536x1024 image", 0.0504, "1536x1024", 0.577728, listed[1]]);
+  assert.deepEqual(at("sheet"), [NB3, "1536x1024 image", 0.0504, "1536x1024", 0.116928, listed[1]]);
   assert.deepEqual(at("edit"), [NB3, "image", 0.0336, null, ...listed]);
   assert.deepEqual([pick("still")["quality"], pick("still")["references"]], [null, 0]);
 });
@@ -114,4 +114,32 @@ test("a route setting still picks gpt-image-2 for still and sheet and Flux Konte
   assert.deepEqual(at("sheet"), [gpt, "1536x1024", 0.60576, "high", undefined, grant, undefined]);
   const flux = ["bfl/flux-kontext-pro", undefined, 0.05, undefined, true, "LicenseRef-bfl-api"];
   assert.deepEqual(at("edit"), [...flux, undefined]);
+});
+
+test("with no settings, a default 4-candidate sprite-strip stage --dry-run fits the default run cap (#1000)", async () => {
+  writeSettings({ routes: {} });
+  const world = await syntheticWorld();
+  const bible = join(world.bibleDir, "BIBLE.md");
+  await writeStyleBible(bible, world.bible);
+  const profile = join(world.dir, "profile.json");
+  await writeFile(profile, JSON.stringify(world.profile));
+  const strip = join(world.dir, "strip.json");
+  await writeFile(strip, JSON.stringify(shelterSpec));
+  const dry = await ok([
+    "stage",
+    "--spec",
+    strip,
+    "--bible",
+    bible,
+    "--profile",
+    profile,
+    "--dry-run",
+  ]);
+  const edits = (dry["jobs"] as Doc[]).find((j) => j["operation"] === "edit")!;
+  assert.deepEqual([dry["candidates"], dry["capUsd"], dry["capSource"]], [4, 5, "settings"]);
+  assert.deepEqual(
+    [edits["model"], edits["count"], edits["estimatedCostUsd"]],
+    [NB3, 24, 0.100128],
+  );
+  assert.ok(dry["forecastUsd"] <= dry["capUsd"], `forecast ${dry["forecastUsd"]}`);
 });
