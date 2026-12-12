@@ -15,7 +15,7 @@ import { Budget } from "../src/budget.ts";
 import { Caller, collectCalls } from "../src/calls.ts";
 import type { CallRecord } from "../src/types.ts";
 import { digestOf } from "../src/confirm/records.ts";
-import type { DecisionQuestion } from "../src/gateway/provider.ts";
+import type { DecisionQuestion, TokenCounts } from "../src/gateway/provider.ts";
 import {
   collectOutputMismatches,
   compareOutput,
@@ -198,6 +198,8 @@ export interface CallNote {
   costUsd: number;
   ms: number;
   requestId: string;
+  /** The token counts the provider reported (#869), thinking included (#1020). */
+  tokens?: TokenCounts;
   /**
    * #915's output record: what the call asked, what the provider reported and what came back, and
    * each mismatch. `derived`: worked out after the call from the route and the committed file, for
@@ -289,6 +291,7 @@ export async function timedImage(
       costUsd: record.costUsd,
       ms,
       requestId: record.requestId,
+      ...(record.tokens !== undefined && { tokens: record.tokens }),
       ...(record.output !== undefined && { output: record.output }),
     },
   };

@@ -11,8 +11,8 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 | `still`                                               | `google/gemini-nano-banana-3` | $0.13    | Stills and key poses, with references; 1024x1024.                                                                                                          |
 | `sheet`                                               | `google/gemini-nano-banana-3` | $0.15    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
 | `edit`                                                | `google/gemini-nano-banana-3` | $0.13    | Each animation frame, as an edit of the key pose.                                                                                                          |
-| `lookdev`                                             | `google/gemini-nano-banana-3` | $0.11    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)); 1024x1024, low thinking.                                           |
-| `turnaround`                                          | `google/gemini-nano-banana-3` | $0.13    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); 1024x1024, low thinking.                                                  |
+| `lookdev`                                             | `google/gemini-nano-banana-3` | $0.11    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)); low thinking.                                                      |
+| `turnaround`                                          | `google/gemini-nano-banana-3` | $0.13    | Redraws a subject's photos as one sheet ([turnaround.md](turnaround.md)); low thinking.                                                                    |
 | `video`                                               | `klingai/kling-v2.6-i2v`      | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
 | `vision`                                              | `google/gemini-3-flash`       | $0.02    | QA verdicts, grouping proposals (forecast below) and card summaries ([library.md](library.md#summaries)).                                                  |
 | `compiler`                                            | `google/gemini-3-flash`       | $0.02    | Prompt compilation for `plan`.                                                                                                                             |
@@ -50,7 +50,7 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 
 ## Gemini image models
 
-Nano Banana 3 is the `still`, `sheet` and `edit` default ([old routes](settings.md#image-routes-before-991)), and the `lookdev` and `turnaround` one at `thinkingLevel: "low"` ([old routes](settings.md#image-routes-before-1020)); others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
+Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround` ([old routes](settings.md#former-image-routes)); others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
 
 | Model                           | Estimate at 1K / 2K / 4K | Ratios       |
 | ------------------------------- | ------------------------ | ------------ |
@@ -58,7 +58,7 @@ Nano Banana 3 is the `still`, `sheet` and `edit` default ([old routes](settings.
 | `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
 | `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
 
-None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([#1000](decisions.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192-1000-2026-12-12)). `lookdev` is forecast at the 4 images a restyle sends, `turnaround` at 14 (its photos are the caller's); each call reserves at its own.
+None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([#1000](decisions.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192-1000-2026-12-12)).
 
 ## Direct routes (Anthropic and OpenAI)
 

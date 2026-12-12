@@ -208,23 +208,15 @@ A local-only setup is in [models.md](models.md#local-only-recipe).
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
 
-### Image routes before #991
+### Former image routes
 
-Gateway routes ([why](decisions.md#nano-banana-3-is-the-default-for-still-sheet-and-edit-991-2026-12-11)); gpt-image-2's `sheet` keeps 1536x1024:
+Gateway: [#991](decisions.md#nano-banana-3-is-the-default-for-still-sheet-and-edit-991-2026-12-11), [#1020](decisions.md#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround-1020-2026-12-12). gpt-image-2's `sheet` keeps 1536x1024:
 
 ```json
 "routes":{"still":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
 "sheet":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
-"edit":{"provider":"vercel-ai-gateway","model":"bfl/flux-kontext-pro"}}
-```
-
-### Image routes before #1020
-
-`lookdev` and `turnaround` on gpt-image-2 at `high`, 1024x1024 ([why](decisions.md#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround-1020-2026-12-12)):
-
-```json
-"routes":{"lookdev":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
-"turnaround":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"}}
+"edit":{"provider":"vercel-ai-gateway","model":"bfl/flux-kontext-pro"},
+"lookdev":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},"turnaround":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"}}
 ```
 
 ## Caps and ledger
