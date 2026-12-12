@@ -24,6 +24,7 @@ import { checker, OUT, reportedQuality } from "./best-vs-best-lib.ts";
 import type { Results } from "./best-vs-best-lib.ts";
 import { gradedOutcome, measureMargin, NOISE_RATE } from "./best-vs-best-margin.ts";
 import type { MarginMeasure } from "./best-vs-best-margin.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const CELL = 160;
 const PAD = 8;
@@ -450,6 +451,7 @@ const all = await Promise.all(
 );
 for (const test of tests) {
   const dir = join(root, test);
+  requireFetched(dir);
   const results = await read(test);
   const summary = summarize(results, borrowedFor(results, all));
   await writeFile(join(dir, "table.md"), tableOf(results, summary));
