@@ -27,7 +27,8 @@ import {
 import { createRaster, decodeImage, encodePng } from "../src/image/raster.ts";
 import type { Raster } from "../src/image/raster.ts";
 import { resampleTo } from "../src/image/resample.ts";
-import { providerOfAdapter } from "../src/providers/adapter.ts";
+import { providerOfAdapter, tripoAdapter } from "../src/providers/adapter.ts";
+import { ProviderSet } from "../src/providers/set.ts";
 import { sha256 } from "../src/request.ts";
 import type { PromptLayout } from "../src/request.ts";
 import { defaultRoutes } from "../src/routes.ts";
@@ -121,42 +122,74 @@ export interface Bench {
   spentUsd(): number;
 }
 
+/** What a bench may ask of `openBench` beyond the default: every field is optional. */
+export interface BenchOptions {
+  /** Adds the Tripo provider, so a `model3d` call is served beside the gateway's calls. */
+  tripo?: boolean;
+  /** A work item of its own, so its spend is counted and capped apart from the other benches'. */
+  workItem?: string;
+  /** The most this work item and this process may spend, in place of the default caps. */
+  capUsd?: number;
+}
+
 /** Writes the bench's settings in its work directory and opens its ledger. */
-export function openBench(): Bench {
+export function openBench(options: BenchOptions = {}): Bench {
   const dir = workDir();
+  const runUsd = options.capUsd ?? RUN_USD;
+  const workItem = options.workItem ?? "best-vs-best";
   mkdirSync(join(dir, "config"), { recursive: true });
   const path = join(dir, "config", "settings.json");
   const baseURL = gatewayBaseURL();
   const file = {
     format: "assetgrove-settings/2",
     stateDir: join(dir, "state"),
-    caps: { runUsd: RUN_USD, dailyUsd: BENCH_USD, workItemUsd: BENCH_USD },
+    caps: { runUsd, dailyUsd: BENCH_USD, workItemUsd: options.capUsd ?? BENCH_USD },
     headless: { operator: "best-vs-best-bench" },
     providers: {
       "vercel-ai-gateway": {
         limit: { kind: "key-budget", usd: BENCH_USD },
         ...(baseURL !== undefined && { baseURL }),
       },
+      // Tripo's published price of a credit; the bench ledger settles each task by its credits.
+      ...(options.tripo && {
+        tripo: { limit: { kind: "key-budget", usd: BENCH_USD }, usdPerCredit: 0.01 },
+      }),
     },
   };
   writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
   const env = { ...process.env, ASSETGROVE_CONFIG: path };
   const settings = loadSettings({ env, cwd: dir });
-  const ledger = SpendLedger.fromSettings(settings, { workItem: "best-vs-best", env });
+  const ledger = SpendLedger.fromSettings(settings, { workItem, env });
   const spentUsd = () => ledger.status().limits.find((l) => l.limit === "work-item")?.spentUsd ?? 0;
   const start = spentUsd();
   const gateway = providerOfAdapter(settings, "vercel-ai-gateway", { env });
+  const tripo = options.tripo ? providerOfAdapter(settings, "tripo", { env }) : undefined;
+  // With Tripo, each route names its provider as the product's settings resolve it: Tripo for the
+  // operations its adapter has a default for, the gateway for the rest.
+  const served = (routes: Routes): Routes =>
+    Object.fromEntries(
+      Object.entries(routes).map(([op, route]) => [
+        op,
+        {
+          ...route,
+          provider:
+            route.provider ?? (op in (tripoAdapter.defaultRoutes ?? {}) ? "tripo" : gateway.id),
+        },
+      ]),
+    ) as Routes;
   return {
     spentUsd,
     caller(routes, what, styleReferences) {
-      const left = Math.max(0, RUN_USD - (spentUsd() - start));
-      const budget = new Budget(left, ledgerFor(ledger, gateway.provider, undefined));
+      const left = Math.max(0, runUsd - (spentUsd() - start));
+      const mapped = tripo ? served(routes) : routes;
+      const provider = tripo ? new ProviderSet([gateway, tripo], mapped) : gateway.provider;
+      const budget = new Budget(left, ledgerFor(ledger, provider, undefined));
       budget.check(0, what);
       return new Caller({
-        provider: gateway.provider,
-        providerName: gateway.id,
+        provider,
+        ...(!tripo && { providerName: gateway.id }),
         budget,
-        routes,
+        routes: mapped,
         log: () => {},
         ...(styleReferences !== undefined && { styleReferences }),
       });
