@@ -22,6 +22,7 @@ import type {
   ImageRequest,
   ImageResult,
   ProviderJobs,
+  TokenCounts,
   VideoRequest,
   VideoResult,
   VisionRequest,
@@ -75,6 +76,20 @@ async function retryRateLimited<T>(call: () => Promise<T>): Promise<T> {
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
+}
+
+/** The token counts a call reported (#869), reasoning included, each kept only when reported. */
+function reportedTokens(usage: {
+  inputTokens?: number;
+  outputTokens?: number;
+  outputTokenDetails?: { reasoningTokens?: number };
+}): { tokens?: TokenCounts } {
+  const counts = Object.entries({
+    input: usage.inputTokens,
+    output: usage.outputTokens,
+    reasoning: usage.outputTokenDetails?.reasoningTokens,
+  }).filter((e): e is [string, number] => typeof e[1] === "number");
+  return counts.length > 0 ? { tokens: Object.fromEntries(counts) } : {};
 }
 
 /**
@@ -295,19 +310,13 @@ export class VercelGateway implements GenerationProvider {
       );
     const gw = gatewayMeta(result.providerMetadata as Metadata);
     const cost = toNumber(gw["cost"]);
-    // The reported token counts (#869), each kept only when reported.
-    const counts = Object.entries({
-      input: result.usage.inputTokens,
-      output: result.usage.outputTokens,
-      reasoning: result.usage.outputTokenDetails?.reasoningTokens,
-    }).filter((e): e is [string, number] => typeof e[1] === "number");
     // The settings the provider reports it used (#915), its thinking level among them (#1020).
     const reported = reportedImageSettings(result.providerMetadata);
     return {
       images: images.map((f) => ({ mediaType: f.mediaType, bytes: f.uint8Array })),
       ...requestId(gw["generationId"], result.response.id),
       ...(cost !== undefined && { costUsd: cost }),
-      ...(counts.length > 0 && { tokens: Object.fromEntries(counts) }),
+      ...reportedTokens(result.usage),
       ...(reported !== undefined && { reported }),
     };
   }
@@ -454,6 +463,7 @@ export class VercelGateway implements GenerationProvider {
       text: result.text,
       ...requestId(gw["generationId"], result.response.id),
       ...(cost !== undefined && { costUsd: cost }),
+      ...reportedTokens(result.usage),
     };
   }
 

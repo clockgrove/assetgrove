@@ -227,6 +227,9 @@ test("the gateway sends a Gemini image call in the form its model takes and retu
         imageConfig: { aspectRatio: "3:2", imageSize: "2K" },
       },
     });
+    // A text/vision call reports its counts too, reasoning included.
+    const seen2 = await gateway.analyzeImages({ model: NB3, prompt: "look", images: [] });
+    assert.deepEqual(seen2.tokens, { input: 3943, output: 5443, reasoning: 3763 });
   });
 });
 
