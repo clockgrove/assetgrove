@@ -743,15 +743,17 @@ export class Caller {
           operation,
           `route unavailable: route ${name} ${sent.refused}`,
         );
-      if (references.length > route.imageModel.maxReferences)
+      // A mask is one more input image (#1014).
+      const images = references.length + (mask !== undefined ? 1 : 0);
+      if (images > route.imageModel.maxReferences)
         throw new RouteUnavailableError(
           operation,
-          `route unavailable: route ${name} takes at most ${route.imageModel.maxReferences} reference images, and the ${operation} call sends ${references.length}`,
+          `route unavailable: route ${name} takes at most ${route.imageModel.maxReferences} reference images, and the ${operation} call sends ${images}`,
         );
       languageImage = sent.settings;
       forecastUsd = imageForecastUsd(route.imageModel, {
         promptBytes: Buffer.byteLength(prompt),
-        references: references.length,
+        references: images,
         ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
       });
     }

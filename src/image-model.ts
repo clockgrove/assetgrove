@@ -53,6 +53,12 @@ export const INTERACTIONS_IMAGE_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The Gemini image models that take a mask (#1014): one opaque base image and one binary mask of its
+ * size per turn. Measured through the gateway on Nano Banana 3 (`bench/nb3-mask/`).
+ */
+export const MASKED_IMAGE_MODELS: ReadonlySet<string> = new Set(["google/gemini-nano-banana-3"]);
+
+/**
  * A setting a route's own `providerOptions.google` image entry asks for (#862): from the form the
  * model reads first, else from the other form, which the call moves into the model's form.
  */

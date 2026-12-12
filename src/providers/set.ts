@@ -128,11 +128,16 @@ export class ProviderSet implements GenerationProvider {
     return this.configured.find((c) => c.id === id);
   }
 
-  /** Whether the route's configured provider declares a capability (a script may narrow it). */
+  /**
+   * Whether the route's configured provider declares a capability (a script may narrow it); `mask`
+   * only for a model its adapter's `masksModel` names.
+   */
   declares(route: Route, capability: string): boolean {
     const configured = route.provider !== undefined ? this.get(route.provider) : undefined;
     if (configured === undefined) return false;
     if (!(configured.adapter.capabilities as string[]).includes(capability)) return false;
+    if (capability === "mask" && configured.adapter.masksModel?.(route.model) === false)
+      return false;
     const { provider } = configured;
     return provider instanceof ScriptedProvider ? provider.declares(capability) : true;
   }

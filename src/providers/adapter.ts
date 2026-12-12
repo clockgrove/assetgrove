@@ -26,6 +26,7 @@ import { ELEVENLABS_BASE_URL, ElevenLabsProvider } from "../gateway/elevenlabs.t
 import { STABILITY_BASE_URL, StabilityProvider } from "../gateway/stability.ts";
 import { TRIPO_BASE_URL, TripoProvider } from "../gateway/tripo.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
+import { MASKED_IMAGE_MODELS } from "../image-model.ts";
 import {
   ANTHROPIC_DEFAULT_ROUTES,
   defaultRoutes,
@@ -103,6 +104,11 @@ export interface ProviderAdapter {
    */
   embedsModel?: (model: string) => boolean;
   /**
+   * With `mask`, which models take a mask beside the image they edit (#1014); every model when
+   * absent. A route to another model edits the whole image, as a route without `mask` does.
+   */
+  masksModel?: (model: string) => boolean;
+  /**
    * The typed per-call parameters (src/call-parameters.ts) its providers map to their API. A call
    * passing one it does not list is refused before any spend, naming it. None when absent.
    */
@@ -145,7 +151,7 @@ function billingFrom(c: AdapterContext): Pick<Billing, "providerId" | "limit"> {
 
 export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
-  capabilities: ["image", "edit", "vision", "decide", "embed", "video"],
+  capabilities: ["image", "edit", "vision", "decide", "mask", "embed", "video"],
   defaultKeyEnv: "VERCEL_AI_GATEWAY_API_KEY",
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
@@ -155,6 +161,8 @@ export const gatewayAdapter: ProviderAdapter = {
   modelRoutes: GATEWAY_MODEL_ROUTES,
   // Through the gateway only Google's multimodal embedding model takes images (src/gateway/vercel.ts).
   embedsModel: (model) => /^google\/gemini-embedding-2(-[a-z0-9.-]+)?$/.test(model),
+  // Only Nano Banana 3 takes an opaque base and a binary mask (#1014, `bench/nb3-mask/`).
+  masksModel: (model) => MASKED_IMAGE_MODELS.has(model),
   create: (c) =>
     new VercelGateway({
       apiKey: c.apiKey,

@@ -55,10 +55,22 @@ if (defaultRoutes["edit"]?.model !== NB3 || model === undefined)
 
 /** Four of test 5's edits (scripts/best-vs-best.ts `EDITS`): the change and its box in percent. */
 const EDITS = [
-  { slug: "red-mushroom", change: "make the cap purple, keeping its white spots", box: [10, 10, 84, 56] },
+  {
+    slug: "red-mushroom",
+    change: "make the cap purple, keeping its white spots",
+    box: [10, 10, 84, 56],
+  },
   { slug: "lit-candle", change: "make the candle flame blue", box: [36, 6, 30, 32] },
-  { slug: "garden-gnome-hat-on-a-post", change: "make the hat blue instead of red", box: [28, 0, 42, 60] },
-  { slug: "treasure-chest", change: "make the chest's lock silver instead of gold", box: [40, 44, 20, 26] },
+  {
+    slug: "garden-gnome-hat-on-a-post",
+    change: "make the hat blue instead of red",
+    box: [28, 0, 42, 60],
+  },
+  {
+    slug: "treasure-chest",
+    change: "make the chest's lock silver instead of gold",
+    box: [40, 44, 20, 26],
+  },
 ] as const;
 
 const ARMS = ["mask", "control"] as const;
@@ -83,7 +95,19 @@ if (forecastUsd > BENCH_USD + 1e-9)
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 if (DRY) {
-  console.log(JSON.stringify({ model: NB3, calls: plan.length, worstUsd: round(worstUsd), forecastUsd: round(forecastUsd), benchUsd: BENCH_USD }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        model: NB3,
+        calls: plan.length,
+        worstUsd: round(worstUsd),
+        forecastUsd: round(forecastUsd),
+        benchUsd: BENCH_USD,
+      },
+      null,
+      2,
+    ),
+  );
   process.exit(0);
 }
 
@@ -177,7 +201,14 @@ for (const { edit, arm } of plan) {
   if (base.data.some((v, i) => i % 4 === 3 && v !== 255))
     throw new Error(`default-${edit.slug}.png is not opaque`);
   const region: Region = {
-    shape: { kind: "box", unit: "percent", x: edit.box[0], y: edit.box[1], width: edit.box[2], height: edit.box[3] },
+    shape: {
+      kind: "box",
+      unit: "percent",
+      x: edit.box[0],
+      y: edit.box[1],
+      width: edit.box[2],
+      height: edit.box[3],
+    },
     refs: [],
     note: "the edited detail",
   };
@@ -208,14 +239,17 @@ for (const { edit, arm } of plan) {
       ],
       providerOptions: {
         google: {
-          responseFormat: [{ type: "image", mimeType: "image/png", aspectRatio: "1:1", imageSize: "1K" }],
+          responseFormat: [
+            { type: "image", mimeType: "image/png", aspectRatio: "1:1", imageSize: "1K" },
+          ],
         },
       } as unknown as Record<string, never>,
     });
     const gw = (result.providerMetadata?.["gateway"] ?? {}) as Record<string, unknown>;
     const reported = num(gw["cost"]);
     const costUsd = reported ?? worstUsd;
-    const requestId = typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
+    const requestId =
+      typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
     budget.settle(reservation, costUsd, requestId);
     const file = result.files.find((f) => f.mediaType.startsWith("image/"));
     record = {
@@ -245,7 +279,10 @@ for (const { edit, arm } of plan) {
           const i = (y * base.width + x) * 4;
           let max = 0;
           for (let c = 0; c < 3; c++)
-            max = Math.max(max, Math.abs((base.data[i + c] ?? 0) - (cmp.candidate.data[i + c] ?? 0)));
+            max = Math.max(
+              max,
+              Math.abs((base.data[i + c] ?? 0) - (cmp.candidate.data[i + c] ?? 0)),
+            );
           if (max > 8) changed++;
         }
       record.file = name;
@@ -279,7 +316,9 @@ const subjects = EDITS.map((e) => {
   const m = calls.find((c) => c.subject === e.slug && c.arm === "mask");
   const c = calls.find((x) => x.subject === e.slug && x.arm === "control");
   const extra =
-    m?.inputTokens !== undefined && c?.inputTokens !== undefined ? m.inputTokens - c.inputTokens : null;
+    m?.inputTokens !== undefined && c?.inputTokens !== undefined
+      ? m.inputTokens - c.inputTokens
+      : null;
   return {
     subject: e.slug,
     maskInputTokensOverControl: extra,

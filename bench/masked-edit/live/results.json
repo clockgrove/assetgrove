@@ -1,0 +1,69 @@
+{
+  "command": "request-change <card> --region \"0%,0%,100%,40% : make the cap red\" --candidates 1",
+  "profileFrames": {
+    "width": 128,
+    "height": 128
+  },
+  "still": {
+    "width": 128,
+    "height": 128
+  },
+  "exitCode": 0,
+  "spentUsd": 0.04201162,
+  "errors": [],
+  "job": "masked-edit",
+  "candidate": {
+    "delivered": {
+      "width": 128,
+      "height": 128
+    },
+    "mask": {
+      "path": "regions",
+      "sha256": "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+    },
+    "composite": "masked pixels from the edit, every other pixel the version's own",
+    "outsideChange": 0,
+    "pixelsOutsideRegion": 9856,
+    "pixelsOutsideRegionDiffering": 0,
+    "transparentOutsideRegion": {
+      "before": 8047,
+      "after": 8047
+    },
+    "fit": {
+      "from": {
+        "width": 1024,
+        "height": 1024
+      },
+      "to": {
+        "width": 128,
+        "height": 128
+      },
+      "matteBackgrounds": ["#ffffff"]
+    },
+    "models": ["google/gemini-nano-banana-3"],
+    "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+    "costUsd": 0.0420045,
+    "requestIds": ["gen_01M9MGFFWAWVMMQP9AHGQBHW9P"],
+    "reasons": [
+      {
+        "check": "fit",
+        "passed": true,
+        "reason": "the edit came back 1024x1024 and was fitted to the 128x128 frame as a still is",
+        "source": "deterministic"
+      },
+      {
+        "check": "transparency",
+        "passed": true,
+        "reason": "all 16384 pixels have alpha 0 or 255; 8048 transparent",
+        "source": "deterministic"
+      },
+      {
+        "check": "frame-count",
+        "passed": true,
+        "reason": "1 frames of 128x128, none empty",
+        "source": "deterministic"
+      }
+    ],
+    "transparentPixels": 8048
+  }
+}

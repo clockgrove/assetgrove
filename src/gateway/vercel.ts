@@ -1,7 +1,10 @@
 import type * as Ai from "ai";
 import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
-import { INTERACTIONS_IMAGE_MODELS } from "../image-model.ts";
+import { INTERACTIONS_IMAGE_MODELS, MASKED_IMAGE_MODELS } from "../image-model.ts";
+import { flattenOnMatte, hasTransparency } from "../image/masked-edit.ts";
+import { createRaster, decodeImage, encodeModelPng, setPixel, sizedTo } from "../image/raster.ts";
+import { maskInside } from "../regions.ts";
 import type { LanguageImageSettings } from "../image-model.ts";
 import { jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
@@ -15,6 +18,7 @@ import type {
   EmbedRequest,
   EmbedResult,
   GenerationProvider,
+  ImageInput,
   ImageRequest,
   ImageResult,
   ProviderJobs,
@@ -218,7 +222,9 @@ export class VercelGateway implements GenerationProvider {
    * output's aspect ratio and size tier go in the form the model's Google API takes (measured
    * 2026-12-09): a `responseFormat` image entry, asking for PNG, for a model on the Interactions API
    * (`INTERACTIONS_IMAGE_MODELS`), else `imageConfig`; each over what the route's own options give.
-   * Thinking is capped by `maxOutputTokens`, which does not count the image itself.
+   * Thinking is capped by `maxOutputTokens`, which does not count the image itself. A mask goes
+   * only to a model that takes one (`MASKED_IMAGE_MODELS`), last, after its label, with the image
+   * it edits sent opaque (`maskedInputs`); any other model is sent no mask.
    */
   async #languageImage(req: ImageRequest, sent: LanguageImageSettings): Promise<ImageResult> {
     const own = req.providerOptions ?? {};
@@ -243,6 +249,12 @@ export class VercelGateway implements GenerationProvider {
       };
     }
     const providerOptions = { ...own, google: { ...google, ...image } };
+    const masked =
+      req.mask !== undefined &&
+      MASKED_IMAGE_MODELS.has(req.model) &&
+      req.references[0] !== undefined
+        ? maskedInputs(req.references[0], req.mask)
+        : undefined;
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateText({
         model: gateway.languageModel(req.model),
@@ -252,16 +264,27 @@ export class VercelGateway implements GenerationProvider {
         messages: [
           {
             role: "user",
-            content: (
-              req.parts ?? [
-                { text: req.prompt },
-                ...req.references.map((_r, reference) => ({ reference })),
-              ]
-            ).map((part) => {
-              if ("text" in part) return { type: "text" as const, text: part.text };
-              const r = req.references[part.reference]!;
-              return { type: "file" as const, data: r.bytes, mediaType: r.mediaType };
-            }),
+            content: [
+              ...(
+                req.parts ?? [
+                  { text: req.prompt },
+                  ...req.references.map((_r, reference) => ({ reference })),
+                ]
+              ).map((part) => {
+                if ("text" in part) return { type: "text" as const, text: part.text };
+                const r =
+                  masked?.base !== undefined && part.reference === 0
+                    ? masked.base
+                    : req.references[part.reference]!;
+                return { type: "file" as const, data: r.bytes, mediaType: r.mediaType };
+              }),
+              ...(masked === undefined
+                ? []
+                : [
+                    { type: "text" as const, text: MASK_LABEL },
+                    { type: "file" as const, data: masked.mask, mediaType: "image/png" },
+                  ]),
+            ],
           },
         ],
         providerOptions: providerOptions as unknown as Record<string, never>,
@@ -558,4 +581,32 @@ export class VercelGateway implements GenerationProvider {
       ...(cost !== undefined && { costUsd: cost }),
     };
   }
+}
+
+/** The label before the mask a masked Gemini edit sends (#1014, the wording `bench/nb3-mask/` measured). */
+const MASK_LABEL =
+  "The next image is a binary mask the size of the first image, the one to edit: white marks the only area you may change; everything black must stay exactly as it is in the first image. Return the whole edited image at the first image's framing.";
+
+/**
+ * What a model that takes a mask is sent (#1014): the image it edits flattened opaque on the matte
+ * (only when it has transparency; an opaque image goes as given), and the mask, in Assetgrove's
+ * region convention, as an opaque binary PNG of the image's size: white inside, black outside.
+ */
+function maskedInputs(
+  edited: ImageInput,
+  mask: ImageInput,
+): { base?: ImageInput; mask: Uint8Array } {
+  const image = decodeImage(edited.bytes);
+  const region = decodeImage(mask.bytes);
+  const sized = sizedTo(region, image);
+  const binary = createRaster(image.width, image.height);
+  for (let y = 0; y < image.height; y++)
+    for (let x = 0; x < image.width; x++)
+      setPixel(binary, x, y, maskInside(sized, x, y) ? [255, 255, 255, 255] : [0, 0, 0, 255]);
+  return {
+    ...(hasTransparency(image) && {
+      base: { mediaType: "image/png", bytes: encodeModelPng(flattenOnMatte(image)) },
+    }),
+    mask: encodeModelPng(binary),
+  };
 }

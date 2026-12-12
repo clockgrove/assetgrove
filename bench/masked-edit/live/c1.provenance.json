@@ -1,0 +1,125 @@
+{
+  "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  "generator": "still",
+  "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+  "models": ["google/gemini-nano-banana-3"],
+  "prompt": "Reference image 1 is the current version of the asset.\nEdit only the masked area; keep everything outside it exactly as it is.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+  "parameters": {
+    "changeOf": {
+      "asset": "mushroom",
+      "version": "d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e",
+      "answers": ["#e8536d0fef7bb623"]
+    },
+    "mask": {
+      "path": "regions",
+      "sha256": "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+    },
+    "composite": "masked pixels from the edit, every other pixel the version's own",
+    "fit": {
+      "from": {
+        "width": 1024,
+        "height": 1024
+      },
+      "to": {
+        "width": 128,
+        "height": 128
+      },
+      "matteBackgrounds": ["#ffffff"]
+    }
+  },
+  "requestIds": ["gen_01M9MGFFWAWVMMQP9AHGQBHW9P"],
+  "referenceHashes": ["d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e"],
+  "bibleVersion": "edit-fit-1",
+  "license": "NOASSERTION",
+  "providerTerms": [],
+  "startedAt": "2026-12-12T06:53:54.924Z",
+  "finishedAt": "2026-12-12T06:54:13.510Z",
+  "costUsd": 0.0420045,
+  "calls": [
+    {
+      "modelDeclarations": {
+        "source": {
+          "status": "unknown"
+        },
+        "trainingData": {
+          "status": "unknown"
+        }
+      },
+      "operation": "edit",
+      "model": "google/gemini-nano-banana-3",
+      "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+      "prompt": "Reference image (the current version): use it as the instructions below describe.\nReference image 1 is the current version of the asset.\nEdit only the masked area; keep everything outside it exactly as it is.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+      "parameters": {
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "references": [
+          {
+            "role": "the current version",
+            "path": "mushroom.png",
+            "sha256": "d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e"
+          }
+        ],
+        "mask": {
+          "path": "regions",
+          "sha256": "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+        }
+      },
+      "referenceHashes": [
+        "d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e",
+        "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+      ],
+      "promptLayout": "labelled",
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "requestId": "gen_01M9MGFFWAWVMMQP9AHGQBHW9P",
+      "requestIdSource": "provider",
+      "startedAt": "2026-12-12T06:53:54.924Z",
+      "finishedAt": "2026-12-12T06:54:13.510Z",
+      "costUsd": 0.0420045,
+      "costSource": "provider",
+      "tokens": {
+        "input": 2393,
+        "output": 1762,
+        "reasoning": 642
+      },
+      "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+      "providerTermsAsOf": "2026-11-07",
+      "outputGrant": {
+        "license": "LicenseRef-google-api",
+        "plan": "api",
+        "commercial": true,
+        "relabel": true
+      }
+    }
+  ],
+  "seed": 879637287,
+  "steps": [
+    {
+      "op": "apply-style",
+      "params": {},
+      "engine": {
+        "name": "assetgrove-raster",
+        "version": "1.1.0"
+      },
+      "inputs": ["10494efaead0998074c4a0deacc30a057f25100ec23cdbd1691e2609fdc7b448"],
+      "outputs": ["9441c0cf8461bce98938961487ea7d37afc8d7a69e306803ef5dcc5f3ecb50bc"]
+    }
+  ],
+  "binding": {
+    "mediaSha256": "e05726d157c58492c45279ee0c55434018e65142cff42258dd2b4b8ca8525131",
+    "recordSha256": "4976afbf4595f0221543f4ef6625a0110ffbfe16001922a3f8a70cd27820ad6b"
+  }
+}

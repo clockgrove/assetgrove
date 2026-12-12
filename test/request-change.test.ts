@@ -387,7 +387,8 @@ test("changing source fields after a change check is confirmed refuses before an
 
 test("a box region on a still with a mask-capable route makes masked edits; the run is recorded, compared and resumed", async () => {
   const p = await project();
-  const s = await script(p.dir);
+  // The edit also paints outside the box; delivered in place, none of it reaches the candidate.
+  const s = await script(p.dir, { outside: 200 });
   const ref = join(p.dir, "ref.png");
   await writeFile(ref, encodePng(flat(8, 8, [10, 200, 10])));
   const args = {
@@ -674,7 +675,8 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
     { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" },
     strip,
   );
-  const s = await script(p.dir);
+  // On a mask route the fix is in place: the edit's paint outside the box never reaches the frame.
+  const s = await script(p.dir, { outside: 200 });
   await inProject(p.dir, async () => {
     const done = await runCommand(
       requestChangeCommand,
@@ -707,7 +709,11 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
     for (const i of [0, 1, 3])
       assert.deepEqual(frameOf(after, i), frameOf(strip, i), `frame ${i + 1}`);
     assert.notDeepEqual(frameOf(after, 2), frameOf(strip, 2), "frame 3 changed");
-    assert.equal(typeof f.candidates[0].outsideChange, "number");
+    assert.ok(calls[0]!.mask, "the frame's region goes as a mask");
+    const outside = (r: { width: number; data: Uint8Array }) =>
+      frameOf(r, 2).filter((_v, k) => Math.floor(k / 4 / 32) >= 16 || ((k / 4) | 0) % 32 >= 16);
+    assert.deepEqual(outside(after), outside(strip), "frame 3 outside the box is unchanged");
+    assert.equal(f.candidates[0].outsideChange, 0);
     assert.ok(existsSync(join(f.runDir, "compare.png")));
   });
 });
@@ -758,7 +764,7 @@ test("a frame region of a family no template names makes one motion-template dec
     { kind: "sprite-strip", assetId: "walker", animationFamily: "trot" },
     strip,
   );
-  const s = await script(p.dir, { template: "walk" });
+  const s = await script(p.dir, { template: "walk", mask: false });
   await inProject(p.dir, async () => {
     const done = await runCommand(
       requestChangeCommand,

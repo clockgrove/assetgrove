@@ -1,8 +1,10 @@
 /**
  * `request_change` (design section 3.4): marked regions on a picked asset's current version become
  * a run of candidates. Each region is `<box|mask=PATH> [frame N|view N] [ref PATH]... : <note>`.
- * The job is a masked edit where the `edit` route's adapter declares `mask`, otherwise an edit of
- * the whole image with the notes; a frame region takes fix-frame's path, a view region on a 3D
+ * The job is a masked edit where the `edit` route's adapter declares `mask` for its model, otherwise
+ * an edit of the whole image with the notes; a masked edit is delivered in place, every pixel outside
+ * the regions the version's own (#1014). A frame region takes fix-frame's path, its regions sent as
+ * a mask and fixed in place on such a route; a view region on a 3D
  * asset another round of the 3D kind with the note. The request asks for spend once, with each
  * region and note in the form, and runs through the executor and journal. Each region becomes an
  * `editing` annotation on the version (which turns `changes-requested`), its mask and references
@@ -40,6 +42,7 @@ import { runKindChecks } from "../generators/generator.ts";
 import { fitEditedStill, stillFitNeedsPalette, stillGenerator } from "../generators/image.ts";
 import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng } from "../image/raster.ts";
+import { compositeMasked } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { loadStyleBible } from "../inputs.ts";
@@ -274,6 +277,8 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   let job: Job;
   let jobs: PlanJob[];
+  /** Whether a frame fix sends its region as a mask: its edit route's model takes one (#1014). */
+  let frameMasks = false;
   // Text a prompt carries besides the region notes: a frame fix names the family and the subject
   // (the asset id when the spec has no subject) in its template decision and fix prompt, and a 3D
   // round names the subject on its prompt's Subject: line, so the plan step checks them, free,
@@ -372,6 +377,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
         jobOf("fix-scale", scaleRoute, candidates * frames.size),
       ];
       job = "fix-frame";
+      frameMasks = providers.declares(route, "mask");
     } else {
       jobs = [jobOf("edit", route, candidates)];
       job = providers.declares(route, "mask") ? "masked-edit" : "edit";
@@ -520,6 +526,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     biblePath,
     changeQa,
     fit,
+    frameMasks,
     generators,
     work,
   };
@@ -704,10 +711,13 @@ export const requestChangeCommand = defineCommand<RequestChangeArgs>({
 and makes --candidates (default ${DEFAULT_CHANGE_CANDIDATES}) candidates of a new version, within the
 cost cap in USD. A region is "<x,y,w,h|mask=PATH> [frame N|view N] [ref PATH]... : <note>", a box in
 pixels or, with % on each value, in percent; paths resolve inside the project root. The job: a
-masked edit when the edit route's adapter declares the mask capability (a mask=PATH region sends
-that file), otherwise an edit of the whole image with the notes (--keep-rest asks to keep the rest);
-frame regions take fix-frame's path, one edit per frame plus one fix-scale decision per frame
-when its candidate scales differ, both in the confirmed spend; view regions on a 3D asset run another
+masked edit when the edit route's adapter declares the mask capability for its model (a mask=PATH
+region sends that file), delivered in place: only the masked pixels come from the edit, every other
+pixel, alpha included, is the version's own; otherwise an edit of the whole image with the notes
+(--keep-rest asks to keep the rest); frame regions take fix-frame's path, one edit per frame plus
+one fix-scale decision per frame when its candidate scales differ, both in the confirmed spend (on
+a mask route the frame's regions go as a mask and the frame is fixed in place, with no scale
+decision); view regions on a 3D asset run another
 round of the 3D kind with the note (--bible names the style bible); on an audio asset every region is
 "t=<start>,<end> : <note>", seconds within the version's duration, and the job is another round of
 the audio kind regenerated from its brief with the notes (--bible, else the project's BIBLE.md; no
@@ -961,6 +971,7 @@ version is appended with answers naming the requests. The run that made the asse
           ...(source.spec.template !== undefined && { declared: source.spec.template }),
         });
       if (job === "fix-frame") choose().catch(() => {});
+      const { frameMasks } = prepared;
       const prompt = editPrompt(regions, job === "masked-edit", args.keepRest === true);
       const outcomes: Array<Done | undefined> = new Array(candidates);
       // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.
@@ -999,6 +1010,14 @@ version is appended with answers naming the requests. The run that made the asse
                       .filter((r) => r.frame === f)
                       .map((r) => `${whereOf(r)} of the frame: ${r.note}`)
                       .join("\n"),
+                    // On a route that takes a mask, the frame's regions go as one (#1014).
+                    ...(frameMasks && {
+                      mask: await regionMask(
+                        regions.filter((r) => r.frame === f),
+                        frame.width,
+                        frame.height,
+                      ),
+                    }),
                     ...(provenance !== undefined && { provenance }),
                     stripPath: asset.resource,
                     license: source.profile.license,
@@ -1112,6 +1131,12 @@ version is appended with answers naming the requests. The run that made the asse
                 source: "deterministic",
               });
             }
+            // A masked edit is delivered in place (#1014): only the masked pixels are the result's,
+            // every other pixel the version's own, after any fit to the frame.
+            if (mask !== undefined) {
+              decoded = compositeMasked(original, decoded, decodeImage(mask.bytes));
+              image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
+            }
             checkReasons = fitReasons;
             if (changeQa && qaRegistry) {
               const free = new Set(changeQa.free);
@@ -1175,7 +1200,10 @@ version is appended with answers naming the requests. The run that made the asse
               prompt,
               parameters: {
                 changeOf: { asset: asset.assetId, version: version.sha256, answers },
-                ...(mask !== undefined && { mask: { path: mask.path, sha256: mask.sha256 } }),
+                ...(mask !== undefined && {
+                  mask: { path: mask.path, sha256: mask.sha256 },
+                  composite: "masked pixels from the edit, every other pixel the version's own",
+                }),
                 ...(fitted !== undefined && { fit: fitted.record }),
               },
               seed,
