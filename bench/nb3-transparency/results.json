@@ -1,0 +1,132 @@
+{
+  "model": "google/gemini-nano-banana-3",
+  "route": "vercel-ai-gateway (languageModel, responseFormat image entry)",
+  "date": "2026-12-12",
+  "tier": "1K",
+  "totalUsd": 0.355575,
+  "benchUsd": 3,
+  "forwarded": true,
+  "verdicts": [
+    {
+      "variant": "none",
+      "background": null,
+      "calls": 2,
+      "rgbaWithRealTransparency": 0,
+      "forwarded": false
+    },
+    {
+      "variant": "transparent",
+      "background": "transparent",
+      "calls": 2,
+      "rgbaWithRealTransparency": 2,
+      "forwarded": true
+    },
+    {
+      "variant": "TRANSPARENT",
+      "background": "TRANSPARENT",
+      "calls": 2,
+      "rgbaWithRealTransparency": 0,
+      "forwarded": false
+    }
+  ],
+  "calls": [
+    {
+      "variant": "none",
+      "background": null,
+      "repeat": 1,
+      "subject": "a wooden barrel",
+      "reservationUsd": 0.095392,
+      "accepted": true,
+      "file": "none-1.png",
+      "mediaType": "image/png",
+      "pngColourType": 2,
+      "rgba": false,
+      "size": "1024x1024",
+      "clearShare": 0,
+      "notOpaqueShare": 0,
+      "cutOut": false,
+      "requestId": "gen_01M9MFZ7M8NXNYBSKSJC7JA2F8",
+      "costUsd": 0.042891,
+      "costReported": true
+    },
+    {
+      "variant": "none",
+      "background": null,
+      "repeat": 2,
+      "subject": "a red mushroom",
+      "reservationUsd": 0.095391,
+      "accepted": true,
+      "file": "none-2.png",
+      "mediaType": "image/png",
+      "pngColourType": 2,
+      "rgba": false,
+      "size": "1024x1024",
+      "clearShare": 0,
+      "notOpaqueShare": 0,
+      "cutOut": false,
+      "requestId": "gen_01M9MFZH5P9VQJECPFPMNYSMPQ",
+      "costUsd": 0.042501,
+      "costReported": true
+    },
+    {
+      "variant": "transparent",
+      "background": "transparent",
+      "repeat": 1,
+      "subject": "a wooden barrel",
+      "reservationUsd": 0.095392,
+      "accepted": true,
+      "file": "transparent-1.png",
+      "mediaType": "image/png",
+      "pngColourType": 6,
+      "rgba": true,
+      "size": "1024x1024",
+      "clearShare": 0.731605,
+      "notOpaqueShare": 0.738652,
+      "cutOut": true,
+      "requestId": "gen_01M9MFZSYJR3CRS2TG3Q913K66",
+      "costUsd": 0.038579,
+      "costReported": true
+    },
+    {
+      "variant": "transparent",
+      "background": "transparent",
+      "repeat": 2,
+      "subject": "a red mushroom",
+      "reservationUsd": 0.095391,
+      "accepted": true,
+      "file": "transparent-2.png",
+      "mediaType": "image/png",
+      "pngColourType": 6,
+      "rgba": true,
+      "size": "1024x1024",
+      "clearShare": 0.646369,
+      "notOpaqueShare": 0.650977,
+      "cutOut": true,
+      "requestId": "gen_01M9MG03KFDAAXRE33074CB85B",
+      "costUsd": 0.040821,
+      "costReported": true
+    },
+    {
+      "variant": "TRANSPARENT",
+      "background": "TRANSPARENT",
+      "repeat": 1,
+      "subject": "a wooden barrel",
+      "reservationUsd": 0.095392,
+      "accepted": false,
+      "error": "400 invalid google provider options",
+      "costUsd": 0.095392,
+      "costReported": false
+    },
+    {
+      "variant": "TRANSPARENT",
+      "background": "TRANSPARENT",
+      "repeat": 2,
+      "subject": "a red mushroom",
+      "reservationUsd": 0.095391,
+      "accepted": false,
+      "error": "400 invalid google provider options",
+      "costUsd": 0.095391,
+      "costReported": false
+    }
+  ]
+}

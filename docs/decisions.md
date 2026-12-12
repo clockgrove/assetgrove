@@ -1271,3 +1271,18 @@ Under #987's margin, 71 of 72 pairs tie.
 - **Recorded.** Each call records the level it asked and the provider's thinking tokens. `output-settings` fails a reported other level; the gateway reports none today.
 - **Old routes.** gpt-image-2 stays selectable ([settings](settings.md#former-image-routes)).
 - **Live.** One call per operation passed its checks first time ([results](../bench/default-nb3-low/README.md)): `lookdev` $0.042914 of $0.102099 reserved, `turnaround` $0.041974 of $0.101175.
+
+## Stage keeps Nano Banana 3's own transparency (#1013, 2026-12-12)
+
+**Probe.** Through the gateway, Nano Banana 3's `responseFormat` image entry takes `background: "transparent"`: both calls returned RGBA PNGs with 65% and 73% of pixels fully clear. Without it the PNG is opaque RGB; `TRANSPARENT` is refused with HTTP 400 ([results](../bench/nb3-transparency/results.json), $0.36). No direct Google adapter is needed.
+
+**Sample.** #914's 20 test 1 subjects, twice each per arm, on the `still` default. Each candidate went through stage's pixel matte and was judged by `cutout` and `holes` (before and after) ([results](../bench/native-alpha/README.md)):
+
+| Arm          | `cutout` fails | `holes` fails | Passes | Cost per pass |
+| ------------ | -------------- | ------------- | ------ | ------------- |
+| Native alpha | 0/40           | 0/40          | 40/40  | $0.041915     |
+| Matting      | 0/40           | 3/40          | 37/40  | $0.048840     |
+
+Every native candidate kept the model's alpha. Matting cut parts off a brass key, a campfire and a lit candle.
+
+**Decision.** By the issue's rule, native alpha fails less, so it is the default. The `still` route's `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency and keep the returned alpha. They matte only an opaque answer, which is no `output-settings` mismatch. Each candidate records `alphaPath` and an `alpha-path` reason. `cutout` still judges every candidate. A model that can't draw transparency (`openai/gpt-image-2` refuses it with HTTP 400) is never asked, and its requests are unchanged. Full-frame stills stay opaque.

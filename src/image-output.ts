@@ -11,6 +11,7 @@ import type { ImageInput, ReportedImageSettings } from "./gateway/provider.ts";
 import { decodeImage } from "./image/raster.ts";
 import type { ImageModel, LanguageImageSettings } from "./image-model.ts";
 import { INTERACTIONS_IMAGE_MODELS } from "./image-model.ts";
+import type { Route } from "./routes.ts";
 
 /** The check a mismatch fails, on the candidate the call made. */
 export const OUTPUT_SETTINGS_CHECK = "output-settings";
@@ -65,6 +66,39 @@ export interface OutputRecord {
   mismatches?: OutputMismatch[];
 }
 
+/** The `background` a route's Gemini `responseFormat` image entry asks, if any. */
+function responseFormatBackground(route: Pick<Route, "providerOptions">): string | undefined {
+  const formats = route.providerOptions?.["google"]?.["responseFormat"];
+  if (!Array.isArray(formats)) return undefined;
+  for (const f of formats as unknown[]) {
+    const entry = f as Record<string, unknown> | null;
+    if (entry?.["type"] === "image" && typeof entry["background"] === "string")
+      return entry["background"];
+  }
+  return undefined;
+}
+
+/**
+ * The route as a cut-out still sends it (#1013): on a route with `nativeAlpha` whose model draws a
+ * transparent background, its `responseFormat` image entry asks `background: "transparent"`;
+ * undefined on any other route, which asks as it always did.
+ */
+export function nativeAlphaRoute(route: Route): Route | undefined {
+  if (route.nativeAlpha !== true || route.imageModel?.transparentBackground !== true)
+    return undefined;
+  if (!INTERACTIONS_IMAGE_MODELS.has(route.model)) return undefined;
+  const own = route.providerOptions ?? {};
+  const google = own["google"] ?? {};
+  const formats = Array.isArray(google["responseFormat"]) ? google["responseFormat"] : [];
+  const isImage = (f: unknown) => (f as { type?: unknown } | null)?.type === "image";
+  const image = formats.find(isImage) as Record<string, unknown> | undefined;
+  const responseFormat = [
+    ...formats.filter((f) => !isImage(f)),
+    { ...image, type: "image", background: "transparent" },
+  ];
+  return { ...route, providerOptions: { ...own, google: { ...google, responseFormat } } };
+}
+
 /**
  * The thinking level a route asks of its model, `providerOptions.google.thinkingConfig.thinkingLevel`
  * (#1020); absent when it asks none.
@@ -82,9 +116,10 @@ export function thinkingLevelOf(route: {
 
 /**
  * The settings an image call sends that shape its output: a language-served model's ratio and tier
- * (and PNG on the Interactions API, which `src/gateway/vercel.ts` always asks for), else the route's
- * size and each `quality`, `background` and `outputFormat` its provider options name for any vendor;
- * on either, the thinking level its options ask (`thinkingLevelOf`).
+ * (and PNG on the Interactions API, which `src/gateway/vercel.ts` always asks for, with the
+ * `background` its `responseFormat` image entry names), else the route's size and each `quality`,
+ * `background` and `outputFormat` its provider options name for any vendor; on either, the
+ * thinking level its options ask (`thinkingLevelOf`).
  */
 export function requestedOutput(
   route: {
@@ -96,13 +131,18 @@ export function requestedOutput(
 ): RequestedOutput {
   const thinkingLevel = thinkingLevelOf(route);
   const thinking = thinkingLevel === undefined ? {} : { thinkingLevel };
-  if (languageImage !== undefined)
+  if (languageImage !== undefined) {
+    const background = INTERACTIONS_IMAGE_MODELS.has(route.model)
+      ? responseFormatBackground(route)
+      : undefined;
     return {
       ...(languageImage.aspectRatio !== undefined && { aspectRatio: languageImage.aspectRatio }),
       ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
       ...(INTERACTIONS_IMAGE_MODELS.has(route.model) && { outputFormat: "png" }),
+      ...(background !== undefined && { background }),
       ...thinking,
     };
+  }
   const asked: RequestedOutput = {
     ...(route.size !== undefined && { size: route.size }),
     ...thinking,

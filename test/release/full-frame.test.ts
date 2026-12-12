@@ -15,7 +15,7 @@ import { FULL_FRAME_LINE } from "../../src/request.ts";
 import { createPlan } from "../../src/planning.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
-import { imageGenerators } from "../../src/generators/image.ts";
+import { ALPHA_PATH_CHECK, imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
@@ -91,6 +91,13 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
       routes === undefined ? {} : { routes },
     );
     const c = run.candidates[0]!;
+    // #1013's records are the one addition: each still was matted (the scripted image is opaque),
+    // and Nano Banana 3, which draws transparency, was asked for it.
+    const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
+    assert.equal(alphaPath, "matting");
+    assert.equal(nativeAlphaAsked, routes === nb3 ? true : undefined);
+    const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK);
+    assert.equal(reasons.length, c.reasons.length - 1);
     // Every call's operation and prompt: the image request, the cut-out decision and the vision verdict.
     const sent = provider.calls.map((call) => {
       const request = call.request as { operation?: string; prompt?: string };
@@ -98,8 +105,8 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
     });
     return [
       c.sha256,
-      hash(JSON.stringify(c.reasons)),
-      hash(JSON.stringify(c.provenance.parameters)),
+      hash(JSON.stringify(reasons)),
+      hash(JSON.stringify(parameters)),
       hash(JSON.stringify(sent)),
     ];
   };

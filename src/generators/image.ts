@@ -73,9 +73,30 @@ import type { Routes } from "../routes.ts";
 import type { AssetSpec, Box, LoadedReference, Point, Reason, TargetProfile } from "../types.ts";
 import type { GeneratedCandidate, Generator, GeneratorContext, PlannedCall } from "./generator.ts";
 import { CUTOUT_CHECK, declarationOf, IMAGE_QA_CHECKS } from "../qa/stability.ts";
+import { nativeAlphaRoute } from "../image-output.ts";
 
-/** The checks an image kind's reasons name: image QA's and the cut-out's (src/qa/stability.ts). */
-const IMAGE_KIND_CHECKS = [...IMAGE_QA_CHECKS, CUTOUT_CHECK].map(declarationOf);
+/**
+ * The record of which way a candidate's background went (#1013): `native-alpha`, the model's own
+ * transparency kept, or `matting`, stage's background removal. Always passes; it filters nothing.
+ */
+export const ALPHA_PATH_CHECK = "alpha-path";
+
+/** How a candidate's background was removed (#1013), in its provenance and its `alpha-path` reason. */
+export type AlphaPath = "native-alpha" | "matting";
+
+/**
+ * The checks an image kind's reasons name: image QA's and the cut-out's (src/qa/stability.ts), and
+ * the record of the alpha path.
+ */
+const IMAGE_KIND_CHECKS = [
+  ...[...IMAGE_QA_CHECKS, CUTOUT_CHECK].map(declarationOf),
+  {
+    name: ALPHA_PATH_CHECK,
+    mode: "exact" as const,
+    version: "1",
+    source: "deterministic" as const,
+  },
+];
 
 /**
  * The still's landmark check (#916, src/composition.ts): declared so its reasons are judged as a
@@ -335,6 +356,8 @@ async function finish(
   const anchor = anchorOf(spec, grid);
   const fitted = fitFrames(frames, grid, anchor, ctx.profile, bible.palette);
   const { strip, bounds, style, steps, backgrounds, fringe } = fitted;
+  // Native alpha when every frame kept the model's own transparency; matting when any was matted.
+  const alphaPath: AlphaPath = backgrounds.every((b) => b === null) ? "native-alpha" : "matting";
   let palette: string[];
   let deterministic: Reason[];
   if (style) {
@@ -360,9 +383,18 @@ async function finish(
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
-  const recorded = { ...parameters, matteBackgrounds: backgrounds };
+  const recorded = { ...parameters, matteBackgrounds: backgrounds, alphaPath };
   deterministic = [
     ...deterministic,
+    {
+      check: ALPHA_PATH_CHECK,
+      passed: true,
+      reason:
+        alphaPath === "native-alpha"
+          ? "native alpha: the model's own transparency was kept, and no background was removed"
+          : `matting: stage removed the background (${backgrounds.map((b) => b ?? "own alpha").join(", ")})`,
+      source: "deterministic",
+    },
     ...edgeHaloReasons(
       fringe ?? splitStrip(strip, grid.frame),
       thresholdsFor(ctx.profile),
@@ -660,9 +692,12 @@ export const stillGenerator: Generator = {
     };
     const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
+    // A cut-out still asks a route that draws transparency for it (#1013); a full frame is opaque.
+    const transparent = whole === undefined;
+    const nativeAlphaAsked = transparent && nativeAlphaRoute(ctx.call.route("still")) !== undefined;
     const { image, prompt } = await ctx.call.imageSent("still", flat, refs, ctx.seed, {
       layout: stillLayout(ctx.spec, ctx.bible, grid, inputs, ctx.note),
-      ...(whole !== undefined && { opaque: true }),
+      ...(whole !== undefined ? { opaque: true } : { transparent }),
     });
     let raster = asRaster(image, "still");
     // A full-frame still with no frame size keeps the model's own (#954).
@@ -680,7 +715,7 @@ export const stillGenerator: Generator = {
       const again = refinePrompt(subjectOf(ctx.spec), art, times);
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
-        await ctx.call.image("still", again, [coarse], ctx.seed + round + 1),
+        await ctx.call.image("still", again, [coarse], ctx.seed + round + 1, { transparent }),
         "still",
       );
       refined.push({ art: { width: art.width, height: art.height }, prompt: again });
@@ -708,7 +743,7 @@ export const stillGenerator: Generator = {
       [raster],
       qaRefs,
       prompt,
-      { ...(refined.length > 0 && { refined }) },
+      { ...(refined.length > 0 && { refined }), ...(nativeAlphaAsked && { nativeAlphaAsked }) },
       located,
     );
   },

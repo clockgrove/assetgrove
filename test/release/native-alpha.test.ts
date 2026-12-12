@@ -1,0 +1,156 @@
+/**
+ * #1013: stage's cut-out still asks a route whose model draws transparency for it and keeps the
+ * returned alpha, matting only an opaque answer; each candidate records its path. A route that
+ * cannot draw transparency asks exactly what it asked before.
+ */
+import "../fixtures/env.ts";
+import { approveProfile } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ImageRequest } from "../../src/gateway/provider.ts";
+import { ALPHA_PATH_CHECK, imageGenerators } from "../../src/generators/image.ts";
+import type { Raster } from "../../src/image/raster.ts";
+import { stage } from "../../src/loop.ts";
+import { gatewayAdapter } from "../../src/providers/adapter.ts";
+import { defaultRoutes, resolveRoute } from "../../src/routes.ts";
+import type { Routes } from "../../src/routes.ts";
+import type { AssetSpec } from "../../src/types.ts";
+import { drawSubject, scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
+
+const still: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
+const GATEWAY = "vercel-ai-gateway";
+/** The size both routes ask (1K, 1024x1024), so each image matches what its call asked. */
+const SIZE = 1024;
+
+/** The background a scripted image request's Gemini `responseFormat` image entry asks, if any. */
+function askedBackground(request: ImageRequest): unknown {
+  const formats = request.providerOptions?.["google"]?.["responseFormat"];
+  const image = Array.isArray(formats)
+    ? (formats as Array<Record<string, unknown>>).find((f) => f["type"] === "image")
+    : undefined;
+  return image?.["background"];
+}
+
+/** The synthetic subject with its plain background made transparent, as a model draws it cut out. */
+function cutOut(r: Raster): Raster {
+  for (let i = 0; i < r.data.length; i += 4)
+    if (r.data[i] === 245 && r.data[i + 1] === 243 && r.data[i + 2] === 238) r.data[i + 3] = 0;
+  return r;
+}
+
+async function staged(routes: Routes, draw: (request: ImageRequest) => Raster) {
+  const w = await syntheticWorld();
+  approveProfile(w.profile, { targetDir: w.targetDir });
+  const provider = scriptedProvider({
+    drawFrame: (_frame, request) => draw(request),
+    cutout: () => 0.1,
+    // Each image is checked against what its call asked (#915).
+    reported: {},
+  });
+  const { run } = await stage({
+    spec: still,
+    specDir: w.dir,
+    bible: w.bible,
+    bibleDir: w.bibleDir,
+    profile: w.profile,
+    routes,
+    provider,
+    providerName: "scripted",
+    generators: imageGenerators,
+    runsDir: w.runsDir,
+  });
+  const images = provider.calls.flatMap((c) => (c.kind === "image" ? [c.request] : []));
+  const cutouts = provider.calls.filter(
+    (c) => c.kind === "decide" && c.request.operation === "cutout",
+  );
+  return { run, images, cutouts: cutouts.length };
+}
+
+const nativeRoutes: Routes = {
+  ...defaultRoutes,
+  still: { ...defaultRoutes.still, nativeAlpha: true },
+};
+
+test("on a route that draws transparency, stage asks for it, keeps the returned alpha and records native alpha; cutout judges every candidate", async () => {
+  const { run, images, cutouts } = await staged(nativeRoutes, (r) =>
+    askedBackground(r) === "transparent" ? cutOut(drawSubject(SIZE)) : drawSubject(SIZE),
+  );
+  assert.ok(images.length > 0);
+  for (const r of images) assert.equal(askedBackground(r), "transparent");
+  assert.equal(run.candidates.length, 4);
+  assert.equal(cutouts, 4);
+  for (const c of run.candidates) {
+    const p = c.provenance.parameters;
+    assert.equal(p["alphaPath"], "native-alpha");
+    assert.equal(p["nativeAlphaAsked"], true);
+    assert.deepEqual(p["matteBackgrounds"], [null]);
+    assert.equal(
+      c.provenance.calls.find((k) => k.operation === "still")?.output?.requested.background,
+      "transparent",
+    );
+    assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
+    assert.ok(c.reasons.some((x) => x.check === "cutout"));
+  }
+});
+
+test("an opaque answer to the transparent ask is matted by stage, records matting and fails no output check", async () => {
+  const { run, images, cutouts } = await staged(nativeRoutes, () => drawSubject(SIZE));
+  for (const r of images) assert.equal(askedBackground(r), "transparent");
+  assert.equal(run.candidates.length, 4);
+  assert.equal(cutouts, 4);
+  for (const c of run.candidates) {
+    assert.equal(c.provenance.parameters["alphaPath"], "matting");
+    assert.deepEqual(c.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
+    assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
+    assert.ok(!c.reasons.some((x) => x.check === "output-settings" && !x.passed));
+    assert.ok(c.reasons.some((x) => x.check === "cutout"));
+  }
+});
+
+test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks no background and mattes as before", async () => {
+  assert.equal(defaultRoutes.still.nativeAlpha, true);
+  const off: Routes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: false } };
+  const { run, images } = await staged(off, () => drawSubject(SIZE));
+  for (const r of images) assert.equal(askedBackground(r), undefined);
+  for (const c of run.candidates) {
+    assert.equal(c.provenance.parameters["alphaPath"], "matting");
+    assert.equal(c.provenance.parameters["nativeAlphaAsked"], undefined);
+  }
+});
+
+test("gpt-image-2, which refuses a transparent background, asks exactly as before even with nativeAlpha set", async () => {
+  const gpt = (nativeAlpha?: boolean): Routes => ({
+    ...defaultRoutes,
+    still: resolveRoute(
+      {
+        roles: {},
+        routes: {
+          still: {
+            provider: GATEWAY,
+            model: "openai/gpt-image-2",
+            ...(nativeAlpha !== undefined && { nativeAlpha }),
+          },
+        },
+      },
+      "still",
+      [{ id: GATEWAY, adapter: gatewayAdapter }],
+    ),
+  });
+  const before = await staged(gpt(), () => drawSubject(SIZE));
+  const asked = await staged(gpt(true), () => drawSubject(SIZE));
+  assert.ok(before.images.length > 0);
+  assert.equal(before.run.candidates.length, 4);
+  assert.deepEqual(asked.images, before.images);
+  for (const r of asked.images) {
+    assert.deepEqual(r.providerOptions, {
+      openai: { quality: "high", background: "opaque", outputFormat: "png" },
+    });
+    assert.equal(r.languageImage, undefined);
+  }
+  assert.deepEqual(
+    asked.run.candidates.map((c) => [c.sha256, c.reasons]),
+    before.run.candidates.map((c) => [c.sha256, c.reasons]),
+  );
+  for (const c of asked.run.candidates)
+    assert.equal(c.provenance.parameters["alphaPath"], "matting");
+});

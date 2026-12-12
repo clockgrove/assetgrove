@@ -161,7 +161,7 @@ export interface ScriptOptions {
   imageCostUsd?: number;
   visionCostUsd?: number;
   /** Draws the image for a frame number an edit prompt asks for; drawSubject(96, frame) else. */
-  drawFrame?: (frame: number) => Raster;
+  drawFrame?: (frame: number, request: ImageRequest) => Raster;
   /** The `cutout` decision's probability of a fault per call (zero-based); 0 (no fault) else. */
   cutout?: (index: number) => number;
   cutoutCostUsd?: number;
@@ -190,7 +190,7 @@ export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider 
         {
           mediaType: "image/png",
           bytes: encodePng(
-            options.drawFrame?.(frameOf(request)) ?? drawSubject(96, frameOf(request)),
+            options.drawFrame?.(frameOf(request), request) ?? drawSubject(96, frameOf(request)),
           ),
         },
       ],
