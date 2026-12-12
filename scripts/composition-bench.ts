@@ -38,6 +38,7 @@ import type { Raster } from "../src/image/raster.ts";
 import type { AssetSpec, Landmark, Reason, StyleBible, TargetProfile } from "../src/types.ts";
 import { sampleProfile } from "../src/testing/samples.ts";
 import { benchRoutes, NB3, openBench, pool, ROOT } from "./best-vs-best-lib.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const DIR = process.env["COMPOSITION_DIR"] ?? join(ROOT, "bench/composition");
 const CANDIDATES = Number(process.env["COMPOSITION_CANDIDATES"] ?? 5);
@@ -390,6 +391,7 @@ async function fullFrame(bench: ReturnType<typeof openBench>): Promise<void> {
   console.log(`composition: bench ledger spent $${bench.spentUsd().toFixed(4)} in all`);
 }
 
+requireFetched(DIR);
 await mkdir(DIR, { recursive: true });
 for (const [name, raster] of [
   ["layout.png", layoutRaster],

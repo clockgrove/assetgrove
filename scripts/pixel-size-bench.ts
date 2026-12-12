@@ -25,6 +25,7 @@ import { resampleTo } from "../src/image/resample.ts";
 import type { AssetSpec, Reason, StyleBible, TargetProfile } from "../src/types.ts";
 import { sampleProfile } from "../src/testing/samples.ts";
 import { benchRoutes, NB3, openBench, pixelBible, pool, ROOT } from "./best-vs-best-lib.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const DIR = process.env["PIXEL_SIZE_DIR"] ?? join(ROOT, "bench/pixel-size");
 const SPRITES = join(ROOT, "bench/best-vs-best/edit/sources");
@@ -249,6 +250,7 @@ function smoothReference(bytes: Uint8Array): Uint8Array {
   return encodePng(resampleTo(down, 8, { x: 0, y: 0 }, up, "antialiased"));
 }
 
+requireFetched(SPRITES, DIR);
 await mkdir(join(DIR, "refs"), { recursive: true });
 const perspective = join(DIR, "perspective.png");
 if (!existsSync(perspective)) await writeFile(perspective, perspectivePng());

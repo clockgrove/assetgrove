@@ -35,6 +35,7 @@ import { imageForecastUsd } from "../src/image-model.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { loadSettings } from "../src/settings.ts";
 import { SpendLedger } from "../src/spend.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "bench/nb3-limits");
@@ -86,6 +87,7 @@ function limitTokens(v: Variant): number | undefined {
 const PROMPT =
   "Draw the character in the reference image as a full-body game sprite, facing the viewer, on a plain white background. Keep its colours and proportions.";
 const REFERENCE = join(ROOT, "bench", "best-vs-best", "poses", "default-pose-1.png");
+requireFetched(REFERENCE);
 const promptBytes = Buffer.byteLength(PROMPT);
 
 /** The model's most output tokens (the gateway's `GET /v1/models`), the bound of an unlimited call. */

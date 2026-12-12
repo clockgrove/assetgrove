@@ -36,6 +36,7 @@ import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SET_DIR = join(ROOT, "bench/handedness");
@@ -144,6 +145,7 @@ function columns(sheet: Raster): Raster[] {
 }
 
 async function preview(out: string): Promise<void> {
+  requireFetched("bench/handedness");
   await mkdir(out, { recursive: true });
   for (const c of (await readManifest()).characters) {
     if (!c.views) continue;
@@ -202,6 +204,7 @@ async function casesOf(manifest: Manifest): Promise<Case[]> {
 }
 
 async function measure(): Promise<void> {
+  requireFetched("bench/handedness");
   const manifest = await readManifest();
   const cases = await casesOf(manifest);
   const route = defaultRoutes.handedness as Routes[string];

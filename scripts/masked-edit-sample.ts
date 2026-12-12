@@ -59,12 +59,14 @@ import {
   png,
   workDir,
 } from "./best-vs-best-lib.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const OUT = join(ROOT, "bench/masked-edit/sample");
 const EDIT_DIR = join(ROOT, "bench/best-vs-best/edit");
 const WALK_DIR = join(ROOT, "bench/best-vs-best/walk");
 const OUTSIDE_LIMIT = 0.05;
 const CAP_USD = 0.5;
+requireFetched(join(EDIT_DIR, "sources"), WALK_DIR);
 
 /** Test 5's edits (scripts/best-vs-best.ts `EDITS`): the subject, the change and its box in percent. */
 const EDITS: Array<{ slug: string; change: string; box: [number, number, number, number] }> = [

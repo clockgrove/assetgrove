@@ -102,6 +102,7 @@ import {
   type Verdict,
   withMetadata,
 } from "./best-vs-best-lib.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 /**
  * Image calls run one at a time: Pendulum's relay passes one call at a time, so calls sent together
@@ -2432,6 +2433,23 @@ if (step === "requests") {
   process.env["AI_GATEWAY_BASE_URL"] = "https://capture.invalid/v4/ai";
   process.env["VERCEL_AI_GATEWAY_API_KEY"] = "capture-only";
 }
+const IMAGE_INPUTS: Record<string, string[]> = {
+  sprite: ["bench/pixel-size"],
+  walk: ["bench/nano-banana-3/fill-facings/turnarounds"],
+  "walk-918": ["bench/nano-banana-3/fill-facings/turnarounds", "bench/best-vs-best/walk"],
+  poses: [
+    "bench/nano-banana-3/fill-facings/turnarounds",
+    "bench/nano-banana-3/fill-facings/default",
+  ],
+  style: ["bench/nano-banana-3/style-references/seed"],
+  "style-918": ["bench/nano-banana-3/style-references/seed", "bench/best-vs-best/style"],
+  "style-918-first": ["bench/nano-banana-3/style-references/seed", "bench/best-vs-best/style"],
+  edit: ["bench/best-vs-best/edit/sources"],
+};
+requireFetched(
+  ...(IMAGE_INPUTS[name!] ?? []),
+  ...(step === "generate" || step === "requests" ? [] : [`bench/best-vs-best/${name}`]),
+);
 const bench = openBench();
 const results = await loadResults(name!, test.results);
 // What the test asks and checks is the script's, never a stale copy kept in an earlier results file.

@@ -91,10 +91,12 @@ import {
   judgeView,
 } from "./best-vs-best-lib.ts";
 import { gradedOutcome, type GradedHeadToHead } from "./best-vs-best-margin.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const OPERATIONS = { lookdev: LOOKDEV_OPERATION, turnaround: TURNAROUND_OPERATION } as const;
 type Op = keyof typeof OPERATIONS;
 const OUT = join(ROOT, "bench/nb3-lookdev-turnaround");
+requireFetched(OUT);
 const JUDGE_CONCURRENCY = 6;
 /** #987's pooled margin: these tests have one candidate a subject and arm, so it is unmeasured. */
 const POOLED_MARGIN = 1;

@@ -26,9 +26,11 @@ import { defaultRoutes } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CANDIDATES = join(ROOT, "bench/nano-banana-3/style-references/before-886");
+requireFetched(CANDIDATES);
 const ANCHORS = ["art-3.png", "art-5.png", "art-6.png"];
 const OUT_DIR = join(ROOT, "bench/style-decision");
 const RESULTS = join(OUT_DIR, "results.json");
