@@ -65,6 +65,16 @@ test("Nano Banana 3 sends a 4,096-token cap and forecasts thinking at 8,192 (#10
   assert.ok(2 * at(8192, 5, "1K") >= 0.176453);
 });
 
+test("the other Gemini image models still forecast output at their 4,096-token cap (#1000)", () => {
+  const empty = { promptBytes: 0, references: 0, imageSize: "2K" };
+  const pro = resolve(PRO).imageModel!;
+  assert.equal(pro.forecastOutputTokens, undefined);
+  assert.equal(imageForecastUsd(pro, empty), (4096 * 12) / 1e6 + 0.1344);
+  const nb21 = resolve("google/gemini-nano-banana-2.1").imageModel!;
+  assert.equal(nb21.forecastOutputTokens, undefined);
+  assert.equal(imageForecastUsd(nb21, empty), (4096 * 7.5) / 1e6 + 0.0504);
+});
+
 test("a Gemini image route without a size sends and forecasts its own tier, else 1K", async () => {
   const own4K = { providerOptions: { google: { imageConfig: { imageSize: "4K" } } } };
   const cases = [
