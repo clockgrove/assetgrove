@@ -1,0 +1,139 @@
+/**
+ * `request-change` on a framed still (#999): an edit that comes back at the model's size is fitted
+ * back to the frame by the still's own matte, fit and style steps, and a profile with no frame size
+ * keeps the edit as it came back.
+ */
+import { approve } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { requestChangeCommand } from "../../src/commands/request-change.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { createRaster, decodePng, getPixel, setPixel } from "../../src/image/raster.ts";
+import { readRun } from "../../src/loop.ts";
+import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
+import type { TargetProfile } from "../../src/types.ts";
+import { libraryProfile } from "../fixtures/library.ts";
+import { context, inProject, project } from "../fixtures/request-change.ts";
+
+const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
+
+/** Answers an edit at 1024x1024: the reference enlarged 8 times, its cap red, opaque on white or cut out. */
+const SCRIPT = `import { readFileSync, writeFileSync } from "node:fs";
+const data = JSON.parse(readFileSync(import.meta.filename + ".json", "utf8"));
+const { createRaster, decodeImage, encodePng, getPixel, setPixel } = await import(data.raster);
+export default {
+  paid: true,
+  capabilities: ["image", "edit", "vision", "decide"],
+  image: (r) => {
+    const src = decodeImage(r.references[0].bytes);
+    const k = 1024 / src.width;
+    const out = createRaster(1024, Math.round(src.height * k));
+    for (let y = 0; y < out.height; y++)
+      for (let x = 0; x < out.width; x++) {
+        let p = getPixel(src, Math.floor(x / k), Math.floor(y / k));
+        if (p[3] > 0 && y < out.height * 0.4) p = [220, 30, 30, 255];
+        if (p[3] === 0 && data.opaque) p = [255, 255, 255, 255];
+        setPixel(out, x, y, p);
+      }
+    const bytes = encodePng(out);
+    writeFileSync(import.meta.filename + ".out.png", bytes);
+    return { images: [{ mediaType: "image/png", bytes }] };
+  },
+  vision: () => ({ text: "ok" }),
+  decide: () => ({ answer: { type: "boolean", probability: 0 } }),
+  promptPolicy: () => ({ answer: { type: "boolean", probability: 0 } }),
+};`;
+
+/** A 128x128 cut-out mushroom: a brown cap over a tan stem on a transparent background. */
+function mushroom() {
+  const r = createRaster(128, 128);
+  for (let y = 20; y < 50; y++)
+    for (let x = 24; x < 104; x++) setPixel(r, x, y, [120, 70, 40, 255]);
+  for (let y = 50; y < 120; y++)
+    for (let x = 52; x < 76; x++) setPixel(r, x, y, [150, 110, 70, 255]);
+  return r;
+}
+
+/** The library profile with 128x128 frames and crisp binary alpha, or with no frame size at all. */
+function profileOf(framed: boolean): TargetProfile {
+  const profile = libraryProfile();
+  if (!framed) {
+    delete profile.frames;
+    profile.style = { alpha: { mode: "soft" }, color: { rule: "full" }, edges: "antialiased" };
+    return profile;
+  }
+  profile.frames = { width: 128, height: 128, maxEdge: 1024, durationMs: 250 };
+  profile.style = {
+    alpha: { mode: "binary", threshold: 128 },
+    color: { rule: "full" },
+    edges: "crisp",
+  };
+  return profile;
+}
+
+async function change(framed: boolean, opaque: boolean) {
+  const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), {
+    profile: profileOf(framed),
+    // A staged still records the frame `frame-count` checks its edits against.
+    ...(framed && { parameters: { frame: { width: 128, height: 128 }, frameCount: 1 } }),
+  });
+  const path = join(p.dir, "script-1024.mjs");
+  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque }));
+  await writeFile(path, SCRIPT);
+  approve(path);
+  return inProject(p.dir, async () => {
+    const outcome = await runCommand(
+      requestChangeCommand,
+      {
+        address: p.card,
+        region: ["0%,0%,100%,40% : make the cap red"],
+        candidates: 1,
+        runs: p.runs,
+        providerScript: path,
+      },
+      context(),
+    );
+    assert.equal(outcome.exitCode, 0, outcome.error?.message);
+    const dir = outcome.fields["runDir"] as string;
+    const bytes = new Uint8Array(await readFile(join(dir, "c1.png")));
+    const returned = new Uint8Array(await readFile(`${path}.out.png`));
+    return { run: await readRun(dir), bytes, returned };
+  });
+}
+
+for (const opaque of [true, false]) {
+  test(`a framed still's ${opaque ? "opaque" : "cut-out"} 1024x1024 edit on the default edit route is fitted to its 128x128 frame, background transparent`, async () => {
+    const { run, bytes } = await change(true, opaque);
+    const [candidate] = run.candidates;
+    assert.ok(candidate);
+    assert.deepEqual(candidate.provenance.models, ["bfl/flux-kontext-pro"]);
+    const image = decodePng(bytes);
+    assert.deepEqual([image.width, image.height], [128, 128]);
+    assert.equal(getPixel(image, 0, 0)[3], 0, "the background is transparent");
+    assert.equal(getPixel(image, 64, 100)[3], 255, "the stem is kept");
+    const check = (name: string) => candidate.reasons.find((r) => r.check === name);
+    assert.equal(check("frame-count")?.passed, true);
+    assert.equal(check("transparency")?.passed, true);
+    assert.equal(check("fit")?.passed, true);
+    const fit = candidate.provenance.parameters["fit"] as Record<string, unknown>;
+    assert.deepEqual(fit["from"], { width: 1024, height: 1024 });
+    assert.deepEqual(fit["to"], { width: 128, height: 128 });
+    assert.deepEqual(fit["matteBackgrounds"], [opaque ? "#ffffff" : null]);
+    assert.ok(candidate.provenance.steps?.some((s) => s.op === "apply-style"));
+  });
+}
+
+test("a profile with no frame size delivers the edit at the size it came back, byte for byte", async () => {
+  const { run, bytes, returned } = await change(false, false);
+  const [candidate] = run.candidates;
+  assert.ok(candidate);
+  const expected = embedDigitalSourceType(returned, "image/png", DIGITAL_SOURCE_TYPES.generated);
+  const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+  assert.equal(sha(bytes), sha(expected));
+  assert.equal(decodePng(bytes).width, 1024);
+  assert.equal(candidate.provenance.parameters["fit"], undefined);
+  assert.ok(!candidate.reasons.some((r) => r.check === "fit"));
+});

@@ -37,6 +37,7 @@ import { ConcurrentStopError, InputError, ProviderError } from "../errors.ts";
 import { extensionOf as kindExtension, unavailableId } from "../extensions/errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { runKindChecks } from "../generators/generator.ts";
+import { fitEditedStill, stillFitNeedsPalette, stillGenerator } from "../generators/image.ts";
 import type { Generator, KindCheck } from "../generators/generator.ts";
 import { decodeImage, encodeModelPng, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
@@ -83,7 +84,16 @@ import { ledgerFor } from "../spend.ts";
 import { projectDir } from "../tree/project.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import { planTemplateDecisions, TemplateChooser } from "../animation/template-choice.ts";
-import type { LoadedReference, Provenance, Reason } from "../types.ts";
+import type { TransformStep } from "../transform/types.ts";
+import type {
+  AssetSpec,
+  Box,
+  LoadedReference,
+  Provenance,
+  Reason,
+  Size,
+  TargetProfile,
+} from "../types.ts";
 import { dryRunOutcome, formatRejections, formatWork, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
@@ -181,7 +191,25 @@ function jobKind(
   return framed > 0 ? "frame" : "still";
 }
 
-/** The plan step: the asset, its version, the regions, the job and the WorkPlan; no call made. */
+/**
+ * The frame an edit of this version is fitted back to (#999): the spec's frame size, else the
+ * profile's, when the asset is a core still and the version is exactly one such frame. Undefined
+ * for a profile with no frame size (the painted preset), whose edit is delivered as it came back.
+ */
+function stillFrameOf(
+  spec: AssetSpec,
+  profile: TargetProfile,
+  bytes: Uint8Array,
+): Size | undefined {
+  if (spec.kind !== stillGenerator.kind) return undefined;
+  const width = spec.frames?.width ?? profile.frames?.width;
+  const height = spec.frames?.height ?? profile.frames?.height;
+  if (width === undefined || height === undefined) return undefined;
+  const size = imageSize(bytes);
+  if (size === undefined || size.width !== width || size.height !== height) return undefined;
+  return { width, height };
+}
+
 /**
  * Checks each frame region's `frame N` against the strip before any confirmation, as fix-frame
  * would after it: the strip must be a row of the profile's frames, with N among them and a
@@ -262,6 +290,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       }
     | undefined;
   let palettes: Record<string, string> = {};
+  let fit: Size | undefined;
   if (kind === "audio") {
     const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
     biblePath = args.bible ?? projectBible;
@@ -392,6 +421,17 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
           jobs = mergeJobs([...jobs, ...jobsOf(planned, routes, candidates)]);
         }
       }
+      fit = stillFrameOf(source.spec, source.profile, bytes);
+      if (fit !== undefined && bible === undefined && stillFitNeedsPalette(source.profile)) {
+        // The fit maps an unstyled still onto the bible's palette, as `stage` does.
+        const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
+        biblePath = args.bible ?? (existsSync(projectBible) ? projectBible : undefined);
+        if (biblePath === undefined)
+          throw new InputError(
+            `an edit that comes back at another size is fitted to the ${fit.width}x${fit.height} frame on the style bible's palette: give it with --bible or add ${projectBible}`,
+          );
+        bible = await loadStyleBible(biblePath);
+      }
     }
   }
   const reads: Record<string, string> = {};
@@ -482,6 +522,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     bible,
     biblePath,
     changeQa,
+    fit,
     generators,
     work,
   };
@@ -654,6 +695,8 @@ interface Made {
   comparison?: Comparison;
   /** The candidate's image for the contact sheet. */
   image?: Raster;
+  /** A still edit fitted to its frame (#999): the fitted subject's box, the staged `bounds`. */
+  bounds?: Box;
 }
 
 export const requestChangeCommand = defineCommand<RequestChangeArgs>({
@@ -677,7 +720,10 @@ prompt policy before the confirmation, and the spend form shows each region and 
 becomes an editing annotation on the version (its state turns changes-requested), its mask and
 references copied into <assetId>.review/<sha256>.<ext>. Still edits run the kind's registered exact
 and model checks on the edited image, and a core image kind's free transparency, frame-count and
-palette checks (palette with a style bible). Exact checks and model checks with qualified stability can
+palette checks (palette with a style bible). A still edit that comes back at another size than its
+frame (the spec's frame size, else the profile's, when the version is one such frame) is fitted to it
+by the still's own matte, fit and style steps first, its reasons and provenance (parameters.fit) naming
+both sizes; with no frame size it is kept as it came back. Exact checks and model checks with qualified stability can
 filter candidates. The run lists their rejections and writes only passing candidates as c<n>.<ext>
 with provenance, contact.png and compare.png. The report shows each staged candidate's outsideChange
 (above 0.05 with the advisory reason changed_outside_region). The same request again resumes from the
@@ -906,7 +952,8 @@ version is appended with answers naming the requests. The run that made the asse
       type Done = { made: Made } | { image: Image; decoded: Raster } | { error: unknown };
       const family = source.spec.animationFamily ?? "strip";
       const subject = source.spec.subject ?? source.spec.assetId ?? asset.assetId;
-      const frame = profileFrame(source.profile);
+      // Only a frame fix reads the profile's frame size: a profile with none edits a still whole.
+      const frame = job === "fix-frame" ? profileFrame(source.profile) : { width: 0, height: 0 };
       // The motion-template decision is shared by every candidate: asked once, on the first
       // candidate's caller, before the others start. Each candidate reuses its answer, or its failure.
       const templates = new TemplateChooser(templatesFor(source.profile), callers[0]);
@@ -1018,8 +1065,53 @@ version is appended with answers naming the requests. The run that made the asse
           let checkReasons: Reason[] = [];
           if ("made" in done) made = done.made;
           else {
-            const { image, decoded } = done;
+            let { image, decoded } = done;
             const seed = seedOf(`${runId}:${index}`);
+            // An edit of a framed still that came back at another size is fitted to the frame as a
+            // still is (#999); one at the frame's size, or with no frame size, keeps its bytes.
+            const fit = prepared.fit;
+            let fitted:
+              | { record: Record<string, unknown>; steps: TransformStep[]; bounds: Box }
+              | undefined;
+            const fitReasons: Reason[] = [];
+            if (
+              fit !== undefined &&
+              (decoded.width !== fit.width || decoded.height !== fit.height)
+            ) {
+              const from = { width: decoded.width, height: decoded.height };
+              let result: ReturnType<typeof fitEditedStill>;
+              try {
+                result = fitEditedStill(decoded, {
+                  spec: source.spec,
+                  profile: source.profile,
+                  palette: prepared.bible?.value.palette ?? [],
+                });
+              } catch (error) {
+                if (error instanceof InputError) throw error;
+                throw new ProviderError(
+                  `the edit came back ${from.width}x${from.height} and could not be fitted to its ${fit.width}x${fit.height} frame: ${error instanceof Error ? error.message : String(error)}`,
+                );
+              }
+              const fittedBytes = encodePng(result.image);
+              image = { ...image, bytes: fittedBytes, mediaType: "image/png" };
+              decoded = result.image;
+              fitted = {
+                record: {
+                  from,
+                  to: { ...fit },
+                  ...(result.matteBackgrounds && { matteBackgrounds: result.matteBackgrounds }),
+                },
+                steps: result.steps,
+                bounds: result.bounds,
+              };
+              fitReasons.push({
+                check: "fit",
+                passed: true,
+                reason: `the edit came back ${from.width}x${from.height} and was fitted to the ${fit.width}x${fit.height} frame as a still is`,
+                source: "deterministic",
+              });
+            }
+            checkReasons = fitReasons;
             if (changeQa && qaRegistry) {
               const free = new Set(changeQa.free);
               const reasons = (
@@ -1063,7 +1155,7 @@ version is appended with answers naming the requests. The run that made the asse
                 undeclared: "advisory",
               });
               filtering = mergeFiltering(filtering, qa.filtering);
-              checkReasons = qa.reasons;
+              checkReasons = [...fitReasons, ...qa.reasons];
               if (checkReasons.some((reason) => !reason.passed && !reason.shadow)) {
                 rejections.push({
                   candidate: index + 1,
@@ -1083,6 +1175,7 @@ version is appended with answers naming the requests. The run that made the asse
               parameters: {
                 changeOf: { asset: asset.assetId, version: version.sha256, answers },
                 ...(mask !== undefined && { mask: { path: mask.path, sha256: mask.sha256 } }),
+                ...(fitted !== undefined && { fit: fitted.record }),
               },
               seed,
               requestIds: calls.map((c) => c.requestId),
@@ -1099,12 +1192,14 @@ version is appended with answers naming the requests. The run that made the asse
               digitalSourceType: sourceType,
             };
             delete provenance.steps;
+            if (fitted !== undefined && fitted.steps.length > 0) provenance.steps = fitted.steps;
             made = {
               bytes: image.bytes,
               mediaType: image.mediaType,
               provenance,
               comparison: await compareRasters(original, decoded, regions),
               image: decoded,
+              ...(fitted !== undefined && { bounds: fitted.bounds }),
             };
           }
           const id = `c${index + 1}`;
@@ -1124,7 +1219,10 @@ version is appended with answers naming the requests. The run that made the asse
             extension,
             sha256: sha256(bytes),
             reasons: [...(numbers?.reasons ?? []), ...checkReasons],
-            fields: sourceCandidate?.fields ?? {},
+            fields:
+              made.bounds !== undefined
+                ? { ...(sourceCandidate?.fields ?? {}), bounds: made.bounds }
+                : (sourceCandidate?.fields ?? {}),
             provenance: made.provenance,
           });
           if (made.comparison) {

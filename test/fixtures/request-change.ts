@@ -17,7 +17,7 @@ import { libraryProfile } from "./library.ts";
 const RASTER = new URL("../../src/image/raster.ts", import.meta.url).href;
 const OVERLAP = new URL("./overlap.ts", import.meta.url).href;
 
-const provenance: Provenance = {
+const made: Provenance = {
   digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
   generator: "still",
   route: "scripted",
@@ -51,13 +51,18 @@ export function flat(w: number, h: number, rgb = [90, 120, 160]) {
   return r;
 }
 
-/** A project with a picked asset `lamp` (version 1 from run r1) and the run that made it. */
+/**
+ * A project with a picked asset `lamp` (version 1 from run r1) and the run that made it, under
+ * `options.profile` (default the library profile), its candidate's provenance with `parameters`.
+ */
 export async function project(
   spec: AssetSpec = { kind: "still", assetId: "lamp" },
   media = flat(40, 40),
+  options: { profile?: TargetProfile; parameters?: Record<string, unknown> } = {},
 ) {
   const dir = gitTarget(await mkdtemp(join(tmpdir(), "assetgrove-request-change-")));
-  const profile: TargetProfile = libraryProfile();
+  const profile: TargetProfile = options.profile ?? libraryProfile();
+  const provenance = { ...made, parameters: options.parameters ?? {} };
   await writeToTarget({
     profile,
     spec,

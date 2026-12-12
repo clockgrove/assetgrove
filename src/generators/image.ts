@@ -24,6 +24,7 @@ import {
   STAGE_BACKGROUND_TOLERANCE,
   styleFrames,
 } from "../postprocess.ts";
+import type { PixelGridOutcome } from "../postprocess.ts";
 import { parseSummary } from "../library/summary.ts";
 import { type Caller, concurrentCalls } from "../calls.ts";
 import type { DecisionQuestion } from "../gateway/provider.ts";
@@ -192,6 +193,132 @@ function usedPalette(strip: Raster, palette: readonly string[]): string[] {
     .map((rgb) => toHex(rgb));
 }
 
+/** What fitting a candidate's frames into their grid made ({@link fitFrames}). */
+interface Fitted {
+  strip: Raster;
+  bounds: Box;
+  /** The resolved style, under a styled profile; undefined when the bible's palette was mapped. */
+  style?: ResolvedStyle;
+  /** The transform steps the fit ran, in order (none on the unstyled path). */
+  steps: TransformStep[];
+  /** Per frame, the matte's background colour, or null for a frame already cut out. */
+  backgrounds: Array<string | null>;
+  /** The frames the edge-halo check reads, under a style. */
+  fringe?: Raster[];
+  /** Under pixel rendering, what the `pixel-grid` and `pixel-fit` checks read. */
+  grid?: PixelGridOutcome;
+  /** On the unstyled path, the bible colours the strip uses. */
+  palette: string[];
+}
+
+/**
+ * A candidate's frames fitted to its grid, as `stage` delivers them: under a styled profile, the
+ * matte, crop, common scale and `apply-style` of {@link styleFrames}; otherwise the matte, fit and
+ * bible-palette mapping of {@link postprocessFrames}. Both keep an already cut-out frame's alpha.
+ */
+function fitFrames(
+  frames: Raster[],
+  grid: FrameGrid,
+  anchor: Point,
+  profile: TargetProfile,
+  biblePalette: string[],
+): Fitted {
+  const profileStyle = profile.style;
+  const pixel = pixelRendering(profileStyle);
+  const styles =
+    profileStyle?.alpha !== undefined ||
+    profileStyle?.color !== undefined ||
+    profileStyle?.edges !== undefined ||
+    pixel;
+  if (styles) {
+    const style = resolveStyle(profileStyle, biblePalette);
+    const styled = styleFrames(frames, {
+      frame: grid.frame,
+      anchor,
+      style,
+      backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
+      ...(pixel && { pixel: grid.artHeight === undefined ? {} : { artHeight: grid.artHeight } }),
+    });
+    if (!styled) throw new Error("a frame has no subject after background removal");
+    return {
+      strip: styled.strip,
+      bounds: styled.bounds,
+      style,
+      steps: [styled.gridStep, styled.fitStep, styled.step].filter((s) => s !== undefined),
+      backgrounds: styled.backgrounds,
+      fringe: fringeFrames(styled, style, grid.frame),
+      ...(styled.grid && { grid: styled.grid }),
+      palette: [],
+    };
+  }
+  const processed = postprocessFrames(frames, {
+    frame: grid.frame,
+    frameCount: grid.count,
+    anchor,
+    palette: biblePalette,
+  });
+  const { strip, bounds, palette, backgrounds } = processed;
+  return { strip, bounds, steps: [], backgrounds, palette };
+}
+
+/** Whether fitting a still under `profile` maps it onto the bible's palette, so needs one. */
+export function stillFitNeedsPalette(profile: TargetProfile): boolean {
+  const s = profile.style;
+  const styles =
+    s?.alpha !== undefined || s?.color !== undefined || s?.edges !== undefined || pixelRendering(s);
+  return !styles || (s?.color?.rule === "palette" && (s.color.palette ?? []).length === 0);
+}
+
+/** An edited still fitted to its frame ({@link fitEditedStill}). */
+export interface FittedEdit {
+  image: Raster;
+  bounds: Box;
+  steps: TransformStep[];
+  /** The matte's background colour, or null when the edit was already cut out; none for a full frame. */
+  matteBackgrounds?: Array<string | null>;
+}
+
+/**
+ * An edit of a still (`request-change`, #999) fitted to the still's frame by the steps `generate`
+ * runs on a still's image: a full-frame still is made opaque and covers the frame
+ * (`deliverFullFrame`); any other is matted, cropped to its subject, scaled into the frame on its
+ * anchor and styled ({@link fitFrames}). No refinement round is made: that is a paid call.
+ * Throws an `Error` when the edit has no subject left after background removal.
+ */
+export function fitEditedStill(
+  image: Raster,
+  options: { spec: AssetSpec; profile: TargetProfile; palette: string[] },
+): FittedEdit {
+  const { spec, profile, palette } = options;
+  const grid = stillGrid(spec, profile);
+  if (fullFrameOf(spec) !== undefined) {
+    const s = profile.style;
+    const styles =
+      s?.alpha !== undefined ||
+      s?.color !== undefined ||
+      s?.edges !== undefined ||
+      pixelRendering(s);
+    const style = styles ? resolveStyle(s, palette) : undefined;
+    const { strip, step } = deliverFullFrame(image, {
+      frame: grid.frame,
+      ...(style !== undefined && { style }),
+      palette,
+    });
+    return {
+      image: strip,
+      bounds: { x: 0, y: 0, width: strip.width, height: strip.height },
+      steps: step === undefined ? [] : [step],
+    };
+  }
+  const fitted = fitFrames([image], grid, anchorOf(spec, grid), profile, palette);
+  return {
+    image: fitted.strip,
+    bounds: fitted.bounds,
+    steps: fitted.steps,
+    matteBackgrounds: fitted.backgrounds,
+  };
+}
+
 async function finish(
   ctx: GeneratorContext,
   grid: FrameGrid,
@@ -206,34 +333,11 @@ async function finish(
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
-  const profileStyle = ctx.profile.style;
-  const pixel = pixelRendering(profileStyle);
-  const styles =
-    profileStyle?.alpha !== undefined ||
-    profileStyle?.color !== undefined ||
-    profileStyle?.edges !== undefined ||
-    pixel;
-  let strip: Raster;
-  let bounds: Box;
+  const fitted = fitFrames(frames, grid, anchor, ctx.profile, bible.palette);
+  const { strip, bounds, style, steps, backgrounds, fringe } = fitted;
   let palette: string[];
   let deterministic: Reason[];
-  let style: ResolvedStyle | undefined;
-  let steps: TransformStep[] = [];
-  let backgrounds: Array<string | null>;
-  let fringe: Raster[] | undefined;
-  if (styles) {
-    style = resolveStyle(profileStyle, bible.palette);
-    const styled = styleFrames(frames, {
-      frame: grid.frame,
-      anchor,
-      style,
-      backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
-      ...(pixel && { pixel: grid.artHeight === undefined ? {} : { artHeight: grid.artHeight } }),
-    });
-    if (!styled) throw new Error("a frame has no subject after background removal");
-    ({ strip, bounds, backgrounds } = styled);
-    steps = [styled.gridStep, styled.fitStep, styled.step].filter((s) => s !== undefined);
-    fringe = fringeFrames(styled, style, grid.frame);
+  if (style) {
     const rule = style.color.rule === "palette" ? style.color.palette : [];
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
@@ -243,16 +347,10 @@ async function finish(
     });
     if (style.color.rule === "full")
       deterministic = deterministic.filter((r) => r.check !== "palette");
-    if (styled.grid) deterministic.push(pixelGridReason(styled.grid), pixelFitReason(styled.grid));
+    if (fitted.grid) deterministic.push(pixelGridReason(fitted.grid), pixelFitReason(fitted.grid));
     palette = usedPalette(strip, rule);
   } else {
-    const processed = postprocessFrames(frames, {
-      frame: grid.frame,
-      frameCount: grid.count,
-      anchor,
-      palette: bible.palette,
-    });
-    ({ strip, bounds, palette, backgrounds } = processed);
+    palette = fitted.palette;
     deterministic = deterministicChecks(strip, {
       frame: grid.frame,
       frameCount: grid.count,
