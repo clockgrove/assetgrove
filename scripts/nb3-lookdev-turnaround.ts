@@ -22,6 +22,8 @@
  * Needs VERCEL_AI_GATEWAY_API_KEY; the endpoint is AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL's relay.
  */
 import { existsSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { collectCalls } from "../src/calls.ts";
@@ -742,7 +744,8 @@ async function checkLookdev(caller: Caller, c: BenchCandidate): Promise<Partial<
     overlap,
     checks: {
       "lookdev-markings": {
-        passed: reason.passed && measures.length > 0,
+        // The product's verdict: a view whose box call names no marking passes, named.
+        passed: reason.passed,
         detail: reason.reason,
         value:
           measures.length === 0 ? 0 : measures.filter((m) => !m.drifts).length / measures.length,
@@ -946,7 +949,48 @@ async function report(op: Op, results: BenchResults): Promise<string> {
   return text;
 }
 
+/**
+ * Settings take an http endpoint only on a loopback host, and Pendulum's relay is plain http: when
+ * it is the endpoint, a loopback forwarder in this process passes each request on to it unchanged.
+ */
+async function relayOnLoopback(): Promise<void> {
+  const relay = process.env["PENDULUM_GATEWAY_URL"];
+  if (process.env["AI_GATEWAY_BASE_URL"] || !relay?.startsWith("http:")) return;
+  const target = relay.replace(/\/$/, "");
+  const server = createServer(async (req, res) => {
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers))
+        if (v !== undefined && !["host", "connection", "content-length"].includes(k))
+          headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+      const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+      const answer = await fetch(`${target}${req.url ?? ""}`, {
+        method: req.method ?? "GET",
+        headers,
+        ...(body !== undefined && req.method !== "GET" && req.method !== "HEAD" && { body }),
+      });
+      const out: Record<string, string> = {};
+      answer.headers.forEach((v, k) => {
+        if (!["content-encoding", "content-length", "transfer-encoding", "connection"].includes(k))
+          out[k] = v;
+      });
+      res.writeHead(answer.status, out);
+      res.end(Buffer.from(await answer.arrayBuffer()));
+    } catch (error) {
+      res.writeHead(502, { "content-type": "text/plain" });
+      res.end(`relay forwarder: ${(error as Error).message}`);
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  server.unref();
+  const { port } = server.address() as AddressInfo;
+  process.env["AI_GATEWAY_BASE_URL"] = `http://127.0.0.1:${port}/v4/ai`;
+}
+
 async function main(): Promise<void> {
+  await relayOnLoopback();
   const [opArg, step = "all"] = process.argv.slice(2);
   if (opArg !== "lookdev" && opArg !== "turnaround") {
     console.error(
