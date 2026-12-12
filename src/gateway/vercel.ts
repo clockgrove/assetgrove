@@ -411,8 +411,8 @@ export class VercelGateway implements GenerationProvider {
             content: [
               { type: "text", text: req.prompt },
               ...req.images.map((i) => ({
-                type: "image" as const,
-                image: i.bytes,
+                type: "file" as const,
+                data: i.bytes,
                 mediaType: i.mediaType,
               })),
             ],
