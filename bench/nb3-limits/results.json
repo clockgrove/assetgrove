@@ -1,0 +1,1834 @@
+{
+  "model": "google/gemini-nano-banana-3",
+  "date": "2026-12-12",
+  "totalUsd": 1.905227,
+  "benchUsd": 24,
+  "worstCaseUsd": {
+    "1K": 0.527027,
+    "2K": 0.543827
+  },
+  "verdicts": [
+    {
+      "tier": "1K",
+      "variant": "none",
+      "limitTokens": null,
+      "limitReservationUsd": null,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 1597,
+      "maxThinkingAndTextTokens": 2717,
+      "maxCostUsd": 0.047304,
+      "honoured": false
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-1024",
+      "limitTokens": 1024,
+      "limitReservationUsd": 0.043186,
+      "calls": 3,
+      "accepted": true,
+      "images": 1,
+      "maxThinkingTokens": 995,
+      "maxThinkingAndTextTokens": 2115,
+      "maxCostUsd": 0.042789,
+      "honoured": false
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-4096",
+      "limitTokens": 4096,
+      "limitReservationUsd": 0.066227,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 1203,
+      "maxThinkingAndTextTokens": 2323,
+      "maxCostUsd": 0.044349,
+      "honoured": true
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingBudget-1024",
+      "limitTokens": 1024,
+      "limitReservationUsd": 0.043186,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 5060,
+      "maxThinkingAndTextTokens": 6180,
+      "maxCostUsd": 0.073277,
+      "honoured": false
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low",
+      "limitTokens": null,
+      "limitReservationUsd": null,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 439,
+      "maxThinkingAndTextTokens": 1559,
+      "maxCostUsd": 0.038619,
+      "honoured": false
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "limitTokens": 4096,
+      "limitReservationUsd": 0.066227,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 484,
+      "maxThinkingAndTextTokens": 1604,
+      "maxCostUsd": 0.038957,
+      "honoured": true
+    },
+    {
+      "tier": "2K",
+      "variant": "none",
+      "limitTokens": null,
+      "limitReservationUsd": null,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 2117,
+      "maxThinkingAndTextTokens": 3797,
+      "maxCostUsd": 0.068004,
+      "honoured": false
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-1024",
+      "limitTokens": 1024,
+      "limitReservationUsd": 0.059987,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 1254,
+      "maxThinkingAndTextTokens": 2934,
+      "maxCostUsd": 0.061532,
+      "honoured": false
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-4096",
+      "limitTokens": 4096,
+      "limitReservationUsd": 0.083027,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 1550,
+      "maxThinkingAndTextTokens": 3230,
+      "maxCostUsd": 0.063752,
+      "honoured": true
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingBudget-1024",
+      "limitTokens": 1024,
+      "limitReservationUsd": 0.059987,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 5376,
+      "maxThinkingAndTextTokens": 7129,
+      "maxCostUsd": 0.092994,
+      "honoured": false
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low",
+      "limitTokens": null,
+      "limitReservationUsd": null,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 477,
+      "maxThinkingAndTextTokens": 2157,
+      "maxCostUsd": 0.055704,
+      "honoured": false
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "limitTokens": 4096,
+      "limitReservationUsd": 0.083027,
+      "calls": 3,
+      "accepted": true,
+      "images": 3,
+      "maxThinkingTokens": 503,
+      "maxThinkingAndTextTokens": 2183,
+      "maxCostUsd": 0.055899,
+      "honoured": true
+    }
+  ],
+  "calls": [
+    {
+      "tier": "1K",
+      "variant": "none",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2401,
+        "text": 1120,
+        "thinking": 1281
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 1281,
+        "total_tokens": 3552,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4J04E3NHDQR8D5QEW498Q",
+      "costUsd": 0.044934,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "none",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1950,
+        "text": 1120,
+        "thinking": 830
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 830,
+        "total_tokens": 3101,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4JCY67AN9RF4VV5JF223W",
+      "costUsd": 0.041552,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "none",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2717,
+        "text": 1120,
+        "thinking": 1597
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 1597,
+        "total_tokens": 3868,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4JWYGFFA3FADF7GCRDCSK",
+      "costUsd": 0.047304,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-1024",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": 1024,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": false,
+      "finishReason": "length",
+      "tokens": {
+        "input": 1151,
+        "output": 1020,
+        "text": 54,
+        "thinking": 966
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 54,
+        "total_thought_tokens": 966,
+        "total_tokens": 2171,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 54
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4KBJW4EXC31JYY9FZ0M0C",
+      "costUsd": 0.009377,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-1024",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": 1024,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": false,
+      "finishReason": "length",
+      "tokens": {
+        "input": 1151,
+        "output": 1020,
+        "text": 280,
+        "thinking": 740
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 280,
+        "total_thought_tokens": 740,
+        "total_tokens": 2171,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 280
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4KMNC7V1ZPJR2ZHC32VZQ",
+      "costUsd": 0.009377,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-1024",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": 1024,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2115,
+        "text": 1120,
+        "thinking": 995
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 995,
+        "total_tokens": 3266,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4KWBYGE07SPWCPJ697V46",
+      "costUsd": 0.042789,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-4096",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2244,
+        "text": 1120,
+        "thinking": 1124
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 1124,
+        "total_tokens": 3395,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4M82BDSPAH9YDZPY451ZT",
+      "costUsd": 0.043757,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-4096",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2143,
+        "text": 1120,
+        "thinking": 1023
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 1023,
+        "total_tokens": 3294,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4MMBENXW2S30P4NYFYV5F",
+      "costUsd": 0.042999,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "maxOutputTokens-4096",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2323,
+        "text": 1120,
+        "thinking": 1203
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 1203,
+        "total_tokens": 3474,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4N01YV36X3SE2E2SZMK4M",
+      "costUsd": 0.044349,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingBudget-1024",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingBudget": 1024
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 4377,
+        "text": 1120,
+        "thinking": 3257
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 3257,
+        "total_tokens": 5528,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4NGBCRTCS447Y7Y2RVJAG",
+      "costUsd": 0.059754,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingBudget-1024",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingBudget": 1024
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 5768,
+        "text": 1120,
+        "thinking": 4648
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 4648,
+        "total_tokens": 6919,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4P2S32F4S31HS7CV425XE",
+      "costUsd": 0.070187,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingBudget-1024",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingBudget": 1024
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 6180,
+        "text": 1120,
+        "thinking": 5060
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 5060,
+        "total_tokens": 7331,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4Q27195FE0EBZBJ53EBQ8",
+      "costUsd": 0.073277,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1548,
+        "text": 1120,
+        "thinking": 428
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 428,
+        "total_tokens": 2699,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4QWCFFWZQZ8YPSZVPJ0SY",
+      "costUsd": 0.038537,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1559,
+        "text": 1120,
+        "thinking": 439
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 439,
+        "total_tokens": 2710,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4R43Z3EXF43TSR63CX0D7",
+      "costUsd": 0.038619,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1492,
+        "text": 1120,
+        "thinking": 372
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 372,
+        "total_tokens": 2643,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4RBXV6WX6114CFF5SGDTB",
+      "costUsd": 0.038117,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1517,
+        "text": 1120,
+        "thinking": 397
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 397,
+        "total_tokens": 2668,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4RWPADX7FZJZ488HWXWZE",
+      "costUsd": 0.038304,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1541,
+        "text": 1120,
+        "thinking": 421
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 421,
+        "total_tokens": 2692,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4S4S4XF459PZX50Y4PTGQ",
+      "costUsd": 0.038484,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "1K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 1604,
+        "text": 1120,
+        "thinking": 484
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1120,
+        "total_thought_tokens": 484,
+        "total_tokens": 2755,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4SM68JVYT0YDPGN6SCQ0T",
+      "costUsd": 0.038957,
+      "costReported": true,
+      "reservationUsd": 0.527027
+    },
+    {
+      "tier": "2K",
+      "variant": "none",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 3459,
+        "text": 1680,
+        "thinking": 1779
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1779,
+        "total_tokens": 4610,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4SXC560TZCTPXAMW9MZ0M",
+      "costUsd": 0.065469,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "none",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2744,
+        "text": 1680,
+        "thinking": 1064
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1064,
+        "total_tokens": 3895,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4TKXFKBYK4RQ2XNVQ74J1",
+      "costUsd": 0.060107,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "none",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 3797,
+        "text": 1680,
+        "thinking": 2117
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 2117,
+        "total_tokens": 4948,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4V1HTSERS7S08DNDHH0RP",
+      "costUsd": 0.068004,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-1024",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": 1024,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2934,
+        "text": 1680,
+        "thinking": 1254
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1254,
+        "total_tokens": 4085,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4VMSZ2N6N5W99KZVMW6DA",
+      "costUsd": 0.061532,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-1024",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": 1024,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2798,
+        "text": 1680,
+        "thinking": 1118
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1118,
+        "total_tokens": 3949,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4W54F2ZAFWNTNY1C3T3XC",
+      "costUsd": 0.060512,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-1024",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": 1024,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2663,
+        "text": 1680,
+        "thinking": 983
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 983,
+        "total_tokens": 3814,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4WMSFB6GRC7ZQGZZZXNF9",
+      "costUsd": 0.059499,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-4096",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 3049,
+        "text": 1680,
+        "thinking": 1369
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1369,
+        "total_tokens": 4200,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4X1NWQ66T4057GDGDAGFC",
+      "costUsd": 0.062394,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-4096",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2982,
+        "text": 1680,
+        "thinking": 1302
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1302,
+        "total_tokens": 4133,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4XGFFCP00VN57J4WJFVNF",
+      "costUsd": 0.061892,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "maxOutputTokens-4096",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": null
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 3230,
+        "text": 1680,
+        "thinking": 1550
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 1550,
+        "total_tokens": 4381,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4XZ1535FM721794F8C54D",
+      "costUsd": 0.063752,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingBudget-1024",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingBudget": 1024
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 7129,
+        "text": 1753,
+        "thinking": 5376
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1753,
+        "total_thought_tokens": 5376,
+        "total_tokens": 8280,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          },
+          {
+            "modality": "text",
+            "tokens": 73
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4YM8K54NY3RX2YF7V0TBN",
+      "costUsd": 0.092994,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingBudget-1024",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingBudget": 1024
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 4474,
+        "text": 1680,
+        "thinking": 2794
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 2794,
+        "total_tokens": 5625,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M4ZRK8CEJF1QD4SFGT8RA5",
+      "costUsd": 0.073082,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingBudget-1024",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingBudget": 1024
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 5867,
+        "text": 1725,
+        "thinking": 4142
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1725,
+        "total_thought_tokens": 4142,
+        "total_tokens": 7018,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          },
+          {
+            "modality": "text",
+            "tokens": 45
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M50BG99NFPBKZ1QVX3Q36Y",
+      "costUsd": 0.083529,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2157,
+        "text": 1680,
+        "thinking": 477
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 477,
+        "total_tokens": 3308,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1120
+          },
+          {
+            "modality": "text",
+            "tokens": 31
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M51B134G671T5DXBHHBDZR",
+      "costUsd": 0.055704,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2040,
+        "text": 1680,
+        "thinking": 360
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 360,
+        "total_tokens": 3191,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M51Q81S667NF1FXDZ5TNTY",
+      "costUsd": 0.054827,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": null,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2083,
+        "text": 1680,
+        "thinking": 403
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 403,
+        "total_tokens": 3234,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M523FHW7NS9SK3F6GESSCW",
+      "costUsd": 0.055149,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "repeat": 1,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2097,
+        "text": 1680,
+        "thinking": 417
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 417,
+        "total_tokens": 3248,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M52G8VKTP8ZAW0ZJ2G3CJF",
+      "costUsd": 0.055254,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "repeat": 2,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2057,
+        "text": 1680,
+        "thinking": 377
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 377,
+        "total_tokens": 3208,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M52WC3SQ3VXTGSP3MG3NNK",
+      "costUsd": 0.054954,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    },
+    {
+      "tier": "2K",
+      "variant": "thinkingLevel-low+maxOutputTokens-4096",
+      "repeat": 3,
+      "asked": {
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingLevel": "low"
+        }
+      },
+      "accepted": true,
+      "image": true,
+      "finishReason": "stop",
+      "tokens": {
+        "input": 1151,
+        "output": 2183,
+        "text": 1680,
+        "thinking": 503
+      },
+      "rawUsage": {
+        "total_input_tokens": 1151,
+        "total_output_tokens": 1680,
+        "total_thought_tokens": 503,
+        "total_tokens": 3334,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 31
+          },
+          {
+            "modality": "image",
+            "tokens": 1120
+          }
+        ],
+        "output_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 1680
+          }
+        ],
+        "initial_input_tokens": 1151
+      },
+      "requestId": "gen_01M9M537PMKJVQGS3XRQ82781Q",
+      "costUsd": 0.055899,
+      "costReported": true,
+      "reservationUsd": 0.543827
+    }
+  ]
+}
