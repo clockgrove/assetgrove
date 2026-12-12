@@ -1,5 +1,5 @@
 import "./fixtures/env.ts";
-import { approve, approveProfile } from "./fixtures/env.ts";
+import { approve, approveProfile, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -65,6 +65,7 @@ async function stageArgs() {
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   approveProfile(world.profile, { targetDir: world.targetDir });
+  writeSettings({ caps: { runUsd: 20, dailyUsd: 100 } });
   return { world, args: { spec, bible, profile, runs: world.runsDir, candidates: 2 } };
 }
 

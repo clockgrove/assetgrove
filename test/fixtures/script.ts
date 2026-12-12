@@ -9,7 +9,7 @@ export default {
     // A request-change edit: the current version (reference 1) with its opaque pixels darkened,
     // so it keeps the version's size and transparency as a real edit does.
     const current = request.references?.[0];
-    if (current && request.prompt.startsWith("Reference image 1 is the current version")) {
+    if (current && request.prompt.includes("Reference image 1 is the current version")) {
       const image = decodeImage(current.bytes);
       for (let y = 0; y < image.height; y++)
         for (let x = 0; x < image.width; x++) {

@@ -3,7 +3,7 @@
  * become a run of candidates through a masked edit, a whole-image edit, fix-frame's path or another
  * 3D round; picking one appends the version with answers naming the requests.
  */
-import { approve, useAttended } from "./fixtures/env.ts";
+import { approve, useAttended, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
@@ -1059,6 +1059,8 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
 });
 
 test("request-change spends under the target its source run.json keeps, so the project limit refuses it", async () => {
+  // The daily limit's headroom was sized to the edit route before #991, Flux Kontext Pro.
+  writeSettings({ routes: { edit: { provider: "scripted", model: "bfl/flux-kontext-pro" } } });
   const p = await project();
   const s = await script(p.dir);
   const file = join(p.runs, "r1", "run.json");

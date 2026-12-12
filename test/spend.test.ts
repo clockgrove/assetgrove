@@ -15,7 +15,7 @@ import { Budget, BudgetExceededError } from "../src/budget.ts";
 import { Caller } from "../src/calls.ts";
 import { InputError, ProviderError } from "../src/errors.ts";
 import { ScriptedProvider } from "../src/gateway/scripted.ts";
-import { defaultRoutes } from "../src/routes.ts";
+import { GATEWAY_MODEL_ROUTES, defaultRoutes } from "../src/routes.ts";
 import { DEFAULT_CAPS } from "../src/settings.ts";
 import { SpendLedger, SpendLimitError, markTarget } from "../src/spend.ts";
 import { ledgerPath as fixtureLedger, stateDir, writeSettings } from "./fixtures/env.ts";
@@ -381,6 +381,9 @@ function countingProvider(counts: { image: number }, paid: boolean) {
   );
 }
 
+/** The routes with `still` as it was before #991, gpt-image-2, which these two tests are sized to. */
+const gptStill = { ...defaultRoutes, still: GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]! };
+
 test("every paid Caller call reserves in the budget's ledger with its route and settles at its cost", () =>
   cleared(async () => {
     const path = await ledgerPath();
@@ -390,7 +393,7 @@ test("every paid Caller call reserves in the budget's ledger with its route and 
       provider: countingProvider(counts, true),
       providerName: "paid-test",
       budget: new Budget(5, l),
-      routes: defaultRoutes,
+      routes: gptStill,
     });
     await call.image("still", "a fox", []);
     assert.equal(limit(l, "daily")?.spentUsd, 0.1);
@@ -407,9 +410,9 @@ test("every paid Caller call reserves in the budget's ledger with its route and 
       .filter((e) => e.op === "reserve")
       .map((e) => e.route);
     assert.deepEqual(routes, [
-      `paid-test:still:${defaultRoutes["still"]!.model}`,
+      `paid-test:still:${gptStill["still"].model}`,
       `paid-test:vision:${defaultRoutes["vision"]!.model}`,
-      `paid-test:still:${defaultRoutes["still"]!.model}`,
+      `paid-test:still:${gptStill["still"].model}`,
     ]);
     // The answered call's settlement records the provider's request ID; the failed call has none,
     // and the refused one is cancelled at 0.
@@ -432,7 +435,7 @@ test("free Caller calls never reach the ledger, whatever the provider is named; 
     provider: countingProvider(counts, false),
     providerName: "vercel-ai-gateway",
     budget,
-    routes: defaultRoutes,
+    routes: gptStill,
   });
   await call.image("still", "a fox", []);
   await call.image("still", "a fox", []);
@@ -444,10 +447,17 @@ test("free Caller calls never reach the ledger, whatever the provider is named; 
   assert.equal(counts.image, 2);
 });
 
+/** The still, sheet and edit routes before #991, whose forecasts the stage tests' limits are sized to. */
+const formerRoutes = {
+  still: { provider: "scripted", model: "openai/gpt-image-2" },
+  sheet: { provider: "scripted", model: "openai/gpt-image-2", size: "1536x1024" },
+  edit: { provider: "scripted", model: "bfl/flux-kontext-pro" },
+};
+
 /** Settings with their own new stateDir, so the test starts from an empty ledger; returns its path. */
 async function freshLedger(settings: Record<string, unknown> = {}): Promise<string> {
   const path = await ledgerPath();
-  writeSettings({ stateDir: dirname(path), ...settings });
+  writeSettings({ stateDir: dirname(path), routes: formerRoutes, ...settings });
   return path;
 }
 
