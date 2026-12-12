@@ -656,7 +656,8 @@ export function register(
   return { image: out, overlap: iou(fit, 1) };
 }
 
-function restylePrompt(
+/** The restyle request of one view (exported for the #1015 bench, which sends it as is). */
+export function restylePrompt(
   spec: AssetSpec,
   bible: StyleBible,
   view: string,
