@@ -1280,9 +1280,9 @@ Under #987's margin, 71 of 72 pairs tie.
 
 | Arm          | `cutout` fails | `holes` fails | Passes | Cost per pass |
 | ------------ | -------------- | ------------- | ------ | ------------- |
-| Native alpha | 0/40           | 0/40          | 40/40  | $0.041915     |
-| Matting      | 0/40           | 3/40          | 37/40  | $0.048840     |
+| Native alpha | 0/40           | 2/40          | 38/40  | $0.044346     |
+| Matting      | 1/40           | 4/40          | 36/40  | $0.049082     |
 
-Matting cut parts off a brass key, a campfire and a lit candle.
+Matting cut parts off a red mushroom, a brass key, a campfire and a lit candle; native alpha's two failures were both stone lanterns. A first run, whose `holes` before-view was misaligned on regrids with cells not quite square, had found 0/40 and 3/40, the same decision.
 
-**Decision.** By the issue's rule, native alpha fails less, so it is the default. The `still` route's `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency and keep the returned alpha. They matte only an opaque answer (no `output-settings` mismatch). Each candidate records `alphaPath`, `nativeAlphaAsked` (from the kept image's request record) and an `alpha-path` reason. `cutout` and `holes` (animation QA's before-and-after decision) judge every cut-out still on both paths. A model that can't draw transparency (`openai/gpt-image-2` refuses it with HTTP 400) is never asked, and its requests are unchanged. Full-frame stills stay opaque.
+**Decision.** By the issue's rule, native alpha fails less, so it is the default. The `still` route's `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency and keep the returned alpha. They matte only an opaque answer (no `output-settings` mismatch). Each candidate records `alphaPath`, `nativeAlphaAsked` (from the kept image's request record) and an `alpha-path` reason. On such a route, `cutout` and `holes` (animation QA's before-and-after decision, at the profile's `holeCutoff`) judge every cut-out still on both paths. A model that can't draw transparency (`openai/gpt-image-2` refuses it with HTTP 400), or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded exactly as before, with no `holes` call and no alpha-path record. Full-frame stills stay opaque.

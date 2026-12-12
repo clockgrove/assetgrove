@@ -13,7 +13,7 @@
  *
  * - `cutout`: `judgeCutout` (src/generators/image.ts), one decision on the image before and after.
  * - `holes`: `checkHoles` (src/animation/holes.ts), its before-and-after view on every candidate:
- *   the model's image at the matte's resolution, and the matte.
+ *   the frame the matte read (the model's image, regridded), and the matte.
  *
  * A candidate fails when either check does. Native alpha becomes the default only if its arm fails
  * less (`decision`). Every call goes through the product's `Caller` against the sample's own run cap
@@ -124,7 +124,12 @@ const forecastUsd = jobs.length * perJobUsd;
 if (forecastUsd > BENCH_USD + 1e-9)
   throw new Error(`forecast $${forecastUsd.toFixed(4)} is above the cap $${BENCH_USD}`);
 if (DRY) {
-  console.log(JSON.stringify({ candidates: jobs.length, forecastUsd: round(forecastUsd) }));
+  console.log(
+    JSON.stringify({
+      candidates: jobs.length,
+      forecastUsd: round(forecastUsd),
+    }),
+  );
   process.exit(0);
 }
 
@@ -143,17 +148,22 @@ const baseURL =
 const work = join(process.env["PENDULUM_STATE_DIR"] ?? tmpdir(), WORK_ITEM);
 mkdirSync(join(work, "config"), { recursive: true });
 const settingsPath = join(work, "config", "settings.json");
-writeFileSync(
-  settingsPath,
-  `${JSON.stringify({
-    format: "assetgrove-settings/2",
-    stateDir: join(work, "state"),
-    caps: { runUsd: BENCH_USD, dailyUsd: BENCH_USD, workItemUsd: BENCH_USD },
-    headless: { operator: "native-alpha-sample" },
-    providers: { "vercel-ai-gateway": { limit: { kind: "key-budget", usd: BENCH_USD } } },
-  })}\n`,
-  { mode: 0o600 },
-);
+// Written only into a work directory that has none: a resumed one keeps its own settings, the
+// operator's edits and the ledger's acknowledged holds with them (#1000).
+if (!existsSync(settingsPath))
+  writeFileSync(
+    settingsPath,
+    `${JSON.stringify({
+      format: "assetgrove-settings/2",
+      stateDir: join(work, "state"),
+      caps: { runUsd: BENCH_USD, dailyUsd: BENCH_USD, workItemUsd: BENCH_USD },
+      headless: { operator: "native-alpha-sample" },
+      providers: {
+        "vercel-ai-gateway": { limit: { kind: "key-budget", usd: BENCH_USD } },
+      },
+    })}\n`,
+    { mode: 0o600 },
+  );
 const env = { ...process.env, ASSETGROVE_CONFIG: settingsPath };
 const settings = loadSettings({ env, cwd: work });
 // No paid call while a spend hold is open, as every paid run (#1000).
@@ -193,9 +203,21 @@ function caller(arm: Arm): Caller {
 }
 
 function cleared<T>(what: string, body: () => Promise<T>): Promise<T> {
-  const request = { command: "native-alpha-sample", what, inputs: {}, forecastUsd: 0, capUsd: 0 };
+  const request = {
+    command: "native-alpha-sample",
+    what,
+    inputs: {},
+    forecastUsd: 0,
+    capUsd: 0,
+  };
   return withConfirmedSpend(
-    { kind: "spend", id: digestOf(request), summary: what, details: {}, body: request },
+    {
+      kind: "spend",
+      id: digestOf(request),
+      summary: what,
+      details: {},
+      body: request,
+    },
     { settings },
     body,
   );
@@ -242,12 +264,6 @@ const previous: Candidate[] = existsSync(CHECKPOINT)
     )
   : [];
 const candidates = new Map(previous.map((c) => [c.id, c]));
-
-/** The model's image at the matte's resolution, nearest pixel, so both holes views match. */
-function atSize(src: Raster, size: { width: number; height: number }): Raster {
-  if (src.width === size.width && src.height === size.height) return src;
-  return resampleTo(src, size.width / src.width, { x: 0, y: 0 }, size, "crisp");
-}
 
 function deliver(made: Raster) {
   return styleFrames([made], {
@@ -316,7 +332,11 @@ async function run(job: (typeof jobs)[number]): Promise<void> {
     const records: CallRecord[] = [];
     const reason = await cleared(`${job.id} cutout`, () =>
       collectCalls(records, () =>
-        judgeCutout(call, { subject: job.subject, frames: [made], cutout: delivered }),
+        judgeCutout(call, {
+          subject: job.subject,
+          frames: [made],
+          cutout: delivered,
+        }),
       ),
     );
     const p = Number(/probability(?: of a fault)? ([\d.]+)/.exec(reason.reason)?.[1] ?? NaN);
@@ -340,7 +360,7 @@ async function run(job: (typeof jobs)[number]): Promise<void> {
           minShare: 0,
           cutoff: 0.5,
           call,
-          sources: [{ before: atSize(made, matte), after: matte }],
+          sources: [{ before: styled.unmatted[0]!, after: matte }],
         }),
       ),
     );

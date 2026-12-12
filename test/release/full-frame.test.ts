@@ -91,20 +91,21 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
       routes === undefined ? {} : { routes },
     );
     const c = run.candidates[0]!;
-    // #1013's records are the one addition: each still was matted (the scripted image is opaque),
-    // and Nano Banana 3, which draws transparency, was asked for it.
+    // #1013's records are Nano Banana 3's one addition, as it draws transparency and is asked for
+    // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
+    // cut-out beside `cutout`. gpt-image-2, which cannot, records, asks and calls exactly as before.
+    const native = routes === nb3;
     const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
-    assert.equal(alphaPath, "matting");
-    assert.equal(nativeAlphaAsked, routes === nb3 ? true : undefined);
-    // ...and the `holes` decision on the cut-out, beside `cutout`.
+    assert.equal(alphaPath, native ? "matting" : undefined);
+    assert.equal(nativeAlphaAsked, native ? true : undefined);
     const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK && r.check !== "holes");
-    assert.equal(reasons.length, c.reasons.length - 2);
+    assert.equal(reasons.length, c.reasons.length - (native ? 2 : 0));
     // Every call's operation and prompt: the image request, the cut-out decision and the vision verdict.
     const sent = provider.calls.flatMap((call) => {
       const request = call.request as { operation?: string; prompt?: string };
       return request.operation === "holes" ? [] : [[request.operation, request.prompt]];
     });
-    assert.equal(sent.length, provider.calls.length - 1);
+    assert.equal(sent.length, provider.calls.length - (native ? 1 : 0));
     return [
       c.sha256,
       hash(JSON.stringify(reasons)),

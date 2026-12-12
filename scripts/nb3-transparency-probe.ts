@@ -23,7 +23,7 @@
  * AI_GATEWAY_API_KEY (or VERCEL_AI_GATEWAY_API_KEY); AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL,
  * is the gateway endpoint. `--dry-run` prints the planned calls and their forecast and calls nothing.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +63,11 @@ const prompt = (subject: string) =>
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 const worstUsd = (text: string) =>
-  imageForecastUsd(model, { promptBytes: Buffer.byteLength(text), references: 0, imageSize: TIER });
+  imageForecastUsd(model, {
+    promptBytes: Buffer.byteLength(text),
+    references: 0,
+    imageSize: TIER,
+  });
 
 const plan = VARIANTS.flatMap((variant) =>
   Array.from({ length: REPEATS }, (_, i) => ({
@@ -105,24 +109,33 @@ const baseURL = gatewayBaseURL();
 const work = workDir();
 mkdirSync(join(work, "config"), { recursive: true });
 const settingsPath = join(work, "config", "settings.json");
-writeFileSync(
-  settingsPath,
-  `${JSON.stringify(
-    {
-      format: "assetgrove-settings/2",
-      stateDir: join(work, "state"),
-      caps: { runUsd: BENCH_USD, dailyUsd: BENCH_USD, workItemUsd: BENCH_USD },
-      headless: { operator: "nb3-transparency-probe" },
-      providers: {
-        // The endpoint goes to the SDK below, not here: settings take only https or loopback.
-        "vercel-ai-gateway": { limit: { kind: "key-budget", usd: BENCH_USD } },
+// The probe's settings are written only into a work directory that has none: a resumed one keeps
+// its own, the operator's edits and the ledger's acknowledged holds with them (#1000).
+if (!existsSync(settingsPath))
+  writeFileSync(
+    settingsPath,
+    `${JSON.stringify(
+      {
+        format: "assetgrove-settings/2",
+        stateDir: join(work, "state"),
+        caps: {
+          runUsd: BENCH_USD,
+          dailyUsd: BENCH_USD,
+          workItemUsd: BENCH_USD,
+        },
+        headless: { operator: "nb3-transparency-probe" },
+        providers: {
+          // The endpoint goes to the SDK below, not here: settings take only https or loopback.
+          "vercel-ai-gateway": {
+            limit: { kind: "key-budget", usd: BENCH_USD },
+          },
+        },
       },
-    },
-    null,
-    2,
-  )}\n`,
-  { mode: 0o600 },
-);
+      null,
+      2,
+    )}\n`,
+    { mode: 0o600 },
+  );
 const env = { ...process.env, ASSETGROVE_CONFIG: settingsPath };
 const settings = loadSettings({ env, cwd: work });
 // No paid call while a spend hold is open, as every paid run (#1000).
@@ -130,7 +143,10 @@ assertNoOpenHold(settings);
 const ledger = SpendLedger.fromSettings(settings, { workItem: WORK_ITEM, env });
 const budget = new Budget(BENCH_USD, ledger);
 budget.check(forecastUsd, "the Nano Banana 3 transparency probe");
-const gateway = createGateway({ apiKey, ...(baseURL !== undefined && { baseURL }) });
+const gateway = createGateway({
+  apiKey,
+  ...(baseURL !== undefined && { baseURL }),
+});
 const num = (v: unknown) => {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : undefined;
@@ -164,7 +180,11 @@ for (const { variant, repeat, subject } of plan) {
   const reservationUsd = worstUsd(text);
   const what = `nb3-transparency ${variant.name} #${repeat}`;
   const route = `vercel-ai-gateway:still:${NB3}`;
-  const ceiling = { provider: "vercel-ai-gateway", route, ceilingUsd: reservationUsd };
+  const ceiling = {
+    provider: "vercel-ai-gateway",
+    route,
+    ceilingUsd: reservationUsd,
+  };
   const reservation = budget.reserve(reservationUsd, what, route, {
     provider: "vercel-ai-gateway",
     ceilingUsd: reservationUsd,
@@ -191,7 +211,9 @@ for (const { variant, repeat, subject } of plan) {
               mimeType: "image/png",
               aspectRatio: "1:1",
               imageSize: TIER,
-              ...(variant.background !== undefined && { background: variant.background }),
+              ...(variant.background !== undefined && {
+                background: variant.background,
+              }),
             },
           ],
         },
@@ -217,7 +239,11 @@ for (const { variant, repeat, subject } of plan) {
       const raster =
         png === undefined
           ? decodeImage(bytes)
-          : { width: png.width, height: png.height, data: new Uint8Array(png.data) };
+          : {
+              width: png.width,
+              height: png.height,
+              data: new Uint8Array(png.data),
+            };
       const total = raster.width * raster.height;
       let clear = 0;
       let notOpaque = 0;

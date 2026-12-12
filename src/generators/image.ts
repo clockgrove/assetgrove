@@ -13,9 +13,8 @@ import {
 import type { Raster } from "../image/raster.ts";
 import { edgeHaloReasons } from "../animation/halo.ts";
 import { splitStrip } from "../animation/strip.ts";
-import { DEFAULT_THRESHOLDS, thresholdsFor } from "../animation/templates.ts";
+import { thresholdsFor } from "../animation/templates.ts";
 import { checkHoles } from "../animation/holes.ts";
-import { resampleTo } from "../image/resample.ts";
 import {
   fringeFrames,
   overContrast,
@@ -70,6 +69,7 @@ import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
+import { nativeAlphaRoute } from "../image-output.ts";
 import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type {
@@ -232,33 +232,28 @@ function usedPalette(strip: Raster, palette: readonly string[]): string[] {
 }
 
 /**
- * The `holes` check on a cut-out (#1013), as animation QA runs it (`checkHoles`, its decision and
- * cutoff unchanged): each frame's before-and-after view, the model's image at the matte's
- * resolution beside the matte.
+ * The `holes` check on a cut-out (#1013), as animation QA runs it (`checkHoles`, its decision
+ * unchanged, at the profile's `holeMinShare` and `holeCutoff`): each frame's before-and-after view,
+ * the frame the matte read beside the matte, both at the matte's resolution.
  */
 export async function judgeHoles(
   call: Caller,
   subject: string,
-  frames: readonly Raster[],
+  unmatted: readonly Raster[],
   matted: readonly Raster[],
+  thresholds: { holeMinShare: number; holeCutoff: number },
 ): Promise<Reason[]> {
   const { reasons } = await checkHoles({
     frames: [...matted],
     family: "still",
     subject,
     threshold: 128,
-    minShare: DEFAULT_THRESHOLDS.holeMinShare,
-    cutoff: DEFAULT_THRESHOLDS.holeCutoff,
+    minShare: thresholds.holeMinShare,
+    cutoff: thresholds.holeCutoff,
     call,
-    sources: matted.map((after, i) => ({ before: atSizeOf(frames[i] as Raster, after), after })),
+    sources: matted.map((after, i) => ({ before: unmatted[i] as Raster, after })),
   });
   return reasons.map(({ check, passed, reason, source }) => ({ check, passed, reason, source }));
-}
-
-/** An image at another's size, nearest pixel, so both views of the `holes` check line up. */
-function atSizeOf(src: Raster, size: { width: number; height: number }): Raster {
-  if (src.width === size.width && src.height === size.height) return src;
-  return resampleTo(src, size.width / src.width, { x: 0, y: 0 }, size, "crisp");
 }
 
 /** What fitting a candidate's frames into their grid made ({@link fitFrames}). */
@@ -273,6 +268,8 @@ interface Fitted {
   backgrounds: Array<string | null>;
   /** Per frame, the matte (or the kept alpha) before the fit: the `holes` check's "after" view. */
   matted: Raster[];
+  /** Per frame, the frame the matte read, at its resolution: the `holes` check's "before" view. */
+  unmatted: Raster[];
   /** The frames the edge-halo check reads, under a style. */
   fringe?: Raster[];
   /** Under pixel rendering, what the `pixel-grid` and `pixel-fit` checks read. */
@@ -317,6 +314,7 @@ function fitFrames(
       steps: [styled.gridStep, styled.fitStep, styled.step].filter((s) => s !== undefined),
       backgrounds: styled.backgrounds,
       matted: styled.matted,
+      unmatted: styled.unmatted,
       fringe: fringeFrames(styled, style, grid.frame),
       ...(styled.grid && { grid: styled.grid }),
       palette: [],
@@ -328,8 +326,8 @@ function fitFrames(
     anchor,
     palette: biblePalette,
   });
-  const { strip, bounds, palette, backgrounds, matted } = processed;
-  return { strip, bounds, steps: [], backgrounds, matted, palette };
+  const { strip, bounds, palette, backgrounds, matted, unmatted } = processed;
+  return { strip, bounds, steps: [], backgrounds, matted, unmatted, palette };
 }
 
 /** Whether fitting a still under `profile` maps it onto the bible's palette, so needs one. */
@@ -401,15 +399,23 @@ async function finish(
   delivered?: (
     strip: Raster,
   ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
-  /** Whether the `holes` check judges each frame's matte beside the model's image (#1013). */
-  holes = false,
+  /**
+   * Whether the candidate came from a route that asks its model for transparency (#1013): its
+   * alpha path is recorded and the `holes` check judges each frame's matte. Any other candidate is
+   * made, judged and recorded as before.
+   */
+  nativeAlpha = false,
 ): Promise<GeneratedCandidate> {
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
   const fitted = fitFrames(frames, grid, anchor, ctx.profile, bible.palette);
   const { strip, bounds, style, steps, backgrounds, fringe } = fitted;
   // Native alpha when every frame kept the model's own transparency; matting when any was matted.
-  const alphaPath: AlphaPath = backgrounds.every((b) => b === null) ? "native-alpha" : "matting";
+  const alphaPath: AlphaPath | undefined = !nativeAlpha
+    ? undefined
+    : backgrounds.every((b) => b === null)
+      ? "native-alpha"
+      : "matting";
   let palette: string[];
   let deterministic: Reason[];
   if (style) {
@@ -435,18 +441,26 @@ async function finish(
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
-  const recorded = { ...parameters, matteBackgrounds: backgrounds, alphaPath };
+  const recorded = {
+    ...parameters,
+    matteBackgrounds: backgrounds,
+    ...(alphaPath !== undefined && { alphaPath }),
+  };
   deterministic = [
     ...deterministic,
-    {
-      check: ALPHA_PATH_CHECK,
-      passed: true,
-      reason:
-        alphaPath === "native-alpha"
-          ? "native alpha: the model's own transparency was kept, and no background was removed"
-          : `matting: stage removed the background (${backgrounds.map((b) => b ?? "own alpha").join(", ")})`,
-      source: "deterministic",
-    },
+    ...(alphaPath === undefined
+      ? []
+      : [
+          {
+            check: ALPHA_PATH_CHECK,
+            passed: true,
+            reason:
+              alphaPath === "native-alpha"
+                ? "native alpha: the model's own transparency was kept, and no background was removed"
+                : `matting: stage removed the background (${backgrounds.map((b) => b ?? "own alpha").join(", ")})`,
+            source: "deterministic" as const,
+          },
+        ]),
     ...edgeHaloReasons(
       fringe ?? splitStrip(strip, grid.frame),
       thresholdsFor(ctx.profile),
@@ -489,7 +503,14 @@ async function finish(
       cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
     },
     async () => {
-      if (holes) holed = await judgeHoles(ctx.call, subject, frames, fitted.matted);
+      if (nativeAlpha)
+        holed = await judgeHoles(
+          ctx.call,
+          subject,
+          fitted.unmatted,
+          fitted.matted,
+          thresholdsFor(ctx.profile),
+        );
     },
     async () => {
       verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
@@ -733,7 +754,11 @@ export const stillGenerator: Generator = {
     return [
       ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
       // A full-frame still has no background removal, so no cut-out to judge (#954).
-      ...(full ? [] : [plannedCall(routes, CUTOUT_OPERATION), plannedCall(routes, "holes")]),
+      ...(full ? [] : [plannedCall(routes, CUTOUT_OPERATION)]),
+      // A route that asks its model for transparency has its cut-out judged by `holes` too (#1013).
+      ...(!full && routes.still !== undefined && nativeAlphaRoute(routes.still) !== undefined
+        ? [plannedCall(routes, "holes")]
+        : []),
       ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
       plannedCall(routes, "vision"),
     ];
@@ -811,7 +836,7 @@ export const stillGenerator: Generator = {
       prompt,
       { ...(refined.length > 0 && { refined }), ...(nativeAlphaAsked && { nativeAlphaAsked }) },
       located,
-      true,
+      nativeAlphaRoute(ctx.call.route("still")) !== undefined,
     );
   },
 };
