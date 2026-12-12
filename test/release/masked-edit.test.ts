@@ -79,6 +79,16 @@ test("a masked composite keeps every pixel outside the mask and takes only drawn
   assert.deepEqual(getPixel(out, 4, 2), [250, 10, 10, 255]);
   assert.deepEqual(getPixel(out, 2, 1), [0, 0, 0, 0]);
   assert.deepEqual(getPixel(out, 3, 2), [0, 200, 0, 255]);
+  // A backdrop the model drew instead of white (its colour where the version is transparent
+  // outside the mask) stays transparent inside the mask too.
+  const grey = createRaster(8, 8);
+  for (let i = 0; i < 64; i++)
+    setPixel(grey, i % 8, i >> 3, i % 8 >= 4 ? BLUE : [143, 142, 136, 255]);
+  setPixel(grey, 2, 1, [160, 150, 140, 255]);
+  setPixel(grey, 3, 1, [250, 10, 10, 255]);
+  const drawn = compositeMasked(before, grey, mask);
+  assert.deepEqual(getPixel(drawn, 2, 1), [0, 0, 0, 0]);
+  assert.deepEqual(getPixel(drawn, 3, 1), [250, 10, 10, 255]);
 });
 
 test("flattening on the matte makes every pixel opaque and a transparent one white", () => {

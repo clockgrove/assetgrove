@@ -1219,3 +1219,25 @@ Measured calls against their reservation at their own tier and references:
 Unknown prompt sizes count 8,192 bytes. A call settling above its reservation still holds ([settings](settings.md#billing)).
 
 **Live.** One call per operation at this reservation passed QA first time ([results](../bench/nb3-limits/live/results.json)): `still` $0.058427 of $0.102125, `edit` $0.040074 of $0.097245, `sheet` $0.099108 of $0.120465.
+
+## An edit changes only the pixels inside its region (#1014, 2026-12-11)
+
+#991's live edit (make the cap red) changed 15.6% of the figure outside its region: the model redraws the whole image. Nano Banana 3 takes one opaque base image and one same-size binary mask per turn, so the edit route now sends it the region as a mask, and the delivered image takes only the masked pixels from the result.
+
+- **The gateway forwards the mask.** The probe ([bench/nb3-mask](../bench/nb3-mask/README.md), 8 calls, $0.340576) found each masked call counted one image more (1,152 input tokens), and every masked edit stayed inside its box (at most 0.13% of the figure outside). No direct Google adapter is needed.
+- **Mask support is per model.** The gateway adapter declares `mask` and names the models that take one (`masksModel`: Nano Banana 3). Every other route edits the whole image, as before.
+- **The base is opaque.** A cut-out is flattened on white before it is sent. The mask goes as an opaque binary PNG (white inside), after a label.
+- **In place.** The result is resized to the version by nearest neighbour. Every pixel outside the mask is the version's own, alpha included. Inside, a pixel the version left transparent stays transparent where the result shows white or the backdrop the model drew where the version is transparent outside the mask; any other masked pixel is the result's, opaque. A framed still's edit is fitted to its frame first (#999), unchanged. A frame fix on a mask route edits the frame in place, its style applied to the masked pixels, with no matte, scale decision or registration. OpenAI's masked edit, the only mask route before, now composites the same way.
+
+Measured ([bench/masked-edit](../bench/masked-edit/README.md), Nano Banana 3, judge `perplexity/pplx-decider-v1.2`):
+
+| Sample                                          | Masked                                        | Whole image                |
+| ----------------------------------------------- | --------------------------------------------- | -------------------------- |
+| Test 5's 20 edits: passes                       | 18/20                                         | 15/20                      |
+| Change made / identity / outside ≤ 5%           | 19 / 19 / 20                                  | 20 / 19 / 16               |
+| Mean identity score / outside change            | 0.735 / 0%                                    | 0.732 / 2.49%              |
+| 5 frame fixes: flicker vs neighbours            | 0.012                                         | 0.101                      |
+| Figure still off the original / outside the box | 16.9% / 0%                                    | 74.0% / 48.9%              |
+| Live run on the default `edit` route            | 0 of 9,856 pixels outside changed, $0.0420045 | 15.6% of the figure (#991) |
+
+Decision: the masked edit did better on both, so it is the default for a still's edit and for a frame fix wherever the edit route's model takes a mask. It is not a setting; a route to a model without mask support edits the whole image.

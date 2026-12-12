@@ -1,0 +1,1182 @@
+{
+  "date": "2026-12-12",
+  "model": "google/gemini-nano-banana-3",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "edits": {
+    "masked": {
+      "candidates": 20,
+      "passes": 18,
+      "changeMade": 19,
+      "identity": 19,
+      "outsideChange": 20,
+      "meanIdentityScore": 0.734584,
+      "meanOutsideChange": 0,
+      "totalUsd": 0.853564
+    },
+    "whole": {
+      "candidates": 20,
+      "passes": 15,
+      "changeMade": 20,
+      "identity": 19,
+      "outsideChange": 16,
+      "meanIdentityScore": 0.73176,
+      "meanOutsideChange": 0.024859,
+      "totalUsd": 0.827369
+    }
+  },
+  "fixes": {
+    "masked": {
+      "strips": 5,
+      "meanFromOriginal": 0.168762,
+      "meanFlicker": 0.012232,
+      "meanOutsideChange": 0,
+      "totalUsd": 0.301214
+    },
+    "whole": {
+      "strips": 5,
+      "meanFromOriginal": 0.740271,
+      "meanFlicker": 0.101083,
+      "meanOutsideChange": 0.489345,
+      "totalUsd": 0.264621
+    }
+  },
+  "editRows": [
+    {
+      "subject": "apple",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985642422904356
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7553067487549997
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.2% of the figure's pixels changed outside the box",
+          "value": 0.001790949281784761
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0391215,
+      "requestIds": ["gen_01M9GQKF6PT556GPCNSMK66BKN"]
+    },
+    {
+      "subject": "apple",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9896314812858951,
+          "detail": "probability 0.99"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7515591574559201,
+          "detail": "score 0.75 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.040653,
+      "requestIds": ["gen_01M9MGQ65P3AC9F088F0RQH8S9"]
+    },
+    {
+      "subject": "blue-potion-bottle",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9983997641413223
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.74 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.737629567984782
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.9% of the figure's pixels changed outside the box",
+          "value": 0.018502394427514147
+        }
+      },
+      "passed": true,
+      "costUsd": 0.039741,
+      "requestIds": ["gen_01M9GQM8ZG56QHSZB2F7V4NNSC"]
+    },
+    {
+      "subject": "blue-potion-bottle",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9875505164063232,
+          "detail": "probability 0.99"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7436930416350424,
+          "detail": "score 0.74 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.041578,
+      "requestIds": ["gen_01M9MGQYKWS4DH44XZQN23NVRW"]
+    },
+    {
+      "subject": "brass-key",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9980463907069805
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7297197907947245
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.2% of the figure's pixels changed outside the box",
+          "value": 0.0023326873779296875
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0459345,
+      "requestIds": ["gen_01M9GQN0Q0TNNB17Z7K27767SE"]
+    },
+    {
+      "subject": "brass-key",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9984177129432689,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7334799127018999,
+          "detail": "score 0.73 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.043887,
+      "requestIds": ["gen_01M9MGRQY0NRKW170SRKTT8YMW"]
+    },
+    {
+      "subject": "campfire",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987782473778698
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7015189940048867
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "8.4% of the figure's pixels changed outside the box",
+          "value": 0.08372678075179173
+        }
+      },
+      "passed": false,
+      "costUsd": 0.039807,
+      "requestIds": ["gen_01M9GQP1SF7MGJZ69AT6MTMBQW"]
+    },
+    {
+      "subject": "campfire",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9979630981481498,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7032758113545425,
+          "detail": "score 0.70 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.043024,
+      "requestIds": ["gen_01M9MGSHMFYPY8Y2ESFF8F829P"]
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9988079867665627
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.70 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7018288399220356
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.2% of the figure's pixels changed outside the box",
+          "value": 0.0018482354582229042
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0395115,
+      "requestIds": ["gen_01M9GQPVRP4J8NNS53RQ5BSB7J"]
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9986853543167709,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.6999030681682759,
+          "detail": "score 0.70 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.049876,
+      "requestIds": ["gen_01M9MGTCJNDAFYXM7FPG65Y4HR"]
+    },
+    {
+      "subject": "grey-cat-sitting",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.91",
+          "value": 0.9071815716767697
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7562746082384164
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.0002849127728587709
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0389625,
+      "requestIds": ["gen_01M9GQQPPMG0X0MWF1SABZQKQP"]
+    },
+    {
+      "subject": "grey-cat-sitting",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.994052644824567,
+          "detail": "probability 0.99"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7409888359842925,
+          "detail": "score 0.74 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.039406,
+      "requestIds": ["gen_01M9MGVBXP8A9M5V49WCGKCHKN"]
+    },
+    {
+      "subject": "leafy-tree",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9988168943590133
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.79 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7949556381983907
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.00027932139601893506
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0416955,
+      "requestIds": ["gen_01M9GQRFVDKC5CVECDD3HNZT1Q"]
+    },
+    {
+      "subject": "leafy-tree",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9989530049976919,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7852003764851426,
+          "detail": "score 0.79 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.042259,
+      "requestIds": ["gen_01M9MGW46B673FJ34CM5BYRGG1"]
+    },
+    {
+      "subject": "lit-candle",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987854198678466
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7215335571711481
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.0002925159786853357
+        }
+      },
+      "passed": true,
+      "costUsd": 0.040281,
+      "requestIds": ["gen_01M9GQSGCX8VE1FV5XMC6FCXJA"]
+    },
+    {
+      "subject": "lit-candle",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9988659487482965,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7292024006773459,
+          "detail": "score 0.73 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.040858,
+      "requestIds": ["gen_01M9MGWYAH4A7ZHV9QPEPHST0J"]
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 0.98",
+          "value": 0.975948965569034
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.77 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7735755932313693
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.5% of the figure's pixels changed outside the box",
+          "value": 0.01543634418462479
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0460965,
+      "requestIds": ["gen_01M9GQTBCFEJZ3QCJ674NN2SJ4"]
+    },
+    {
+      "subject": "loaf-of-bread",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9570900417532939,
+          "detail": "probability 0.96"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7881677962209415,
+          "detail": "score 0.79 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.04471,
+      "requestIds": ["gen_01M9MGXPN5SPZFF5RAB2H2FJ2A"]
+    },
+    {
+      "subject": "red-mushroom",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9989862961933518
+        },
+        "identity": {
+          "passed": false,
+          "detail": "score 0.55 against 0.68 (partly the same: some signature features are present but others are missing or changed)",
+          "value": 0.5510663154213891
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.00005923381065912423
+        }
+      },
+      "passed": false,
+      "costUsd": 0.039192,
+      "requestIds": ["gen_01M9GQVC3J9ZRKCWEPYWKGDAT9"]
+    },
+    {
+      "subject": "red-mushroom",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.999037274838309,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": false,
+          "value": 0.5524222231363309,
+          "detail": "score 0.55 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": false,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.041691,
+      "requestIds": ["gen_01M9MGYQEKFRPYR2221ZYRA78Q"]
+    },
+    {
+      "subject": "round-clay-pot",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9972116029698221
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.726066564292551
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "11.9% of the figure's pixels changed outside the box",
+          "value": 0.11895216283677723
+        }
+      },
+      "passed": false,
+      "costUsd": 0.041103,
+      "requestIds": ["gen_01M9GQW53CQ57TPMENBN0K66AG"]
+    },
+    {
+      "subject": "round-clay-pot",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9901056740235615,
+          "detail": "probability 0.99"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7591978124091927,
+          "detail": "score 0.76 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.039409,
+      "requestIds": ["gen_01M9MGZHXPD9VCFN04EDF9Q9VD"]
+    },
+    {
+      "subject": "small-green-shrub",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9987349661119209
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.74 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7368597940824733
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0
+        }
+      },
+      "passed": true,
+      "costUsd": 0.0397665,
+      "requestIds": ["gen_01M9GQXEB4ATQ3HQY04WN67RZP"]
+    },
+    {
+      "subject": "small-green-shrub",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9988973127044721,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7430057149410707,
+          "detail": "score 0.74 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.042009,
+      "requestIds": ["gen_01M9MH0A4M1K1RJF4ET68D86NQ"]
+    },
+    {
+      "subject": "snail",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9990471543702647
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.72 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7211161400262716
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.5% of the figure's pixels changed outside the box",
+          "value": 0.014528619294562542
+        }
+      },
+      "passed": true,
+      "costUsd": 0.039339,
+      "requestIds": ["gen_01M9GQY84R86KYQD9EPY38RCTY"]
+    },
+    {
+      "subject": "snail",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.998140329076582,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7226564666919312,
+          "detail": "score 0.72 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.04195,
+      "requestIds": ["gen_01M9MH1FJY0XEG808J3YFJEGYY"]
+    },
+    {
+      "subject": "stone-lantern",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9983926879184354
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.76 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7582183610964179
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "4.3% of the figure's pixels changed outside the box",
+          "value": 0.04332137773489722
+        }
+      },
+      "passed": true,
+      "costUsd": 0.041973,
+      "requestIds": ["gen_01M9GQZ1HBPZBZR2WYF6PBF27R"]
+    },
+    {
+      "subject": "stone-lantern",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": false,
+          "value": 0.10763137197794219,
+          "detail": "probability 0.11"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.769688781144352,
+          "detail": "score 0.77 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": false,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.041442,
+      "requestIds": ["gen_01M9MH2NJ4C91VS29RWPA8XDSG"]
+    },
+    {
+      "subject": "treasure-chest",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985794671184318
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.78 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7769509437986903
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.00026257113094981877
+        }
+      },
+      "passed": true,
+      "costUsd": 0.044736,
+      "requestIds": ["gen_01M9GQZW476H1985KMJFSWGKJ5"]
+    },
+    {
+      "subject": "treasure-chest",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9984270540901845,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7682930155467458,
+          "detail": "score 0.77 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.043575,
+      "requestIds": ["gen_01M9MH3JXNFJAF5AR5QAEZAFHT"]
+    },
+    {
+      "subject": "watering-can",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9981704327943987
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.75 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7482719169411773
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "1.4% of the figure's pixels changed outside the box",
+          "value": 0.013648626328249739
+        }
+      },
+      "passed": true,
+      "costUsd": 0.039513,
+      "requestIds": ["gen_01M9GR0Y6SAFE50AHBAJ9BRTPK"]
+    },
+    {
+      "subject": "watering-can",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9767742206698968,
+          "detail": "probability 0.98"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7553453596461926,
+          "detail": "score 0.76 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.050148,
+      "requestIds": ["gen_01M9MH4D6W5X9HDSYJF8FGXHHE"]
+    },
+    {
+      "subject": "wooden-barrel",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9977689985344418
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7287702503008731
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "0.0% of the figure's pixels changed outside the box",
+          "value": 0.0002315476920143287
+        }
+      },
+      "passed": true,
+      "costUsd": 0.043731,
+      "requestIds": ["gen_01M9GR1QK8SADKPSD7235XG1WT"]
+    },
+    {
+      "subject": "wooden-barrel",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9977235240467457,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7356723796801324,
+          "detail": "score 0.74 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.042165,
+      "requestIds": ["gen_01M9MH5FERJX18K1TA0VGJTNGR"]
+    },
+    {
+      "subject": "wooden-chair",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9985656956569879
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.71 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7130347045151383
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "9.8% of the figure's pixels changed outside the box",
+          "value": 0.09829879062120186
+        }
+      },
+      "passed": false,
+      "costUsd": 0.0409665,
+      "requestIds": ["gen_01M9GR2JQ1WEMKP8X8T0BSG7WG"]
+    },
+    {
+      "subject": "wooden-chair",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9777847303420187,
+          "detail": "probability 0.98"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7047204978063408,
+          "detail": "score 0.70 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.039738,
+      "requestIds": ["gen_01M9MH6NQ9194F3V0HDAG4VSRB"]
+    },
+    {
+      "subject": "wooden-signpost",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9981850283537063
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.73 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7318357803190605
+        },
+        "outside-change": {
+          "passed": false,
+          "detail": "5.0% of the figure's pixels changed outside the box",
+          "value": 0.05043771290428922
+        }
+      },
+      "passed": false,
+      "costUsd": 0.0403335,
+      "requestIds": ["gen_01M9GR3R75FW8KA4SRTAF3VZY3"]
+    },
+    {
+      "subject": "wooden-signpost",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.9958825340496282,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7124631580448796,
+          "detail": "score 0.71 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.043072,
+      "requestIds": ["gen_01M9MH7FHM246F9431XMH4DRJN"]
+    },
+    {
+      "subject": "yellow-chick",
+      "arm": "whole",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "detail": "probability the change was made 1.00",
+          "value": 0.9968072695634086
+        },
+        "identity": {
+          "passed": true,
+          "detail": "score 0.77 against 0.68 (the same character with a minor deviation in one signature feature, proportion or colour)",
+          "value": 0.7706622927026274
+        },
+        "outside-change": {
+          "passed": true,
+          "detail": "3.3% of the figure's pixels changed outside the box",
+          "value": 0.032945858122851356
+        }
+      },
+      "passed": true,
+      "costUsd": 0.045564,
+      "requestIds": ["gen_01M9GR4HQWPYK2EMHTMHR1XC4N"]
+    },
+    {
+      "subject": "yellow-chick",
+      "arm": "masked",
+      "checks": {
+        "change-made": {
+          "passed": true,
+          "value": 0.998254067667903,
+          "detail": "probability 1.00"
+        },
+        "identity": {
+          "passed": true,
+          "value": 0.7927521352844983,
+          "detail": "score 0.79 against 0.68"
+        },
+        "outside-change": {
+          "passed": true,
+          "value": 0,
+          "detail": "0.00% of the figure changed outside the box"
+        }
+      },
+      "passed": true,
+      "productQa": {
+        "kept": true,
+        "reasons": ["transparency: pass", "frame-count: pass"]
+      },
+      "costUsd": 0.042114,
+      "requestIds": ["gen_01M9MH8P1JZZZ478FT0T7KTQ2F"]
+    }
+  ],
+  "fixRows": [
+    {
+      "strip": "nb3-courier-east-1",
+      "arm": "whole",
+      "fromOriginal": 0.922942,
+      "flicker": 0.087821,
+      "outsideChange": 0.615337,
+      "scale": "height",
+      "costUsd": 0.050674,
+      "requestIds": ["gen_01M9MHAJ12J0WP762JG0EBCCD5"]
+    },
+    {
+      "strip": "nb3-courier-south-1",
+      "arm": "whole",
+      "fromOriginal": 0.721349,
+      "flicker": 0.165767,
+      "outsideChange": 0.470934,
+      "scale": "height",
+      "costUsd": 0.059652,
+      "requestIds": ["gen_01M9MHCG8JJRNBPJ8PVNBCWQQC"]
+    },
+    {
+      "strip": "nb3-lamplighter-east-1",
+      "arm": "whole",
+      "fromOriginal": 0.874318,
+      "flicker": 0.126897,
+      "outsideChange": 0.592216,
+      "scale": "height",
+      "costUsd": 0.04773,
+      "requestIds": ["gen_01M9MHDN27RGFA5G10X4TFC780"]
+    },
+    {
+      "strip": "default-courier-west-1",
+      "arm": "whole",
+      "fromOriginal": 0.640019,
+      "flicker": 0.082242,
+      "outsideChange": 0.422695,
+      "scale": "head",
+      "costUsd": 0.049797,
+      "requestIds": ["gen_01M9MHEQT0E0K2NKDK4SFV3XR4"]
+    },
+    {
+      "strip": "default-lamplighter-south-1",
+      "arm": "whole",
+      "fromOriginal": 0.542727,
+      "flicker": 0.042687,
+      "outsideChange": 0.345541,
+      "scale": "height",
+      "costUsd": 0.056768,
+      "requestIds": ["gen_01M9MHGESZ4T14KSX426M7KW26"]
+    },
+    {
+      "strip": "nb3-courier-east-1",
+      "arm": "masked",
+      "fromOriginal": 0.189151,
+      "flicker": 0.025065,
+      "outsideChange": 0,
+      "costUsd": 0.043131,
+      "requestIds": ["gen_01M9MHR5JY4F5A9QD1DF825BZ8"]
+    },
+    {
+      "strip": "nb3-courier-south-1",
+      "arm": "masked",
+      "fromOriginal": 0.143951,
+      "flicker": 0.006918,
+      "outsideChange": 0,
+      "costUsd": 0.042681,
+      "requestIds": ["gen_01M9MHRFJ1TMESC9YDSJD7BMVZ"]
+    },
+    {
+      "strip": "nb3-lamplighter-east-1",
+      "arm": "masked",
+      "fromOriginal": 0.178554,
+      "flicker": 0.001738,
+      "outsideChange": 0,
+      "costUsd": 0.048639,
+      "requestIds": ["gen_01M9MHRQJSHNXN0PEMZ7FS6744"]
+    },
+    {
+      "strip": "default-courier-west-1",
+      "arm": "masked",
+      "fromOriginal": 0.155461,
+      "flicker": 0.010236,
+      "outsideChange": 0,
+      "costUsd": 0.082229,
+      "requestIds": ["gen_01M9MHS2Y399B810RCEV796QGA"]
+    },
+    {
+      "strip": "default-lamplighter-south-1",
+      "arm": "masked",
+      "fromOriginal": 0.176693,
+      "flicker": 0.017203,
+      "outsideChange": 0,
+      "costUsd": 0.084534,
+      "requestIds": ["gen_01M9MHT7W8Q670BV43R8R63F67"]
+    }
+  ]
+}
