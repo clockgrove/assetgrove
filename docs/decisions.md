@@ -750,7 +750,11 @@ Three 1.0 measures need a number only real use can test. They are fixed here bef
       "minShownJudged": 100,
       "minFilteredSampled": 50
     },
-    "setConsistency": { "maxStdDev": 0.1, "maxBelowMedian": 0.2, "minSetSize": 5 },
+    "setConsistency": {
+      "maxStdDev": 0.1,
+      "maxBelowMedian": 0.2,
+      "minSetSize": 5
+    },
     "changeRequests": { "minApprovedWithinTwoVersions": 0.7, "minRequests": 30 }
   }
 }
@@ -1090,29 +1094,21 @@ Part of #864, after #867, #869 and #870. Nano Banana 3 runs against each operati
 
 ## A head-to-head win needs a clear margin (#987, 2026-12-11)
 
-Part of #864. The owner's direction: a candidate wins only when it is closer to the ask by a wide margin, and a small difference is a toss-up. A forced pick in each order, with agreement counted as a win, made a slight consistent preference read as a landslide.
+Part of #864. Owner: a win needs a wide margin; a small difference is a toss-up. Forced picks made a slight preference read as a landslide.
 
-- **Graded.** The judge (`perplexity/pplx-decider-v1.2`, unchanged) places each pair on 7 levels in each order, from much closer through clearly and slightly closer to about the same. It gets the same prompt, context images, backdrop and metadata as the forced pick. Each order's answer is kept with the pair.
-- **Measured margin.** Per test, the same judge compares two candidates of the same arm and settings. The margin is the smallest whole step those comparisons reach in at most 5%. Tests 1, 3 and 5 have one candidate per subject and arm, and no image is made, so there each candidate is compared with itself (a lower bound).
-- **Rule.** A pair is a win only when both orders favour the same arm by at least the margin. Otherwise it is a tie, recorded as within the margin or as the orders disagreeing.
+- **Graded.** The judge (unchanged) places each order on 7 levels, from much closer to about the same, with the forced pick's prompt and context. Each order's answer is kept with the pair.
+- **Measured margin.** Per test, the judge compares two same-arm, same-settings candidates; the margin is the smallest step they reach in at most 5%. Tests 1, 3 and 5 compare each candidate with itself (a lower bound).
+- **Rule.** A win needs both orders to favour one arm by at least the margin; otherwise a tie, within the margin or orders disagreeing.
 
-Same-arm comparisons reached one step in 0% to 1.6% of comparisons and two steps in none, so the margin is one step in all nine tests. Nano Banana 3, forced pick, then under the margin (wins/losses/ties):
+Same-arm rates at one step: 0% everywhere except `style` 1.0% and `walk-918` 1.6%; none reached two. The margin is one step in all nine tests. Nano Banana 3, wins/losses/ties, forced pick → under the margin:
 
-| Test              | rate at step 1 | margin | forced pick | under the margin |
-| ----------------- | -------------- | ------ | ----------- | ---------------- |
-| 1 `sprite`        | 0.0% (self)    | 1      | 15/3/2      | 4/2/14           |
-| 2 `walk`          | 0.0%           | 1      | 24/0/0      | 1/0/23           |
-| 3 `poses`         | 0.0% (self)    | 1      | 8/3/1       | 1/0/11           |
-| 4 `style`         | 1.0%           | 1      | 8/26/6      | 0/0/40           |
-| 5 `edit`          | 0.0% (self)    | 1      | 20/0/0      | 10/0/10          |
-| 6 `text`          | 0.0%           | 1      | 7/5/8       | 0/0/20           |
-| `style-918`       | 0.0%           | 1      | 1/38/1      | 0/29/11          |
-| `style-918-first` | 0.0%           | 1      | 1/36/3      | 0/31/9           |
-| `walk-918`        | 1.6%           | 1      | 4/18/2      | 0/0/24           |
+- 1 `sprite` 15/3/2 → 4/2/14; 2 `walk` 24/0/0 → 1/0/23; 3 `poses` 8/3/1 → 1/0/11
+- 4 `style` 8/26/6 → 0/0/40; 5 `edit` 20/0/0 → 10/0/10; 6 `text` 7/5/8 → 0/0/20
+- `style-918` 1/38/1 → 0/29/11; `style-918-first` 1/36/3 → 0/31/9; `walk-918` 4/18/2 → 0/0/24
 
-`style-918`'s forced pick was against #873's low-quality defaults, whose files #914 replaced. Its graded head-to-head is against #914's. `walk-918` had no head-to-head, so #987 ran both kinds. Every tie is within the margin. Cost: $0.065, every call reserved against the bench cap and ledger. No image was made.
+`style-918`'s graded run is against #914's defaults. Cost $0.065, reserved against the bench cap and ledger; no image made.
 
-**No default changes here** (#864's call). Under the margin, most head-to-heads tie. The clear differences left are edit (10 wins, no loss), sprite (4 wins, 2 losses) and #918's style candidates against #914's high-quality defaults (29 losses). Details: [the bench README](../bench/best-vs-best/README.md#a-win-needs-a-clear-margin-987-2026-12-11).
+**No default changes** (#864's call). Clear differences left: edit, sprite and #918's style against #914's defaults. [Details](../bench/best-vs-best/README.md#a-win-needs-a-clear-margin-987-2026-12-11).
 
 ## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
 
