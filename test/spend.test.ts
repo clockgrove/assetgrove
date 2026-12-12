@@ -19,6 +19,7 @@ import { defaultRoutes } from "../src/routes.ts";
 import { DEFAULT_CAPS } from "../src/settings.ts";
 import { SpendLedger, SpendLimitError, markTarget } from "../src/spend.ts";
 import { ledgerPath as fixtureLedger, stateDir, writeSettings } from "./fixtures/env.ts";
+import { oldRoutes } from "./fixtures/former-routes.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -390,7 +391,7 @@ test("every paid Caller call reserves in the budget's ledger with its route and 
       provider: countingProvider(counts, true),
       providerName: "paid-test",
       budget: new Budget(5, l),
-      routes: defaultRoutes,
+      routes: oldRoutes,
     });
     await call.image("still", "a fox", []);
     assert.equal(limit(l, "daily")?.spentUsd, 0.1);
@@ -407,9 +408,9 @@ test("every paid Caller call reserves in the budget's ledger with its route and 
       .filter((e) => e.op === "reserve")
       .map((e) => e.route);
     assert.deepEqual(routes, [
-      `paid-test:still:${defaultRoutes["still"]!.model}`,
+      `paid-test:still:${oldRoutes["still"].model}`,
       `paid-test:vision:${defaultRoutes["vision"]!.model}`,
-      `paid-test:still:${defaultRoutes["still"]!.model}`,
+      `paid-test:still:${oldRoutes["still"].model}`,
     ]);
     // The answered call's settlement records the provider's request ID; the failed call has none,
     // and the refused one is cancelled at 0.
@@ -432,7 +433,7 @@ test("free Caller calls never reach the ledger, whatever the provider is named; 
     provider: countingProvider(counts, false),
     providerName: "vercel-ai-gateway",
     budget,
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   await call.image("still", "a fox", []);
   await call.image("still", "a fox", []);

@@ -98,7 +98,7 @@ test("an operation with no route resolves through its role's default", () => {
     { env: {}, operations },
   ).routes;
   assert.equal(routes["pixel:still"]?.provider, "gateway");
-  assert.equal(routes["pixel:still"]?.model, "openai/gpt-image-2");
+  assert.equal(routes["pixel:still"]?.model, "google/gemini-nano-banana-3");
   assert.deepEqual(routes["pixel:still"]?.outputGrant, routes.still.outputGrant);
 });
 

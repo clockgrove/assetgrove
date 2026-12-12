@@ -147,6 +147,7 @@
   { "file": "test/release/declared-origin.test.ts", "suite": "release" },
   { "file": "test/release/delivery-policy.test.ts", "suite": "release" },
   { "file": "test/release/delivery.test.ts", "suite": "release" },
+  { "file": "test/release/default-nb3.test.ts", "suite": "release" },
   { "file": "test/release/digital-source-type.test.ts", "suite": "release" },
   { "file": "test/release/direct-adapters.test.ts", "suite": "release" },
   { "file": "test/release/elevenlabs-adapter.test.ts", "suite": "release" },

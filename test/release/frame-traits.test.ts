@@ -25,7 +25,7 @@ import type { SavedPlan } from "../../src/planning.ts";
 import { generationTool } from "../../src/mcp.ts";
 import { planningContext } from "../../src/providers/index.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { openProject } from "../../src/tree/project.ts";
 import { readTree } from "../../src/tree/read.ts";
 import { TreeServer } from "../../src/tree/serve.ts";
@@ -225,7 +225,7 @@ async function stageKind(kind: string) {
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: scriptedProvider(),
     providerName: "scripted",
     generators: [...registry.kinds] as Generator[],
@@ -278,7 +278,7 @@ test("stage: core's sprite-strip edits its frames in parallel, its provenance ca
   const { run } = await stage({
     ...{ spec: { ...stripSpec("sprite-strip"), frames: { count: COUNT } }, specDir: world.dir },
     ...{ bible: world.bible, bibleDir: world.bibleDir, profile: world.profile },
-    ...{ routes: defaultRoutes, provider, providerName: "scripted", candidates: 1 },
+    ...{ routes: oldRoutes, provider, providerName: "scripted", candidates: 1 },
     ...{ generators: [spriteStripGenerator], runsDir: world.runsDir },
   });
   assert.deepEqual(run.errors, []);

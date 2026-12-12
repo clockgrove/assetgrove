@@ -41,7 +41,7 @@ import { decodeImage, encodePng } from "../src/image/raster.ts";
 import { resampleTo } from "../src/image/resample.ts";
 import { stage } from "../src/loop.ts";
 import { loadReference, sha256 } from "../src/request.ts";
-import { defaultRoutes } from "../src/routes.ts";
+import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import { chooseStyleReferences } from "../src/style-references.ts";
 import { sampleProfile } from "../src/testing/samples.ts";
@@ -135,7 +135,7 @@ function budgetFor() {
 
 const baseRoutes: Routes = {
   ...defaultRoutes,
-  still: { ...defaultRoutes.still, estimatedCostUsd: IMAGE_ESTIMATE_USD },
+  still: { ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!, estimatedCostUsd: IMAGE_ESTIMATE_USD },
 };
 
 function png(bytes: Uint8Array, role: string, path: string): LoadedReference {

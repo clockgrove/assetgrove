@@ -127,7 +127,7 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
   - open-weight Stable Audio on any adapter but `stability`;
   - `elevenlabs/*` through the AI Gateway;
   - Eleven Music (`music_v1`, `eleven_music…`);
-  - Suno and Udio, which have no public API.
+  - Suno and Udio (no public API).
 
 ### Billing
 
@@ -138,11 +138,11 @@ Every adapter's billing declares:
 
 Among core adapters, `settle` is `reported` for the gateway, Tripo, Stability and scripted, else `declared`. `reconcile` is `lookup` for the gateway and Tripo. `settings check` reports both per provider.
 
-**Core decides what is paid.** A provider is paid unless its entry says `free` and its `baseURL` is loopback. An adapter's own claim is ignored, so an extension cannot declare itself free. The scripted adapter is the exception: its script's `paid` decides.
+**Core decides what is paid.** A provider is paid unless its entry says `free` and its `baseURL` is loopback. An adapter cannot declare itself free. The scripted adapter is the exception: its script's `paid` decides.
 
 **The route's estimate is the ceiling.** Each call reserves its route's `estimatedCostUsd` first. An adapter's `estimate(request)` may lower the reservation. An estimate above the ceiling refuses the call (exit 3 `cap_refused`), naming the route and `routes.<operation>.estimatedCostUsd`.
 
-**A settle above the ceiling holds.** A call that costs more than its route's estimate settles at its cost and appends a spend hold with `reason: "settle-above-ceiling"`. The same applies when reconcile finds the higher cost later. A failed call keeps its reservation, unless its provider looks up a cost of zero.
+**A settle above the ceiling holds.** A call that costs more than its route's estimate settles at its cost and appends a spend hold with `reason: "settle-above-ceiling"`. Likewise when reconcile finds it later. A failed call keeps its reservation, unless its provider looks up a cost of zero.
 
 ### Default route prices
 
@@ -201,12 +201,22 @@ A local-only setup is in [models.md](models.md#local-only-recipe).
 
 ### Route options
 
-- `size`: the image size asked for (`still`, `sheet`, `lookdev`, `turnaround`). `<width>x<height>`, such as `"1536x1024"`. Core default: `sheet` 1536x1024, the others 1024x1024.
-- `supportsSeed`: whether a seed is sent and recorded. `true` or `false`. Core default: `true` on `edit` and the Stable Audio models.
+- `size`: the image size asked for (`still`, `sheet`, `lookdev`, `turnaround`). `<width>x<height>`, e.g. `"1536x1024"`. Core default: `sheet` 1536x1024, `edit` none, else 1024x1024.
+- `supportsSeed`: whether a seed is sent and recorded. `true` or `false`. Core default: `true` on the Stable Audio models.
 - `forward`: the axis the `model3d` route's models face. Assetgrove turns each to the profile's `model3d.forward`. `"+x"`, `"-x"`, `"+z"` or `"-z"`; unset means `"+z"`. Core default: `"+x"` (Tripo).
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
+
+### Image routes before #991
+
+Gateway routes ([why](decisions.md#nano-banana-3-is-the-default-for-still-sheet-and-edit-991-2026-12-11)); gpt-image-2's `sheet` keeps 1536x1024:
+
+```json
+"routes":{"still":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
+"sheet":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
+"edit":{"provider":"vercel-ai-gateway","model":"bfl/flux-kontext-pro"}}
+```
 
 ## Caps and ledger
 

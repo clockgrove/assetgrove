@@ -108,7 +108,7 @@ test("turnaround has its own route: a redrawing model by default, a settings rou
   ];
   const routes = resolveRoutes({ roles: {}, routes: {} }, providers);
   assert.equal(routes["turnaround"]?.model, "openai/gpt-image-2");
-  assert.equal(routes.edit.model, "bfl/flux-kontext-pro");
+  assert.equal(routes.edit.model, "google/gemini-nano-banana-3");
   const overridden = resolveRoutes(
     {
       roles: {},
@@ -123,7 +123,7 @@ test("turnaround has its own route: a redrawing model by default, a settings rou
     providers,
   );
   assert.equal(overridden["turnaround"]?.model, "google/gemini-3-pro-image");
-  assert.equal(overridden.edit.model, "bfl/flux-kontext-pro");
+  assert.equal(overridden.edit.model, "google/gemini-nano-banana-3");
 });
 
 test("a prop's prompt asks for it alone and leaves out the notes scoped to characters", async () => {

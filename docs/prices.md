@@ -2,7 +2,7 @@
 
 `init` (`prices`) and `settings show` (`prices`) list each core adapter's default routes with their list price per unit, with no settings file and no key, and call no provider. They read core's route table (`src/prices.ts`), the same table `estimate` and every dry run forecast from; a test checks this table against it.
 
-- `usd`: the list price of one unit at the route's `quality` and `size` with `references` reference images (none, unless the operation's plan always sends some) and no prompt.
+- `usd`: the list price of one unit at the route's `quality` and `size` with `references` reference images (none, unless the operation's plan always sends some) and no prompt. On a Gemini route (`google/gemini-nano-banana-3`), its size tier's image price, without thinking; an `edit` has no size and is priced at 1K.
 - `reservationUsd`: what one call reserves, the worst case the estimates use: the route's own estimate, or, for `lookdev`, the forecast at the flat render and three references a restyle sends.
 - `listedOn`: the date the prices were listed.
 - `callsPerRun`, `runUsd`: on `turnaround`, the calls and forecast total of one run at its default 3 candidates (3 sheets and 12 subject decisions).
@@ -10,9 +10,9 @@
 <!-- prices:start -->
 | Route                | Provider            | Model                                  | Unit            | USD    | Quality | Size      | References | Reservation | Calls per run | Run USD | Listed on  |
 | -------------------- | ------------------- | -------------------------------------- | --------------- | ------ | ------- | --------- | ---------- | ----------- | ------------- | ------- | ---------- |
-| `still`              | `vercel-ai-gateway` | `openai/gpt-image-2`                   | 1024x1024 image | 0.24   | high    | 1024x1024 | 0          | 0.48576     |               |         | 2026-12-10 |
-| `edit`               | `vercel-ai-gateway` | `bfl/flux-kontext-pro`                 | image           | 0.05   |         |           |            | 0.05        |               |         | 2026-11-07 |
-| `sheet`              | `vercel-ai-gateway` | `openai/gpt-image-2`                   | 1536x1024 image | 0.36   | high    | 1536x1024 | 0          | 0.60576     |               |         | 2026-12-10 |
+| `still`              | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.560928    |               |         | 2026-12-09 |
+| `edit`               | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | image           | 0.0336 |         |           | 0          | 0.560928    |               |         | 2026-12-09 |
+| `sheet`              | `vercel-ai-gateway` | `google/gemini-nano-banana-3`          | 1536x1024 image | 0.0504 |         | 1536x1024 | 0          | 0.577728    |               |         | 2026-12-09 |
 | `vision`             | `vercel-ai-gateway` | `google/gemini-3-flash`                | call            | 0.02   |         |           |            | 0.02        |               |         | 2026-12-04 |
 | `identity`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |
 | `prompt-policy`      | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |         | 2026-11-08 |

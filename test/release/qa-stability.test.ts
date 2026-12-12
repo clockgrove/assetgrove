@@ -23,6 +23,7 @@ import { defaultRoutes, LOOKDEV_MARKING_OPERATION } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 import type { Reason } from "../../src/types.ts";
 import { scriptedProvider, shelterSpec, syntheticWorld } from "../fixtures/synthetic.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 
 const RUN_MODEL = defaultRoutes.vision.model;
 const OTHER_MODEL = "example/other-vision-model";
@@ -255,7 +256,7 @@ test("stage: a failing vision verdict filters only with a qualifying entry for t
       bible: world.bible,
       bibleDir: world.bibleDir,
       profile: world.profile,
-      routes: defaultRoutes,
+      routes: oldRoutes,
       provider: scriptedProvider({ failIdentity: [0] }),
       providerName: "scripted",
       generators: imageGenerators,

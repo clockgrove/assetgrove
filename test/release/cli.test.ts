@@ -332,7 +332,11 @@ test("a provider script without image and vision is invalid_input", async () => 
 
 test("stage without a key and without a script is provider_error", async () => {
   const { base } = await files();
-  writeSettings({ providers: { "vercel-ai-gateway": { limit: { kind: "prepaid", usd: 5 } } } });
+  const caps = { runUsd: 20, dailyUsd: 20 }; // Nano Banana 3's worst case is over the default caps
+  writeSettings({
+    providers: { "vercel-ai-gateway": { limit: { kind: "prepaid", usd: 50 } } },
+    caps,
+  });
   const r = await cli(["stage", ...base, "--json"], noKey());
   assert.equal(r.code, 4);
   assert.equal(doc(r)["error"].code, "provider_error");

@@ -14,7 +14,7 @@ import { resolveStyle } from "../../src/style.ts";
 import { ProviderError } from "../../src/errors.ts";
 import type { IdentityRecord } from "../../src/identity.ts";
 import { loadBibleInputs, sha256 } from "../../src/request.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import {
   buildSheetPrompt,
   facingLines,
@@ -118,7 +118,7 @@ test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, a
     provider,
     providerName: "scripted",
     budget: new Budget(5),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   const profile = painterlyProfile();
 
@@ -279,7 +279,7 @@ test("write-families writes a family no template names as undecided, its templat
     provider,
     providerName: "scripted",
     budget: new Budget(5),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   const { importDir, grouping } = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
@@ -353,7 +353,7 @@ test("write-families writes a family no template names as undecided, its templat
   const qa = await runAnimationQa({
     targets: await importTargets(importDir),
     outDir: join(importDir, "qa"),
-    routes: defaultRoutes,
+    routes: oldRoutes,
     capUsd: 1,
     provider: { provider: qaProvider, name: "scripted" },
     vision: false,
@@ -452,7 +452,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: painterlyProfile(),
-    routes: defaultRoutes,
+    routes: oldRoutes,
     providerName: "scripted",
     importsDir,
   };
@@ -485,7 +485,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
   const images = provider.calls.filter((c) => c.kind === "image");
   assert.equal(images.length, 1, "one request for the whole cycle");
   const request = images[0]!.request as ImageRequest;
-  assert.equal(request.model, defaultRoutes.sheet.model);
+  assert.equal(request.model, oldRoutes.sheet.model);
   assert.match(request.prompt, /"walk" animation cycle of 6 frames/);
   // The family's motion template is stated; a walk moves, so no held-pose line.
   assert.match(request.prompt, /Motion: a walk cycle/);
@@ -499,7 +499,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
     [...inputs.subject, inputs.perspective, inputs.palette].map((r) => r.sha256),
   );
   assert.equal(record.frames.length, 6);
-  assert.equal(record.sheet.tool, defaultRoutes.sheet.model);
+  assert.equal(record.sheet.tool, oldRoutes.sheet.model);
   assert.equal(grouping.status, "proposed");
 
   const written = await writeFamilies({
@@ -514,9 +514,9 @@ test("sheet generation: one request for the whole cycle within the cap, then the
   // Each cell's frame-number label is a blob slicing cannot tell by area: one sheet-blob decision
   // each (the scripted default answers label, so it is dropped).
   assert.deepEqual(provenance.models, [
-    defaultRoutes.sheet.model,
-    defaultRoutes["sheet-blob"]!.model,
-    defaultRoutes.vision.model,
+    oldRoutes.sheet.model,
+    oldRoutes["sheet-blob"]!.model,
+    oldRoutes.vision.model,
   ]);
   assert.match(provenance.prompt, /contact sheet/);
   assert.equal(provenance.calls.length, 8);
@@ -527,7 +527,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
   assert.equal(record.slice.blobs?.length, 6);
   assert.ok(record.slice.blobs?.every((b) => b.kind === "label"));
   assert.equal(provenance.costUsd, 0.22);
-  assert.equal(provenance.frames[0].tool, defaultRoutes.sheet.model);
+  assert.equal(provenance.frames[0].tool, oldRoutes.sheet.model);
   // The spec's fields reach the family it asked for, not a generic default.
   assert.equal(manifest.accessibilityLabel, "Fern walking");
   assert.deepEqual(manifest.semantic, { role: "actor", entity: "grove.fern" });
@@ -567,7 +567,7 @@ test("sheet generation decides a family no template names before the sheet, and 
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: painterlyProfile(),
-    routes: defaultRoutes,
+    routes: oldRoutes,
     providerName: "scripted",
     importsDir,
     provider,
@@ -618,7 +618,7 @@ test("sheet generation decides a family no template names before the sheet, and 
   const qa = await runAnimationQa({
     targets,
     outDir: join(importDir, "qa"),
-    routes: defaultRoutes,
+    routes: oldRoutes,
     capUsd: 1,
     provider: { provider: noDecision, name: "scripted" },
     vision: false,
@@ -699,7 +699,7 @@ test("write-families gives the spec's fields, action and facing to the family it
       bible: world.bible,
       bibleDir: world.bibleDir,
       profile: painterlyProfile(),
-      routes: defaultRoutes,
+      routes: oldRoutes,
       provider,
       providerName: "scripted",
       importsDir,
@@ -782,7 +782,7 @@ test("sheet generation refuses a sheet with another frame count and keeps it", a
       bible: world.bible,
       bibleDir: world.bibleDir,
       profile: painterlyProfile(),
-      routes: defaultRoutes,
+      routes: oldRoutes,
       provider,
       providerName: "scripted",
       importsDir,
@@ -876,7 +876,7 @@ test("sheet generation in enforce mode stops before the sheet is paid for when t
       bible: world.bible,
       bibleDir: world.bibleDir,
       profile: painterlyProfile(),
-      routes: defaultRoutes,
+      routes: oldRoutes,
       provider,
       providerName: "scripted",
       importsDir,
@@ -914,7 +914,7 @@ test("an import proposes facings, a mirror takes the opposite side, and write-fa
     provider,
     providerName: "scripted",
     budget: new Budget(5),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   const { importDir, grouping } = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
@@ -1271,7 +1271,7 @@ test("a fill-facings sheet states its facing and sends the existing directions b
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: painterlyProfile(),
-    routes: defaultRoutes,
+    routes: oldRoutes,
     providerName: "scripted",
     importsDir,
     provider,
@@ -1359,7 +1359,7 @@ async function pixelWorld() {
       bible: world.bible,
       bibleDir: world.bibleDir,
       profile,
-      routes: defaultRoutes,
+      routes: oldRoutes,
       providerName: "scripted",
       importsDir,
       provider,
