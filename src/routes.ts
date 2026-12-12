@@ -426,7 +426,7 @@ const GEMINI_NO_SEED = "the model takes no seed and rejects one with HTTP 400";
  * it and is forecast at its listed 65,536 (#869). Each estimate is the worst case of one call at 1K with 14
  * references; a route's own size moves it to that size's tier (`resolveRoute`).
  */
-export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
+const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
   "google/gemini-nano-banana-3": geminiImageRoute("google/gemini-nano-banana-3", {
     noSeed: GEMINI_NO_SEED,
     aspectRatios: GEMINI_WIDE_RATIOS,
@@ -619,14 +619,35 @@ function gptImage2(
 }
 
 /**
- * The core default routes, each with the grant its terms give: the gateway survey of 2026-11-07
- * (docs/models.md) for the 2D operations, Tripo for the 3D ones. Each adapter's `defaultRoutes`
- * is its part of this table; the scripted adapter, the test stand-in, serves all of it.
+ * Nano Banana 3's route at `size` (none: 1K, at the ratio of the image it edits), its estimate the
+ * worst case at that size's tier.
  */
-export const defaultRoutes: Routes = {
-  still: {
+function nanoBanana3(size: string | undefined): Route {
+  const route = structuredClone(GEMINI_IMAGE_ROUTES["google/gemini-nano-banana-3"]!);
+  if (size === undefined) return route;
+  const sent = languageImageSettings(route.model, route.imageModel!, size);
+  if (!("settings" in sent)) throw new Error(`Nano Banana 3 at ${size}: ${sent.refused}`);
+  return {
+    ...route,
+    size,
+    estimatedCostUsd: imageForecastUsd(route.imageModel!, {
+      promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+      references: route.imageModel!.maxReferences,
+      ...(sent.settings.imageSize !== undefined && { imageSize: sent.settings.imageSize }),
+    }),
+  };
+}
+
+/**
+ * The defaults before #991, each a gateway model route a `settings.routes` entry picks by naming
+ * the gateway provider and its model, with its own options, prices, grant and terms: gpt-image-2
+ * at `high` and 1024x1024 unless the entry sets a size (the old `sheet` was 1536x1024), and Flux
+ * Kontext Pro, which keeps its input's ratio.
+ */
+const FORMER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
+  "openai/gpt-image-2": {
     model: "openai/gpt-image-2",
-    ...gptImage2("1024x1024"),
+    ...gptImage2(GPT_IMAGE_2_DEFAULT_SIZE),
     styleReferences: 4,
     outputGrant: {
       license: "LicenseRef-openai-api",
@@ -638,7 +659,7 @@ export const defaultRoutes: Routes = {
       "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  edit: {
+  "bfl/flux-kontext-pro": {
     model: "bfl/flux-kontext-pro",
     estimatedCostUsd: 0.05,
     supportsSeed: true,
@@ -659,20 +680,29 @@ export const defaultRoutes: Routes = {
       "Black Forest Labs API Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  sheet: {
-    model: "openai/gpt-image-2",
-    ...gptImage2("1536x1024"),
-    styleReferences: 4,
-    outputGrant: {
-      license: "LicenseRef-openai-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms:
-      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
-  },
+};
+
+/**
+ * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models (#862)
+ * and the image defaults before #991.
+ */
+export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
+  ...GEMINI_IMAGE_ROUTES,
+  ...FORMER_DEFAULT_ROUTES,
+};
+
+/**
+ * The core default routes, each with the grant its terms give: the gateway survey of 2026-11-07
+ * (docs/models.md) for the 2D operations, Tripo for the 3D ones. Each adapter's `defaultRoutes`
+ * is its part of this table; the scripted adapter, the test stand-in, serves all of it.
+ */
+export const defaultRoutes: Routes = {
+  // #991: Nano Banana 3 passes at least as often as gpt-image-2 and Flux Kontext Pro in every
+  // test of #914, at about a third of the cost per pass (docs/decisions.md).
+  still: { ...nanoBanana3("1024x1024"), styleReferences: 4 },
+  // No size: an edit asks the ratio nearest the image it edits (`Route.inputShaped`).
+  edit: nanoBanana3(undefined),
+  sheet: { ...nanoBanana3("1536x1024"), styleReferences: 4 },
   vision: {
     model: "google/gemini-3-flash",
     estimatedCostUsd: 0.02,
@@ -1200,6 +1230,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "openai/gpt-image-2": "2026-12-10",
   "gpt-image-2": "2026-12-10",
   "bfl/flux-kontext-pro": "2026-11-07",
+  "google/gemini-nano-banana-3": "2026-12-09",
   "google/gemini-3-flash": "2026-12-04",
   "perplexity/pplx-decider-v1.2": "2026-11-08",
   "openai/gpt-6.1-terra": "2026-11-11",
