@@ -1,0 +1,237 @@
+{
+  "operation": "turnaround",
+  "title": "turnaround: a four-view sheet redrawn from two photos",
+  "ask": "a turnaround sheet of the subject in the photos: one image of 2 x 2 equal cells holding the front, three-quarter, side and back views in reading order, the same subject alone in each, whole and clear of its cell's edges, on a plain flat background, redrawn in a flat cartoon style with bold dark outlines",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "step": 1,
+    "source": "#987's pooled margin (one candidate a subject and arm)"
+  },
+  "arms": {
+    "live": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "the default route with no route settings: 1:1 at 1K, thinkingLevel low"
+    }
+  },
+  "subjects": ["bowl", "fence-panel", "garage"],
+  "candidates": [
+    {
+      "subject": "bowl",
+      "arm": "live",
+      "file": "bowl-live.png",
+      "call": {
+        "operation": "turnaround",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0419745,
+        "ms": 17127,
+        "requestId": "gen_01M9MQM3BHF4VSEN74FH07K0XH",
+        "tokens": {
+          "input": 2753,
+          "output": 1686,
+          "reasoning": 566
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "thinkingLevel": "low"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "prompt": "Turnaround sheet for the style bible version 1015.\nSubject: bowl, a round ceramic pet food bowl, pale blue.\nThe subject is a prop, not a character.\nReference images 1 to 2 are photos of the subject. They may show it in a scene, among other things.\nDraw the bowl alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the bowl, on the plain background.\nDraw one sheet of 2 columns and 2 rows of equal cells, holding four views of the subject in reading order (left to right, then top to bottom): front, three-quarter, side, back. The side view shows the subject's own left side, in profile.\nEach cell is square; fit the whole subject to that shape.\nThe sheet is 1024 x 1024 px; each cell is exactly 512 x 512 px, the invisible borders between cells at x = 512, y = 512 px. Keep each figure inside the central 410 x 410 px of its own cell, never crossing a border.\nThe same subject in every cell: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell with a clear margin: at least 10% of the cell's width clear on its left and right and 10% of its height clear above and below the figure, never touching or crossed by the cell's edge.\nRedraw the subject in the bible's look, not as the photos look: not photographic, and none of the photos' lighting, background or setting. Palette: #2b2b2b, #f2efe6, #c8553d, #6b9080, #a4c3d2, #e0b356, #8a6f5a.\nStyle note: Flat cartoon style with bold dark outlines and flat colours.\nPlain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.\nCandidate 1 of 1.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-12T08:58:48.766Z",
+      "checks": {
+        "turnaround-subject": {
+          "passed": true,
+          "detail": "every view shows bowl alone"
+        },
+        "cells": {
+          "passed": true,
+          "detail": "the front cell holds a whole figure clear of its edge; front: 0 of 1598 edge pixels (0.00%) keep the background colour; the limit is 0.50%; front: 0 of 48150 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%; the three-quarter cell holds a whole figure clear of its edge; three-quarter: 0 of 1667 edge pixels (0.00%) keep the background colour; the limit is 0.50%; three-quarter: 0 of 49080 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%; the side cell holds a whole figure clear of its edge; side: 0 of 1604 edge pixels (0.00%) keep the background colour; the limit is 0.50%; side: 0 of 48102 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%; the back cell holds a whole figure clear of its edge; back: 0 of 1587 edge pixels (0.00%) keep the background colour; the limit is 0.50%; back: 0 of 48078 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%"
+        },
+        "output-settings": {
+          "passed": true,
+          "detail": "the output matches the asked settings"
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "turnaround-cell",
+          "passed": true,
+          "reason": "the front cell holds a whole figure clear of its edge",
+          "source": "deterministic"
+        },
+        {
+          "check": "front:halo",
+          "passed": true,
+          "reason": "front: 0 of 1598 edge pixels (0.00%) keep the background colour; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "front:background",
+          "passed": true,
+          "reason": "front: 0 of 48150 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "turnaround-cell",
+          "passed": true,
+          "reason": "the three-quarter cell holds a whole figure clear of its edge",
+          "source": "deterministic"
+        },
+        {
+          "check": "three-quarter:halo",
+          "passed": true,
+          "reason": "three-quarter: 0 of 1667 edge pixels (0.00%) keep the background colour; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "three-quarter:background",
+          "passed": true,
+          "reason": "three-quarter: 0 of 49080 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "turnaround-cell",
+          "passed": true,
+          "reason": "the side cell holds a whole figure clear of its edge",
+          "source": "deterministic"
+        },
+        {
+          "check": "side:halo",
+          "passed": true,
+          "reason": "side: 0 of 1604 edge pixels (0.00%) keep the background colour; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "side:background",
+          "passed": true,
+          "reason": "side: 0 of 48102 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "turnaround-cell",
+          "passed": true,
+          "reason": "the back cell holds a whole figure clear of its edge",
+          "source": "deterministic"
+        },
+        {
+          "check": "back:halo",
+          "passed": true,
+          "reason": "back: 0 of 1587 edge pixels (0.00%) keep the background colour; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "back:background",
+          "passed": true,
+          "reason": "back: 0 of 48078 visible pixels (0.00%) are opaque background colour inside the figure; the limit is 0.50%",
+          "source": "deterministic"
+        },
+        {
+          "check": "turnaround:not-subject",
+          "passed": true,
+          "reason": "every view shows bowl alone",
+          "source": "decision"
+        }
+      ],
+      "checkUsd": 0.00004796000000000001
+    }
+  ],
+  "graded": [],
+  "notes": []
+}

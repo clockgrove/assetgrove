@@ -73,6 +73,7 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
         ...(routes[TURNAROUND_OPERATION]?.size !== undefined && {
           routeSize: routes[TURNAROUND_OPERATION]?.size,
         }),
+        tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       }),
     ],
     jobs,
@@ -187,7 +188,10 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       };
       const human = [
         `dry run: ${candidates} turnaround sheet(s) of ${args.subject} from ${photos.length} photo(s), nothing spent`,
-        ...perCall.map((c) => `  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)}`),
+        ...perCall.map(
+          (c) =>
+            `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ~${usd(c.estimatedCostUsd)}`,
+        ),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
       ].join("\n");

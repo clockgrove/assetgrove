@@ -28,6 +28,7 @@ import {
   turnaroundLayout,
   turnaroundPrompt,
 } from "../../src/turnaround.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -84,7 +85,12 @@ test("a wide layout's larger sheet raises the turnaround sheet's planned cost bo
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
   assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
-  assert.equal(sheet.estimatedCostUsd, Math.round(square.estimatedCostUsd * 1.5 * 1e6) / 1e6);
+  // Nano Banana 3 (#1020): the worst case at the wide size's tier, 2K.
+  assert.equal(sheet.estimatedCostUsd, 0.147648);
+  // A route priced by area (gpt-image-2): its bound scaled by the larger size's pixel count.
+  const gpt = planTurnaround(oldRoutes, 1, wide)[0]!;
+  const gptSquare = oldRoutes["turnaround"]!.estimatedCostUsd;
+  assert.equal(gpt.estimatedCostUsd, Math.round(gptSquare * 1.5 * 1e6) / 1e6);
   const subject = plan.find((p) => p.operation === "turnaround-subject")!;
   assert.equal(subject.estimatedCostUsd, defaultRoutes["turnaround-subject"]?.estimatedCostUsd);
   // A square layout at the route's own size keeps the route's bound.
@@ -107,7 +113,7 @@ test("turnaround has its own route: a redrawing model by default, a settings rou
     },
   ];
   const routes = resolveRoutes({ roles: {}, routes: {} }, providers);
-  assert.equal(routes["turnaround"]?.model, "openai/gpt-image-2");
+  assert.equal(routes["turnaround"]?.model, "google/gemini-nano-banana-3");
   assert.equal(routes.edit.model, "google/gemini-nano-banana-3");
   const overridden = resolveRoutes(
     {
@@ -194,6 +200,16 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
   // The same cell sentence as every layout (#643): 7 of 9 passed live with it, 4 of 9 with the ratio.
   assert.match(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
   assert.doesNotMatch(requests[0]?.prompt ?? "", /2\.5:1/);
+  // Nano Banana 3 draws at its 2K tier, not at 1536 x 1024: the grid as shares of the sheet (#1020).
+  assert.match(
+    requests[0]?.prompt ?? "",
+    /borders between cells at 50% of its width, 50% of its height\. Keep each figure inside the central 80% of its own cell/,
+  );
+  assert.doesNotMatch(requests[0]?.prompt ?? "", /1536 x 1024|x = 768/);
+  // A route that draws the size's own pixels (gpt-image-2) keeps the exact coordinates.
+  const exact = turnaroundPrompt(styleBibleOf(doc), "bench", 1, 1, 1);
+  assert.match(exact, /The sheet is 1536 x 1024 px; each cell is exactly 768 x 512 px/);
+  assert.match(exact, /x = 768, y = 512 px/);
   assert.ok(record.candidates[0]?.passed, JSON.stringify(record.candidates[0]?.reasons));
   const picked = await pickTurnaround({ runDir, candidate: "c1" });
   assert.equal(picked.views.length, 4);
@@ -265,7 +281,7 @@ test("a turnaround sheet whose provider reports or returns other settings than a
     biblePath: doc.path,
     bibleSha256: doc.hash,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: new ScriptedProvider({
       outputChecked: true,
       vision: () => ({ text: "" }),

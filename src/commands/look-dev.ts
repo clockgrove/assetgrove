@@ -157,7 +157,10 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
     if (args.dryRun) {
       const human = [
         `look-dev: ${plan.calls.length} call(s), forecast ${usd(plan.estimateUsd)} against the $${plan.capUsd.toFixed(2)} cap`,
-        ...plan.calls.map((c) => `  ${c.operation}  ${c.model}  ${usd(c.estimatedCostUsd)}`),
+        ...plan.calls.map(
+          (c) =>
+            `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ${usd(c.estimatedCostUsd)}`,
+        ),
         `  seasons: ${plan.seasons.join(", ")}`,
       ].join("\n");
       return dryRunOutcome(

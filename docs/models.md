@@ -11,8 +11,8 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 | `still`                                               | `google/gemini-nano-banana-3` | $0.13    | Stills and key poses, with references; 1024x1024.                                                                                                          |
 | `sheet`                                               | `google/gemini-nano-banana-3` | $0.15    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
 | `edit`                                                | `google/gemini-nano-banana-3` | $0.13    | Each animation frame, as an edit of the key pose.                                                                                                          |
-| `lookdev`                                             | `openai/gpt-image-2`          | $0.49    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)).                                                                    |
-| `turnaround`                                          | `openai/gpt-image-2`          | $0.49    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); a model that redraws, not one that preserves the photo.                   |
+| `lookdev`                                             | `google/gemini-nano-banana-3` | $0.11    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)); low thinking.                                                      |
+| `turnaround`                                          | `google/gemini-nano-banana-3` | $0.13    | Redraws a subject's photos as one sheet ([turnaround.md](turnaround.md)); low thinking.                                                                    |
 | `video`                                               | `klingai/kling-v2.6-i2v`      | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
 | `vision`                                              | `google/gemini-3-flash`       | $0.02    | QA verdicts, grouping proposals (forecast below) and card summaries ([library.md](library.md#summaries)).                                                  |
 | `compiler`                                            | `google/gemini-3-flash`       | $0.02    | Prompt compilation for `plan`.                                                                                                                             |
@@ -50,7 +50,7 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 
 ## Gemini image models
 
-Nano Banana 3 is the `still`, `sheet` and `edit` default ([old routes](settings.md#image-routes-before-991)); others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
+Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround` ([old routes](settings.md#former-image-routes)); others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
 
 | Model                           | Estimate at 1K / 2K / 4K | Ratios       |
 | ------------------------------- | ------------------------ | ------------ |

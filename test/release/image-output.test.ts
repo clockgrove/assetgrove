@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
@@ -211,5 +212,56 @@ test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async 
   assert.deepEqual(
     caller.records.map((r) => r.output?.requested.aspectRatio),
     ["3:2", "9:16"],
+  );
+});
+
+test("a low-thinking call sends and records its level beside the thinking tokens reported, and a reported other level fails output-settings (#1020)", async () => {
+  let level: string | undefined;
+  const provider = new ScriptedProvider({
+    outputChecked: true,
+    image: () => ({
+      images: [{ mediaType: "image/png", bytes: encodePng(createRaster(1024, 1024)) }],
+      tokens: { input: 9, output: 1309, reasoning: 189 },
+      ...(level !== undefined && { reported: { thinkingLevel: level } }),
+    }),
+    vision: () => ({ text: "" }),
+  });
+  const caller = new Caller({
+    provider,
+    providerName: "scripted",
+    budget: new Budget(10),
+    routes: { ...oldRoutes, lookdev: { ...defaultRoutes["lookdev"]!, provider: "scripted" } },
+  });
+  for (const reported of [undefined, "LOW"]) {
+    level = reported;
+    await caller.image("lookdev", "a fern", []);
+  }
+  const sent = provider.calls[0]?.request as ImageRequest;
+  assert.deepEqual(sent.providerOptions?.["google"]?.["thinkingConfig"], { thinkingLevel: "low" });
+  assert.deepEqual(
+    caller.records.map((r) => [r.output?.requested.thinkingLevel, r.tokens?.reasoning]),
+    [
+      ["low", 189],
+      ["low", 189],
+    ],
+  );
+  assert.deepEqual(
+    caller.records.map((r) => r.output?.mismatches),
+    [undefined, undefined],
+  );
+  level = "high";
+  const refused = await caller.image("lookdev", "a fern", []).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  assert.ok(refused instanceof OutputSettingsError);
+  assert.deepEqual(
+    refused.mismatches.map(({ setting, asked, returned, source }) => [
+      setting,
+      asked,
+      returned,
+      source,
+    ]),
+    [["thinkingLevel", "low", "high", "reported"]],
   );
 });

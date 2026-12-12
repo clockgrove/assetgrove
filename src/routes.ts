@@ -217,11 +217,34 @@ export interface Route {
 }
 
 /**
+ * Whether `route` is forecast per call at its own size tier and references (#1020): Nano Banana 3,
+ * `lookdev` and `turnaround`'s default. Any other language-served model keeps its route's bound.
+ */
+export function tierForecast(route: Pick<Route, "model" | "imageModel">): boolean {
+  return route.imageModel !== undefined && route.model === "google/gemini-nano-banana-3";
+}
+
+/**
  * The most one image call on `route` can cost when its flow sends at most `references` images
  * (#915): its `imagePricing` forecast at the plan's prompt allowance, its size and its quality;
- * the route's estimate on a route without token prices.
+ * on Nano Banana 3 its thinking forecast (`tierForecast`); else the route's estimate.
  */
 export function imageCallEstimateUsd(route: Route, references: number): number {
+  if (route.imageModel !== undefined && tierForecast(route)) {
+    // A language-served route (#1000): its thinking forecast at its own size tier and references.
+    const sent = languageImageSettings(
+      route.model,
+      route.imageModel,
+      route.size,
+      route.providerOptions,
+    );
+    if (!("settings" in sent)) return route.estimatedCostUsd;
+    return imageForecastUsd(route.imageModel, {
+      promptBytes: IMAGE_PLAN_PROMPT_BYTES,
+      references: Math.min(references, route.imageModel.maxReferences),
+      ...(sent.settings.imageSize !== undefined && { imageSize: sent.settings.imageSize }),
+    });
+  }
   if (route.imagePricing === undefined) return route.estimatedCostUsd;
   const quality = Object.values(route.providerOptions ?? {})
     .map((o) => o?.["quality"])
@@ -636,6 +659,20 @@ function nanoBanana3(size: string | undefined): Route {
       ...(sent.settings.imageSize !== undefined && { imageSize: sent.settings.imageSize }),
     }),
   };
+}
+
+/** The thinking level `lookdev` and `turnaround` ask of Nano Banana 3 (#1020). */
+export const LOW_THINKING: Readonly<Record<string, Record<string, unknown>>> = {
+  google: { thinkingConfig: { thinkingLevel: "low" } },
+};
+
+/**
+ * `lookdev` and `turnaround`'s route (#1020): Nano Banana 3 at 1024x1024 and low thinking, which
+ * #1015 measured passing at least as often as gpt-image-2 at about a fifth of the cost per pass.
+ * Thinking is still sent at 4,096 tokens and reserved at 8,192 (#1000).
+ */
+function nanoBanana3Low(): Route {
+  return { ...nanoBanana3("1024x1024"), providerOptions: structuredClone(LOW_THINKING) };
 }
 
 /**
@@ -1089,19 +1126,7 @@ export const defaultRoutes: Routes = {
   // approved references and the bible define, then projected back onto the model's own UVs.
   // Turnaround (#627): its own route, so a sheet is redrawn from the photos rather than edited
   // from them; the reference-driven model the other core routes with references use.
-  [TURNAROUND_OPERATION]: {
-    model: "openai/gpt-image-2",
-    ...gptImage2("1024x1024"),
-    outputGrant: {
-      license: "LicenseRef-openai-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms:
-      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
-  },
+  [TURNAROUND_OPERATION]: nanoBanana3Low(),
   // Turnaround (#627): whether each view shows the subject alone, on the typed decision model.
   [TURNAROUND_SUBJECT_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -1115,19 +1140,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  [LOOKDEV_OPERATION]: {
-    model: "openai/gpt-image-2",
-    ...gptImage2("1024x1024"),
-    outputGrant: {
-      license: "LicenseRef-openai-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms:
-      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
-  },
+  [LOOKDEV_OPERATION]: nanoBanana3Low(),
   // Look-dev (#82): where the eyes and nose are on a close-up render, as pixel points and radii.
   [LOOKDEV_LOCATE_OPERATION]: {
     model: "google/gemini-3-flash",

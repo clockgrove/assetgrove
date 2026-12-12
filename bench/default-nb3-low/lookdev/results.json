@@ -1,0 +1,248 @@
+{
+  "operation": "lookdev",
+  "title": "lookdev: repaint a flat render in its reference's identity markings",
+  "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "step": 1,
+    "source": "#987's pooled margin (one candidate a subject and arm)"
+  },
+  "arms": {
+    "live": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "the default route with no route settings: 1:1 at 1K, thinkingLevel low"
+    }
+  },
+  "subjects": ["fox-1", "fox-2", "fox-3"],
+  "candidates": [
+    {
+      "subject": "fox-1",
+      "arm": "live",
+      "file": "fox-1-live.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0429135,
+        "ms": 10596,
+        "requestId": "gen_01M9MQK4XSAMARN5F89M12Y730",
+        "tokens": {
+          "input": 2779,
+          "output": 1806,
+          "reasoning": 686
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "thinkingLevel": "low"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "prompt": "Repaint the surface colour of this 3D character render so it matches the approved references.\nThe first image is a flat-lit render (side view) of the character's 3D model; the others are its approved references (approved turnaround, side view).\nSubject: fox-1, a small fox-like creature with a long tail, orange coat, with a pale belly, dark socks on all four legs and a tail of four dark and four coat-coloured bands; side view, facing left.\nStyle bible version 1015:\n- Flat cartoon colours with clean edges.\nKeep the exact silhouette, pose, framing, camera and size of the render: change only the colour and texture painted on the surface, so it can be projected back onto the model.\nThe character's features (its eyes, nose and mouth, and any ears, limbs or tail it has) are where the render has them: keep each one exactly there, even where the model's proportions differ from the references, and do not draw a feature (such as an eye) anywhere the render does not show it.\nIdentity markings include broad colour regions (a paler or darker underside, limbs, back or face) as well as small marks, bands and rims. Keep every identity marking where the references have it relative to those features: each marking at the same place on the body, with the same shape, size, colour and contrast, and the same number of repeats where a marking repeats along a part. Where a part alternates bands of two colours, give each band the width the references give it against its neighbours (where the darker bands are broader than the paler ones in the references, keep them broader), and end the part in the colour the references end it in. A marking that surrounds or runs from a feature in the references (around an eye or running back from it) does so around or from that feature as the render places it. Do not soften, blur, shrink or blend a marking into the colour around it, and add none the references do not show.\nPaint the colour as evenly lit albedo: no cast shadows, no highlights, no rim light, no background objects. Keep the plain background colour.\nPaint nothing that stands off the surface, even where the references show it: no strands, bristles or stray hairs lying over the surface. They are not surface colour, and projected back they would break up the marking under them.",
+      "route": {
+        "model": "google/gemini-nano-banana-3",
+        "estimatedCostUsd": 0.130848,
+        "supportsSeed": false,
+        "imageModel": {
+          "noSeed": "the model takes no seed and rejects one with HTTP 400",
+          "aspectRatios": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "21:9",
+            "1:4",
+            "4:1",
+            "1:8",
+            "8:1"
+          ],
+          "sizeTiers": [
+            {
+              "tier": "512",
+              "edgePx": 512,
+              "usd": 0.0336
+            },
+            {
+              "tier": "1K",
+              "edgePx": 1024,
+              "usd": 0.0336
+            },
+            {
+              "tier": "2K",
+              "edgePx": 2048,
+              "usd": 0.0504
+            },
+            {
+              "tier": "4K",
+              "edgePx": 4096,
+              "usd": 0.1134
+            }
+          ],
+          "maxReferences": 14,
+          "inputUsdPerMillion": 1.5,
+          "outputUsdPerMillion": 7.5,
+          "imageInputTokens": 1120,
+          "maxOutputTokens": 4096,
+          "forecastOutputTokens": 8192
+        },
+        "unstatedOutput": {
+          "quality": "the model takes no quality option: its size tier is its only setting of detail",
+          "background": "the model takes no background option and makes opaque images"
+        },
+        "outputGrant": {
+          "license": "LicenseRef-google-api",
+          "plan": "api",
+          "commercial": true,
+          "relabel": true
+        },
+        "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+        "providerTermsAsOf": "2026-11-07",
+        "size": "1024x1024",
+        "providerOptions": {
+          "google": {
+            "thinkingConfig": {
+              "thinkingLevel": "low"
+            }
+          }
+        }
+      },
+      "at": "2026-12-12T08:58:24.222Z",
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.86), ΔE 0.8, evidence only); dark socks, front leg 1 (default kept (p 0.82), ΔE 1.0, evidence only); dark socks, front leg 2 (default kept (p 0.80), ΔE 1.2, evidence only); dark socks, back leg 1 (default kept (p 0.82), ΔE 0.9, evidence only); dark socks, back leg 2 (default kept (p 0.82), ΔE 1.1, evidence only); tail band 1 (default kept (p 0.78), ΔE 3.0, evidence only); tail band 2 (default kept (p 0.74), ΔE 2.4, evidence only); tail band 3 (default kept (p 0.75), ΔE 45.7, evidence only); tail band 4 (default kept (p 0.77), ΔE 2.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "9 markings named, 9 judged",
+          "value": 9
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.86), ΔE 0.8, evidence only); dark socks, front leg 1 (default kept (p 0.82), ΔE 1.0, evidence only); dark socks, front leg 2 (default kept (p 0.80), ΔE 1.2, evidence only); dark socks, back leg 1 (default kept (p 0.82), ΔE 0.9, evidence only); dark socks, back leg 2 (default kept (p 0.82), ΔE 1.1, evidence only); tail band 1 (default kept (p 0.78), ΔE 3.0, evidence only); tail band 2 (default kept (p 0.74), ΔE 2.4, evidence only); tail band 3 (default kept (p 0.75), ΔE 45.7, evidence only); tail band 4 (default kept (p 0.77), ΔE 2.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8636572596060205,
+          "deltaE": 0.7551968333250517,
+          "drifts": false
+        },
+        {
+          "marking": "dark socks, front leg 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8247720259488602,
+          "deltaE": 1.0349681305060363,
+          "drifts": false
+        },
+        {
+          "marking": "dark socks, front leg 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8030536954904661,
+          "deltaE": 1.1821808854553004,
+          "drifts": false
+        },
+        {
+          "marking": "dark socks, back leg 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8204372536662499,
+          "deltaE": 0.9290790640734269,
+          "drifts": false
+        },
+        {
+          "marking": "dark socks, back leg 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8201736143659635,
+          "deltaE": 1.121220805798237,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7835669625260854,
+          "deltaE": 3.0194076214806262,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7374688043665839,
+          "deltaE": 2.439934971925464,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 3",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.748160642063992,
+          "deltaE": 45.70068043049774,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 4",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7666142725253559,
+          "deltaE": 2.6909450407745896,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9781772959835549,
+      "checkUsd": 0.00440192
+    }
+  ],
+  "graded": [],
+  "notes": []
+}

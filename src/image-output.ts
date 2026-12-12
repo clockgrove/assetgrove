@@ -32,6 +32,8 @@ export interface RequestedOutput {
   quality?: string;
   background?: string;
   outputFormat?: string;
+  /** The thinking level the call asks of its model (#1020), checked as its size is. */
+  thinkingLevel?: string;
 }
 
 /** The returned image as Assetgrove reads it. */
@@ -64,9 +66,25 @@ export interface OutputRecord {
 }
 
 /**
+ * The thinking level a route asks of its model, `providerOptions.google.thinkingConfig.thinkingLevel`
+ * (#1020); absent when it asks none.
+ */
+export function thinkingLevelOf(route: {
+  providerOptions?: Record<string, Record<string, unknown>>;
+}): string | undefined {
+  const config = route.providerOptions?.["google"]?.["thinkingConfig"];
+  const level =
+    typeof config === "object" && config !== null
+      ? (config as Record<string, unknown>)["thinkingLevel"]
+      : undefined;
+  return typeof level === "string" ? level : undefined;
+}
+
+/**
  * The settings an image call sends that shape its output: a language-served model's ratio and tier
  * (and PNG on the Interactions API, which `src/gateway/vercel.ts` always asks for), else the route's
- * size and each `quality`, `background` and `outputFormat` its provider options name for any vendor.
+ * size and each `quality`, `background` and `outputFormat` its provider options name for any vendor;
+ * on either, the thinking level its options ask (`thinkingLevelOf`).
  */
 export function requestedOutput(
   route: {
@@ -76,13 +94,19 @@ export function requestedOutput(
   },
   languageImage?: LanguageImageSettings,
 ): RequestedOutput {
+  const thinkingLevel = thinkingLevelOf(route);
+  const thinking = thinkingLevel === undefined ? {} : { thinkingLevel };
   if (languageImage !== undefined)
     return {
       ...(languageImage.aspectRatio !== undefined && { aspectRatio: languageImage.aspectRatio }),
       ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
       ...(INTERACTIONS_IMAGE_MODELS.has(route.model) && { outputFormat: "png" }),
+      ...thinking,
     };
-  const asked: RequestedOutput = { ...(route.size !== undefined && { size: route.size }) };
+  const asked: RequestedOutput = {
+    ...(route.size !== undefined && { size: route.size }),
+    ...thinking,
+  };
   for (const options of Object.values(route.providerOptions ?? {}))
     for (const key of ["quality", "background", "outputFormat"] as const) {
       const value = options?.[key];
@@ -158,7 +182,7 @@ export function compareOutput(
     if (share < TIER_AREA.min || share > TIER_AREA.max)
       differ("imageSize", requested.imageSize, returned.size, "image");
   }
-  for (const key of ["quality", "background", "outputFormat"] as const) {
+  for (const key of ["quality", "background", "outputFormat", "thinkingLevel"] as const) {
     const asked = requested[key];
     const got = reported?.[key];
     if (asked !== undefined && got !== undefined && format(asked) !== format(got))

@@ -13,9 +13,11 @@ import { Caller } from "../../src/calls.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { imageForecastUsd } from "../../src/image-model.ts";
+import { OutputSettingsError } from "../../src/image-output.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
-import { RouteUnavailableError, resolveRoute } from "../../src/routes.ts";
+import { defaultRoutes, RouteUnavailableError, resolveRoute } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 
 const providers = [{ id: "gw", adapter: gatewayAdapter }];
@@ -160,39 +162,45 @@ test("more references than the model takes is refused before the provider is cal
   assert.equal(provider.calls.length, 0);
 });
 
-test("the gateway sends a Gemini image call in the form its model takes and returns its image", async () => {
-  const seen: { url?: string; body?: Record<string, unknown> } = {};
+/**
+ * A stub gateway on loopback: each language-model call is answered with `answer()`'s image and
+ * fields, its URL and body kept in `seen`; `use` gets the base URL.
+ */
+async function stubGateway(
+  answer: () => { bytes: Uint8Array } & Record<string, unknown>,
+  use: (baseURL: string, seen: { url?: string; body: Record<string, unknown> }[]) => Promise<void>,
+): Promise<void> {
+  const seen: { url?: string; body: Record<string, unknown> }[] = [];
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
-      seen.url = req.url;
-      seen.body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      seen.push({ url: req.url, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
+      const { bytes, ...rest } = answer();
+      const data = { type: "data", data: Buffer.from(bytes).toString("base64") };
+      const content = [{ type: "file", mediaType: "image/png", data }];
+      const finishReason = { unified: "stop", raw: "stop" };
       res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          content: [
-            {
-              type: "file",
-              mediaType: "image/png",
-              data: { type: "data", data: Buffer.from(PNG.bytes).toString("base64") },
-            },
-          ],
-          finishReason: { unified: "stop", raw: "stop" },
-          usage: { inputTokens: { total: 3943 }, outputTokens: { total: 5443, reasoning: 3763 } },
-          providerMetadata: { gateway: { cost: "0.0504", generationId: "gen_img1" } },
-          warnings: [],
-        }),
-      );
+      res.end(JSON.stringify({ content, finishReason, warnings: [], ...rest }));
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as AddressInfo;
   try {
-    const gateway = new VercelGateway({
-      apiKey: "test-key",
-      baseURL: `http://127.0.0.1:${port}/v4/ai`,
-    });
+    await use(`http://127.0.0.1:${port}/v4/ai`, seen);
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+}
+
+test("the gateway sends a Gemini image call in the form its model takes and returns its image", async () => {
+  const answer = () => ({
+    bytes: PNG.bytes,
+    usage: { inputTokens: { total: 3943 }, outputTokens: { total: 5443, reasoning: 3763 } },
+    providerMetadata: { gateway: { cost: "0.0504", generationId: "gen_img1" } },
+  });
+  await stubGateway(answer, async (baseURL, seen) => {
+    const gateway = new VercelGateway({ apiKey: "test-key", baseURL });
     const languageImage = { aspectRatio: "3:2", imageSize: "2K", maxOutputTokens: 4096 };
     const result = await gateway.generateImage({
       model: NB3,
@@ -200,10 +208,10 @@ test("the gateway sends a Gemini image call in the form its model takes and retu
       references: [],
       languageImage,
     });
-    assert.ok(seen.url?.endsWith("/language-model"));
-    assert.equal(seen.body!["maxOutputTokens"], 4096);
+    assert.ok(seen[0]?.url?.endsWith("/language-model"));
+    assert.equal(seen[0]!.body["maxOutputTokens"], 4096);
     assert.deepEqual(
-      (seen.body!["providerOptions"] as never as { google: { responseFormat: unknown } }).google
+      (seen[0]!.body["providerOptions"] as { google: { responseFormat: unknown } }).google
         .responseFormat,
       [{ type: "image", mimeType: "image/png", aspectRatio: "3:2", imageSize: "2K" }],
     );
@@ -213,49 +221,23 @@ test("the gateway sends a Gemini image call in the form its model takes and retu
     assert.deepEqual(result.tokens, { input: 3943, output: 5443, reasoning: 3763 });
     // Gemini 3 Pro Image (and Nano Banana 2.1) take `imageConfig`; `responseFormat` is ignored.
     await gateway.generateImage({ model: PRO, prompt: "a gem", references: [], languageImage });
-    assert.deepEqual(seen.body!["providerOptions"], {
+    assert.deepEqual(seen[1]!.body["providerOptions"], {
       google: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio: "3:2", imageSize: "2K" },
       },
     });
-  } finally {
-    await new Promise((done) => server.close(done));
-  }
+  });
 });
 
 test("the gateway sends a labelled Gemini image request's parts in order, each image after its label", async () => {
-  let body: { prompt: { role: string; content: Record<string, unknown>[] }[] } | undefined;
-  const server = createServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
-    req.on("end", () => {
-      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          content: [
-            {
-              type: "file",
-              mediaType: "image/png",
-              data: { type: "data", data: Buffer.from(PNG.bytes).toString("base64") },
-            },
-          ],
-          finishReason: { unified: "stop", raw: "stop" },
-          usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
-          providerMetadata: { gateway: { cost: "0.01", generationId: "gen_parts" } },
-          warnings: [],
-        }),
-      );
-    });
+  const answer = () => ({
+    bytes: PNG.bytes,
+    usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+    providerMetadata: { gateway: { cost: "0.01", generationId: "gen_parts" } },
   });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const { port } = server.address() as AddressInfo;
-  try {
-    const gateway = new VercelGateway({
-      apiKey: "test-key",
-      baseURL: `http://127.0.0.1:${port}/v4/ai`,
-    });
+  await stubGateway(answer, async (baseURL, seen) => {
+    const gateway = new VercelGateway({ apiKey: "test-key", baseURL });
     const image = (n: number) => ({ mediaType: "image/png", bytes: new Uint8Array([137, 80, n]) });
     const order = ["look", "style label", 0, "subject label", 1, "a gem"];
     await gateway.generateImage({
@@ -266,14 +248,53 @@ test("the gateway sends a labelled Gemini image request's parts in order, each i
       parts: order.map((p) => (typeof p === "number" ? { reference: p } : { text: p })),
     });
     // One user message: each text as sent, each file by its third byte (which reference).
-    assert.equal(body!.prompt.length, 1);
-    const shape = body!.prompt[0]!.content.map((p) =>
+    const body = seen[0]!.body as { prompt: { content: Record<string, unknown>[] }[] };
+    assert.equal(body.prompt.length, 1);
+    const shape = body.prompt[0]!.content.map((p) =>
       p["type"] === "text"
         ? p["text"]
         : Buffer.from((p["data"] as { data: string }).data, "base64")[2],
     );
     assert.deepEqual(shape, ["look", "style label", 1, "subject label", 2, "a gem"]);
-  } finally {
-    await new Promise((done) => server.close(done));
-  }
+  });
+});
+
+test("through the gateway, a reported thinking level other than the one asked fails output-settings on lookdev and turnaround (#1020)", async () => {
+  let level = "high";
+  const answer = () => ({
+    bytes: encodePng(createRaster(1024, 1024)),
+    usage: { inputTokens: { total: 9 }, outputTokens: { total: 1309, reasoning: 189 } },
+    providerMetadata: {
+      gateway: { cost: "0.04", generationId: "gen_think" },
+      google: { images: [{ thinkingLevel: level }] },
+    },
+  });
+  await stubGateway(answer, async (baseURL) => {
+    // Unpaid, so the call needs no declared limit: the output check is what is exercised.
+    const billing = { adapter: "vercel-ai-gateway", providerId: "vercel-ai-gateway" };
+    const provider = new VercelGateway({
+      apiKey: "test-key",
+      baseURL,
+      billing: { ...billing, paid: false, settle: "reported", reconcile: "lookup" },
+    });
+    const routes: Routes = {
+      ...defaultRoutes,
+      lookdev: { ...defaultRoutes["lookdev"]!, provider: "gw" },
+      turnaround: { ...defaultRoutes["turnaround"]!, provider: "gw" },
+    };
+    for (const op of ["lookdev", "turnaround"]) {
+      const caller = new Caller({ provider, providerName: "gw", budget: new Budget(10), routes });
+      level = "high";
+      const refused = await caller.image(op, "a fern", []).catch((error: unknown) => error);
+      assert.ok(refused instanceof OutputSettingsError, `${op}: ${String(refused)}`);
+      assert.deepEqual(
+        refused.mismatches.map((m) => [m.setting, m.asked, m.returned, m.source]),
+        [["thinkingLevel", "low", "high", "reported"]],
+        op,
+      );
+      level = "low";
+      await caller.image(op, "a fern", []);
+      assert.equal(caller.records.at(-1)?.output?.reported?.thinkingLevel, "low", op);
+    }
+  });
 });

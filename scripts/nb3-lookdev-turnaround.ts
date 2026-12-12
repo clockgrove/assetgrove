@@ -6,6 +6,12 @@
  *
  *   node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all]
  *   node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> provenance <made-at> <its source>
+ *   node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> live
+ *
+ * `live` (#1020) makes one candidate on the operation's default route, Nano Banana 3 at low
+ * thinking, with no route settings, and scores it by the same checks; a candidate that fails is
+ * kept and the next subject tried, at most three. Each call's cost, thinking level and thinking
+ * tokens are kept in `bench/default-nb3-low/<op>/`.
  *
  * - `lookdev`: code-drawn creatures. Each subject has a reference view with its identity markings
  *   and a flat render of the same creature (other proportions, one flat colour, no markings). The
@@ -49,7 +55,9 @@ import {
   parseMarkingsReply,
 } from "../src/model3d/lookdev/markings.ts";
 import { applyStability } from "../src/qa/stability.ts";
+import { thinkingLevelOf } from "../src/image-output.ts";
 import {
+  defaultRoutes,
   LOOKDEV_MARKING_OPERATION,
   LOOKDEV_MARKINGS_OPERATION,
   LOOKDEV_OPERATION,
@@ -99,20 +107,40 @@ interface Arm {
   routes: Routes;
 }
 
+/**
+ * `live` (#1020): one subject per operation on the product's default route with no route settings,
+ * written to `bench/default-nb3-low/<op>/`.
+ */
+const LIVE = process.argv[3] === "live";
+const LIVE_OUT = join(ROOT, "bench/default-nb3-low");
+/** Subjects tried in turn until one passes its checks. */
+const LIVE_ATTEMPTS = 3;
+
 function arms(op: Op): Arm[] {
   const operation = OPERATIONS[op];
+  if (LIVE)
+    return [
+      {
+        id: "live",
+        model: NB3,
+        settings: "the default route with no route settings: 1:1 at 1K, thinkingLevel low",
+        routes: benchRoutes(undefined, [operation]),
+      },
+    ];
   return [
     {
+      // gpt-image-2 by name: the default before #1020, which #1015 measured as `default`.
       id: "default",
       model: "openai/gpt-image-2",
       settings: "the default route: quality high, 1024x1024, opaque, png",
-      routes: benchRoutes(undefined, [operation]),
+      routes: benchRoutes("openai/gpt-image-2", [operation]),
     },
     {
       id: "nb3",
       model: NB3,
       settings: "as a settings route would move it: 1:1 at 1K, thinking level unset",
-      routes: benchRoutes(NB3, [operation]),
+      // Unset: since #1020 the default pair's options ask low thinking.
+      routes: benchRoutes(NB3, [operation], { providerOptions: undefined }),
     },
     {
       id: "nb3-low",
@@ -155,7 +183,7 @@ interface BenchResults {
   notes: string[];
 }
 
-const dirOf = (op: Op) => join(OUT, op);
+const dirOf = (op: Op) => join(LIVE ? LIVE_OUT : OUT, op);
 
 async function load(op: Op): Promise<BenchResults> {
   const path = join(dirOf(op), "results.json");
@@ -173,7 +201,9 @@ async function load(op: Op): Promise<BenchResults> {
       source: "#987's pooled margin (one candidate a subject and arm)",
     },
     arms: Object.fromEntries(arms(op).map((a) => [a.id, { model: a.model, settings: a.settings }])),
-    subjects: (op === "lookdev" ? CREATURES : TURNAROUND_SUBJECTS).map((s) => s.id),
+    subjects: (op === "lookdev" ? CREATURES : TURNAROUND_SUBJECTS)
+      .map((s) => s.id)
+      .slice(0, LIVE ? LIVE_ATTEMPTS : undefined),
     candidates: [],
     graded: [],
     notes: [],
@@ -629,10 +659,10 @@ async function requestOf(
   };
 }
 
-async function generate(op: Op, results: BenchResults): Promise<void> {
+async function generate(op: Op, results: BenchResults, only?: string): Promise<void> {
   const bench = openBench();
   const operation = OPERATIONS[op];
-  for (const subject of results.subjects)
+  for (const subject of only === undefined ? results.subjects : [only])
     for (const arm of arms(op)) {
       if (results.candidates.some((c) => c.subject === subject && c.arm === arm.id)) continue;
       const caller = bench.caller(arm.routes, `${op} ${subject} ${arm.id}`);
@@ -1027,16 +1057,49 @@ async function report(op: Op, results: BenchResults): Promise<string> {
   return text;
 }
 
+/**
+ * #1020's live proof: the operation's default route (Nano Banana 3, low thinking, checked before any
+ * spend), one subject at a time, each checked before the next is made, until one passes.
+ */
+async function live(op: Op, results: BenchResults): Promise<string> {
+  const route = defaultRoutes[OPERATIONS[op]];
+  if (route?.model !== NB3 || thinkingLevelOf(route) !== "low")
+    throw new Error(`the ${op} default is not ${NB3} at low thinking`);
+  for (const subject of results.subjects) {
+    if (results.candidates.some((c) => c.passed)) break;
+    await generate(op, results, subject);
+    await check(op, results);
+  }
+  const lines = [
+    `## ${results.title}, on the default route`,
+    "",
+    "| Subject | Passed | Image cost | Check spend | Thinking level | Thinking tokens | Time |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    ...results.candidates.map(
+      (c) =>
+        `| ${c.subject} | ${c.passed ? "yes" : "no"} | $${c.call.costUsd.toFixed(6)} | $${(c.checkUsd ?? 0).toFixed(6)} | ${c.call.output?.requested.thinkingLevel ?? "none"} | ${c.call.tokens?.reasoning ?? "not reported"} | ${(c.call.ms / 1000).toFixed(1)} s |`,
+    ),
+  ];
+  const text = lines.join("\n");
+  await writeFile(join(dirOf(op), "table.md"), `${text}\n`);
+  return text;
+}
+
 async function main(): Promise<void> {
   const [opArg, step = "all"] = process.argv.slice(2);
   if (opArg !== "lookdev" && opArg !== "turnaround") {
     console.error(
-      "usage: node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all|provenance <made-at> <its source>]",
+      "usage: node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all|live|provenance <made-at> <its source>]",
     );
     process.exit(2);
   }
   const op = opArg as Op;
   const results = await load(op);
+  if (step === "live") {
+    console.log(await live(op, results));
+    console.log(`bench ledger spend so far: ${usd(openBench().spentUsd())}`);
+    return;
+  }
   if (step === "generate" || step === "all") await generate(op, results);
   if (step === "check" || step === "all") await check(op, results);
   if (step === "graded" || step === "all") await graded(op, results);

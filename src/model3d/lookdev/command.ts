@@ -20,6 +20,7 @@ import type { Raster } from "../../image/raster.ts";
 import { grantOf } from "../../license.ts";
 import { writeRun } from "../../loop.ts";
 import type { RunRecord, StagedCandidate } from "../../loop.ts";
+import { thinkingLevelOf } from "../../image-output.ts";
 import {
   DIGITAL_SOURCE_TYPES,
   embedDigitalSourceType,
@@ -198,7 +199,12 @@ export interface LookdevOptions {
 
 export interface LookdevPlan {
   capUsd: number;
-  calls: Array<{ operation: string; model: string; estimatedCostUsd: number }>;
+  calls: Array<{
+    operation: string;
+    model: string;
+    estimatedCostUsd: number;
+    thinkingLevel?: string;
+  }>;
   estimateUsd: number;
   withinCap: boolean;
   seasons: string[];
@@ -222,18 +228,26 @@ export function planLookdev(
   const add = (operation: string) => {
     const route = routes[operation];
     if (!route) throw new InputError(`no model route for operation "${operation}"`);
-    calls.push({ operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd });
+    const thinkingLevel = thinkingLevelOf(route);
+    calls.push({
+      operation,
+      model: route.model,
+      estimatedCostUsd: route.estimatedCostUsd,
+      ...(thinkingLevel !== undefined && { thinkingLevel }),
+    });
   };
   // Which view each undeclared reference shows: judged before the first restyle.
   calls.push(...viewCalls);
   // Each restyle sends its flat render and at most three references: forecast at that (#915).
   const restyle = routes[LOOKDEV_OPERATION];
   if (!restyle) throw new InputError(`no model route for operation "${LOOKDEV_OPERATION}"`);
+  const restyleThinking = thinkingLevelOf(restyle);
   for (let i = 0; i < LOOKDEV_VIEWS.length + LOOKDEV_DETAIL_VIEWS.length; i++) {
     calls.push({
       operation: LOOKDEV_OPERATION,
       model: restyle.model,
       estimatedCostUsd: imageCallEstimateUsd(restyle, 1 + LOOKDEV_REFERENCES),
+      ...(restyleThinking !== undefined && { thinkingLevel: restyleThinking }),
     });
   }
   add(LOOKDEV_LOCATE_OPERATION);

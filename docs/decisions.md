@@ -1195,7 +1195,7 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 
 - **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 with either anchor count); #987 re-judges it with a margin.
 - **#822 not re-measured.** Test 4 always had anchors; the with/without run (`scripts/style-references-bench.ts`) is due.
-- **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#image-routes-before-991)).
+- **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#former-image-routes)).
 - **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
 - **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.
 - **Live.** One call per operation through caps and ledger (`scripts/default-nb3-live.ts`) passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
@@ -1253,3 +1253,21 @@ Under the margin, 71 of 72 pairs tie; gpt-image-2 wins one `turnaround` pair aga
 - **Thinking level: `low` on both.** It passes at least as often as unset (12 against 11, then a tie) and costs less. `still`, `sheet` and `edit` were not measured at `low`.
 
 The `lookdev` measure is a stand-in: code-drawn creatures, one restyle each, and an advisory check.
+
+## Nano Banana 3 at low thinking is the default for lookdev and turnaround (#1020, 2026-12-12)
+
+Maintainer's decision: `lookdev` and `turnaround` move to `google/gemini-nano-banana-3` at 1024x1024 with `thinkingLevel: "low"`, by #864's rule applied to #1015's measure ([README](../bench/nb3-lookdev-turnaround/README.md)). Each cell gives passes, cost per pass and mean time per call:
+
+| Operation    | gpt-image-2         | Nano Banana 3       | Nano Banana 3, low  |
+| ------------ | ------------------- | ------------------- | ------------------- |
+| `lookdev`    | 11/12, $0.250, 83 s | 11/12, $0.064, 16 s | 12/12, $0.043, 10 s |
+| `turnaround` | 11/12, $0.250, 90 s | 11/12, $0.059, 16 s | 11/12, $0.047, 11 s |
+
+Under #987's margin, 71 of 72 pairs tie.
+
+- **Caveats.** The turnaround subjects were drawings, not photos. Lookdev used 2D stand-ins, not 3D renders.
+- **Only these two.** `still`, `sheet` and `edit` keep no thinking level: #1015 measured `low` only here.
+- **Reservation.** #1000's rule: send 4,096, reserve 8,192 thinking tokens. A restyle is forecast at its 4 images ($0.114048), a turnaround sheet at 14 ($0.130848), and each call reserves at its own.
+- **Recorded.** Each call records the level it asked and the provider's thinking tokens. `output-settings` fails a reported other level; the gateway reports none today.
+- **Old routes.** gpt-image-2 stays selectable ([settings](settings.md#former-image-routes)).
+- **Live.** One call per operation passed its checks first time ([results](../bench/default-nb3-low/README.md)): `lookdev` $0.042914 of $0.102099 reserved, `turnaround` $0.041974 of $0.101175.

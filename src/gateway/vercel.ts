@@ -301,11 +301,14 @@ export class VercelGateway implements GenerationProvider {
       output: result.usage.outputTokens,
       reasoning: result.usage.outputTokenDetails?.reasoningTokens,
     }).filter((e): e is [string, number] => typeof e[1] === "number");
+    // The settings the provider reports it used (#915), its thinking level among them (#1020).
+    const reported = reportedImageSettings(result.providerMetadata);
     return {
       images: images.map((f) => ({ mediaType: f.mediaType, bytes: f.uint8Array })),
       ...requestId(gw["generationId"], result.response.id),
       ...(cost !== undefined && { costUsd: cost }),
       ...(counts.length > 0 && { tokens: Object.fromEntries(counts) }),
+      ...(reported !== undefined && { reported }),
     };
   }
 
