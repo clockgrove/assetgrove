@@ -15,7 +15,7 @@ import { FULL_FRAME_LINE } from "../../src/request.ts";
 import { createPlan } from "../../src/planning.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
-import { imageGenerators } from "../../src/generators/image.ts";
+import { ALPHA_PATH_CHECK, imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
@@ -91,15 +91,25 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
       routes === undefined ? {} : { routes },
     );
     const c = run.candidates[0]!;
+    // #1013's records are Nano Banana 3's one addition, as it draws transparency and is asked for
+    // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
+    // cut-out beside `cutout`. gpt-image-2, which cannot, records, asks and calls exactly as before.
+    const native = routes === nb3;
+    const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
+    assert.equal(alphaPath, native ? "matting" : undefined);
+    assert.equal(nativeAlphaAsked, native ? true : undefined);
+    const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK && r.check !== "holes");
+    assert.equal(reasons.length, c.reasons.length - (native ? 2 : 0));
     // Every call's operation and prompt: the image request, the cut-out decision and the vision verdict.
-    const sent = provider.calls.map((call) => {
+    const sent = provider.calls.flatMap((call) => {
       const request = call.request as { operation?: string; prompt?: string };
-      return [request.operation, request.prompt];
+      return request.operation === "holes" ? [] : [[request.operation, request.prompt]];
     });
+    assert.equal(sent.length, provider.calls.length - (native ? 1 : 0));
     return [
       c.sha256,
-      hash(JSON.stringify(c.reasons)),
-      hash(JSON.stringify(c.provenance.parameters)),
+      hash(JSON.stringify(reasons)),
+      hash(JSON.stringify(parameters)),
       hash(JSON.stringify(sent)),
     ];
   };

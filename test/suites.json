@@ -308,6 +308,7 @@
   { "file": "test/release/spend-regions.test.ts", "suite": "release" },
   { "file": "test/release/stability-adapter.test.ts", "suite": "release" },
   { "file": "test/release/stage-cutout.test.ts", "suite": "release" },
+  { "file": "test/release/native-alpha.test.ts", "suite": "release" },
   { "file": "test/release/composition.test.ts", "suite": "release" },
   { "file": "test/release/local-use.test.ts", "suite": "release" },
   { "file": "test/release/local-use-stills.test.ts", "suite": "release" },

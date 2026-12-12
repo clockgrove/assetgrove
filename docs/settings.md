@@ -187,11 +187,11 @@ Two or more configured providers with a default for one operation, and neither f
 - `providerOptions`: by provider name, each a plain object the adapter receives with every call, such as `{"tripo": {"pbr": false}}`.
 - `trainingOptOut`: `{ optedOut, since }`, recorded on each call ([Audio routes](#audio-routes)).
 - `modelDeclarations`: documented `source` and `trainingData` claims ([models.md](models.md#documented-model-declarations)).
-- `size`, `supportsSeed`, `forward`, `library`, `rigTypes`, `styleReferences`: [Route options](#route-options).
+- The [Route options](#route-options).
 
 **Grants belong to the (provider, model) pair.** An override that names its provider's default model keeps the default's grant, terms, estimate, provider options and route options. Each field it sets replaces the default's whole. New `providerTerms` without `providerTermsAsOf` drop the default's date. An override that changes the provider or the model takes nothing from the default and must set `estimatedCostUsd`, unless its provider is `free` or scripted. The exception is a model the adapter lists among its model routes, such as `stable-audio-3.0`: it takes that model route as its default.
 
-A route's provider options and route options enter the call's journal key and the request digest only where they differ from the default. So a changed option makes a new call and a new spend confirmation. Changing one after `plan` makes `apply` exit 2 `plan_changed`.
+Provider and route options that differ from the default enter the call's journal key and request digest: a changed option makes a new call and spend confirmation; after `plan`, `apply` exits 2 `plan_changed`.
 
 Every call records its route as `<providerId>:<operation>:<model>`. `init` lists each operation's provider, host, upstream vendor, terms and `retention` (`local` for loopback or scripted), from `routeDataFlows` in `src/dataflows.ts`. Recorded terms are not a licence.
 
@@ -207,6 +207,7 @@ A local-only setup is in [models.md](models.md#local-only-recipe).
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
+- `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions.md#stage-keeps-nano-banana-3s-own-transparency-1013-2026-12-12)). Core default: `true` on Nano Banana 3.
 
 ### Former image routes
 

@@ -1271,3 +1271,18 @@ Under #987's margin, 71 of 72 pairs tie.
 - **Recorded.** Each call records the level it asked and the provider's thinking tokens. `output-settings` fails a reported other level; the gateway reports none today.
 - **Old routes.** gpt-image-2 stays selectable ([settings](settings.md#former-image-routes)).
 - **Live.** One call per operation passed its checks first time ([results](../bench/default-nb3-low/README.md)): `lookdev` $0.042914 of $0.102099 reserved, `turnaround` $0.041974 of $0.101175.
+
+## Stage keeps Nano Banana 3's own transparency (#1013, 2026-12-12)
+
+**Probe.** Through the gateway, Nano Banana 3's `responseFormat` image entry takes `background: "transparent"`: both calls returned RGBA PNGs, 65% and 73% clear ([results](../bench/nb3-transparency/results.json), $0.36). `TRANSPARENT` gets HTTP 400. No direct Google adapter is needed.
+
+**Sample.** #914's 20 test 1 subjects, twice per arm, through stage's pixel matte, judged by `cutout` and `holes` ([results](../bench/native-alpha/README.md)):
+
+| Arm          | `cutout` fails | `holes` fails | Passes | Cost per pass |
+| ------------ | -------------- | ------------- | ------ | ------------- |
+| Native alpha | 0/40           | 2/40          | 38/40  | $0.044346     |
+| Matting      | 1/40           | 4/40          | 36/40  | $0.049082     |
+
+A first run, its `holes` before-view misaligned, found 0/40 and 3/40.
+
+**Decision.** Native alpha fails less, so it is the default: `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency, keep the returned alpha and matte only an opaque answer. Each candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that can't draw transparency (`openai/gpt-image-2`), or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded as before. Full-frame stills stay opaque.

@@ -45,6 +45,10 @@ export interface Processed {
    * already cut out (its own alpha was kept). Recorded in the candidate's provenance.
    */
   backgrounds: Array<string | null>;
+  /** Per frame, the matte (or the frame's own alpha, kept) at the frame's resolution, before the fit. */
+  matted: Raster[];
+  /** Per frame, the frame the matte read, the `holes` check's "before" view of `matted` (#1013). */
+  unmatted: Raster[];
 }
 
 function distance(a: readonly number[], b: readonly number[]): number {
@@ -283,6 +287,8 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
       .filter((p) => used.has(p.idx))
       .map((p) => p.hex),
     backgrounds: matted.map((m) => (m.background ? toHex(m.background) : null)),
+    matted: keyed,
+    unmatted: frames,
   };
 }
 
@@ -338,6 +344,11 @@ export function styleFrames(
       backgrounds: Array<string | null>;
       /** Each frame as the matte left it, at the model's resolution, before scaling and the style. */
       matted: Raster[];
+      /**
+       * Each frame as the matte read it (after `regrid`, at the matte's resolution): the `holes`
+       * check's "before" view of `matted` (#1013).
+       */
+      unmatted: Raster[];
     }
   | undefined {
   const { frame, anchor, style, backgroundTolerance, pixel } = options;
@@ -476,6 +487,7 @@ export function styleFrames(
     }),
     backgrounds,
     matted: cleaned,
+    unmatted: sources,
   };
 }
 

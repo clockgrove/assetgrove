@@ -214,6 +214,13 @@ export interface Route {
    * shape; set by `resolveRoute`.
    */
   inputShaped?: boolean;
+  /**
+   * Whether stage's cut-out stills ask the route's model for a transparent background and keep
+   * the alpha it returns (#1013). Only a model that draws one (`ImageModel.transparentBackground`)
+   * is asked (`nativeAlphaRoute`); any other route asks as it did, and stage removes the
+   * background itself.
+   */
+  nativeAlpha?: boolean;
 }
 
 /**
@@ -308,6 +315,11 @@ export const routeOptionsFieldsSchema = z.strictObject({
     .optional(),
   /** 3D rig routes: the provider's rig type for each gait. */
   rigTypes: z.record(z.string().min(1), z.string().min(1)).optional(),
+  /**
+   * Image routes whose model draws a transparent background (#1013): stage's cut-out stills ask
+   * for one and keep its alpha, removing the background only from an opaque result.
+   */
+  nativeAlpha: z.boolean().optional(),
 });
 
 /** The route fields a settings route or role may set (`routeOptionsFieldsSchema`). */
@@ -318,6 +330,7 @@ export const ROUTE_FIELDS = [
   "forward",
   "library",
   "rigTypes",
+  "nativeAlpha",
 ] as const;
 
 /** The settable route fields of a route. */
@@ -425,7 +438,10 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   // Ratio and tier are always sent (`languageImageSettings`); PNG is asked on the Interactions API.
   unstatedOutput: {
     quality: "the model takes no quality option: its size tier is its only setting of detail",
-    background: "the model takes no background option and makes opaque images",
+    background:
+      imageModel.transparentBackground === true
+        ? "asked only by stage's cut-out stills on a route with `nativeAlpha` (#1013), which keep the model's own alpha; any other call leaves it unset and the model makes opaque images"
+        : "the model takes no background option and makes opaque images",
     ...(!INTERACTIONS_IMAGE_MODELS.has(model) && {
       outputFormat:
         "Google's imageConfig, which this model reads, takes no output format; it returns PNG",
@@ -435,6 +451,9 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   providerTerms: googleTerms,
   providerTermsAsOf: googleTermsAsOf,
 });
+
+/** A route whose stage cut-out stills ask its model for a transparent background (#1013). */
+const withNativeAlpha = (route: Route): Route => ({ ...route, nativeAlpha: true });
 
 /** Gemini 3-era image models take these ratios; the Flash-class ones also 1:4 to 8:1 (#862). */
 const GEMINI_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
@@ -450,24 +469,29 @@ const GEMINI_NO_SEED = "the model takes no seed and rejects one with HTTP 400";
  * at 1K with 14 references; a route's own size moves it to that size's tier (`resolveRoute`).
  */
 const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
-  "google/gemini-nano-banana-3": geminiImageRoute("google/gemini-nano-banana-3", {
-    noSeed: GEMINI_NO_SEED,
-    aspectRatios: GEMINI_WIDE_RATIOS,
-    sizeTiers: [
-      { tier: "512", edgePx: 512, usd: 0.0336 },
-      { tier: "1K", edgePx: 1024, usd: 0.0336 },
-      { tier: "2K", edgePx: 2048, usd: 0.0504 },
-      { tier: "4K", edgePx: 4096, usd: 0.1134 },
-    ],
-    maxReferences: 14,
-    inputUsdPerMillion: 1.5,
-    outputUsdPerMillion: 7.5,
-    imageInputTokens: 1120,
-    // Held in #1000's probe (`bench/nb3-limits/`), but #869 saw thinking pass it (6,358 tokens).
-    // 8,192 covers every call measured so far at its own tier and reference count (#1000).
-    maxOutputTokens: 4096,
-    forecastOutputTokens: 8192,
-  }),
+  // Native alpha is the default: it failed stage's cut-out less than matting (#1013,
+  // `bench/native-alpha/`).
+  "google/gemini-nano-banana-3": withNativeAlpha(
+    geminiImageRoute("google/gemini-nano-banana-3", {
+      noSeed: GEMINI_NO_SEED,
+      aspectRatios: GEMINI_WIDE_RATIOS,
+      sizeTiers: [
+        { tier: "512", edgePx: 512, usd: 0.0336 },
+        { tier: "1K", edgePx: 1024, usd: 0.0336 },
+        { tier: "2K", edgePx: 2048, usd: 0.0504 },
+        { tier: "4K", edgePx: 4096, usd: 0.1134 },
+      ],
+      maxReferences: 14,
+      inputUsdPerMillion: 1.5,
+      outputUsdPerMillion: 7.5,
+      imageInputTokens: 1120,
+      // Held in #1000's probe (`bench/nb3-limits/`), but #869 saw thinking pass it (6,358 tokens).
+      // 8,192 covers every call measured so far at its own tier and reference count (#1000).
+      maxOutputTokens: 4096,
+      forecastOutputTokens: 8192,
+      transparentBackground: true,
+    }),
+  ),
   "google/gemini-nano-banana-2.1": geminiImageRoute("google/gemini-nano-banana-2.1", {
     noSeed: GEMINI_NO_SEED,
     aspectRatios: GEMINI_WIDE_RATIOS,

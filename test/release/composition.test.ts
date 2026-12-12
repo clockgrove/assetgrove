@@ -186,8 +186,14 @@ const pin = (request: ImageRequest) =>
 
 test("without a composition reference the still request is byte-for-byte #918's (4de99a3) on both routes", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
+  // #1013 adds one setting on Nano Banana 3: an image entry that asks a transparent background.
+  const asked = await stillRequest(nb3, plain);
+  assert.deepEqual(asked.providerOptions, {
+    google: { responseFormat: [{ type: "image", background: "transparent" }] },
+  });
+  delete asked.providerOptions;
   assert.deepEqual(
-    [pin(await stillRequest(oldRoutes, plain)), pin(await stillRequest(nb3, plain))],
+    [pin(await stillRequest(oldRoutes, plain)), pin(asked)],
     [
       "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
       "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
