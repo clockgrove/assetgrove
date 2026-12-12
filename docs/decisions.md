@@ -1182,7 +1182,7 @@ A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for 
 
 ## Nano Banana 3 is the default for still, sheet and edit (#991, 2026-12-11)
 
-Maintainer's decision, delegated by Kirk: `still`, `sheet` and `edit` move to `google/gemini-nano-banana-3` by #864's rule (switch where it passes at least as often; cost breaks a tie). #914's counts, per pass ([bench README](../bench/best-vs-best/README.md#864s-recommendation)):
+Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-banana-3` by #864's rule (pass at least as often; cost breaks a tie). #914's passes and cost per pass ([bench README](../bench/best-vs-best/README.md#864s-recommendation)):
 
 | Test (operation)   | Nano Banana 3 | Old default                          |
 | ------------------ | ------------- | ------------------------------------ |
@@ -1193,8 +1193,8 @@ Maintainer's decision, delegated by Kirk: `still`, `sheet` and `edit` move to `g
 | 5 edit (`edit`)    | 15/20, $0.055 | 0/20, no pass                        |
 | 6 text (`still`)   | 20/20, $0.059 | 20/20, $0.211                        |
 
-- **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 for it with either anchor count). #987 re-judges it with a margin.
-- **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) are gateway model routes, picked by `settings.routes` ([settings](settings.md#image-routes-before-991)).
-- **Sizes.** `still` 1024x1024 (1K), `sheet` 1536x1024 (3:2 at 2K), 4 style references each; an edit keeps its input's ratio at 1K.
-- **Forecast.** A call reserves #869's worst case, $0.56 to $0.58, so a default run forecasts about 10 times what it did. Caps and the forecast stay as they are here; #1000 bounds the reservation or raises the caps.
-- **Live.** `scripts/default-nb3-live.ts` made one call per operation on the defaults through its own caps and ledger; each passed its QA on the first attempt: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 in all ([results](../bench/default-nb3/results.json)).
+- **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 with either anchor count); #987 re-judges it with a margin.
+- **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#image-routes-before-991)).
+- **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
+- **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), about 10 times the old forecast. Caps and forecast stay; #1000 bounds the reservation or raises the caps.
+- **Live.** `scripts/default-nb3-live.ts` made one call per operation through its caps and ledger; each passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
