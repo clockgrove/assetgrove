@@ -1217,3 +1217,5 @@ Measured calls against their reservation at their own tier and references:
 | #991's `still`, `edit`, `sheet`                        | $0.050657, $0.041484, $0.093588 | ≥ $0.09504 at 1K, $0.11184 at 2K |
 
 Unknown prompt sizes count 8,192 bytes. A call settling above its reservation still holds ([settings](settings.md#billing)).
+
+**Live.** One call per operation at this reservation passed QA first time ([results](../bench/nb3-limits/live/results.json)): `still` $0.058427 of $0.102125, `edit` $0.040074 of $0.097245, `sheet` $0.099108 of $0.120465.
