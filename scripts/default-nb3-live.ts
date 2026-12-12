@@ -155,7 +155,7 @@ async function attempt(
     const before = await settlements(0);
     const argv = [...args(n), ...(DRY ? ["--dry-run"] : []), "--json"];
     const r = await cli(argv);
-    let doc: Record<string, unknown> = {};
+    let doc: Record<string, unknown>;
     try {
       doc = JSON.parse(r.stdout) as Record<string, unknown>;
     } catch {
