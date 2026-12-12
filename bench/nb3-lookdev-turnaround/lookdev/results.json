@@ -1,0 +1,5094 @@
+{
+  "operation": "lookdev",
+  "title": "lookdev: repaint a flat render in its reference's identity markings",
+  "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "step": 1,
+    "source": "#987's pooled margin (one candidate a subject and arm)"
+  },
+  "arms": {
+    "default": {
+      "model": "openai/gpt-image-2",
+      "settings": "the default route: quality high, 1024x1024, opaque, png"
+    },
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "as a settings route would move it: 1:1 at 1K, thinking level unset"
+    },
+    "nb3-low": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "as nb3, with providerOptions.google.thinkingConfig.thinkingLevel \"low\""
+    }
+  },
+  "subjects": [
+    "fox-1",
+    "fox-2",
+    "fox-3",
+    "fox-4",
+    "round-1",
+    "round-2",
+    "round-3",
+    "round-4",
+    "long-1",
+    "long-2",
+    "long-3",
+    "long-4"
+  ],
+  "candidates": [
+    {
+      "subject": "fox-1",
+      "arm": "default",
+      "file": "fox-1-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229589,
+        "ms": 84613,
+        "requestId": "gen_01M9MG6YJ42WCXSNWK7RZYKQ3C",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. no marking was judged. not measured: side (no marking was named)",
+          "value": 0
+        },
+        "markings-named": {
+          "passed": false,
+          "detail": "0 markings named, 0 judged",
+          "value": 0
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. no marking was judged. not measured: side (no marking was named)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [],
+      "overlap": 0.9367112618694279,
+      "checkUsd": 0.0033105
+    },
+    {
+      "subject": "fox-1",
+      "arm": "nb3",
+      "file": "fox-1-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0621885,
+        "ms": 16513,
+        "requestId": "gen_01M9MG9H86TD4S338FM8PDKTBK",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.92), ΔE 2.6, evidence only); dark sock on front left leg (default kept (p 0.82), ΔE 1.3, evidence only); dark sock on front right leg (default kept (p 0.85), ΔE 1.4, evidence only); dark sock on back left leg (default kept (p 0.84), ΔE 1.4, evidence only); dark sock on back right leg (default kept (p 0.80), ΔE 1.5, evidence only); dark tail band 1 (default kept (p 0.80), ΔE 3.6, evidence only); dark tail band 2 (default kept (p 0.77), ΔE 2.6, evidence only); dark tail band 3 (default kept (p 0.74), ΔE 2.2, evidence only); dark tail band 4 (default kept (p 0.79), ΔE 2.6, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "9 markings named, 9 judged",
+          "value": 9
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.92), ΔE 2.6, evidence only); dark sock on front left leg (default kept (p 0.82), ΔE 1.3, evidence only); dark sock on front right leg (default kept (p 0.85), ΔE 1.4, evidence only); dark sock on back left leg (default kept (p 0.84), ΔE 1.4, evidence only); dark sock on back right leg (default kept (p 0.80), ΔE 1.5, evidence only); dark tail band 1 (default kept (p 0.80), ΔE 3.6, evidence only); dark tail band 2 (default kept (p 0.77), ΔE 2.6, evidence only); dark tail band 3 (default kept (p 0.74), ΔE 2.2, evidence only); dark tail band 4 (default kept (p 0.79), ΔE 2.6, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9169021144332009,
+          "deltaE": 2.635608915878352,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on front left leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8176593898362919,
+          "deltaE": 1.308261117406624,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on front right leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8492629807984744,
+          "deltaE": 1.4378699084486786,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on back left leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.843649404105238,
+          "deltaE": 1.434687452164305,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on back right leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7996350370229025,
+          "deltaE": 1.547341502217433,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7967828858363244,
+          "deltaE": 3.576937065034779,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7657418421371124,
+          "deltaE": 2.599518835656109,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 3",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7396872246952447,
+          "deltaE": 2.154847630121827,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 4",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7885840508862496,
+          "deltaE": 2.5842006612850428,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9942590227683246,
+      "checkUsd": 0.004381580000000001
+    },
+    {
+      "subject": "fox-1",
+      "arm": "nb3-low",
+      "file": "fox-1-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0425985,
+        "ms": 9279,
+        "requestId": "gen_01M9MGA1QCB5473PKQ074YR2XW",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.87), ΔE 60.7, evidence only); front left dark sock (default kept (p 0.82), ΔE 1.6, evidence only); front right dark sock (default kept (p 0.75), ΔE 1.5, evidence only); back left dark sock (default kept (p 0.82), ΔE 1.5, evidence only); back right dark sock (default kept (p 0.81), ΔE 1.6, evidence only); tail dark band 1 (default kept (p 0.62), ΔE 3.1, evidence only); tail dark band 2 (default kept (p 0.77), ΔE 2.9, evidence only); tail dark band 3 (default kept (p 0.72), ΔE 3.4, evidence only). not measured: tail dark band 4 in side (not located on the reference)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "9 markings named, 8 judged",
+          "value": 9
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.87), ΔE 60.7, evidence only); front left dark sock (default kept (p 0.82), ΔE 1.6, evidence only); front right dark sock (default kept (p 0.75), ΔE 1.5, evidence only); back left dark sock (default kept (p 0.82), ΔE 1.5, evidence only); back right dark sock (default kept (p 0.81), ΔE 1.6, evidence only); tail dark band 1 (default kept (p 0.62), ΔE 3.1, evidence only); tail dark band 2 (default kept (p 0.77), ΔE 2.9, evidence only); tail dark band 3 (default kept (p 0.72), ΔE 3.4, evidence only). not measured: tail dark band 4 in side (not located on the reference)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8663227593235282,
+          "deltaE": 60.708965614889635,
+          "drifts": false
+        },
+        {
+          "marking": "front left dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8188695651495799,
+          "deltaE": 1.5905471626311778,
+          "drifts": false
+        },
+        {
+          "marking": "front right dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7529343987642402,
+          "deltaE": 1.4990380423277423,
+          "drifts": false
+        },
+        {
+          "marking": "back left dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8163148109396927,
+          "deltaE": 1.5377192362244132,
+          "drifts": false
+        },
+        {
+          "marking": "back right dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8059117956242219,
+          "deltaE": 1.6253130776820923,
+          "drifts": false
+        },
+        {
+          "marking": "tail dark band 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6214876377328998,
+          "deltaE": 3.057796273001606,
+          "drifts": false
+        },
+        {
+          "marking": "tail dark band 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7734430218790062,
+          "deltaE": 2.9457952327708683,
+          "drifts": false
+        },
+        {
+          "marking": "tail dark band 3",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7207852201898629,
+          "deltaE": 3.439333313537317,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.975338989770835,
+      "checkUsd": 0.004339559999999999
+    },
+    {
+      "subject": "fox-2",
+      "arm": "default",
+      "file": "fox-2-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229569,
+        "ms": 79972,
+        "requestId": "gen_01M9MGAB2T5W387P4KE1JYKVH0",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark eye mask (default kept (p 0.59), ΔE 8.8, evidence only); dark back stripe (default kept (p 0.83), ΔE 7.9, evidence only); pale tail tip (default kept (p 0.78), ΔE 82.4, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark eye mask (default kept (p 0.59), ΔE 8.8, evidence only); dark back stripe (default kept (p 0.83), ΔE 7.9, evidence only); pale tail tip (default kept (p 0.78), ΔE 82.4, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark eye mask",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.5939182201077802,
+          "deltaE": 8.841776056691037,
+          "drifts": false
+        },
+        {
+          "marking": "dark back stripe",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8279651643064095,
+          "deltaE": 7.914934684784735,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.780898968285558,
+          "deltaE": 82.42251392866562,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9553883726805715,
+      "checkUsd": 0.0022905000000000004
+    },
+    {
+      "subject": "fox-2",
+      "arm": "nb3",
+      "file": "fox-2-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0516375,
+        "ms": 13275,
+        "requestId": "gen_01M9MGCSDK8S9691S3VH06V5WG",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.82), ΔE 0.7, evidence only); dark stripe along the back (default kept (p 0.73), ΔE 0.9, evidence only); pale tail tip (default kept (p 0.82), ΔE 84.5, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.82), ΔE 0.7, evidence only); dark stripe along the back (default kept (p 0.73), ΔE 0.9, evidence only); pale tail tip (default kept (p 0.82), ΔE 84.5, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark mask around the eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8238389929090083,
+          "deltaE": 0.71093400676061,
+          "drifts": false
+        },
+        {
+          "marking": "dark stripe along the back",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7313699647642556,
+          "deltaE": 0.8931021148696858,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8171426076284543,
+          "deltaE": 84.46534481298217,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9955414489714802,
+      "checkUsd": 0.00230476
+    },
+    {
+      "subject": "fox-2",
+      "arm": "nb3-low",
+      "file": "fox-2-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.042435,
+        "ms": 9621,
+        "requestId": "gen_01M9MGD6PX588YD791CFCK4VCB",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark eye mask (default kept (p 0.78), ΔE 1.0, evidence only); dark back stripe (default kept (p 0.92), ΔE 0.7, evidence only); pale tail tip (default kept (p 0.92), ΔE 84.1, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark eye mask (default kept (p 0.78), ΔE 1.0, evidence only); dark back stripe (default kept (p 0.92), ΔE 0.7, evidence only); pale tail tip (default kept (p 0.92), ΔE 84.1, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark eye mask",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7801317822230804,
+          "deltaE": 0.9817247407046227,
+          "drifts": false
+        },
+        {
+          "marking": "dark back stripe",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9219209835629897,
+          "deltaE": 0.7293779280895077,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9172821404284317,
+          "deltaE": 84.13625277851047,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.909493894495109,
+      "checkUsd": 0.0022942199999999996
+    },
+    {
+      "subject": "fox-3",
+      "arm": "default",
+      "file": "fox-3-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229569,
+        "ms": 80104,
+        "requestId": "gen_01M9MGDGJCWTCZ7Y5CKFH5FDDT",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: five dark round spots (default kept (p 0.92), ΔE 1.4, evidence only); pale blaze on chest (default kept (p 0.89), ΔE 1.9, evidence only); dark ear tips (default kept (p 0.81), ΔE 41.6, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: five dark round spots (default kept (p 0.92), ΔE 1.4, evidence only); pale blaze on chest (default kept (p 0.89), ΔE 1.9, evidence only); dark ear tips (default kept (p 0.81), ΔE 41.6, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "five dark round spots",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9201308486493641,
+          "deltaE": 1.3556632098007915,
+          "drifts": false
+        },
+        {
+          "marking": "pale blaze on chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8888916347769222,
+          "deltaE": 1.891697192737349,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8144357225029132,
+          "deltaE": 41.58278455158847,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9438912089088768,
+      "checkUsd": 0.00229868
+    },
+    {
+      "subject": "fox-3",
+      "arm": "nb3",
+      "file": "fox-3-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0553725,
+        "ms": 15232,
+        "requestId": "gen_01M9MGFZ2991G8BX4FMZXVMW0Z",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on the chest (default kept (p 0.87), ΔE 0.5, evidence only); five dark round spots on the body (default kept (p 0.89), ΔE 1.9, evidence only); dark ear tips (default kept (p 0.89), ΔE 40.3, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on the chest (default kept (p 0.87), ΔE 0.5, evidence only); five dark round spots on the body (default kept (p 0.89), ΔE 1.9, evidence only); dark ear tips (default kept (p 0.89), ΔE 40.3, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale blaze on the chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8669092618014672,
+          "deltaE": 0.45586787247230104,
+          "drifts": false
+        },
+        {
+          "marking": "five dark round spots on the body",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8944772191399551,
+          "deltaE": 1.887408376409413,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8920165740255377,
+          "deltaE": 40.31713359411269,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9647119992766073,
+      "checkUsd": 0.0023048999999999995
+    },
+    {
+      "subject": "fox-3",
+      "arm": "nb3-low",
+      "file": "fox-3-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.042765,
+        "ms": 10030,
+        "requestId": "gen_01M9MGGE2S24BV5HYMG74YFX0V",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: five dark round spots (default kept (p 0.94), ΔE 1.9, evidence only); pale blaze on the chest (default kept (p 0.83), ΔE 1.2, evidence only); dark ear tips (default kept (p 0.89), ΔE 14.5, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: five dark round spots (default kept (p 0.94), ΔE 1.9, evidence only); pale blaze on the chest (default kept (p 0.83), ΔE 1.2, evidence only); dark ear tips (default kept (p 0.89), ΔE 14.5, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "five dark round spots",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9440456858437074,
+          "deltaE": 1.8913083876510293,
+          "drifts": false
+        },
+        {
+          "marking": "pale blaze on the chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.829611659849503,
+          "deltaE": 1.1503240116820588,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8884838326974904,
+          "deltaE": 14.462350352825128,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9675761281850409,
+      "checkUsd": 0.0023087999999999997
+    },
+    {
+      "subject": "fox-4",
+      "arm": "default",
+      "file": "fox-4-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229554,
+        "ms": 81965,
+        "requestId": "gen_01M9MGGR4GQ3A379JTA7YW3HWY",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.84), ΔE 48.3, evidence only); forward dark band (default kept (p 0.77), ΔE 2.1, evidence only); rear dark band (default kept (p 0.84), ΔE 1.9, evidence only); dark tail (default kept (p 0.90), ΔE 2.0, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "4 markings named, 4 judged",
+          "value": 4
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.84), ΔE 48.3, evidence only); forward dark band (default kept (p 0.77), ΔE 2.1, evidence only); rear dark band (default kept (p 0.84), ΔE 1.9, evidence only); dark tail (default kept (p 0.90), ΔE 2.0, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8435972739579075,
+          "deltaE": 48.265682838388486,
+          "drifts": false
+        },
+        {
+          "marking": "forward dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7718837245559632,
+          "deltaE": 2.1135718535665227,
+          "drifts": false
+        },
+        {
+          "marking": "rear dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8402877303391425,
+          "deltaE": 1.905227130238299,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8961547895927486,
+          "deltaE": 1.9545277445423608,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9319058813093232,
+      "checkUsd": 0.00265534
+    },
+    {
+      "subject": "fox-4",
+      "arm": "nb3",
+      "file": "fox-4-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.055263,
+        "ms": 14938,
+        "requestId": "gen_01M9MGK8S56N6X055XMZ8WNV8H",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.89), ΔE 48.9, evidence only); dark nose (default kept (p 0.90), ΔE 5.3, evidence only); anterior dark band (default kept (p 0.84), ΔE 0.3, evidence only); posterior dark band (default kept (p 0.67), ΔE 0.3, evidence only); dark tail (default kept (p 0.87), ΔE 0.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "5 markings named, 5 judged",
+          "value": 5
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.89), ΔE 48.9, evidence only); dark nose (default kept (p 0.90), ΔE 5.3, evidence only); anterior dark band (default kept (p 0.84), ΔE 0.3, evidence only); posterior dark band (default kept (p 0.67), ΔE 0.3, evidence only); dark tail (default kept (p 0.87), ΔE 0.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8947351854446377,
+          "deltaE": 48.879696664251746,
+          "drifts": false
+        },
+        {
+          "marking": "dark nose",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8960180567604926,
+          "deltaE": 5.266060785723443,
+          "drifts": false
+        },
+        {
+          "marking": "anterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8377839510485968,
+          "deltaE": 0.31686308773910715,
+          "drifts": false
+        },
+        {
+          "marking": "posterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6710222857896859,
+          "deltaE": 0.25739784699090273,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8735704618102555,
+          "deltaE": 0.7139318331780083,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9939517983626162,
+      "checkUsd": 0.011996179999999999
+    },
+    {
+      "subject": "fox-4",
+      "arm": "nb3-low",
+      "file": "fox-4-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0424455,
+        "ms": 9117,
+        "requestId": "gen_01M9MGKQA6FVMT5WWCCA1XQTP9",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.87), ΔE 49.1, evidence only); two broad dark bands (default kept (p 0.87), ΔE 2.2, evidence only); dark tail (default kept (p 0.93), ΔE 0.6, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.87), ΔE 49.1, evidence only); two broad dark bands (default kept (p 0.87), ΔE 2.2, evidence only); dark tail (default kept (p 0.93), ΔE 0.6, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8688144642599679,
+          "deltaE": 49.13982005374291,
+          "drifts": false
+        },
+        {
+          "marking": "two broad dark bands",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8700887052392919,
+          "deltaE": 2.1886211577962635,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9254845592694015,
+          "deltaE": 0.5897414434836896,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9776223935497831,
+      "checkUsd": 0.00228694
+    },
+    {
+      "subject": "round-1",
+      "arm": "default",
+      "file": "round-1-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229604,
+        "ms": 79252,
+        "requestId": "gen_01M9MGM0CXS71X2SMGK5EK9K6Z",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.88), ΔE 81.3, evidence only); dark front sock (default kept (p 0.77), ΔE 1.7, evidence only); dark back sock (default kept (p 0.75), ΔE 1.8, evidence only); dark tail band 1 (default kept (p 0.74), ΔE 1.3, evidence only); dark tail band 2 (default kept (p 0.70), ΔE 38.5, evidence only); dark tail band 3 (default kept (p 0.52), ΔE 1.6, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "6 markings named, 6 judged",
+          "value": 6
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.88), ΔE 81.3, evidence only); dark front sock (default kept (p 0.77), ΔE 1.7, evidence only); dark back sock (default kept (p 0.75), ΔE 1.8, evidence only); dark tail band 1 (default kept (p 0.74), ΔE 1.3, evidence only); dark tail band 2 (default kept (p 0.70), ΔE 38.5, evidence only); dark tail band 3 (default kept (p 0.52), ΔE 1.6, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8763032514415333,
+          "deltaE": 81.32041345318609,
+          "drifts": false
+        },
+        {
+          "marking": "dark front sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7723320444954395,
+          "deltaE": 1.6552880913422814,
+          "drifts": false
+        },
+        {
+          "marking": "dark back sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7507187313531151,
+          "deltaE": 1.8050273176663296,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7385400925356892,
+          "deltaE": 1.2512609108008401,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6987644316100007,
+          "deltaE": 38.49283233611411,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail band 3",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.518835195595115,
+          "deltaE": 1.5902625267346377,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9874932950925551,
+      "checkUsd": 0.0030583799999999994
+    },
+    {
+      "subject": "round-1",
+      "arm": "nb3",
+      "file": "round-1-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0795045,
+        "ms": 30771,
+        "requestId": "gen_01M9MGPEBG4TS5HSA7YS68YWMQ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.91), ΔE 83.8, evidence only); dark socks (default kept (p 0.81), ΔE 1.6, evidence only; default kept (p 0.83), ΔE 1.7, evidence only); tail band 1 (default kept (p 0.82), ΔE 2.0, evidence only); tail band 2 (default kept (p 0.84), ΔE 1.9, evidence only); tail band 3 (default kept (p 0.83), ΔE 0.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "6 markings named, 6 judged",
+          "value": 6
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.91), ΔE 83.8, evidence only); dark socks (default kept (p 0.81), ΔE 1.6, evidence only; default kept (p 0.83), ΔE 1.7, evidence only); tail band 1 (default kept (p 0.82), ΔE 2.0, evidence only); tail band 2 (default kept (p 0.84), ΔE 1.9, evidence only); tail band 3 (default kept (p 0.83), ΔE 0.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9058939400138551,
+          "deltaE": 83.77252005804891,
+          "drifts": false
+        },
+        {
+          "marking": "dark socks",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8111850132028613,
+          "deltaE": 1.5912756260430103,
+          "drifts": false
+        },
+        {
+          "marking": "dark socks",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8267176102900458,
+          "deltaE": 1.7272045043222173,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8190568578507751,
+          "deltaE": 2.043609853676904,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8431059834130236,
+          "deltaE": 1.9329034336934103,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 3",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8313608404394918,
+          "deltaE": 0.6645953615726276,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9865113561275032,
+      "checkUsd": 0.0033136399999999996
+    },
+    {
+      "subject": "round-1",
+      "arm": "nb3-low",
+      "file": "round-1-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0442245,
+        "ms": 11397,
+        "requestId": "gen_01M9MGQCMZQDT0R036XBX43P3E",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.80), ΔE 42.0, evidence only); dark sock on front left leg (default kept (p 0.58), ΔE 0.6, evidence only); dark sock on front right leg (default kept (p 0.60), ΔE 0.6, evidence only); dark sock on back left leg (default kept (p 0.51), ΔE 0.8, evidence only); dark sock on back right leg (default kept (p 0.52), ΔE 0.8, evidence only); first dark band on tail (default kept (p 0.80), ΔE 11.3, evidence only); second dark band on tail (default kept (p 0.73), ΔE 36.0, evidence only). not measured: third dark band on tail in side (not located on the reference)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "8 markings named, 7 judged",
+          "value": 8
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.80), ΔE 42.0, evidence only); dark sock on front left leg (default kept (p 0.58), ΔE 0.6, evidence only); dark sock on front right leg (default kept (p 0.60), ΔE 0.6, evidence only); dark sock on back left leg (default kept (p 0.51), ΔE 0.8, evidence only); dark sock on back right leg (default kept (p 0.52), ΔE 0.8, evidence only); first dark band on tail (default kept (p 0.80), ΔE 11.3, evidence only); second dark band on tail (default kept (p 0.73), ΔE 36.0, evidence only). not measured: third dark band on tail in side (not located on the reference)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.802163874865694,
+          "deltaE": 42.005699589533435,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on front left leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.5821382528940692,
+          "deltaE": 0.596114928909323,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on front right leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6017948865297066,
+          "deltaE": 0.596114928909323,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on back left leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.506827092415141,
+          "deltaE": 0.8018184153828735,
+          "drifts": false
+        },
+        {
+          "marking": "dark sock on back right leg",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.5167401475248437,
+          "deltaE": 0.8018184153828735,
+          "drifts": false
+        },
+        {
+          "marking": "first dark band on tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7950817194558669,
+          "deltaE": 11.306841330613196,
+          "drifts": false
+        },
+        {
+          "marking": "second dark band on tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7259216822287281,
+          "deltaE": 36.019561216281694,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9869935323029485,
+      "checkUsd": 0.00441704
+    },
+    {
+      "subject": "round-2",
+      "arm": "default",
+      "file": "round-2-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229584,
+        "ms": 80852,
+        "requestId": "gen_01M9MGQRH5QCM5T6CS2P3X5B0V",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.74), ΔE 4.0, evidence only); dark stripe along the back (default kept (p 0.86), ΔE 2.8, evidence only); pale tail tip (default kept (p 0.88), ΔE 1.8, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.74), ΔE 4.0, evidence only); dark stripe along the back (default kept (p 0.86), ΔE 2.8, evidence only); pale tail tip (default kept (p 0.88), ΔE 1.8, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark mask around the eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.742598768755881,
+          "deltaE": 3.950834315051422,
+          "drifts": false
+        },
+        {
+          "marking": "dark stripe along the back",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8551622160168466,
+          "deltaE": 2.78165975170993,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8839119144362825,
+          "deltaE": 1.798898667391934,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9817574637182247,
+      "checkUsd": 0.0022994200000000004
+    },
+    {
+      "subject": "round-2",
+      "arm": "nb3",
+      "file": "round-2-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0605385,
+        "ms": 16783,
+        "requestId": "gen_01M9MGT7JS6M48JVE65NSKX4QJ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.82), ΔE 2.2, evidence only); dark stripe along the back (default kept (p 0.55), ΔE 46.1, evidence only); pale tail tip (default kept (p 0.93), ΔE 2.0, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.82), ΔE 2.2, evidence only); dark stripe along the back (default kept (p 0.55), ΔE 46.1, evidence only); pale tail tip (default kept (p 0.93), ΔE 2.0, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark mask around the eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8228770289689216,
+          "deltaE": 2.2136570726415874,
+          "drifts": false
+        },
+        {
+          "marking": "dark stripe along the back",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.5499860624556355,
+          "deltaE": 46.12907282465226,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9292495287390903,
+          "deltaE": 2.035308057187721,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9902394771070379,
+      "checkUsd": 0.00231654
+    },
+    {
+      "subject": "round-2",
+      "arm": "nb3-low",
+      "file": "round-2-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0425085,
+        "ms": 9922,
+        "requestId": "gen_01M9MGTR958RWVTF16GGK5TH0S",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.61), ΔE 1.8, evidence only); dark stripe along the back (default kept (p 0.65), ΔE 45.5, evidence only); pale tail tip (default kept (p 0.90), ΔE 0.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.61), ΔE 1.8, evidence only); dark stripe along the back (default kept (p 0.65), ΔE 45.5, evidence only); pale tail tip (default kept (p 0.90), ΔE 0.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark mask around the eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6055267835028865,
+          "deltaE": 1.808623578936116,
+          "drifts": false
+        },
+        {
+          "marking": "dark stripe along the back",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6498070176712908,
+          "deltaE": 45.5268636917821,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8962126503780132,
+          "deltaE": 0.6532507670534787,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9879491062982869,
+      "checkUsd": 0.00229892
+    },
+    {
+      "subject": "round-3",
+      "arm": "default",
+      "file": "round-3-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229584,
+        "ms": 81847,
+        "requestId": "gen_01M9MGV2PQE9QVYXFZ2DC09BZH",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on the chest (default kept (p 0.81), ΔE 45.8, evidence only); five dark round spots (default kept (p 0.91), ΔE 1.4, evidence only); dark ear tips (default kept (p 0.73), ΔE 48.5, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on the chest (default kept (p 0.81), ΔE 45.8, evidence only); five dark round spots (default kept (p 0.91), ΔE 1.4, evidence only); dark ear tips (default kept (p 0.73), ΔE 48.5, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale blaze on the chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8140197966481277,
+          "deltaE": 45.82500235137244,
+          "drifts": false
+        },
+        {
+          "marking": "five dark round spots",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9058611109008713,
+          "deltaE": 1.3556575177341084,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7313744948591134,
+          "deltaE": 48.47037933582838,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9838767977041962,
+      "checkUsd": 0.00229018
+    },
+    {
+      "subject": "round-3",
+      "arm": "nb3",
+      "file": "round-3-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.055806,
+        "ms": 14962,
+        "requestId": "gen_01M9MGXJQPTAF2766GEDDK4DW6",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on chest (default kept (p 0.84), ΔE 48.9, evidence only); dark ear tip (front) (default kept (p 0.85), ΔE 4.0, evidence only); dark ear tip (back) (default kept (p 0.87), ΔE 3.2, evidence only); first spot (front, middle height) (default kept (p 0.81), ΔE 0.9, evidence only); second spot (top left) (default kept (p 0.82), ΔE 0.6, evidence only); third spot (bottom left) (default kept (p 0.73), ΔE 0.8, evidence only); fourth spot (top right) (default kept (p 0.84), ΔE 0.9, evidence only); fifth spot (bottom right) (default kept (p 0.83), ΔE 0.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "8 markings named, 8 judged",
+          "value": 8
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on chest (default kept (p 0.84), ΔE 48.9, evidence only); dark ear tip (front) (default kept (p 0.85), ΔE 4.0, evidence only); dark ear tip (back) (default kept (p 0.87), ΔE 3.2, evidence only); first spot (front, middle height) (default kept (p 0.81), ΔE 0.9, evidence only); second spot (top left) (default kept (p 0.82), ΔE 0.6, evidence only); third spot (bottom left) (default kept (p 0.73), ΔE 0.8, evidence only); fourth spot (top right) (default kept (p 0.84), ΔE 0.9, evidence only); fifth spot (bottom right) (default kept (p 0.83), ΔE 0.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale blaze on chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8400964075379947,
+          "deltaE": 48.85933820444315,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tip (front)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8471243642859291,
+          "deltaE": 4.0478126555036775,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tip (back)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8735424592404291,
+          "deltaE": 3.2407387988257645,
+          "drifts": false
+        },
+        {
+          "marking": "first spot (front, middle height)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8066644467272411,
+          "deltaE": 0.8924868136360844,
+          "drifts": false
+        },
+        {
+          "marking": "second spot (top left)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8172020522402418,
+          "deltaE": 0.5804488784497284,
+          "drifts": false
+        },
+        {
+          "marking": "third spot (bottom left)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.726139338017001,
+          "deltaE": 0.8352277419377518,
+          "drifts": false
+        },
+        {
+          "marking": "fourth spot (top right)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.840539795902029,
+          "deltaE": 0.8579528017247378,
+          "drifts": false
+        },
+        {
+          "marking": "fifth spot (bottom right)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8325675945497379,
+          "deltaE": 0.7083628941004033,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.988075765506412,
+      "checkUsd": 0.004036060000000001
+    },
+    {
+      "subject": "round-3",
+      "arm": "nb3-low",
+      "file": "round-3-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0418935,
+        "ms": 9513,
+        "requestId": "gen_01M9MGY1S7E9S6FD0MCVK03Z6K",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark ear tips (default kept (p 0.86), ΔE 4.8, evidence only); five dark round spots (default kept (p 0.94), ΔE 0.8, evidence only); pale blaze on chest (default kept (p 0.88), ΔE 48.9, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark ear tips (default kept (p 0.86), ΔE 4.8, evidence only); five dark round spots (default kept (p 0.94), ΔE 0.8, evidence only); pale blaze on chest (default kept (p 0.88), ΔE 48.9, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8600684727901204,
+          "deltaE": 4.7611296705300425,
+          "drifts": false
+        },
+        {
+          "marking": "five dark round spots",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9400825340759426,
+          "deltaE": 0.8352767027878132,
+          "drifts": false
+        },
+        {
+          "marking": "pale blaze on chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8836241813703162,
+          "deltaE": 48.859324420839634,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9845304048159135,
+      "checkUsd": 0.0022724599999999996
+    },
+    {
+      "subject": "round-4",
+      "arm": "default",
+      "file": "round-4-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229569,
+        "ms": 82841,
+        "requestId": "gen_01M9MGYBV2QTAVZHNCRNXAJPNF",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.83), ΔE 1.4, evidence only); anterior dark band (default kept (p 0.87), ΔE 1.4, evidence only); posterior dark band (default kept (p 0.80), ΔE 1.8, evidence only); dark tail (default kept (p 0.90), ΔE 1.8, evidence only); eye (default kept (p 0.95), ΔE 4.4, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "5 markings named, 5 judged",
+          "value": 5
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.83), ΔE 1.4, evidence only); anterior dark band (default kept (p 0.87), ΔE 1.4, evidence only); posterior dark band (default kept (p 0.80), ΔE 1.8, evidence only); dark tail (default kept (p 0.90), ΔE 1.8, evidence only); eye (default kept (p 0.95), ΔE 4.4, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8286637415461457,
+          "deltaE": 1.3852351567629915,
+          "drifts": false
+        },
+        {
+          "marking": "anterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8658165027611724,
+          "deltaE": 1.3601946017263575,
+          "drifts": false
+        },
+        {
+          "marking": "posterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8009560687499583,
+          "deltaE": 1.8451590681431032,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.90168423661014,
+          "deltaE": 1.789706963196086,
+          "drifts": false
+        },
+        {
+          "marking": "eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9456534017173965,
+          "deltaE": 4.425881832478519,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9851045623749857,
+      "checkUsd": 0.00935164
+    },
+    {
+      "subject": "round-4",
+      "arm": "nb3",
+      "file": "round-4-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0553815,
+        "ms": 14507,
+        "requestId": "gen_01M9MH0WEWEX380KKSJ3CF18GK",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.84), ΔE 1.4, evidence only); anterior dark band (default kept (p 0.83), ΔE 2.0, evidence only); posterior dark band (default kept (p 0.62), ΔE 56.5, evidence only); dark tail (default kept (p 0.86), ΔE 1.2, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "4 markings named, 4 judged",
+          "value": 4
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.84), ΔE 1.4, evidence only); anterior dark band (default kept (p 0.83), ΔE 2.0, evidence only); posterior dark band (default kept (p 0.62), ΔE 56.5, evidence only); dark tail (default kept (p 0.86), ΔE 1.2, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8389251146356845,
+          "deltaE": 1.3550193875794707,
+          "drifts": false
+        },
+        {
+          "marking": "anterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8259803435954749,
+          "deltaE": 2.027821172411398,
+          "drifts": false
+        },
+        {
+          "marking": "posterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6218026731047844,
+          "deltaE": 56.51678403587243,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8598942289192533,
+          "deltaE": 1.1536617364844706,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9898046714929655,
+      "checkUsd": 0.008654119999999998
+    },
+    {
+      "subject": "round-4",
+      "arm": "nb3-low",
+      "file": "round-4-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0438915,
+        "ms": 10214,
+        "requestId": "gen_01M9MH1AZKX71ZWX0HD9T5AJE7",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.87), ΔE 1.1, evidence only); anterior dark band (default kept (p 0.82), ΔE 2.7, evidence only); posterior dark band (default kept (p 0.84), ΔE 2.7, evidence only); dark tail (default kept (p 0.84), ΔE 1.8, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "4 markings named, 4 judged",
+          "value": 4
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.87), ΔE 1.1, evidence only); anterior dark band (default kept (p 0.82), ΔE 2.7, evidence only); posterior dark band (default kept (p 0.84), ΔE 2.7, evidence only); dark tail (default kept (p 0.84), ΔE 1.8, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8712291637074462,
+          "deltaE": 1.104283943485389,
+          "drifts": false
+        },
+        {
+          "marking": "anterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8247861078206287,
+          "deltaE": 2.6646991178564803,
+          "drifts": false
+        },
+        {
+          "marking": "posterior dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.844063796743513,
+          "deltaE": 2.679715790804815,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8362763984223331,
+          "deltaE": 1.7983908356371359,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9882615164115336,
+      "checkUsd": 0.0026150599999999998
+    },
+    {
+      "subject": "long-1",
+      "arm": "default",
+      "file": "long-1-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229594,
+        "ms": 84830,
+        "requestId": "gen_01M9MH1N54AHPYAY81WXRAHN6B",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.89), ΔE 1.5, evidence only); front left dark sock (default kept (p 0.75), ΔE 4.7, evidence only); front right dark sock (default kept (p 0.65), ΔE 4.6, evidence only); back left dark sock (default kept (p 0.65), ΔE 4.5, evidence only); back right dark sock (default kept (p 0.72), ΔE 4.8, evidence only); first dark tail band (default kept (p 0.76), ΔE 1.8, evidence only). not measured: second dark tail band in side (not located on the reference)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "7 markings named, 6 judged",
+          "value": 7
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.89), ΔE 1.5, evidence only); front left dark sock (default kept (p 0.75), ΔE 4.7, evidence only); front right dark sock (default kept (p 0.65), ΔE 4.6, evidence only); back left dark sock (default kept (p 0.65), ΔE 4.5, evidence only); back right dark sock (default kept (p 0.72), ΔE 4.8, evidence only); first dark tail band (default kept (p 0.76), ΔE 1.8, evidence only). not measured: second dark tail band in side (not located on the reference)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8930023573668723,
+          "deltaE": 1.5332609567419604,
+          "drifts": false
+        },
+        {
+          "marking": "front left dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.746773666202436,
+          "deltaE": 4.684375366487892,
+          "drifts": false
+        },
+        {
+          "marking": "front right dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.650543878936882,
+          "deltaE": 4.6105822227234645,
+          "drifts": false
+        },
+        {
+          "marking": "back left dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6541753216759205,
+          "deltaE": 4.490557463402487,
+          "drifts": false
+        },
+        {
+          "marking": "back right dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.718533572694839,
+          "deltaE": 4.754747816369156,
+          "drifts": false
+        },
+        {
+          "marking": "first dark tail band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7553855188455265,
+          "deltaE": 1.7961828842631793,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9485801176454896,
+      "checkUsd": 0.00456476
+    },
+    {
+      "subject": "long-1",
+      "arm": "nb3",
+      "file": "long-1-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0606915,
+        "ms": 17068,
+        "requestId": "gen_01M9MH48DHXSQQW250MXKCZT37",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.82), ΔE 1.5, evidence only); front left sock (default kept (p 0.78), ΔE 0.8, evidence only); front right sock (default kept (p 0.81), ΔE 1.0, evidence only); back left sock (default kept (p 0.79), ΔE 0.9, evidence only); back right sock (default kept (p 0.85), ΔE 1.1, evidence only); tail band 1 (default kept (p 0.84), ΔE 2.0, evidence only). not measured: tail band 2 in side (not located on the reference)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "7 markings named, 6 judged",
+          "value": 7
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.82), ΔE 1.5, evidence only); front left sock (default kept (p 0.78), ΔE 0.8, evidence only); front right sock (default kept (p 0.81), ΔE 1.0, evidence only); back left sock (default kept (p 0.79), ΔE 0.9, evidence only); back right sock (default kept (p 0.85), ΔE 1.1, evidence only); tail band 1 (default kept (p 0.84), ΔE 2.0, evidence only). not measured: tail band 2 in side (not located on the reference)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8180822231081044,
+          "deltaE": 1.5222738135998282,
+          "drifts": false
+        },
+        {
+          "marking": "front left sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7815822426052986,
+          "deltaE": 0.8311479652497765,
+          "drifts": false
+        },
+        {
+          "marking": "front right sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8131143998053879,
+          "deltaE": 0.9691560866427621,
+          "drifts": false
+        },
+        {
+          "marking": "back left sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7915441658556295,
+          "deltaE": 0.9131241004338503,
+          "drifts": false
+        },
+        {
+          "marking": "back right sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8515784885608589,
+          "deltaE": 1.1099683200021797,
+          "drifts": false
+        },
+        {
+          "marking": "tail band 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8399164390535101,
+          "deltaE": 1.9855797442572836,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9654842182433012,
+      "checkUsd": 0.0048280400000000005
+    },
+    {
+      "subject": "long-1",
+      "arm": "nb3-low",
+      "file": "long-1-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.043059,
+        "ms": 10183,
+        "requestId": "gen_01M9MH4SBQB0F4129JABNS5C0C",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.88), ΔE 0.7, evidence only); front left dark sock (default kept (p 0.78), ΔE 1.6, evidence only); front right dark sock (default kept (p 0.80), ΔE 1.4, evidence only); rear left dark sock (default kept (p 0.83), ΔE 1.4, evidence only); rear right dark sock (default kept (p 0.79), ΔE 1.7, evidence only); first dark tail band (default kept (p 0.83), ΔE 1.6, evidence only); second dark tail band (default kept (p 0.85), ΔE 3.4, evidence only); third dark tail band (default kept (p 0.80), ΔE 2.8, evidence only); fourth dark tail band (default kept (p 0.58), ΔE 2.6, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "9 markings named, 9 judged",
+          "value": 9
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale belly (default kept (p 0.88), ΔE 0.7, evidence only); front left dark sock (default kept (p 0.78), ΔE 1.6, evidence only); front right dark sock (default kept (p 0.80), ΔE 1.4, evidence only); rear left dark sock (default kept (p 0.83), ΔE 1.4, evidence only); rear right dark sock (default kept (p 0.79), ΔE 1.7, evidence only); first dark tail band (default kept (p 0.83), ΔE 1.6, evidence only); second dark tail band (default kept (p 0.85), ΔE 3.4, evidence only); third dark tail band (default kept (p 0.80), ΔE 2.8, evidence only); fourth dark tail band (default kept (p 0.58), ΔE 2.6, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale belly",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8802614890039959,
+          "deltaE": 0.6794849196399534,
+          "drifts": false
+        },
+        {
+          "marking": "front left dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7839679988304104,
+          "deltaE": 1.6184856501011242,
+          "drifts": false
+        },
+        {
+          "marking": "front right dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8028594761912073,
+          "deltaE": 1.423076936742363,
+          "drifts": false
+        },
+        {
+          "marking": "rear left dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8281267132483476,
+          "deltaE": 1.422512695204632,
+          "drifts": false
+        },
+        {
+          "marking": "rear right dark sock",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7911331244046252,
+          "deltaE": 1.6932202636076463,
+          "drifts": false
+        },
+        {
+          "marking": "first dark tail band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8336609122597531,
+          "deltaE": 1.6421083777954313,
+          "drifts": false
+        },
+        {
+          "marking": "second dark tail band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8519292304440841,
+          "deltaE": 3.4421694103702545,
+          "drifts": false
+        },
+        {
+          "marking": "third dark tail band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.804470816337516,
+          "deltaE": 2.7797949570979497,
+          "drifts": false
+        },
+        {
+          "marking": "fourth dark tail band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.5756737266147179,
+          "deltaE": 2.5874216811887645,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9800785577600967,
+      "checkUsd": 0.004367540000000001
+    },
+    {
+      "subject": "long-2",
+      "arm": "default",
+      "file": "long-2-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229574,
+        "ms": 83836,
+        "requestId": "gen_01M9MH54B7E866SM3ZB17QB1P3",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark eye mask (default kept (p 0.83), ΔE 3.3, evidence only); dark back stripe (default kept (p 0.82), ΔE 2.8, evidence only); pale tail tip (default kept (p 0.83), ΔE 82.4, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark eye mask (default kept (p 0.83), ΔE 3.3, evidence only); dark back stripe (default kept (p 0.82), ΔE 2.8, evidence only); pale tail tip (default kept (p 0.83), ΔE 82.4, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark eye mask",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8344954544784432,
+          "deltaE": 3.2840940689600235,
+          "drifts": false
+        },
+        {
+          "marking": "dark back stripe",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8160682873361104,
+          "deltaE": 2.759711642096925,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8279628797508132,
+          "deltaE": 82.44895884005332,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9839895386575063,
+      "checkUsd": 0.00229646
+    },
+    {
+      "subject": "long-2",
+      "arm": "nb3",
+      "file": "long-2-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.053733,
+        "ms": 13770,
+        "requestId": "gen_01M9MH7PGNC33JAM3Z1WRHQCYQ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.86), ΔE 1.0, evidence only); dark stripe along the back (default kept (p 0.82), ΔE 0.3, evidence only); pale tail tip (default kept (p 0.90), ΔE 84.1, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.86), ΔE 1.0, evidence only); dark stripe along the back (default kept (p 0.82), ΔE 0.3, evidence only); pale tail tip (default kept (p 0.90), ΔE 84.1, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark mask around the eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.861660839682289,
+          "deltaE": 0.984662530877328,
+          "drifts": false
+        },
+        {
+          "marking": "dark stripe along the back",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8247227692525939,
+          "deltaE": 0.27137307997268234,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9040704392005475,
+          "deltaE": 84.0904018738488,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9773139928310609,
+      "checkUsd": 0.0023072
+    },
+    {
+      "subject": "long-2",
+      "arm": "nb3-low",
+      "file": "long-2-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0433005,
+        "ms": 8991,
+        "requestId": "gen_01M9MH84878NHF2DDEJW2Z1FYX",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.86), ΔE 0.7, evidence only); dark stripe along the back (default kept (p 0.81), ΔE 0.5, evidence only); pale tail tip (default kept (p 0.93), ΔE 84.1, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: dark mask around the eye (default kept (p 0.86), ΔE 0.7, evidence only); dark stripe along the back (default kept (p 0.81), ΔE 0.5, evidence only); pale tail tip (default kept (p 0.93), ΔE 84.1, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "dark mask around the eye",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8598723242730645,
+          "deltaE": 0.736718894620576,
+          "drifts": false
+        },
+        {
+          "marking": "dark stripe along the back",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8084764423716179,
+          "deltaE": 0.4863439337050599,
+          "drifts": false
+        },
+        {
+          "marking": "pale tail tip",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.932606102375497,
+          "deltaE": 84.06258662240964,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9760444640399749,
+      "checkUsd": 0.0023307600000000003
+    },
+    {
+      "subject": "long-3",
+      "arm": "default",
+      "file": "long-3-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229574,
+        "ms": 87278,
+        "requestId": "gen_01M9MH8DZK2M162R84RRAPXJB2",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": false,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on the chest (default kept (p 0.85), ΔE 1.4, evidence only); dark ear tips (default drifted (p 0.55), ΔE 71.6, evidence only); dark round spot on the body (front) (default kept (p 0.81), ΔE 2.2, evidence only); dark round spot on the body (top middle) (default kept (p 0.69), ΔE 3.4, evidence only); dark round spot on the body (bottom middle) (default kept (p 0.76), ΔE 2.9, evidence only); dark round spot on the body (top back) (default kept (p 0.82), ΔE 3.6, evidence only); dark round spot on the body (bottom back) (default kept (p 0.89), ΔE 1.9, evidence only). drifting: dark ear tips (side, default: drifted)",
+          "value": 0.8571428571428571
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "7 markings named, 7 judged",
+          "value": 7
+        }
+      },
+      "passed": false,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": false,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale blaze on the chest (default kept (p 0.85), ΔE 1.4, evidence only); dark ear tips (default drifted (p 0.55), ΔE 71.6, evidence only); dark round spot on the body (front) (default kept (p 0.81), ΔE 2.2, evidence only); dark round spot on the body (top middle) (default kept (p 0.69), ΔE 3.4, evidence only); dark round spot on the body (bottom middle) (default kept (p 0.76), ΔE 2.9, evidence only); dark round spot on the body (top back) (default kept (p 0.82), ΔE 3.6, evidence only); dark round spot on the body (bottom back) (default kept (p 0.89), ΔE 1.9, evidence only). drifting: dark ear tips (side, default: drifted)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale blaze on the chest",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.848632875869564,
+          "deltaE": 1.4240136136619201,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "drifted",
+          "probability": 0.5489611556044444,
+          "deltaE": 71.60687896847614,
+          "drifts": true
+        },
+        {
+          "marking": "dark round spot on the body (front)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8091592165100098,
+          "deltaE": 2.203647733163899,
+          "drifts": false
+        },
+        {
+          "marking": "dark round spot on the body (top middle)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6939884171262547,
+          "deltaE": 3.3610188434131816,
+          "drifts": false
+        },
+        {
+          "marking": "dark round spot on the body (bottom middle)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.760627822820696,
+          "deltaE": 2.909033522215152,
+          "drifts": false
+        },
+        {
+          "marking": "dark round spot on the body (top back)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.817429731526299,
+          "deltaE": 3.57874221365669,
+          "drifts": false
+        },
+        {
+          "marking": "dark round spot on the body (bottom back)",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8901714967537384,
+          "deltaE": 1.9186813141810353,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.923922004973557,
+      "checkUsd": 0.0039491199999999995
+    },
+    {
+      "subject": "long-3",
+      "arm": "nb3",
+      "file": "long-3-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0567705,
+        "ms": 15652,
+        "requestId": "gen_01M9MHB2XHNMEPYJW7JWAG1RZZ",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": false,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: chest blaze (default kept (p 0.85), ΔE 1.0, evidence only); ear tips (default drifted (p 0.55), ΔE 74.5, evidence only); body spot 1 (default kept (p 0.88), ΔE 2.0, evidence only); body spot 2 (default kept (p 0.91), ΔE 2.3, evidence only); body spot 3 (default kept (p 0.87), ΔE 2.4, evidence only); body spot 4 (default kept (p 0.88), ΔE 2.6, evidence only); body spot 5 (default kept (p 0.86), ΔE 2.6, evidence only). drifting: ear tips (side, default: drifted)",
+          "value": 0.8571428571428571
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "7 markings named, 7 judged",
+          "value": 7
+        }
+      },
+      "passed": false,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": false,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: chest blaze (default kept (p 0.85), ΔE 1.0, evidence only); ear tips (default drifted (p 0.55), ΔE 74.5, evidence only); body spot 1 (default kept (p 0.88), ΔE 2.0, evidence only); body spot 2 (default kept (p 0.91), ΔE 2.3, evidence only); body spot 3 (default kept (p 0.87), ΔE 2.4, evidence only); body spot 4 (default kept (p 0.88), ΔE 2.6, evidence only); body spot 5 (default kept (p 0.86), ΔE 2.6, evidence only). drifting: ear tips (side, default: drifted)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "chest blaze",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.845690401789945,
+          "deltaE": 1.0434574886953645,
+          "drifts": false
+        },
+        {
+          "marking": "ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "drifted",
+          "probability": 0.5515969054717219,
+          "deltaE": 74.52572342466175,
+          "drifts": true
+        },
+        {
+          "marking": "body spot 1",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8844084992737118,
+          "deltaE": 2.0418273279663186,
+          "drifts": false
+        },
+        {
+          "marking": "body spot 2",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9056211503650351,
+          "deltaE": 2.3143709674181916,
+          "drifts": false
+        },
+        {
+          "marking": "body spot 3",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8703122704217771,
+          "deltaE": 2.406208710784592,
+          "drifts": false
+        },
+        {
+          "marking": "body spot 4",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.87895955677138,
+          "deltaE": 2.565242278061454,
+          "drifts": false
+        },
+        {
+          "marking": "body spot 5",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8622289610742735,
+          "deltaE": 2.6437621991892457,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9933933156701017,
+      "checkUsd": 0.0036490800000000003
+    },
+    {
+      "subject": "long-3",
+      "arm": "nb3-low",
+      "file": "long-3-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.042498,
+        "ms": 10796,
+        "requestId": "gen_01M9MHBK604WFXP15TFGMTK171",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale chest blaze (default kept (p 0.88), ΔE 1.2, evidence only); five dark round spots (default kept (p 0.93), ΔE 2.5, evidence only); dark ear tips (default kept (p 0.60), ΔE 74.1, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale chest blaze (default kept (p 0.88), ΔE 1.2, evidence only); five dark round spots (default kept (p 0.93), ΔE 2.5, evidence only); dark ear tips (default kept (p 0.60), ΔE 74.1, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale chest blaze",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8766520131053597,
+          "deltaE": 1.1685897978735957,
+          "drifts": false
+        },
+        {
+          "marking": "five dark round spots",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9324662712085182,
+          "deltaE": 2.532748844096019,
+          "drifts": false
+        },
+        {
+          "marking": "dark ear tips",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.5951374990675066,
+          "deltaE": 74.05983546793323,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9953843531617522,
+      "checkUsd": 0.0022959599999999997
+    },
+    {
+      "subject": "long-4",
+      "arm": "default",
+      "file": "long-4-default.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "openai/gpt-image-2",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "openai": {
+              "quality": "high",
+              "background": "opaque",
+              "outputFormat": "png"
+            }
+          }
+        },
+        "references": 2,
+        "costUsd": 0.229559,
+        "ms": 84091,
+        "requestId": "gen_01M9MHBX76JMB97V2XQQ0X258A",
+        "output": {
+          "requested": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "reported": {
+            "size": "1024x1024",
+            "quality": "high",
+            "background": "opaque",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.86), ΔE 82.1, evidence only); front body band (default kept (p 0.61), ΔE 3.9, evidence only); rear body band (default kept (p 0.82), ΔE 4.2, evidence only); dark tail (default kept (p 0.88), ΔE 4.3, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "4 markings named, 4 judged",
+          "value": 4
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.86), ΔE 82.1, evidence only); front body band (default kept (p 0.61), ΔE 3.9, evidence only); rear body band (default kept (p 0.82), ΔE 4.2, evidence only); dark tail (default kept (p 0.88), ΔE 4.3, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8562128782971614,
+          "deltaE": 82.12291410890772,
+          "drifts": false
+        },
+        {
+          "marking": "front body band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.6132976762619605,
+          "deltaE": 3.9248845867717974,
+          "drifts": false
+        },
+        {
+          "marking": "rear body band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8194342325019437,
+          "deltaE": 4.215595725575846,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8791812767072088,
+          "deltaE": 4.324388679550158,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.93766209707299,
+      "checkUsd": 0.0026208
+    },
+    {
+      "subject": "long-4",
+      "arm": "nb3",
+      "file": "long-4-nb3.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0533985,
+        "ms": 13830,
+        "requestId": "gen_01M9MHEG86E48W03CN6CFNPY4D",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.88), ΔE 84.0, evidence only); anterior broad dark band (default kept (p 0.85), ΔE 0.7, evidence only); posterior broad dark band (default kept (p 0.78), ΔE 0.7, evidence only); dark tail (default kept (p 0.92), ΔE 0.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "4 markings named, 4 judged",
+          "value": 4
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.88), ΔE 84.0, evidence only); anterior broad dark band (default kept (p 0.85), ΔE 0.7, evidence only); posterior broad dark band (default kept (p 0.78), ΔE 0.7, evidence only); dark tail (default kept (p 0.92), ΔE 0.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8790541232736689,
+          "deltaE": 83.9580422029802,
+          "drifts": false
+        },
+        {
+          "marking": "anterior broad dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.8520670086116614,
+          "deltaE": 0.7139318331780083,
+          "drifts": false
+        },
+        {
+          "marking": "posterior broad dark band",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.7790148077558441,
+          "deltaE": 0.7129254350228277,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9194797480059216,
+          "deltaE": 0.74549316915995,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.9950210125530422,
+      "checkUsd": 0.0027456000000000004
+    },
+    {
+      "subject": "long-4",
+      "arm": "nb3-low",
+      "file": "long-4-nb3-low.png",
+      "call": {
+        "operation": "lookdev",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          }
+        },
+        "references": 2,
+        "costUsd": 0.0425235,
+        "ms": 9586,
+        "requestId": "gen_01M9MHEXX63VKXBX99290P69K3",
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "checks": {
+        "lookdev-markings": {
+          "passed": true,
+          "detail": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.91), ΔE 83.4, evidence only); two broad dark bands across the body (default kept (p 0.90), ΔE 1.2, evidence only); dark tail (default kept (p 0.94), ΔE 0.7, evidence only)",
+          "value": 1
+        },
+        "markings-named": {
+          "passed": true,
+          "detail": "3 markings named, 3 judged",
+          "value": 3
+        }
+      },
+      "passed": true,
+      "reasons": [
+        {
+          "check": "lookdev-markings",
+          "passed": true,
+          "reason": "advisory, never filters: a decision model judges each marking, and it has no measured stability entry on the run's model, so a person judges the compare images. judged side: pale muzzle (default kept (p 0.91), ΔE 83.4, evidence only); two broad dark bands across the body (default kept (p 0.90), ΔE 1.2, evidence only); dark tail (default kept (p 0.94), ΔE 0.7, evidence only)",
+          "source": "decision",
+          "shadow": true
+        }
+      ],
+      "markings": [
+        {
+          "marking": "pale muzzle",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9063201009265945,
+          "deltaE": 83.44529244828652,
+          "drifts": false
+        },
+        {
+          "marking": "two broad dark bands across the body",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.896757273856278,
+          "deltaE": 1.175618206402921,
+          "drifts": false
+        },
+        {
+          "marking": "dark tail",
+          "view": "side",
+          "image": "default",
+          "verdict": "kept",
+          "probability": 0.9379038025747082,
+          "deltaE": 0.6926877638766912,
+          "drifts": false
+        }
+      ],
+      "overlap": 0.98399212417904,
+      "checkUsd": 0.0022926
+    }
+  ],
+  "graded": [
+    {
+      "subject": "fox-1",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9002913307483746,
+          "probabilities": {
+            "0": 0.015100359021651957,
+            "1": 0.11979021253953788,
+            "2": 0.3237076026393315,
+            "3": 0.13103439539424944,
+            "4": 0.32245235154552676,
+            "5": 0.07731715259289736,
+            "6": 0.010597926266805197
+          },
+          "toward": 0.09970866925162536
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.352118510306319,
+          "probabilities": {
+            "0": 0.013788463326010893,
+            "1": 0.04484891753083111,
+            "2": 0.22215093868322272,
+            "3": 0.13851938394782884,
+            "4": 0.4659968587390825,
+            "5": 0.10475049802891719,
+            "6": 0.009944939744106731
+          },
+          "toward": 0.3521185103063189
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "fox-2",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.9607575110303403,
+          "probabilities": {
+            "0": 0.013237197794577485,
+            "1": 0.05917114609382759,
+            "2": 0.3029757566549264,
+            "3": 0.26920148619495665,
+            "4": 0.29870754323840015,
+            "5": 0.0470410000516817,
+            "6": 0.009665869971630166
+          },
+          "toward": 0.03924248896965965
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.0944617520353814,
+          "probabilities": {
+            "0": 0.011136788818665411,
+            "1": 0.05125133996800394,
+            "2": 0.2741629768776719,
+            "3": 0.24020023873122595,
+            "4": 0.35234761674577647,
+            "5": 0.06051295801668768,
+            "6": 0.01038808084196858
+          },
+          "toward": 0.09446175203538143
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-2",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.1885098230946403,
+          "probabilities": {
+            "0": 0.06553419752191872,
+            "1": 0.3342169080421935,
+            "2": 0.27248504743308244,
+            "3": 0.10321718043371299,
+            "4": 0.14053214024706087,
+            "5": 0.0665444400352895,
+            "6": 0.017470086286741987
+          },
+          "toward": 0.8114901769053597
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.3118419624286473,
+          "probabilities": {
+            "0": 0.036289787767184715,
+            "1": 0.08700168200963154,
+            "2": 0.18677879583494314,
+            "3": 0.12056775300027116,
+            "4": 0.3826975429291049,
+            "5": 0.16119737272128998,
+            "6": 0.0254670657375745
+          },
+          "toward": 0.31184196242864726
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-1",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 3.0731823736456496,
+          "probabilities": {
+            "0": 0.01035951749770216,
+            "1": 0.04128565196412381,
+            "2": 0.2664594361998672,
+            "3": 0.29076452296758754,
+            "4": 0.336572339548759,
+            "5": 0.04695626874776947,
+            "6": 0.007602263074190906
+          },
+          "toward": -0.07318237364564961
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.0617642435153924,
+          "probabilities": {
+            "0": 0.008078301442517515,
+            "1": 0.026220316211485257,
+            "2": 0.25565678201517206,
+            "3": 0.3564833982562737,
+            "4": 0.31955270043603473,
+            "5": 0.027481643070496876,
+            "6": 0.0065268585680198265
+          },
+          "toward": 0.06176424351539245
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-1",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.78926292603423,
+          "probabilities": {
+            "0": 0.023339676576412727,
+            "1": 0.15844007733276882,
+            "2": 0.3007276597525776,
+            "3": 0.14560835158327304,
+            "4": 0.2790128151297172,
+            "5": 0.08073730382388501,
+            "6": 0.012134115801365484
+          },
+          "toward": 0.2107370739657699
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.1809960591005635,
+          "probabilities": {
+            "0": 0.01492338416460205,
+            "1": 0.05765489779022098,
+            "2": 0.2647120782440874,
+            "3": 0.17321453189746272,
+            "4": 0.38649737639551135,
+            "5": 0.08970248550095904,
+            "6": 0.013295246007156456
+          },
+          "toward": 0.1809960591005635
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-2",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.286928819879313,
+          "probabilities": {
+            "0": 0.04819660880010679,
+            "1": 0.30127378373562685,
+            "2": 0.30028502786278,
+            "3": 0.11642864750927573,
+            "4": 0.15027702651304153,
+            "5": 0.06654250163688175,
+            "6": 0.016996403942287328
+          },
+          "toward": 0.713071180120687
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.489403215939495,
+          "probabilities": {
+            "0": 0.03970419953891658,
+            "1": 0.09285371808008411,
+            "2": 0.13515290953292677,
+            "3": 0.09302070040192513,
+            "4": 0.3842364444171464,
+            "5": 0.21995636825480874,
+            "6": 0.03507565977419216
+          },
+          "toward": 0.489403215939495
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "fox-3",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.7837594054123813,
+          "probabilities": {
+            "0": 0.02130667029834879,
+            "1": 0.15885030971813913,
+            "2": 0.2949705391726421,
+            "3": 0.16863549820508553,
+            "4": 0.26327231705455895,
+            "5": 0.08181573879188829,
+            "6": 0.01114892675933734
+          },
+          "toward": 0.21624059458761868
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.3514592905529312,
+          "probabilities": {
+            "0": 0.016789840582459546,
+            "1": 0.045335078375344555,
+            "2": 0.20967126475282152,
+            "3": 0.1567903564824802,
+            "4": 0.4493963715641928,
+            "5": 0.11327740248847581,
+            "6": 0.00873968575422542
+          },
+          "toward": 0.35145929055293124
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-4",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.9756688888880767,
+          "probabilities": {
+            "0": 0.027007435749020918,
+            "1": 0.13371320999838526,
+            "2": 0.24259230756321898,
+            "3": 0.15602110654814774,
+            "4": 0.327355359858452,
+            "5": 0.10057717701164816,
+            "6": 0.012733403271126908
+          },
+          "toward": 0.02433111111192332
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.1641189118652937,
+          "probabilities": {
+            "0": 0.020080389733958388,
+            "1": 0.05980763687626755,
+            "2": 0.26342290685785313,
+            "3": 0.1624043294240433,
+            "4": 0.3958540125913829,
+            "5": 0.08374792446330911,
+            "6": 0.014682800053185384
+          },
+          "toward": 0.1641189118652937
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-3",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.8736043801205216,
+          "probabilities": {
+            "0": 0.01982124037806039,
+            "1": 0.13924448943208853,
+            "2": 0.2865630770201785,
+            "3": 0.16281488255173546,
+            "4": 0.295801709025021,
+            "5": 0.08494535666471092,
+            "6": 0.01080924492820518
+          },
+          "toward": 0.12639561987947845
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.385391616681705,
+          "probabilities": {
+            "0": 0.015754917261533826,
+            "1": 0.03696531618511397,
+            "2": 0.1981580313413649,
+            "3": 0.1684933608667338,
+            "4": 0.4648798160979805,
+            "5": 0.10738045866189984,
+            "6": 0.008368099585373113
+          },
+          "toward": 0.3853916166817051
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-3",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.1590063819215666,
+          "probabilities": {
+            "0": 0.007064767129941576,
+            "1": 0.014055079789090853,
+            "2": 0.21785642332668947,
+            "3": 0.37073949829021596,
+            "4": 0.36075801082886727,
+            "5": 0.023169406518188752,
+            "6": 0.006356814117006013
+          },
+          "toward": -0.15900638192156658
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.0302244189750804,
+          "probabilities": {
+            "0": 0.00721035821341312,
+            "1": 0.015764693515296052,
+            "2": 0.24887031565095424,
+            "3": 0.4226004539518667,
+            "4": 0.2840313153742341,
+            "5": 0.01634470896007556,
+            "6": 0.005178154334160254
+          },
+          "toward": 0.030224418975080436
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "fox-4",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 3.1026168061018846,
+          "probabilities": {
+            "0": 0.010764691103067835,
+            "1": 0.040040064249363454,
+            "2": 0.2690395399702665,
+            "3": 0.2637799919391794,
+            "4": 0.3574682789923374,
+            "5": 0.050160032349611874,
+            "6": 0.008747401396173471
+          },
+          "toward": -0.10261680610188462
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 2.9664966741853727,
+          "probabilities": {
+            "0": 0.0115564873031557,
+            "1": 0.046432172432873335,
+            "2": 0.30720173604085454,
+            "3": 0.2904984836996623,
+            "4": 0.2965095616378998,
+            "5": 0.038682021293122225,
+            "6": 0.00911953759243218
+          },
+          "toward": -0.03350332581462734
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "fox-4",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.853908919266817,
+          "probabilities": {
+            "0": 0.017290323276060775,
+            "1": 0.12916829400481616,
+            "2": 0.3013644613011061,
+            "3": 0.16813978099447568,
+            "4": 0.31250010772088366,
+            "5": 0.061630267423119355,
+            "6": 0.009906765279538342
+          },
+          "toward": 0.146091080733183
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.41890580283512,
+          "probabilities": {
+            "0": 0.014386826361044852,
+            "1": 0.036881713679229565,
+            "2": 0.19757924522210224,
+            "3": 0.12130478290934965,
+            "4": 0.5344243443831417,
+            "5": 0.08728465221972205,
+            "6": 0.008138435225409999
+          },
+          "toward": 0.4189058028351198
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "round-1",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.7233234385499046,
+          "probabilities": {
+            "0": 0.02635518354591935,
+            "1": 0.14431048130732402,
+            "2": 0.3266967392301055,
+            "3": 0.16076597469074108,
+            "4": 0.27666776851387964,
+            "5": 0.05457263561755522,
+            "6": 0.010631217094475287
+          },
+          "toward": 0.27667656145009545
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.4470782325168225,
+          "probabilities": {
+            "0": 0.01508208871810945,
+            "1": 0.03841720556146179,
+            "2": 0.17723104221258063,
+            "3": 0.16797093371455438,
+            "4": 0.4688572393763771,
+            "5": 0.1197917586204718,
+            "6": 0.012649731796444798
+          },
+          "toward": 0.44707823251682255
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-2",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.5893410616019494,
+          "probabilities": {
+            "0": 0.027588616481631516,
+            "1": 0.1963150384868243,
+            "2": 0.3233688870156262,
+            "3": 0.14371203052379317,
+            "4": 0.2407427197820788,
+            "5": 0.05745496787609795,
+            "6": 0.010817739833948063
+          },
+          "toward": 0.41065893839805057
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.436384790817623,
+          "probabilities": {
+            "0": 0.019199515236279517,
+            "1": 0.058074440302110474,
+            "2": 0.1774888687887874,
+            "3": 0.14300473978358327,
+            "4": 0.4324522262545224,
+            "5": 0.15417176923920348,
+            "6": 0.015608440395513538
+          },
+          "toward": 0.4363847908176228
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-1",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.7537961908710025,
+          "probabilities": {
+            "0": 0.020807168151223864,
+            "1": 0.15347592938787902,
+            "2": 0.31973223102009024,
+            "3": 0.15953158685661079,
+            "4": 0.26172548422480046,
+            "5": 0.07300650018246459,
+            "6": 0.01172110017693102
+          },
+          "toward": 0.24620380912899753
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.4587323019320944,
+          "probabilities": {
+            "0": 0.014887325988118419,
+            "1": 0.0425185367494451,
+            "2": 0.18098084226542335,
+            "3": 0.14823990929470976,
+            "4": 0.4682057717777944,
+            "5": 0.134296417890559,
+            "6": 0.010871196033950089
+          },
+          "toward": 0.45873230193209436
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-1",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.096394488702389,
+          "probabilities": {
+            "0": 0.013288837199553276,
+            "1": 0.05105264396872261,
+            "2": 0.28504833459269335,
+            "3": 0.21125214873431286,
+            "4": 0.3643720780466633,
+            "5": 0.06591532758964001,
+            "6": 0.009070629868414639
+          },
+          "toward": -0.09639448870238887
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.2429656812245757,
+          "probabilities": {
+            "0": 0.011337444638301556,
+            "1": 0.025800127103089647,
+            "2": 0.25730553078640805,
+            "3": 0.20635624190952337,
+            "4": 0.4224575753476528,
+            "5": 0.06680301586065798,
+            "6": 0.009940064354366469
+          },
+          "toward": 0.24296568122457574
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "round-2",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.4842492095036444,
+          "probabilities": {
+            "0": 0.0342834912243717,
+            "1": 0.23190967620357097,
+            "2": 0.3137016668453955,
+            "3": 0.14296216042805354,
+            "4": 0.20276946062147774,
+            "5": 0.061269392223572035,
+            "6": 0.013104152453558386
+          },
+          "toward": 0.5157507904963556
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.476506635332685,
+          "probabilities": {
+            "0": 0.023223074792236457,
+            "1": 0.05444110331976118,
+            "2": 0.17358654786750147,
+            "3": 0.12177145588957246,
+            "4": 0.44253425343515224,
+            "5": 0.16722033330606356,
+            "6": 0.017223231389712757
+          },
+          "toward": 0.4765066353326848
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-2",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.0333169634736445,
+          "probabilities": {
+            "0": 0.007777456039403773,
+            "1": 0.018614670676650753,
+            "2": 0.23796961412670675,
+            "3": 0.4388010776923403,
+            "4": 0.26856212052407324,
+            "5": 0.021539016274683905,
+            "6": 0.00673604466614114
+          },
+          "toward": -0.033316963473644545
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 2.9396256501112012,
+          "probabilities": {
+            "0": 0.010229429221474962,
+            "1": 0.02630773933190327,
+            "2": 0.2727703462868229,
+            "3": 0.4273922043106891,
+            "4": 0.23719047863381346,
+            "5": 0.019820122553447016,
+            "6": 0.006289679661849327
+          },
+          "toward": -0.06037434988879875
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "round-3",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.770529117750442,
+          "probabilities": {
+            "0": 0.03469641228047007,
+            "1": 0.15619164537952526,
+            "2": 0.2857871765818986,
+            "3": 0.1658467454498024,
+            "4": 0.26009458527005036,
+            "5": 0.07945606845200895,
+            "6": 0.017927366586244387
+          },
+          "toward": 0.22947088224955792
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.160706113277931,
+          "probabilities": {
+            "0": 0.020201483440132204,
+            "1": 0.05695441711010153,
+            "2": 0.2701779188261742,
+            "3": 0.15726548679104863,
+            "4": 0.3984465195467596,
+            "5": 0.08391172575940664,
+            "6": 0.013042448526377272
+          },
+          "toward": 0.16070611327793083
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-3",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.934089127965531,
+          "probabilities": {
+            "0": 0.01859605210598065,
+            "1": 0.13595564757827577,
+            "2": 0.2584629460634962,
+            "3": 0.17921244069243314,
+            "4": 0.308687181534222,
+            "5": 0.08569285210747846,
+            "6": 0.013392879918113871
+          },
+          "toward": 0.06591087203446921
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.173703781247749,
+          "probabilities": {
+            "0": 0.021385252780316964,
+            "1": 0.055082356358414415,
+            "2": 0.25908197095919333,
+            "3": 0.1737006184976745,
+            "4": 0.3875703489908334,
+            "5": 0.0900024829668127,
+            "6": 0.013176969446754528
+          },
+          "toward": 0.17370378124774888
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-4",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 3.0212389516758447,
+          "probabilities": {
+            "0": 0.03781533811802496,
+            "1": 0.10846066591993445,
+            "2": 0.2560599582627416,
+            "3": 0.147360056531872,
+            "4": 0.3195229352569755,
+            "5": 0.10419981685579968,
+            "6": 0.026581229054651833
+          },
+          "toward": -0.021238951675844664
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.1714979716047873,
+          "probabilities": {
+            "0": 0.017337118601271795,
+            "1": 0.05223800909286357,
+            "2": 0.2716835381482402,
+            "3": 0.17015738821785295,
+            "4": 0.3910135433825861,
+            "5": 0.08405586731157196,
+            "6": 0.013514535245613392
+          },
+          "toward": 0.1714979716047873
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "round-3",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.0118041077680116,
+          "probabilities": {
+            "0": 0.008022702219403037,
+            "1": 0.019326739184224815,
+            "2": 0.20184263336829097,
+            "3": 0.5226096135097659,
+            "4": 0.22569738210702736,
+            "5": 0.016831844777931065,
+            "6": 0.005669084833356976
+          },
+          "toward": -0.011804107768011551
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 2.9954535293811797,
+          "probabilities": {
+            "0": 0.0066278340117223436,
+            "1": 0.01548360381087478,
+            "2": 0.18325570132789284,
+            "3": 0.5880591309469447,
+            "4": 0.1885988705867548,
+            "5": 0.012963508168196771,
+            "6": 0.005011351147613646
+          },
+          "toward": -0.0045464706188202975
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "round-4",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9885384013837504,
+          "probabilities": {
+            "0": 0.006963737890336634,
+            "1": 0.0165965868996473,
+            "2": 0.22150804945415456,
+            "3": 0.5134513404503941,
+            "4": 0.22438452044664556,
+            "5": 0.01154097671490162,
+            "6": 0.005554788143920168
+          },
+          "toward": 0.011461598616249624
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 2.988351935349523,
+          "probabilities": {
+            "0": 0.0077283659244263845,
+            "1": 0.019843448871939295,
+            "2": 0.2119800004019003,
+            "3": 0.5213113928385793,
+            "4": 0.22078471282213194,
+            "5": 0.012637018976620062,
+            "6": 0.005715060164402822
+          },
+          "toward": -0.011648064650477075
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "round-4",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.999525815059027,
+          "probabilities": {
+            "0": 0.03134146717773423,
+            "1": 0.12511707663336813,
+            "2": 0.24774587948445903,
+            "3": 0.14482676542261594,
+            "4": 0.32917795053072363,
+            "5": 0.10302028344059654,
+            "6": 0.018770577310502655
+          },
+          "toward": 0.0004741849409728438
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.203884283898446,
+          "probabilities": {
+            "0": 0.020929181058651887,
+            "1": 0.06599638896459088,
+            "2": 0.25694793107750225,
+            "3": 0.14417507575931274,
+            "4": 0.3869246826613056,
+            "5": 0.10639236801613063,
+            "6": 0.018634372462506155
+          },
+          "toward": 0.20388428389844604
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-1",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.9162421276513975,
+          "probabilities": {
+            "0": 0.027836580391117097,
+            "1": 0.12997527119660976,
+            "2": 0.2706446063329123,
+            "3": 0.17034979328692187,
+            "4": 0.2908620237923701,
+            "5": 0.0915101812416954,
+            "6": 0.018821543758373378
+          },
+          "toward": 0.08375787234860255
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.114183921449286,
+          "probabilities": {
+            "0": 0.01796650499737012,
+            "1": 0.059465862362658384,
+            "2": 0.2708349212137454,
+            "3": 0.19009014930362983,
+            "4": 0.3756106200345875,
+            "5": 0.07585636391815423,
+            "6": 0.010175578169854399
+          },
+          "toward": 0.11418392144928591
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-1",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.9142733835190207,
+          "probabilities": {
+            "0": 0.02295884902071034,
+            "1": 0.16871368790544455,
+            "2": 0.2490302858345522,
+            "3": 0.1368078522236921,
+            "4": 0.29153432609630014,
+            "5": 0.11479173062760946,
+            "6": 0.01616326829169123
+          },
+          "toward": 0.08572661648097935
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.105899073969167,
+          "probabilities": {
+            "0": 0.020614810486305642,
+            "1": 0.07196404739315382,
+            "2": 0.269810119994478,
+            "3": 0.16733259350748503,
+            "4": 0.3717789330512736,
+            "5": 0.08579569954431542,
+            "6": 0.01270379602298847
+          },
+          "toward": 0.1058990739691672
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-1",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9887991164251067,
+          "probabilities": {
+            "0": 0.007308901803648071,
+            "1": 0.019855295709506737,
+            "2": 0.2325114629908882,
+            "3": 0.4846149127949804,
+            "4": 0.23448798273277552,
+            "5": 0.015204438391427015,
+            "6": 0.006017005576774132
+          },
+          "toward": 0.01120088357489335
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 2.9942715672307476,
+          "probabilities": {
+            "0": 0.009392267288217505,
+            "1": 0.021384938830295745,
+            "2": 0.2319874714729226,
+            "3": 0.4726004386827744,
+            "4": 0.23913616061184617,
+            "5": 0.01842661172476136,
+            "6": 0.007072111389182086
+          },
+          "toward": -0.0057284327692523895
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "long-2",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.83890621670643,
+          "probabilities": {
+            "0": 0.03098139643737839,
+            "1": 0.16679652656691896,
+            "2": 0.2744454179266183,
+            "3": 0.126094721005396,
+            "4": 0.28312106764327055,
+            "5": 0.09891480182550363,
+            "6": 0.019646068594914246
+          },
+          "toward": 0.16109378329357016
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.1345951702750345,
+          "probabilities": {
+            "0": 0.02937206912414191,
+            "1": 0.09948665147981481,
+            "2": 0.24077929593377792,
+            "3": 0.13361863034074828,
+            "4": 0.3504121692555574,
+            "5": 0.1269417443125684,
+            "6": 0.019389439553391168
+          },
+          "toward": 0.13459517027503454
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-2",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.017723107172791,
+          "probabilities": {
+            "0": 0.01117154398923551,
+            "1": 0.03526500741130308,
+            "2": 0.22993962954353891,
+            "3": 0.4265099203729312,
+            "4": 0.25144199262104594,
+            "5": 0.036750327300239694,
+            "6": 0.008921578761705694
+          },
+          "toward": -0.017723107172790797
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.0024590177810366,
+          "probabilities": {
+            "0": 0.011617491170650847,
+            "1": 0.03459114528765175,
+            "2": 0.2216411565408698,
+            "3": 0.45165361631357864,
+            "4": 0.24161262402947434,
+            "5": 0.030129585593636547,
+            "6": 0.008754381064138202
+          },
+          "toward": 0.002459017781036632
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "long-2",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.808005187920508,
+          "probabilities": {
+            "0": 0.030638404109276807,
+            "1": 0.1730786820863812,
+            "2": 0.2797313746510934,
+            "3": 0.12902633344307513,
+            "4": 0.271359306066705,
+            "5": 0.09404786592491633,
+            "6": 0.022118033718552168
+          },
+          "toward": 0.19199481207949187
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.072275030900463,
+          "probabilities": {
+            "0": 0.0353370468873139,
+            "1": 0.10331382086141219,
+            "2": 0.2420615517694565,
+            "3": 0.14300269500637983,
+            "4": 0.34419044986556746,
+            "5": 0.1134983916404923,
+            "6": 0.018596043969377814
+          },
+          "toward": 0.07227503090046294
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-3",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.9851505580517204,
+          "probabilities": {
+            "0": 0.016475284427780016,
+            "1": 0.0841854079262896,
+            "2": 0.28129337286877854,
+            "3": 0.24310851814237625,
+            "4": 0.28318667280699905,
+            "5": 0.07419830423391077,
+            "6": 0.017552439593865814
+          },
+          "toward": 0.01484944194827964
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.1196170211310643,
+          "probabilities": {
+            "0": 0.010638884116923968,
+            "1": 0.04114083822361998,
+            "2": 0.2554009286213184,
+            "3": 0.27706328373602335,
+            "4": 0.3517159128391695,
+            "5": 0.05462009167760967,
+            "6": 0.009420060785335175
+          },
+          "toward": 0.11961702113106432
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-3",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 3.0709031123372124,
+          "probabilities": {
+            "0": 0.015701164716342586,
+            "1": 0.06882120430751477,
+            "2": 0.26365037583458967,
+            "3": 0.22878505921227,
+            "4": 0.33849020161486837,
+            "5": 0.07284679362225338,
+            "6": 0.011705200692161332
+          },
+          "toward": -0.07090311233721236
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.1577277112832056,
+          "probabilities": {
+            "0": 0.010537847531535615,
+            "1": 0.03919858309476974,
+            "2": 0.23884591121986107,
+            "3": 0.28043582101938164,
+            "4": 0.36518913869611574,
+            "5": 0.05598290272391106,
+            "6": 0.009809795714425126
+          },
+          "toward": 0.15772771128320562
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-3",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.037191845515084,
+          "probabilities": {
+            "0": 0.006754140847167524,
+            "1": 0.019618637546349238,
+            "2": 0.1758684703016088,
+            "3": 0.5514412406556941,
+            "4": 0.22588926503191745,
+            "5": 0.014613988432812747,
+            "6": 0.00581425718445027
+          },
+          "toward": -0.03719184551508414
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.008312687429581,
+          "probabilities": {
+            "0": 0.006873294648183414,
+            "1": 0.017745183981288586,
+            "2": 0.19955662246481465,
+            "3": 0.5362080930802138,
+            "4": 0.22096447308950898,
+            "5": 0.012941909495957436,
+            "6": 0.005710423240033081
+          },
+          "toward": 0.008312687429580912
+        }
+      ],
+      "costUsd": 0.00018684
+    },
+    {
+      "subject": "long-4",
+      "arms": ["default", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.778741272555887,
+          "probabilities": {
+            "0": 0.04766001187596012,
+            "1": 0.16898472393349298,
+            "2": 0.2575340960846321,
+            "3": 0.13646204446397164,
+            "4": 0.2801294710515442,
+            "5": 0.09059357668735596,
+            "6": 0.018636075903043045
+          },
+          "toward": 0.22125872744411312
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.2070452107771334,
+          "probabilities": {
+            "0": 0.020928821701715256,
+            "1": 0.06329487062794571,
+            "2": 0.2430105766182655,
+            "3": 0.16446674185147508,
+            "4": 0.39424916316954695,
+            "5": 0.09696664750626612,
+            "6": 0.0170831785247855
+          },
+          "toward": 0.20704521077713345
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-4",
+      "arms": ["default", "nb3"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "default",
+          "score": 2.991472299157931,
+          "probabilities": {
+            "0": 0.011191456593545835,
+            "1": 0.043226254841732765,
+            "2": 0.31294516614174267,
+            "3": 0.26013014481773167,
+            "4": 0.32786552298386146,
+            "5": 0.0373455420842415,
+            "6": 0.007295912537144019
+          },
+          "toward": 0.008527700842069219
+        },
+        {
+          "shownFirst": "nb3",
+          "score": 3.0921031336601565,
+          "probabilities": {
+            "0": 0.009377318826023589,
+            "1": 0.02966243317699881,
+            "2": 0.26667030301684747,
+            "3": 0.29686163352693223,
+            "4": 0.3564813674354522,
+            "5": 0.03309193997961703,
+            "6": 0.00785500403812871
+          },
+          "toward": 0.09210313366015654
+        }
+      ],
+      "costUsd": 0.00018788
+    },
+    {
+      "subject": "long-4",
+      "arms": ["nb3", "nb3-low"],
+      "ask": "repaint the flat-lit render of the character so it carries every identity marking of its approved reference, at the same place on the body, in the same shape, colour and contrast, keeping the render's exact silhouette, pose, framing and features, as evenly lit albedo on the plain background",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 2.9516262870122207,
+          "probabilities": {
+            "0": 0.020851827699903982,
+            "1": 0.10603690971180774,
+            "2": 0.28995113734171557,
+            "3": 0.1583633641019586,
+            "4": 0.3445892807776685,
+            "5": 0.0690049950012413,
+            "6": 0.011202485365704333
+          },
+          "toward": 0.04837371298777926
+        },
+        {
+          "shownFirst": "nb3-low",
+          "score": 3.3099511693385977,
+          "probabilities": {
+            "0": 0.02068988922538103,
+            "1": 0.05875164366342804,
+            "2": 0.20744825895271532,
+            "3": 0.14139121575272676,
+            "4": 0.45735410389761233,
+            "5": 0.10347638612771021,
+            "6": 0.010888502380426357
+          },
+          "toward": 0.3099511693385977
+        }
+      ],
+      "costUsd": 0.00018684
+    }
+  ],
+  "notes": []
+}
