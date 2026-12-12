@@ -1196,5 +1196,5 @@ Maintainer's decision, delegated by Kirk: `still`, `sheet` and `edit` move to `g
 - **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 for it with either anchor count). #987 re-judges it with a margin.
 - **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) are gateway model routes, picked by `settings.routes` ([settings](settings.md#image-routes-before-991)).
 - **Sizes.** `still` 1024x1024 (1K), `sheet` 1536x1024 (3:2 at 2K), 4 style references each; an edit keeps its input's ratio at 1K.
-- **Forecast.** A call reserves #869's worst case, $0.56 to $0.58, so a default run forecasts about 10 times what it did.
-- **Live.** `scripts/default-nb3-live.ts` makes one call per operation on the defaults, through its own caps and ledger, into `bench/default-nb3/`.
+- **Forecast.** A call reserves #869's worst case, $0.56 to $0.58, so a default run forecasts about 10 times what it did. Caps and the forecast stay as they are here; #1000 bounds the reservation or raises the caps.
+- **Live.** `scripts/default-nb3-live.ts` made one call per operation on the defaults through its own caps and ledger; each passed its QA on the first attempt: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 in all ([results](../bench/default-nb3/results.json)).

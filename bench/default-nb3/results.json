@@ -115,9 +115,7 @@
               ],
               "prompt": "Look and style of the image:\nPalette, use only these colours: #2b2a33, #3f7a4a, #8a5a3a, #e2c04a, #c2452b, #3a5a9a, #f1e6cf.\nMood: [sharedText:12], [sharedText:13], [sharedText:14].\nStyle note: [sharedText:0]\nStyle note: [sharedText:1]\nStyle note: [sharedText:2]\nStyle note: [sharedText:3]\nStyle note: [sharedText:4]\nStyle note: [sharedText:5]\nStyle note: [sharedText:6]\nStyle note: [sharedText:7]\nStyle note: [sharedText:8]\nStyle note: [sharedText:9]\nStyle note: [sharedText:10]\nStyle note: [sharedText:11]\nSubject reference (subject): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.\nPerspective sample: match only its camera angle, nothing else.\nPalette swatch: use only these colours.\nSubject: lamplighter, [sharedText:15].\nDraw a single still image of the subject.\nOne whole subject, uncropped and centred, on a plain background.\nThe image will be scaled down to 1024x1024 px, so keep the silhouette clear and readable.\nColour it only in the palette's colours (#2b2a33, #3f7a4a, #8a5a3a, #e2c04a, #c2452b, #3a5a9a, #f1e6cf), even where the subject's real colours differ.",
               "parameters": {
-                "matteBackgrounds": [
-                  "#f1e5ce"
-                ],
+                "matteBackgrounds": ["#f1e5ce"],
                 "frame": {
                   "width": 1024,
                   "height": 1024
@@ -280,7 +278,7 @@
                   "requestIdSource": "provider",
                   "startedAt": "2026-12-12T02:13:01.279Z",
                   "finishedAt": "2026-12-12T02:13:04.191Z",
-                  "costUsd": 4.598e-05,
+                  "costUsd": 4.598e-5,
                   "costSource": "provider",
                   "providerTerms": "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
                   "providerTermsAsOf": "2026-11-17",
@@ -384,12 +382,8 @@
                     "name": "assetgrove-xmp",
                     "version": "1"
                   },
-                  "inputs": [
-                    "9f7827d366a0ead0f1a1412e58a20f08f94a30816a8992393c632378561a6bd8"
-                  ],
-                  "outputs": [
-                    "9f7827d366a0ead0f1a1412e58a20f08f94a30816a8992393c632378561a6bd8"
-                  ]
+                  "inputs": ["9f7827d366a0ead0f1a1412e58a20f08f94a30816a8992393c632378561a6bd8"],
+                  "outputs": ["9f7827d366a0ead0f1a1412e58a20f08f94a30816a8992393c632378561a6bd8"]
                 }
               ]
             },
@@ -405,7 +399,7 @@
         {
           "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M0CDPJTPVM2TPJ51115C0A",
-          "costUsd": 2.516e-05
+          "costUsd": 2.516e-5
         },
         {
           "route": "vercel-ai-gateway:still:google/gemini-nano-banana-3",
@@ -415,7 +409,7 @@
         {
           "route": "vercel-ai-gateway:cutout:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M0CW0DMYYEMD1G3QE0N5MV",
-          "costUsd": 4.598e-05
+          "costUsd": 4.598e-5
         },
         {
           "route": "vercel-ai-gateway:vision:google/gemini-3-flash",
@@ -471,7 +465,7 @@
         {
           "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M0D883641JYY558P2M098D",
-          "costUsd": 7.12e-06
+          "costUsd": 7.12e-6
         },
         {
           "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
@@ -496,7 +490,7 @@
         {
           "route": "vercel-ai-gateway:prompt-policy:perplexity/pplx-decider-v1.2",
           "requestId": "gen_01M9M0DQS1NFWYF4A5BGHAMFX9",
-          "costUsd": 2.832e-05
+          "costUsd": 2.832e-5
         },
         {
           "route": "vercel-ai-gateway:sheet:google/gemini-nano-banana-3",
