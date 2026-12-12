@@ -95,17 +95,24 @@ process.env["ASSETGROVE_CONFIG"] = settingsPath;
 const bibleDir = join(work, "bible");
 await mkdir(bibleDir, { recursive: true });
 const bible = join(bibleDir, "BIBLE.md");
+// The lamplighter's reference and perspective sample: one of #914's test 3 renders of it.
+await copyFile(
+  join(ROOT, "bench", "best-vs-best", "poses", "default-pose-1.png"),
+  join(bibleDir, "lamplighter.png"),
+);
 await writeFile(
   bible,
   bibleMarkdown({
     version: "default-nb3-1",
     referenceLicense: "NOASSERTION",
     palette: PALETTE,
-    references: [],
+    references: [{ path: "lamplighter.png", role: "subject", subject: "lamplighter" }],
+    perspective: "lamplighter.png",
     subjects: { lamplighter: { description: SUBJECT } },
   }),
 );
-const target = join(work, "game");
+// Beside the work folder: pick refuses a target inside the settings and state directory.
+const target = `${work}-game`;
 if (!existsSync(target)) gitTarget(target);
 const profile: TargetProfile = {
   format: "assetgrove-target-profile/1",
@@ -122,6 +129,12 @@ const profile: TargetProfile = {
 };
 const profilePath = join(work, "profile.json");
 await writeFile(profilePath, JSON.stringify(profile, null, 2));
+// The still and its edit use a full-size 1024x1024 frame, so the edit is checked at the size it comes
+// back. A smaller sprite frame's edit is not fitted back to it on any route (#999), which is not what
+// this proof measures.
+const stillProfile = { ...profile, frames: { ...profile.frames, width: 1024, height: 1024 } };
+const stillProfilePath = join(work, "profile-still.json");
+await writeFile(stillProfilePath, JSON.stringify(stillProfile, null, 2));
 const runs = join(work, "runs");
 
 /** Settled cost per call since `from` lines of the ledger, by request. */
@@ -130,14 +143,18 @@ async function settlements(from: number): Promise<{ lines: number; calls: Attemp
   const lines = existsSync(path)
     ? (await readFile(path, "utf8")).split(/\r?\n/).filter(Boolean)
     : [];
-  const calls = lines
+  const entries = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+  // A settle line names its reservation by id; the route is on the reserve line.
+  const routes = new Map(
+    entries.filter((e) => e["op"] === "reserve").map((e) => [e["id"], String(e["route"] ?? "")]),
+  );
+  const calls = entries
     .slice(from)
-    .map((l) => JSON.parse(l) as Record<string, unknown>)
-    .filter((e) => e["type"] === "settle")
+    .filter((e) => e["op"] === "settle")
     .map((e) => ({
-      route: String(e["route"] ?? ""),
+      route: routes.get(e["id"]) ?? "",
       ...(typeof e["requestId"] === "string" && { requestId: e["requestId"] }),
-      costUsd: Number(e["actualUsd"] ?? e["usd"] ?? e["costUsd"] ?? 0),
+      costUsd: Number(e["costUsd"] ?? 0),
     }));
   return { lines: lines.length, calls };
 }
@@ -204,12 +221,16 @@ const firstImage = (doc: Record<string, unknown>) => {
 const stillSpec = join(work, "still.json");
 await writeFile(
   stillSpec,
-  JSON.stringify({ kind: "still", assetId: "lamplighter", subject: "lamplighter" }),
+  JSON.stringify({
+    kind: "still",
+    assetId: "lamplighter",
+    subject: "lamplighter",
+  }),
 );
 const still = await attempt(
   "still",
   (n) => [
-    ...["stage", "--spec", stillSpec, "--bible", bible, "--profile", profilePath],
+    ...["stage", "--spec", stillSpec, "--bible", bible, "--profile", stillProfilePath],
     ...["--runs", runs, "--candidates", "1", "--round", String(n)],
   ],
   (doc) => candidates(doc).length > 0,
@@ -263,7 +284,9 @@ await attempt(
   ],
   (_doc, code) => code === 0,
   (doc) => ({ qa: doc["qa"] ?? doc["checks"] ?? null, failed: doc["failed"] ?? null }),
-  (doc) => (typeof doc["sheet"] === "string" ? doc["sheet"] : undefined),
+  // The imported sheet's contact sheet: its frames in a numbered row.
+  (doc) =>
+    typeof doc["importDir"] === "string" ? join(doc["importDir"], "contact.png") : undefined,
 );
 
 if (!DRY) {
