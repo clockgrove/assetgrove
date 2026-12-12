@@ -164,6 +164,7 @@
   { "file": "test/release/frames.test.ts", "suite": "release" },
   { "file": "test/release/full-frame.test.ts", "suite": "release" },
   { "file": "test/release/gitlfs.test.ts", "suite": "release" },
+  { "file": "test/release/lfs-budget.test.ts", "suite": "release" },
   { "file": "test/release/handoff-doctor.test.ts", "suite": "release" },
   { "file": "test/release/handoff-marks.test.ts", "suite": "release" },
   { "file": "test/release/handoff-ogg.test.ts", "suite": "release" },

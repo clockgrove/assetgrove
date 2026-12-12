@@ -43,6 +43,7 @@ import type { LoadedReference } from "../src/types.ts";
 import { turnaroundCells } from "../src/turnaround.ts";
 import type { TurnaroundView } from "../src/turnaround.ts";
 import { legOf, realBudget, SHARES } from "../test/real/budget.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TRIANGLES = 20000;
@@ -145,6 +146,7 @@ function edgeView(front: Raster, box: Box): Raster {
 }
 
 async function views(name: string, subject: Subject, variant: string) {
+  if (subject.front) requireFetched(subject.front);
   if (subject.front) {
     if (variant !== "front") throw new Error(`${name} has only a front reference`);
     return [

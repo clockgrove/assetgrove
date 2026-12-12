@@ -372,6 +372,11 @@ export async function evaluateIdentity(options: {
   });
   if (options.logPath) await mkdir(dirname(resolve(options.logPath)), { recursive: true });
 
+  // Every candidate is read before the first paid call, so a candidate left as a Git LFS pointer
+  // (or missing) stops the run before anything is spent.
+  const candidates = await Promise.all(
+    prepared.map(({ c }) => loadReference(c.image, "candidate", dir)),
+  );
   const checked = await runConcurrently(
     [...identities].map(([key, identity]) => async () => {
       return [key, await checkIdentityRecord({ caller, ...identity })] as const;
@@ -391,7 +396,7 @@ export async function evaluateIdentity(options: {
   await runConcurrently(
     prepared.map(({ c, doc, key }, i) => async () => {
       const identity = identities.get(key)!;
-      const candidate = await loadReference(c.image, "candidate", dir);
+      const candidate = candidates[i]!;
       let cast: Promise<CastMember[]> | undefined;
       if (settings.question === "cast") {
         cast = casts.get(doc.path);

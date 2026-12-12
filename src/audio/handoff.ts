@@ -11,7 +11,7 @@ import { defaultGate } from "../approvals.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
-import { readMedia } from "../library/lfs.ts";
+import { lfsPullCommand, readMedia } from "../library/lfs.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { audioDelivery, makeRenditions } from "./delivery.ts";
 import type { AudioItem } from "./engine.ts";
@@ -128,7 +128,7 @@ async function libraryMembers(
       );
       if (read instanceof Error) unmeasured = `its WAV cannot be read (${read.message})`;
       else if (read.kind === "lfs-pointer")
-        unmeasured = "its WAV is a Git LFS pointer (run git lfs pull)";
+        unmeasured = `its WAV is a Git LFS pointer (fetch it with \`${lfsPullCommand(join(card.dir, card.resource))}\`)`;
       else {
         try {
           lufs = loudnessOf(decodeAudio(read.bytes), "sfx").lufs;

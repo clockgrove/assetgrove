@@ -44,6 +44,7 @@ import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SET_DIR = join(ROOT, "bench/prop-facing");
@@ -921,6 +922,7 @@ async function generate(): Promise<void> {
 }
 
 async function measure(): Promise<void> {
+  requireFetched("bench/prop-facing");
   const manifest = await readManifest();
   const references = new Map<string, LoadedReference>();
   for (const ref of manifest.props) {
@@ -1000,6 +1002,7 @@ async function measure(): Promise<void> {
 
 /** Writes every case as a row of `<out>-<n>.png` (12 cases each): the reference, then the four yaw renders. */
 async function preview(out: string): Promise<void> {
+  requireFetched("bench/prop-facing");
   const cell = 128;
   const all = casesOf();
   for (let page = 0; page * 12 < all.length; page++) {

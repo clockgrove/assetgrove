@@ -10,6 +10,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { InputError } from "../../src/errors.ts";
+import { loadReference } from "../../src/request.ts";
+import { loadSourceReference } from "../../src/image/region.ts";
+import { loadPhotos } from "../../src/turnaround.ts";
 import { run } from "../../src/cli/main.ts";
 import { loadExtensions } from "../../src/extensions/registry.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -556,6 +560,36 @@ test("generate-sheet refuses Git LFS pointer references as invalid_input with no
   assert.match(d.error.message, /git lfs pull/);
   assert.equal(existsSync(provider.marker), false, "a provider call was made");
   assert.equal(existsSync(join(world.dir, "imports")), false);
+});
+
+test("a pointer reference names its file and the one command that fetches it", async () => {
+  const root = bareGitTarget(realpathSync(await mkdtemp(join(tmpdir(), "lfs-pull-"))));
+  await mkdir(join(root, "refs"));
+  const ref = join(root, "refs", "ref.png");
+  await writeFile(ref, LFS_POINTER);
+  await assert.rejects(
+    loadReference("refs/ref.png", "style", root),
+    (error: Error) =>
+      error instanceof InputError &&
+      error.message.includes(ref) &&
+      error.message.includes('`git lfs pull -I "refs/ref.png" -X ""`'),
+  );
+});
+
+test("every image reader names a pointer file and the one command that fetches it", async () => {
+  const root = bareGitTarget(realpathSync(await mkdtemp(join(tmpdir(), "lfs-pull-"))));
+  await mkdir(join(root, "refs"));
+  const ref = join(root, "refs", "ref.png");
+  await writeFile(ref, LFS_POINTER);
+  const command = '`git lfs pull -I "refs/ref.png" -X ""`';
+  const named = (error: Error) =>
+    error instanceof InputError && error.message.includes(ref) && error.message.includes(command);
+  await assert.rejects(loadSourceReference("refs/ref.png", "--image", "anchor", root), named);
+  await assert.rejects(
+    loadSourceReference("refs/ref.png#xywh=0,0,1,1", "--image", "anchor", root),
+    named,
+  );
+  await assert.rejects(loadPhotos([ref]), named);
 });
 
 test("stage refuses a reference that is not an image, naming the file, with no provider call", async () => {

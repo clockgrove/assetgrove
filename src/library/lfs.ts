@@ -8,7 +8,7 @@ import { isGitMarker } from "../git-marker.ts";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { InputError } from "../errors.ts";
 import { isLfsPointer } from "../request.ts";
 
@@ -92,6 +92,23 @@ export function findGitDir(start: string): string | undefined {
     const parent = dirname(dir);
     if (parent === dir) return undefined;
     dir = parent;
+  }
+}
+
+/**
+ * The one command that fetches `target` (a file, or a folder pattern such as `bench/x/**`), named
+ * relative to the Git work tree that holds it. Outside any work tree it names the path as given.
+ * The work tree is found by walking up from `target` itself, so a symlinked prefix cannot skew
+ * the relative path.
+ */
+export function lfsPullCommand(target: string): string {
+  const abs = resolve(target);
+  const posix = (path: string) => path.split(sep).join("/");
+  for (let dir = dirname(abs); ; dir = dirname(dir)) {
+    if (isGitMarker(join(dir, ".git"))) {
+      return `git lfs pull -I "${posix(relative(dir, abs))}" -X ""`;
+    }
+    if (dirname(dir) === dir) return `git lfs pull -I "${posix(target)}" -X ""`;
   }
 }
 

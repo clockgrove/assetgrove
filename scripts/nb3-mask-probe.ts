@@ -39,10 +39,12 @@ import type { Region } from "../src/regions.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { loadSettings } from "../src/settings.ts";
 import { SpendLedger, assertNoOpenHold } from "../src/spend.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "bench/nb3-mask");
 const SOURCES = join(ROOT, "bench/best-vs-best/edit/sources");
+requireFetched(SOURCES);
 const NB3 = "google/gemini-nano-banana-3";
 const DRY = process.argv.includes("--dry-run");
 const BENCH_USD = 4;

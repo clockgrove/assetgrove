@@ -91,6 +91,7 @@ import {
   judgeView,
 } from "./best-vs-best-lib.ts";
 import { gradedOutcome, type GradedHeadToHead } from "./best-vs-best-margin.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const OPERATIONS = { lookdev: LOOKDEV_OPERATION, turnaround: TURNAROUND_OPERATION } as const;
 type Op = keyof typeof OPERATIONS;
@@ -1095,6 +1096,10 @@ async function main(): Promise<void> {
   }
   const op = opArg as Op;
   const results = await load(op);
+  // Checking and grading read the committed candidate images; stop before any call when one is
+  // still a Git LFS pointer. Reporting and the other steps read only results JSON or write.
+  if (["check", "graded", "all", "live"].includes(step))
+    requireFetched(...results.candidates.map((c) => join(dirOf(op), c.file)));
   if (step === "live") {
     console.log(await live(op, results));
     console.log(`bench ledger spend so far: ${usd(openBench().spentUsd())}`);

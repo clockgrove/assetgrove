@@ -1,0 +1,4 @@
+# The opt-in list of what a default clone fetches from Git LFS. Everything else stays a pointer
+# file; CONTRIBUTING.md explains fetching the rest.
+[lfs]
+	fetchinclude = test/fixtures/**,docs/**

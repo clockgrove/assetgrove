@@ -44,6 +44,7 @@ import { bibleMarkdown } from "../src/testing/samples.ts";
 import { completeDecisions } from "./rejudge-walk-sheets-records.ts";
 import { cli } from "../src/testing/cli.ts";
 import type { TargetProfile } from "../src/types.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BENCH = join(ROOT, "bench/nano-banana-3/fill-facings");
@@ -67,6 +68,7 @@ if (!JUDGE && !NO_VISION) {
   console.error("give --judge <model>, such as google/gemini-decision-1, or --no-vision");
   process.exit(2);
 }
+requireFetched(BENCH);
 const SLUG = JUDGE ? JUDGE.replace(/\W+/g, "-") : "no-vision";
 const BASE = join(arg("--work") ?? join(tmpdir(), "rejudge"), SLUG);
 

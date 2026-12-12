@@ -29,9 +29,11 @@ import { cli } from "../src/testing/cli.ts";
 import { bibleMarkdown } from "../src/testing/samples.ts";
 import type { TargetProfile } from "../src/types.ts";
 import { gitTarget } from "../test/fixtures/git.ts";
+import { requireFetched } from "./lfs-fetched.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "bench/default-nb3");
+requireFetched("bench/best-vs-best/poses/default-pose-1.png");
 const NB3 = "google/gemini-nano-banana-3";
 const DRY = process.argv.includes("--dry-run");
 const ATTEMPTS = 3;
