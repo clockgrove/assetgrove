@@ -1199,3 +1199,23 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 - **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
 - **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.
 - **Live.** One call per operation through caps and ledger (`scripts/default-nb3-live.ts`) passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
+
+## Nano Banana 3 sends 4,096 thinking tokens and reserves 8,192 (#1000, 2026-12-12)
+
+#991 reserved 65,536 thinking tokens, so a default 4-candidate sprite-strip `stage --dry-run` forecast $13.55 against the $5 run cap. #1000's probe ([results](../bench/nb3-limits/results.json), 36 calls, $1.905227) found `maxOutputTokens` 4,096 honoured at 1K and 2K (thinking and text peaked at 2,323); 1,024 lost images, `thinkingBudget` was ignored, `thinkingLevel: "low"` bounds nothing.
+
+Maintainer's decision: send 4,096, reserve 8,192 thinking tokens at the output price. They differ because the provider does not enforce the cap strictly: #869 saw thinking reach 6,358. Thinking level unchanged. Estimates: $0.130848 at 1K, $0.147648 at 2K; the dry run forecasts $3.225352; caps stay.
+
+Measured calls against their reservation at their own tier and references:
+
+| Call                                                   | Cost                            | Reserved                         |
+| ------------------------------------------------------ | ------------------------------- | -------------------------------- |
+| #914's costliest: `sheet`, 2K, 3 references            | $0.116372                       | $0.129168                        |
+| #914's $0.176 candidate: two 1K calls, 5 references    | $0.176453                       | $0.115728 each                   |
+| #869's overshoot: 2K, 3 references, 2,300 prompt bytes | $0.1203                         | $0.12033                         |
+| Probe's costliest at the cap: 2K, 1 reference          | $0.063752                       | $0.113747                        |
+| #991's `still`, `edit`, `sheet`                        | $0.050657, $0.041484, $0.093588 | ≥ $0.09504 at 1K, $0.11184 at 2K |
+
+Unknown prompt sizes count 8,192 bytes. A call settling above its reservation still holds ([settings](settings.md#billing)).
+
+**Live.** One call per operation at this reservation passed QA first time ([results](../bench/nb3-limits/live/results.json)): `still` $0.058427 of $0.102125, `edit` $0.040074 of $0.097245, `sheet` $0.099108 of $0.120465.

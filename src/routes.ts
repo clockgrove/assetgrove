@@ -422,9 +422,9 @@ const GEMINI_NO_SEED = "the model takes no seed and rejects one with HTTP 400";
  * The gateway adapter's routes by model beyond its defaults (#862): Google's Gemini image models,
  * which the gateway serves as language models that return images. Prices are the gateway's
  * `GET /v1/models` listing of 2026-12-09; an input image counts as at most 1,120 tokens; thinking
- * is capped at 4,096 output tokens, and forecast there except on Nano Banana 3, which thinks past
- * it and is forecast at its listed 65,536 (#869). Each estimate is the worst case of one call at 1K with 14
- * references; a route's own size moves it to that size's tier (`resolveRoute`).
+ * is capped at 4,096 output tokens and forecast there, except on Nano Banana 3, which can think
+ * past it and is forecast at 8,192 (#1000). Each estimate is the worst case of one call
+ * at 1K with 14 references; a route's own size moves it to that size's tier (`resolveRoute`).
  */
 const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
   "google/gemini-nano-banana-3": geminiImageRoute("google/gemini-nano-banana-3", {
@@ -440,10 +440,10 @@ const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
     inputUsdPerMillion: 1.5,
     outputUsdPerMillion: 7.5,
     imageInputTokens: 1120,
+    // Held in #1000's probe (`bench/nb3-limits/`), but #869 saw thinking pass it (6,358 tokens).
+    // 8,192 covers every call measured so far at its own tier and reference count (#1000).
     maxOutputTokens: 4096,
-    // It thinks past the cap: 5,968 thinking tokens at 4,096 on a 2K sheet call (#869). The
-    // gateway lists 65,536 as its most output tokens.
-    forecastOutputTokens: 65536,
+    forecastOutputTokens: 8192,
   }),
   "google/gemini-nano-banana-2.1": geminiImageRoute("google/gemini-nano-banana-2.1", {
     noSeed: GEMINI_NO_SEED,

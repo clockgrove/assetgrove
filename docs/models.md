@@ -8,9 +8,9 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 
 | Operation                                             | Model                         | Estimate | Use                                                                                                                                                        |
 | ----------------------------------------------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `still`                                               | `google/gemini-nano-banana-3` | $0.56    | Stills and key poses, with references; 1024x1024.                                                                                                          |
-| `sheet`                                               | `google/gemini-nano-banana-3` | $0.58    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
-| `edit`                                                | `google/gemini-nano-banana-3` | $0.56    | Each animation frame, as an edit of the key pose.                                                                                                          |
+| `still`                                               | `google/gemini-nano-banana-3` | $0.13    | Stills and key poses, with references; 1024x1024.                                                                                                          |
+| `sheet`                                               | `google/gemini-nano-banana-3` | $0.15    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
+| `edit`                                                | `google/gemini-nano-banana-3` | $0.13    | Each animation frame, as an edit of the key pose.                                                                                                          |
 | `lookdev`                                             | `openai/gpt-image-2`          | $0.49    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)).                                                                    |
 | `turnaround`                                          | `openai/gpt-image-2`          | $0.49    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); a model that redraws, not one that preserves the photo.                   |
 | `video`                                               | `klingai/kling-v2.6-i2v`      | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
@@ -54,11 +54,11 @@ Nano Banana 3 is the `still`, `sheet` and `edit` default ([old routes](settings.
 
 | Model                           | Estimate at 1K / 2K / 4K | Ratios       |
 | ------------------------------- | ------------------------ | ------------ |
-| `google/gemini-nano-banana-3`   | $0.56 / $0.58 / $0.64    | 1:8 to 8:1   |
+| `google/gemini-nano-banana-3`   | $0.13 / $0.15 / $0.21    | 1:8 to 8:1   |
 | `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
 | `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
 
-None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves its worst case: 1,120 tokens per reference, the tier's price, thinking at 4,096 tokens (Nano Banana 3: 65,536).
+None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([#1000](decisions.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192-1000-2026-12-12)).
 
 ## Direct routes (Anthropic and OpenAI)
 

@@ -24,8 +24,8 @@ export interface ImageModel {
   /** The thinking cap sent as the call's `maxOutputTokens`: thinking and text, not the image. */
   maxOutputTokens: number;
   /**
-   * The output tokens the forecast prices when the model thinks past `maxOutputTokens` (#869): its
-   * listed maximum output. Absent, the forecast prices `maxOutputTokens`.
+   * The thinking and text tokens the forecast prices at the output price, when the model can think
+   * past `maxOutputTokens` (#869, #1000). Absent, the forecast prices `maxOutputTokens`.
    */
   forecastOutputTokens?: number;
 }
