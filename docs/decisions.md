@@ -1274,15 +1274,15 @@ Under #987's margin, 71 of 72 pairs tie.
 
 ## Stage keeps Nano Banana 3's own transparency (#1013, 2026-12-12)
 
-**Probe.** Through the gateway, Nano Banana 3's `responseFormat` image entry takes `background: "transparent"`: both calls returned RGBA PNGs with 65% and 73% of pixels fully clear. Without it the PNG is opaque RGB; `TRANSPARENT` is refused with HTTP 400 ([results](../bench/nb3-transparency/results.json), $0.36). No direct Google adapter is needed.
+**Probe.** Through the gateway, Nano Banana 3's `responseFormat` image entry takes `background: "transparent"`: both calls returned RGBA PNGs, 65% and 73% clear ([results](../bench/nb3-transparency/results.json), $0.36). `TRANSPARENT` gets HTTP 400. No direct Google adapter is needed.
 
-**Sample.** #914's 20 test 1 subjects, twice each per arm, on the `still` default. Each candidate went through stage's pixel matte and was judged by `cutout` and `holes` (before and after) ([results](../bench/native-alpha/README.md)):
+**Sample.** #914's 20 test 1 subjects, twice per arm, through stage's pixel matte, judged by `cutout` and `holes` ([results](../bench/native-alpha/README.md)):
 
 | Arm          | `cutout` fails | `holes` fails | Passes | Cost per pass |
 | ------------ | -------------- | ------------- | ------ | ------------- |
 | Native alpha | 0/40           | 2/40          | 38/40  | $0.044346     |
 | Matting      | 1/40           | 4/40          | 36/40  | $0.049082     |
 
-Matting cut parts off a red mushroom, a brass key, a campfire and a lit candle; native alpha's two failures were both stone lanterns. A first run, whose `holes` before-view was misaligned on regrids with cells not quite square, had found 0/40 and 3/40, the same decision.
+A first run, its `holes` before-view misaligned, found 0/40 and 3/40.
 
-**Decision.** By the issue's rule, native alpha fails less, so it is the default. The `still` route's `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency and keep the returned alpha. They matte only an opaque answer (no `output-settings` mismatch). Each candidate records `alphaPath`, `nativeAlphaAsked` (from the kept image's request record) and an `alpha-path` reason. On such a route, `cutout` and `holes` (animation QA's before-and-after decision, at the profile's `holeCutoff`) judge every cut-out still on both paths. A model that can't draw transparency (`openai/gpt-image-2` refuses it with HTTP 400), or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded exactly as before, with no `holes` call and no alpha-path record. Full-frame stills stay opaque.
+**Decision.** Native alpha fails less, so it is the default: `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency, keep the returned alpha and matte only an opaque answer. Each candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that can't draw transparency (`openai/gpt-image-2`), or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded as before. Full-frame stills stay opaque.

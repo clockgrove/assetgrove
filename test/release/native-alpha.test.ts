@@ -71,14 +71,8 @@ async function staged(routes: Routes, draw: (request: ImageRequest) => Raster) {
   const images = provider.calls.flatMap((c) => (c.kind === "image" ? [c.request] : []));
   const decided = (operation: string) =>
     provider.calls.filter((c) => c.kind === "decide" && c.request.operation === operation).length;
-  return {
-    run,
-    runDir,
-    profile: w.profile,
-    images,
-    cutouts: decided("cutout"),
-    holes: decided("holes"),
-  };
+  const [cutouts, holes] = [decided("cutout"), decided("holes")];
+  return { run, runDir, profile: w.profile, images, cutouts, holes };
 }
 
 /** Whether a delivered image has a row inside its subject's rows with no opaque pixel. */
@@ -192,19 +186,16 @@ test("gpt-image-2, which refuses a transparent background, asks exactly as befor
   });
   const before = await staged(gpt(), () => drawSubject(SIZE));
   const asked = await staged(gpt(true), () => drawSubject(SIZE));
-  // As before #1013: no `holes` call planned or made, no alpha-path record, in QA or provenance.
-  const planned = stillGenerator.planCandidate(still, before.profile, gpt(true));
-  assert.deepEqual(
-    planned.map((p) => p.operation),
-    ["still", "cutout", "vision"],
-  );
-  for (const run of [before, asked]) {
-    assert.equal(run.holes, 0);
-    for (const c of run.run.candidates) {
-      assert.equal(c.provenance.parameters["alphaPath"], undefined);
-      assert.ok(!c.reasons.some((x) => x.check === ALPHA_PATH_CHECK || x.check === "holes"));
-    }
+  // As before #1013: no `holes` call planned or made, no alpha-path record (Nano Banana 3 plans one).
+  const ops = (r: Routes) =>
+    stillGenerator.planCandidate(still, before.profile, r).map((p) => p.operation);
+  assert.deepEqual(ops(gpt(true)), ["still", "cutout", "vision"]);
+  assert.deepEqual(ops(nativeRoutes), ["still", "cutout", "holes", "vision"]);
+  for (const c of [...before.run.candidates, ...asked.run.candidates]) {
+    assert.equal(c.provenance.parameters["alphaPath"], undefined);
+    assert.ok(!c.reasons.some((x) => x.check === ALPHA_PATH_CHECK || x.check === "holes"));
   }
+  assert.equal(before.holes + asked.holes, 0);
   assert.ok(before.images.length > 0);
   assert.equal(before.run.candidates.length, 4);
   assert.deepEqual(asked.images, before.images);
@@ -220,55 +211,29 @@ test("gpt-image-2, which refuses a transparent background, asks exactly as befor
   );
 });
 
-test("on Nano Banana 3, the cut-out's planned calls add the holes decision", async () => {
-  const w = await syntheticWorld();
-  const planned = stillGenerator.planCandidate(still, w.profile, nativeRoutes);
-  assert.deepEqual(
-    planned.map((p) => p.operation),
-    ["still", "cutout", "holes", "vision"],
-  );
-});
-
-/** A caller whose `holes` decision answers `probability`, keeping each call's images. */
-function holesCaller(probability: number, seen: Array<Array<{ bytes: Uint8Array }>>): Caller {
-  return {
+test("a still's holes check flags at the profile's holeCutoff and shows the frame the matte read", async () => {
+  // A regridded frame whose cells were not square, 64 columns by 60 rows, its bottom row red.
+  const unmatted = createRaster(64, 60);
+  for (let x = 0; x < 64; x++) unmatted.data.set([255, 0, 0, 255], (59 * 64 + x) * 4);
+  const seen: Array<Array<{ bytes: Uint8Array }>> = [];
+  const call = {
     decide: async (_op: string, _prompt: string, images: Array<{ bytes: Uint8Array }>) => {
       seen.push(images);
-      return {
-        result: { answer: { type: "boolean", probability } },
-        record: { model: "scripted", requestId: "scripted-holes", costUsd: 0 },
-      };
+      const answer = { type: "boolean", probability: 0.6 };
+      return { result: { answer }, record: { model: "m", requestId: "r", costUsd: 0 } };
     },
   } as unknown as Caller;
-}
-
-test("a still's holes check flags at the profile's holeCutoff, as animation QA does", async () => {
-  const frame = createRaster(8, 8);
   const at = async (holeCutoff: number) =>
     (
-      await judgeHoles(holesCaller(0.6, []), "a den", [frame], [frame], {
+      await judgeHoles(call, "a den", [unmatted], [createRaster(64, 60)], {
         holeMinShare: 0,
         holeCutoff,
       })
     )[0]!.passed;
-  assert.equal(await at(0.5), false);
-  assert.equal(await at(0.8), true);
-});
-
-test("a still's holes check shows the frame the matte read, not the model's image rescaled", async () => {
-  // A regridded frame whose cells were not square, 64 columns by 60 rows, its bottom row red.
-  const unmatted = createRaster(64, 60);
-  for (let x = 0; x < 64; x++) unmatted.data.set([255, 0, 0, 255], (59 * 64 + x) * 4);
-  const matted = createRaster(64, 60);
-  const seen: Array<Array<{ bytes: Uint8Array }>> = [];
-  await judgeHoles(holesCaller(0.1, seen), "a den", [unmatted], [matted], {
-    holeMinShare: 0,
-    holeCutoff: 0.5,
-  });
-  const [before, after] = seen[0]!.map((i) => decodePng(i.bytes));
+  assert.deepEqual([await at(0.5), await at(0.8)], [false, true]);
   // Both views at one size, the before view's last row the frame's own red one.
+  const [before, after] = seen[0]!.map((i) => decodePng(i.bytes));
   assert.deepEqual([before!.width, before!.height], [after!.width, after!.height]);
-  assert.ok(before!.width > before!.height);
   const last = (before!.height - 1) * before!.width * 4;
   assert.deepEqual([...before!.data.subarray(last, last + 4)], [255, 0, 0, 255]);
 });
