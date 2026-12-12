@@ -1202,21 +1202,18 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 
 ## Nano Banana 3 sends 4,096 thinking tokens and reserves 8,192 (#1000, 2026-12-12)
 
-#991's reservation priced 65,536 thinking tokens, so a default 4-candidate sprite-strip `stage --dry-run` forecast $13.55 against the $5 run cap. #1000's probe ([results](../bench/nb3-limits/results.json), 36 calls, $1.905227) sent each limit 3 times at 1K and 2K:
+#991 reserved 65,536 thinking tokens, so a default 4-candidate sprite-strip `stage --dry-run` forecast $13.55 against the $5 run cap. #1000's probe ([results](../bench/nb3-limits/results.json), 36 calls, $1.905227) found `maxOutputTokens` 4,096 honoured at 1K and 2K (thinking and text peaked at 2,323); 1,024 lost images, `thinkingBudget` was ignored, `thinkingLevel: "low"` bounds nothing.
 
-- **Honoured:** `maxOutputTokens` 4,096, with or without `thinkingLevel: "low"`; every call returned an image, thinking and text peaked at 2,323 tokens.
-- **Not:** `maxOutputTokens` 1,024 (two of three 1K calls returned no image); `thinkingBudget` 1,024 (up to 5,376 thinking tokens); `thinkingLevel: "low"` alone names no bound.
+Maintainer's decision: send 4,096, reserve 8,192 thinking tokens at the output price. They differ because the provider does not enforce the cap strictly: #869 saw thinking reach 6,358. Thinking level unchanged. Estimates: $0.130848 at 1K, $0.147648 at 2K; the dry run forecasts $3.225352; caps stay.
 
-Maintainer's decision: calls keep sending `maxOutputTokens: 4096`, and each reserves the tier price, the prompt and references, and **8,192** thinking tokens at the output price. The two differ because the provider does not enforce the cap strictly: the probe saw it held in 18 calls, but #869 saw thinking reach 6,358 tokens at 4,096. A reservation covers what a call can really cost, not its usual cost. The thinking level is unchanged. Plan estimates (14 references, 8,192 prompt bytes): $0.130848 at 1K, $0.147648 at 2K. The default dry run forecasts $3.225352 (24 edits at $0.130848); caps stay.
+Measured calls against their reservation at their own tier and references:
 
-Every call measured so far, against its reservation at its own tier and reference count (8,192 prompt bytes unless known):
+| Call                                                   | Cost                            | Reserved                         |
+| ------------------------------------------------------ | ------------------------------- | -------------------------------- |
+| #914's costliest: `sheet`, 2K, 3 references            | $0.116372                       | $0.129168                        |
+| #914's $0.176 candidate: two 1K calls, 5 references    | $0.176453                       | $0.115728 each                   |
+| #869's overshoot: 2K, 3 references, 2,300 prompt bytes | $0.1203                         | $0.12033                         |
+| Probe's costliest at the cap: 2K, 1 reference          | $0.063752                       | $0.113747                        |
+| #991's `still`, `edit`, `sheet`                        | $0.050657, $0.041484, $0.093588 | ≥ $0.09504 at 1K, $0.11184 at 2K |
 
-| Call                                                                                | Cost                            | Reserved                                                             |
-| ----------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------- |
-| #914's costliest single call: `sheet`, 2K, 3 references                             | $0.116372                       | $0.129168                                                            |
-| #914's $0.176 candidate: `still`, 1K, 5 references, two calls (one redraw)          | $0.176453 together              | $0.115728 each, $0.231456 together                                   |
-| #869's overshoot: 2K sheet, 3 references, 2,300 prompt bytes, thinking past the cap | $0.1203                         | $0.12033                                                             |
-| The probe's costliest call at the cap: 2K, 1 reference, 151 prompt bytes            | $0.063752                       | $0.113747                                                            |
-| #991's live calls: `still`, `edit`, `sheet`                                         | $0.050657, $0.041484, $0.093588 | at least $0.09504 at 1K, $0.11184 at 2K, with no prompt or reference |
-
-A call that still settles above its reservation takes the existing hold ([settings](settings.md#billing)), unchanged.
+Unknown prompt sizes count 8,192 bytes. A call settling above its reservation still holds ([settings](settings.md#billing)).
