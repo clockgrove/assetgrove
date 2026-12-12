@@ -423,14 +423,11 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       }
       fit = stillFrameOf(source.spec, source.profile, bytes);
       if (fit !== undefined && bible === undefined && stillFitNeedsPalette(source.profile)) {
-        // The fit maps an unstyled still onto the bible's palette, as `stage` does.
+        // A fit maps an unstyled still onto the bible's palette, as `stage` does: the bible is read
+        // when there is one. With none, only an edit that comes back at another size fails.
         const projectBible = join(projectDir(undefined, asset.dir), BIBLE_PATH);
         biblePath = args.bible ?? (existsSync(projectBible) ? projectBible : undefined);
-        if (biblePath === undefined)
-          throw new InputError(
-            `an edit that comes back at another size is fitted to the ${fit.width}x${fit.height} frame on the style bible's palette: give it with --bible or add ${projectBible}`,
-          );
-        bible = await loadStyleBible(biblePath);
+        if (biblePath !== undefined) bible = await loadStyleBible(biblePath);
       }
     }
   }
@@ -1081,6 +1078,10 @@ version is appended with answers naming the requests. The run that made the asse
               const from = { width: decoded.width, height: decoded.height };
               let result: ReturnType<typeof fitEditedStill>;
               try {
+                if (prepared.bible === undefined && stillFitNeedsPalette(source.profile))
+                  throw new Error(
+                    "the fit maps it onto the style bible's palette; give the bible with --bible",
+                  );
                 result = fitEditedStill(decoded, {
                   spec: source.spec,
                   profile: source.profile,
