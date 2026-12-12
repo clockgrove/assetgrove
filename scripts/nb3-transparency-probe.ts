@@ -13,7 +13,8 @@
  *
  * Every call is reserved first at its worst case against the probe's own run cap (`Budget`) and
  * spend ledger (`<work>/state/spend.jsonl`, work item `nb3-transparency`), and settled at the cost
- * the gateway reports, or at its reservation when it fails. A 4xx answer is recorded as the option
+ * the gateway reports, or at its reservation when it fails. A cost above the reservation settles
+ * with a spend hold (#1000), and the probe refuses to start while a hold is not acknowledged. A 4xx answer is recorded as the option
  * refused; any other failure stops the probe before it writes results. The SDK never retries.
  *
  *   node scripts/nb3-transparency-probe.ts [--work <dir>] [--dry-run]
@@ -27,13 +28,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createGateway, generateText } from "ai";
+import { PNG } from "pngjs";
 import { Budget } from "../src/budget.ts";
 import { decodeImage } from "../src/image/raster.ts";
 import { imageForecastUsd } from "../src/image-model.ts";
 import { isCutOut } from "../src/postprocess.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { loadSettings } from "../src/settings.ts";
-import { SpendLedger } from "../src/spend.ts";
+import { assertNoOpenHold, SpendLedger } from "../src/spend.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "bench/nb3-transparency");
@@ -123,6 +125,8 @@ writeFileSync(
 );
 const env = { ...process.env, ASSETGROVE_CONFIG: settingsPath };
 const settings = loadSettings({ env, cwd: work });
+// No paid call while a spend hold is open, as every paid run (#1000).
+assertNoOpenHold(settings);
 const ledger = SpendLedger.fromSettings(settings, { workItem: WORK_ITEM, env });
 const budget = new Budget(BENCH_USD, ledger);
 budget.check(forecastUsd, "the Nano Banana 3 transparency probe");
@@ -131,12 +135,6 @@ const num = (v: unknown) => {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : undefined;
 };
-
-/** The PNG's colour type from its IHDR (6: RGBA, 2: RGB), or null for anything not a PNG. */
-function pngColourType(bytes: Uint8Array): number | null {
-  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
-  return signature.every((b, i) => bytes[i] === b) ? (bytes[25] ?? null) : null;
-}
 
 interface CallResult {
   variant: string;
@@ -165,7 +163,9 @@ for (const { variant, repeat, subject } of plan) {
   const text = prompt(subject);
   const reservationUsd = worstUsd(text);
   const what = `nb3-transparency ${variant.name} #${repeat}`;
-  const reservation = budget.reserve(reservationUsd, what, `vercel-ai-gateway:still:${NB3}`, {
+  const route = `vercel-ai-gateway:still:${NB3}`;
+  const ceiling = { provider: "vercel-ai-gateway", route, ceilingUsd: reservationUsd };
+  const reservation = budget.reserve(reservationUsd, what, route, {
     provider: "vercel-ai-gateway",
     ceilingUsd: reservationUsd,
   });
@@ -202,15 +202,22 @@ for (const { variant, repeat, subject } of plan) {
     const costUsd = reported ?? reservationUsd;
     const requestId =
       typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
-    budget.settle(reservation, costUsd, requestId);
+    // A cost above the reservation settles with a spend hold, which refuses the next paid run.
+    const hold = budget.settle(reservation, costUsd, requestId, ceiling);
+    if (hold !== undefined) console.error(`${what}: spend hold ${hold.id}, cost above reservation`);
     const image = result.files.find((f) => f.mediaType.startsWith("image/"));
     const measured: Partial<CallResult> = {};
     if (image !== undefined) {
       const bytes = image.uint8Array;
       const file = `${variant.name}-${repeat}.png`;
       writeFileSync(join(OUT, file), bytes);
-      const colourType = pngColourType(bytes);
-      const raster = decodeImage(bytes);
+      // The PNG's colour type as pngjs reads it (6: RGBA, 2: RGB); null for anything not a PNG.
+      const png = image.mediaType === "image/png" ? PNG.sync.read(Buffer.from(bytes)) : undefined;
+      const colourType = png?.colorType ?? null;
+      const raster =
+        png === undefined
+          ? decodeImage(bytes)
+          : { width: png.width, height: png.height, data: new Uint8Array(png.data) };
       const total = raster.width * raster.height;
       let clear = 0;
       let notOpaque = 0;

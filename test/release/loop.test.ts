@@ -476,15 +476,16 @@ test("planStage forecasts a still and a strip without spending, and flags an ove
   });
   assert.deepEqual(
     still.perCandidate.map((c) => c.operation),
-    ["still", "cutout", "vision"],
+    ["still", "cutout", "holes", "vision"],
   );
-  assert.equal(still.calls, 6);
+  assert.equal(still.calls, 8);
   assert.ok(
     Math.abs(
       still.estimateUsd -
         2 *
           (oldRoutes.still.estimatedCostUsd +
             oldRoutes.cutout!.estimatedCostUsd +
+            oldRoutes.holes.estimatedCostUsd +
             oldRoutes.vision.estimatedCostUsd),
     ) < 1e-9,
   );
@@ -702,9 +703,9 @@ test("candidates generate in parallel, and their results, order and call records
   assert.equal(seen.peak, 4);
   assert.equal(run.candidates.map((c) => c.id).join(), "c1,c2,c3,c4");
   const operations = run.candidates.map((c) => c.provenance.calls.map((r) => r.operation).join());
-  assert.deepEqual(operations, Array(4).fill("still,cutout,vision"));
+  assert.deepEqual(operations, Array(4).fill("still,cutout,holes,vision"));
   const ids = run.candidates.flatMap((c) => c.provenance.calls.map((r) => r.requestId));
-  assert.equal(new Set(ids).size, 12, "each candidate records its own calls");
+  assert.equal(new Set(ids).size, 16, "each candidate records its own calls");
 });
 
 test("a fatal candidate's refused run records the earlier candidates: staged, or stopped mid-generation (#878)", async () => {

@@ -1283,6 +1283,6 @@ Under #987's margin, 71 of 72 pairs tie.
 | Native alpha | 0/40           | 0/40          | 40/40  | $0.041915     |
 | Matting      | 0/40           | 3/40          | 37/40  | $0.048840     |
 
-Every native candidate kept the model's alpha. Matting cut parts off a brass key, a campfire and a lit candle.
+Matting cut parts off a brass key, a campfire and a lit candle.
 
-**Decision.** By the issue's rule, native alpha fails less, so it is the default. The `still` route's `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency and keep the returned alpha. They matte only an opaque answer, which is no `output-settings` mismatch. Each candidate records `alphaPath` and an `alpha-path` reason. `cutout` still judges every candidate. A model that can't draw transparency (`openai/gpt-image-2` refuses it with HTTP 400) is never asked, and its requests are unchanged. Full-frame stills stay opaque.
+**Decision.** By the issue's rule, native alpha fails less, so it is the default. The `still` route's `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency and keep the returned alpha. They matte only an opaque answer (no `output-settings` mismatch). Each candidate records `alphaPath`, `nativeAlphaAsked` (from the kept image's request record) and an `alpha-path` reason. `cutout` and `holes` (animation QA's before-and-after decision) judge every cut-out still on both paths. A model that can't draw transparency (`openai/gpt-image-2` refuses it with HTTP 400) is never asked, and its requests are unchanged. Full-frame stills stay opaque.

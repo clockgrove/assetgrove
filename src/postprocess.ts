@@ -45,6 +45,8 @@ export interface Processed {
    * already cut out (its own alpha was kept). Recorded in the candidate's provenance.
    */
   backgrounds: Array<string | null>;
+  /** Per frame, the matte (or the frame's own alpha, kept) at the frame's resolution, before the fit. */
+  matted: Raster[];
 }
 
 function distance(a: readonly number[], b: readonly number[]): number {
@@ -283,6 +285,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
       .filter((p) => used.has(p.idx))
       .map((p) => p.hex),
     backgrounds: matted.map((m) => (m.background ? toHex(m.background) : null)),
+    matted: keyed,
   };
 }
 

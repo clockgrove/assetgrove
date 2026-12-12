@@ -6,9 +6,12 @@
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { ALPHA_PATH_CHECK, imageGenerators } from "../../src/generators/image.ts";
+import { decodePng } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
@@ -47,7 +50,7 @@ async function staged(routes: Routes, draw: (request: ImageRequest) => Raster) {
     // Each image is checked against what its call asked (#915).
     reported: {},
   });
-  const { run } = await stage({
+  const { run, runDir } = await stage({
     spec: still,
     specDir: w.dir,
     bible: w.bible,
@@ -60,10 +63,21 @@ async function staged(routes: Routes, draw: (request: ImageRequest) => Raster) {
     runsDir: w.runsDir,
   });
   const images = provider.calls.flatMap((c) => (c.kind === "image" ? [c.request] : []));
-  const cutouts = provider.calls.filter(
-    (c) => c.kind === "decide" && c.request.operation === "cutout",
+  const decided = (operation: string) =>
+    provider.calls.filter((c) => c.kind === "decide" && c.request.operation === operation).length;
+  return { run, runDir, images, cutouts: decided("cutout"), holes: decided("holes") };
+}
+
+/** Whether a delivered image has a row inside its subject's rows with no opaque pixel. */
+function rowGap(r: Raster): boolean {
+  const opaque = Array.from({ length: r.height }, (_, y) =>
+    Array.from({ length: r.width }, (_, x) => r.data[(y * r.width + x) * 4 + 3]!).some(
+      (a) => a >= 128,
+    ),
   );
-  return { run, images, cutouts: cutouts.length };
+  const first = opaque.indexOf(true);
+  const last = opaque.lastIndexOf(true);
+  return opaque.slice(first, last + 1).includes(false);
 }
 
 const nativeRoutes: Routes = {
@@ -71,14 +85,15 @@ const nativeRoutes: Routes = {
   still: { ...defaultRoutes.still, nativeAlpha: true },
 };
 
-test("on a route that draws transparency, stage asks for it, keeps the returned alpha and records native alpha; cutout judges every candidate", async () => {
-  const { run, images, cutouts } = await staged(nativeRoutes, (r) =>
+test("on a route that draws transparency, stage asks for it, keeps the returned alpha and records native alpha; cutout and holes judge every candidate", async () => {
+  const { run, images, cutouts, holes } = await staged(nativeRoutes, (r) =>
     askedBackground(r) === "transparent" ? cutOut(drawSubject(SIZE)) : drawSubject(SIZE),
   );
   assert.ok(images.length > 0);
   for (const r of images) assert.equal(askedBackground(r), "transparent");
   assert.equal(run.candidates.length, 4);
   assert.equal(cutouts, 4);
+  assert.equal(holes, 4);
   for (const c of run.candidates) {
     const p = c.provenance.parameters;
     assert.equal(p["alphaPath"], "native-alpha");
@@ -90,20 +105,44 @@ test("on a route that draws transparency, stage asks for it, keeps the returned 
     );
     assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
     assert.ok(c.reasons.some((x) => x.check === "cutout"));
+    assert.equal(c.reasons.find((x) => x.check === "holes")?.source, "decision");
   }
 });
 
-test("an opaque answer to the transparent ask is matted by stage, records matting and fails no output check", async () => {
-  const { run, images, cutouts } = await staged(nativeRoutes, () => drawSubject(SIZE));
+test("native alpha keeps the model's own mask where colour matting would differ: a transparent band across the subject stays transparent", async () => {
+  // The model's alpha clears the plain background and a band across the subject's middle, whose
+  // colours are the subject's own: matting by colour would keep the band opaque.
+  const banded = (r: Raster): Raster => {
+    const out = cutOut(r);
+    for (let y = Math.round(SIZE * 0.55); y < Math.round(SIZE * 0.65); y++)
+      for (let x = 0; x < SIZE; x++) out.data[(y * SIZE + x) * 4 + 3] = 0;
+    return out;
+  };
+  const native = await staged(nativeRoutes, () => banded(drawSubject(SIZE)));
+  const matted = await staged(nativeRoutes, () => drawSubject(SIZE));
+  const delivered = (s: Awaited<ReturnType<typeof staged>>) =>
+    s.run.candidates.map((c) => decodePng(new Uint8Array(readFileSync(join(s.runDir, c.file)))));
+  assert.equal(native.run.candidates.length, 4);
+  for (const [i, image] of delivered(native).entries()) {
+    assert.equal(native.run.candidates[i]!.provenance.parameters["alphaPath"], "native-alpha");
+    assert.ok(rowGap(image), "the band the model made transparent is transparent");
+  }
+  for (const image of delivered(matted)) assert.ok(!rowGap(image), "matting keeps the band");
+});
+
+test("an opaque answer to the transparent ask is matted by stage, records matting and fails no output check; cutout and holes judge every candidate", async () => {
+  const { run, images, cutouts, holes } = await staged(nativeRoutes, () => drawSubject(SIZE));
   for (const r of images) assert.equal(askedBackground(r), "transparent");
   assert.equal(run.candidates.length, 4);
   assert.equal(cutouts, 4);
+  assert.equal(holes, 4);
   for (const c of run.candidates) {
     assert.equal(c.provenance.parameters["alphaPath"], "matting");
     assert.deepEqual(c.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
     assert.equal(c.reasons.find((x) => x.check === ALPHA_PATH_CHECK)?.passed, true);
     assert.ok(!c.reasons.some((x) => x.check === "output-settings" && !x.passed));
     assert.ok(c.reasons.some((x) => x.check === "cutout"));
+    assert.equal(c.reasons.find((x) => x.check === "holes")?.source, "decision");
   }
 });
 

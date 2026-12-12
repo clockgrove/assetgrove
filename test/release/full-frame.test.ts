@@ -96,13 +96,15 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
     const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
     assert.equal(alphaPath, "matting");
     assert.equal(nativeAlphaAsked, routes === nb3 ? true : undefined);
-    const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK);
-    assert.equal(reasons.length, c.reasons.length - 1);
+    // ...and the `holes` decision on the cut-out, beside `cutout`.
+    const reasons = c.reasons.filter((r) => r.check !== ALPHA_PATH_CHECK && r.check !== "holes");
+    assert.equal(reasons.length, c.reasons.length - 2);
     // Every call's operation and prompt: the image request, the cut-out decision and the vision verdict.
-    const sent = provider.calls.map((call) => {
+    const sent = provider.calls.flatMap((call) => {
       const request = call.request as { operation?: string; prompt?: string };
-      return [request.operation, request.prompt];
+      return request.operation === "holes" ? [] : [[request.operation, request.prompt]];
     });
+    assert.equal(sent.length, provider.calls.length - 1);
     return [
       c.sha256,
       hash(JSON.stringify(reasons)),

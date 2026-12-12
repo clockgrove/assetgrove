@@ -17,8 +17,11 @@
  *
  * A candidate fails when either check does. Native alpha becomes the default only if its arm fails
  * less (`decision`). Every call goes through the product's `Caller` against the sample's own run cap
- * and spend ledger (`<work>/state/spend.jsonl`, work item `native-alpha`), and each step resumes: a
- * candidate already made or judged is not paid for again.
+ * and spend ledger (`<work>/state/spend.jsonl`, work item `native-alpha`); it refuses to start while
+ * a spend hold is not acknowledged (#1000). Each step resumes from the work directory's checkpoint
+ * (`<work>/candidates.json`, beside the model images it cached in `<work>/made/`): a candidate already
+ * made or judged is not paid for again. The published results are only written, never read, so a
+ * fresh work directory (a fresh checkout) makes and judges every candidate anew.
  *
  *   node scripts/native-alpha-sample.ts [--dry-run]
  *
@@ -44,7 +47,7 @@ import { pixelAskLines } from "../src/request.ts";
 import { CUTOUT_OPERATION, defaultRoutes } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import { loadSettings } from "../src/settings.ts";
-import { ledgerFor, SpendLedger } from "../src/spend.ts";
+import { assertNoOpenHold, ledgerFor, SpendLedger } from "../src/spend.ts";
 import { resolveStyle } from "../src/style.ts";
 import type { CallRecord } from "../src/types.ts";
 import { withConfirmedSpend } from "../test/fixtures/clearance.ts";
@@ -153,6 +156,8 @@ writeFileSync(
 );
 const env = { ...process.env, ASSETGROVE_CONFIG: settingsPath };
 const settings = loadSettings({ env, cwd: work });
+// No paid call while a spend hold is open, as every paid run (#1000).
+assertNoOpenHold(settings);
 const ledger = SpendLedger.fromSettings(settings, { workItem: WORK_ITEM, env });
 const spent = () => ledger.status().limits.find((l) => l.limit === "work-item")?.spentUsd ?? 0;
 const provider = new VercelGateway({
@@ -227,8 +232,14 @@ interface Candidate {
 
 const RESULTS = join(OUT, "results.json");
 mkdirSync(OUT, { recursive: true });
-const previous: Candidate[] = existsSync(RESULTS)
-  ? (JSON.parse(readFileSync(RESULTS, "utf8")).candidates as Candidate[])
+/** The resumable state: the candidates this work directory made and judged, beside their images. */
+const CHECKPOINT = join(work, "candidates.json");
+const madeOf = (id: string) => join(work, "made", `${id}.png`);
+// A candidate whose cached model image is gone is made again, with both judgments.
+const previous: Candidate[] = existsSync(CHECKPOINT)
+  ? (JSON.parse(readFileSync(CHECKPOINT, "utf8")) as Candidate[]).filter((c) =>
+      existsSync(madeOf(c.id)),
+    )
   : [];
 const candidates = new Map(previous.map((c) => [c.id, c]));
 
@@ -257,7 +268,7 @@ async function run(job: (typeof jobs)[number]): Promise<void> {
   };
   candidates.set(job.id, c);
   const call = caller(job.arm);
-  const stateMade = join(work, "made", `${job.id}.png`);
+  const stateMade = madeOf(job.id);
   mkdirSync(dirname(stateMade), { recursive: true });
   if (!c.made) {
     const records: CallRecord[] = [];
@@ -398,6 +409,7 @@ function summary() {
 
 function save(): void {
   const ordered = jobs.map((j) => candidates.get(j.id)).filter((c) => c !== undefined);
+  writeFileSync(CHECKPOINT, `${JSON.stringify(ordered, null, 2)}\n`);
   writeFileSync(
     RESULTS,
     `${JSON.stringify(
