@@ -38,6 +38,10 @@ Node 24 with pnpm ([decisions](docs/decisions.md#language-and-tooling)). Run `co
 | `pnpm test:all`     | Both suites, as the release suite runs them.              |
 | `pnpm test:real`    | The opt-in real-provider checks; they skip without a key. |
 
+### Git LFS
+
+A clone fetches only what `.lfsconfig` includes: test fixtures and docs. `bench/` and new folders stay pointers. Fetch one: `git lfs pull -I "bench/<name>/**" -X ""`. A benchmark commits its script, results and images under `bench/<name>/`. `pnpm check` caps the default fetch (`scripts/lfs-budget.ts`).
+
 Docs whose commands a test runs:
 
 - [docs/quick-start.md](docs/quick-start.md) is timed on every release ([docs/release.md](docs/release.md#the-timed-quick-start)). Its shell blocks run in order, as written. A line ending in `# timed-run: <id>` runs its scripted equivalent in `scripts/quick-start.ts`.
