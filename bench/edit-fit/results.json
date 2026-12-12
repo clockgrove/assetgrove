@@ -1,0 +1,69 @@
+{
+  "command": "request-change <card> --region \"0%,0%,100%,40% : make the cap red\" --candidates 1",
+  "profileFrames": {
+    "width": 128,
+    "height": 128
+  },
+  "still": {
+    "width": 128,
+    "height": 128
+  },
+  "exitCode": 0,
+  "spentUsd": 0.040426119999999996,
+  "errors": [],
+  "candidate": {
+    "delivered": {
+      "width": 128,
+      "height": 128
+    },
+    "fit": {
+      "from": {
+        "width": 1024,
+        "height": 1024
+      },
+      "to": {
+        "width": 128,
+        "height": 128
+      },
+      "matteBackgrounds": [
+        null
+      ]
+    },
+    "models": [
+      "google/gemini-nano-banana-3"
+    ],
+    "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+    "costUsd": 0.040419,
+    "requestIds": [
+      "gen_01M9M3K2ZARAREEJGFCTHPCDZJ"
+    ],
+    "reasons": [
+      {
+        "check": "changed_outside_region",
+        "passed": false,
+        "reason": "15.6% of the figure's pixels changed outside the regions",
+        "source": "deterministic",
+        "shadow": true
+      },
+      {
+        "check": "fit",
+        "passed": true,
+        "reason": "the edit came back 1024x1024 and was fitted to the 128x128 frame as a still is",
+        "source": "deterministic"
+      },
+      {
+        "check": "transparency",
+        "passed": true,
+        "reason": "988 of 16384 pixels have partial alpha, which the asset's style allows (alpha mode soft); 9501 transparent",
+        "source": "deterministic"
+      },
+      {
+        "check": "frame-count",
+        "passed": true,
+        "reason": "1 frames of 128x128, none empty",
+        "source": "deterministic"
+      }
+    ],
+    "transparentPixels": 9501
+  }
+}

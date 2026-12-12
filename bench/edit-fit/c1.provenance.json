@@ -1,0 +1,129 @@
+{
+  "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  "generator": "still",
+  "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+  "models": [
+    "google/gemini-nano-banana-3"
+  ],
+  "prompt": "Reference image 1 is the current version of the asset.\nEdit it as each change below asks, in its own area.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+  "parameters": {
+    "changeOf": {
+      "asset": "mushroom",
+      "version": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7",
+      "answers": [
+        "#09ffad5f19303983"
+      ]
+    },
+    "fit": {
+      "from": {
+        "width": 1024,
+        "height": 1024
+      },
+      "to": {
+        "width": 128,
+        "height": 128
+      },
+      "matteBackgrounds": [
+        null
+      ]
+    }
+  },
+  "requestIds": [
+    "gen_01M9M3K2ZARAREEJGFCTHPCDZJ"
+  ],
+  "referenceHashes": [
+    "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"
+  ],
+  "bibleVersion": "edit-fit-1",
+  "license": "NOASSERTION",
+  "providerTerms": [],
+  "startedAt": "2026-12-12T03:08:52.126Z",
+  "finishedAt": "2026-12-12T03:09:06.210Z",
+  "costUsd": 0.040419,
+  "calls": [
+    {
+      "modelDeclarations": {
+        "source": {
+          "status": "unknown"
+        },
+        "trainingData": {
+          "status": "unknown"
+        }
+      },
+      "operation": "edit",
+      "model": "google/gemini-nano-banana-3",
+      "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+      "prompt": "Reference image (the current version): use it as the instructions below describe.\nReference image 1 is the current version of the asset.\nEdit it as each change below asks, in its own area.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+      "parameters": {
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "references": [
+          {
+            "role": "the current version",
+            "path": "mushroom.png",
+            "sha256": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"
+          }
+        ]
+      },
+      "referenceHashes": [
+        "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"
+      ],
+      "promptLayout": "labelled",
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        }
+      },
+      "requestId": "gen_01M9M3K2ZARAREEJGFCTHPCDZJ",
+      "requestIdSource": "provider",
+      "startedAt": "2026-12-12T03:08:52.126Z",
+      "finishedAt": "2026-12-12T03:09:06.210Z",
+      "costUsd": 0.040419,
+      "costSource": "provider",
+      "tokens": {
+        "input": 1216,
+        "output": 1786,
+        "reasoning": 666
+      },
+      "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+      "providerTermsAsOf": "2026-11-07",
+      "outputGrant": {
+        "license": "LicenseRef-google-api",
+        "plan": "api",
+        "commercial": true,
+        "relabel": true
+      }
+    }
+  ],
+  "seed": 3580266281,
+  "steps": [
+    {
+      "op": "apply-style",
+      "params": {},
+      "engine": {
+        "name": "assetgrove-raster",
+        "version": "1.1.0"
+      },
+      "inputs": [
+        "979048efc38bc6e0f23c5ced166a984a606aa417ca05a010551cb8d5d3aed91e"
+      ],
+      "outputs": [
+        "6cfb06a9e986e9a6b55a2b94ebfa92fd36fa31f073ad85f5100a0d24c9f54765"
+      ]
+    }
+  ],
+  "binding": {
+    "mediaSha256": "ca045ce6a354f7f4de5adb8293daf1f378c4312f7e0b272b04fed872f747297c",
+    "recordSha256": "6880462c405762db33914daf65e4784519b4dd733f29403cd12f2b06d64236e1"
+  }
+}
