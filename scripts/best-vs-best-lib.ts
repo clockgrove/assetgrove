@@ -70,6 +70,36 @@ export function workDir(): string {
   return join(base, "best-vs-best");
 }
 
+/** The bench's spend ledger, which `openBench` reserves against: `<workDir>/state/spend.jsonl`. */
+export function benchLedgerPath(): string {
+  return join(workDir(), "state", "spend.jsonl");
+}
+
+/** When a call was reserved (just before it was sent) and settled (just after its answer). */
+export interface LedgerTimes {
+  reservedAt: string;
+  settledAt: string;
+}
+
+/**
+ * Each settled call's times in the spend ledger at `path`, by the provider's request ID it
+ * settled with. Reads the file only: no settings, no gateway, no spend. A missing file has none.
+ */
+export function ledgerTimes(path: string): Map<string, LedgerTimes> {
+  const times = new Map<string, LedgerTimes>();
+  const off = { settings: Number.POSITIVE_INFINITY };
+  const ledger = new SpendLedger({
+    path,
+    caps: { runUsd: off.settings, dailyUsd: off.settings, workItemUsd: off.settings },
+    daily: off,
+    workItemLimit: off,
+  });
+  for (const e of ledger.entries())
+    if (e.requestId !== undefined && e.settledAt !== undefined)
+      times.set(e.requestId, { reservedAt: e.at, settledAt: e.settledAt });
+  return times;
+}
+
 /** The gateway endpoint: `AI_GATEWAY_BASE_URL`, else Pendulum's relay, else the SDK's own. */
 function gatewayBaseURL(): string | undefined {
   const set = process.env["AI_GATEWAY_BASE_URL"];

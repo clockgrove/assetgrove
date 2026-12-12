@@ -72,6 +72,8 @@ import {
   JUDGE,
   metadataOf,
   NB3,
+  benchLedgerPath,
+  ledgerTimes,
   openBench,
   pool,
   png,
@@ -667,18 +669,38 @@ async function generate(op: Op, results: BenchResults): Promise<void> {
     }
 }
 
+/** The `atSource` of a time taken from the bench ledger, which says which entry it is. */
+const LEDGER_AT_SOURCE =
+  "bench ledger: the reservation time of the call this requestId settled (just before it was sent)";
+
 /**
  * Backfills the provenance of candidates made before it was recorded: the prompt from the same
- * generation inputs `generate` sends, the route from the arm, and `at` from `madeAt` (marked so).
+ * generation inputs `generate` sends, the route from the arm, and `at` from the bench ledger's
+ * reservation of the call its `requestId` settled, else from `madeAt` (each marked by `atSource`).
+ * A time already taken from the ledger is kept; one backfilled from `madeAt` gives way to the
+ * ledger's once the ledger has the call.
  */
 async function provenance(op: Op, results: BenchResults, madeAt: string, source: string) {
   const byArm = new Map(arms(op).map((a) => [a.id, a]));
+  const times = ledgerTimes(benchLedgerPath());
+  let fromLedger = 0;
   for (const c of results.candidates) {
     const arm = byArm.get(c.arm)!;
     c.prompt ??= (await requestOf(op, c.subject, arm)).prompt;
     c.route ??= arm.routes[OPERATIONS[op]]!;
-    if (c.at === undefined) Object.assign(c, { at: madeAt, atSource: source });
+    const logged = c.call.requestId === undefined ? undefined : times.get(c.call.requestId);
+    const backfilled = c.at === undefined || c.atSource?.startsWith("backfilled:") === true;
+    if (logged !== undefined && backfilled) {
+      Object.assign(c, {
+        at: logged.reservedAt,
+        atSource: `${LEDGER_AT_SOURCE}; settled ${logged.settledAt}`,
+      });
+      fromLedger++;
+    } else if (c.at === undefined) Object.assign(c, { at: madeAt, atSource: source });
   }
+  console.log(
+    `provenance: ${fromLedger} of ${results.candidates.length} times from ${benchLedgerPath()}`,
+  );
   await save(results);
 }
 
@@ -1028,7 +1050,8 @@ async function main(): Promise<void> {
     return;
   }
   console.log(await report(op, results));
-  console.log(`bench ledger spend so far: ${usd(openBench().spentUsd())}`);
+  // Reporting reads only the committed results: no bench settings, no gateway, no ledger.
+  if (step !== "report") console.log(`bench ledger spend so far: ${usd(openBench().spentUsd())}`);
 }
 
 await main();
