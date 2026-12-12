@@ -15,7 +15,7 @@ import { runCommand } from "../../src/commands/runner.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
 import { MASK_LABEL } from "../../src/image-model.ts";
 import { readRun } from "../../src/loop.ts";
-import { compositeMasked, flattenOnMatte } from "../../src/image/masked-edit.ts";
+import { compositeMasked, flattenOnMatte, sameShape } from "../../src/image/masked-edit.ts";
 import {
   createRaster,
   decodeImage,
@@ -240,4 +240,19 @@ test("a masked edit of a cut-out delivers a candidate that differs from the vers
     assert.deepEqual(getPixel(out, 0, 0), [250, 10, 10, 255]);
     assert.deepEqual(getPixel(out, 9, 9), [250, 10, 10, 255]);
   });
+});
+
+test("a masked edit is composited only from a result of the frame's shape", () => {
+  const r = (width: number, height: number) => ({ width, height, data: new Uint8Array(0) });
+  assert.equal(
+    sameShape(r(128, 128), r(1024, 1024)),
+    true,
+    "the model's 1K square for a square frame",
+  );
+  assert.equal(sameShape(r(1536, 1024), r(1264, 848)), true, "Gemini's 3:2 within 3%");
+  assert.equal(
+    sameShape(r(32, 32), r(30, 32)),
+    false,
+    "a tile sheet's wrong atlas size is not stretched",
+  );
 });

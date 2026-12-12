@@ -48,6 +48,20 @@ function drawnBackdrop(before: Raster, edited: Raster, region: Raster): number[]
   return channels.map((values) => values.sort((a, b) => a - b)[values.length >> 1]!);
 }
 
+/** A language-served model's returned ratio may differ by this share (src/image-output.ts). */
+const SHAPE_TOLERANCE = 0.03;
+
+/**
+ * Whether `result` is `before` at another size: the same ratio within the tolerance a Gemini size
+ * is checked at (1024x1024 for a 128x128 frame, 1264x848 for 1536x1024). Only such a result is
+ * composited in place; any other shape is delivered as it came, so its own checks judge it.
+ */
+export function sameShape(before: Raster, result: Raster): boolean {
+  return (
+    Math.abs(result.width / result.height / (before.width / before.height) - 1) <= SHAPE_TOLERANCE
+  );
+}
+
 /**
  * The edit delivered in place: `result` (resized to `before` by nearest neighbour) inside `mask`
  * (the region convention, resized the same way), `before`'s own pixels everywhere else. Inside the
