@@ -1229,6 +1229,6 @@ Unknown prompt sizes count 8,192 bytes. A call settling above its reservation st
 - **Opaque base.** A cut-out is flattened on white; the mask is a binary PNG, white inside.
 - **In place.** Outside the mask every pixel, alpha included, is the version's own. Inside, a pixel the version left transparent stays so where the model drew only background. #999's fit stands. A frame fix on a mask route edits the frame in place, with no matte, scale decision or registration. OpenAI's masked edit composites alike.
 
-Measured ([bench/masked-edit](../bench/masked-edit/README.md), masked vs whole image): test 5's 20 edits pass 18 vs 15, outside change 0% vs 2.49%, identity 0.735 vs 0.732; 5 frame fixes flicker 0.012 vs 0.101 against their neighbours. The live run on the default `edit` route changed 0 of 9,856 pixels outside ($0.0420045).
+Measured ([bench/masked-edit](../bench/masked-edit/README.md), masked vs whole image): test 5's 20 edits pass 18 vs 15, outside change 0% vs 2.49%, identity 0.735 vs 0.732; 5 frame fixes flicker 0.012 vs 0.101 against their neighbours. The live run on the default `edit` route changed 0 of 9,856 pixels outside ($0.0416595).
 
 Decision: the masked edit did better on both; it is the default for an edit and a frame fix wherever the model takes a mask; not a setting.

@@ -7,8 +7,8 @@
   "parameters": {
     "changeOf": {
       "asset": "mushroom",
-      "version": "d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e",
-      "answers": ["#e8536d0fef7bb623"]
+      "version": "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6",
+      "answers": ["#eb18e6c0e3c191b5"]
     },
     "mask": {
       "path": "regions",
@@ -27,14 +27,14 @@
       "matteBackgrounds": ["#ffffff"]
     }
   },
-  "requestIds": ["gen_01M9MGFFWAWVMMQP9AHGQBHW9P"],
-  "referenceHashes": ["d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e"],
+  "requestIds": ["gen_01M9MK5G2WQ3ZN4YE5NJEK3J5Q"],
+  "referenceHashes": ["90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6"],
   "bibleVersion": "edit-fit-1",
   "license": "NOASSERTION",
   "providerTerms": [],
-  "startedAt": "2026-12-12T06:53:54.924Z",
-  "finishedAt": "2026-12-12T06:54:13.510Z",
-  "costUsd": 0.0420045,
+  "startedAt": "2026-12-12T07:40:53.050Z",
+  "finishedAt": "2026-12-12T07:41:12.907Z",
+  "costUsd": 0.0416595,
   "calls": [
     {
       "modelDeclarations": {
@@ -48,7 +48,7 @@
       "operation": "edit",
       "model": "google/gemini-nano-banana-3",
       "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
-      "prompt": "Reference image (the current version): use it as the instructions below describe.\nReference image 1 is the current version of the asset.\nEdit only the masked area; keep everything outside it exactly as it is.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+      "prompt": "Reference image (the current version): use it as the instructions below describe.\nReference image 1 is the current version of the asset.\nEdit only the masked area; keep everything outside it exactly as it is.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.\nThe next image is a binary mask the size of the first image, the one to edit: white marks the only area you may change; everything black must stay exactly as it is in the first image. Return the whole edited image at the first image's framing.",
       "parameters": {
         "languageImage": {
           "aspectRatio": "1:1",
@@ -59,7 +59,7 @@
           {
             "role": "the current version",
             "path": "mushroom.png",
-            "sha256": "d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e"
+            "sha256": "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6"
           }
         ],
         "mask": {
@@ -68,7 +68,7 @@
         }
       },
       "referenceHashes": [
-        "d44921c6f8ecd5deca2e6d0c98fcd3f766df582ad2032da2fa16a72f40e6953e",
+        "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6",
         "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
       ],
       "promptLayout": "labelled",
@@ -84,16 +84,16 @@
           "outputFormat": "png"
         }
       },
-      "requestId": "gen_01M9MGFFWAWVMMQP9AHGQBHW9P",
+      "requestId": "gen_01M9MK5G2WQ3ZN4YE5NJEK3J5Q",
       "requestIdSource": "provider",
-      "startedAt": "2026-12-12T06:53:54.924Z",
-      "finishedAt": "2026-12-12T06:54:13.510Z",
-      "costUsd": 0.0420045,
+      "startedAt": "2026-12-12T07:40:53.050Z",
+      "finishedAt": "2026-12-12T07:41:12.907Z",
+      "costUsd": 0.0416595,
       "costSource": "provider",
       "tokens": {
         "input": 2393,
-        "output": 1762,
-        "reasoning": 642
+        "output": 1716,
+        "reasoning": 596
       },
       "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
       "providerTermsAsOf": "2026-11-07",
@@ -105,7 +105,7 @@
       }
     }
   ],
-  "seed": 879637287,
+  "seed": 4072452941,
   "steps": [
     {
       "op": "apply-style",
@@ -114,12 +114,12 @@
         "name": "assetgrove-raster",
         "version": "1.1.0"
       },
-      "inputs": ["10494efaead0998074c4a0deacc30a057f25100ec23cdbd1691e2609fdc7b448"],
-      "outputs": ["9441c0cf8461bce98938961487ea7d37afc8d7a69e306803ef5dcc5f3ecb50bc"]
+      "inputs": ["8c270a2312cf4e42e8b0638e58ef3116e2c3da7651baa988444190827b31cd50"],
+      "outputs": ["7444ee253ceb4524a46c37388c3f76e3466fc35f1100143af19a505b4c8e5559"]
     }
   ],
   "binding": {
-    "mediaSha256": "e05726d157c58492c45279ee0c55434018e65142cff42258dd2b4b8ca8525131",
-    "recordSha256": "4976afbf4595f0221543f4ef6625a0110ffbfe16001922a3f8a70cd27820ad6b"
+    "mediaSha256": "c79ee154546ed5fbb28faa817322318c4625972860b94e96737aeae81d1b5aa0",
+    "recordSha256": "4124f14dacbee57723360274f8ba0afcd70c2e5d752d805b18607546cd145966"
   }
 }

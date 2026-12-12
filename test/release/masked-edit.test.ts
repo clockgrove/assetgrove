@@ -3,7 +3,7 @@
  * outside the mask, the gateway sends Nano Banana 3 an opaque base and a binary mask, and a run
  * delivers a candidate that differs from the version only inside the region.
  */
-import "../fixtures/env.ts";
+import { writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,6 +13,8 @@ import { test } from "node:test";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
+import { MASK_LABEL } from "../../src/image-model.ts";
+import { readRun } from "../../src/loop.ts";
 import { compositeMasked, flattenOnMatte } from "../../src/image/masked-edit.ts";
 import {
   createRaster,
@@ -88,6 +90,24 @@ test("a masked composite keeps every pixel outside the mask and takes only drawn
   const drawn = compositeMasked(before, grey, mask);
   assert.deepEqual(getPixel(drawn, 2, 1), [0, 0, 0, 0]);
   assert.deepEqual(getPixel(drawn, 3, 1), [250, 10, 10, 255]);
+});
+
+test("a masked composite of an already cut-out result keeps the result's alpha inside the mask", () => {
+  const before = cutOut(8);
+  const mask = boxMask(8, [2, 0, 6, 4]);
+  // A fitted edit (#999): a cut-out that removed an opaque pixel and softened another.
+  const fitted = cutOut(8);
+  setPixel(fitted, 4, 2, [0, 0, 0, 0]);
+  setPixel(fitted, 5, 3, [250, 10, 10, 128]);
+  setPixel(fitted, 3, 3, [0, 0, 0, 0]);
+  const out = compositeMasked(before, fitted, mask);
+  assert.deepEqual(getPixel(out, 4, 2), [0, 0, 0, 0], "a removed pixel stays transparent");
+  assert.deepEqual(getPixel(out, 5, 3), [250, 10, 10, 128], "a soft edge keeps its alpha");
+  assert.deepEqual(getPixel(out, 3, 3), [0, 0, 0, 0], "the background is never made solid");
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++)
+      if (!(x >= 2 && x < 6 && y < 4))
+        assert.deepEqual(getPixel(out, x, y), getPixel(before, x, y), `(${x}, ${y}) outside`);
 });
 
 test("flattening on the matte makes every pixel opaque and a transparent one white", () => {
@@ -178,6 +198,7 @@ test("the gateway sends Nano Banana 3 an opaque base and a binary mask, and any 
 });
 
 test("a masked edit of a cut-out delivers a candidate that differs from the version only inside the region", async () => {
+  writeSettings({ routes: {} }); // the default edit route, Nano Banana 3
   const version = cutOut(40);
   const p = await project(undefined, version);
   const s = await script(p.dir, { outside: 200 });
@@ -197,7 +218,14 @@ test("a masked edit of a cut-out delivers a candidate that differs from the vers
     // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
     const f = done.fields as Record<string, any>;
     assert.equal(f.job, "masked-edit");
-    assert.ok((await s.calls())[0]?.mask, "the edit call carries a mask");
+    const [sent] = await s.calls();
+    assert.ok(sent?.mask, "the edit call carries a mask");
+    // The recorded prompt, which the forecast counts, carries the label the gateway sends before
+    // the mask; the provider is handed the prompt without it and adds it once.
+    const run = await readRun(f.runDir);
+    const record = run.candidates[0]!.provenance.calls.find((c) => c.operation === "edit");
+    assert.equal(record?.model, NB3);
+    assert.equal(record?.prompt, `${sent.prompt}\n${MASK_LABEL}`);
     const [candidate] = f.candidates;
     assert.equal(candidate.outsideChange, 0);
     assert.ok(

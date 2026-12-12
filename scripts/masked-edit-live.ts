@@ -17,7 +17,8 @@ import { join } from "node:path";
 import { requestChangeCommand } from "../src/commands/request-change.ts";
 import { runCommand } from "../src/commands/runner.ts";
 import { writeToTarget } from "../src/handoff.ts";
-import { createRaster, decodePng, encodePng, setPixel } from "../src/image/raster.ts";
+import { createRaster, decodePng, encodePng, setPixel, stripBounds } from "../src/image/raster.ts";
+import { alphaThreshold } from "../src/style.ts";
 import { PROFILE_PRESETS } from "../src/init.ts";
 import { gitTarget } from "../test/fixtures/git.ts";
 import { libraryProfile } from "../test/fixtures/library.ts";
@@ -64,10 +65,16 @@ function mushroom() {
   return r;
 }
 
+/** The work directory exported records name: never the machine's own (a public repository). */
+const SYNTHETIC_WORK = "/work/masked-edit-live";
+
 async function main(): Promise<void> {
   const work = await mkdtemp(
     join(process.env["PENDULUM_STATE_DIR"] ?? join(ROOT, ".."), "masked-edit-live-"),
   );
+  /** A run record copied into the public bench with the machine's work directory made synthetic. */
+  const exportJson = async (from: string, to: string) =>
+    writeFile(to, (await readFile(from, "utf8")).replaceAll(work, SYNTHETIC_WORK));
   const gateway = await benchGatewayURL();
   const { baseURL } = gateway;
   const settingsPath = join(work, "settings.json");
@@ -207,11 +214,26 @@ async function main(): Promise<void> {
         requestIds: c.provenance.requestIds,
         reasons: c.reasons,
         transparentPixels: image.data.filter((v, i) => i % 4 === 3 && v === 0).length,
+        // Inside the region, pixels transparent in the version that the delivered image made solid.
+        madeSolidInsideRegion: Array.from({ length: SIDE * REGION_ROWS }).filter(
+          (_v, k) => before.data[k * 4 + 3] === 0 && image.data[k * 4 + 3] === 255,
+        ).length,
+        // The staged bounds, and the delivered figure's own at the profile's alpha threshold.
+        bounds: {
+          staged: c.fields["bounds"],
+          measured: stripBounds(
+            image,
+            { width: SIDE, height: SIDE },
+            1,
+            alphaThreshold(profile.style),
+          ),
+        },
       };
       await copyFile(join(dir, c.file), join(OUT, "c1.png"));
-      await copyFile(join(dir, `${c.id}.provenance.json`), join(OUT, "c1.provenance.json"));
+      await exportJson(join(dir, `${c.id}.provenance.json`), join(OUT, "c1.provenance.json"));
     }
-    for (const file of ["run.json", "compare.png", "contact.png"])
+    await exportJson(join(dir, "run.json"), join(OUT, "run.json")).catch(() => {});
+    for (const file of ["compare.png", "contact.png"])
       await copyFile(join(dir, file), join(OUT, file)).catch(() => {});
   }
   await writeFile(join(OUT, "results.json"), `${JSON.stringify(results, null, 2)}\n`);

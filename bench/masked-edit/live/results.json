@@ -9,7 +9,7 @@
     "height": 128
   },
   "exitCode": 0,
-  "spentUsd": 0.04201162,
+  "spentUsd": 0.04166662,
   "errors": [],
   "job": "masked-edit",
   "candidate": {
@@ -42,8 +42,8 @@
     },
     "models": ["google/gemini-nano-banana-3"],
     "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
-    "costUsd": 0.0420045,
-    "requestIds": ["gen_01M9MGFFWAWVMMQP9AHGQBHW9P"],
+    "costUsd": 0.0416595,
+    "requestIds": ["gen_01M9MK5G2WQ3ZN4YE5NJEK3J5Q"],
     "reasons": [
       {
         "check": "fit",
@@ -54,7 +54,7 @@
       {
         "check": "transparency",
         "passed": true,
-        "reason": "all 16384 pixels have alpha 0 or 255; 8048 transparent",
+        "reason": "442 of 16384 pixels have partial alpha, which the asset's style allows (alpha mode soft); 10293 transparent",
         "source": "deterministic"
       },
       {
@@ -64,6 +64,21 @@
         "source": "deterministic"
       }
     ],
-    "transparentPixels": 8048
+    "transparentPixels": 10293,
+    "madeSolidInsideRegion": 1734,
+    "bounds": {
+      "staged": {
+        "x": 4,
+        "y": 2,
+        "width": 120,
+        "height": 116
+      },
+      "measured": {
+        "x": 4,
+        "y": 2,
+        "width": 120,
+        "height": 116
+      }
+    }
   }
 }

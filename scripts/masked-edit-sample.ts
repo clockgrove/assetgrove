@@ -16,7 +16,8 @@
  *   frame's), and outside the box.
  *
  * Every call goes through the bench's own caps and ledger (`best-vs-best-lib.ts`, work item
- * `best-vs-best`), and `request-change` also under its own confirmation, caps and ledger. Results
+ * `best-vs-best`); `request-change` runs under its own confirmation and run cap, on that same ledger
+ * and work item. Results
  * are kept per item in `<work>/masked-edit-sample.json`, so a rerun calls only what is missing.
  *
  *   node scripts/masked-edit-sample.ts
@@ -48,6 +49,7 @@ import { libraryProfile } from "../test/fixtures/library.ts";
 import { PROFILE_PRESETS } from "../src/init.ts";
 import { benchGatewayURL } from "./bench-relay.ts";
 import {
+  BENCH_USD,
   JUDGE,
   ROOT,
   benchRoutes,
@@ -251,8 +253,10 @@ async function maskedEdit(e: (typeof EDITS)[number]) {
     settingsPath,
     `${JSON.stringify({
       format: "assetgrove-settings/2",
-      stateDir: join(work, "state"),
-      caps: { runUsd: CAP_USD, dailyUsd: CAP_USD, workItemUsd: CAP_USD },
+      // The bench's own ledger and limits (work item `best-vs-best`), so these runs count against
+      // the shared bench spend with the judges and the frame fixes; each run keeps its own cap.
+      stateDir: join(workDir(), "state"),
+      caps: { runUsd: CAP_USD, dailyUsd: BENCH_USD, workItemUsd: BENCH_USD },
       headless: { operator: "masked-edit-sample" },
       environment: {
         allow: ["NODE_USE_ENV_PROXY", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"].filter(
@@ -261,7 +265,7 @@ async function maskedEdit(e: (typeof EDITS)[number]) {
       },
       providers: {
         "vercel-ai-gateway": {
-          limit: { kind: "key-budget", usd: CAP_USD },
+          limit: { kind: "key-budget", usd: BENCH_USD },
           ...(gateway.baseURL !== undefined && { baseURL: gateway.baseURL }),
         },
       },
@@ -328,7 +332,13 @@ async function maskedEdit(e: (typeof EDITS)[number]) {
     const [x, y, w, h] = e.box;
     const outcome = await runCommand(
       requestChangeCommand,
-      { address: card, region: [`${x}%,${y}%,${w}%,${h}% : ${e.change}`], candidates: 1, runs },
+      {
+        address: card,
+        region: [`${x}%,${y}%,${w}%,${h}% : ${e.change}`],
+        candidates: 1,
+        runs,
+        workItem: "best-vs-best",
+      },
       { settings, log: () => {} },
     );
     if (outcome.exitCode !== 0)

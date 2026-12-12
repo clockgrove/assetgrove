@@ -54,11 +54,13 @@ function drawnBackdrop(before: Raster, edited: Raster, region: Raster): number[]
  * mask, where `before` was not fully opaque and the result shows a backdrop (the matte it was sent
  * on, or the one it drew where `before` is transparent outside the mask), `before`'s pixel is
  * kept, so a cut-out keeps its transparency where the model left the background; any other masked
- * pixel is the result's, opaque.
+ * pixel is the result's, opaque. A result that is already a cut-out (one with transparency, as a
+ * still's edit fitted to its frame is, #999) is taken as it is inside the mask, alpha included.
  */
 export function compositeMasked(before: Raster, result: Raster, mask: Raster): Raster {
   const edited = sizedTo(result, before);
   const region = sizedTo(mask, before);
+  if (hasTransparency(edited)) return spliceMasked(before, edited, region);
   const backdrops = [[...MASKED_EDIT_MATTE], drawnBackdrop(before, edited, region)].filter(
     (b): b is number[] => b !== undefined,
   );

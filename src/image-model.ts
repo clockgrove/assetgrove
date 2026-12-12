@@ -59,6 +59,19 @@ export const INTERACTIONS_IMAGE_MODELS: ReadonlySet<string> = new Set([
 export const MASKED_IMAGE_MODELS: ReadonlySet<string> = new Set(["google/gemini-nano-banana-3"]);
 
 /**
+ * The label a masked edit on such a model sends before the mask (#1014, the wording
+ * `bench/nb3-mask/` measured): one more text part, so the call's recorded prompt and its forecast
+ * carry it too.
+ */
+export const MASK_LABEL =
+  "The next image is a binary mask the size of the first image, the one to edit: white marks the only area you may change; everything black must stay exactly as it is in the first image. Return the whole edited image at the first image's framing.";
+
+/** Whether an image call on `model` sends its mask, with `MASK_LABEL`: a mask and an image to edit. */
+export function sendsMask(model: string, references: number, mask: boolean): boolean {
+  return mask && references > 0 && MASKED_IMAGE_MODELS.has(model);
+}
+
+/**
  * A setting a route's own `providerOptions.google` image entry asks for (#862): from the form the
  * model reads first, else from the other form, which the call moves into the model's form.
  */

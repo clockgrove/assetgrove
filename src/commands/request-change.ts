@@ -41,7 +41,9 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { runKindChecks } from "../generators/generator.ts";
 import { fitEditedStill, stillFitNeedsPalette, stillGenerator } from "../generators/image.ts";
 import type { Generator, KindCheck } from "../generators/generator.ts";
-import { decodeImage, encodeModelPng, encodePng } from "../image/raster.ts";
+import { decodeImage, encodeModelPng, encodePng, stripBounds } from "../image/raster.ts";
+import { fullFrameOf } from "../full-frame.ts";
+import { alphaThreshold } from "../style.ts";
 import { compositeMasked } from "../image/masked-edit.ts";
 import type { Raster } from "../image/raster.ts";
 import { BIBLE_PATH } from "../init.ts";
@@ -350,8 +352,12 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     const frames = new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : [])));
     if (kind === "frame") {
       checkFrames(frames, imageSize(bytes), profileFrame(source.profile));
-      const scaleRoute = routes["fix-scale"];
-      if (!scaleRoute) throw new InputError('no model route for operation "fix-scale"');
+      // On a route that takes a mask the frame is fixed in place, with no scale decision (#1014):
+      // the fix-scale route is needed, and its decisions forecast, only for a whole-frame fix.
+      frameMasks = providers.declares(route, "mask");
+      const scaleRoute = frameMasks ? undefined : routes["fix-scale"];
+      if (!frameMasks && !scaleRoute)
+        throw new InputError('no model route for operation "fix-scale"');
       promptText.push(
         source.spec.animationFamily ?? "strip",
         source.spec.subject ?? source.spec.assetId ?? asset.assetId,
@@ -374,10 +380,11 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
           routes,
         ),
         jobOf("edit", route, candidates * frames.size),
-        jobOf("fix-scale", scaleRoute, candidates * frames.size),
+        ...(scaleRoute !== undefined
+          ? [jobOf("fix-scale", scaleRoute, candidates * frames.size)]
+          : []),
       ];
       job = "fix-frame";
-      frameMasks = providers.declares(route, "mask");
     } else {
       jobs = [jobOf("edit", route, candidates)];
       job = providers.declares(route, "mask") ? "masked-edit" : "edit";
@@ -1136,6 +1143,16 @@ version is appended with answers naming the requests. The run that made the asse
             if (mask !== undefined) {
               decoded = compositeMasked(original, decoded, decodeImage(mask.bytes));
               image = { ...image, bytes: encodePng(decoded), mediaType: "image/png" };
+              // The staged bounds are the composite's own visible figure, not the fitted raster's
+              // (docs/handoff.md); a full frame keeps the whole frame, as its fit gives.
+              if (fitted !== undefined && fullFrameOf(source.spec) === undefined)
+                fitted.bounds =
+                  stripBounds(
+                    decoded,
+                    { width: decoded.width, height: decoded.height },
+                    1,
+                    alphaThreshold(source.profile.style),
+                  ) ?? fitted.bounds;
             }
             checkReasons = fitReasons;
             if (changeQa && qaRegistry) {

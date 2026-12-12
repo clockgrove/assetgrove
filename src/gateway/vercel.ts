@@ -1,7 +1,7 @@
 import type * as Ai from "ai";
 import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
-import { INTERACTIONS_IMAGE_MODELS, MASKED_IMAGE_MODELS } from "../image-model.ts";
+import { INTERACTIONS_IMAGE_MODELS, MASK_LABEL, sendsMask } from "../image-model.ts";
 import { flattenOnMatte, hasTransparency } from "../image/masked-edit.ts";
 import { createRaster, decodeImage, encodeModelPng, setPixel, sizedTo } from "../image/raster.ts";
 import { maskInside } from "../regions.ts";
@@ -250,10 +250,8 @@ export class VercelGateway implements GenerationProvider {
     }
     const providerOptions = { ...own, google: { ...google, ...image } };
     const masked =
-      req.mask !== undefined &&
-      MASKED_IMAGE_MODELS.has(req.model) &&
-      req.references[0] !== undefined
-        ? maskedInputs(req.references[0], req.mask)
+      req.mask !== undefined && sendsMask(req.model, req.references.length, true)
+        ? maskedInputs(req.references[0]!, req.mask)
         : undefined;
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateText({
@@ -582,10 +580,6 @@ export class VercelGateway implements GenerationProvider {
     };
   }
 }
-
-/** The label before the mask a masked Gemini edit sends (#1014, the wording `bench/nb3-mask/` measured). */
-const MASK_LABEL =
-  "The next image is a binary mask the size of the first image, the one to edit: white marks the only area you may change; everything black must stay exactly as it is in the first image. Return the whole edited image at the first image's framing.";
 
 /**
  * What a model that takes a mask is sent (#1014): the image it edits flattened opaque on the matte

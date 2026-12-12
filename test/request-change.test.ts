@@ -22,7 +22,14 @@ import type { ConfirmPort, ConfirmRequest } from "../src/confirm/prompt.ts";
 import { EXTENSION_API } from "../src/extension/api.ts";
 import { CORE_ENTRY, ExtensionRegistry, checkExtension } from "../src/extensions/registry.ts";
 import type { Generator } from "../src/generators/generator.ts";
-import { createRaster, decodePng, encodePng, getPixel, setPixel } from "../src/image/raster.ts";
+import {
+  createRaster,
+  decodePng,
+  encodeModelPng,
+  encodePng,
+  getPixel,
+  setPixel,
+} from "../src/image/raster.ts";
 import { BIBLE_PATH } from "../src/init.ts";
 import { parseReview, versionStatus } from "../src/library/review.ts";
 import { readRun } from "../src/loop.ts";
@@ -709,7 +716,15 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
     for (const i of [0, 1, 3])
       assert.deepEqual(frameOf(after, i), frameOf(strip, i), `frame ${i + 1}`);
     assert.notDeepEqual(frameOf(after, 2), frameOf(strip, 2), "frame 3 changed");
-    assert.ok(calls[0]!.mask, "the frame's region goes as a mask");
+    // The mask is the whole 16×16 box at the frame's size: opaque white inside, transparent outside.
+    const expected = createRaster(32, 32);
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) setPixel(expected, x, y, [255, 255, 255, 255]);
+    assert.equal(
+      calls[0]!.mask,
+      createHash("sha256").update(encodeModelPng(expected)).digest("hex"),
+      "the frame's region goes as a mask",
+    );
     const outside = (r: { width: number; data: Uint8Array }) =>
       frameOf(r, 2).filter((_v, k) => Math.floor(k / 4 / 32) >= 16 || ((k / 4) | 0) % 32 >= 16);
     assert.deepEqual(outside(after), outside(strip), "frame 3 outside the box is unchanged");
@@ -718,45 +733,46 @@ test("a frame region edits only that frame, through fix-frame's path", async () 
   });
 });
 
-test("a frame region's dry run confirms the fix-scale decision with the edit, one per candidate and frame", async () => {
-  const strip = walkStrip();
-  const p = await project(
-    { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" },
-    strip,
-  );
-  const s = await script(p.dir);
-  await inProject(p.dir, async () => {
-    const dry = await runCommand(
-      requestChangeCommand,
-      {
-        address: p.card,
-        region: ["0,0,16,16 frame 2 : lift the tail", "0,0,16,16 frame 3 : raise the paw"],
-        candidates: 2,
-        runs: p.runs,
-        providerScript: s.path,
-        dryRun: true,
-      },
-      context(),
+for (const mask of [false, true])
+  test(`a frame region's dry run confirms the ${mask ? "edits alone on a mask route (an in-place fix asks no fix-scale decision)" : "fix-scale decision with the edit, one per candidate and frame"}`, async () => {
+    const strip = walkStrip();
+    const p = await project(
+      { kind: "sprite-strip", assetId: "walker", animationFamily: "walk" },
+      strip,
     );
-    assert.equal(dry.exitCode, 0, dry.error?.message);
-    assert.equal((dry.fields["plan"] as { job: string }).job, "fix-frame");
-    const jobs = dry.fields["jobs"] as Array<{
-      operation: string;
-      count: number;
-      estimatedCostUsd: number;
-    }>;
-    // Two candidates, each fixing frames 2 and 3: four edits and up to four size decisions.
-    assert.equal(jobs.find((j) => j.operation === "edit")?.count, 4);
-    assert.equal(jobs.find((j) => j.operation === "fix-scale")?.count, 4);
-    // The forecast a person confirms is the sum over these jobs, so it carries the size decisions.
-    const forecast = dry.fields["forecastUsd"] as number;
-    const scale = jobs.find((j) => j.operation === "fix-scale")!;
-    assert.ok(scale.estimatedCostUsd > 0, "the size decision is priced");
-    const sum = jobs.reduce((total, j) => total + j.count * j.estimatedCostUsd, 0);
-    assert.ok(Math.abs(forecast - sum) < 1e-9, `forecast ${forecast} is the jobs' sum ${sum}`);
-    assert.equal((await s.calls()).length, 0, "the plan step makes no call");
+    const s = await script(p.dir, { mask });
+    await inProject(p.dir, async () => {
+      const dry = await runCommand(
+        requestChangeCommand,
+        {
+          address: p.card,
+          region: ["0,0,16,16 frame 2 : lift the tail", "0,0,16,16 frame 3 : raise the paw"],
+          candidates: 2,
+          runs: p.runs,
+          providerScript: s.path,
+          dryRun: true,
+        },
+        context(),
+      );
+      assert.equal(dry.exitCode, 0, dry.error?.message);
+      assert.equal((dry.fields["plan"] as { job: string }).job, "fix-frame");
+      const jobs = dry.fields["jobs"] as Array<{
+        operation: string;
+        count: number;
+        estimatedCostUsd: number;
+      }>;
+      // Two candidates, each fixing frames 2 and 3: four edits and up to four size decisions.
+      assert.equal(jobs.find((j) => j.operation === "edit")?.count, 4);
+      assert.equal(jobs.find((j) => j.operation === "fix-scale")?.count, mask ? undefined : 4);
+      // The forecast a person confirms is the sum over these jobs, so it carries the size decisions.
+      const forecast = dry.fields["forecastUsd"] as number;
+      const scale = jobs.find((j) => j.operation === "fix-scale");
+      assert.ok(mask || scale!.estimatedCostUsd > 0, "the size decision is priced");
+      const sum = jobs.reduce((total, j) => total + j.count * j.estimatedCostUsd, 0);
+      assert.ok(Math.abs(forecast - sum) < 1e-9, `forecast ${forecast} is the jobs' sum ${sum}`);
+      assert.equal((await s.calls()).length, 0, "the plan step makes no call");
+    });
   });
-});
 
 test("a frame region of a family no template names makes one motion-template decision, recorded in every candidate's provenance", async () => {
   const strip = walkStrip();

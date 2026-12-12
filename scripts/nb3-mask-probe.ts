@@ -38,7 +38,7 @@ import { maskInside } from "../src/regions.ts";
 import type { Region } from "../src/regions.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { loadSettings } from "../src/settings.ts";
-import { SpendLedger } from "../src/spend.ts";
+import { SpendLedger, assertNoOpenHold } from "../src/spend.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "bench/nb3-mask");
@@ -215,7 +215,11 @@ for (const { edit, arm } of plan) {
   const maskBytes = await binaryMask(region, base.width, base.height);
   if (arm === "mask") writeFileSync(join(OUT, `region-${edit.slug}.png`), maskBytes);
   const what = `nb3-mask ${edit.slug} ${arm}`;
-  const reservation = budget.reserve(worstUsd, what, `vercel-ai-gateway:edit:${NB3}`, {
+  // An open spend hold (a call that settled above its ceiling) refuses every further paid call.
+  assertNoOpenHold(settings);
+  const route = `vercel-ai-gateway:edit:${NB3}`;
+  const ceiling = { ceilingUsd: worstUsd, provider: "vercel-ai-gateway", route };
+  const reservation = budget.reserve(worstUsd, what, route, {
     provider: "vercel-ai-gateway",
     ceilingUsd: worstUsd,
   });
@@ -250,7 +254,7 @@ for (const { edit, arm } of plan) {
     const costUsd = reported ?? worstUsd;
     const requestId =
       typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
-    budget.settle(reservation, costUsd, requestId);
+    budget.settle(reservation, costUsd, requestId, ceiling);
     const file = result.files.find((f) => f.mediaType.startsWith("image/"));
     record = {
       subject: edit.slug,
