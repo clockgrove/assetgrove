@@ -19,7 +19,7 @@ import { createRaster, decodePng, encodePng, setPixel } from "../../src/image/ra
 import { stage } from "../../src/loop.ts";
 import type { StageOptions } from "../../src/loop.ts";
 import { applyPlan, createPlan } from "../../src/planning.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { generateSheet } from "../../src/sheet/generate.ts";
 import type { AssetSpec, StyleBible } from "../../src/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -59,7 +59,7 @@ function options(world: World, spec: AssetSpec, extra: Partial<StageOptions> = {
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: scriptedProvider(),
     providerName: "scripted",
     generators: imageGenerators,
@@ -417,7 +417,7 @@ test("apply and generate-sheet also write contact.png", async () => {
       style: { alpha: { mode: "soft" }, color: { rule: "full" } },
       manifest: { ...(base.manifest as Record<string, unknown>), style: "{{profile.style?}}" },
     },
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: sheetProvider,
     providerName: "scripted",
     importsDir: join(w.dir, "imports"),

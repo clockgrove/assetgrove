@@ -24,7 +24,7 @@ import type { Raster } from "../src/image/raster.ts";
 import { resampleTo } from "../src/image/resample.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { sha256 } from "../src/request.ts";
-import { defaultRoutes } from "../src/routes.ts";
+import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import { resolveStyle } from "../src/style.ts";
 import {
@@ -363,7 +363,7 @@ async function run(model: string, shape: Shape, out: string): Promise<void> {
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
   const route = {
-    ...defaultRoutes["sheet"]!,
+    ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!,
     model,
     size: shape === "objects" ? OBJECT_SIZE : BLOB_SIZE,
     estimatedCostUsd: IMAGE_ESTIMATE_USD,
@@ -372,7 +372,11 @@ async function run(model: string, shape: Shape, out: string): Promise<void> {
     ...defaultRoutes,
     sheet: route,
     // The shipped kind's operation takes the `image` role's default, `still` (1024x1024).
-    "tiles:objects": { ...defaultRoutes["still"]!, model, estimatedCostUsd: IMAGE_ESTIMATE_USD },
+    "tiles:objects": {
+      ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!,
+      model,
+      estimatedCostUsd: IMAGE_ESTIMATE_USD,
+    },
   };
   const { caller } = rb.caller(
     gateway,

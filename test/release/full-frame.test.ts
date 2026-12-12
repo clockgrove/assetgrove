@@ -19,13 +19,9 @@ import { imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
-import {
-  CUTOUT_OPERATION,
-  defaultRoutes,
-  LANDMARK_OPERATION,
-  resolveRoute,
-} from "../../src/routes.ts";
+import { CUTOUT_OPERATION, LANDMARK_OPERATION, resolveRoute } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import {
@@ -39,7 +35,7 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** A still route on Nano Banana 3, whose request takes the labelled layout. */
 const nb3: Routes = {
-  ...defaultRoutes,
+  ...oldRoutes,
   still: resolveRoute(
     {
       roles: {},
@@ -76,7 +72,7 @@ async function stageOne(
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: profile ?? w.profile,
-    routes: options.routes ?? defaultRoutes,
+    routes: options.routes ?? oldRoutes,
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -181,9 +177,9 @@ test("stage --dry-run shows a full-frame still in the plan with no cut-out call,
 test("a full-frame still is asked opaque and delivered whole: alpha 255 at the frame size, bounds the whole frame, QA and provenance say why and what did not run", async () => {
   // A route that would ask a transparent background asks an opaque one for this call.
   const routes: Routes = {
-    ...defaultRoutes,
+    ...oldRoutes,
     still: {
-      ...defaultRoutes["still"]!,
+      ...oldRoutes["still"]!,
       providerOptions: { openai: { quality: "high", background: "transparent" } },
     },
   };

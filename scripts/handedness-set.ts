@@ -32,7 +32,7 @@ import { resampleTo } from "../src/image/resample.ts";
 import { HANDEDNESS_CHECK, qualifies } from "../src/qa/stability.ts";
 import type { StabilityEntry } from "../src/qa/stability.ts";
 import { sha256 } from "../src/request.ts";
-import { defaultRoutes } from "../src/routes.ts";
+import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
@@ -107,7 +107,7 @@ async function generate(): Promise<void> {
   const each = IMAGE_ESTIMATE_USD;
   const routes: Routes = {
     ...defaultRoutes,
-    still: { ...defaultRoutes.still, estimatedCostUsd: each },
+    still: { ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!, estimatedCostUsd: each },
   };
   const { caller } = rb.caller(gateway, jobs.length * each * 1.5, "handedness set", routes);
   for (const { c, k } of jobs) {

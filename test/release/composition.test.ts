@@ -24,6 +24,7 @@ import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { loadReference, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import { defaultRoutes, LANDMARK_OPERATION, resolveRoute } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, Landmark } from "../../src/types.ts";
 import {
@@ -103,10 +104,10 @@ test("stage --dry-run lists the composition reference and its landmarks, plans t
 
 const NB3 = "google/gemini-nano-banana-3";
 const nb3: Routes = {
-  ...defaultRoutes,
+  ...oldRoutes,
   still: resolveRoute(
-    { roles: {}, routes: { still: { provider: "gw", model: NB3, styleReferences: 4 } } } as never,
-    "still",
+    { roles: {}, routes: { edit: { provider: "gw", model: NB3, styleReferences: 4 } } } as never,
+    "edit",
     [{ id: "gw", adapter: gatewayAdapter }],
   ),
 };
@@ -163,7 +164,7 @@ test("Gemini route: the composition reference comes after the subject references
   const layout = Buffer.from(layoutPng());
   assert.deepEqual(Buffer.from(sent.references[2]!.bytes), layout);
 
-  const flat = await stillRequest(defaultRoutes, spec());
+  const flat = await stillRequest(oldRoutes, spec());
   assert.equal(flat.parts, undefined);
   assert.deepEqual(Buffer.from(flat.references[2]!.bytes), layout);
   assert.equal(flat.references.length, 6, "subjects, composition, perspective, palette, style");
@@ -186,7 +187,7 @@ const pin = (request: ImageRequest) =>
 test("without a composition reference the still request is byte-for-byte #918's (4de99a3) on both routes", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
   assert.deepEqual(
-    [pin(await stillRequest(defaultRoutes, plain)), pin(await stillRequest(nb3, plain))],
+    [pin(await stillRequest(oldRoutes, plain)), pin(await stillRequest(nb3, plain))],
     [
       "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
       "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
@@ -220,7 +221,7 @@ test("each landmark's found position and within or out go in the candidate's QA 
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: w.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -314,7 +315,7 @@ test("a landmark found exactly its tolerance away is within, and one just past i
     provider,
     providerName: "scripted",
     budget: new Budget(1),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   // (30, 70) is 40 px from (30, 30).
   const check = async (tolerance: number) =>

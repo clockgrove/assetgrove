@@ -1179,3 +1179,23 @@ A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for 
 - **Loading.** colorjs.io's type declarations reference the DOM library, which clashes with Node's web types under this repository's `tsconfig.json`. `src/image/sample.ts` imports it by a specifier TypeScript does not follow and declares the few functions it uses.
 - **Determinism.** Fixed seeds, a fixed iteration cap and key-ordered sums give byte-identical output on the same image and options.
 - **Revisit** if colorjs.io's types stop referencing the DOM library: import it statically then.
+
+## Nano Banana 3 is the default for still, sheet and edit (#991, 2026-12-11)
+
+Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-banana-3` by #864's rule (pass at least as often; cost breaks a tie). #914's passes and cost per pass ([bench README](../bench/best-vs-best/README.md#864s-recommendation)):
+
+| Test (operation)   | Nano Banana 3 | Old default                          |
+| ------------------ | ------------- | ------------------------------------ |
+| 1 sprite (`still`) | 18/20, $0.096 | 18/20, $0.303                        |
+| 2 walk (`sheet`)   | 5/24, $0.429  | 4/24, $1.100                         |
+| 3 poses (`still`)  | 11/12, $0.070 | 11/12, $0.260                        |
+| 4 style (`still`)  | 20/20, $0.062 | 20/20, $0.269 / $0.302 (4/8 anchors) |
+| 5 edit (`edit`)    | 15/20, $0.055 | 0/20, no pass                        |
+| 6 text (`still`)   | 20/20, $0.059 | 20/20, $0.211                        |
+
+- **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 with either anchor count); #987 re-judges it with a margin.
+- **#822 not re-measured.** Test 4 always had anchors; the with/without run (`scripts/style-references-bench.ts`) is due.
+- **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#image-routes-before-991)).
+- **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
+- **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.
+- **Live.** One call per operation through caps and ledger (`scripts/default-nb3-live.ts`) passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).

@@ -79,6 +79,7 @@ async function settings(allow: string[], search?: object): Promise<string> {
       format: "assetgrove-settings/2",
       providers: { "vercel-ai-gateway": {} },
       environment: { allow },
+      caps: { runUsd: 20, dailyUsd: 100 },
       ...(search && { search }),
     }),
   );

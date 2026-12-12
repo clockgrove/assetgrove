@@ -4,6 +4,7 @@
  * core's route table, the same prices `estimate` and every dry run forecast from. Makes no call
  * and reads no key or settings.
  */
+import { languageImageSettings } from "./image-model.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import {
@@ -84,6 +85,19 @@ function unitOf(operation: string, route: Route): string {
   return "call";
 }
 
+/**
+ * A Gemini image route's list price (#991): its size tier's image price, without prompt, references
+ * or thinking; an unsized route (an edit, at its input's ratio) is at 1K.
+ */
+function geminiImageUsd(route: Route): number {
+  const model = route.imageModel!;
+  const sent = languageImageSettings(route.model, model, route.size, route.providerOptions);
+  const tier = "settings" in sent ? sent.settings.imageSize : undefined;
+  const price = model.sizeTiers.find((t) => t.tier === (tier ?? "1K"));
+  if (price === undefined) throw new Error(`no size tier price for ${route.model}`);
+  return price.usd;
+}
+
 /** One route's price entry, without a run. */
 export function routePrice(operation: string, provider: string, route: Route): RoutePrice {
   const quality = qualityOf(route);
@@ -93,21 +107,28 @@ export function routePrice(operation: string, provider: string, route: Route): R
     throw new Error(`no price date for the default route ${provider}:${operation}:${route.model}`);
   const pricing = route.imagePricing;
   const planned = pricing === undefined ? undefined : PLANNED_IMAGES[operation];
-  const references = pricing === undefined ? null : Math.min(planned ?? 0, pricing.maxReferences);
+  const references =
+    pricing !== undefined
+      ? Math.min(planned ?? 0, pricing.maxReferences)
+      : route.imageModel !== undefined
+        ? 0
+        : null;
   return {
     route: operation,
     provider,
     model: route.model,
     unit: unitOf(operation, route),
     usd: usd(
-      pricing === undefined
-        ? route.estimatedCostUsd
-        : imagePricingForecastUsd(pricing, {
+      pricing !== undefined
+        ? imagePricingForecastUsd(pricing, {
             promptBytes: 0,
             references: references ?? 0,
             ...(size !== null && { size }),
             ...(quality !== null && { quality }),
-          }),
+          })
+        : route.imageModel !== undefined
+          ? geminiImageUsd(route)
+          : route.estimatedCostUsd,
     ),
     quality,
     size,

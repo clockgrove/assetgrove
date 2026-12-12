@@ -44,7 +44,7 @@ test("every configured operation appears once with its host, and gateway routes 
   const edit = byOperation.get("edit")!;
   assert.equal(edit.providerId, "gateway");
   assert.equal(edit.host, "ai-gateway.vercel.sh");
-  assert.equal(edit.upstream, "bfl");
+  assert.equal(edit.upstream, "google");
   assert.equal(edit.providerTerms, defaultRoutes.edit.providerTerms);
   assert.equal(edit.retention, null);
   assert.equal(byOperation.get("vision")!.upstream, "google");

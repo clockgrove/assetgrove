@@ -40,7 +40,7 @@ import { boundsOf, posedPrimitives } from "../src/model3d/scene.ts";
 import { PROP_FACING_CHECK, qualifies } from "../src/qa/stability.ts";
 import type { StabilityEntry } from "../src/qa/stability.ts";
 import { sha256 } from "../src/request.ts";
-import { defaultRoutes } from "../src/routes.ts";
+import { defaultRoutes, GATEWAY_MODEL_ROUTES } from "../src/routes.ts";
 import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
@@ -883,7 +883,11 @@ async function generate(): Promise<void> {
   const gateway = rb.provider("vercel-ai-gateway");
   const routes: Routes = {
     ...defaultRoutes,
-    still: { ...defaultRoutes.still, model: manifest.model, estimatedCostUsd: IMAGE_ESTIMATE_USD },
+    still: {
+      ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!,
+      model: manifest.model,
+      estimatedCostUsd: IMAGE_ESTIMATE_USD,
+    },
   };
   const { caller } = rb.caller(
     gateway,

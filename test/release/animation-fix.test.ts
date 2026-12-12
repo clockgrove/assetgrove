@@ -26,7 +26,7 @@ import { createRaster, encodeModelPng, encodePng, setPixel } from "../../src/ima
 import type { Raster } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { measureFrame, registerFrames } from "../../src/sheet/register.ts";
 import { resolveStyle } from "../../src/style.ts";
 import { parseRecipe, transformFiles } from "../../src/transform/run.ts";
@@ -70,7 +70,7 @@ function setup(options: { transparent?: boolean; cap?: number } = {}) {
     provider,
     providerName: "scripted",
     budget: new Budget(options.cap ?? DEFAULT_FIX_CAP_USD),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   return { provider, call };
 }
@@ -92,7 +92,7 @@ function base(call: Caller, over: Partial<FixFrameOptions> = {}): FixFrameOption
 }
 
 test("plans the edit call and the fix-scale decision, and builds a prompt with the note", () => {
-  const plan = planFix(defaultRoutes);
+  const plan = planFix(oldRoutes);
   assert.deepEqual(
     plan.map((c) => c.operation),
     ["edit", "fix-scale"],
@@ -179,7 +179,7 @@ test("provenance records the call, the fix and the frame transform", async () =>
   // A strip made outside Assetgrove is no longer that once the fix adds a call.
   assert.equal(p.madeOutsideAssetgrove, undefined);
   assert.equal(record.operation, "edit");
-  assert.equal(record.model, defaultRoutes.edit.model);
+  assert.equal(record.model, oldRoutes.edit.model);
   assert.match(record.route, /edit/);
   assert.equal(record.prompt, result.fix.prompt);
   assert.ok(record.seed !== undefined);
@@ -317,7 +317,7 @@ function runOn(
     from: { neighbour: 2 },
     ...(provenancePath !== undefined && { provenancePath }),
     outDir: out,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     capUsd: DEFAULT_FIX_CAP_USD,
     provider: { provider, name: "scripted" },
   });
@@ -339,7 +339,7 @@ test("fix-frame on a family no template names records its motion-template decisi
     ["motion-template", "edit", "fix-scale"],
   );
   const decision = written.calls[0];
-  assert.equal(decision.model, defaultRoutes["motion-template"]!.model);
+  assert.equal(decision.model, oldRoutes["motion-template"]!.model);
   assert.ok(written.requestIds.includes(decision.requestId));
   assert.ok(written.models.includes(decision.model));
   assert.equal(
@@ -497,7 +497,7 @@ test("a fixed frame of a planted family is registered by its feet, so the strip 
       provider,
       providerName: "scripted",
       budget: new Budget(DEFAULT_FIX_CAP_USD),
-      routes: defaultRoutes,
+      routes: oldRoutes,
     });
     const result = await fixFrame({
       ...base(call),
@@ -577,7 +577,7 @@ test("a fixed frame of a strip stage placed keeps its feet on its neighbours', s
       provider,
       providerName: "scripted",
       budget: new Budget(DEFAULT_FIX_CAP_USD),
-      routes: defaultRoutes,
+      routes: oldRoutes,
     });
     const result = await fixFrame({
       ...base(call),
@@ -652,7 +652,7 @@ test("a landing frame fixed next to an airborne beat stays on the ground line", 
       provider,
       providerName: "scripted",
       budget: new Budget(DEFAULT_FIX_CAP_USD),
-      routes: defaultRoutes,
+      routes: oldRoutes,
     });
     const result = await fixFrame({
       ...base(call),
@@ -718,7 +718,7 @@ function flyerSetup(
     provider,
     providerName: "scripted",
     budget: new Budget(cap),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   return { provider, call };
 }
@@ -885,16 +885,16 @@ test("fix-scale: for frame 1 the prompt names only the next frame, the one drawn
 });
 
 test("fix-scale: the plan forecasts the decision and a cap below both refuses", async () => {
-  const edit = defaultRoutes.edit.estimatedCostUsd;
-  const scale = defaultRoutes["fix-scale"].estimatedCostUsd;
-  const plan = planFrameFix(defaultRoutes, edit + scale / 2);
+  const edit = oldRoutes.edit.estimatedCostUsd;
+  const scale = oldRoutes["fix-scale"].estimatedCostUsd;
+  const plan = planFrameFix(oldRoutes, edit + scale / 2);
   assert.deepEqual(
     plan.perCall.map((c) => c.operation),
     ["edit", "fix-scale"],
   );
   assert.equal(plan.estimateUsd, edit + scale);
   assert.equal(plan.withinCap, false);
-  assert.equal(planFrameFix(defaultRoutes, edit + scale).withinCap, true);
+  assert.equal(planFrameFix(oldRoutes, edit + scale).withinCap, true);
 });
 
 test("fix-frame's QA measures the fringe against each frame's matte background, with or without a sidecar", async () => {

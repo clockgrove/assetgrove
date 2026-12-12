@@ -150,7 +150,8 @@ export const gatewayAdapter: ProviderAdapter = {
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
-  // Gemini image models, served by the gateway as language models that return images (#862).
+  // Gemini image models (#862), served as language models that return images, and the image
+  // defaults before #991.
   modelRoutes: GATEWAY_MODEL_ROUTES,
   // Through the gateway only Google's multimodal embedding model takes images (src/gateway/vercel.ts).
   embedsModel: (model) => /^google\/gemini-embedding-2(-[a-z0-9.-]+)?$/.test(model),

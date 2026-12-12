@@ -6,20 +6,20 @@ Routes, roles and overrides are in [settings.md](settings.md#roles-and-routes). 
 
 Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo the 3D ones ([below](#3d-routes-tripo-not-the-gateway)), and Stability or ElevenLabs `audio` ([settings.md](settings.md#audio-routes)). The settings override any of them by role or operation. Each default carries the grant its provider's terms give: every gateway route here is a paid API route that gives ownership. The estimate is the most one call reserves. Image routes state every output option; calls check it ([decisions.md](decisions.md#image-calls-state-every-output-option-and-check-the-report-915)).
 
-| Operation                                             | Model                    | Estimate | Use                                                                                                                                                        |
-| ----------------------------------------------------- | ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `still`                                               | `openai/gpt-image-2`     | $0.49    | Stills and key poses, with references; 1024x1024.                                                                                                          |
-| `sheet`                                               | `openai/gpt-image-2`     | $0.61    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
-| `edit`                                                | `bfl/flux-kontext-pro`   | $0.05    | Each animation frame, as an edit of the key pose; takes a seed.                                                                                            |
-| `lookdev`                                             | `openai/gpt-image-2`     | $0.49    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)).                                                                    |
-| `turnaround`                                          | `openai/gpt-image-2`     | $0.49    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); a model that redraws, not one that preserves the photo.                   |
-| `video`                                               | `klingai/kling-v2.6-i2v` | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
-| `vision`                                              | `google/gemini-3-flash`  | $0.02    | QA verdicts, grouping proposals (forecast below) and card summaries ([library.md](library.md#summaries)).                                                  |
-| `compiler`                                            | `google/gemini-3-flash`  | $0.02    | Prompt compilation for `plan`.                                                                                                                             |
-| `material-qa`                                         | `google/gemini-3-flash`  | $0.02    | Lit material QA ([materials.md](materials.md)).                                                                                                            |
-| `lookdev-locate`, `lookdev-markings`, `lookdev-groom` | `google/gemini-3-flash`  | $0.02    | Look-dev reads ([look-dev.md](look-dev.md)).                                                                                                               |
-| `identity-cast`                                       | `openai/gpt-6.1-terra`   | $0.02    | The cast question, up to 16 images a call ([generation-knobs.md](generation-knobs.md#identity-lock-scoring)).                                              |
-| `identity-check`                                      | `openai/gpt-6.1-terra`   | $0.02    | Checks an identity record's signature against its references.                                                                                              |
+| Operation                                             | Model                         | Estimate | Use                                                                                                                                                        |
+| ----------------------------------------------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `still`                                               | `google/gemini-nano-banana-3` | $0.56    | Stills and key poses, with references; 1024x1024.                                                                                                          |
+| `sheet`                                               | `google/gemini-nano-banana-3` | $0.58    | A whole cycle as one sheet; 1536x1024.                                                                                                                     |
+| `edit`                                                | `google/gemini-nano-banana-3` | $0.56    | Each animation frame, as an edit of the key pose.                                                                                                          |
+| `lookdev`                                             | `openai/gpt-image-2`          | $0.49    | Repaints a 3D character's renders in its references' look ([look-dev.md](look-dev.md)).                                                                    |
+| `turnaround`                                          | `openai/gpt-image-2`          | $0.49    | Redraws a subject from its photos as one sheet ([turnaround.md](turnaround.md)); a model that redraws, not one that preserves the photo.                   |
+| `video`                                               | `klingai/kling-v2.6-i2v`      | $0.35    | A 5 s clip from the key pose, pro mode, for `generate-sheet --technique video` ([sheet-import.md](sheet-import.md#the-video-route)). Only frames are kept. |
+| `vision`                                              | `google/gemini-3-flash`       | $0.02    | QA verdicts, grouping proposals (forecast below) and card summaries ([library.md](library.md#summaries)).                                                  |
+| `compiler`                                            | `google/gemini-3-flash`       | $0.02    | Prompt compilation for `plan`.                                                                                                                             |
+| `material-qa`                                         | `google/gemini-3-flash`       | $0.02    | Lit material QA ([materials.md](materials.md)).                                                                                                            |
+| `lookdev-locate`, `lookdev-markings`, `lookdev-groom` | `google/gemini-3-flash`       | $0.02    | Look-dev reads ([look-dev.md](look-dev.md)).                                                                                                               |
+| `identity-cast`                                       | `openai/gpt-6.1-terra`        | $0.02    | The cast question, up to 16 images a call ([generation-knobs.md](generation-knobs.md#identity-lock-scoring)).                                              |
+| `identity-check`                                      | `openai/gpt-6.1-terra`        | $0.02    | Checks an identity record's signature against its references.                                                                                              |
 
 Only the grouping proposal's `vision` call is forecast otherwise: it caps output at 24,576 tokens, thinking included (`maxOutputTokens`), and reserves one input token per prompt byte, `imageTokens` per image, and the cap at the output price. These prices are the default `vision` route's `tokenPricing`, kept by a same-pair override. On any other `vision` route, the call sends no cap and is forecast at the route's estimate.
 
@@ -48,9 +48,9 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 
 `--dry-run` prints a run's forecast from these estimates.
 
-## Gemini image models (opt-in)
+## Gemini image models
 
-Alternatives for image operations, by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-nano-banana-3", "size": "1536x1024" } }`. The route takes Google's grant and terms.
+Nano Banana 3 is the `still`, `sheet` and `edit` default ([old routes](settings.md#image-routes-before-991)); others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
 
 | Model                           | Estimate at 1K / 2K / 4K | Ratios       |
 | ------------------------------- | ------------------------ | ------------ |

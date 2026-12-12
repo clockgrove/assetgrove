@@ -32,7 +32,7 @@ import type { StageOptions } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
 import { imagePricingForecastUsd } from "../../src/image-output.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import {
   PALETTE,
@@ -62,7 +62,7 @@ const exec = promisify(execFile);
 const MEASURED: StabilityEntry[] = VISION_CHECKS.map((checkId) => ({
   checkId,
   version: "1",
-  model: defaultRoutes.vision.model,
+  model: oldRoutes.vision.model,
   cases: 30,
   passCases: 15,
   failCases: 15,
@@ -86,7 +86,7 @@ function options(
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -117,7 +117,7 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   assert.equal(pose.run.candidates.length, 4);
   // Spec-driven request: the bible's references, perspective sample and palette go as images.
   const keyPoseCall = poseProvider.calls.find((c) => c.kind === "image")!.request as ImageRequest;
-  assert.equal(keyPoseCall.model, defaultRoutes.still.model);
+  assert.equal(keyPoseCall.model, oldRoutes.still.model);
   const sheet = await readFile(join(world.bibleDir, "refs/fern-sheet.png"));
   const perspective = await readFile(join(world.bibleDir, "refs/perspective.png"));
   assert.equal(keyPoseCall.references.length, 4);
@@ -149,7 +149,7 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   for (let f = 1; f <= 6; f++) {
     const edit = images.find((c) => (c.request as ImageRequest).prompt.includes(`frame ${f} of 6`))!
       .request as ImageRequest;
-    assert.equal(edit.model, defaultRoutes.edit.model);
+    assert.equal(edit.model, oldRoutes.edit.model);
     assert.equal(edit.references.length, 1);
     assert.deepEqual(Buffer.from(edit.references[0]!.bytes), keyPoseBytes);
   }
@@ -197,9 +197,9 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   assert.equal(manifest.source.mediaType, "image/png");
   const p = manifest.provenance.generated;
   assert.deepEqual(p.models, [
-    defaultRoutes.edit.model,
-    defaultRoutes.cutout!.model,
-    defaultRoutes.vision.model,
+    oldRoutes.edit.model,
+    oldRoutes.cutout!.model,
+    oldRoutes.vision.model,
   ]);
   assert.match(p.route, /scripted:edit:bfl\/flux-kontext-pro/);
   assert.match(p.prompt, /Key pose/);
@@ -253,9 +253,9 @@ test("each call reserves before it is made, so spend reported above the estimate
   // calls in flight together can show (#878, the owner's decision in docs/decisions.md).
   assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
-  const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });
+  const call = new Caller({ provider, budget: new Budget(5), routes: oldRoutes });
   await call.image("still", "p", []);
-  const { model, imagePricing } = defaultRoutes.still;
+  const { model, imagePricing } = oldRoutes.still;
   // A gpt-image-2 call reserves its own forecast from what it sends (#915).
   const reservedUsd = imagePricingForecastUsd(imagePricing!, {
     promptBytes: 1,
@@ -263,7 +263,7 @@ test("each call reserves before it is made, so spend reported above the estimate
     size: "1024x1024",
     quality: "high",
   });
-  const { edit } = defaultRoutes; // the strip's frames
+  const { edit } = oldRoutes; // the strip's frames
   const amounts = [edit.model, edit.estimatedCostUsd.toFixed(4), "0.3000"];
   assert.ok(lines.some((l) => amounts.every((a) => l.includes(a))));
   assert.deepEqual(call.records[0]?.overrun, { model, reservedUsd, settledUsd: 0.3 });
@@ -433,7 +433,15 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
-  writeSettings({ providers: { "vercel-ai-gateway": { limit: { kind: "prepaid", usd: 5 } } } });
+  const g = "vercel-ai-gateway";
+  const [still, edit] = ["still", "edit"].map((op) => ({
+    provider: g,
+    model: oldRoutes[op]!.model,
+  }));
+  writeSettings({
+    providers: { [g]: { limit: { kind: "prepaid", usd: 5 } } },
+    routes: { still, edit },
+  });
   const env = { ...process.env };
   delete env["VERCEL_AI_GATEWAY_API_KEY"];
   await assert.rejects(
@@ -459,7 +467,7 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
 });
 
 test("planStage forecasts a still and a strip without spending, and flags an over-cap forecast", () => {
-  const base = { profile: syntheticProfile(), routes: defaultRoutes, generators: imageGenerators };
+  const base = { profile: syntheticProfile(), routes: oldRoutes, generators: imageGenerators };
   const still = planStage({
     ...base,
     spec: { kind: "still", assetId: "den", animationFamily: "idle" },
@@ -475,9 +483,9 @@ test("planStage forecasts a still and a strip without spending, and flags an ove
     Math.abs(
       still.estimateUsd -
         2 *
-          (defaultRoutes.still.estimatedCostUsd +
-            defaultRoutes.cutout!.estimatedCostUsd +
-            defaultRoutes.vision.estimatedCostUsd),
+          (oldRoutes.still.estimatedCostUsd +
+            oldRoutes.cutout!.estimatedCostUsd +
+            oldRoutes.vision.estimatedCostUsd),
     ) < 1e-9,
   );
   assert.equal(still.withinCap, true);
@@ -520,7 +528,7 @@ test("a provider failure is a ProviderError recorded in the run's errors, and th
     provider: failing,
     providerName: "scripted",
     budget: new (await import("../../src/budget.ts")).Budget(5),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   await assert.rejects(caller.image("still", "p", []), ProviderError);
 });
@@ -747,7 +755,7 @@ test("a fatal candidate's refused run records the earlier candidates: staged, or
     stage({
       ...options(world, provider, stillSpec),
       // A route that takes a seed, so each still call names its candidate.
-      routes: { ...defaultRoutes, still: { ...defaultRoutes.still, supportsSeed: true } },
+      routes: { ...oldRoutes, still: { ...oldRoutes.still, supportsSeed: true } },
       candidates: 3,
       runId,
     }),
