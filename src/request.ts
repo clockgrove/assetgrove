@@ -78,9 +78,11 @@ function wellFormedWebp(bytes: Uint8Array): boolean {
  * must name an image type and the image must decode (WebP, which Assetgrove does not decode, must
  * have a well-formed container).
  */
-export function referenceImageProblem(bytes: Uint8Array): string | undefined {
+export function referenceImageProblem(bytes: Uint8Array, path?: string): string | undefined {
   if (isLfsPointer(bytes)) {
-    return "is a Git LFS pointer, not the image: fetch the LFS objects with `git lfs pull` and run again";
+    return path === undefined
+      ? "is a Git LFS pointer, not the image: fetch the LFS objects with `git lfs pull` and run again"
+      : `is a Git LFS pointer, not the image: fetch it with \`${lfsPullCommand(path)}\` and run again`;
   }
   const mediaType = sniffMediaType(bytes);
   if (!mediaType.startsWith("image/")) return "is not an image of a known type";
@@ -112,12 +114,7 @@ export async function loadReference(
   } catch (error) {
     throw new InputError(`cannot read the ${role} image ${full}`, { cause: error });
   }
-  if (isLfsPointer(bytes)) {
-    throw new InputError(
-      `the ${role} image ${full} is a Git LFS pointer, not the image: fetch it with \`${lfsPullCommand(full)}\` and run again`,
-    );
-  }
-  const problem = referenceImageProblem(bytes);
+  const problem = referenceImageProblem(bytes, full);
   if (problem) throw new InputError(`the ${role} image ${full} ${problem}`);
   const local = noteRead(full, path, bytes);
   return {

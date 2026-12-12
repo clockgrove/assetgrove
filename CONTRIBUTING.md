@@ -40,7 +40,7 @@ Node 24 with pnpm ([decisions](docs/decisions.md#language-and-tooling)). Run `co
 
 ### Git LFS
 
-A clone fetches only what `.lfsconfig` includes: test fixtures and docs. `bench/` and new folders stay pointers. Fetch one: `git lfs pull -I "bench/<name>/**" -X ""`. A benchmark commits its script, results and images under `bench/<name>/`. `pnpm check` caps the default fetch (`scripts/lfs-budget.ts`).
+A clone fetches only what `.lfsconfig` includes: test fixtures and docs. `bench/` and new folders stay pointers. Fetch one: `git lfs pull -I "bench/<name>/**" -X ""`. Benchmarks commit scripts to `scripts/`, results and images to `bench/<name>/`. `pnpm check` caps the default fetch (`scripts/lfs-budget.ts`).
 
 Docs whose commands a test runs:
 

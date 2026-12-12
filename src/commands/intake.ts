@@ -3,7 +3,7 @@ import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { exactMatches } from "../library/exact.ts";
-import { readMedia } from "../library/lfs.ts";
+import { lfsPullCommand, readMedia } from "../library/lfs.ts";
 import { defineCommand } from "./types.ts";
 
 interface IntakeArgs {
@@ -42,7 +42,7 @@ export const intakeCommand = defineCommand<IntakeArgs>({
     const media = await readMedia(args.file);
     if (media.kind === "lfs-pointer")
       throw new InputError(
-        "intake needs local media bytes; the input is an unfetched Git LFS pointer",
+        `intake needs local media bytes; ${resolve(args.file)} is an unfetched Git LFS pointer: fetch it with \`${lfsPullCommand(args.file)}\` and run again`,
       );
     const matches = await exactMatches(profile, target, [media.sha256]);
     return {

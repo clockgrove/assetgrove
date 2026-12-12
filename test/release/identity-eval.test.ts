@@ -301,3 +301,28 @@ test("the breakdown measures kinds against all positives and judges the provisio
     "cast A: not measured (no negatives)",
   ]);
 });
+
+test("a candidate left as a Git LFS pointer stops the eval before any provider call", async () => {
+  const f = await fixture([
+    { image: "a.png", subject: "fox", same: true },
+    { image: "b.png", subject: "kit", same: false },
+  ]);
+  await writeFile(
+    join(f.root, "b.png"),
+    `version https://git-lfs.github.com/spec/v1\noid sha256:${"a".repeat(64)}\nsize 42\n`,
+  );
+  const scripted = provider([0.9, 0.9], CONSISTENT);
+  await assert.rejects(
+    evaluateIdentity({
+      biblePath: f.woodland,
+      casesPath: f.casesPath,
+      profile: castProfile,
+      routes: defaultRoutes,
+      provider: scripted,
+      providerName: "scripted",
+      capUsd: 5,
+    }),
+    /b\.png is a Git LFS pointer, not the image: fetch it with `git lfs pull -I "[^"]*b\.png" -X ""`/,
+  );
+  assert.equal(scripted.calls.length, 0);
+});

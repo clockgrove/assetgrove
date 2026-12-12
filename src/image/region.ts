@@ -15,7 +15,7 @@ import { InputError } from "../errors.ts";
 import { LOCAL_SUFFIX, noteRead, suffixSource } from "../local-use.ts";
 import type { LocalImage } from "../local-use.ts";
 import { readDigitalSourceType } from "../metadata.ts";
-import { referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
+import { isLfsPointer, referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
 import { createRaster, decodeImage, decodePngWithAlpha, encodePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
@@ -187,6 +187,8 @@ export async function readSourceImage(
       cause: error,
     });
   }
+  const pointer = isLfsPointer(file) ? referenceImageProblem(file, full) : undefined;
+  if (pointer !== undefined) throw new InputError(`${option} ${full} ${pointer}`);
   const read = noteRead(full, path, file, use === "local" ? suffixSource(option) : undefined);
   const local = read ? { local: read } : {};
   const mediaType = sniffMediaType(file);
@@ -248,7 +250,7 @@ export async function loadSourceReference(
   baseDir = process.cwd(),
 ): Promise<LoadedReference> {
   const image = await readSourceImage(value, option, baseDir);
-  const problem = referenceImageProblem(image.bytes);
+  const problem = referenceImageProblem(image.bytes, resolve(baseDir, image.path));
   if (problem) throw new InputError(`${option} ${image.path} ${problem}`);
   return {
     role,

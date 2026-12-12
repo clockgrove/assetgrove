@@ -96,7 +96,6 @@ import { requireFetched } from "./lfs-fetched.ts";
 const OPERATIONS = { lookdev: LOOKDEV_OPERATION, turnaround: TURNAROUND_OPERATION } as const;
 type Op = keyof typeof OPERATIONS;
 const OUT = join(ROOT, "bench/nb3-lookdev-turnaround");
-requireFetched(OUT);
 const JUDGE_CONCURRENCY = 6;
 /** #987's pooled margin: these tests have one candidate a subject and arm, so it is unmeasured. */
 const POOLED_MARGIN = 1;
@@ -1097,6 +1096,10 @@ async function main(): Promise<void> {
   }
   const op = opArg as Op;
   const results = await load(op);
+  // Checking and grading read the committed candidate images; stop before any call when one is
+  // still a Git LFS pointer. Reporting and the other steps read only results JSON or write.
+  if (["check", "graded", "all", "live"].includes(step))
+    requireFetched(...results.candidates.map((c) => join(dirOf(op), c.file)));
   if (step === "live") {
     console.log(await live(op, results));
     console.log(`bench ledger spend so far: ${usd(openBench().spentUsd())}`);

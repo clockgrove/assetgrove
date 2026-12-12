@@ -441,7 +441,7 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
     const image = await readSourceImage(path, "--photo");
     const { bytes } = image;
     const full = resolve(image.path);
-    const problem = referenceImageProblem(bytes);
+    const problem = referenceImageProblem(bytes, full);
     if (problem !== undefined) throw new InputError(`the photo ${full} ${problem}`);
     // The contact sheet shows every photo, and only PNG and JPEG decode here: refuse any
     // other photo now, before an edit is paid for, not after.

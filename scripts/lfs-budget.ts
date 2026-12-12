@@ -32,12 +32,46 @@ function patterns(root: string, key: string): string[] {
     .filter(Boolean);
 }
 
-function matches(path: string, pattern: string): boolean {
+/**
+ * A Git LFS include or exclude pattern as a regular expression, with gitignore(5) wildcards as
+ * `git lfs help config` specifies: `**` crosses folders, `*` and `?` stay within one, and a
+ * leading dot is an ordinary character (unlike shell globbing), so hidden files and folders match.
+ */
+function globRegExp(glob: string): RegExp {
+  let out = "";
+  for (let i = 0; i < glob.length; i++) {
+    const ch = glob[i] as string;
+    if (ch === "*" && glob[i + 1] === "*") {
+      const slashAfter = glob[i + 2] === "/";
+      out += slashAfter ? "(?:.*/)?" : ".*";
+      i += slashAfter ? 2 : 1;
+    } else if (ch === "*") out += "[^/]*";
+    else if (ch === "?") out += "[^/]";
+    else if (ch === "[") {
+      const end = glob.indexOf("]", i + 2);
+      if (end < 0) out += "\\[";
+      else {
+        const body = glob
+          .slice(i + 1, end)
+          .replace(/^!/, "^")
+          .replace(/\\/g, "\\\\");
+        out += `[${body}]`;
+        i = end;
+      }
+    } else out += ch.replace(/[.+^${}()|\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}(?:/.*)?$`);
+}
+
+/** Whether Git LFS's fetch filter selects `path` with `pattern` (a folder pattern covers its contents). */
+export function matches(path: string, pattern: string): boolean {
   const glob = pattern.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (glob === "") return false;
+  const re = globRegExp(glob);
   return (
-    posix.matchesGlob(path, glob) ||
-    posix.matchesGlob(path, `${glob}/**`) ||
-    (!glob.includes("/") && posix.matchesGlob(posix.basename(path), glob))
+    re.test(path) ||
+    (!glob.includes("/") &&
+      path.split("/").some((_, i, parts) => re.test(parts.slice(i).join("/"))))
   );
 }
 

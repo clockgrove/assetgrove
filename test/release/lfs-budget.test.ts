@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { lfsBudget } from "../../scripts/lfs-budget.ts";
+import { lfsBudget, matches } from "../../scripts/lfs-budget.ts";
 import { git } from "../fixtures/git.ts";
 
 const pointer = (size: number) =>
@@ -19,6 +19,8 @@ async function repo(): Promise<string> {
     "kept/a.png": pointer(600),
     "kept/b.png": pointer(400),
     "left/c.png": pointer(10_000_000),
+    "kept/.render/huge.png": pointer(50_000_000),
+    "kept/.large.png": pointer(7),
   };
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
@@ -30,11 +32,23 @@ async function repo(): Promise<string> {
 
 test("the budget counts only the LFS files the include list fetches", async () => {
   const dir = await repo();
-  const within = lfsBudget(dir, 1000);
+  const within = lfsBudget(dir, 50_001_007);
   assert.equal(within.over, false);
-  assert.equal(within.total, 1000);
-  assert.equal(within.files, 2);
-  const over = lfsBudget(dir, 999);
+  assert.equal(within.total, 50_001_007);
+  assert.equal(within.files, 4);
+  const over = lfsBudget(dir, 50_001_006);
   assert.equal(over.over, true);
-  assert.deepEqual(over.folders, [{ folder: "kept", bytes: 1000, files: 2 }]);
+  assert.deepEqual(over.folders, [
+    { folder: "kept/.render", bytes: 50_000_000, files: 1 },
+    { folder: "kept", bytes: 1007, files: 3 },
+  ]);
+});
+
+test("include patterns match hidden files and folders as Git LFS does", () => {
+  assert.equal(matches("docs/.render/huge.png", "docs/**"), true);
+  assert.equal(matches("docs/.large.png", "docs/**"), true);
+  assert.equal(matches("a/.b.png", "*.png"), true);
+  assert.equal(matches("docs", "docs/**"), false);
+  assert.equal(matches("xdocs/a.png", "docs/**"), false);
+  assert.equal(matches("bench/x/a.png", "docs/**"), false);
 });
