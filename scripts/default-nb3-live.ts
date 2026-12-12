@@ -78,7 +78,7 @@ await writeFile(
     {
       format: "assetgrove-settings/2",
       stateDir: state,
-      // A Nano Banana 3 call reserves its worst case, about $0.10 to $0.12 (#1000); a run makes a few.
+      // A Nano Banana 3 call reserves its worst case, about $0.13 to $0.15 (#1000); a run makes a few.
       caps: { runUsd: 4, dailyUsd: 8, workItemUsd: 8 },
       headless: { operator: "default-nb3-live" },
       environment: { allow: REFUSED_VARIABLES.filter((v) => process.env[v] !== undefined) },

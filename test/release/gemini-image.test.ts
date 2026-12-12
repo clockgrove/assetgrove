@@ -48,18 +48,21 @@ test("a route to a Gemini image model carries Google's grant and the forecast at
   }
 });
 
-test("Nano Banana 3's forecast prices thinking at the 4,096-token cap it sends (#1000)", () => {
+test("Nano Banana 3 sends a 4,096-token cap and forecasts thinking at 8,192 (#1000)", () => {
   const model = resolve(NB3).imageModel!;
-  const forecast = (input: number, tier: number) => (input * 1.5 + 4096 * 7.5) / 1e6 + tier;
-  assert.equal(model.maxOutputTokens, 4096);
-  // #914's costliest single call: a 2K sheet with three references settled at $0.1164.
-  const sheet = imageForecastUsd(model, { promptBytes: 8192, references: 14, imageSize: "2K" });
-  assert.equal(sheet, forecast(8192 + 14 * 1120, 0.0504));
-  assert.ok(sheet >= 0.1164);
-  // The probe's costliest call at the cap: 1K, one reference, 31 prompt tokens, $0.044349.
-  const probe = imageForecastUsd(model, { promptBytes: 31, references: 1, imageSize: "1K" });
-  assert.equal(probe, forecast(31 + 1120, 0.0336));
-  assert.ok(probe >= 0.044349);
+  assert.deepEqual([model.maxOutputTokens, model.forecastOutputTokens], [4096, 8192]);
+  const at = (promptBytes: number, references: number, imageSize: string) =>
+    imageForecastUsd(model, { promptBytes, references, imageSize });
+  const tier = { "1K": 0.0336, "2K": 0.0504 };
+  const forecast = (input: number, t: keyof typeof tier) =>
+    (input * 1.5 + 8192 * 7.5) / 1e6 + tier[t];
+  assert.equal(at(8192, 14, "1K"), forecast(8192 + 14 * 1120, "1K"));
+  // Every call measured, at its own tier and reference count, at or under its reservation:
+  // #869's 2K sheet past the cap ($0.1203), #914's costliest single call ($0.116372) and its
+  // two-call 1K candidate ($0.176453 together).
+  assert.ok(at(2300, 3, "2K") >= 0.1203);
+  assert.ok(at(8192, 3, "2K") >= 0.116372);
+  assert.ok(2 * at(8192, 5, "1K") >= 0.176453);
 });
 
 test("a Gemini image route without a size sends and forecasts its own tier, else 1K", async () => {

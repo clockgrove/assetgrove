@@ -94,14 +94,14 @@ const LISTED_MAX_OUTPUT_TOKENS = 65536;
 /** The reservation of one call: its worst case at the tier, thinking at the listed maximum. */
 const worstUsd = (tier: string) =>
   imageForecastUsd(
-    { ...model, maxOutputTokens: LISTED_MAX_OUTPUT_TOKENS },
+    { ...model, forecastOutputTokens: LISTED_MAX_OUTPUT_TOKENS },
     { promptBytes, references: 1, imageSize: tier },
   );
 
 /** What a call would reserve with `tokens` as its thinking and text bound. */
 const limitReservationUsd = (tier: string, tokens: number) =>
   imageForecastUsd(
-    { ...model, maxOutputTokens: tokens },
+    { ...model, maxOutputTokens: tokens, forecastOutputTokens: tokens },
     {
       promptBytes,
       references: 1,

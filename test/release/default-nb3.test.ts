@@ -30,7 +30,7 @@ async function ok(args: string[], cwd?: string): Promise<Doc> {
 test("with no route settings, the dry runs of stage, generate-sheet and request-change plan Nano Banana 3 at its listed reservation", async () => {
   writeSettings({ routes: {} });
   // The reservations settings show lists (below).
-  const reservation: Record<string, number> = { still: 0.100128, sheet: 0.116928, edit: 0.100128 };
+  const reservation: Record<string, number> = { still: 0.130848, sheet: 0.147648, edit: 0.130848 };
   const world = await syntheticWorld();
   const target = gitTarget(world.targetDir);
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -89,9 +89,9 @@ test("settings show prices each Nano Banana 3 default at its size tier, with its
     const p = pick(route);
     return [p["model"], p["unit"], p["usd"], p["size"], p["reservationUsd"], p["listedOn"]];
   };
-  const listed = [0.100128, "2026-12-09"];
+  const listed = [0.130848, "2026-12-09"];
   assert.deepEqual(at("still"), [NB3, "1024x1024 image", 0.0336, "1024x1024", ...listed]);
-  assert.deepEqual(at("sheet"), [NB3, "1536x1024 image", 0.0504, "1536x1024", 0.116928, listed[1]]);
+  assert.deepEqual(at("sheet"), [NB3, "1536x1024 image", 0.0504, "1536x1024", 0.147648, listed[1]]);
   assert.deepEqual(at("edit"), [NB3, "image", 0.0336, null, ...listed]);
   assert.deepEqual([pick("still")["quality"], pick("still")["references"]], [null, 0]);
 });
@@ -139,7 +139,7 @@ test("with no settings, a default 4-candidate sprite-strip stage --dry-run fits 
   assert.deepEqual([dry["candidates"], dry["capUsd"], dry["capSource"]], [4, 5, "settings"]);
   assert.deepEqual(
     [edits["model"], edits["count"], edits["estimatedCostUsd"]],
-    [NB3, 24, 0.100128],
+    [NB3, 24, 0.130848],
   );
   assert.ok(dry["forecastUsd"] <= dry["capUsd"], `forecast ${dry["forecastUsd"]}`);
 });
