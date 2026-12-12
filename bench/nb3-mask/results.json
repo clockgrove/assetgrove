@@ -1,0 +1,197 @@
+{
+  "model": "google/gemini-nano-banana-3",
+  "date": "2026-12-12",
+  "totalUsd": 0.340576,
+  "benchUsd": 4,
+  "reservationUsd": 0.099936,
+  "maskForwarded": true,
+  "maskEditsStayInside": 4,
+  "subjects": [
+    {
+      "subject": "red-mushroom",
+      "maskInputTokensOverControl": 1152,
+      "maskForwarded": true,
+      "outsideChange": {
+        "mask": 0.000118,
+        "control": 0.000127
+      },
+      "insideChange": {
+        "mask": 0.371197,
+        "control": 0.37142
+      },
+      "maskEditStaysInside": true
+    },
+    {
+      "subject": "lit-candle",
+      "maskInputTokensOverControl": 1152,
+      "maskForwarded": true,
+      "outsideChange": {
+        "mask": 0.000053,
+        "control": 0.004107
+      },
+      "insideChange": {
+        "mask": 0.268154,
+        "control": 0.270229
+      },
+      "maskEditStaysInside": true
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "maskInputTokensOverControl": 1152,
+      "maskForwarded": true,
+      "outsideChange": {
+        "mask": 0.001294,
+        "control": 0.000964
+      },
+      "insideChange": {
+        "mask": 0.426578,
+        "control": 0.426487
+      },
+      "maskEditStaysInside": true
+    },
+    {
+      "subject": "treasure-chest",
+      "maskInputTokensOverControl": 1152,
+      "maskForwarded": true,
+      "outsideChange": {
+        "mask": 0.000086,
+        "control": 0.000043
+      },
+      "insideChange": {
+        "mask": 0.35049,
+        "control": 0.351043
+      },
+      "maskEditStaysInside": true
+    }
+  ],
+  "calls": [
+    {
+      "subject": "red-mushroom",
+      "arm": "mask",
+      "change": "make the cap purple, keeping its white spots",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 2319,
+      "outputTokens": 1458,
+      "requestId": "gen_01M9MFYNFEKNJW7EGFQ2W4N4RF",
+      "costUsd": 0.039614,
+      "costReported": true,
+      "file": "mask-red-mushroom.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.000118,
+      "insideChange": 0.371197
+    },
+    {
+      "subject": "red-mushroom",
+      "arm": "control",
+      "change": "make the cap purple, keeping its white spots",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 1167,
+      "outputTokens": 1634,
+      "requestId": "gen_01M9MFZ0P7262S1JBATED70Z9B",
+      "costUsd": 0.039206,
+      "costReported": true,
+      "file": "control-red-mushroom.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.000127,
+      "insideChange": 0.37142
+    },
+    {
+      "subject": "lit-candle",
+      "arm": "mask",
+      "change": "make the candle flame blue",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 2315,
+      "outputTokens": 3077,
+      "requestId": "gen_01M9MFZ9WPG342FNXC6FS11H8J",
+      "costUsd": 0.05175,
+      "costReported": true,
+      "file": "mask-lit-candle.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.000053,
+      "insideChange": 0.268154
+    },
+    {
+      "subject": "lit-candle",
+      "arm": "control",
+      "change": "make the candle flame blue",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 1163,
+      "outputTokens": 1651,
+      "requestId": "gen_01M9MFZWPGMFA4YKKN47MG1ADW",
+      "costUsd": 0.039327,
+      "costReported": true,
+      "file": "control-lit-candle.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.004107,
+      "insideChange": 0.270229
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arm": "mask",
+      "change": "make the hat blue instead of red",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 2317,
+      "outputTokens": 1891,
+      "requestId": "gen_01M9MG05T9TN8NE3QPT97DF0TM",
+      "costUsd": 0.042858,
+      "costReported": true,
+      "file": "mask-garden-gnome-hat-on-a-post.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.001294,
+      "insideChange": 0.426578
+    },
+    {
+      "subject": "garden-gnome-hat-on-a-post",
+      "arm": "control",
+      "change": "make the hat blue instead of red",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 1165,
+      "outputTokens": 2180,
+      "requestId": "gen_01M9MG0G6XXN95TKMZVKM7P9FQ",
+      "costUsd": 0.043298,
+      "costReported": true,
+      "file": "control-garden-gnome-hat-on-a-post.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.000964,
+      "insideChange": 0.426487
+    },
+    {
+      "subject": "treasure-chest",
+      "arm": "mask",
+      "change": "make the chest's lock silver instead of gold",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 2320,
+      "outputTokens": 1749,
+      "requestId": "gen_01M9MG0VM3F1KPKCJ3W33S7KAV",
+      "costUsd": 0.041798,
+      "costReported": true,
+      "file": "mask-treasure-chest.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.000086,
+      "insideChange": 0.35049
+    },
+    {
+      "subject": "treasure-chest",
+      "arm": "control",
+      "change": "make the chest's lock silver instead of gold",
+      "accepted": true,
+      "image": true,
+      "inputTokens": 1168,
+      "outputTokens": 2103,
+      "requestId": "gen_01M9MG14QN02NBMMRXHCC1KYXF",
+      "costUsd": 0.042725,
+      "costReported": true,
+      "file": "control-treasure-chest.png",
+      "returnedSize": "1024x1024",
+      "outsideChange": 0.000043,
+      "insideChange": 0.351043
+    }
+  ]
+}
