@@ -106,7 +106,7 @@ async function project() {
 
 function cli(args: string[], cwd = root): Promise<CliCallResult> {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return runCli(args, { env, cwd });
 }
 
@@ -246,7 +246,7 @@ test("changing a candidate's recorded sha256 after its pick is confirmed makes a
 function childEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   for (const name of REFUSED_VARIABLES) {
     delete env[name];
     delete env[name.toLowerCase()];

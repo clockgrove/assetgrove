@@ -24,7 +24,7 @@ function cli(
 ): Promise<{ code: number; body: Record<string, unknown>; stdout: string }> {
   return new Promise((resolve) => {
     const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
+    delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const child = execFile(
       process.execPath,
       ["src/cli.ts", ...args, ...(json ? ["--json"] : [])],
@@ -86,7 +86,7 @@ const rules = (severity: "error" | "warning"): ProjectRule[] => [
 async function mcpPick(run: string, target: string) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key, value]) => key !== "AI_GATEWAY_API_KEY" && value !== undefined,
+      ([key, value]) => key !== "VERCEL_AI_GATEWAY_API_KEY" && value !== undefined,
     ),
   ) as Record<string, string>;
   const client = new Client({ name: "rule-proof", version: "1" });

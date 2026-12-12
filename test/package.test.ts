@@ -157,7 +157,7 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     }
 
     const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
+    delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const bin = join(installed, "dist", "cli.js");
     const run = (args: string[]) =>
       exec(process.execPath, ["--no-experimental-strip-types", bin, ...args], {

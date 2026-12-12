@@ -4,7 +4,7 @@
  * test/real/budget.ts. Each call's provenance must hold the asked settings beside what the provider
  * reports and what the image is, with no mismatch, and settle within its own reservation. One
  * deliberately mismatched call (`quality: "auto"`, which OpenAI makes as `low`) must fail the
- * `output-settings` check naming both values. Skips without AI_GATEWAY_API_KEY, and the direct
+ * `output-settings` check naming both values. Skips without VERCEL_AI_GATEWAY_API_KEY, and the direct
  * OpenAI adapter's rows without OPENAI_API_KEY;
  * AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
@@ -127,7 +127,7 @@ const named = (mismatches: readonly NonNullable<Row["mismatch"]>[] = []) =>
 
 for (const row of rows) {
   const adapter = row.direct ? "openai" : "vercel-ai-gateway";
-  const key = ["AI_GATEWAY_API_KEY", "OPENAI_API_KEY"][row.direct ? 1 : 0]!;
+  const key = ["VERCEL_AI_GATEWAY_API_KEY", "OPENAI_API_KEY"][row.direct ? 1 : 0]!;
   test(`real image output: ${row.label}`, { skip: skipWithout(key) }, async () => {
     const baseURL = process.env["AI_GATEWAY_BASE_URL"];
     const share = realBudget().shareUsd;

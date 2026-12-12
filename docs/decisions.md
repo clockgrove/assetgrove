@@ -379,7 +379,7 @@ The tracked-key guard (`src/guard.ts`) refuses (exit 2 `key_tracked`, naming the
 
 - It reads each file in `git ls-files -z --cached`, staged and working-tree, skipping Git LFS pointers and files over 4 MB.
 - A hit is the exact value (16 characters or more) of a configured key variable. A key-shaped literal assigned to one by name in shell, JSON or YAML form is also a hit. A by-name hit can be acknowledged by blob id in `keyGuard.acknowledgedBlobs` ([settings.md](settings.md#tracked-keys)).
-- The key variables are the adapters' defaults (`AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`) and every `keyEnv` in the settings.
+- The key variables are the adapters' defaults (`VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`) and every `keyEnv` in the settings.
 - It runs at MCP server start, at each paid command's start, and on the `pick` and `write-families` target. A git that cannot list or read the files is a refusal, never a pass.
 
 gitleaks and TruffleHog are native binaries, and detect keys by pattern rather than by this process's configured names and values.
@@ -750,7 +750,11 @@ Three 1.0 measures need a number only real use can test. They are fixed here bef
       "minShownJudged": 100,
       "minFilteredSampled": 50
     },
-    "setConsistency": { "maxStdDev": 0.1, "maxBelowMedian": 0.2, "minSetSize": 5 },
+    "setConsistency": {
+      "maxStdDev": 0.1,
+      "maxBelowMedian": 0.2,
+      "minSetSize": 5
+    },
     "changeRequests": { "minApprovedWithinTwoVersions": 0.7, "minRequests": 30 }
   }
 }
@@ -1087,6 +1091,24 @@ Part of #864, after #867, #869 and #870. Nano Banana 3 runs against each operati
 - **6 text in the image (`still`):** a tie at 20/20; cost ($0.059 against $0.211).
 
 [Results](../bench/best-vs-best/README.md#results), [spot-check lists](../bench/best-vs-best/README.md#spot-check-lists).
+
+## A head-to-head win needs a clear margin (#987, 2026-12-11)
+
+Part of #864. Owner: a win needs a wide margin; a small difference is a toss-up. Forced picks made a slight preference read as a landslide.
+
+- **Graded.** The judge (unchanged) places each order on 7 levels, much closer to about the same, with the forced pick's prompt and context. Each order's answer is kept with the pair.
+- **Measured margin.** Per test, the judge compares two same-arm, same-settings candidates; the margin is the smallest step they reach in at most 5%. Tests 1, 3 and 5, one candidate a subject and arm, are unmeasured and borrow the pooled margin.
+- **Rule.** A win needs both orders to favour one arm by at least the margin; otherwise a tie, within the margin or orders disagreeing.
+
+Same-arm rates at one step: 0% except `style` 1.0% and `walk-918` 1.6% (pooled 0.4%), none two. The margin is one step in all six measured tests. Nano Banana 3, wins/losses/ties, forced pick → under the margin:
+
+- 1 `sprite` 15/3/2 → 4/2/14; 2 `walk` 24/0/0 → 1/0/23; 3 `poses` 8/3/1 → 1/0/11
+- 4 `style` 8/26/6 → 0/0/40; 5 `edit` 20/0/0 → 10/0/10; 6 `text` 7/5/8 → 0/0/20
+- `style-918` 1/38/1 → 0/29/11; `style-918-first` 1/36/3 → 0/31/9; `walk-918` 4/18/2 → 0/0/24
+
+`style-918`'s graded run is against #914's defaults. Cost $0.065, reserved against the bench cap and ledger; no image.
+
+**No default changes** (#864's call). Clear differences: edit, sprite and #918's style against #914's defaults. [Details](../bench/best-vs-best/README.md#a-win-needs-a-clear-margin-987-2026-12-11).
 
 ## Gemini image routes get a labelled prompt layout (#886, 2026-12-10)
 

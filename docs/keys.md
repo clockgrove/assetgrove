@@ -6,7 +6,7 @@ The agent holds a shell. These steps stop an over-eager or drifting agent, or te
 
 Register the server at user scope with the key in its `env`, never in the project: the command line and `NODE_OPTIONS` cannot be defended from inside the process, so review project-scope harness config as code. The server is `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js` ([quick-start.md](quick-start.md#1-install)), `<game>` being the game repository's absolute path. If a harness command changed, check its docs.
 
-Each step's id is marked `key:<id>`. `init` returns the same steps with your directories filled in, plus your packs' key variables and fixed hosts. Put every key you use in the server's `env`: `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
+Each step's id is marked `key:<id>`. `init` returns the same steps with your directories filled in, plus your packs' key variables and fixed hosts. Put every key you use in the server's `env`: `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
 A plugin-registered server gets its key by its `plugin-registered` step. After that step's reconnect, the `doctor` tool reports `keySeen` from the server's own process.
 
@@ -15,7 +15,7 @@ A plugin-registered server gets its key by its `plugin-registered` step. After t
 - `key:claude-code.user-scope`: register at user scope with the key in the server's env:
 
   ```sh
-  claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp
+  claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp
   ```
 
 - `key:claude-code.plugin-registered`: a `sensitive: true` plugin `userConfig` option, kept in secure storage and substituted as `${user_config.<KEY>}` into the server's `env`. Set it in `/plugin` or with `claude plugin configure <plugin>@<marketplace> --values-stdin`. Reconnect: closing `/plugin` runs `/reload-plugins`; after the CLI or outside a terminal, restart Claude Code. Otherwise use `claude-code.user-scope` and disable the plugin's server.
@@ -31,7 +31,7 @@ Limits:
 
 ## Claude Code, cloud
 
-- `key:claude-code-cloud.secret-key`: the environment's setup supplies `AI_GATEWAY_API_KEY` as a secret.
+- `key:claude-code-cloud.secret-key`: the environment's setup supplies `VERCEL_AI_GATEWAY_API_KEY` as a secret.
 - `key:claude-code-cloud.plugin-registered`: a plugin's server gets the environment's secret (`claude-code-cloud.secret-key`); there is no plugin setting. Reconnect: start a new session.
 - `key:claude-code-cloud.config-outside-checkout`: the setup writes the developer settings outside the checkout, with `ASSETGROVE_CONFIG` pointing at them. Review a checkout `.mcp.json` as project-scope code and leave it uncommitted.
 
@@ -53,7 +53,7 @@ Limits:
 
 ## Codex
 
-- `key:codex.user-scope`: register in `~/.codex/config.toml` under `[mcp_servers.assetgrove]`: `command = "node"`, `args = ["<game>/node_modules/@clockgrove/assetgrove/dist/cli.js", "mcp"]` and `env = { AI_GATEWAY_API_KEY = "<key>" }`.
+- `key:codex.user-scope`: register in `~/.codex/config.toml` under `[mcp_servers.assetgrove]`: `command = "node"`, `args = ["<game>/node_modules/@clockgrove/assetgrove/dist/cli.js", "mcp"]` and `env = { VERCEL_AI_GATEWAY_API_KEY = "<key>" }`.
 - `key:codex.plugin-registered`: user config cannot set a plugin server's launch command. Turn it off, keying the plugin by its quoted `name@marketplace` (`[plugins."sample@test".mcp_servers.sample] enabled = false`), and use `codex.user-scope`. Reconnect: quit and restart Codex; there is no in-session reload.
 - `key:codex.shell-sandbox`: keep the shell sandboxed, with `sandbox_workspace_write.network_access` off.
 - `key:codex.shell-env-policy`: set `shell_environment_policy.ignore_default_excludes = false` (its default `true` passes `KEY`, `SECRET` and `TOKEN` variables to the shell), or filter the key variables by name in `shell_environment_policy.filters`.
@@ -64,7 +64,7 @@ Limits:
 
 ## Other harnesses
 
-- `key:other.user-scope`: register `node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp` in the harness's user-level config, with `AI_GATEWAY_API_KEY` in the server's `env`.
+- `key:other.user-scope`: register `node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp` in the harness's user-level config, with `VERCEL_AI_GATEWAY_API_KEY` in the server's `env`.
 - `key:other.plugin-registered`: a secret plugin setting the harness substitutes into the server's env, else `other.user-scope`. Reconnect: restart the harness or reconnect the server.
 - `key:other.shell-env`: as `claude-code.shell-env`.
 

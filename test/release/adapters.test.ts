@@ -98,7 +98,7 @@ async function fixture(
 
 test("the gateway's resolved host is its fixed host even with ANTHROPIC_BASE_URL and OPENAI_BASE_URL set; a loopback settings baseURL is used", async () => {
   const env = {
-    AI_GATEWAY_API_KEY: KEY,
+    VERCEL_AI_GATEWAY_API_KEY: KEY,
     ANTHROPIC_BASE_URL: "http://127.0.0.1:9/anthropic",
     OPENAI_BASE_URL: "http://127.0.0.1:9/openai",
   };
@@ -192,7 +192,7 @@ test("a provider error whose response body holds text never shows that body in t
       const { provider } = createProvider(
         "relay",
         { adapter: "vercel-ai-gateway", baseURL: `${server.url}/v4/ai` },
-        { env: { AI_GATEWAY_API_KEY: KEY } },
+        { env: { VERCEL_AI_GATEWAY_API_KEY: KEY } },
       );
       await assert.rejects(
         provider.analyzeImages({ model: "openai/gpt-5", prompt: "hello", images: [] }),

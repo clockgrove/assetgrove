@@ -2,7 +2,7 @@
 
 The set audit's style check judged by `google/gemini-decision-1` on the 64 candidates #867 committed (bench/nano-banana-3/style-references/before-886), next to their committed `google/gemini-3-flash` scores (bench/style-references/before-886). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at 0.7. The flash score is judged again only to measure its spend.
 
-Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.
+Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs VERCEL_AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.
 
 ## Pass counts
 

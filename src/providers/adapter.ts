@@ -146,7 +146,7 @@ function billingFrom(c: AdapterContext): Pick<Billing, "providerId" | "limit"> {
 export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
   capabilities: ["image", "edit", "vision", "decide", "embed", "video"],
-  defaultKeyEnv: "AI_GATEWAY_API_KEY",
+  defaultKeyEnv: "VERCEL_AI_GATEWAY_API_KEY",
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,

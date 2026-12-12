@@ -166,7 +166,7 @@ async function deliverCli(args: string[]) {
     delete env[name];
     delete env[name.toLowerCase()];
   }
-  delete env.AI_GATEWAY_API_KEY;
+  delete env.VERCEL_AI_GATEWAY_API_KEY;
   return exec(process.execPath, [CLI, "deliver", ...args], { env }).then(
     (r) => ({ code: 0, stdout: r.stdout }),
     (e: { code: number; stdout: string }) => ({ code: e.code, stdout: e.stdout }),

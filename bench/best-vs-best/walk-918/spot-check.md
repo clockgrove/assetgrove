@@ -1,0 +1,22 @@
+# Spot check: Walk strip, after #918
+
+- lamplighter-south#3: nb3-918 failed a check but won the head-to-head against default
+  - nb3-918-lamplighter-south-3.png
+- lamplighter-west#1: nb3-918 passed every check but lost to default
+  - nb3-918-lamplighter-west-1.png
+- lamplighter-east#1: nb3-918 failed a check but won the head-to-head against default
+  - nb3-918-lamplighter-east-1.png
+- courier-north#1: nb3-918 passed every check but lost to default
+  - nb3-918-courier-north-1.png
+- courier-south#3: nb3-918 passed every check but lost to default
+  - nb3-918-courier-south-3.png
+- courier-north#2: nb3-918 passed every check but lost to default
+  - nb3-918-courier-north-2.png
+- courier-east#1: nb3-918 passed every check but lost to default
+  - nb3-918-courier-east-1.png
+- courier-west#2: nb3-918 passed every check but lost to default
+  - nb3-918-courier-west-2.png
+- courier-east#3: nb3-918 passed every check but lost to default
+  - nb3-918-courier-east-3.png
+- courier-east#2: nb3-918 passed every check but lost to default
+  - nb3-918-courier-east-2.png

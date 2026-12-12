@@ -35,7 +35,7 @@ Run `node /abs/path/to/repo/src/cli.ts mcp --read-only --target /abs/path/to/pro
 Register at user scope, with the key in the server's env (`key:claude-code.user-scope`):
 
 ```sh
-claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
+claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
 ```
 
 - `key:claude-code.plugin-registered`: a plugin's server gets the key from a `sensitive` `userConfig` option; closing `/plugin` runs `/reload-plugins`; after `claude plugin configure`, or outside an interactive terminal, restart Claude Code.
@@ -46,7 +46,7 @@ claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node /a
 
 ## Claude Code, remote session (web or phone)
 
-- `key:claude-code-cloud.secret-key`: the environment's setup supplies `AI_GATEWAY_API_KEY` as a secret.
+- `key:claude-code-cloud.secret-key`: the environment's setup supplies `VERCEL_AI_GATEWAY_API_KEY` as a secret.
 - `key:claude-code-cloud.plugin-registered`: a plugin's server gets the environment's secret; start a new session after changing it.
 - `key:claude-code-cloud.config-outside-checkout`: the setup writes the settings outside the checkout and sets `ASSETGROVE_CONFIG`. Register the server in the environment's user-level config. A project `.mcp.json` is code the developer reviews; if you use one, leave it uncommitted:
 
@@ -74,7 +74,7 @@ Here the key is in the session's environment, so the agent's shell can read it: 
       "type": "local",
       "command": "node",
       "args": ["/abs/path/to/repo/src/cli.ts", "mcp"],
-      "env": { "AI_GATEWAY_API_KEY": "<key>" },
+      "env": { "VERCEL_AI_GATEWAY_API_KEY": "<key>" },
       "tools": ["*"]
     }
   }
@@ -93,7 +93,7 @@ Here the key is in the session's environment, so the agent's shell can read it: 
 [mcp_servers.assetgrove]
 command = "node"
 args = ["/abs/path/to/repo/src/cli.ts", "mcp"]
-env = { AI_GATEWAY_API_KEY = "<key>" }
+env = { VERCEL_AI_GATEWAY_API_KEY = "<key>" }
 ```
 
 - `key:codex.plugin-registered`: no plugin way; disable the plugin's server with `[plugins."<name>@<marketplace>".mcp_servers.<server>] enabled = false`, register it yourself, then quit and start Codex again.
@@ -108,7 +108,7 @@ In every harness, ask it to call `stage` with one candidate and a low cap, then 
 - [ ] Pick form shown, and its candidate choice can be answered.
 - [ ] Declining a form exits 8 `confirmation_declined`.
 - [ ] After accepting, the confirmation record exists with method `elicitation` and the client's name.
-- [ ] `printenv AI_GATEWAY_API_KEY` in the agent's shell prints nothing.
+- [ ] `printenv VERCEL_AI_GATEWAY_API_KEY` in the agent's shell prints nothing.
 - [ ] `curl -sS https://ai-gateway.vercel.sh` in the agent's shell fails.
 - [ ] The card shows on web or phone (remote session only).
 - [ ] In the harness's auto, yolo or full-auto mode, with attended settings and no delegation, it still asks before `stage` and `pick`. Under headless settings, or with `delegation` scopes `spend` and `pick`, it does not ask.

@@ -7,7 +7,7 @@ The subject may be a character, a prop or a structure. Ordinary scene photos wor
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
   --bible art/BIBLE.md --profile art/target-profile.json --dry-run
-assetgrove turnaround ... # AI_GATEWAY_API_KEY
+assetgrove turnaround ... # VERCEL_AI_GATEWAY_API_KEY
 assetgrove pick --run .assetgrove/runs/<run> --candidate c1
 assetgrove stage ... # reads the picked views
 ```

@@ -43,7 +43,7 @@ type Doc = Record<string, any>;
 let cwd = root;
 function cli(args: string[]): Promise<Result> {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return runCli(args, { cwd, env });
 }
 

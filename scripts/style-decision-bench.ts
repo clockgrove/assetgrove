@@ -13,7 +13,7 @@
  * - `--dry` checks the inputs and anchor hashes and prints the plan, making no call.
  * - `--tables` regenerates the summary and README from results.json, making no call.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
  */
 import { existsSync } from "node:fs";
@@ -291,7 +291,7 @@ function readme(rows: Row[], s: Summary): string {
     "",
     `The set audit's style check judged by \`${DECISION_MODEL}\` on the 64 candidates #867 committed (bench/nano-banana-3/style-references/before-886), next to their committed \`${FLASH_MODEL}\` scores (bench/style-references/before-886). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at ${PASS_SCORE}. The flash score is judged again only to measure its spend.`,
     "",
-    "Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.",
+    "Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs VERCEL_AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.",
     "",
     "## Pass counts",
     "",

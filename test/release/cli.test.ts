@@ -52,7 +52,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<Resu
 
 function noKey(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return env;
 }
 
@@ -340,7 +340,7 @@ test("stage without a key and without a script is provider_error", async () => {
   const r = await cli(["stage", ...base, "--json"], noKey());
   assert.equal(r.code, 4);
   assert.equal(doc(r)["error"].code, "provider_error");
-  assert.match(r.stderr, /AI_GATEWAY_API_KEY is not set/);
+  assert.match(r.stderr, /VERCEL_AI_GATEWAY_API_KEY is not set/);
 });
 
 test("pick reports a validator rejection as validator_rejected with the result", async () => {

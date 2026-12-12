@@ -2,6 +2,34 @@
   "test": "walk",
   "title": "Walk strip",
   "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 32,
+    "comparisons": 64,
+    "selfPairs": 0,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "measured": true,
+    "margin": 1
+  },
+  "appliedMargin": {
+    "margin": 1,
+    "from": "own"
+  },
   "arms": [
     {
       "arm": "nb3",
@@ -27,6 +55,16 @@
         "wins": 24,
         "losses": 0,
         "ties": 0
+      },
+      "marginHeadToHead": {
+        "wins": 1,
+        "losses": 0,
+        "ties": 23,
+        "tieReasons": {
+          "withinMargin": 23,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 2.1445545000000004,
       "costPerPassUsd": 0.4289109000000001,
@@ -56,6 +94,16 @@
         "wins": 0,
         "losses": 24,
         "ties": 0
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 23,
+        "tieReasons": {
+          "withinMargin": 23,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 4.401828,
       "costPerPassUsd": 1.100457,

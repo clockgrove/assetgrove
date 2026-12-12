@@ -176,7 +176,7 @@ Generates exactly a saved plan, staged under `--out` (default `.assetgrove/runs`
 - A changed input exits 2; changed routes, estimates, output grants or cap exit 2 `plan_changed`.
 - The plan's prompts pass the prompt policy before any spend (exit 9).
 - The plan's spend confirmation covers one default-round `apply` while its inputs match and the forecast is not higher. Any other `apply` asks again.
-- Needs `AI_GATEWAY_API_KEY` or `--provider-script` (exit 4).
+- Needs `VERCEL_AI_GATEWAY_API_KEY` or `--provider-script` (exit 4).
 
 MCP tool: `apply`, arguments `plan`, `out`, `note`, `workItem`, `round`.
 

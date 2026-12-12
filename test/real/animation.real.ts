@@ -4,7 +4,7 @@
  * - ANIMATION_GROUPING: an author-confirmed grouping.json for that sheet (status "confirmed");
  * - ANIMATION_OUT (optional): where the QA reports, onion-skin sheets and loop previews go
  *   (default: a temporary directory, printed).
- * Without ANIMATION_SHEET and ANIMATION_GROUPING the test skips. With AI_GATEWAY_API_KEY as well, it
+ * Without ANIMATION_SHEET and ANIMATION_GROUPING the test skips. With VERCEL_AI_GATEWAY_API_KEY as well, it
  * runs the identity-flicker check on one family and one per-frame fix through the product's spend
  * controls (test/real/budget.ts): the shared budget, with its 1.50 USD run cap across both.
  * Run with `pnpm test:real`.
@@ -26,7 +26,7 @@ const skip =
   sheetPath && groupingPath ? false : "ANIMATION_SHEET and ANIMATION_GROUPING not both set";
 const ASSET_ID = "bram";
 const SUBJECT = "bram";
-const real = !skipWithout("AI_GATEWAY_API_KEY");
+const real = !skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 
 const profile: TargetProfile = {
   name: "painterly-example",

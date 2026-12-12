@@ -2,6 +2,34 @@
   "test": "text",
   "title": "Text in the image",
   "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 20,
+    "comparisons": 40,
+    "selfPairs": 0,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "measured": true,
+    "margin": 1
+  },
+  "appliedMargin": {
+    "margin": 1,
+    "from": "own"
+  },
   "arms": [
     {
       "arm": "nb3",
@@ -21,6 +49,16 @@
         "wins": 7,
         "losses": 5,
         "ties": 8
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 20,
+        "tieReasons": {
+          "withinMargin": 20,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 1.179033,
       "costPerPassUsd": 0.05895165,
@@ -44,6 +82,16 @@
         "wins": 5,
         "losses": 7,
         "ties": 8
+      },
+      "marginHeadToHead": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 20,
+        "tieReasons": {
+          "withinMargin": 20,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 4.220750000000001,
       "costPerPassUsd": 0.21103750000000004,

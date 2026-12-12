@@ -20,7 +20,7 @@ test("the real audit check's set-up passes the audit's plan step offline", async
   const lib = auditSet();
   try {
     const env = { ...process.env };
-    delete env["AI_GATEWAY_API_KEY"];
+    delete env["VERCEL_AI_GATEWAY_API_KEY"];
     const rb = realBudget({ env, ledgerDir: join(work, "ledger") });
     const lines: string[] = [];
     const ctx = { settings: rb.settings, env: rb.env, log: (line: string) => lines.push(line) };

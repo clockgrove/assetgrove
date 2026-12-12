@@ -3,7 +3,7 @@
  * lock, audited through the product (`runCommand`, its plan step, confirmation, executor and
  * journal) on the gateway's default routes, under the shared budget of test/real/budget.ts. Before
  * the run the check forecasts the audit's spend from its free plan step and refuses when it does not
- * fit what is left. Skips without AI_GATEWAY_API_KEY.
+ * fit what is left. Skips without VERCEL_AI_GATEWAY_API_KEY.
  */
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -15,7 +15,7 @@ import { runCommand } from "../../src/commands/runner.ts";
 import { auditSet } from "../fixtures/audit-set.ts";
 import { WORK_ITEM, realBudget, skipWithout } from "./budget.ts";
 
-const skip = skipWithout("AI_GATEWAY_API_KEY");
+const skip = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 
 test("real gateway: one audit of a three-asset set", { skip }, async () => {
   const rb = realBudget();

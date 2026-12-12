@@ -59,7 +59,7 @@ const red = () => disc("reference", [220, 30, 30]);
 const gatewayRows: Row[] = [
   {
     adapter: "vercel-ai-gateway",
-    keyEnv: "AI_GATEWAY_API_KEY",
+    keyEnv: "VERCEL_AI_GATEWAY_API_KEY",
     name: "still",
     route: defaultRoutes.still,
     call: async (c) => ({
@@ -69,7 +69,7 @@ const gatewayRows: Row[] = [
   },
   {
     adapter: "vercel-ai-gateway",
-    keyEnv: "AI_GATEWAY_API_KEY",
+    keyEnv: "VERCEL_AI_GATEWAY_API_KEY",
     name: "edit",
     route: defaultRoutes.edit,
     call: async (c) => ({
@@ -78,7 +78,7 @@ const gatewayRows: Row[] = [
   },
   {
     adapter: "vercel-ai-gateway",
-    keyEnv: "AI_GATEWAY_API_KEY",
+    keyEnv: "VERCEL_AI_GATEWAY_API_KEY",
     name: "vision",
     route: defaultRoutes.vision,
     call: async (c) => ({
@@ -89,7 +89,7 @@ const gatewayRows: Row[] = [
   },
   {
     adapter: "vercel-ai-gateway",
-    keyEnv: "AI_GATEWAY_API_KEY",
+    keyEnv: "VERCEL_AI_GATEWAY_API_KEY",
     name: "identity",
     route: defaultRoutes.identity,
     call: async (c) => {

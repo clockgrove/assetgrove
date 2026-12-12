@@ -253,7 +253,7 @@ test("sheet-blob: import's plan forecasts one call per ambiguous blob on the she
         ...["--asset", "fern", "--tool", "hand drawn", "--no-propose", "--frames", "4"],
         ...["--imports", join(root, "imports"), "--runs", join(root, "runs"), "--dry-run"],
       ],
-      { env: { ...process.env, AI_GATEWAY_API_KEY: "" } },
+      { env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" } },
     );
     return stdout;
   };

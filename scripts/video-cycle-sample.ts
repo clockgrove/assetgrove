@@ -8,7 +8,7 @@
  * one JSON object: per run its route, character, action, spend, QA verdict and failed checks; per
  * route the QA pass rate and the cost per accepted strip.
  *
- * `node scripts/video-cycle-sample.ts <out dir> [<route>:<character>:<action>]` (one run only). Needs AI_GATEWAY_API_KEY (and, behind a relay,
+ * `node scripts/video-cycle-sample.ts <out dir> [<route>:<character>:<action>]` (one run only). Needs VERCEL_AI_GATEWAY_API_KEY (and, behind a relay,
  * ASSETGROVE_GATEWAY_BASE_URL) and FFmpeg on PATH; without them it exits 2 before any call.
  *
  * Spend: every call reserves against the developer's own spend ledger (`spend.jsonl` in the
@@ -121,9 +121,9 @@ async function main(): Promise<void> {
       return undefined;
     }
   })();
-  if (out === undefined || !process.env["AI_GATEWAY_API_KEY"] || ffmpeg === undefined) {
+  if (out === undefined || !process.env["VERCEL_AI_GATEWAY_API_KEY"] || ffmpeg === undefined) {
     console.error(
-      "usage: node scripts/video-cycle-sample.ts <out dir>; needs AI_GATEWAY_API_KEY and ffmpeg",
+      "usage: node scripts/video-cycle-sample.ts <out dir>; needs VERCEL_AI_GATEWAY_API_KEY and ffmpeg",
     );
     process.exitCode = 2;
     return;
@@ -202,7 +202,7 @@ async function sample(
   done: Map<string, Record<string, unknown>>,
 ): Promise<void> {
   const provider = new VercelGateway({
-    apiKey: process.env["AI_GATEWAY_API_KEY"],
+    apiKey: process.env["VERCEL_AI_GATEWAY_API_KEY"],
     // The operator's key carries this sample's budget at the provider.
     billing: {
       adapter: "vercel-ai-gateway",

@@ -2,6 +2,61 @@
   "test": "sprite",
   "title": "Transparent sprite",
   "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "pairs": 0,
+    "comparisons": 0,
+    "selfPairs": 40,
+    "rates": [
+      {
+        "step": 1,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 2,
+        "comparisons": 0,
+        "pairs": 0
+      },
+      {
+        "step": 3,
+        "comparisons": 0,
+        "pairs": 0
+      }
+    ],
+    "measured": false,
+    "margin": null
+  },
+  "borrowedMargin": {
+    "from": ["style", "style-918", "style-918-first", "text", "walk", "walk-918"],
+    "measure": {
+      "pairs": 228,
+      "comparisons": 456,
+      "selfPairs": 0,
+      "rates": [
+        {
+          "step": 1,
+          "comparisons": 0.0043859649122807015,
+          "pairs": 0
+        },
+        {
+          "step": 2,
+          "comparisons": 0,
+          "pairs": 0
+        },
+        {
+          "step": 3,
+          "comparisons": 0,
+          "pairs": 0
+        }
+      ],
+      "measured": true,
+      "margin": 1
+    }
+  },
+  "appliedMargin": {
+    "margin": 1,
+    "from": ["style", "style-918", "style-918-first", "text", "walk", "walk-918"]
+  },
   "arms": [
     {
       "arm": "nb3",
@@ -29,6 +84,16 @@
         "wins": 15,
         "losses": 3,
         "ties": 2
+      },
+      "marginHeadToHead": {
+        "wins": 4,
+        "losses": 2,
+        "ties": 14,
+        "tieReasons": {
+          "withinMargin": 14,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 1.73536568,
       "costPerPassUsd": 0.09640920444444444,
@@ -60,6 +125,16 @@
         "wins": 3,
         "losses": 15,
         "ties": 2
+      },
+      "marginHeadToHead": {
+        "wins": 2,
+        "losses": 4,
+        "ties": 14,
+        "tieReasons": {
+          "withinMargin": 14,
+          "ordersDisagree": 0,
+          "noImage": 0
+        }
       },
       "totalCostUsd": 5.450906100000001,
       "costPerPassUsd": 0.3028281166666667,

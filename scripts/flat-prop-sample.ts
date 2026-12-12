@@ -23,7 +23,7 @@
  * - `edges`: the lock views plus a left and right view drawn from the bounds, an edge-on strip of
  *   the front figure's height, depth ÷ height as wide, in the figure's median colour.
  *
- * Needs TRIPO_API_KEY and AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway
+ * Needs TRIPO_API_KEY and VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway
  * endpoint (a relay). `ASSETGROVE_REAL_LEDGER` overrides the ledger directory.
  */
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";

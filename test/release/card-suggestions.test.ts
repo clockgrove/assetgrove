@@ -27,7 +27,7 @@ after(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true
 type Doc = Record<string, any>;
 async function cli(...args: string[]): Promise<Doc> {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return new Promise((resolve, reject) => {
     const child = execFile(
       process.execPath,

@@ -24,7 +24,7 @@ after(() => {
 });
 
 // Names and assignments are built at run time, so this tracked file never holds an assignment.
-const GATEWAY = ["AI", "GATEWAY", "API", "KEY"].join("_");
+const GATEWAY = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
 const OPENAI = ["OPENAI", "API", "KEY"].join("_");
 /** A synthetic key value: the guard matches values of 16 or more characters. */
 const KEY_VALUE = `agk-test-${"0123456789abcdef".split("").reverse().join("")}-synthetic`;

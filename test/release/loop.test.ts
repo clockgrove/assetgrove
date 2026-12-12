@@ -443,7 +443,7 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
     routes: { still, edit },
   });
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   await assert.rejects(
     exec(
       process.execPath,
@@ -462,7 +462,7 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
       { env },
     ),
     (error: { code: number; stderr: string }) =>
-      error.code === 4 && /AI_GATEWAY_API_KEY is not set/.test(error.stderr),
+      error.code === 4 && /VERCEL_AI_GATEWAY_API_KEY is not set/.test(error.stderr),
   );
 });
 

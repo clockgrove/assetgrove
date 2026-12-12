@@ -63,7 +63,7 @@ jobs:
       - name: Write the card texts
         if: inputs.step == 'card-texts'
         env:
-          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           MAX_CALLS: ${{ inputs.max-calls }}
         run: node bench/search/write-card-texts.ts --provider gateway --max-calls "$MAX_CALLS"
 
@@ -96,7 +96,7 @@ jobs:
       - name: Judge each candidate against its query
         if: inputs.step == 'relevance'
         env:
-          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          VERCEL_AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           MAX_CALLS: ${{ inputs.max-calls }}
           JUDGE_MODEL: ${{ inputs.model }}
         shell: bash

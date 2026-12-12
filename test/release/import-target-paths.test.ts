@@ -17,7 +17,7 @@ import type { Grouping } from "../../src/sheet/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
-const env = { ...process.env, AI_GATEWAY_API_KEY: "" };
+const env = { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" };
 
 async function run(args: string[]): Promise<string> {
   const result = await cli(args, { env });

@@ -165,7 +165,7 @@ test("spend check and spend reconcile refuse a refused environment before any pr
     const env: NodeJS.ProcessEnv = {
       ...cleanEnv(),
       ASSETGROVE_CONFIG: path,
-      AI_GATEWAY_API_KEY: `agk-synthetic-${"0123456789abcdef"}`,
+      VERCEL_AI_GATEWAY_API_KEY: `agk-synthetic-${"0123456789abcdef"}`,
       NODE_TLS_REJECT_UNAUTHORIZED: "0",
       HTTPS_PROXY: "http://127.0.0.1:9",
     };

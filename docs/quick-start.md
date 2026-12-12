@@ -31,7 +31,7 @@ Each step carries its Claude Code recipe id; [keys.md](keys.md#claude-code) give
 - `key:claude-code.user-scope`: register at user scope, with the key in the server's env:
 
   ```sh
-  claude mcp add --scope user --env AI_GATEWAY_API_KEY=<key> assetgrove -- node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp # timed-run: register
+  claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp # timed-run: register
   ```
 
 - `key:claude-code.plugin-registered`: for a plugin's server, set its `sensitive` option in `/plugin`; closing it reloads plugins.

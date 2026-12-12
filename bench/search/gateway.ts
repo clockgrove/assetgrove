@@ -5,7 +5,7 @@ import { loadSettings } from "../../src/settings.ts";
 /**
  * The gateway entry of the developer settings, as core's gateway adapter reads it: the first
  * provider entry (by id) of the `vercel-ai-gateway` adapter gives `baseURL` (the full base URL, path
- * included) and `keyEnv`; with no such entry, the gateway's fixed endpoint and `AI_GATEWAY_API_KEY`.
+ * included) and `keyEnv`; with no such entry, the gateway's fixed endpoint and `VERCEL_AI_GATEWAY_API_KEY`.
  */
 export function gatewaySettings(): { baseURL?: string; keyEnv: string } {
   const settings = loadSettings();
@@ -15,6 +15,6 @@ export function gatewaySettings(): { baseURL?: string; keyEnv: string } {
   const entry = id !== undefined ? settings.providers[id]! : undefined;
   return {
     ...(entry?.baseURL !== undefined && { baseURL: entry.baseURL }),
-    keyEnv: entry?.keyEnv ?? "AI_GATEWAY_API_KEY",
+    keyEnv: entry?.keyEnv ?? "VERCEL_AI_GATEWAY_API_KEY",
   };
 }
