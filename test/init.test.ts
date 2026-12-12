@@ -21,7 +21,7 @@ after(() => {
 
 // Built at run time, so this tracked file never holds an assignment.
 const OPENAI = ["OPENAI", "API", "KEY"].join("_");
-const GATEWAY = ["AI", "GATEWAY", "API", "KEY"].join("_");
+const GATEWAY = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
 const KEY_VALUE = `agk-test-${"fedcba9876543210"}-synthetic-init`;
 
 function tempDir(): string {

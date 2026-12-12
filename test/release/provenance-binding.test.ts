@@ -44,7 +44,7 @@ interface Result {
 
 function cli(args: string[]): Promise<Result> {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   delete env["TRIPO_API_KEY"];
   delete env["MESHY_API_KEY"];
   return new Promise((resolve) => {

@@ -69,7 +69,7 @@ async function paidScript(): Promise<string> {
 function childEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   for (const name of REFUSED_VARIABLES) {
     delete env[name];
     delete env[name.toLowerCase()];
@@ -296,7 +296,7 @@ test("a second change with the settings loaded before the first keeps what the f
   );
   // A person adds the key variable by hand between the two changes.
   const doc = readDoc();
-  doc["providers"][GATEWAY].keyEnv = "AI_GATEWAY_API_KEY";
+  doc["providers"][GATEWAY].keyEnv = "VERCEL_AI_GATEWAY_API_KEY";
   await writeFile(settingsPath, `${JSON.stringify(doc, null, 2)}\n`);
   await applySettingsChange(
     loadedOnce,
@@ -308,7 +308,7 @@ test("a second change with the settings loaded before the first keeps what the f
   assert.deepEqual(after["spend"].acknowledgedHolds, holds);
   assert.deepEqual(after["providers"][GATEWAY], {
     limit: { kind: "prepaid", usd: 30 },
-    keyEnv: "AI_GATEWAY_API_KEY",
+    keyEnv: "VERCEL_AI_GATEWAY_API_KEY",
   });
 });
 

@@ -340,7 +340,7 @@ export default {
 
 function cli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   return new Promise((resolve) => {
     execFile(
       process.execPath,

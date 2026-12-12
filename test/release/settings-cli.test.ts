@@ -41,7 +41,11 @@ test("`settings show --json` with a key value in the environment never contains 
       },
     },
   });
-  const env = { ...process.env, AI_GATEWAY_API_KEY: gatewayKey, ASSETGROVE_TEST_RELAY_KEY: ownKey };
+  const env = {
+    ...process.env,
+    VERCEL_AI_GATEWAY_API_KEY: gatewayKey,
+    ASSETGROVE_TEST_RELAY_KEY: ownKey,
+  };
   for (const args of [
     ["settings", "show", "--json"],
     ["settings", "show"],
@@ -60,7 +64,7 @@ test("`settings show --json` with a key value in the environment never contains 
     Object.entries(shown.settings.providers).map(([id, p]) => [id, p.keyEnv, p.keyPresent]),
     [
       ["relay", "ASSETGROVE_TEST_RELAY_KEY", true],
-      ["vercel-ai-gateway", "AI_GATEWAY_API_KEY", true],
+      ["vercel-ai-gateway", "VERCEL_AI_GATEWAY_API_KEY", true],
     ].sort(),
   );
 });

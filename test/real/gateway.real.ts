@@ -1,6 +1,6 @@
 /**
  * Real checks of the Vercel AI Gateway, run through the product's spend controls under the shared
- * budget of test/real/budget.ts. Skips without AI_GATEWAY_API_KEY.
+ * budget of test/real/budget.ts. Skips without VERCEL_AI_GATEWAY_API_KEY.
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -11,7 +11,7 @@ import type { LoadedReference } from "../../src/types.ts";
 import { realBudget, RUN_STARTED_AT, skipWithout } from "./budget.ts";
 import { assertAgreed, reconcileEarlier, reconcileLines, skipReasonOf } from "./reconcile.ts";
 
-const skip = skipWithout("AI_GATEWAY_API_KEY");
+const skip = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 
 function redSquare(): LoadedReference {
   const raster = createRaster(8, 8);

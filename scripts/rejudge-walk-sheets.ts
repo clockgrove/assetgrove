@@ -30,7 +30,7 @@
  * settled calls. `--no-vision` makes no call and
  * needs no key: it checks the rebuild's pixel verdicts against #867's and writes nothing else.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";

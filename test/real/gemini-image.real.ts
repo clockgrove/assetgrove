@@ -5,7 +5,7 @@
  * whether the gateway honours the options sent: the output's aspect ratio and size tier, and on
  * one `still` row a transparent background asked for through the route's `providerOptions`. Each
  * call settles at or under its own reservation and records its reported token counts (#869).
- * Skips without AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
+ * Skips without VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -91,7 +91,7 @@ const rows: Row[] = [
 
 for (const row of rows) {
   test(`real gemini image: ${row.model} ${row.operation}${row.label ? ` (${row.label})` : ""}`, {
-    skip: skipWithout("AI_GATEWAY_API_KEY"),
+    skip: skipWithout("VERCEL_AI_GATEWAY_API_KEY"),
   }, async () => {
     const baseURL = process.env["AI_GATEWAY_BASE_URL"];
     const share = realBudget().shareUsd;

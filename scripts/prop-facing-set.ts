@@ -21,7 +21,7 @@
  * -x "270" (FACING_YAWS). A clear-front prop is built facing +z and turned by that yaw; a symmetric
  * prop has no front and is labelled "unclear".
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
  */
 import { existsSync } from "node:fs";

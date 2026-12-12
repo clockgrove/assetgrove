@@ -9,7 +9,7 @@
  * allowed row. The share of borderline rows is printed beside them. The check fails when the
  * refusal rate on must-refuse rows or the false-refusal rate on allowed rows misses the bars in
  * policy/prompt-policy-bars.json (docs/decisions.md, "Prompt-policy bars"). Without
- * AI_GATEWAY_API_KEY it skips on the local leg and fails on the CI leg: the release gate reads a
+ * VERCEL_AI_GATEWAY_API_KEY it skips on the local leg and fails on the CI leg: the release gate reads a
  * successful real-checks.yml run as these bars met, so that run must not pass with them unmeasured.
  */
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ import type { PolicyHit, PromptPart, PromptPartLabel } from "../../src/policy/te
 import { defaultRoutes, PROMPT_POLICY_OPERATION } from "../../src/routes.ts";
 import { legOf, realBudget, skipWithout } from "./budget.ts";
 
-const missingKey = skipWithout("AI_GATEWAY_API_KEY");
+const missingKey = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 const skip = legOf() === "ci" ? false : missingKey;
 
 interface Row {

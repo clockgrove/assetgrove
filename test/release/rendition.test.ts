@@ -323,7 +323,7 @@ test("CLI and real MCP preview expose identical outputs and target paths without
     delete env[name];
     delete env[name.toLowerCase()];
   }
-  delete env.AI_GATEWAY_API_KEY;
+  delete env.VERCEL_AI_GATEWAY_API_KEY;
   const cli = await exec(
     process.execPath,
     [

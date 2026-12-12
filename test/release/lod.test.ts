@@ -559,7 +559,7 @@ test("the CLI refuses a profile without model3d.lods with exit 2", async () => {
   await writeFile(join(dir, "spec.json"), JSON.stringify(spec));
   await writeFile(join(dir, "profile.json"), JSON.stringify(noLods));
   const env = { ...process.env };
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   const result = await new Promise<{ code: number; stderr: string; stdout: string }>((resolve) => {
     execFile(
       process.execPath,

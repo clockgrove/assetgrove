@@ -37,7 +37,8 @@ interface Result {
 function childEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  for (const name of ["AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"]) delete env[name];
+  for (const name of ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"])
+    delete env[name];
   return env;
 }
 

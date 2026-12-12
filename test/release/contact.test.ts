@@ -299,7 +299,7 @@ test("the MCP stage result includes an image content block equal to contact.png,
   await writeFile(join(w.dir, "profile.json"), JSON.stringify(syntheticProfile()));
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  delete env["AI_GATEWAY_API_KEY"];
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
   for (const name of REFUSED_VARIABLES) {
     delete env[name];
     delete env[name.toLowerCase()];

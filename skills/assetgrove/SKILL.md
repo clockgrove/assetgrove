@@ -135,7 +135,7 @@ Decide on the exit and `error.code`, never on the message.
 
 - 1: also `identity-check` when a record disagrees or could not be checked (no `error`).
 - 3: the run's cap or a spend limit across runs, also when a dry-run forecast is over either.
-- 4: a missing key where a call needs one (`AI_GATEWAY_API_KEY`, or `TRIPO_API_KEY` for a 3D stage), or every candidate failed to generate.
+- 4: a missing key where a call needs one (`VERCEL_AI_GATEWAY_API_KEY`, or `TRIPO_API_KEY` for a 3D stage), or every candidate failed to generate.
 - 5: no candidate passed, or a check failed.
 - 6: a hand-off preset's check or the target's validator rejected what was written; `error.problems` lists each problem. Or `library check` found records that disagree. Or a stored file's bytes are wrong or missing.
 - 7: the provider's output grant, or a third-party origin's terms, do not allow the output. Nothing is written.
@@ -145,7 +145,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 
 ## Environment
 
-- `AI_GATEWAY_API_KEY`: the Vercel AI Gateway key. Not needed for `--dry-run` or `--provider-script`.
+- `VERCEL_AI_GATEWAY_API_KEY`: the Vercel AI Gateway key. Not needed for `--dry-run` or `--provider-script`.
 - `TRIPO_API_KEY`: the Tripo key, for the 3D calls of a `character-3d` or `prop-3d` stage.
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
 - Keys come from the environment only, in the server's env, never the agent's shell. The per-harness recipe is `docs/keys.md` in the repository.

@@ -168,7 +168,7 @@ test("import CLI reads origin evidence and binds the file bytes into its plan", 
         cwd: root,
         encoding: "utf8",
         timeout: 60000,
-        env: { ...process.env, AI_GATEWAY_API_KEY: "" },
+        env: { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" },
       }),
     );
   const first = cli(["--dry-run"]);

@@ -30,7 +30,7 @@ function cli(
 ): Promise<{ code: number; value: Graph }> {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
-    delete env.AI_GATEWAY_API_KEY;
+    delete env.VERCEL_AI_GATEWAY_API_KEY;
     const child = execFile(
       process.execPath,
       ["src/cli.ts", "library", command, "--target", lib.dir, "--json", ...args],
@@ -132,7 +132,7 @@ test("CLI and MCP expose typed forward/reverse edges, exact changed hashes and t
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
         (entry): entry is [string, string] =>
-          entry[1] !== undefined && entry[0] !== "AI_GATEWAY_API_KEY",
+          entry[1] !== undefined && entry[0] !== "VERCEL_AI_GATEWAY_API_KEY",
       ),
     );
     await client.connect(

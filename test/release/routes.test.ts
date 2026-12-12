@@ -345,7 +345,7 @@ test("--provider-script with no route naming a scripted provider exits 2 invalid
     providers: { gateway: { adapter: "vercel-ai-gateway", limit: LIMIT } },
   });
   const r = await cli(await stageArgs(), {
-    AI_GATEWAY_API_KEY: `synthetic-${process.pid}-${Date.now()}`,
+    VERCEL_AI_GATEWAY_API_KEY: `synthetic-${process.pid}-${Date.now()}`,
   });
   assert.equal(r.code, 2, r.stderr);
   const document = JSON.parse(r.stdout) as { error: { code: string; message: string } };

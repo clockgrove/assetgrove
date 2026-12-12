@@ -44,7 +44,7 @@ test("the CLI imports a sheet, refuses an unconfirmed grouping and writes the co
     },
   };
   await writeFile(join(root, "profile.json"), JSON.stringify(profile));
-  const env = { ...process.env, AI_GATEWAY_API_KEY: "" };
+  const env = { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" };
 
   const refusedType = await fails(
     [
@@ -154,7 +154,7 @@ test("import --max-halo sets the matte checks' limit for a style whose figures c
       }
   await writeFile(join(root, "sheet.png"), encodePng(sheet));
   await writeFile(join(root, "profile.json"), JSON.stringify(syntheticProfile()));
-  const env = { ...process.env, AI_GATEWAY_API_KEY: "" };
+  const env = { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" };
   const run = async (extra: string[]) => {
     const { stdout } = await exec(
       [

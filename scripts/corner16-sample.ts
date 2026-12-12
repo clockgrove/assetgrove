@@ -17,7 +17,7 @@
  * calls from their records, with where each cost came from (`provider`, the vendor's record, or
  * `estimate`). The record is this script and the counts in docs/decisions.md.
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). `ASSETGROVE_REAL_LEDGER` overrides the ledger directory.
  */
 import { existsSync } from "node:fs";

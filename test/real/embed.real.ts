@@ -3,7 +3,7 @@
  * query embedded through the gateway's embeddings route, `google/gemini-embedding-2`, which puts
  * images and text in one space, under the shared budget of test/real/budget.ts. Every call goes
  * through `Caller.embed`, so each is reserved against the run cap and the ledger. Skips without
- * AI_GATEWAY_API_KEY.
+ * VERCEL_AI_GATEWAY_API_KEY.
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -14,7 +14,7 @@ import type { Routes } from "../../src/routes.ts";
 import type { LoadedReference } from "../../src/types.ts";
 import { realBudget, skipWithout } from "./budget.ts";
 
-const skip = skipWithout("AI_GATEWAY_API_KEY");
+const skip = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 
 /** The width the search index stores (design section 7.3). */
 const DIMENSION = 768;
