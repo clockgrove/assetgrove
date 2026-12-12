@@ -1,0 +1,255 @@
+{
+  "runId": "r-bdba2aa233689d84",
+  "runDir": "/tmp/claude-1000/s/419044716436/scratchpad/edit-fit-YykTjv/runs/r-bdba2aa233689d84",
+  "promptPolicy": {
+    "blocklistSha256": "79d2a5edede8ee84a60bb9d98eabdf2d53c998d68d54ffffc3558299fd2b055e",
+    "textSha256": "9cc235a30211c9a7f1785e9c940435fd0368b79e681b1a70e9e83e2f45008745",
+    "verdict": "allowed",
+    "allowedBy": []
+  },
+  "createdAt": "2026-12-12T03:09:06.586Z",
+  "spec": {
+    "kind": "still",
+    "assetId": "mushroom",
+    "subject": "a toadstool mushroom"
+  },
+  "specDir": "/tmp/claude-1000/s/419044716436/scratchpad/edit-fit-YykTjv/target",
+  "profile": {
+    "format": "assetgrove-target-profile/1",
+    "name": "synthetic-grove",
+    "license": "MIT",
+    "values": {
+      "creator": "Synthetic Grove"
+    },
+    "frames": {
+      "width": 128,
+      "height": 128,
+      "maxEdge": 1024,
+      "durationMs": 250
+    },
+    "layout": {
+      "media": "assets/{{spec.assetId}}.{{output.extension}}",
+      "manifest": "manifests/{{spec.assetId}}.json"
+    },
+    "manifest": {
+      "assetId": "{{spec.assetId}}",
+      "review": {
+        "status": "pending"
+      },
+      "contentHash": "{{output.sha256}}"
+    },
+    "review": {
+      "path": "review.status",
+      "pending": "pending"
+    },
+    "library": {
+      "root": "assets",
+      "game": "test-grove"
+    },
+    "style": {
+      "alpha": {
+        "mode": "soft"
+      },
+      "color": {
+        "rule": "full"
+      },
+      "edges": "antialiased"
+    }
+  },
+  "bibleVersion": "edit-fit-1",
+  "capUsd": 1,
+  "estimateUsd": 0.561928,
+  "spentUsd": 0.040426119999999996,
+  "requested": 1,
+  "candidates": [
+    {
+      "id": "c1",
+      "file": "c1.png",
+      "mediaType": "image/png",
+      "extension": "png",
+      "sha256": "ca045ce6a354f7f4de5adb8293daf1f378c4312f7e0b272b04fed872f747297c",
+      "reasons": [
+        {
+          "check": "changed_outside_region",
+          "passed": false,
+          "reason": "15.6% of the figure's pixels changed outside the regions",
+          "source": "deterministic",
+          "shadow": true
+        },
+        {
+          "check": "fit",
+          "passed": true,
+          "reason": "the edit came back 1024x1024 and was fitted to the 128x128 frame as a still is",
+          "source": "deterministic"
+        },
+        {
+          "check": "transparency",
+          "passed": true,
+          "reason": "988 of 16384 pixels have partial alpha, which the asset's style allows (alpha mode soft); 9501 transparent",
+          "source": "deterministic"
+        },
+        {
+          "check": "frame-count",
+          "passed": true,
+          "reason": "1 frames of 128x128, none empty",
+          "source": "deterministic"
+        }
+      ],
+      "fields": {
+        "bounds": {
+          "x": 4,
+          "y": 2,
+          "width": 120,
+          "height": 126
+        }
+      },
+      "provenance": {
+        "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+        "generator": "still",
+        "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+        "models": ["google/gemini-nano-banana-3"],
+        "prompt": "Reference image 1 is the current version of the asset.\nEdit it as each change below asks, in its own area.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+        "parameters": {
+          "changeOf": {
+            "asset": "mushroom",
+            "version": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7",
+            "answers": ["#09ffad5f19303983"]
+          },
+          "fit": {
+            "from": {
+              "width": 1024,
+              "height": 1024
+            },
+            "to": {
+              "width": 128,
+              "height": 128
+            },
+            "matteBackgrounds": [null]
+          }
+        },
+        "requestIds": ["gen_01M9M3K2ZARAREEJGFCTHPCDZJ"],
+        "referenceHashes": ["4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"],
+        "bibleVersion": "edit-fit-1",
+        "license": "NOASSERTION",
+        "providerTerms": [],
+        "startedAt": "2026-12-12T03:08:52.126Z",
+        "finishedAt": "2026-12-12T03:09:06.210Z",
+        "costUsd": 0.040419,
+        "calls": [
+          {
+            "modelDeclarations": {
+              "source": {
+                "status": "unknown"
+              },
+              "trainingData": {
+                "status": "unknown"
+              }
+            },
+            "operation": "edit",
+            "model": "google/gemini-nano-banana-3",
+            "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+            "prompt": "Reference image (the current version): use it as the instructions below describe.\nReference image 1 is the current version of the asset.\nEdit it as each change below asks, in its own area.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+            "parameters": {
+              "languageImage": {
+                "aspectRatio": "1:1",
+                "imageSize": "1K",
+                "maxOutputTokens": 4096
+              },
+              "references": [
+                {
+                  "role": "the current version",
+                  "path": "mushroom.png",
+                  "sha256": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"
+                }
+              ]
+            },
+            "referenceHashes": ["4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"],
+            "promptLayout": "labelled",
+            "output": {
+              "requested": {
+                "aspectRatio": "1:1",
+                "imageSize": "1K",
+                "outputFormat": "png"
+              },
+              "returned": {
+                "size": "1024x1024",
+                "transparent": true,
+                "outputFormat": "png"
+              }
+            },
+            "requestId": "gen_01M9M3K2ZARAREEJGFCTHPCDZJ",
+            "requestIdSource": "provider",
+            "startedAt": "2026-12-12T03:08:52.126Z",
+            "finishedAt": "2026-12-12T03:09:06.210Z",
+            "costUsd": 0.040419,
+            "costSource": "provider",
+            "tokens": {
+              "input": 1216,
+              "output": 1786,
+              "reasoning": 666
+            },
+            "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+            "providerTermsAsOf": "2026-11-07",
+            "outputGrant": {
+              "license": "LicenseRef-google-api",
+              "plan": "api",
+              "commercial": true,
+              "relabel": true
+            }
+          }
+        ],
+        "seed": 3580266281,
+        "steps": [
+          {
+            "op": "apply-style",
+            "params": {},
+            "engine": {
+              "name": "assetgrove-raster",
+              "version": "1.1.0"
+            },
+            "inputs": ["979048efc38bc6e0f23c5ced166a984a606aa417ca05a010551cb8d5d3aed91e"],
+            "outputs": ["6cfb06a9e986e9a6b55a2b94ebfa92fd36fa31f073ad85f5100a0d24c9f54765"]
+          }
+        ]
+      }
+    }
+  ],
+  "filtered": 0,
+  "errors": [],
+  "contactSheet": "contact.png",
+  "changeRequest": {
+    "asset": "mushroom",
+    "version": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7",
+    "answers": ["#09ffad5f19303983"]
+  },
+  "reconcile": [
+    {
+      "provider": "vercel-ai-gateway",
+      "method": "per-call-cost",
+      "runId": "r-bdba2aa233689d84",
+      "status": "pending",
+      "ledgerUsd": 0.040426119999999996,
+      "pendingId": "f2808d3cfccbe0f7",
+      "note": "1 of 2 call cost(s) not reported yet"
+    }
+  ],
+  "confirmation": {
+    "kind": "spend",
+    "digest": "bdba2aa233689d84636c16a06fc6c55d7973517fee6293c7e1faf41a0c25df40",
+    "method": "headless",
+    "at": "2026-12-12T03:08:50.709Z",
+    "forecastUsd": 0.561928,
+    "capUsd": 1,
+    "inputs": {
+      "version": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7",
+      "kindChecks": "473686c9d7183cead82dc04b0fefaf619663fb447e6efe88e13efd025548f3c1"
+    },
+    "toolMarkedRequiresUser": false,
+    "operator": "edit-fit-bench",
+    "selfReported": true,
+    "command": "request-change",
+    "run": {
+      "runDir": "/tmp/claude-1000/s/419044716436/scratchpad/edit-fit-YykTjv/runs/r-bdba2aa233689d84"
+    }
+  }
+}
