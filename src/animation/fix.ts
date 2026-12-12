@@ -33,6 +33,7 @@ import { onionCell } from "./preview.ts";
 import { joinStrip, measureThreshold, splitStrip } from "./strip.ts";
 import { DEFAULT_THRESHOLDS } from "./templates.ts";
 import { regionFields } from "../image/region.ts";
+import { compositeMasked, spliceMasked } from "../image/masked-edit.ts";
 
 export const DEFAULT_FIX_CAP_USD = 2;
 
@@ -60,6 +61,11 @@ export interface FrameFix {
   at: string;
   beforeHash: string;
   afterHash: string;
+  /**
+   * The mask a masked fix sent (#1014), whose pixels alone were taken from the edit: the frame kept
+   * its placement, so it has no matte or scale.
+   */
+  mask?: { path: string; sha256: string };
   /**
    * The matte step that cut the edited frame from its backdrop, when the edit came back opaque:
    * names the background the edge-halo check measures the frame's fringe against (#548).
@@ -95,7 +101,22 @@ export function buildFixPrompt(input: {
   source: "neighbour" | "key pose";
   sourceFrame?: number;
   note?: string;
+  /** A masked fix (#1014): the frame to fix goes first, as the image the mask marks. */
+  masked?: boolean;
 }): string {
+  if (input.masked === true) {
+    const source =
+      input.source === "neighbour"
+        ? `the approved frame ${input.sourceFrame ?? "?"} of the same cycle`
+        : `the approved key pose of ${input.subject}`;
+    return [
+      `Reference image 1 is frame ${input.frame} of ${input.count} of the "${input.family}" cycle of ${input.subject}, the frame to fix.`,
+      `Reference image 2 is ${source}.`,
+      "Fix image 1 only inside the masked area, matching the identity, design, colours and scale of image 2 exactly.",
+      "Keep image 1's pose, placement and everything outside the masked area exactly as they are.",
+      ...(input.note ? [`Author's note: ${input.note}`] : []),
+    ].join("\n");
+  }
   const first =
     input.source === "neighbour"
       ? `Reference image 1 is the approved frame ${input.sourceFrame ?? "?"} of the "${input.family}" cycle of ${input.subject}.`
@@ -148,6 +169,12 @@ export interface FixFrameOptions {
    */
   decisions?: CallRecord[];
   note?: string;
+  /**
+   * The region to fix, in the frame's own pixels and the region convention, sent as a mask on a
+   * route that takes one (#1014). Only the masked pixels are taken from the edit; every other pixel
+   * of the frame stays as it was, and the frame keeps its placement.
+   */
+  mask?: Raster;
   provenance?: Provenance;
   stripPath?: string;
   /** The license recorded when the strip has no provenance yet (the target profile's). */
@@ -358,6 +385,7 @@ export async function fixFrame(
     source: neighbour === undefined ? "key pose" : "neighbour",
     ...(neighbour !== undefined && { sourceFrame: neighbour }),
     ...(options.note !== undefined && { note: options.note }),
+    ...(options.mask !== undefined && { masked: true }),
   });
   if (options.provenance !== undefined) {
     const problems = provenanceProblems(options.provenance);
@@ -391,14 +419,56 @@ export async function fixFrame(
   const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
   const startedAt = now().toISOString();
   const calls: CallRecord[] = [];
+  const maskRef =
+    options.mask === undefined
+      ? undefined
+      : pngReference(
+          options.mask,
+          `the region of frame ${index} to fix`,
+          `${stripName}#mask-${index}`,
+        );
   const returned = await collectCalls(calls, () =>
-    call.image("edit", prompt, [first, second], seed),
+    maskRef === undefined
+      ? call.image("edit", prompt, [first, second], seed)
+      : call.image("edit", prompt, [second, first], seed, { mask: maskRef }),
   );
   const record = calls.at(-1);
   if (!record) throw new Error("the edit call left no record");
 
   const steps: TransformStep[] = [];
   const edited = decodeImage(returned.bytes);
+  if (options.mask !== undefined && maskRef !== undefined) {
+    // The target's style is applied to the masked pixels only, as a whole-frame fix applies it
+    // to the frame; every other pixel stays the frame's own.
+    const composed = compositeMasked(bad, edited, options.mask);
+    const styled = runOperation(
+      [
+        {
+          name: "fixed-frame",
+          raster: composed,
+          mediaType: "image/png",
+          meta: {},
+          digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+        },
+      ],
+      { op: "apply-style" },
+      { style },
+    );
+    steps.push(styled.step);
+    const fixed = spliceMasked(bad, (styled.items[0] as ImageItem).raster, options.mask);
+    return finishFix(options, {
+      frames,
+      bad,
+      fixed,
+      first,
+      second,
+      prompt,
+      record,
+      startedAt,
+      steps,
+      mask: { path: maskRef.path, sha256: maskRef.sha256 },
+    });
+  }
   let item: ImageItem = {
     name: "fixed-frame",
     raster: edited,
@@ -572,7 +642,57 @@ export async function fixFrame(
   const styled = runOperation(registered.items, { op: "apply-style" }, { style });
   steps.push(registered.step, styled.step);
   const fixed = (styled.items[0] as ImageItem).raster;
+  return finishFix(options, {
+    frames,
+    bad,
+    fixed,
+    first,
+    second,
+    prompt,
+    record,
+    startedAt,
+    steps,
+    ...(matteStep && { matteStep }),
+    scale: {
+      chosen: chosen.name,
+      value: scale,
+      candidates,
+      ...(decision && {
+        decision: {
+          model: decision.record.model,
+          requestId: decision.record.requestId,
+          ...(decision.probability !== undefined && { probability: decision.probability }),
+          costUsd: decision.record.costUsd,
+        },
+      }),
+    },
+    ...(decision && { decision: decision.record }),
+  });
+}
 
+/** The fixed frame spliced into the strip, with its fix and the strip's extended provenance. */
+function finishFix(
+  options: FixFrameOptions,
+  done: {
+    frames: Raster[];
+    bad: Raster;
+    fixed: Raster;
+    first: LoadedReference;
+    second: LoadedReference;
+    prompt: string;
+    record: CallRecord;
+    startedAt: string;
+    steps: TransformStep[];
+    matteStep?: Transform;
+    scale?: FrameFix["scale"];
+    decision?: CallRecord;
+    mask?: { path: string; sha256: string };
+  },
+): { strip: Raster; frame: Raster; provenance: FixedProvenance; fix: FrameFix } {
+  const { frames, bad, fixed, first, second, prompt, record, startedAt, steps, matteStep } = done;
+  const { index } = options;
+  const now = options.now ?? (() => new Date());
+  const neighbour = "neighbour" in options.from ? options.from.neighbour : undefined;
   const outFrames = frames.slice();
   outFrames[index - 1] = fixed;
   const strip = joinStrip(outFrames);
@@ -599,20 +719,9 @@ export async function fixFrame(
     at,
     beforeHash: pixelHash(bad),
     afterHash: pixelHash(fixed),
+    ...(done.mask && { mask: done.mask }),
     ...(matteStep && { matte: matteStep }),
-    scale: {
-      chosen: chosen.name,
-      value: scale,
-      candidates,
-      ...(decision && {
-        decision: {
-          model: decision.record.model,
-          requestId: decision.record.requestId,
-          ...(decision.probability !== undefined && { probability: decision.probability }),
-          costUsd: decision.record.costUsd,
-        },
-      }),
-    },
+    ...(done.scale && { scale: done.scale }),
   };
 
   const base: FixedProvenance = options.provenance ?? {
@@ -632,7 +741,7 @@ export async function fixFrame(
     calls: [],
   };
   // The decisions that shaped the fix, its edit call, then the fix-scale decision.
-  const added = [...(options.decisions ?? []), record, ...(decision ? [decision.record] : [])];
+  const added = [...(options.decisions ?? []), record, ...(done.decision ? [done.decision] : [])];
   // The fix adds a call, so the strip is no longer media made outside Assetgrove.
   const { madeOutsideAssetgrove: _outside, ...extended } = base;
   void _outside;

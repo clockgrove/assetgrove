@@ -11,7 +11,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
-import { createRaster, decodePng, getPixel, setPixel } from "../../src/image/raster.ts";
+import {
+  createRaster,
+  decodePng,
+  getPixel,
+  setPixel,
+  stripBounds,
+} from "../../src/image/raster.ts";
 import { readRun } from "../../src/loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import type { TargetProfile } from "../../src/types.ts";
@@ -26,7 +32,7 @@ const data = JSON.parse(readFileSync(import.meta.filename + ".json", "utf8"));
 const { createRaster, decodeImage, encodePng, getPixel, setPixel } = await import(data.raster);
 export default {
   paid: true,
-  capabilities: ["image", "edit", "vision", "decide"],
+  capabilities: ["image", "edit", "vision", "decide", ...(data.mask ? ["mask"] : [])],
   image: (r) => {
     const src = decodeImage(r.references[0].bytes);
     const k = 1024 / src.width;
@@ -74,14 +80,14 @@ function profileOf(framed: boolean): TargetProfile {
   return profile;
 }
 
-async function change(framed: boolean, opaque: boolean) {
+async function change(framed: boolean, opaque: boolean, mask = false) {
   const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), {
     profile: profileOf(framed),
     // A staged still records the frame `frame-count` checks its edits against.
     ...(framed && { parameters: { frame: { width: 128, height: 128 }, frameCount: 1 } }),
   });
   const path = join(p.dir, "script-1024.mjs");
-  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque }));
+  await writeFile(`${path}.json`, JSON.stringify({ raster: RASTER, opaque, mask }));
   await writeFile(path, SCRIPT);
   approve(path);
   return inProject(p.dir, async () => {
@@ -118,28 +124,34 @@ const ROUTES = [
   },
 ];
 
+// On a route that takes a mask (#1014), the fitted cut-out is delivered in place, its own alpha
+// inside the region, and the staged bounds are the delivered figure's.
 for (const route of ROUTES)
   for (const opaque of [true, false])
-    test(`a framed still's ${opaque ? "opaque" : "cut-out"} 1024x1024 edit on ${route.name} is fitted to its 128x128 frame, background transparent`, async () => {
-      writeSettings({ routes: route.routes });
-      const { run, bytes } = await change(true, opaque);
-      const [candidate] = run.candidates;
-      assert.ok(candidate);
-      assert.deepEqual(candidate.provenance.models, [route.model]);
-      const image = decodePng(bytes);
-      assert.deepEqual([image.width, image.height], [128, 128]);
-      assert.equal(getPixel(image, 0, 0)[3], 0, "the background is transparent");
-      assert.equal(getPixel(image, 64, 100)[3], 255, "the stem is kept");
-      const check = (name: string) => candidate.reasons.find((r) => r.check === name);
-      assert.equal(check("frame-count")?.passed, true);
-      assert.equal(check("transparency")?.passed, true);
-      assert.equal(check("fit")?.passed, true);
-      const fit = candidate.provenance.parameters["fit"] as Record<string, unknown>;
-      assert.deepEqual(fit["from"], { width: 1024, height: 1024 });
-      assert.deepEqual(fit["to"], { width: 128, height: 128 });
-      assert.deepEqual(fit["matteBackgrounds"], [opaque ? "#ffffff" : null]);
-      assert.ok(candidate.provenance.steps?.some((s) => s.op === "apply-style"));
-    });
+    for (const mask of [false, true])
+      test(`a framed still's ${opaque ? "opaque" : "cut-out"} 1024x1024 ${mask ? "masked " : ""}edit on ${route.name} is fitted to its 128x128 frame, background transparent`, async () => {
+        writeSettings({ routes: route.routes });
+        const { run, bytes } = await change(true, opaque, mask);
+        const [candidate] = run.candidates;
+        assert.ok(candidate);
+        assert.deepEqual(candidate.provenance.models, [route.model]);
+        const image = decodePng(bytes);
+        assert.deepEqual([image.width, image.height], [128, 128]);
+        assert.equal(getPixel(image, 0, 0)[3], 0, "the background is transparent");
+        assert.equal(getPixel(image, 64, 100)[3], 255, "the stem is kept");
+        const check = (name: string) => candidate.reasons.find((r) => r.check === name);
+        assert.equal(check("frame-count")?.passed, true);
+        assert.equal(check("transparency")?.passed, true);
+        assert.equal(check("fit")?.passed, true);
+        const fit = candidate.provenance.parameters["fit"] as Record<string, unknown>;
+        assert.deepEqual(fit["from"], { width: 1024, height: 1024 });
+        assert.deepEqual(fit["to"], { width: 128, height: 128 });
+        assert.deepEqual(fit["matteBackgrounds"], [opaque ? "#ffffff" : null]);
+        assert.ok(candidate.provenance.steps?.some((s) => s.op === "apply-style"));
+        assert.equal(candidate.provenance.parameters["mask"] !== undefined, mask);
+        const bounds = stripBounds(image, { width: 128, height: 128 }, 1, 128);
+        assert.deepEqual(candidate.fields["bounds"], bounds, "the staged bounds are the figure's");
+      });
 
 test("a profile with no frame size delivers the edit at the size it came back, byte for byte", async () => {
   const { run, bytes, returned } = await change(false, false);

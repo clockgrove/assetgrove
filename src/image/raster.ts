@@ -154,3 +154,17 @@ export function parseHex(hex: string): Rgb {
 export function toHex([r, g, b]: Rgb): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
+
+/** `image` at the size of `to`, by nearest neighbour; the same raster when the sizes agree. */
+export function sizedTo(image: Raster, to: { width: number; height: number }): Raster {
+  if (image.width === to.width && image.height === to.height) return image;
+  const out = createRaster(to.width, to.height);
+  for (let y = 0; y < to.height; y++)
+    for (let x = 0; x < to.width; x++) {
+      const sx = Math.min(image.width - 1, Math.floor(((x + 0.5) * image.width) / to.width));
+      const sy = Math.min(image.height - 1, Math.floor(((y + 0.5) * image.height) / to.height));
+      const i = (sy * image.width + sx) * 4;
+      out.data.set(image.data.subarray(i, i + 4), (y * to.width + x) * 4);
+    }
+  return out;
+}

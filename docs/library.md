@@ -366,6 +366,7 @@ An audio candidate's preview is its staged master: MCP `audio` content under the
 `request-change` records its request once the spend is confirmed, before the first provider call. Each region becomes an `editing` annotation on the current version, which turns `changes-requested`.
 
 - **Images.** A region's target carries `ag:frame` or `ag:view`, `ag:mask`, and an `xywh=percent:` selector. A 3D view keeps `xywh=pixel:`, since the record does not know its render size.
+- **Masks.** A mask-taking `edit` model changes only masked pixels, `fix-frame` included ([#1014](decisions.md#an-edit-changes-only-the-pixels-inside-its-region-1014-2026-12-11)).
 - **Audio.** A region is a `t=<start>,<end>` range in seconds, checked against the version's duration. The run regenerates from the brief with `From <start> s to <end> s: <note>` per region. A box or mask on audio, or a time range on an image, exits 2.
 
 Still edits run the kind's [registered checks](extensions.md#qa-checks) before staging, with the source spec, target profile and `--bible` (default `.assetgrove/art-direction/BIBLE.md`). A failed exact check, or a failed model check with qualifying stability, rejects the candidate. When every candidate is rejected, the command returns `qa_found_nothing`.

@@ -35,7 +35,7 @@ import type {
   ProviderResult,
 } from "./gateway/provider.ts";
 import { JOB_POLL, nextPollDelay } from "./gateway/poll.ts";
-import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
+import { MASK_LABEL, imageForecastUsd, languageImageSettings, sendsMask } from "./image-model.ts";
 import {
   compareOutput,
   imagePricingForecastUsd,
@@ -724,6 +724,11 @@ export class Caller {
       prompt = `${prompt}\n${which} the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.`;
       references = [...references, ...styleSent];
     }
+    // A model that takes a mask is sent it after one more text part, its label (#1014): the prompt
+    // recorded and forecast is every text part the call sends; the provider adds the label itself.
+    const sentPrompt = prompt;
+    if (sendsMask(route.model, references.length, mask !== undefined))
+      prompt = `${prompt}\n${MASK_LABEL}`;
     const output = await this.output(operation, route, options.parameters);
     const sendSeed = route.supportsSeed ? seed : undefined;
     // A language-served image model (#862): its settings and the call's own worst-case forecast.
@@ -743,15 +748,17 @@ export class Caller {
           operation,
           `route unavailable: route ${name} ${sent.refused}`,
         );
-      if (references.length > route.imageModel.maxReferences)
+      // A mask is one more input image (#1014).
+      const images = references.length + (mask !== undefined ? 1 : 0);
+      if (images > route.imageModel.maxReferences)
         throw new RouteUnavailableError(
           operation,
-          `route unavailable: route ${name} takes at most ${route.imageModel.maxReferences} reference images, and the ${operation} call sends ${references.length}`,
+          `route unavailable: route ${name} takes at most ${route.imageModel.maxReferences} reference images, and the ${operation} call sends ${images}`,
         );
       languageImage = sent.settings;
       forecastUsd = imageForecastUsd(route.imageModel, {
         promptBytes: Buffer.byteLength(prompt),
-        references: references.length,
+        references: images,
         ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
       });
     }
@@ -788,7 +795,7 @@ export class Caller {
       sendSeed,
       (r) => ({
         model: r.model,
-        prompt,
+        prompt: sentPrompt,
         references: references.map((ref) => ({ mediaType: ref.mediaType, bytes: ref.bytes })),
         ...(mask !== undefined && { mask: { mediaType: mask.mediaType, bytes: mask.bytes } }),
         ...(r.size !== undefined && { size: r.size }),

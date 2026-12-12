@@ -1,0 +1,259 @@
+{
+  "runId": "r-fa66d29112810d38",
+  "runDir": "/work/masked-edit-live/runs/r-fa66d29112810d38",
+  "promptPolicy": {
+    "blocklistSha256": "79d2a5edede8ee84a60bb9d98eabdf2d53c998d68d54ffffc3558299fd2b055e",
+    "textSha256": "9cc235a30211c9a7f1785e9c940435fd0368b79e681b1a70e9e83e2f45008745",
+    "verdict": "allowed",
+    "allowedBy": []
+  },
+  "createdAt": "2026-12-12T07:41:13.632Z",
+  "spec": {
+    "kind": "still",
+    "assetId": "mushroom",
+    "subject": "a toadstool mushroom"
+  },
+  "specDir": "/work/masked-edit-live/target",
+  "profile": {
+    "format": "assetgrove-target-profile/1",
+    "name": "synthetic-grove",
+    "license": "MIT",
+    "values": {
+      "creator": "Synthetic Grove"
+    },
+    "frames": {
+      "width": 128,
+      "height": 128,
+      "maxEdge": 1024,
+      "durationMs": 250
+    },
+    "layout": {
+      "media": "assets/{{spec.assetId}}.{{output.extension}}",
+      "manifest": "manifests/{{spec.assetId}}.json"
+    },
+    "manifest": {
+      "assetId": "{{spec.assetId}}",
+      "review": {
+        "status": "pending"
+      },
+      "contentHash": "{{output.sha256}}"
+    },
+    "review": {
+      "path": "review.status",
+      "pending": "pending"
+    },
+    "library": {
+      "root": "assets",
+      "game": "test-grove"
+    },
+    "style": {
+      "alpha": {
+        "mode": "soft"
+      },
+      "color": {
+        "rule": "full"
+      },
+      "edges": "antialiased"
+    }
+  },
+  "bibleVersion": "edit-fit-1",
+  "capUsd": 1,
+  "estimateUsd": 0.131848,
+  "spentUsd": 0.04166662,
+  "requested": 1,
+  "candidates": [
+    {
+      "id": "c1",
+      "file": "c1.png",
+      "mediaType": "image/png",
+      "extension": "png",
+      "sha256": "c79ee154546ed5fbb28faa817322318c4625972860b94e96737aeae81d1b5aa0",
+      "reasons": [
+        {
+          "check": "fit",
+          "passed": true,
+          "reason": "the edit came back 1024x1024 and was fitted to the 128x128 frame as a still is",
+          "source": "deterministic"
+        },
+        {
+          "check": "transparency",
+          "passed": true,
+          "reason": "442 of 16384 pixels have partial alpha, which the asset's style allows (alpha mode soft); 10293 transparent",
+          "source": "deterministic"
+        },
+        {
+          "check": "frame-count",
+          "passed": true,
+          "reason": "1 frames of 128x128, none empty",
+          "source": "deterministic"
+        }
+      ],
+      "fields": {
+        "bounds": {
+          "x": 4,
+          "y": 2,
+          "width": 120,
+          "height": 116
+        }
+      },
+      "provenance": {
+        "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+        "generator": "still",
+        "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+        "models": ["google/gemini-nano-banana-3"],
+        "prompt": "Reference image 1 is the current version of the asset.\nEdit only the masked area; keep everything outside it exactly as it is.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
+        "parameters": {
+          "changeOf": {
+            "asset": "mushroom",
+            "version": "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6",
+            "answers": ["#eb18e6c0e3c191b5"]
+          },
+          "mask": {
+            "path": "regions",
+            "sha256": "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+          },
+          "composite": "masked pixels from the edit, every other pixel the version's own",
+          "fit": {
+            "from": {
+              "width": 1024,
+              "height": 1024
+            },
+            "to": {
+              "width": 128,
+              "height": 128
+            },
+            "matteBackgrounds": ["#ffffff"]
+          }
+        },
+        "requestIds": ["gen_01M9MK5G2WQ3ZN4YE5NJEK3J5Q"],
+        "referenceHashes": ["90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6"],
+        "bibleVersion": "edit-fit-1",
+        "license": "NOASSERTION",
+        "providerTerms": [],
+        "startedAt": "2026-12-12T07:40:53.050Z",
+        "finishedAt": "2026-12-12T07:41:12.907Z",
+        "costUsd": 0.0416595,
+        "calls": [
+          {
+            "modelDeclarations": {
+              "source": {
+                "status": "unknown"
+              },
+              "trainingData": {
+                "status": "unknown"
+              }
+            },
+            "operation": "edit",
+            "model": "google/gemini-nano-banana-3",
+            "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
+            "prompt": "Reference image (the current version): use it as the instructions below describe.\nReference image 1 is the current version of the asset.\nEdit only the masked area; keep everything outside it exactly as it is.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.\nThe next image is a binary mask the size of the first image, the one to edit: white marks the only area you may change; everything black must stay exactly as it is in the first image. Return the whole edited image at the first image's framing.",
+            "parameters": {
+              "languageImage": {
+                "aspectRatio": "1:1",
+                "imageSize": "1K",
+                "maxOutputTokens": 4096
+              },
+              "references": [
+                {
+                  "role": "the current version",
+                  "path": "mushroom.png",
+                  "sha256": "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6"
+                }
+              ],
+              "mask": {
+                "path": "regions",
+                "sha256": "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+              }
+            },
+            "referenceHashes": [
+              "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6",
+              "027c7a03ec8cb4dff58d5e99accb0b1934f85777127c8789650508685de16b94"
+            ],
+            "promptLayout": "labelled",
+            "output": {
+              "requested": {
+                "aspectRatio": "1:1",
+                "imageSize": "1K",
+                "outputFormat": "png"
+              },
+              "returned": {
+                "size": "1024x1024",
+                "transparent": false,
+                "outputFormat": "png"
+              }
+            },
+            "requestId": "gen_01M9MK5G2WQ3ZN4YE5NJEK3J5Q",
+            "requestIdSource": "provider",
+            "startedAt": "2026-12-12T07:40:53.050Z",
+            "finishedAt": "2026-12-12T07:41:12.907Z",
+            "costUsd": 0.0416595,
+            "costSource": "provider",
+            "tokens": {
+              "input": 2393,
+              "output": 1716,
+              "reasoning": 596
+            },
+            "providerTerms": "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
+            "providerTermsAsOf": "2026-11-07",
+            "outputGrant": {
+              "license": "LicenseRef-google-api",
+              "plan": "api",
+              "commercial": true,
+              "relabel": true
+            }
+          }
+        ],
+        "seed": 4072452941,
+        "steps": [
+          {
+            "op": "apply-style",
+            "params": {},
+            "engine": {
+              "name": "assetgrove-raster",
+              "version": "1.1.0"
+            },
+            "inputs": ["8c270a2312cf4e42e8b0638e58ef3116e2c3da7651baa988444190827b31cd50"],
+            "outputs": ["7444ee253ceb4524a46c37388c3f76e3466fc35f1100143af19a505b4c8e5559"]
+          }
+        ]
+      }
+    }
+  ],
+  "filtered": 0,
+  "errors": [],
+  "contactSheet": "contact.png",
+  "changeRequest": {
+    "asset": "mushroom",
+    "version": "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6",
+    "answers": ["#eb18e6c0e3c191b5"]
+  },
+  "reconcile": [
+    {
+      "provider": "vercel-ai-gateway",
+      "method": "per-call-cost",
+      "runId": "r-fa66d29112810d38",
+      "unmatched": 2,
+      "status": "failed",
+      "note": "none of the 2 paid call(s) could be looked up with the provider; nothing was compared"
+    }
+  ],
+  "confirmation": {
+    "kind": "spend",
+    "digest": "fa66d29112810d38620d407f3f8c6638430e0ff70131ad8bf7e86cb99a235194",
+    "method": "headless",
+    "at": "2026-12-12T07:40:51.937Z",
+    "forecastUsd": 0.131848,
+    "capUsd": 1,
+    "inputs": {
+      "version": "90750b09ffc7ae29c6dc92f59116fd713bbdccebc424d83848cb0027938937c6",
+      "kindChecks": "473686c9d7183cead82dc04b0fefaf619663fb447e6efe88e13efd025548f3c1"
+    },
+    "toolMarkedRequiresUser": false,
+    "operator": "masked-edit-live",
+    "selfReported": true,
+    "command": "request-change",
+    "run": {
+      "runDir": "/work/masked-edit-live/runs/r-fa66d29112810d38"
+    }
+  }
+}

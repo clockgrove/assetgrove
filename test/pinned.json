@@ -16,5 +16,8 @@
   ],
   "test/package.test.ts": [
     "the packed tarball installs and its bin runs without TypeScript stripping"
+  ],
+  "test/request-change.test.ts": [
+    "without the mask capability the job edits the whole image with the note; a change outside the region is advised"
   ]
 }

@@ -211,10 +211,13 @@ test("a provider error whose response body holds text never shows that body in t
   }
 });
 
-test("the openai and scripted adapters declare mask; the gateway adapter does not", () => {
+test("the openai and scripted adapters declare mask; the gateway adapter for Nano Banana 3 only (#1014)", () => {
   assert.ok(openaiAdapter.capabilities.includes("mask"));
   assert.ok(scriptedAdapter.capabilities.includes("mask"));
-  assert.ok(!gatewayAdapter.capabilities.includes("mask"));
+  assert.ok(gatewayAdapter.capabilities.includes("mask"));
+  assert.equal(gatewayAdapter.masksModel?.("google/gemini-nano-banana-3"), true);
+  for (const model of ["bfl/flux-kontext-pro", "openai/gpt-image-2", "google/gemini-3-pro-image"])
+    assert.equal(gatewayAdapter.masksModel?.(model), false, model);
 });
 
 test("openAiMask makes region pixels transparent and the rest opaque", () => {

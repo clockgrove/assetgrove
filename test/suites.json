@@ -216,6 +216,7 @@
   { "file": "test/release/lookdev-render.test.ts", "suite": "release" },
   { "file": "test/release/loop.test.ts", "suite": "release" },
   { "file": "test/release/marking-formats.test.ts", "suite": "release" },
+  { "file": "test/release/masked-edit.test.ts", "suite": "release" },
   { "file": "test/release/material-approvals.test.ts", "suite": "release" },
   { "file": "test/release/delegation.test.ts", "suite": "release" },
   { "file": "test/release/material-cli.test.ts", "suite": "release" },

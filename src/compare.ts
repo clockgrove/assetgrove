@@ -11,7 +11,7 @@ import { splitStrip } from "./animation/strip.ts";
 import { CELL_PX, fill, fit } from "./contact.ts";
 import { InputError } from "./errors.ts";
 import { drawDigits, textWidth } from "./image/digits.ts";
-import { createRaster, decodeImage, encodePng, setPixel } from "./image/raster.ts";
+import { createRaster, decodeImage, encodePng, setPixel, sizedTo } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { boxRect, maskInside } from "./regions.ts";
 import type { Region } from "./regions.ts";
@@ -120,20 +120,6 @@ function decode(address: string, bytes: Uint8Array): Raster {
   } catch (error) {
     throw new InputError(`${address} is not a PNG or JPEG image`, { cause: error });
   }
-}
-
-/** `image` at the size of `to`, by nearest neighbour; the same raster when the sizes agree. */
-function sizedTo(image: Raster, to: Raster): Raster {
-  if (image.width === to.width && image.height === to.height) return image;
-  const out = createRaster(to.width, to.height);
-  for (let y = 0; y < to.height; y++)
-    for (let x = 0; x < to.width; x++) {
-      const sx = Math.min(image.width - 1, Math.floor(((x + 0.5) * image.width) / to.width));
-      const sy = Math.min(image.height - 1, Math.floor(((y + 0.5) * image.height) / to.height));
-      const i = (sy * image.width + sx) * 4;
-      out.data.set(image.data.subarray(i, i + 4), (y * to.width + x) * 4);
-    }
-  return out;
 }
 
 /** A loaded region: its pixel rectangle (the box, or the mask's bounds) and its pixel test. */

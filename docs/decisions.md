@@ -1219,3 +1219,16 @@ Measured calls against their reservation at their own tier and references:
 Unknown prompt sizes count 8,192 bytes. A call settling above its reservation still holds ([settings](settings.md#billing)).
 
 **Live.** One call per operation at this reservation passed QA first time ([results](../bench/nb3-limits/live/results.json)): `still` $0.058427 of $0.102125, `edit` $0.040074 of $0.097245, `sheet` $0.099108 of $0.120465.
+
+## An edit changes only the pixels inside its region (#1014, 2026-12-11)
+
+#991's live edit changed 15.6% of the figure outside its region. Nano Banana 3 takes one opaque base and one same-size binary mask, so the edit route sends the region as a mask and keeps only the masked pixels of the result.
+
+- **The gateway forwards the mask** ([probe](../bench/nb3-mask/README.md), 8 calls, $0.340576): each masked edit stayed inside its box (at most 0.13% outside). No Google adapter.
+- **Per model.** The gateway adapter declares `mask` for Nano Banana 3 only (`masksModel`); other routes edit the whole image, as before.
+- **Opaque base.** A cut-out is flattened on white; the mask is a binary PNG, white inside.
+- **In place.** Outside the mask every pixel, alpha included, is the version's own. Inside, a pixel the version left transparent stays so where the model drew only background. #999's fit stands. A frame fix on a mask route edits the frame in place, with no matte, scale decision or registration. OpenAI's masked edit composites alike.
+
+Measured ([bench/masked-edit](../bench/masked-edit/README.md), masked vs whole image): test 5's 20 edits pass 18 vs 15, outside change 0% vs 2.49%, identity 0.735 vs 0.732; 5 frame fixes flicker 0.012 vs 0.101 against their neighbours. The live run on the default `edit` route changed 0 of 9,856 pixels outside ($0.0416595).
+
+Decision: the masked edit did better on both; it is the default for an edit and a frame fix wherever the model takes a mask; not a setting.
