@@ -25,18 +25,12 @@
         "width": 128,
         "height": 128
       },
-      "matteBackgrounds": [
-        null
-      ]
+      "matteBackgrounds": [null]
     },
-    "models": [
-      "google/gemini-nano-banana-3"
-    ],
+    "models": ["google/gemini-nano-banana-3"],
     "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
     "costUsd": 0.040419,
-    "requestIds": [
-      "gen_01M9M3K2ZARAREEJGFCTHPCDZJ"
-    ],
+    "requestIds": ["gen_01M9M3K2ZARAREEJGFCTHPCDZJ"],
     "reasons": [
       {
         "check": "changed_outside_region",

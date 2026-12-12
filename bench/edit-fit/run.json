@@ -107,17 +107,13 @@
         "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
         "generator": "still",
         "route": "vercel-ai-gateway:edit:google/gemini-nano-banana-3",
-        "models": [
-          "google/gemini-nano-banana-3"
-        ],
+        "models": ["google/gemini-nano-banana-3"],
         "prompt": "Reference image 1 is the current version of the asset.\nEdit it as each change below asks, in its own area.\nChange 1, in the area from 0% to 100% across and 0% to 40% down: make the cap red\nKeep the subject, identity, design, palette, style, framing and scale.\nNo text.",
         "parameters": {
           "changeOf": {
             "asset": "mushroom",
             "version": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7",
-            "answers": [
-              "#09ffad5f19303983"
-            ]
+            "answers": ["#09ffad5f19303983"]
           },
           "fit": {
             "from": {
@@ -128,17 +124,11 @@
               "width": 128,
               "height": 128
             },
-            "matteBackgrounds": [
-              null
-            ]
+            "matteBackgrounds": [null]
           }
         },
-        "requestIds": [
-          "gen_01M9M3K2ZARAREEJGFCTHPCDZJ"
-        ],
-        "referenceHashes": [
-          "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"
-        ],
+        "requestIds": ["gen_01M9M3K2ZARAREEJGFCTHPCDZJ"],
+        "referenceHashes": ["4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"],
         "bibleVersion": "edit-fit-1",
         "license": "NOASSERTION",
         "providerTerms": [],
@@ -173,9 +163,7 @@
                 }
               ]
             },
-            "referenceHashes": [
-              "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"
-            ],
+            "referenceHashes": ["4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7"],
             "promptLayout": "labelled",
             "output": {
               "requested": {
@@ -219,12 +207,8 @@
               "name": "assetgrove-raster",
               "version": "1.1.0"
             },
-            "inputs": [
-              "979048efc38bc6e0f23c5ced166a984a606aa417ca05a010551cb8d5d3aed91e"
-            ],
-            "outputs": [
-              "6cfb06a9e986e9a6b55a2b94ebfa92fd36fa31f073ad85f5100a0d24c9f54765"
-            ]
+            "inputs": ["979048efc38bc6e0f23c5ced166a984a606aa417ca05a010551cb8d5d3aed91e"],
+            "outputs": ["6cfb06a9e986e9a6b55a2b94ebfa92fd36fa31f073ad85f5100a0d24c9f54765"]
           }
         ]
       }
@@ -236,9 +220,7 @@
   "changeRequest": {
     "asset": "mushroom",
     "version": "4a9b395c73b49b480df15cdd950f32b01d82960832b2fc16ea70c3ca2f3141f7",
-    "answers": [
-      "#09ffad5f19303983"
-    ]
+    "answers": ["#09ffad5f19303983"]
   },
   "reconcile": [
     {
