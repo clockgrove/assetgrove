@@ -1,0 +1,4195 @@
+{
+  "medium": "2d",
+  "title": "2D: pixel sprites, icons, 4-frame animations and seamless tiles, code-made against Nano Banana 3",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "step": 1,
+    "source": "#987's pooled margin (one candidate a subject and arm)"
+  },
+  "arms": {
+    "nb3": {
+      "model": "google/gemini-nano-banana-3",
+      "settings": "today's path on its default routes: `stillGenerator` (sprites, icons) and `spriteStripGenerator` (animations) under a pixel profile, the tiles pack's texture request scaled to the tile"
+    },
+    "astra": {
+      "model": "openai/gpt-6.3-astra",
+      "settings": "pixel grid as JSON data through vision(json), no thinking option sent, at most one retry naming the faults"
+    },
+    "neon-low": {
+      "model": "google/gemini-4-neon",
+      "settings": "pixel grid as JSON data through vision(json), providerOptions.google.thinkingConfig.thinkingLevel \"low\", at most one retry naming the faults"
+    }
+  },
+  "checks": {
+    "output-settings": "#915's comparison of the asked output (a PNG at the asked pixel size) with what the provider reported and what came back",
+    "pixel-grid": "#823's pixel-grid reason: one art pixel per image pixel. Stills and strips: the generator's own reason; code-made and tile candidates: `detectPixelGrid` on each delivered frame, judged by `pixelGridReason`"
+  },
+  "subjects": [
+    {
+      "id": "mushroom",
+      "kind": "sprite",
+      "subject": "a red mushroom",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 1,
+      "artHeight": 40
+    },
+    {
+      "id": "barrel",
+      "kind": "sprite",
+      "subject": "a wooden barrel",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 1,
+      "artHeight": 40
+    },
+    {
+      "id": "potion",
+      "kind": "sprite",
+      "subject": "a blue potion bottle",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 1,
+      "artHeight": 40
+    },
+    {
+      "id": "frog",
+      "kind": "sprite",
+      "subject": "a green frog",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 1,
+      "artHeight": 40
+    },
+    {
+      "id": "signpost",
+      "kind": "sprite",
+      "subject": "a wooden signpost",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 1,
+      "artHeight": 40
+    },
+    {
+      "id": "key",
+      "kind": "icon",
+      "subject": "a brass key",
+      "frame": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1,
+      "artHeight": 28
+    },
+    {
+      "id": "bread",
+      "kind": "icon",
+      "subject": "a loaf of bread",
+      "frame": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1,
+      "artHeight": 28
+    },
+    {
+      "id": "apple",
+      "kind": "icon",
+      "subject": "a red apple",
+      "frame": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1,
+      "artHeight": 28
+    },
+    {
+      "id": "slime-hop",
+      "kind": "animation",
+      "subject": "a green slime hopping in place",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 4,
+      "artHeight": 40,
+      "family": "hop"
+    },
+    {
+      "id": "torch-flicker",
+      "kind": "animation",
+      "subject": "a wall torch with a flickering flame",
+      "frame": {
+        "width": 48,
+        "height": 48
+      },
+      "frames": 4,
+      "artHeight": 40,
+      "family": "flicker"
+    },
+    {
+      "id": "grass",
+      "kind": "tile",
+      "subject": "short grass",
+      "frame": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1
+    },
+    {
+      "id": "cobblestone",
+      "kind": "tile",
+      "subject": "grey cobblestone paving",
+      "frame": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1
+    }
+  ],
+  "extraCalls": [
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "thinking": "default",
+        "frame": {
+          "width": 48,
+          "height": 48
+        }
+      },
+      "references": 3,
+      "costUsd": 0.061662699999999994,
+      "ms": 37128,
+      "requestId": "gen_01M9P8H8RZ05JKHEMJMQ1Z8DNW",
+      "tokens": {
+        "input": 4077,
+        "output": 3241,
+        "reasoning": 2121
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        }
+      },
+      "what": "approved key pose of a green slime hopping in place, the still generator's frame, the strip generator's keyPose",
+      "file": "inputs/slime-hop-keypose.png"
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "thinking": "default",
+        "frame": {
+          "width": 48,
+          "height": 48
+        }
+      },
+      "references": 3,
+      "costUsd": 0.07801931999999999,
+      "ms": 44310,
+      "requestId": "gen_01M9P8YCTN9V8735YJ4F0DHAK3",
+      "tokens": {
+        "input": 4078,
+        "output": 5462,
+        "reasoning": 2823
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png",
+          "background": "transparent"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": true,
+          "outputFormat": "png"
+        }
+      },
+      "what": "approved key pose of a wall torch with a flickering flame, the still generator's frame, the strip generator's keyPose",
+      "file": "inputs/torch-flicker-keypose.png"
+    }
+  ],
+  "candidates": [
+    {
+      "subject": "mushroom",
+      "kind": "sprite",
+      "arm": "nb3",
+      "file": "mushroom-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.06259412,
+        "ms": 35297,
+        "requestId": "gen_01M9P798123YN0M6YPV5BXHCA7",
+        "tokens": {
+          "input": 4074,
+          "output": 2918,
+          "reasoning": 1798
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4074,
+            "output": 2918,
+            "reasoning": 1798
+          },
+          "costUsd": 0.053196,
+          "requestId": "gen_01M9P798123YN0M6YPV5BXHCA7"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9P79S9TRG7KCGJG1B63JEYY"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001132,
+          "requestId": "gen_01M9P79S7F72Q0RNY363QCKHDG"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3570,
+            "output": 2525,
+            "reasoning": 2199
+          },
+          "costUsd": 0.00936,
+          "requestId": "gen_01M9P79S6Q7GBH6T568K5ESEPX"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "mushroom",
+      "kind": "sprite",
+      "arm": "astra",
+      "file": "mushroom-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.106016,
+        "ms": 64307,
+        "requestId": "gen_01M9P7AA9B7C8P75BTZYAJCG1B",
+        "tokens": {
+          "input": 402,
+          "output": 2570,
+          "reasoning": 1242
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 171,
+            "output": 1598,
+            "reasoning": 898
+          },
+          "costUsd": 0.065288,
+          "ms": 31061,
+          "requestId": "gen_01M9P7AA9B7C8P75BTZYAJCG1B",
+          "faults": [
+            "frame 0 row 20 is 50 wide, not 48",
+            "frame 0 row 31 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 31 is not in the palette"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 231,
+            "output": 972,
+            "reasoning": 344
+          },
+          "costUsd": 0.040728,
+          "ms": 33246,
+          "requestId": "gen_01M9P7BK9SAS361537KCGWVNWN",
+          "faults": [
+            "frame 0 row 18 is 49 wide, not 48",
+            "frame 0 row 19 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 20 is not in the palette",
+            "frame 0 row 31 is 47 wide, not 48"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 18 is 49 wide, not 48; frame 0 row 19 is 49 wide, not 48; colour \" \" in frame 0 row 20 is not in the palette; frame 0 row 31 is 47 wide, not 48"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 18 is 49 wide, not 48; frame 0 row 19 is 49 wide, not 48; colour \" \" in frame 0 row 20 is not in the palette; frame 0 row 31 is 47 wide, not 48"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 18 is 49 wide, not 48; frame 0 row 19 is 49 wide, not 48; colour \" \" in frame 0 row 20 is not in the palette; frame 0 row 31 is 47 wide, not 48"
+    },
+    {
+      "subject": "mushroom",
+      "kind": "sprite",
+      "arm": "neon-low",
+      "file": "mushroom-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.076224,
+        "ms": 66479,
+        "requestId": "gen_01M9P7CZS0AQY6R30MFDCMWKMG",
+        "tokens": {
+          "input": 278,
+          "output": 5026,
+          "reasoning": 4319
+        },
+        "output": {
+          "requested": {
+            "size": "48x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "48x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 278,
+            "output": 5026,
+            "reasoning": 4319
+          },
+          "costUsd": 0.076224,
+          "ms": 66479,
+          "requestId": "gen_01M9P7CZS0AQY6R30MFDCMWKMG"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 48x48, outputFormat png; provider reported nothing; returned size 48x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "barrel",
+      "kind": "sprite",
+      "arm": "nb3",
+      "file": "barrel-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.06286562,
+        "ms": 50350,
+        "requestId": "gen_01M9P7EMP8Z544Y5VQXSHTPF6N",
+        "tokens": {
+          "input": 4074,
+          "output": 2331,
+          "reasoning": 1211
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4074,
+            "output": 2331,
+            "reasoning": 1211
+          },
+          "costUsd": 0.0487935,
+          "requestId": "gen_01M9P7EMP8Z544Y5VQXSHTPF6N"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.0000268,
+          "requestId": "gen_01M9P7F0TJQ7CQTFHGDDSP7KC9"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001132,
+          "requestId": "gen_01M9P7F0PSA9Y6NY5WMRM03S92"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3570,
+            "output": 4083,
+            "reasoning": 3767
+          },
+          "costUsd": 0.014034,
+          "requestId": "gen_01M9P7F0S21YGABWPANK69TKMZ"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "barrel",
+      "kind": "sprite",
+      "arm": "astra",
+      "file": "barrel-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.08141599999999999,
+        "ms": 60196,
+        "requestId": "gen_01M9P7FV73KY9QRQNPDEQSCHHF",
+        "tokens": {
+          "input": 402,
+          "output": 1955,
+          "reasoning": 480
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 171,
+            "output": 1079,
+            "reasoning": 294
+          },
+          "costUsd": 0.044528,
+          "ms": 27277,
+          "requestId": "gen_01M9P7FV73KY9QRQNPDEQSCHHF",
+          "faults": [
+            "frame 0 row 35 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 35 is not in the palette",
+            "frame 0 row 43 is 49 wide, not 48"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 231,
+            "output": 876,
+            "reasoning": 186
+          },
+          "costUsd": 0.036888,
+          "ms": 32919,
+          "requestId": "gen_01M9P7H0EVRYRBVC84M0WVDTXY",
+          "faults": [
+            "frame 0 row 9 is 44 wide, not 48",
+            "frame 0 row 10 is 44 wide, not 48",
+            "frame 0 row 11 is 44 wide, not 48",
+            "frame 0 row 12 is 44 wide, not 48",
+            "frame 0 row 13 is 44 wide, not 48",
+            "frame 0 row 14 is 44 wide, not 48",
+            "frame 0 row 15 is 44 wide, not 48",
+            "frame 0 row 16 is 44 wide, not 48",
+            "frame 0 row 17 is 44 wide, not 48",
+            "frame 0 row 18 is 44 wide, not 48",
+            "and 28 more"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 9 is 44 wide, not 48; frame 0 row 10 is 44 wide, not 48; frame 0 row 11 is 44 wide, not 48; frame 0 row 12 is 44 wide, not 48; frame 0 row 13 is 44 wide, not 48; frame 0 row 14 is 44 wide, not 48; frame 0 row 15 is 44 wide, not 48; frame 0 row 16 is 44 wide, not 48; frame 0 row 17 is 44 wide, not 48; frame 0 row 18 is 44 wide, not 48; and 28 more"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 9 is 44 wide, not 48; frame 0 row 10 is 44 wide, not 48; frame 0 row 11 is 44 wide, not 48; frame 0 row 12 is 44 wide, not 48; frame 0 row 13 is 44 wide, not 48; frame 0 row 14 is 44 wide, not 48; frame 0 row 15 is 44 wide, not 48; frame 0 row 16 is 44 wide, not 48; frame 0 row 17 is 44 wide, not 48; frame 0 row 18 is 44 wide, not 48; and 28 more"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 9 is 44 wide, not 48; frame 0 row 10 is 44 wide, not 48; frame 0 row 11 is 44 wide, not 48; frame 0 row 12 is 44 wide, not 48; frame 0 row 13 is 44 wide, not 48; frame 0 row 14 is 44 wide, not 48; frame 0 row 15 is 44 wide, not 48; frame 0 row 16 is 44 wide, not 48; frame 0 row 17 is 44 wide, not 48; frame 0 row 18 is 44 wide, not 48; and 28 more"
+    },
+    {
+      "subject": "barrel",
+      "kind": "sprite",
+      "arm": "neon-low",
+      "file": "barrel-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.039219,
+        "ms": 35887,
+        "requestId": "gen_01M9P7J0J3K20PR94NV7AJHV1A",
+        "tokens": {
+          "input": 278,
+          "output": 2559,
+          "reasoning": 1799
+        },
+        "output": {
+          "requested": {
+            "size": "48x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "48x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 278,
+            "output": 2559,
+            "reasoning": 1799
+          },
+          "costUsd": 0.039219,
+          "ms": 35887,
+          "requestId": "gen_01M9P7J0J3K20PR94NV7AJHV1A"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 48x48, outputFormat png; provider reported nothing; returned size 48x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "potion",
+      "kind": "sprite",
+      "arm": "nb3",
+      "file": "potion-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.05963436,
+        "ms": 46771,
+        "requestId": "gen_01M9P7K3MZJKGSWYBNW2MCY0BR",
+        "tokens": {
+          "input": 4075,
+          "output": 2360,
+          "reasoning": 1240
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4075,
+            "output": 2360,
+            "reasoning": 1240
+          },
+          "costUsd": 0.0490125,
+          "requestId": "gen_01M9P7K3MZJKGSWYBNW2MCY0BR"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00002682,
+          "requestId": "gen_01M9P7KPS643EF4KJW40Y5BGJK"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00004654,
+          "requestId": "gen_01M9P7KPKZJ95KHJYQWMXJ1CXF"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3571,
+            "output": 2921,
+            "reasoning": 2596
+          },
+          "costUsd": 0.0105485,
+          "requestId": "gen_01M9P7KPJ56QBPY4EMFZHVWM4E"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "potion",
+      "kind": "sprite",
+      "arm": "astra",
+      "file": "potion-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.071552,
+        "ms": 54825,
+        "requestId": "gen_01M9P7M6QDHXZCDSBH4AWADXQW",
+        "tokens": {
+          "input": 404,
+          "output": 1708,
+          "reasoning": 406
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 172,
+            "output": 746,
+            "reasoning": 112
+          },
+          "costUsd": 0.031216,
+          "ms": 22138,
+          "requestId": "gen_01M9P7M6QDHXZCDSBH4AWADXQW",
+          "faults": [
+            "frame 0 row 12 is 47 wide, not 48",
+            "frame 0 row 39 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 39 is not in the palette"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 232,
+            "output": 962,
+            "reasoning": 294
+          },
+          "costUsd": 0.040336,
+          "ms": 32687,
+          "requestId": "gen_01M9P7N6YBZESM8GSJ37GPKRDE",
+          "faults": [
+            "frame 0 row 25 is 49 wide, not 48"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 25 is 49 wide, not 48"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 25 is 49 wide, not 48"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 25 is 49 wide, not 48"
+    },
+    {
+      "subject": "potion",
+      "kind": "sprite",
+      "arm": "neon-low",
+      "file": "potion-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.043782,
+        "ms": 36743,
+        "requestId": "gen_01M9P7P6T2G79RKP31C1HXBR2X",
+        "tokens": {
+          "input": 279,
+          "output": 2863,
+          "reasoning": 2166
+        },
+        "output": {
+          "requested": {
+            "size": "48x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "48x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 279,
+            "output": 2863,
+            "reasoning": 2166
+          },
+          "costUsd": 0.043782,
+          "ms": 36743,
+          "requestId": "gen_01M9P7P6T2G79RKP31C1HXBR2X"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 48x48, outputFormat png; provider reported nothing; returned size 48x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "frog",
+      "kind": "sprite",
+      "arm": "nb3",
+      "file": "frog-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.08155258000000001,
+        "ms": 73354,
+        "requestId": "gen_01M9P7QATS3553TSC1V32HJ9P9",
+        "tokens": {
+          "input": 4074,
+          "output": 3429,
+          "reasoning": 2309
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4074,
+            "output": 3429,
+            "reasoning": 2309
+          },
+          "costUsd": 0.0570285,
+          "requestId": "gen_01M9P7QATS3553TSC1V32HJ9P9"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9P7QZ0JHEP3SDQPXVVD7HZF"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001132,
+          "requestId": "gen_01M9P7QYW3BD4SXX4T7T2CM8XG"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3570,
+            "output": 7567,
+            "reasoning": 7238
+          },
+          "costUsd": 0.024486,
+          "requestId": "gen_01M9P7QYWS1PA9BYDW9G7JFZTM"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "frog",
+      "kind": "sprite",
+      "arm": "astra",
+      "file": "frog-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.105336,
+        "ms": 91688,
+        "requestId": "gen_01M9P7S7S1AT968PB7DMGB6Z41",
+        "tokens": {
+          "input": 512,
+          "output": 2531,
+          "reasoning": 981
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 171,
+            "output": 1131,
+            "reasoning": 366
+          },
+          "costUsd": 0.046608,
+          "ms": 31644,
+          "requestId": "gen_01M9P7S7S1AT968PB7DMGB6Z41",
+          "faults": [
+            "frame 0 row 15 is 50 wide, not 48",
+            "colour \" \" in frame 0 row 15 is not in the palette",
+            "frame 0 row 21 is 50 wide, not 48",
+            "frame 0 row 24 is 47 wide, not 48",
+            "frame 0 row 25 is 47 wide, not 48",
+            "frame 0 row 26 is 47 wide, not 48",
+            "frame 0 row 27 is 47 wide, not 48",
+            "frame 0 row 29 is 46 wide, not 48",
+            "frame 0 row 30 is 46 wide, not 48",
+            "frame 0 row 31 is 46 wide, not 48",
+            "and 16 more"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 341,
+            "output": 1400,
+            "reasoning": 615
+          },
+          "costUsd": 0.058728,
+          "ms": 60044,
+          "requestId": "gen_01M9P7TXCR8P527RHJK6MMY18Z",
+          "faults": [
+            "frame 0 row 13 is 49 wide, not 48",
+            "frame 0 row 32 is 47 wide, not 48",
+            "frame 0 row 33 is 49 wide, not 48",
+            "frame 0 row 34 is 49 wide, not 48",
+            "frame 0 row 35 is 50 wide, not 48",
+            "frame 0 row 36 is 50 wide, not 48",
+            "frame 0 row 37 is 50 wide, not 48",
+            "frame 0 row 38 is 50 wide, not 48",
+            "frame 0 row 39 is 50 wide, not 48",
+            "frame 0 row 40 is 50 wide, not 48",
+            "and 1 more"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 13 is 49 wide, not 48; frame 0 row 32 is 47 wide, not 48; frame 0 row 33 is 49 wide, not 48; frame 0 row 34 is 49 wide, not 48; frame 0 row 35 is 50 wide, not 48; frame 0 row 36 is 50 wide, not 48; frame 0 row 37 is 50 wide, not 48; frame 0 row 38 is 50 wide, not 48; frame 0 row 39 is 50 wide, not 48; frame 0 row 40 is 50 wide, not 48; and 1 more"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 13 is 49 wide, not 48; frame 0 row 32 is 47 wide, not 48; frame 0 row 33 is 49 wide, not 48; frame 0 row 34 is 49 wide, not 48; frame 0 row 35 is 50 wide, not 48; frame 0 row 36 is 50 wide, not 48; frame 0 row 37 is 50 wide, not 48; frame 0 row 38 is 50 wide, not 48; frame 0 row 39 is 50 wide, not 48; frame 0 row 40 is 50 wide, not 48; and 1 more"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 13 is 49 wide, not 48; frame 0 row 32 is 47 wide, not 48; frame 0 row 33 is 49 wide, not 48; frame 0 row 34 is 49 wide, not 48; frame 0 row 35 is 50 wide, not 48; frame 0 row 36 is 50 wide, not 48; frame 0 row 37 is 50 wide, not 48; frame 0 row 38 is 50 wide, not 48; frame 0 row 39 is 50 wide, not 48; frame 0 row 40 is 50 wide, not 48; and 1 more"
+    },
+    {
+      "subject": "frog",
+      "kind": "sprite",
+      "arm": "neon-low",
+      "file": "frog-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.048384,
+        "ms": 40298,
+        "requestId": "gen_01M9P7WC3DRC2FGRPWP5SSSX7P",
+        "tokens": {
+          "input": 278,
+          "output": 3170,
+          "reasoning": 2425
+        },
+        "output": {
+          "requested": {
+            "size": "48x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "48x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 278,
+            "output": 3170,
+            "reasoning": 2425
+          },
+          "costUsd": 0.048384,
+          "ms": 40298,
+          "requestId": "gen_01M9P7WC3DRC2FGRPWP5SSSX7P"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 48x48, outputFormat png; provider reported nothing; returned size 48x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "signpost",
+      "kind": "sprite",
+      "arm": "nb3",
+      "file": "signpost-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.0618941,
+        "ms": 44032,
+        "requestId": "gen_01M9P7XKBNBMNR47E9MD3BSDAP",
+        "tokens": {
+          "input": 4075,
+          "output": 3131,
+          "reasoning": 2011
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4075,
+            "output": 3131,
+            "reasoning": 2011
+          },
+          "costUsd": 0.054795,
+          "requestId": "gen_01M9P7XKBNBMNR47E9MD3BSDAP"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9P7Y89WGKMT99FEGK9ZVW7A"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001582,
+          "requestId": "gen_01M9P7Y84Z0XBP83E61Z1GFZ9A"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3571,
+            "output": 1757,
+            "reasoning": 1431
+          },
+          "costUsd": 0.0070565,
+          "requestId": "gen_01M9P7Y885YPCYQBN9BNXNMH7S"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "signpost",
+      "kind": "sprite",
+      "arm": "astra",
+      "file": "signpost-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.068352,
+        "ms": 48861,
+        "requestId": "gen_01M9P7YKPDH70B5S6YZ1BZH556",
+        "tokens": {
+          "input": 389,
+          "output": 1631,
+          "reasoning": 536
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 172,
+            "output": 723,
+            "reasoning": 183
+          },
+          "costUsd": 0.030296,
+          "ms": 17195,
+          "requestId": "gen_01M9P7YKPDH70B5S6YZ1BZH556",
+          "faults": [
+            "frame 0 row 9 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 9 is not in the palette"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 217,
+            "output": 908,
+            "reasoning": 353
+          },
+          "costUsd": 0.038056,
+          "ms": 31666,
+          "requestId": "gen_01M9P7ZF1JYNN0BB4QVW04PR9N",
+          "faults": [
+            "frame 0 row 15 is 47 wide, not 48"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 15 is 47 wide, not 48"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 15 is 47 wide, not 48"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 15 is 47 wide, not 48"
+    },
+    {
+      "subject": "signpost",
+      "kind": "sprite",
+      "arm": "neon-low",
+      "file": "signpost-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.055479,
+        "ms": 45566,
+        "requestId": "gen_01M9P80DZ7VD5YBSTWQRW80W7Z",
+        "tokens": {
+          "input": 278,
+          "output": 3643,
+          "reasoning": 3085
+        },
+        "output": {
+          "requested": {
+            "size": "48x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "48x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 278,
+            "output": 3643,
+            "reasoning": 3085
+          },
+          "costUsd": 0.055479,
+          "ms": 45566,
+          "requestId": "gen_01M9P80DZ7VD5YBSTWQRW80W7Z"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 48x48, outputFormat png; provider reported nothing; returned size 48x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "key",
+      "kind": "icon",
+      "arm": "nb3",
+      "file": "key-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 32,
+            "height": 32
+          },
+          "artHeight": 28,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.07067008000000001,
+        "ms": 52122,
+        "requestId": "gen_01M9P81TM402RVZJB3468PDWC5",
+        "tokens": {
+          "input": 4074,
+          "output": 3972,
+          "reasoning": 2400
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4074,
+            "output": 3972,
+            "reasoning": 2400
+          },
+          "costUsd": 0.061101,
+          "requestId": "gen_01M9P81TM402RVZJB3468PDWC5"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9P82GXKQT32JGP7MH8QTYW7"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001132,
+          "requestId": "gen_01M9P82GRD7R0A563P14EA4PK1"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3570,
+            "output": 2582,
+            "reasoning": 2261
+          },
+          "costUsd": 0.009531,
+          "requestId": "gen_01M9P82GRZNXW67J3TDWDYKYDE"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "key",
+      "kind": "icon",
+      "arm": "astra",
+      "file": "key-astra.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.036832000000000004,
+        "ms": 34838,
+        "requestId": "gen_01M9P832T9YB07H9SBT4GFPP17",
+        "tokens": {
+          "input": 369,
+          "output": 847,
+          "reasoning": 263
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 162,
+            "output": 430,
+            "reasoning": 143
+          },
+          "costUsd": 0.018496,
+          "ms": 12360,
+          "requestId": "gen_01M9P832T9YB07H9SBT4GFPP17",
+          "faults": [
+            "frame 0 row 4 is 33 wide, not 32",
+            "colour \" \" in frame 0 row 4 is not in the palette"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 207,
+            "output": 417,
+            "reasoning": 120
+          },
+          "costUsd": 0.018336,
+          "ms": 22478,
+          "requestId": "gen_01M9P83SJYWSQHE0H8DCMV0DBH"
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "key",
+      "kind": "icon",
+      "arm": "neon-low",
+      "file": "key-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.040752,
+        "ms": 48273,
+        "requestId": "gen_01M9P84VHF5C554MS7GDS6SG9N",
+        "tokens": {
+          "input": 269,
+          "output": 2663,
+          "reasoning": 2381
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 269,
+            "output": 2663,
+            "reasoning": 2381
+          },
+          "costUsd": 0.040752,
+          "ms": 48273,
+          "requestId": "gen_01M9P84VHF5C554MS7GDS6SG9N"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "bread",
+      "kind": "icon",
+      "arm": "nb3",
+      "file": "bread-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 32,
+            "height": 32
+          },
+          "artHeight": 28,
+          "frames": 1
+        },
+        "references": 1,
+        "costUsd": 0.19431812,
+        "ms": 112300,
+        "requestId": "gen_01M9P85Z0PX86EY61GDF3BNM5Z",
+        "tokens": {
+          "input": 1243,
+          "output": 3693,
+          "reasoning": 2573
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4075,
+            "output": 6388,
+            "reasoning": 4132
+          },
+          "costUsd": 0.0792225,
+          "requestId": "gen_01M9P85Z0PX86EY61GDF3BNM5Z"
+        },
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1243,
+            "output": 3467,
+            "reasoning": 2347
+          },
+          "costUsd": 0.053067,
+          "requestId": "gen_01M9P87AZCPNDD8WWZGN5TZYH5"
+        },
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1243,
+            "output": 3693,
+            "reasoning": 2573
+          },
+          "costUsd": 0.054762,
+          "requestId": "gen_01M9P8830Q4B2WZVJVYP9CT389"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00002678,
+          "requestId": "gen_01M9P88N60M2WZ4NRRMJT5EQWP"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001234,
+          "requestId": "gen_01M9P88N0B4XWGC8TMJJH55CFW"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3571,
+            "output": 1814,
+            "reasoning": 1489
+          },
+          "costUsd": 0.0072275,
+          "requestId": "gen_01M9P88N2VQS3NH666R92VQZ7W"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "bread",
+      "kind": "icon",
+      "arm": "astra",
+      "file": "bread-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.061728000000000005,
+        "ms": 69220,
+        "requestId": "gen_01M9P891NA4TJ33Y98KAG3959G",
+        "tokens": {
+          "input": 386,
+          "output": 1466,
+          "reasoning": 721
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 163,
+            "output": 590,
+            "reasoning": 206
+          },
+          "costUsd": 0.024904,
+          "ms": 18356,
+          "requestId": "gen_01M9P891NA4TJ33Y98KAG3959G",
+          "faults": [
+            "frame 0 row 8 is 33 wide, not 32",
+            "colour \" \" in frame 0 row 8 is not in the palette",
+            "frame 0 row 12 is 33 wide, not 32"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 223,
+            "output": 876,
+            "reasoning": 515
+          },
+          "costUsd": 0.036824,
+          "ms": 50864,
+          "requestId": "gen_01M9P8AA88474TPBM1ETPEX4QT",
+          "faults": [
+            "frame 0 row 4 is 33 wide, not 32",
+            "colour \" \" in frame 0 row 4 is not in the palette",
+            "frame 0 row 7 is 33 wide, not 32",
+            "frame 0 row 16 is 33 wide, not 32",
+            "frame 0 row 25 is 33 wide, not 32"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 4 is 33 wide, not 32; colour \" \" in frame 0 row 4 is not in the palette; frame 0 row 7 is 33 wide, not 32; frame 0 row 16 is 33 wide, not 32; frame 0 row 25 is 33 wide, not 32"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 4 is 33 wide, not 32; colour \" \" in frame 0 row 4 is not in the palette; frame 0 row 7 is 33 wide, not 32; frame 0 row 16 is 33 wide, not 32; frame 0 row 25 is 33 wide, not 32"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 4 is 33 wide, not 32; colour \" \" in frame 0 row 4 is not in the palette; frame 0 row 7 is 33 wide, not 32; frame 0 row 16 is 33 wide, not 32; frame 0 row 25 is 33 wide, not 32"
+    },
+    {
+      "subject": "bread",
+      "kind": "icon",
+      "arm": "neon-low",
+      "file": "bread-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.049305,
+        "ms": 40658,
+        "requestId": "gen_01M9P8BFZNPSXV45VKWMZN0AJY",
+        "tokens": {
+          "input": 270,
+          "output": 3233,
+          "reasoning": 2871
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 270,
+            "output": 3233,
+            "reasoning": 2871
+          },
+          "costUsd": 0.049305,
+          "ms": 40658,
+          "requestId": "gen_01M9P8BFZNPSXV45VKWMZN0AJY"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "apple",
+      "kind": "icon",
+      "arm": "nb3",
+      "file": "apple-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "still",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "thinking": "default",
+          "frame": {
+            "width": 32,
+            "height": 32
+          },
+          "artHeight": 28,
+          "frames": 1
+        },
+        "references": 3,
+        "costUsd": 0.06602158,
+        "ms": 55271,
+        "requestId": "gen_01M9P8CQQN0D8ST21B8TJF38SK",
+        "tokens": {
+          "input": 4074,
+          "output": 3271,
+          "reasoning": 2151
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png",
+            "background": "transparent"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 4074,
+            "output": 3271,
+            "reasoning": 2151
+          },
+          "costUsd": 0.0558435,
+          "requestId": "gen_01M9P8CQQN0D8ST21B8TJF38SK"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00002676,
+          "requestId": "gen_01M9P8DHEA79QYWSKZQMKS5PKV"
+        },
+        {
+          "operation": "holes",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00001132,
+          "requestId": "gen_01M9P8DH6840CEDC085G5CBB7Z"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3570,
+            "output": 2785,
+            "reasoning": 2467
+          },
+          "costUsd": 0.01014,
+          "requestId": "gen_01M9P8DHA4DAQKSD1MNMV2BM1B"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png, background transparent; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (1 of 1 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "apple",
+      "kind": "icon",
+      "arm": "astra",
+      "file": "apple-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.076432,
+        "ms": 63236,
+        "requestId": "gen_01M9P8E2YX0JXBY70X2YJHPYXM",
+        "tokens": {
+          "input": 369,
+          "output": 1837,
+          "reasoning": 1077
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 162,
+            "output": 807,
+            "reasoning": 428
+          },
+          "costUsd": 0.033576,
+          "ms": 25448,
+          "requestId": "gen_01M9P8E2YX0JXBY70X2YJHPYXM",
+          "faults": [
+            "frame 0 row 11 is 33 wide, not 32",
+            "colour \" \" in frame 0 row 11 is not in the palette"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 207,
+            "output": 1030,
+            "reasoning": 649
+          },
+          "costUsd": 0.042856,
+          "ms": 37788,
+          "requestId": "gen_01M9P8F6D5QY18BHE6D464RP0W",
+          "faults": [
+            "colour \"а\" in frame 0 row 22 is not in the palette",
+            "frame 0 row 28 is 33 wide, not 32",
+            "colour \" \" in frame 0 row 28 is not in the palette"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: colour \"а\" in frame 0 row 22 is not in the palette; frame 0 row 28 is 33 wide, not 32; colour \" \" in frame 0 row 28 is not in the palette"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: colour \"а\" in frame 0 row 22 is not in the palette; frame 0 row 28 is 33 wide, not 32; colour \" \" in frame 0 row 28 is not in the palette"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: colour \"а\" in frame 0 row 22 is not in the palette; frame 0 row 28 is 33 wide, not 32; colour \" \" in frame 0 row 28 is not in the palette"
+    },
+    {
+      "subject": "apple",
+      "kind": "icon",
+      "arm": "neon-low",
+      "file": "apple-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.048432,
+        "ms": 41010,
+        "requestId": "gen_01M9P8GBAYJ52BJGNQW9B8B7P1",
+        "tokens": {
+          "input": 269,
+          "output": 3175,
+          "reasoning": 2830
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 269,
+            "output": 3175,
+            "reasoning": 2830
+          },
+          "costUsd": 0.048432,
+          "ms": 41010,
+          "requestId": "gen_01M9P8GBAYJ52BJGNQW9B8B7P1"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "slime-hop",
+      "kind": "animation",
+      "arm": "nb3",
+      "file": "slime-hop-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 4
+        },
+        "references": 1,
+        "costUsd": 0.22007395999999999,
+        "ms": 133841,
+        "requestId": "gen_01M9P8JQJ8MCVGJYQDH84CBXJ2",
+        "tokens": {
+          "input": 1460,
+          "output": 4051,
+          "reasoning": 2837
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1460,
+            "output": 3063,
+            "reasoning": 1943
+          },
+          "costUsd": 0.0503625,
+          "requestId": "gen_01M9P8JQJ8MCVGJYQDH84CBXJ2"
+        },
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1460,
+            "output": 3269,
+            "reasoning": 2149
+          },
+          "costUsd": 0.0519075,
+          "requestId": "gen_01M9P8MAH714WFNANKKVZ6VB4X"
+        },
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1460,
+            "output": 3160,
+            "reasoning": 2040
+          },
+          "costUsd": 0.05109,
+          "requestId": "gen_01M9P8N2E5KDA1GDK1VR5PHQHR"
+        },
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1460,
+            "output": 4051,
+            "reasoning": 2837
+          },
+          "costUsd": 0.0577725,
+          "requestId": "gen_01M9P8KFAK8577F0SMGH89PGJW"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00003846,
+          "requestId": "gen_01M9P8P0W3RED05461V7RD97RY"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3544,
+            "output": 2377,
+            "reasoning": 2045
+          },
+          "costUsd": 0.008903,
+          "requestId": "gen_01M9P8P0F03ZTAE0RRXHTAWEYF"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (4 of 4 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (4 of 4 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "slime-hop",
+      "kind": "animation",
+      "arm": "astra",
+      "file": "slime-hop-astra.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.242952,
+        "ms": 96657,
+        "requestId": "gen_01M9P8PFQRT638TVRMQMA77ERF",
+        "tokens": {
+          "input": 564,
+          "output": 5961,
+          "reasoning": 680
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 197,
+            "output": 3201,
+            "reasoning": 381
+          },
+          "costUsd": 0.129616,
+          "ms": 47630,
+          "requestId": "gen_01M9P8PFQRT638TVRMQMA77ERF",
+          "faults": [
+            "frame 0 row 40 is 47 wide, not 48",
+            "frame 0 row 41 is 47 wide, not 48",
+            "frame 0 row 42 is 47 wide, not 48",
+            "frame 0 row 43 is 47 wide, not 48",
+            "frame 0 row 44 is 47 wide, not 48",
+            "frame 0 row 45 is 46 wide, not 48",
+            "frame 1 row 44 is 47 wide, not 48",
+            "frame 1 row 45 is 46 wide, not 48",
+            "frame 2 row 38 is 49 wide, not 48",
+            "colour \" \" in frame 2 row 38 is not in the palette",
+            "and 7 more"
+          ]
+        },
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 367,
+            "output": 2760,
+            "reasoning": 299
+          },
+          "costUsd": 0.113336,
+          "ms": 49027,
+          "requestId": "gen_01M9P8R8Z1JPE2W5PPMRTEB7WP",
+          "faults": [
+            "frame 0 row 12 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 12 is not in the palette",
+            "frame 0 row 33 is 49 wide, not 48"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 12 is 49 wide, not 48; colour \" \" in frame 0 row 12 is not in the palette; frame 0 row 33 is 49 wide, not 48"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 12 is 49 wide, not 48; colour \" \" in frame 0 row 12 is not in the palette; frame 0 row 33 is 49 wide, not 48"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 12 is 49 wide, not 48; colour \" \" in frame 0 row 12 is not in the palette; frame 0 row 33 is 49 wide, not 48"
+    },
+    {
+      "subject": "slime-hop",
+      "kind": "animation",
+      "arm": "neon-low",
+      "file": "slime-hop-neon-low.png",
+      "delivered": false,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.251178,
+        "ms": 162434,
+        "requestId": "gen_01M9P8SRT3QDV61463HW4MDEWX",
+        "tokens": {
+          "input": 696,
+          "output": 16606,
+          "reasoning": 11319
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 305,
+            "output": 4888,
+            "reasoning": 2283
+          },
+          "costUsd": 0.074235,
+          "ms": 55592,
+          "requestId": "gen_01M9P8SRT3QDV61463HW4MDEWX",
+          "faults": [
+            "frame 0 row 36 is 49 wide, not 48",
+            "colour \" \" in frame 0 row 36 is not in the palette",
+            "frame 3 row 39 is 47 wide, not 48",
+            "frame 3 row 40 is 47 wide, not 48"
+          ]
+        },
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 391,
+            "output": 11718,
+            "reasoning": 9036
+          },
+          "costUsd": 0.176943,
+          "ms": 106842,
+          "requestId": "gen_01M9P8V4DMSZQYF5M5FJ0JGDZ0",
+          "faults": [
+            "frame 0 row 27 is 47 wide, not 48",
+            "frame 0 row 28 is 47 wide, not 48"
+          ]
+        }
+      ],
+      "retries": 1,
+      "checks": {
+        "output-settings": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 27 is 47 wide, not 48; frame 0 row 28 is 47 wide, not 48"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "still broken after the retry: frame 0 row 27 is 47 wide, not 48; frame 0 row 28 is 47 wide, not 48"
+        }
+      },
+      "passed": false,
+      "error": "still broken after the retry: frame 0 row 27 is 47 wide, not 48; frame 0 row 28 is 47 wide, not 48"
+    },
+    {
+      "subject": "torch-flicker",
+      "kind": "animation",
+      "arm": "nb3",
+      "file": "torch-flicker-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "edit",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "thinking": "default",
+          "frame": {
+            "width": 48,
+            "height": 48
+          },
+          "artHeight": 40,
+          "frames": 4
+        },
+        "references": 1,
+        "costUsd": 0.22166903999999998,
+        "ms": 116637,
+        "requestId": "gen_01M9P902R39G9ZNMD5R8SYPVRJ",
+        "tokens": {
+          "input": 1463,
+          "output": 3691,
+          "reasoning": 2452
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1463,
+            "output": 3231,
+            "reasoning": 2019
+          },
+          "costUsd": 0.051627,
+          "requestId": "gen_01M9P902R39G9ZNMD5R8SYPVRJ"
+        },
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1463,
+            "output": 3357,
+            "reasoning": 2138
+          },
+          "costUsd": 0.052572,
+          "requestId": "gen_01M9P91EXSCVBR4YPX4CEN7WRX"
+        },
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1463,
+            "output": 3965,
+            "reasoning": 2553
+          },
+          "costUsd": 0.057132,
+          "requestId": "gen_01M9P92A26TSW8ARTZ8HDD4RXS"
+        },
+        {
+          "operation": "edit",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 1463,
+            "output": 3691,
+            "reasoning": 2452
+          },
+          "costUsd": 0.055077,
+          "requestId": "gen_01M9P90NS01SVK8QW4WP3WSVYW"
+        },
+        {
+          "operation": "cutout",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "n/a",
+          "costUsd": 0.00003854,
+          "requestId": "gen_01M9P933C34RQGGWMR52TT22B7"
+        },
+        {
+          "operation": "vision",
+          "model": "google/gemini-3-flash",
+          "thinking": "n/a",
+          "tokens": {
+            "input": 3545,
+            "output": 1150,
+            "reasoning": 836
+          },
+          "costUsd": 0.0052225,
+          "requestId": "gen_01M9P932YTX1HQBCVG00PCJWP8"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (4 of 4 resampled onto a detected grid)"
+        }
+      },
+      "passed": true,
+      "stage": {
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (4 of 4 resampled onto a detected grid)"
+        }
+      }
+    },
+    {
+      "subject": "torch-flicker",
+      "kind": "animation",
+      "arm": "astra",
+      "file": "torch-flicker-astra.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.079872,
+        "ms": 34774,
+        "requestId": "gen_01M9P939YMW00QVKJAAHD74XG9",
+        "tokens": {
+          "input": 199,
+          "output": 1957,
+          "reasoning": 299
+        },
+        "output": {
+          "requested": {
+            "size": "192x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "192x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 199,
+            "output": 1957,
+            "reasoning": 299
+          },
+          "costUsd": 0.079872,
+          "ms": 34774,
+          "requestId": "gen_01M9P939YMW00QVKJAAHD74XG9"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 192x48, outputFormat png; provider reported nothing; returned size 192x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 4 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art); frame 2: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art); frame 3: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art); frame 4: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "torch-flicker",
+      "kind": "animation",
+      "arm": "neon-low",
+      "file": "torch-flicker-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.064623,
+        "ms": 50375,
+        "requestId": "gen_01M9P94PHWP42GS2VB0GS1QHWJ",
+        "tokens": {
+          "input": 306,
+          "output": 4247,
+          "reasoning": 2249
+        },
+        "output": {
+          "requested": {
+            "size": "192x48",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "192x48",
+            "transparent": true,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 306,
+            "output": 4247,
+            "reasoning": 2249
+          },
+          "costUsd": 0.064623,
+          "ms": 50375,
+          "requestId": "gen_01M9P94PHWP42GS2VB0GS1QHWJ"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 192x48, outputFormat png; provider reported nothing; returned size 192x48, transparent true, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 4 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art); frame 2: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art); frame 3: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art); frame 4: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "grass",
+      "kind": "tile",
+      "arm": "nb3",
+      "file": "grass-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "tiles:texture",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          },
+          "thinking": "default"
+        },
+        "references": 0,
+        "costUsd": 0.0705945,
+        "ms": 46056,
+        "requestId": "gen_01M9P95X3XMTWY9Y6F6AH4BV7E",
+        "tokens": {
+          "input": 348,
+          "output": 5983,
+          "reasoning": 4309
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "tiles:texture",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 348,
+            "output": 5983,
+            "reasoning": 4309
+          },
+          "costUsd": 0.0705945,
+          "ms": 46056,
+          "requestId": "gen_01M9P95X3XMTWY9Y6F6AH4BV7E"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "frame 1 has art pixels of 4x4 image pixels, not resampled onto its grid"
+        }
+      },
+      "passed": false
+    },
+    {
+      "subject": "grass",
+      "kind": "tile",
+      "arm": "astra",
+      "file": "grass-astra.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.024264,
+        "ms": 23608,
+        "requestId": "gen_01M9P97A3RT4QJJXBFXM3320F2",
+        "tokens": {
+          "input": 173,
+          "output": 572,
+          "reasoning": 36
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 173,
+            "output": 572,
+            "reasoning": 36
+          },
+          "costUsd": 0.024264,
+          "ms": 23608,
+          "requestId": "gen_01M9P97A3RT4QJJXBFXM3320F2"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent false, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "frame 1 was not resampled: the grid found has cells 2.462 image pixels wide but 2.909 tall, not square art pixels"
+        }
+      },
+      "passed": false
+    },
+    {
+      "subject": "grass",
+      "kind": "tile",
+      "arm": "neon-low",
+      "file": "grass-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.043392,
+        "ms": 36157,
+        "requestId": "gen_01M9P98BVZZ32T2JPFTASS7BB5",
+        "tokens": {
+          "input": 279,
+          "output": 2837,
+          "reasoning": 2126
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 279,
+            "output": 2837,
+            "reasoning": 2126
+          },
+          "costUsd": 0.043392,
+          "ms": 36157,
+          "requestId": "gen_01M9P98BVZZ32T2JPFTASS7BB5"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent false, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "frame 1 has art pixels of 2x2 image pixels, not resampled onto its grid"
+        }
+      },
+      "passed": false
+    },
+    {
+      "subject": "cobblestone",
+      "kind": "tile",
+      "arm": "nb3",
+      "file": "cobblestone-nb3.png",
+      "delivered": true,
+      "call": {
+        "operation": "tiles:texture",
+        "model": "google/gemini-nano-banana-3",
+        "settings": {
+          "size": "1024x1024",
+          "languageImage": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "maxOutputTokens": 4096
+          },
+          "thinking": "default"
+        },
+        "references": 0,
+        "costUsd": 0.053103,
+        "ms": 23798,
+        "requestId": "gen_01M9P994FQK5J9ANVE72JKE8XT",
+        "tokens": {
+          "input": 352,
+          "output": 3650,
+          "reasoning": 2530
+        },
+        "output": {
+          "requested": {
+            "aspectRatio": "1:1",
+            "imageSize": "1K",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "1024x1024",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "tiles:texture",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "default",
+          "tokens": {
+            "input": 352,
+            "output": 3650,
+            "reasoning": 2530
+          },
+          "costUsd": 0.053103,
+          "ms": 23798,
+          "requestId": "gen_01M9P994FQK5J9ANVE72JKE8XT"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked aspectRatio 1:1, imageSize 1K, outputFormat png; provider reported nothing; returned size 1024x1024, transparent false, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": false,
+          "detail": "frame 1 was not resampled: the grid found (4x4 image pixels per art pixel) leaves only 53% of the image's pixels matching their art pixel's colour"
+        }
+      },
+      "passed": false
+    },
+    {
+      "subject": "cobblestone",
+      "kind": "tile",
+      "arm": "astra",
+      "file": "cobblestone-astra.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.027968,
+        "ms": 22305,
+        "requestId": "gen_01M9P99VR31NN579BXK7FARM1H",
+        "tokens": {
+          "input": 176,
+          "output": 664,
+          "reasoning": 111
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 176,
+            "output": 664,
+            "reasoning": 111
+          },
+          "costUsd": 0.027968,
+          "ms": 22305,
+          "requestId": "gen_01M9P99VR31NN579BXK7FARM1H"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent false, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    },
+    {
+      "subject": "cobblestone",
+      "kind": "tile",
+      "arm": "neon-low",
+      "file": "cobblestone-neon-low.png",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.07617,
+        "ms": 56519,
+        "requestId": "gen_01M9P9AW77YHDJ0PJ8DJJN0H9V",
+        "tokens": {
+          "input": 280,
+          "output": 5022,
+          "reasoning": 4475
+        },
+        "output": {
+          "requested": {
+            "size": "32x32",
+            "outputFormat": "png"
+          },
+          "returned": {
+            "size": "32x32",
+            "transparent": false,
+            "outputFormat": "png"
+          }
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 280,
+            "output": 5022,
+            "reasoning": 4475
+          },
+          "costUsd": 0.07617,
+          "ms": 56519,
+          "requestId": "gen_01M9P9AW77YHDJ0PJ8DJJN0H9V"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "output-settings": {
+          "passed": true,
+          "detail": "asked size 32x32, outputFormat png; provider reported nothing; returned size 32x32, transparent false, outputFormat png"
+        },
+        "pixel-grid": {
+          "passed": true,
+          "detail": "every frame's art is one art pixel per strip pixel (0 of 1 resampled onto a detected grid; left as drawn: frame 1: no consistent art-pixel grid larger than one image pixel was found (already one image pixel per art pixel, or not pixel art))"
+        }
+      },
+      "passed": true
+    }
+  ],
+  "graded": [
+    {
+      "subject": "mushroom",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "mushroom",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "barrel",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "barrel",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "potion",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "potion",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "frog",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "frog",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "signpost",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "signpost",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "mushroom",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a sprite of a red mushroom, pixel art, 48x48 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 5.009836998260088,
+          "probabilities": {
+            "0": 0.00882957410447638,
+            "1": 0.019494183407952635,
+            "2": 0.023949448053916203,
+            "3": 0.041596038245419006,
+            "4": 0.13794125462553372,
+            "5": 0.3432462238703014,
+            "6": 0.42494327769240064
+          },
+          "toward": -2.009836998260088
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.7216824561543035,
+          "probabilities": {
+            "0": 0.45348721046570817,
+            "1": 0.4588922885366846,
+            "2": 0.044262027545533704,
+            "3": 0.017648514014805834,
+            "4": 0.011313790678975054,
+            "5": 0.01031160478352038,
+            "6": 0.004084563974771974
+          },
+          "toward": -2.2783175438456964
+        }
+      ],
+      "costUsd": 0.000037
+    },
+    {
+      "subject": "barrel",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a sprite of a wooden barrel, pixel art, 48x48 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.761657041735864,
+          "probabilities": {
+            "0": 0.014023920431259105,
+            "1": 0.02541926239982878,
+            "2": 0.0421209412291667,
+            "3": 0.07189973699426082,
+            "4": 0.16816383716499303,
+            "5": 0.30659247344800256,
+            "6": 0.37177982833248907
+          },
+          "toward": -1.7616570417358641
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.7950575310932098,
+          "probabilities": {
+            "0": 0.4572195666155816,
+            "1": 0.4191767130238739,
+            "2": 0.05876430784492001,
+            "3": 0.027540359389265905,
+            "4": 0.016610442876480957,
+            "5": 0.014842308793491561,
+            "6": 0.0058463014563861024
+          },
+          "toward": -2.2049424689067902
+        }
+      ],
+      "costUsd": 0.000037
+    },
+    {
+      "subject": "frog",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a sprite of a green frog, pixel art, 48x48 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 5.296104804653006,
+          "probabilities": {
+            "0": 0.005439004073258323,
+            "1": 0.010133410584808869,
+            "2": 0.013360822414577254,
+            "3": 0.023121047242256464,
+            "4": 0.0823558464384272,
+            "5": 0.3330759937214674,
+            "6": 0.5325138755252046
+          },
+          "toward": -2.296104804653006
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.743352271864981,
+          "probabilities": {
+            "0": 0.46959265217952506,
+            "1": 0.42352164706316503,
+            "2": 0.05253500991819529,
+            "3": 0.024034062829749833,
+            "4": 0.014227738404336674,
+            "5": 0.010785874771340803,
+            "6": 0.005303014833687525
+          },
+          "toward": -2.256647728135019
+        }
+      ],
+      "costUsd": 0.000037
+    },
+    {
+      "subject": "key",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "ask": "a icon of a brass key, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.541973655089534,
+          "probabilities": {
+            "0": 0.015132178379297655,
+            "1": 0.042124462812561055,
+            "2": 0.04021074113785563,
+            "3": 0.0682165796235824,
+            "4": 0.20133211871125303,
+            "5": 0.3884540197271986,
+            "6": 0.24452989960825156
+          },
+          "toward": -1.5419736550895342
+        },
+        {
+          "shownFirst": "astra",
+          "score": 1.076834389772324,
+          "probabilities": {
+            "0": 0.2935580965305404,
+            "1": 0.4861957101463388,
+            "2": 0.13479174158170132,
+            "3": 0.045789193128053206,
+            "4": 0.021197265161426983,
+            "5": 0.011909404278919402,
+            "6": 0.006558589173019654
+          },
+          "toward": -1.923165610227676
+        }
+      ],
+      "costUsd": 0.00003948
+    },
+    {
+      "subject": "bread",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "bread",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "apple",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "signpost",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a sprite of a wooden signpost, pixel art, 48x48 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.879903332328936,
+          "probabilities": {
+            "0": 0.009944989736750594,
+            "1": 0.01898106067431705,
+            "2": 0.022994030536355608,
+            "3": 0.04927236963579424,
+            "4": 0.16829997709193606,
+            "5": 0.38912824064229845,
+            "6": 0.34137933168254797
+          },
+          "toward": -1.8799033323289356
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.7639734617256275,
+          "probabilities": {
+            "0": 0.4231939499313626,
+            "1": 0.4745653320988367,
+            "2": 0.057763599855638885,
+            "3": 0.02065153385862176,
+            "4": 0.011717153169773526,
+            "5": 0.007592870854046142,
+            "6": 0.004515560231720489
+          },
+          "toward": -2.2360265382743725
+        }
+      ],
+      "costUsd": 0.00003704
+    },
+    {
+      "subject": "apple",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "slime-hop",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "noImage": [
+        "astra"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "slime-hop",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "noImage": [
+        "neon-low"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "slime-hop",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "noImage": [
+        "astra",
+        "neon-low"
+      ],
+      "costUsd": 0
+    },
+    {
+      "subject": "potion",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a sprite of a blue potion bottle, pixel art, 48x48 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.808710355914354,
+          "probabilities": {
+            "0": 0.009416623441696954,
+            "1": 0.023959845359850962,
+            "2": 0.02981895010832923,
+            "3": 0.06553753453702053,
+            "4": 0.17781052859468127,
+            "5": 0.343481215402469,
+            "6": 0.3499753025559521
+          },
+          "toward": -1.8087103559143536
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.8991776315023025,
+          "probabilities": {
+            "0": 0.38568630616308797,
+            "1": 0.4696871458517533,
+            "2": 0.07267680658938037,
+            "3": 0.03134127493853698,
+            "4": 0.018892719031231395,
+            "5": 0.015752313024806553,
+            "6": 0.005963434401203194
+          },
+          "toward": -2.1008223684976977
+        }
+      ],
+      "costUsd": 0.00003704
+    },
+    {
+      "subject": "torch-flicker",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "ask": "a 4-frame animation strip, frames left to right, of a wall torch with a flickering flame, pixel art, 48x48 pixels per frame",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.533068111804314,
+          "probabilities": {
+            "0": 0.035122112292237974,
+            "1": 0.11577195765027552,
+            "2": 0.1258941863481046,
+            "3": 0.1387489241574322,
+            "4": 0.2690444111680323,
+            "5": 0.21942708599010147,
+            "6": 0.09599132239381604
+          },
+          "toward": -0.5330681118043139
+        },
+        {
+          "shownFirst": "astra",
+          "score": 1.4869017023410909,
+          "probabilities": {
+            "0": 0.21597589669281472,
+            "1": 0.42540406985624957,
+            "2": 0.17763574954471123,
+            "3": 0.07810708603563794,
+            "4": 0.05194483847422716,
+            "5": 0.041468634986559845,
+            "6": 0.009463724409799526
+          },
+          "toward": -1.5130982976589091
+        }
+      ],
+      "costUsd": 0.00002476
+    },
+    {
+      "subject": "torch-flicker",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a 4-frame animation strip, frames left to right, of a wall torch with a flickering flame, pixel art, 48x48 pixels per frame",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.319772543092313,
+          "probabilities": {
+            "0": 0.05454876674624611,
+            "1": 0.12946969698940833,
+            "2": 0.1474356272369115,
+            "3": 0.13748574367634941,
+            "4": 0.2626310978366236,
+            "5": 0.17812443583322776,
+            "6": 0.09030463168123332
+          },
+          "toward": -0.31977254309231284
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 2.030642961091898,
+          "probabilities": {
+            "0": 0.140218587857232,
+            "1": 0.3310951795136416,
+            "2": 0.22005123186670028,
+            "3": 0.09783617956915368,
+            "4": 0.10389449622045932,
+            "5": 0.09106715558132138,
+            "6": 0.01583716939149174
+          },
+          "toward": -0.9693570389081021
+        }
+      ],
+      "costUsd": 0.00002476
+    },
+    {
+      "subject": "key",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a icon of a brass key, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.672038686962727,
+          "probabilities": {
+            "0": 0.01127451873911981,
+            "1": 0.033491981547838244,
+            "2": 0.03133459932622006,
+            "3": 0.05839139190935411,
+            "4": 0.19148630652679854,
+            "5": 0.4093691067768231,
+            "6": 0.2646520951738462
+          },
+          "toward": -1.6720386869627273
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 1.0589492589879248,
+          "probabilities": {
+            "0": 0.3190767829924092,
+            "1": 0.4679714787250451,
+            "2": 0.12077605574822275,
+            "3": 0.04619917441113304,
+            "4": 0.02582474468485168,
+            "5": 0.01338141383640102,
+            "6": 0.0067703496019371956
+          },
+          "toward": -1.9410507410120752
+        }
+      ],
+      "costUsd": 0.00003948
+    },
+    {
+      "subject": "key",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "ask": "a icon of a brass key, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.9968670590071618,
+          "probabilities": {
+            "0": 0.009127805043539846,
+            "1": 0.04756260314547555,
+            "2": 0.2787128039289228,
+            "3": 0.3266992994575869,
+            "4": 0.2842958552637025,
+            "5": 0.04701227038836415,
+            "6": 0.006589362772408206
+          },
+          "toward": 0.003132940992838229
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 2.9345308737205,
+          "probabilities": {
+            "0": 0.011658194404301103,
+            "1": 0.06705127428247361,
+            "2": 0.281039406327373,
+            "3": 0.3195984781612895,
+            "4": 0.26435397820875534,
+            "5": 0.04860257223045318,
+            "6": 0.0076960963853541405
+          },
+          "toward": -0.06546912627949997
+        }
+      ],
+      "costUsd": 0.00003904
+    },
+    {
+      "subject": "bread",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a icon of a loaf of bread, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 5.549087278397479,
+          "probabilities": {
+            "0": 0.0027206621994153727,
+            "1": 0.005037244817215216,
+            "2": 0.007530595614249418,
+            "3": 0.008729988850131501,
+            "4": 0.026222244349936735,
+            "5": 0.30064568661268637,
+            "6": 0.6491135775563653
+          },
+          "toward": -2.5490872783974794
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.43510834105630364,
+          "probabilities": {
+            "0": 0.6184427293977314,
+            "1": 0.35716100888758506,
+            "2": 0.010166218600268204,
+            "3": 0.005465441066961978,
+            "4": 0.004132511004744084,
+            "5": 0.0031040185079354863,
+            "6": 0.0015280725347737445
+          },
+          "toward": -2.5648916589436963
+        }
+      ],
+      "costUsd": 0.00003952
+    },
+    {
+      "subject": "apple",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a icon of a red apple, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.873361338566582,
+          "probabilities": {
+            "0": 0.009639782226250546,
+            "1": 0.020707410722472046,
+            "2": 0.03213945748449663,
+            "3": 0.06800339125615133,
+            "4": 0.15084363158335004,
+            "5": 0.3310076475904131,
+            "6": 0.38765867913686625
+          },
+          "toward": -1.873361338566582
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 0.8349698228612119,
+          "probabilities": {
+            "0": 0.42219131094231127,
+            "1": 0.44538610787317884,
+            "2": 0.06811960635929495,
+            "3": 0.0278336318715277,
+            "4": 0.017546635166912183,
+            "5": 0.013879180733439678,
+            "6": 0.005043527053335503
+          },
+          "toward": -2.165030177138788
+        }
+      ],
+      "costUsd": 0.00003948
+    },
+    {
+      "subject": "torch-flicker",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "ask": "a 4-frame animation strip, frames left to right, of a wall torch with a flickering flame, pixel art, 48x48 pixels per frame",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.9889196132007125,
+          "probabilities": {
+            "0": 0.02664981519065925,
+            "1": 0.10112693784956629,
+            "2": 0.24182438233629192,
+            "3": 0.24205788415956636,
+            "4": 0.2791241834718744,
+            "5": 0.09382725763988527,
+            "6": 0.015389539352156551
+          },
+          "toward": 0.011080386799287467
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.023790478597818,
+          "probabilities": {
+            "0": 0.022629291918539678,
+            "1": 0.0784674500972865,
+            "2": 0.2346690569563961,
+            "3": 0.2957523307689119,
+            "4": 0.26689938209982755,
+            "5": 0.08836453507253719,
+            "6": 0.013217953086501217
+          },
+          "toward": 0.0237904785978178
+        }
+      ],
+      "costUsd": 0.00002452
+    },
+    {
+      "subject": "grass",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "ask": "a seamless tile of short grass, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 3.2938200067520786,
+          "probabilities": {
+            "0": 0.011088451963954667,
+            "1": 0.03063453938938322,
+            "2": 0.15865073280055747,
+            "3": 0.34049059443798313,
+            "4": 0.3820379060803032,
+            "5": 0.06632605784049111,
+            "6": 0.010771717487327189
+          },
+          "toward": -0.29382000675207864
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 2.775076957822883,
+          "probabilities": {
+            "0": 0.016250534192793178,
+            "1": 0.060802215530686675,
+            "2": 0.30863295676190916,
+            "3": 0.40208206423102205,
+            "4": 0.1786104463190422,
+            "5": 0.025409846988137048,
+            "6": 0.008211935976409668
+          },
+          "toward": -0.2249230421771169
+        }
+      ],
+      "costUsd": 0.00003904
+    },
+    {
+      "subject": "grass",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "ask": "a seamless tile of short grass, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.341209040215951,
+          "probabilities": {
+            "0": 0.009512985528339714,
+            "1": 0.029594777512416192,
+            "2": 0.07110503297346503,
+            "3": 0.12611609838597443,
+            "4": 0.2570112406799988,
+            "5": 0.27694825064014905,
+            "6": 0.22971161427965678
+          },
+          "toward": -1.3412090402159507
+        },
+        {
+          "shownFirst": "astra",
+          "score": 1.3216943471799598,
+          "probabilities": {
+            "0": 0.24429274791134004,
+            "1": 0.4422823558629756,
+            "2": 0.1680242472050306,
+            "3": 0.07160728576396398,
+            "4": 0.04762394078726251,
+            "5": 0.018970658350583595,
+            "6": 0.007198764118843851
+          },
+          "toward": -1.6783056528200402
+        }
+      ],
+      "costUsd": 0.00003936
+    },
+    {
+      "subject": "grass",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a seamless tile of short grass, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.640380962896511,
+          "probabilities": {
+            "0": 0.0071968716397946995,
+            "1": 0.014858306669788346,
+            "2": 0.04036318920915674,
+            "3": 0.0864557866893489,
+            "4": 0.2558797407643723,
+            "5": 0.3095666754823596,
+            "6": 0.28567942954517933
+          },
+          "toward": -1.6403809628965114
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 1.1552571175017063,
+          "probabilities": {
+            "0": 0.2862086535594247,
+            "1": 0.4486966610890466,
+            "2": 0.1580918420108901,
+            "3": 0.05904925872722206,
+            "4": 0.03144132045299362,
+            "5": 0.011609870565297864,
+            "6": 0.004902393595124907
+          },
+          "toward": -1.8447428824982937
+        }
+      ],
+      "costUsd": 0.00003936
+    },
+    {
+      "subject": "cobblestone",
+      "arms": [
+        "nb3",
+        "astra"
+      ],
+      "ask": "a seamless tile of grey cobblestone paving, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 4.326233550725599,
+          "probabilities": {
+            "0": 0.015338764618664182,
+            "1": 0.05173496992027713,
+            "2": 0.07693072831021452,
+            "3": 0.09291354897520188,
+            "4": 0.20498853301678086,
+            "5": 0.326618385761006,
+            "6": 0.2314750693978555
+          },
+          "toward": -1.3262335507255987
+        },
+        {
+          "shownFirst": "astra",
+          "score": 1.3781727270789617,
+          "probabilities": {
+            "0": 0.26647963547003034,
+            "1": 0.4139020224156474,
+            "2": 0.1545820457346274,
+            "3": 0.06634736802619955,
+            "4": 0.04864733684636942,
+            "5": 0.038774387312772336,
+            "6": 0.011267204194353599
+          },
+          "toward": -1.6218272729210383
+        }
+      ],
+      "costUsd": 0.00003948
+    },
+    {
+      "subject": "cobblestone",
+      "arms": [
+        "nb3",
+        "neon-low"
+      ],
+      "ask": "a seamless tile of grey cobblestone paving, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "nb3",
+          "score": 3.9846073785293807,
+          "probabilities": {
+            "0": 0.020048595518269714,
+            "1": 0.05999246083212841,
+            "2": 0.10669898984182179,
+            "3": 0.1422849917126123,
+            "4": 0.2500369040739632,
+            "5": 0.24141400154730777,
+            "6": 0.17952405647389674
+          },
+          "toward": -0.9846073785293807
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 1.6458421957530394,
+          "probabilities": {
+            "0": 0.22285215013938536,
+            "1": 0.36482333065536393,
+            "2": 0.17863775795325998,
+            "3": 0.09428273896311527,
+            "4": 0.07347419306373713,
+            "5": 0.048580615303968025,
+            "6": 0.017349213921170156
+          },
+          "toward": -1.3541578042469606
+        }
+      ],
+      "costUsd": 0.00003948
+    },
+    {
+      "subject": "cobblestone",
+      "arms": [
+        "astra",
+        "neon-low"
+      ],
+      "ask": "a seamless tile of grey cobblestone paving, pixel art, 32x32 pixels",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.9636425049629365,
+          "probabilities": {
+            "0": 0.021273281849997955,
+            "1": 0.08430179263620134,
+            "2": 0.2536516363097018,
+            "3": 0.28952956714679834,
+            "4": 0.2652563640565211,
+            "5": 0.07350086596382417,
+            "6": 0.01248649203695522
+          },
+          "toward": 0.036357495037063536
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.2253209531294704,
+          "probabilities": {
+            "0": 0.015744782390149856,
+            "1": 0.058025235244810625,
+            "2": 0.18400837731594155,
+            "3": 0.29398931161395087,
+            "4": 0.3387273541907981,
+            "5": 0.09462802381836263,
+            "6": 0.014876915425986445
+          },
+          "toward": 0.22532095312947042
+        }
+      ],
+      "costUsd": 0.00003916
+    }
+  ],
+  "notes": []
+}

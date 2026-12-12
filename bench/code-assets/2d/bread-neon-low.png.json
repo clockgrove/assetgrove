@@ -1,0 +1,46 @@
+{
+  "palette": {
+    "o": "#261812",
+    "s": "#592c14",
+    "d": "#8c4a21",
+    "m": "#c87432",
+    "l": "#e8a254",
+    "h": "#f7d08a"
+  },
+  "frames": [
+    [
+      "................................",
+      "................................",
+      "...................oooooo.......",
+      ".................oollllllmo.....",
+      "...............oollhhhhllmmmo...",
+      "..............ollhhllllllmmmmo..",
+      ".............ollhlllsllllmmmmmo.",
+      "............ollhlllhsllllmmmmdo.",
+      "...........ollhllllhhslllmmmddo.",
+      "..........ollhllllllhsllmmmddo..",
+      ".........ollhllllllllllmmmddo...",
+      "........ollhlllsllllllmmmddo....",
+      ".......ollhlllhslllllmmmddo.....",
+      "......ollhllllhhslllmmmddo......",
+      ".....ollhllllllhsllmmmddo.......",
+      "....ollhllllllllllmmmddo........",
+      "...ollhlllsllllllmmmddo.........",
+      "..ollhlllhslllllmmmddo..........",
+      "..olhllllhhslllmmmddo...........",
+      ".olhllllllhsllmmmddo............",
+      ".olhlllllllllmmmddo.............",
+      ".olllllllmmmmmmddo..............",
+      ".olllllmmmmmmmddo...............",
+      ".omlllmmmmmmmddo................",
+      ".ommmmmmmmmmddo.................",
+      "..ommmmmmmmddo..................",
+      "..ommmmmmdddo...................",
+      "...ommmmdddo....................",
+      "....oodddoo.....................",
+      "......ooo.......................",
+      "................................",
+      "................................"
+    ]
+  ]
+}
