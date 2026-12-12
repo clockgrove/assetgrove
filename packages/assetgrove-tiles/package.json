@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-tiles",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "description": "Terrain tile sets for Assetgrove: sets between two terrains composed from two generated textures in the corner-16, blob-47, side-16 and corner-16-2x2 layouts, with exact grid, corner and seam-class checks, and imported sheets in the corner-16, blob-47, side-16 and corner-16-2x2 autotile layouts.",
   "keywords": [
     "assetgrove",
@@ -49,7 +49,7 @@
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^0.3.9"
+    "@clockgrove/assetgrove": "^0.3.10"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
