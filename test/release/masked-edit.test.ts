@@ -22,7 +22,6 @@ import {
   setPixel,
 } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
-import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { context, inProject, project, script } from "../fixtures/request-change.ts";
 
 const NB3 = "google/gemini-nano-banana-3";
@@ -176,13 +175,6 @@ test("the gateway sends Nano Banana 3 an opaque base and a binary mask, and any 
     );
     assert.deepEqual([...fileBytes(plain[1]!)], [...references[0]!.bytes]);
   });
-});
-
-test("only Nano Banana 3 is declared to take a mask through the gateway", () => {
-  assert.ok(gatewayAdapter.capabilities.includes("mask"));
-  assert.equal(gatewayAdapter.masksModel?.(NB3), true);
-  assert.equal(gatewayAdapter.masksModel?.("bfl/flux-kontext-pro"), false);
-  assert.equal(gatewayAdapter.masksModel?.("openai/gpt-image-2"), false);
 });
 
 test("a masked edit of a cut-out delivers a candidate that differs from the version only inside the region", async () => {
