@@ -12,7 +12,7 @@ import { scriptedProvider, writeStyleBible } from "../fixtures/synthetic.ts";
 import type { Generator } from "../../src/generators/generator.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { checkWrites, readRecordPath, recordPath, safeFileName } from "../../src/paths.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld as plainWorld } from "../fixtures/synthetic.ts";
@@ -197,7 +197,7 @@ test("staged and rejected candidates record their artifacts with / separators", 
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: scriptedProvider(),
     providerName: "scripted",
     generators: [withArtifacts],
@@ -262,7 +262,7 @@ test("a generator's artifact names the path rules refuse never lose the paid can
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: scriptedProvider(),
     providerName: "scripted",
     generators: [withNames],

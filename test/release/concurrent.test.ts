@@ -10,7 +10,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { DEFAULT_CAPS } from "../../src/settings.ts";
 import { SpendLedger, SpendLimitError } from "../../src/spend.ts";
 import type { CallRecord } from "../../src/types.ts";
@@ -66,8 +66,8 @@ function gatedCaller(
   };
   const budget = new Budget(capUsd, ledger);
   // A flat estimate: without token prices each call reserves exactly it (#915).
-  const { imagePricing: _, ...still } = defaultRoutes["still"]!;
-  const routes = { ...defaultRoutes, still: { ...still, estimatedCostUsd } };
+  const { imagePricing: _, ...still } = oldRoutes["still"]!;
+  const routes = { ...oldRoutes, still: { ...still, estimatedCostUsd } };
   return { budget, provider, caller: new Caller({ provider, providerName: "t", budget, routes }) };
 }
 

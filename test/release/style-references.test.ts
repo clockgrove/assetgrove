@@ -15,7 +15,7 @@ import { imageGenerators } from "../../src/generators/image.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
 import { loadReference } from "../../src/request.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { chooseStyleReferences } from "../../src/style-references.ts";
 import type { AssetSpec, StyleBible, StyleReference } from "../../src/types.ts";
 import { fixtureLibrary, sha256 } from "../fixtures/library.ts";
@@ -29,8 +29,8 @@ import {
 
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const still = (count: number) => ({
-  ...defaultRoutes,
-  still: { ...defaultRoutes.still, styleReferences: count },
+  ...oldRoutes,
+  still: { ...oldRoutes.still, styleReferences: count },
 });
 const spec: AssetSpec = { kind: "still", assetId: "den", animationFamily: "idle" };
 
@@ -76,7 +76,7 @@ test("choose: a look other than the spec's is excluded, the route's count caps t
     { source: "anchor", ref: b, rights: "own", kind: "still" },
     { source: "anchor", ref: c, rights: "own", look: "other" },
   ]);
-  const choose = (routes: typeof defaultRoutes, own: string[] = [], look?: string) =>
+  const choose = (routes: typeof oldRoutes, own: string[] = [], look?: string) =>
     chooseStyleReferences({
       bible,
       bibleDir: w.bibleDir,
@@ -258,7 +258,7 @@ test("stage: the still call's provenance records the style references it sent", 
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: w.profile,
-    routes: defaultRoutes,
+    routes: oldRoutes,
     provider: scriptedProvider(),
     providerName: "scripted",
     generators: imageGenerators,

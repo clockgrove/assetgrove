@@ -24,6 +24,7 @@ import {
   roleOf,
   type Route,
 } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const imageRoutes: Array<[string, Route]> = [
@@ -74,11 +75,11 @@ test("gpt-image-2 forecasts cover what high quality was billed, and an unstated 
   // The plan estimate is the worst case: the plan prompt allowance and 16 references, at high.
   const worst = { promptBytes: 8192, references: 16, quality: "high" };
   assert.equal(
-    defaultRoutes.still.estimatedCostUsd,
+    oldRoutes.still.estimatedCostUsd,
     imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...worst, size: "1024x1024" }),
   );
   assert.equal(
-    defaultRoutes.sheet.estimatedCostUsd,
+    oldRoutes.sheet.estimatedCostUsd,
     imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...worst, size: "1536x1024" }),
   );
 });
@@ -86,8 +87,8 @@ test("gpt-image-2 forecasts cover what high quality was billed, and an unstated 
 test("an image call whose provider reports other settings fails output-settings on the candidate, and provenance keeps both", async () => {
   const world = await syntheticWorld();
   const routes = {
-    ...defaultRoutes,
-    still: { ...defaultRoutes.still, size: "96x96" },
+    ...oldRoutes,
+    still: { ...oldRoutes.still, size: "96x96" },
   };
   const run = (reported: { quality: string }) =>
     stage({
@@ -144,7 +145,7 @@ test("outside a candidate check, an image whose pixels differ from what was aske
     provider,
     providerName: "scripted",
     budget: new Budget(10),
-    routes: defaultRoutes,
+    routes: oldRoutes,
   });
   const refused = await caller.image("still", "a fern", []).then(
     () => undefined,
@@ -182,7 +183,7 @@ test("a gpt-image-2 route built from settings still asks high quality, its other
   assert.deepEqual(requestedOutput(replaced), { ...asked, quality: "medium" });
   assert.equal(replaced.providerOptions?.["openai"]?.["user"], "me");
   // Forecast from token prices at the route's own worst case, never below it.
-  assert.equal(changedPair.estimatedCostUsd, defaultRoutes.still.estimatedCostUsd);
+  assert.equal(changedPair.estimatedCostUsd, oldRoutes.still.estimatedCostUsd);
 });
 
 test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async () => {
@@ -198,7 +199,7 @@ test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async 
     }),
     providerName: "scripted",
     budget: new Budget(10),
-    routes: { ...defaultRoutes, edit: { ...edit, provider: "scripted" } },
+    routes: { ...oldRoutes, edit: { ...edit, provider: "scripted" } },
   });
   for (const [w, h] of [
     [48, 32],

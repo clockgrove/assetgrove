@@ -1,5 +1,5 @@
 import "./fixtures/env.ts";
-import { approve, approveProfile, ledgerPath, writeSettings } from "./fixtures/env.ts";
+import { approve, approveProfile, ledgerPath } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs, { existsSync } from "node:fs";
@@ -120,14 +120,6 @@ async function journal(runDir: string): Promise<string[]> {
 
 /** The synthetic world's shelter strip request, as stage flags. */
 async function stageRequest() {
-  // The mechanisms here are sized to the gateway routes that were the defaults before #991.
-  writeSettings({
-    routes: {
-      still: { provider: "scripted", model: "openai/gpt-image-2" },
-      sheet: { provider: "scripted", model: "openai/gpt-image-2", size: "1536x1024" },
-      edit: { provider: "scripted", model: "bfl/flux-kontext-pro" },
-    },
-  });
   const world = await syntheticWorld();
   temporary.push(world.dir);
   const spec = join(world.dir, "spec.json");

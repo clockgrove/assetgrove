@@ -17,7 +17,8 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadReference } from "../../src/request.ts";
-import { defaultRoutes, resolveRoute } from "../../src/routes.ts";
+import { resolveRoute } from "../../src/routes.ts";
+import { oldRoutes } from "../fixtures/former-routes.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { STYLE_REFERENCE_CLOSE, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import type { Routes } from "../../src/routes.ts";
@@ -95,14 +96,14 @@ async function requests(
 }
 
 const gptImage2Edit: Routes = {
-  ...defaultRoutes,
-  edit: { ...defaultRoutes.edit, model: "openai/gpt-image-2", supportsSeed: false },
+  ...oldRoutes,
+  edit: { ...oldRoutes.edit, model: "openai/gpt-image-2", supportsSeed: false },
 };
 
 test("flat routes: the gpt-image-2 still, sheet and edit requests and the default edit are pinned", async () => {
   const got = {
     "openai/gpt-image-2": (await requests(gptImage2Edit)).sent.map(pinned),
-    default: (await requests(defaultRoutes)).sent.map(pinned),
+    default: (await requests(oldRoutes)).sent.map(pinned),
   };
   assert.deepEqual(got, JSON.parse(readFileSync(PINNED, "utf8")));
 });
@@ -116,7 +117,7 @@ const settings = {
   ),
 };
 const nb3: Routes = {
-  ...defaultRoutes,
+  ...oldRoutes,
   ...Object.fromEntries(
     ops.map((op) => [
       op,
@@ -172,7 +173,7 @@ const scripted = () =>
 test("each image call's provenance records its layout", async () => {
   const layout = { style: "look", labels: ["subject"], subject: "a den" };
   const layouts = [];
-  for (const routes of [nb3, defaultRoutes]) {
+  for (const routes of [nb3, oldRoutes]) {
     const call = new Caller({
       provider: scripted(),
       providerName: "gw",
@@ -221,7 +222,7 @@ test("a file's provenance prompt is the text the call sent on the labelled layou
   const provider = scripted();
   const layout = { style: "look", labels: ["subject"], subject: "a den" };
   const prompts = [];
-  for (const routes of [nb3, defaultRoutes]) {
+  for (const routes of [nb3, oldRoutes]) {
     const call = new Caller({ provider, providerName: "gw", budget: new Budget(50), routes });
     prompts.push((await call.imageSent("still", "flat den", [ref], 1, { layout })).prompt);
   }

@@ -160,7 +160,7 @@ test("0.6 is borderline: exit 8 kind policy before any other call, even under he
 });
 
 test("a written confirmation record clears a borderline request", async () => {
-  writeSettings({ caps: { runUsd: 20, dailyUsd: 100 } });
+  writeSettings({});
   const { script, events } = await recorder(0.5);
   const { args } = await stageArgs(script);
   const asked = await cli(args);
@@ -179,7 +179,7 @@ test("a written confirmation record clears a borderline request", async () => {
 });
 
 test("0.8 and 0.9 refuse with exit 9, 0.3 runs", async () => {
-  writeSettings({ caps: { runUsd: 20, dailyUsd: 100 } });
+  writeSettings({});
   for (const [probability, code] of [
     [0.8, 9],
     [0.9, 9],

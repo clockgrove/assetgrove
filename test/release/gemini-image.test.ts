@@ -25,8 +25,8 @@ const PNG = { mediaType: "image/png", bytes: new Uint8Array([137, 80, 78, 71]) }
 
 const resolve = (model: string, extra: Record<string, unknown> = {}) =>
   resolveRoute(
-    { routes: {}, roles: { image: { provider: "gw", model, ...extra } } } as never,
-    "still",
+    { routes: {}, roles: { edit: { provider: "gw", model, ...extra } } } as never,
+    "edit",
     providers,
   );
 const refused = (e: unknown) => e instanceof RouteUnavailableError;

@@ -115,7 +115,7 @@ test("every settable field of a core route is accepted in a settings route and k
     supportsSeed: false,
   });
   assert.equal(edit.supportsSeed, false, "the override's supportsSeed is kept");
-  assert.equal(resolve("edit").supportsSeed, true, "no setting keeps the default");
+  assert.equal(resolve("edit").supportsSeed, false, "no setting keeps the default");
   assert.deepEqual(ROUTE_FIELDS, [
     "size",
     "supportsSeed",

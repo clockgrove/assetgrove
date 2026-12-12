@@ -1,5 +1,5 @@
 import "./fixtures/env.ts";
-import { approve, writeSettings } from "./fixtures/env.ts";
+import { approve } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -204,7 +204,6 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       `export default { image() { throw new Error("no"); }, vision() { throw new Error("no"); } };`,
     );
     approve(script);
-    writeSettings({ caps: { runUsd: 20, dailyUsd: 100 } });
     const dry = await run([
       "stage",
       "--spec",

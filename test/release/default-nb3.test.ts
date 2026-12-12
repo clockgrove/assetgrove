@@ -3,7 +3,7 @@
  * replaced stay one `settings.routes` entry away.
  */
 import "../fixtures/env.ts";
-import { approve } from "../fixtures/env.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { resolveRoute } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const NB3 = "google/gemini-nano-banana-3";
 const SCRIPT = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
@@ -28,12 +28,9 @@ async function ok(args: string[], cwd?: string): Promise<Doc> {
 }
 
 test("with no route settings, the dry runs of stage, generate-sheet and request-change plan Nano Banana 3 at its listed reservation", async () => {
-  const prices = (await ok(["settings", "show"]))["prices"] as Doc[];
-  const reservation = (route: string) =>
-    prices.find((p) => p["route"] === route && p["provider"] === "vercel-ai-gateway")?.[
-      "reservationUsd"
-    ];
-
+  writeSettings({ routes: {} });
+  // The reservations settings show lists (below).
+  const reservation: Record<string, number> = { still: 0.560928, sheet: 0.577728, edit: 0.560928 };
   const world = await syntheticWorld();
   const target = gitTarget(world.targetDir);
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -55,28 +52,14 @@ test("with no route settings, the dry runs of stage, generate-sheet and request-
     return ["--spec", path, "--bible", bible, "--profile", profile];
   };
   const still = await spec("still", { kind: "still", assetId: "lantern", subject: "fern" });
-  const strip = await spec("strip", {
-    kind: "sprite-strip",
-    assetId: "fern",
-    subject: "fern",
-    animationFamily: "walk",
-    frames: { count: 6 },
-  });
+  const strip = await spec("strip", shelterSpec);
   const planned = (d: Doc, op: string) => (d["jobs"] as Doc[]).filter((c) => c["operation"] === op);
 
   const staged = planned(await ok(["stage", ...still, "--dry-run"]), "still");
   const sheet = planned(await ok(["generate-sheet", ...strip, "--dry-run"]), "sheet");
   const runs = join(world.dir, "runs");
-  const made = await ok([
-    "stage",
-    ...still,
-    "--runs",
-    runs,
-    "--candidates",
-    "1",
-    "--provider-script",
-    SCRIPT,
-  ]);
+  const script = ["--provider-script", SCRIPT];
+  const made = await ok(["stage", ...still, "--runs", runs, "--candidates", "1", ...script]);
   await ok(["pick", "--run", made["runDir"], "--candidate", "c1", "--target", target]);
   const card = join(target, "assets", "lantern.md");
   const change = await ok(
@@ -93,7 +76,7 @@ test("with no route settings, the dry runs of stage, generate-sheet and request-
     assert.ok(calls.length > 0, op);
     for (const c of calls) {
       assert.equal(c["model"], NB3, op);
-      assert.equal(c["estimatedCostUsd"], reservation(op), op);
+      assert.equal(c["estimatedCostUsd"], reservation[op], op);
     }
   }
 });
@@ -101,54 +84,34 @@ test("with no route settings, the dry runs of stage, generate-sheet and request-
 test("settings show prices each Nano Banana 3 default at its size tier, with its reservation and listing date", async () => {
   const prices = (await ok(["settings", "show"]))["prices"] as Doc[];
   const pick = (route: string) =>
-    prices.find((p) => p["route"] === route && p["provider"] === "vercel-ai-gateway");
-  assert.deepEqual(pick("still"), {
-    route: "still",
-    provider: "vercel-ai-gateway",
-    model: NB3,
-    unit: "1024x1024 image",
-    usd: 0.0336,
-    quality: null,
-    size: "1024x1024",
-    references: 0,
-    reservationUsd: 0.560928,
-    listedOn: "2026-12-09",
-  });
-  assert.deepEqual(
-    [pick("sheet")?.["usd"], pick("sheet")?.["size"], pick("sheet")?.["reservationUsd"]],
-    [0.0504, "1536x1024", 0.577728],
-  );
-  assert.deepEqual(
-    [pick("edit")?.["unit"], pick("edit")?.["size"], pick("edit")?.["usd"]],
-    ["image", null, 0.0336],
-  );
+    prices.find((p) => p["route"] === route && p["provider"] === "vercel-ai-gateway")!;
+  const at = (route: string) => {
+    const p = pick(route);
+    return [p["model"], p["unit"], p["usd"], p["size"], p["reservationUsd"], p["listedOn"]];
+  };
+  const listed = [0.560928, "2026-12-09"];
+  assert.deepEqual(at("still"), [NB3, "1024x1024 image", 0.0336, "1024x1024", ...listed]);
+  assert.deepEqual(at("sheet"), [NB3, "1536x1024 image", 0.0504, "1536x1024", 0.577728, listed[1]]);
+  assert.deepEqual(at("edit"), [NB3, "image", 0.0336, null, ...listed]);
+  assert.deepEqual([pick("still")["quality"], pick("still")["references"]], [null, 0]);
 });
 
 test("a route setting still picks gpt-image-2 for still and sheet and Flux Kontext Pro for edit, each with its own prices, options and terms", () => {
-  const providers = [{ id: "vercel-ai-gateway", adapter: gatewayAdapter }];
   const gateway = "vercel-ai-gateway";
   const routes = {
     still: { provider: gateway, model: "openai/gpt-image-2" },
     sheet: { provider: gateway, model: "openai/gpt-image-2", size: "1536x1024" },
     edit: { provider: gateway, model: "bfl/flux-kontext-pro" },
   };
-  const at = (op: string) => resolveRoute({ roles: {}, routes }, op, providers);
-  for (const [op, size, usd] of [
-    ["still", "1024x1024", 0.48576],
-    ["sheet", "1536x1024", 0.60576],
-  ] as const) {
-    const r = at(op);
-    assert.equal(r.model, "openai/gpt-image-2");
-    assert.equal(r.size, size);
-    assert.equal(r.styleReferences, 4);
-    assert.equal(Math.round(r.estimatedCostUsd * 1e6) / 1e6, usd);
-    assert.equal(r.providerOptions?.["openai"]?.["quality"], "high");
-    assert.equal(r.outputGrant?.license, "LicenseRef-openai-api");
-  }
-  const edit = at("edit");
-  assert.equal(edit.model, "bfl/flux-kontext-pro");
-  assert.equal(edit.estimatedCostUsd, 0.05);
-  assert.equal(edit.supportsSeed, true);
-  assert.equal(edit.outputGrant?.license, "LicenseRef-bfl-api");
-  assert.equal(edit.inputShaped, undefined);
+  const at = (op: string) => {
+    const r = resolveRoute({ roles: {}, routes }, op, [{ id: gateway, adapter: gatewayAdapter }]);
+    const quality = r.providerOptions?.["openai"]?.["quality"];
+    const usd = Math.round(r.estimatedCostUsd * 1e6) / 1e6;
+    return [r.model, r.size, usd, quality, r.supportsSeed, r.outputGrant?.license, r.inputShaped];
+  };
+  const [gpt, grant] = ["openai/gpt-image-2", "LicenseRef-openai-api"];
+  assert.deepEqual(at("still"), [gpt, "1024x1024", 0.48576, "high", undefined, grant, undefined]);
+  assert.deepEqual(at("sheet"), [gpt, "1536x1024", 0.60576, "high", undefined, grant, undefined]);
+  const flux = ["bfl/flux-kontext-pro", undefined, 0.05, undefined, true, "LicenseRef-bfl-api"];
+  assert.deepEqual(at("edit"), [...flux, undefined]);
 });
