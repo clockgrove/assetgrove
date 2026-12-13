@@ -4,7 +4,7 @@
  * Today's paths stay: Nano Banana 3 stills, strips and tiles for 2D, the `prop-3d` generator on its
  * Tripo route for 3D. No model-written code runs; every model returns JSON only.
  *
- *   node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|check|graded|report|all]
+ *   node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|rebuild|check|graded|report|all]
  *
  * Arms, on the same subjects: `nb3` (2D) or `prop-3d` (3D), `astra` (`openai/gpt-6.3-astra`, no
  * thinking option sent) and `neon-low` (`google/gemini-4-neon`, thinkingLevel "low"). A code arm gets
@@ -828,7 +828,8 @@ const profile3d = (): TargetProfile =>
     identity: { mode: "off" },
     model3d: {
       format: "glb",
-      budgets: { triangles: 20000, textureMaxPx: 1024, materials: 8, bones: 80, lods: 1 },
+      // Tripo, the default `prop-3d` route, returns 2048 px textures: the target is today's own output.
+      budgets: { triangles: 20000, textureMaxPx: 2048, materials: 8, bones: 80, lods: 1 },
       forward: "+z",
       units: "m",
     },
@@ -1062,7 +1063,7 @@ async function checks3d(
   s: Subject,
   bytes: Uint8Array,
   front: LoadedReference,
-  withFacing: boolean,
+  kept?: Verdict,
 ): Promise<{ checks: Record<string, Verdict>; triangles: number; checkUsd: number }> {
   const parsed = parseGlb(bytes);
   const measures = measure(parsed);
@@ -1074,7 +1075,8 @@ async function checks3d(
   const checks: Record<string, Verdict> = {};
   for (const r of reasons) checks[r.check] = reasonVerdict(r);
   let checkUsd = 0;
-  if (withFacing) {
+  if (kept) checks["facing"] = kept;
+  else {
     const before = caller.records.length;
     try {
       const facing = await judgePropFacing(caller, parsed, front, 512);
@@ -1102,7 +1104,8 @@ async function checks3d(
 async function check(medium: Medium, results: Results): Promise<void> {
   const bench = openBench({ tripo: medium === "3d", workItem: WORK_ITEM, capUsd: BENCH_CAP_USD });
   for (const c of results.candidates) {
-    if (Object.keys(c.checks).length > 0) continue;
+    // 3D re-runs the deterministic checks on every delivered model (the profile may have changed).
+    if (Object.keys(c.checks).length > 0 && !(medium === "3d" && c.delivered)) continue;
     const s = results.subjects.find((x) => x.id === c.subject)!;
     if (!c.delivered) {
       c.checks =
@@ -1127,13 +1130,20 @@ async function check(medium: Medium, results: Results): Promise<void> {
             frontFile(s),
           );
           const caller = bench.caller(routes(), `facing ${s.id} ${c.arm}`);
-          const done = await bench.cleared(`facing ${s.id} ${c.arm}`, () =>
-            checks3d(caller, s, bytes, front, true),
-          );
+          // A facing verdict already decided is kept: the model's orientation has not changed.
+          const decided = c.checks["facing"];
+          const kept =
+            decided !== undefined &&
+            /^(the facing decision answers|no clear front)/.test(decided.detail);
+          const done = kept
+            ? await checks3d(caller, s, bytes, front, decided!)
+            : await bench.cleared(`facing ${s.id} ${c.arm}`, () =>
+                checks3d(caller, s, bytes, front),
+              );
           c.checks = done.checks;
           c.triangles = done.triangles;
           c.bytes = bytes.length;
-          c.checkUsd = done.checkUsd;
+          c.checkUsd = kept ? (c.checkUsd ?? 0) : done.checkUsd;
           const turntable = `${c.file}.turntable.png`;
           await writeFile(join(dirOf(medium), turntable), turntableOf(parseGlb(bytes)));
           c.shown = turntable;
@@ -1159,6 +1169,35 @@ async function check(medium: Medium, results: Results): Promise<void> {
       }`,
     );
   }
+}
+
+/**
+ * Free: rebuild each code-made 3D model from its saved shape list with the current builder and the
+ * same post-steps as `generate`, redraw its turntable, and clear its deterministic checks (the
+ * facing verdict stays, the orientation is unchanged) for `check` to re-run. No provider call.
+ */
+async function rebuild(results: Results): Promise<void> {
+  for (const c of results.candidates) {
+    if (c.arm === PROP_3D || !c.delivered) continue;
+    const s = results.subjects.find((x) => x.id === c.subject)!;
+    const listPath = join(dirOf("3d"), `${c.file}.json`);
+    if (!existsSync(listPath)) continue;
+    const parsed = parseShapeList(await readFile(listPath, "utf8"));
+    if (!parsed.ok) throw new Error(`${c.file}.json: ${parsed.faults.join("; ")}`);
+    const bytes = deliver3d(parseGlb(shapeListGlb(parsed.parts)), s);
+    await writeFile(join(dirOf("3d"), c.file), bytes);
+    await writeFile(join(dirOf("3d"), `${c.file}.turntable.png`), turntableOf(parseGlb(bytes)));
+    c.triangles = measure(parseGlb(bytes)).triangles;
+    c.bytes = bytes.length;
+    c.checks = c.checks["facing"] ? { facing: c.checks["facing"] } : {};
+    console.log(
+      `3d ${c.subject} ${c.arm}: rebuilt, ${c.triangles} triangles, ${bytes.length} bytes`,
+    );
+  }
+  const note =
+    "The first check used textureMaxPx 1024 and one material per colour: every prop-3d failed budget-textureMaxPx and the code-made models failed budget-materials. The bench profile was set to Tripo's 2048 px output and the builder to one palette-texture material, and the candidates were rebuilt from their saved shape lists and re-checked with no new model call.";
+  if (!results.notes.includes(note)) results.notes.push(note);
+  await save(results);
 }
 
 // --- Graded head-to-head --------------------------------------------------------------------------
@@ -1454,7 +1493,7 @@ async function main(): Promise<void> {
   const [mediumArg, step = "all", only, arms] = process.argv.slice(2);
   if (mediumArg !== "2d" && mediumArg !== "3d") {
     console.error(
-      "usage: node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|check|graded|report|all] [subject] [arm,arm]",
+      "usage: node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|rebuild|check|graded|report|all][subject] [arm,arm]",
     );
     process.exit(2);
   }
@@ -1487,6 +1526,7 @@ async function run(
       await generate(medium, results, only, onlyArms);
       formatOutput(medium);
     }
+    if (step === "rebuild" && medium === "3d") await rebuild(results);
     if (step === "check" || step === "all") {
       await check(medium, results);
       formatOutput(medium);

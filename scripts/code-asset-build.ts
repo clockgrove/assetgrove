@@ -442,12 +442,10 @@ function place(tris: number[], position: Vec3, rotation: Vec3 = [0, 0, 0]): numb
   return out;
 }
 
-const colourOf = (hex: string): [number, number, number] => {
-  const [r, g, b] = parseHex(hex);
-  return [r / 255, g / 255, b / 255];
-};
-
-/** A binary glTF of the parts: flat-shaded, one material per distinct colour. */
+/**
+ * A binary glTF of the parts: flat-shaded, one material. The colours are baked into a palette
+ * texture (one texel per distinct colour); each vertex's UV sits at its colour's texel centre.
+ */
 export function shapeListGlb(parts: ShapePart[]): Uint8Array {
   const byColour = new Map<string, number[]>();
   for (const part of parts) {
@@ -459,29 +457,37 @@ export function shapeListGlb(parts: ShapePart[]): Uint8Array {
   const bufferViews: NonNullable<GltfDocument["bufferViews"]> = [];
   const accessors: NonNullable<GltfDocument["accessors"]> = [];
   let length = 0;
-  const add = (values: number[], bounds?: { min: number[]; max: number[] }): number => {
-    const bytes = new Uint8Array(Float32Array.from(values).buffer);
-    bufferViews.push({
-      buffer: 0,
-      byteOffset: length,
-      byteLength: bytes.byteLength,
-    });
+  const addBytes = (bytes: Uint8Array): number => {
+    const pad = (4 - (length % 4)) % 4;
+    if (pad > 0) {
+      chunks.push(new Uint8Array(pad));
+      length += pad;
+    }
+    bufferViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.byteLength });
     chunks.push(bytes);
     length += bytes.byteLength;
+    return bufferViews.length - 1;
+  };
+  const add = (
+    values: number[],
+    type: "VEC2" | "VEC3",
+    bounds?: { min: number[]; max: number[] },
+  ): number => {
     accessors.push({
-      bufferView: bufferViews.length - 1,
+      bufferView: addBytes(new Uint8Array(Float32Array.from(values).buffer)),
       componentType: 5126,
-      count: values.length / 3,
-      type: "VEC3",
+      count: values.length / (type === "VEC2" ? 2 : 3),
+      type,
       ...bounds,
     });
     return accessors.length - 1;
   };
-  const primitives: NonNullable<GltfDocument["meshes"]>[number]["primitives"] = [];
-  const materials: NonNullable<GltfDocument["materials"]> = [];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const palette = [...byColour.keys()];
   for (const [hex, tris] of byColour) {
-    const positions: number[] = [];
-    const normals: number[] = [];
+    const u = (palette.indexOf(hex) + 0.5) / palette.length;
     for (let t = 0; t < tris.length; t += 9) {
       const v = tris.slice(t, t + 9);
       const [ux, uy, uz] = [0, 1, 2].map((i) => (v[3 + i] as number) - (v[i] as number)) as Vec3;
@@ -490,28 +496,31 @@ export function shapeListGlb(parts: ShapePart[]): Uint8Array {
       const len = Math.hypot(...n);
       if (len < 1e-9) continue;
       positions.push(...v);
-      for (let k = 0; k < 3; k++) normals.push(...n.map((c) => c / len));
+      for (let k = 0; k < 3; k++) {
+        normals.push(...n.map((c) => c / len));
+        uvs.push(u, 0.5);
+      }
     }
-    if (positions.length === 0) continue;
-    const column = (i: number) => positions.filter((_, k) => k % 3 === i);
-    const bounds = {
-      min: [0, 1, 2].map((i) => Math.min(...column(i))),
-      max: [0, 1, 2].map((i) => Math.max(...column(i))),
-    };
+  }
+  const swatches = createRaster(palette.length, 1);
+  palette.forEach((hex, i) => setPixel(swatches, i, 0, [...parseHex(hex), 255]));
+  const column = (i: number) => positions.filter((_, k) => k % 3 === i);
+  const bounds = {
+    min: [0, 1, 2].map((i) => Math.min(...column(i))),
+    max: [0, 1, 2].map((i) => Math.max(...column(i))),
+  };
+  const primitives: NonNullable<GltfDocument["meshes"]>[number]["primitives"] = [];
+  if (positions.length > 0)
     primitives.push({
-      attributes: { POSITION: add(positions, bounds), NORMAL: add(normals) },
-      material: materials.length,
+      attributes: {
+        POSITION: add(positions, "VEC3", bounds),
+        NORMAL: add(normals, "VEC3"),
+        TEXCOORD_0: add(uvs, "VEC2"),
+      },
+      material: 0,
       mode: 4,
     });
-    materials.push({
-      name: hex,
-      pbrMetallicRoughness: {
-        baseColorFactor: [...colourOf(hex), 1],
-        metallicFactor: 0,
-        roughnessFactor: 0.8,
-      },
-    } as (typeof materials)[number]);
-  }
+  const image = addBytes(encodePng(swatches));
   const bin = new Uint8Array(length);
   let at = 0;
   for (const chunk of chunks) {
@@ -524,7 +533,19 @@ export function shapeListGlb(parts: ShapePart[]): Uint8Array {
     scenes: [{ nodes: [0] }],
     nodes: [{ name: "asset", mesh: 0 }],
     meshes: [{ name: "asset", primitives }],
-    materials,
+    materials: [
+      {
+        name: "palette",
+        pbrMetallicRoughness: {
+          baseColorTexture: { index: 0 },
+          metallicFactor: 0,
+          roughnessFactor: 0.8,
+        },
+      } as NonNullable<GltfDocument["materials"]>[number],
+    ],
+    textures: [{ source: 0, sampler: 0 }],
+    images: [{ bufferView: image, mimeType: "image/png" }],
+    samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }],
     accessors,
     bufferViews,
     buffers: [{ byteLength: length }],

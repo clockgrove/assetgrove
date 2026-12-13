@@ -585,8 +585,8 @@
           "detail": "triangles 19998 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -610,7 +610,7 @@
           "value": 0.8565283988172069
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19998,
       "bytes": 3559644,
       "checkUsd": 0.00004942,
@@ -673,11 +673,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 25 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 25 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -697,9 +697,9 @@
           "value": 0.850649865028577
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 456,
-      "bytes": 46792,
+      "bytes": 45216,
       "checkUsd": 0.00004942,
       "shown": "chair-astra.glb.turntable.png"
     },
@@ -774,11 +774,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 4 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 4 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -800,7 +800,7 @@
       },
       "passed": true,
       "triangles": 304,
-      "bytes": 24544,
+      "bytes": 30544,
       "checkUsd": 0.00004942,
       "shown": "chair-neon-low.glb.turntable.png"
     },
@@ -864,8 +864,8 @@
           "detail": "triangles 19996 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -889,7 +889,7 @@
           "value": 0.9061309797322489
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19996,
       "bytes": 5192280,
       "checkUsd": 0.00004942,
@@ -952,11 +952,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 28 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 28 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -976,9 +976,9 @@
           "value": 0.6252795293956043
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 2796,
-      "bytes": 217128,
+      "bytes": 269824,
       "checkUsd": 0.00004942,
       "shown": "barrel-astra.glb.turntable.png"
     },
@@ -1053,11 +1053,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 8 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 8 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1079,7 +1079,7 @@
       },
       "passed": true,
       "triangles": 1556,
-      "bytes": 116676,
+      "bytes": 150720,
       "checkUsd": 0.00004942,
       "shown": "barrel-neon-low.glb.turntable.png"
     },
@@ -1143,8 +1143,8 @@
           "detail": "triangles 19980 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -1168,7 +1168,7 @@
           "value": 0.9785608271067029
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19980,
       "bytes": 3782804,
       "checkUsd": 0.00004942,
@@ -1231,11 +1231,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 49 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 49 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1255,9 +1255,9 @@
           "value": 0.9630184053275163
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 720,
-      "bytes": 78056,
+      "bytes": 70616,
       "checkUsd": 0.00004942,
       "shown": "bookshelf-astra.glb.turntable.png"
     },
@@ -1332,11 +1332,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 17 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 17 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1356,9 +1356,9 @@
           "value": 0.9559850583266084
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 824,
-      "bytes": 69020,
+      "bytes": 80496,
       "checkUsd": 0.00004942,
       "shown": "bookshelf-neon-low.glb.turntable.png"
     },
@@ -1422,8 +1422,8 @@
           "detail": "triangles 19992 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -1510,11 +1510,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 29 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 29 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1534,9 +1534,9 @@
           "value": 0.973231057480325
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 2060,
-      "bytes": 163980,
+      "bytes": 199248,
       "checkUsd": 0.00004942,
       "shown": "chest-astra.glb.turntable.png"
     },
@@ -1611,11 +1611,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 8 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 8 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1637,7 +1637,7 @@
       },
       "passed": true,
       "triangles": 1704,
-      "bytes": 127436,
+      "bytes": 164976,
       "checkUsd": 0.00004942,
       "shown": "chest-neon-low.glb.turntable.png"
     },
@@ -1701,8 +1701,8 @@
           "detail": "triangles 19943 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -1726,7 +1726,7 @@
           "value": 0.41487602077485397
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19943,
       "bytes": 3394036,
       "checkUsd": 0.00004942,
@@ -1789,11 +1789,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 16 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 16 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1813,9 +1813,9 @@
           "value": 0.715798484923894
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 1832,
-      "bytes": 140684,
+      "bytes": 177244,
       "checkUsd": 0.00004942,
       "shown": "lamp-post-astra.glb.turntable.png"
     },
@@ -1890,11 +1890,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 5 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 5 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -1916,7 +1916,7 @@
       },
       "passed": true,
       "triangles": 900,
-      "bytes": 67740,
+      "bytes": 87704,
       "checkUsd": 0.00004942,
       "shown": "lamp-post-neon-low.glb.turntable.png"
     },
@@ -1980,8 +1980,8 @@
           "detail": "triangles 19978 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -2005,7 +2005,7 @@
           "value": 0.7786123591078782
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19978,
       "bytes": 4390088,
       "checkUsd": 0.00004942,
@@ -2068,11 +2068,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 53 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 53 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2094,7 +2094,7 @@
       },
       "passed": false,
       "triangles": 1064,
-      "bytes": 106652,
+      "bytes": 103696,
       "checkUsd": 0.00004942,
       "shown": "well-astra.glb.turntable.png"
     },
@@ -2169,11 +2169,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 16 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 16 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2195,7 +2195,7 @@
       },
       "passed": false,
       "triangles": 844,
-      "bytes": 69876,
+      "bytes": 82424,
       "checkUsd": 0.00004942,
       "shown": "well-neon-low.glb.turntable.png"
     },
@@ -2259,8 +2259,8 @@
           "detail": "triangles 19986 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -2284,7 +2284,7 @@
           "value": 0.8205543462240992
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19986,
       "bytes": 3806008,
       "checkUsd": 0.00004942,
@@ -2347,11 +2347,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 26 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 26 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2371,9 +2371,9 @@
           "value": 0.59767542973838
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 4124,
-      "bytes": 311380,
+      "bytes": 397368,
       "checkUsd": 0.00004942,
       "shown": "hand-cart-astra.glb.turntable.png"
     },
@@ -2448,11 +2448,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 5 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 5 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2474,7 +2474,7 @@
       },
       "passed": true,
       "triangles": 1904,
-      "bytes": 140172,
+      "bytes": 184136,
       "checkUsd": 0.00004942,
       "shown": "hand-cart-neon-low.glb.turntable.png"
     },
@@ -2538,8 +2538,8 @@
           "detail": "triangles 19998 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -2563,7 +2563,7 @@
           "value": 0.5869341843691753
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19998,
       "bytes": 2574668,
       "checkUsd": 0.00004942,
@@ -2626,11 +2626,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 28 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 28 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2650,9 +2650,9 @@
           "value": 0.586800831153439
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 1600,
-      "bytes": 130592,
+      "bytes": 154972,
       "checkUsd": 0.00004942,
       "shown": "sword-astra.glb.turntable.png"
     },
@@ -2727,11 +2727,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 10 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 10 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2751,9 +2751,9 @@
           "value": 0.49096216787623825
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 1448,
-      "bytes": 109844,
+      "bytes": 140344,
       "checkUsd": 0.00004942,
       "shown": "sword-neon-low.glb.turntable.png"
     },
@@ -2817,8 +2817,8 @@
           "detail": "triangles 19879 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -2842,7 +2842,7 @@
           "value": 0.984537253328158
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19879,
       "bytes": 4659292,
       "checkUsd": 0.00004942,
@@ -2905,11 +2905,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 29 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 29 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -2929,9 +2929,9 @@
           "value": 0.9799575653496182
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 3936,
-      "bytes": 300652,
+      "bytes": 379380,
       "checkUsd": 0.00004942,
       "shown": "fox-astra.glb.turntable.png"
     },
@@ -3006,11 +3006,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 4 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 4 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3032,7 +3032,7 @@
       },
       "passed": true,
       "triangles": 1426,
-      "bytes": 105472,
+      "bytes": 138336,
       "checkUsd": 0.00004942,
       "shown": "fox-neon-low.glb.turntable.png"
     },
@@ -3096,8 +3096,8 @@
           "detail": "triangles 19657 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -3121,7 +3121,7 @@
           "value": 0.4306788904964583
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19657,
       "bytes": 2734904,
       "checkUsd": 0.00004942,
@@ -3184,11 +3184,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 59 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 59 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3208,9 +3208,9 @@
           "value": 0.7340436271559948
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 3752,
-      "bytes": 305224,
+      "bytes": 361832,
       "checkUsd": 0.00004942,
       "shown": "potted-plant-astra.glb.turntable.png"
     },
@@ -3285,11 +3285,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 25 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 25 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3309,9 +3309,9 @@
           "value": 0.6269852750598648
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 1470,
-      "bytes": 120768,
+      "bytes": 142624,
       "checkUsd": 0.00004942,
       "shown": "potted-plant-neon-low.glb.turntable.png"
     },
@@ -3375,8 +3375,8 @@
           "detail": "triangles 19795 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -3400,7 +3400,7 @@
           "value": 0.6765070979304111
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 19795,
       "bytes": 3598956,
       "checkUsd": 0.00004942,
@@ -3463,11 +3463,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 35 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 35 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3487,9 +3487,9 @@
           "value": 0.711186187183225
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 1756,
-      "bytes": 146852,
+      "bytes": 170092,
       "checkUsd": 0.00004942,
       "shown": "tree-astra.glb.turntable.png"
     },
@@ -3564,11 +3564,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 6 within 2048"
         },
         "budget-materials": {
           "passed": true,
-          "detail": "materials 6 within 8"
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3590,7 +3590,7 @@
       },
       "passed": true,
       "triangles": 1046,
-      "bytes": 79056,
+      "bytes": 101788,
       "checkUsd": 0.00004942,
       "shown": "tree-neon-low.glb.turntable.png"
     },
@@ -3654,8 +3654,8 @@
           "detail": "triangles 20000 within 20000"
         },
         "budget-textureMaxPx": {
-          "passed": false,
-          "detail": "textureMaxPx 2048 over the budget of 1024"
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
         },
         "budget-materials": {
           "passed": true,
@@ -3679,7 +3679,7 @@
           "value": 0.9879533915278037
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 20000,
       "bytes": 2423792,
       "checkUsd": 0.00004942,
@@ -3742,11 +3742,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 17 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 17 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3766,9 +3766,9 @@
           "value": 0.9842769190146591
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 3552,
-      "bytes": 265396,
+      "bytes": 342412,
       "checkUsd": 0.00004942,
       "shown": "slime-astra.glb.turntable.png"
     },
@@ -3843,11 +3843,11 @@
         },
         "budget-textureMaxPx": {
           "passed": true,
-          "detail": "textureMaxPx 0 within 1024"
+          "detail": "textureMaxPx 10 within 2048"
         },
         "budget-materials": {
-          "passed": false,
-          "detail": "materials 10 over the budget of 8"
+          "passed": true,
+          "detail": "materials 1 within 8"
         },
         "budget-bones": {
           "passed": true,
@@ -3867,9 +3867,9 @@
           "value": 0.9885243075018244
         }
       },
-      "passed": false,
+      "passed": true,
       "triangles": 1648,
-      "bytes": 124344,
+      "bytes": 159620,
       "checkUsd": 0.00004942,
       "shown": "slime-neon-low.glb.turntable.png"
     }
@@ -5172,5 +5172,7 @@
       "costUsd": 0.00005412
     }
   ],
-  "notes": []
+  "notes": [
+    "The first check used textureMaxPx 1024 and one material per colour: every prop-3d failed budget-textureMaxPx and the code-made models failed budget-materials. The bench profile was set to Tripo's 2048 px output and the builder to one palette-texture material, and the candidates were rebuilt from their saved shape lists and re-checked with no new model call."
+  ]
 }

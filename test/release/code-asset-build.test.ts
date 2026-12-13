@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodePng } from "../../src/image/raster.ts";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { bufferViewBytes, parseGlb } from "../../src/model3d/glb.ts";
 import { validatorCheck } from "../../src/model3d/qa.ts";
 import {
   parsePixelGrid,
@@ -99,6 +99,9 @@ test("one of each shape builds a .glb that parses and validates", async () => {
   const parsed = parseShapeList(JSON.stringify({ parts }));
   assert.ok(parsed.ok);
   const bytes = shapeListGlb(parsed.parts);
-  assert.equal(parseGlb(bytes).json.materials?.length, 2);
+  const glb = parseGlb(bytes);
+  assert.equal(glb.json.materials?.length, 1, "several colours share one palette material");
+  assert.equal(glb.json.images?.length, 1);
+  assert.equal(decodePng(bufferViewBytes(glb, glb.json.images![0]!.bufferView!)).width, 2);
   assert.equal((await validatorCheck(bytes)).passed, true);
 });
