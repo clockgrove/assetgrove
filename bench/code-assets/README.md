@@ -41,6 +41,7 @@ A candidate passes when every check passes.
 - `<subject>-<arm>.png.answer.txt`: an answer that never parsed, so there is no candidate.
 - `<subject>-<arm>.glb.turntable.png`: the turntable render the judge saw.
 - `inputs/`: inputs made once, 2D key poses and a perspective image, 3D front references.
+- `inputs/<id>-keypose.remeasure.png`: the key pose request sent again (`2d remeasure`) to record its per-call thinking and reasoning tokens; the strips keep the first key pose.
 - `results.json`: every call, check and graded pair. `table.md` is the full report.
 
 ## Spend

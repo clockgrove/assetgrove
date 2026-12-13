@@ -4,7 +4,7 @@
  * Today's paths stay: Nano Banana 3 stills, strips and tiles for 2D, the `prop-3d` generator on its
  * Tripo route for 3D. No model-written code runs; every model returns JSON only.
  *
- *   node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|rebuild|provenance|check|graded|report|all]
+ *   node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|rebuild|provenance|remeasure|check|graded|report|all]
  *
  * Arms, on the same subjects: `nb3` (2D) or `prop-3d` (3D), `astra` (`openai/gpt-6.3-astra`, no
  * thinking option sent) and `neon-low` (`google/gemini-4-neon`, thinkingLevel "low"). A code arm gets
@@ -303,7 +303,7 @@ const detailOf = (caller: Caller, r: CallRecord): CallDetail => ({
   ...(r.seed !== undefined && { seed: r.seed }),
 });
 
-interface BenchCandidate extends Candidate {
+export interface BenchCandidate extends Candidate {
   kind: string;
   /** Whether the arm delivered a file. */
   delivered: boolean;
@@ -325,6 +325,9 @@ interface ExtraCall extends CallNote {
   /** Every call the input took, as a candidate's are recorded. */
   calls?: CallDetail[];
   seed?: number;
+  /** A 2D key pose made before per-call records: the same request and seed sent again with them
+   * recorded, into its own file. The strips keep the first key pose; this one only measures. */
+  remeasured?: { file: string; calls: CallDetail[]; costUsd: number; ms: number };
 }
 
 interface Results {
@@ -751,6 +754,20 @@ function nb3Note(
 async function keyPose(bench: Bench, results: Results, s: Subject): Promise<void> {
   const file = `${s.id}-keypose.png`;
   if (existsSync(join(inputsOf("2d"), file))) return;
+  const { candidate, call, calls } = await keyPoseCall(bench, results, s);
+  await writeFile(join(inputsOf("2d"), file), candidate.output.bytes);
+  results.extraCalls.push({
+    ...call,
+    what: `approved key pose of ${s.subject}, the still generator's frame, the strip generator's keyPose`,
+    file: `inputs/${file}`,
+    calls,
+    seed: KEY_POSE_SEED,
+  });
+  await save(results);
+}
+
+/** One key pose request through today's still path, every call it took recorded. */
+async function keyPoseCall(bench: Bench, results: Results, s: Subject) {
   const caller = bench.caller(routes(), `key pose ${s.id}`);
   const spec = stillSpec(s);
   const { candidate, mismatches, ms } = await bench.cleared(`key pose ${s.id}`, () =>
@@ -764,15 +781,32 @@ async function keyPose(bench: Bench, results: Results, s: Subject): Promise<void
       KEY_POSE_SEED,
     ),
   );
-  const { call, calls } = nb3Note(caller, "still", ms, mismatches, { frame: s.frame });
-  await writeFile(join(inputsOf("2d"), file), candidate.output.bytes);
-  results.extraCalls.push({
-    ...call,
-    what: `approved key pose of ${s.subject}, the still generator's frame, the strip generator's keyPose`,
-    file: `inputs/${file}`,
-    calls,
-    seed: KEY_POSE_SEED,
-  });
+  return { candidate, ms, ...nb3Note(caller, "still", ms, mismatches, { frame: s.frame }) };
+}
+
+/**
+ * Key poses made before per-call records were kept: the same request and seed are sent again
+ * through today's still path with every call recorded (the still and its own checks), into
+ * `inputs/<id>-keypose.remeasure.png`. The strips keep the first key pose.
+ */
+async function remeasureKeyPoses(results: Results): Promise<void> {
+  const bench = openBench({ workItem: WORK_ITEM, capUsd: BENCH_CAP_USD });
+  for (const e of results.extraCalls) {
+    if (e.calls !== undefined || e.remeasured !== undefined) continue;
+    const s = results.subjects.find((x) => e.file === `inputs/${x.id}-keypose.png`);
+    if (s === undefined) continue;
+    const file = `inputs/${s.id}-keypose.remeasure.png`;
+    const { candidate, call, calls } = await keyPoseCall(bench, results, s);
+    await writeFile(join(dirOf("2d"), file), candidate.output.bytes);
+    e.remeasured = { file, calls, costUsd: call.costUsd, ms: call.ms };
+    await save(results);
+    console.log(
+      `2d ${s.id} key pose remeasured: ${calls.map((c) => `${c.operation} ${c.thinking} ${c.tokens?.reasoning ?? "no"} reasoning`).join("; ")}`,
+    );
+  }
+  const note =
+    "The 2 key poses were made before per-call records were kept. `remeasure` sent the same request and seed again through today's still path with every call recorded, the still and its own checks with the thinking sent and reasoning tokens reported, under each key pose's `remeasured`; its file is `inputs/<id>-keypose.remeasure.png`, and the strips keep the first key pose. The repeat's cost is not in any arm's.";
+  if (!results.notes.includes(note)) results.notes.push(note);
   await save(results);
 }
 
@@ -1340,7 +1374,7 @@ async function rebuild(results: Results): Promise<void> {
  * every arm, against what was asked of it, and the `output-settings` verdict. A provider-level
  * return (a 1024x1024 image a generator then fitted to the frame) is named apart from the file.
  */
-function deliveredMetadata(c: BenchCandidate, bytes: Uint8Array): string {
+export function deliveredMetadata(c: BenchCandidate, bytes: Uint8Array): string {
   const s = SUBJECTS["2d"].find((x) => x.id === c.subject)!;
   const asked = `${s.frame!.width * s.frames!}x${s.frame!.height}${s.frames! > 1 ? ` (${s.frames} frames of ${s.frame!.width}x${s.frame!.height})` : ""}, png, ${backgroundOf(s)}`;
   const file = returnedImage({ mediaType: "image/png", bytes });
@@ -1650,7 +1684,7 @@ async function main(): Promise<void> {
   const [mediumArg, step = "all", only, arms] = process.argv.slice(2);
   if (mediumArg !== "2d" && mediumArg !== "3d") {
     console.error(
-      "usage: node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|rebuild|provenance|check|graded|report|all] [subject] [arm,arm]",
+      "usage: node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|rebuild|provenance|remeasure|check|graded|report|all] [subject] [arm,arm]",
     );
     process.exit(2);
   }
@@ -1685,6 +1719,7 @@ async function run(
     }
     if (step === "rebuild" && medium === "3d") await rebuild(results);
     if (step === "provenance") await provenance(medium, results);
+    if (step === "remeasure" && medium === "2d") await remeasureKeyPoses(results);
     if (step === "check" || step === "all") {
       await check(medium, results);
       formatOutput(medium);
@@ -1703,4 +1738,4 @@ async function run(
     );
 }
 
-await main();
+if (import.meta.main) await main();
