@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodePng } from "../../src/image/raster.ts";
+import { decodePng, encodePng } from "../../src/image/raster.ts";
 import { bufferViewBytes, parseGlb } from "../../src/model3d/glb.ts";
 import { validatorCheck } from "../../src/model3d/qa.ts";
 import {
@@ -9,6 +9,7 @@ import {
   pixelGridPng,
   shapeListGlb,
 } from "../../scripts/code-asset-build.ts";
+import { type BenchCandidate, deliveredMetadata } from "../../scripts/code-asset-bench.ts";
 
 const ask = { width: 4, height: 2, frames: 4 };
 const frame = ["ab.a", "ba.b"];
@@ -113,4 +114,25 @@ test("one of each shape builds a .glb that parses and validates", async () => {
   assert.equal(glb.json.images?.length, 1);
   assert.equal(decodePng(bufferViewBytes(glb, glb.json.images![0]!.bufferView!)).width, 2);
   assert.equal((await validatorCheck(bytes)).passed, true);
+});
+
+test("the judge reads every arm's delivered 48x48 file, not nb3's 1024x1024 provider return", () => {
+  const bytes = encodePng({ width: 48, height: 48, data: new Uint8Array(48 * 48 * 4).fill(200) });
+  const meta = (size: string) =>
+    deliveredMetadata(
+      {
+        subject: "mushroom",
+        call: { output: { returned: { size } } },
+        checks: { "output-settings": { passed: true, detail: "" } },
+      } as unknown as BenchCandidate,
+      bytes,
+    );
+  const nb3 = meta("1024x1024");
+  const code = meta("48x48");
+  const fitted = "; the provider returned 1024x1024 before the path fitted it to the file";
+  assert.ok(
+    code.startsWith("asked 48x48, png, transparent; delivered file 48x48, png, transparent"),
+  );
+  assert.ok(nb3.includes(fitted) && !code.includes("provider returned"));
+  assert.equal(nb3.replace(fitted, ""), code);
 });
